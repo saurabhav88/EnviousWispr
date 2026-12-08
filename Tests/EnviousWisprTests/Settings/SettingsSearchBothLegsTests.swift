@@ -118,12 +118,13 @@ struct SettingsSearchBothLegsTests {
       "universal: \(Array(universal.prefix(5)))")
   }
 
-  /// #3973 PR B: the EnviousMeet Models tab is found by its reviewed phrases in English and German.
-  @Test("the EnviousMeet Models tab is found first by its phrases in English and German")
+  /// #3973 PR B, renamed in #5282: the EnviousMeet Transcription tab (id `meetings.tab.models`)
+  /// is found by its reviewed phrases in English and German.
+  @Test("the EnviousMeet Transcription tab is found first by its phrases in English and German")
   func meetingModelsTabIsFound() async throws {
     let rows: [(SettingsSearchModel, String)] = [
-      (try Self.model("en"), "meeting models"),
-      (try Self.model("de"), "Modelle für Meetings"),
+      (try Self.model("en"), "meeting transcription settings"),
+      (try Self.model("de"), "Einstellungen für die Transkription von Meetings"),
     ]
     for (model, query) in rows {
       let ids = await Self.search(model, query)

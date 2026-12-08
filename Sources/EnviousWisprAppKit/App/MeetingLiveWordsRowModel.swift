@@ -305,6 +305,12 @@ final class MeetingLiveWordsRowModel {
   var selectedEngine: LivePreviewEngineChoice? { snapshot?.storedEngine }
   var selectedLanguage: String? { snapshot?.storedLanguage }
 
+  /// #5282: Live Preview listens for another language than the locked transcript's. The line
+  /// says so even when no one-click switch exists (`bridge` nil).
+  var liveDiffersFromTranscript: Bool {
+    MeetingLiveWordsChoice.languagesDiffer(liveWords: selectedLanguage, transcript: transcriptLanguage)
+  }
+
   /// Whether Apple can be chosen on this Mac; Universal always can.
   var isAppleAvailable: Bool { inventory?.appleAvailable ?? false }
 

@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 337 nodes, 309 searchable, 9888 vocabulary blocks.
 
-Fingerprints: mapSHA256 `2e74c4e83d223b2c627750d02d704f87e34429bd44380653ca0f5c7f34faac48`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f996ddbf51e7b4eb59c131053e108743005972528cf9bb9aa4a6636dec437493`
+Fingerprints: mapSHA256 `2e74c4e83d223b2c627750d02d704f87e34429bd44380653ca0f5c7f34faac48`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `6ee6ee4f18cd66681a9bf55661e4f62894f125c81ea53c6d8df5d93da1864e65`
 
 ## Structure
 
@@ -3112,10 +3112,10 @@ Fingerprints: mapSHA256 `2e74c4e83d223b2c627750d02d704f87e34429bd44380653ca0f5c7
 | Arrival target | [`meetingTranscriptLanguage`](#node-meetingTranscriptLanguage) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: change meeting transcript language; language of the full transcript after a meeting |
-| Search (de) | phrases: ändere die Sprache für das vollständige Transkript nach dem Meeting; in welcher Sprache wird das vollständige Transkript nach dem Meeting erstellt |
-| Search (es) | phrases: cambiar el idioma de la transcripción completa de la reunión; detectar automáticamente el idioma de la transcripción final de la reunión; idioma de la transcripción que se genera al terminar la reunión |
-| Search (fr) | phrases: choisir la langue de la transcription complète des prochaines réunions; langue du texte intégral après la réunion |
+| Search (en) | phrases: change meeting transcript language; language of the full transcript after a meeting; automatically detect the language for the full meeting transcript; turn off automatic language detection for meeting transcripts |
+| Search (de) | words: Transkript, Spracherkennung, automatisch<br>phrases: ändere die Sprache für das vollständige Transkript nach dem Meeting; in welcher Sprache wird das vollständige Transkript nach dem Meeting erstellt; Sprache des Transkripts automatisch erkennen; automatische Spracherkennung im Meeting |
+| Search (es) | phrases: cambiar el idioma de la transcripción completa de la reunión; detectar automáticamente el idioma de la transcripción final de la reunión; idioma de la transcripción que se genera al terminar la reunión; activar la detección automática del idioma en la transcripción final de la reunión; desactivar la detección automática del idioma al transcribir de nuevo una reunión |
+| Search (fr) | phrases: choisir la langue de la transcription complète des prochaines réunions; langue du texte intégral après la réunion; détecter automatiquement la langue pour transcrire la réunion une fois terminée; désactiver la détection automatique de la langue pour la transcription des réunions |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingSpeakerLabels"></a>

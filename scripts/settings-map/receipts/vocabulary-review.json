@@ -80,7 +80,7 @@
     {
       "id": "meetingTranscriptLanguage",
       "review": "additions/meetingTranscriptLanguage.json",
-      "reviewSHA256": "552a802f865a7e728c7d130b5c98616d712bc2de283f52692b53f68ffe87312e"
+      "reviewSHA256": "192ab784c9877faedc9923df3d69abab2fc14294c0cf94b46d59593c678ac763"
     },
     {
       "id": "meetings.tab.models",
@@ -357,8 +357,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "f996ddbf51e7b4eb59c131053e108743005972528cf9bb9aa4a6636dec437493",
-    "bytes": 1976710
+    "sha256": "6ee6ee4f18cd66681a9bf55661e4f62894f125c81ea53c6d8df5d93da1864e65",
+    "bytes": 1981614
   },
   "sources": [
     {
@@ -642,7 +642,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "a077f7d8f93886ff990aa5c5d421f0c175223058e1b61caf3775e87ac187c67b",
+      "contentSHA256": "f838f037316a9a5153df1505f361e079f36f930a1c36e21d6e8b2032a5ee8335",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2055,13 +2055,23 @@
             "sha256": "11f5c2af383ed6d249e2fde27ee8bec6299602ef8fc4989ce29320a369b697a9"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "ca30ea650a02b3fbcfe4dc52ec43e03be3cbc5475c7251c0bebbb450327b44ce",
+      "contentSHA256": "4fcae1e19a9d096460de17256c27a536a394af126e621bd24c0edfe8b6967f0a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3465,13 +3475,23 @@
             "sha256": "717a1bd8aaa34db9522e16d2c9e181f1bd0294cfff8cc47ca545a5a74abb9a39"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "01438b541b9e355eb212411414322b247ee0d63730a3c594a0e7d0b3cb891bc0",
+      "contentSHA256": "ff7a86979f21a8a05138d67006288190400ed5b0733f1f497139e82f47711377",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4875,13 +4895,23 @@
             "sha256": "b9f71fb96f8ec9546ee3b634ce1c5c70334c66f8b18559f993464854a02ef8cb"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "08d3c5471dfdc6876e8e99e4e98f9113da1f581937f4403fd89e47b570f4801d",
+      "contentSHA256": "575a560bf1bf3fb22b87a438174fc18abfb6fb256e71f5ad99dfb41bc0cd110a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6285,13 +6315,23 @@
             "sha256": "a8b18cac9471c3666e8786e229a156cd76c1d6116e4a7e0362a9f649341301a0"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "d5cea5de13774c19b46bb19993af425de70911f2bd2f52c67329b99084f5cee5",
+      "contentSHA256": "5040c28154e750537c6aa274b75aa8362754f0b0a1dec4ea54335af00fe54f15",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8027,13 +8067,23 @@
             "sha256": "9e6415bf7cc9951de49143b2521257bc7d53e73a1d2dba273c14bbfd0f400d3c"
           },
           "disposition": "adopted with the German label and council changes; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "83cd5314cbb2c32dd5d81a6ad7e6e4716d487e2236889ab8b23a7727cf154b5c",
+      "contentSHA256": "6ee56d313230e1109e8fd0f28237fed72996a7b1e16245de8e3781a6c765c94d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9446,13 +9496,23 @@
             "sha256": "e139b1aadd88310b1cdcf6ec11d6f7251930ed1ee8fef028e7e7c4b3339cdaee"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "5a19e8eeec1446c3b628297e50e918d46e45a672758b73fef1f29f7be10a8705",
+      "contentSHA256": "d5f05ee4b0c1b5a3e2042559c4661342c995ff414ae40f99715409ad3d600889",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10890,13 +10950,23 @@
             "sha256": "7067acbea454895353e612d09f04cf337084a40226f9bcef091b7f61e8c5abf5"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "8c24ee0784f0d0d5aba3052c72324303a96dba3fc143e0f6f5cac01515db9827",
+      "contentSHA256": "17fd6d0ea84f0dba0aa92eca20a76622560fac1e4d37a465d6a023bb1b600255",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12342,13 +12412,23 @@
             "sha256": "7a427b7cfe5b9e4d284a888d6b81cb916ad49bdc163e1e551d82939f49db08d1"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "1de7cfaecca8330c04e0200cad4dba68e7f6bdee35763e775974a1e4320aad10",
+      "contentSHA256": "e1d6cefb55aae7c501a7f5838d028da92006a835c03a0aa61b37b01b65b87c82",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13752,13 +13832,23 @@
             "sha256": "54f3df873accfdc6fae5731003028b40e38d1de1067af56cdda388f3bfc52959"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "06309032eca6e77ac423475049522e854ef5e2a502b8ff9f1a7a2bb6b281c150",
+      "contentSHA256": "339a437b9d051e89588d62c1b8efa630a370597484c52dea2afaabf73e59409e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15162,13 +15252,23 @@
             "sha256": "21f319418cd788bed6930063bb850be5fb3ad74eacc68193da08df62d86a91ce"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "1fcbadc9e92331779df1c159e14b9001d974c14f61a78b14ea7270ab0a2f17fb",
+      "contentSHA256": "80a00f4b69120d215eec14ac17331c82e40c6b640f6c35c9887250e31e55cf17",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16605,13 +16705,23 @@
             "sha256": "869c77c34e342f58f224784408176f0b7776620d4c4440f13cb6a706ee987264"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "0fce17d681affcf23fb356e929511d9af1d79e5bff3811eed56a6d3fc5bcaa53",
+      "contentSHA256": "e031ba602b4de3683a753ed14e985964a900c69dad635e18ed7f805740b8ec15",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18015,13 +18125,23 @@
             "sha256": "685aca4b42d3a96352c4cd84a5abdaa558a51d70403937fa9372e38f06e08a99"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "1a231b46e577fd4a1b26b3345947895936fdd56c3e8eac21c7c0f4d33be16511",
+      "contentSHA256": "277962704fee880a07c18ee52d762c4d719657d58dc6ddc843a0db91f95c94cc",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19425,13 +19545,23 @@
             "sha256": "e5d76f39cd81befd2ff9ae3293b759987af3ed0f83ec5789a462f484e3c6ee5e"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "4af9c500f71c6fd1d9a776cc382bd53cc5b4b1d1bea6be8914d51fedc56fe074",
+      "contentSHA256": "0a8b5f974c708fc5abce6f868c9c8a341a79ec3fe5cac5ee8b42cea88e46b3ef",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20835,13 +20965,23 @@
             "sha256": "832d5b746156a2dec747951eb7194474b90b1b85a6d0465953bfe433913a5d6b"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "f546118d500f1e9ed01936f2d670094e0e649e2ffeb44dfc26455ab7df5c1065",
+      "contentSHA256": "ef5648a249df6cd799d46d3b9bbbf88f737e9f41bcbd0f164ebd8a1be9ef9a7c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22254,13 +22394,23 @@
             "sha256": "c80f27347e3207bef40ba0aa4e9d96bd60556c3e3ae217918f79b2e6e7a95a3e"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "4c947be7bc8c6f53429120a69e984efd84dd4e7851dcfbe67b4c90ef7a1ac969",
+      "contentSHA256": "3346c02061138bf977877c2c46e586c659440656b67d5ffc3a9528aefcdee16d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23664,13 +23814,23 @@
             "sha256": "1ccca46e366d8fea0fe88c00c8798a229b75c3fdd15d1f1ed6439038d6953edc"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "349ad2751f449ffb9984b78a1448a98c29201ac032aaf7f4c97aceac1f174766",
+      "contentSHA256": "a2faffd9559fc7367ce203e8cc8113da15e049a66d251946d42a6a8f035050db",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25074,13 +25234,23 @@
             "sha256": "e7a4abb7bdc15ec8d7dfc2180fc21b2ef67e5958389ede4b5c35e0c42857b6e1"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "615a44767c4abe9a7e4fcd5d1d297b2ea84138c3bc4fb4fdeaa2075754335b35",
+      "contentSHA256": "0f1ffbc5bb8ee6c86a2c0621d4b68d26fc86156b01547cd98015cce1ba087753",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26493,13 +26663,23 @@
             "sha256": "643d6307a637e23eec4d9bbc18aef51d19b0bc5de54e3ed8d0ac9f6c7758290d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "50812003583d9621b8bd5d11c2e6cdffd547785debc3a136d3f4d12dfe4d97d5",
+      "contentSHA256": "0fc36f86c53cb2cf7453a7cfc011fa4f94aca917dd448d216f9485d6b4731363",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27903,13 +28083,23 @@
             "sha256": "be5622fb3298b9816226ab70e2da80281bcbb997e386663e001e80cb554910f5"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "3147486bad60cd6d0e8ccb4bab52d652ee038a58f33b2ef98591416b2df87b54",
+      "contentSHA256": "125e8ab7a122f2a841af21b22853f629cb1213887be272336959deb2a6ab4c32",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29322,13 +29512,23 @@
             "sha256": "a2c8459fdea55b2f390928920014c15d23c0ada2b6a1bb41f8e1c0451007c3a8"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "f822db4caa9c8cc64cd21a136af333ad84440d57ca687f02fcaaa6d290eaea11",
+      "contentSHA256": "acd9e86f8e031d74a3bac053b1b57e4d9bc9db371c0448315c21943b6685b973",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30732,13 +30932,23 @@
             "sha256": "ee5ef52f9312790a598da23638befb5865d29a09a791fb9b1b79b24b86c13f38"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "02c70f5fc5b87c5276189c6a63b12f34db3216e263a51780c93bc94ad95fd3bf",
+      "contentSHA256": "2ef3f7e6efb57e0ae0d1a5a1e036f752d28abd9658efaa65077a2d85db876657",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32142,13 +32352,23 @@
             "sha256": "d4f7261dc6c000ab8a54517fedd614c3e7b5fa26b5b6a979a3d0824d5e5679a0"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "d400141c0a9edc6a94c4306317ce89c535d842e9e0f1af35f7ae4005ca0b013a",
+      "contentSHA256": "2008fa447ba3a3d2701b06f960b7fd37f44586c50889bb6859edccdad1d0c7cf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33560,13 +33780,23 @@
             "sha256": "53ba1d7606f021afd7cd4dac6e6fb34cbbc66f148fe46aa3f0d769144cdc61d4"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "b0bf8ab38381ad798a6aac99e97bef1b4de801c98456ae20589814804fe680c9",
+      "contentSHA256": "db8eaa37ef9c633a1d3c5fa97d7d89b698d3c090304cc6f85dc9939e3745321d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34970,13 +35200,23 @@
             "sha256": "dec6859163009769a0a5836f8097c60904fe98befda5836837b203a876f6bc5e"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "c3fa1f1511a8ac64eeac0630445749092bfde0b7ad928be044e27cc21de8e168",
+      "contentSHA256": "ec3eda408113355c024278a7420b5538a11adc81e24f11f95926443fd2c8d0bf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36380,13 +36620,23 @@
             "sha256": "b3371ca3408196134d4d9ea28744ad6da5ff62d990debdbfb1fec98e3333bbbf"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "8ad3d0e9c7f11632eecfa82e011565096bc8817eedcc153e25cc26ed763b5d3a",
+      "contentSHA256": "3abdd8020bdd007c309edbd45475dba07abdeb83b517b246ded378122a4573e0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37790,13 +38040,23 @@
             "sha256": "a1cf064e680e57ae7274e8aaba89518fd6d21f95d0d00ca91ecfc72d11911013"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "09f15e32c9cb2c546d9d7baba38b3a17e9edb6da47f33f551de4fb61b88daaa3",
+      "contentSHA256": "efe900b89091b413c123018f44e660119f8f2a6ec12cf0d57ff541d0577a4b70",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39209,13 +39469,23 @@
             "sha256": "35005d5e4983b39b9a0af70bb5cc20e3993caee928a88ab89765e2ca6bf1b3ad"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "097c4d44a5ed35b68d35693fd4246158c710f6687b989b8a97ea2babf422497e",
+      "contentSHA256": "4e644da1890b53db881456040117a62038988877b60043dd502436d69ccd227f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40619,13 +40889,23 @@
             "sha256": "12d0e439a9adc19991fc8e948a75e490fcc16a53c6cbf253d1a6b9c3306749b5"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "089fb70743ce1e079e4392dd14ec78a8ca141d9e3df6e50cca20c8c6a297df83",
+      "contentSHA256": "a098a61fccb33e5b1eb452d4e806bb3b9c9dce47e316f3c4fd157a84557ffacb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42029,13 +42309,23 @@
             "sha256": "57aab3286123c30f9a7d17392df33387b7b15aa17744f909a3e9b095e92d05fe"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "25c9db2d6c36a98231b6e8e4c4bc8be2f7930f3de421758a7ed909c32c1351b7",
+      "contentSHA256": "ca90c9fabd8f7b9fb31988dc284109178ed26b482f785609eb7580de207e1eac",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43448,13 +43738,23 @@
             "sha256": "fab058c9290ddfb841329999d9c943cf97c2a8dec6ddc182fef3e899d5f6440b"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "3d1860493e49c6b068a656ce7cb93cf2f7e34e5dabb8c1fd92b640d10807b77d",
+      "contentSHA256": "b7f0b1931d736c6713c2537149c39fc14fc2391ae712b00ccccc241ce49d9367",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44858,13 +45158,23 @@
             "sha256": "0abfa1605dbf6bfdb72f8906a456b7a298ff335fcca1811b0df444a6703be572"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "34b117ee76b409cb9b3e2b5b71692521e6876c4ad37b1c2aeb00fc06d55be8c8",
+      "contentSHA256": "8b3a527a0288a20a006fa40ba4037e2a0ff9dfacd86423c61a4cdc442d333b62",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46268,6 +46578,16 @@
             "sha256": "340d0cbd1f6dbb20d41ea0c6c33ccf0aeb1e4a239d0fc7154ea0020a41dce116"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
         }
       ],
       "phraseExemptions": []

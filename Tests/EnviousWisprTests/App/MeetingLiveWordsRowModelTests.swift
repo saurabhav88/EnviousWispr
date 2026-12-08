@@ -669,6 +669,18 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.universal.starts == 1, "Universal's download is asked for with the switch")
   }
 
+  @Test("#5282: the languages-differ line shows even when no one-click switch exists")
+  func differsWithoutBridge() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
+    rig.settings.meetingLanguageMode = .locked("yue")
+    await rig.model.refresh()
+    #expect(rig.model.bridge == nil, "Universal has no Cantonese")
+    #expect(rig.model.liveDiffersFromTranscript)
+    rig.settings.meetingLanguageMode = .locked("en")
+    #expect(!rig.model.liveDiffersFromTranscript)
+  }
+
   @Test("#5282: a bridge press after the transcript language changed writes nothing")
   func staleBridgeWritesNothing() async throws {
     let rig = Rig()

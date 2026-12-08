@@ -76,19 +76,22 @@ struct MeetingTranscriptLanguageRow: View {
           .settingsArrivalWithoutInheritedPlace()
         }
       }
-    } else if let bridge = model.bridge, let live = liveLanguageName {
+    } else if model.liveDiffersFromTranscript, let live = liveLanguageName {
+      // The line shows whenever the languages differ; the button only when a switch exists.
       VStack(alignment: .leading, spacing: 6) {
         Text(MeetingTranscriptionCopy.liveIsSetTo(live))
           .font(.stRowHelper)
           .foregroundStyle(.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)
-        Button {
-          Task { await model.applyBridge(bridge) }
-        } label: {
-          EnviousButtonLabel(verbatim: Self.bridgeTitle(bridge), size: .medium)
+        if let bridge = model.bridge {
+          Button {
+            Task { await model.applyBridge(bridge) }
+          } label: {
+            EnviousButtonLabel(verbatim: Self.bridgeTitle(bridge), size: .medium)
+          }
+          .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+          .settingsArrivalWithoutInheritedPlace()
         }
-        .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
       }
     }
   }
