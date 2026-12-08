@@ -45,6 +45,13 @@ final class DictationRuntime {
   /// coordinator (which shares this instance) and reached from the app shell
   /// for `adoptOrphans()` at launch and `finishForTermination()` at quit.
   let otherAudioHold: OtherAudioHold
+  /// #5005 §3.9: the app-lifetime Record and translate eligibility, built by the bootstrapper and
+  /// wired here into the hotkey service. Nil for legacy and test constructions (never eligible).
+  let translateKeyEligibility: TranslateKeyEligibility?
+
+  /// Whether Record and translate is live now: the one published decision the Keybinds row reads
+  /// and the hotkey service arms on.
+  var recordTranslatedEligible: Bool { translateKeyEligibility?.isEligible ?? false }
 
   init(
     audioCapture: any AudioCaptureInterface,
@@ -88,10 +95,13 @@ final class DictationRuntime {
     // #3546 A3: a press during the in-session Ultra activation; nil for legacy/tests.
     isActivatingParakeetUpgrade: (@MainActor () -> Bool)? = nil,
     // #4069: "Turn off dictation during meetings" applies now; false for legacy/tests.
-    isDictationOffForMeeting: @escaping @MainActor () -> Bool = { false }
+    isDictationOffForMeeting: @escaping @MainActor () -> Bool = { false },
+    // #5005 §3.9: Record and translate eligibility; nil for legacy/tests.
+    translateKeyEligibility: TranslateKeyEligibility? = nil
   ) {
     self.dictationLifecycleCoordinator = dictationLifecycleCoordinator
     self.otherAudioHold = otherAudioHold
+    self.translateKeyEligibility = translateKeyEligibility
     self.audioEventRouter = AudioEventRouter(
       audioCapture: audioCapture,
       kernelDriver: kernelDriver,
@@ -199,10 +209,14 @@ final class DictationRuntime {
       hotkeyService: hotkeyService,
       starter: starter,
       finalizer: finalizer,
-      settings: settings
+      settings: settings,
+      initialRecordTranslatedEligible: translateKeyEligibility?.isEligible ?? false
     )
     self.hotkeyController = hotkeyController
     hotkeyController.install()
+    translateKeyEligibility?.onChange = { [weak hotkeyController] eligible in
+      hotkeyController?.setRecordTranslatedEligible(eligible)
+    }
   }
 
   // MARK: - Facade (UI / menus / AppDelegate command surface)

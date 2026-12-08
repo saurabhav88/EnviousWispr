@@ -478,7 +478,9 @@ package final class KeyboardListenerIngress: Sendable {
       let input = RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled)
       if isFreshSpaceDown, !heldFlags.isEmpty, let press {
         var heldBareRecordFlags: NSEvent.ModifierFlags = []
-        for role in [ShortcutRole.record] + ShortcutRole.optionalRecordRoles {
+        // Armed roles only (#5005 §3.9): a greyed Record and translate key never makes Space a lock.
+        for role in [ShortcutRole.record] + ShortcutRole.optionalRecordRoles
+        where configuration.armed.contains(role) {
           if let code = Self.bareRecordKey(configuration.bindings[role]),
             let flag = ModifierKeyCodes.flag(for: code),
             s.tracker.held[code] != nil
@@ -539,7 +541,7 @@ package final class KeyboardListenerIngress: Sendable {
     case .press:
       let route: Route?
       switch edge.role {
-      case .record?, .recordUnpolished?:
+      case .record?, .recordUnpolished?, .recordTranslated?:
         if let role = edge.role {
           route = classification.mode == .pushToTalk ? .engine(role) : .main(role)
         } else {

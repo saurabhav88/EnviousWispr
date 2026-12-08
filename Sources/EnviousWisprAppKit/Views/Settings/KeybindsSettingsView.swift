@@ -5,6 +5,7 @@ import SwiftUI
 /// Two compact sections; shortcut persistence and capture remain with their existing owners.
 struct KeybindsSettingsView: View {
   @Environment(SettingsManager.self) private var settings
+  @Environment(DictationRuntime.self) private var dictationRuntime
 
   var body: some View {
     @Bindable var settings = settings
@@ -16,8 +17,11 @@ struct KeybindsSettingsView: View {
             map: .id(.recordingMode),
             icon: "hand.tap"
           ) {
+            // Only armed roles: an ineligible Record and translate key is not live (#5005).
             RecordingModeHelpPanel(
-              isPushToTalk: settings.isPushToTalk, bindings: settings.shortcutBindings)
+              isPushToTalk: settings.isPushToTalk,
+              bindings: settings.shortcutBindings.active(
+                recordTranslatedEligible: dictationRuntime.recordTranslatedEligible))
           } control: {
             BrandedSegmentedPicker(
               options: SettingsChoicePresentation.recordingMode.map(\.pickerOption),
@@ -169,6 +173,7 @@ private struct KeybindSettingsRow: View {
     case .record: return String(localized: "Recording keybind")
     case .cancel: return String(localized: "Cancel keybind")
     case .recordUnpolished: return String(localized: "Record without AI Polish keybind")
+    case .recordTranslated: return String(localized: "Record and translate keybind")
     case .quickAdd: return String(localized: "Add-a-word keybind")
     case .pasteLast: return String(localized: "Paste last dictation keybind")
     case .copyLast: return String(localized: "Copy last dictation keybind")
@@ -230,8 +235,11 @@ private struct KeybindSettingsRow: View {
       }
     }
     .rowStatus {
-      if let taker = ShortcutMatcher.displacingRole(of: role, in: settings.shortcutBindings) {
-        Text(Self.notActiveMessage(taker: taker, bindings: settings.shortcutBindings))
+      // An ineligible Record and translate key is unarmed, so it displaces no other row (#5005).
+      let armedBindings = settings.shortcutBindings.active(
+        recordTranslatedEligible: dictationRuntime.recordTranslatedEligible)
+      if let taker = ShortcutMatcher.displacingRole(of: role, in: armedBindings) {
+        Text(Self.notActiveMessage(taker: taker, bindings: armedBindings))
           .font(.stRowHelper).foregroundStyle(.stAccent)
           .fixedSize(horizontal: false, vertical: true)
       } else if dictationRuntime.isCurrentBindingConflicted(role),
@@ -333,6 +341,12 @@ enum KeybindConflictCopy {
         comment:
           "Keybinds settings: a conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘."
       )
+    case .recordTranslated:
+      return String(
+        localized: "Not active: Record and translate (\(keys)) uses these keys. Choose another.",
+        comment:
+          "Keybinds settings: a conflict warning. Record and translate is the name of a keybind. %@ is a key combination, such as Right ⌘."
+      )
     case .quickAdd:
       return String(
         localized: "Not active: the add-a-word keybind (\(keys)) uses these keys. Choose another.",
@@ -386,6 +400,13 @@ enum ExternalConflictCopy {
           "Record without AI Polish (\(keys)) isn't working. macOS says this key combination is already taken. Choose another.",
         comment:
           "Keybinds settings: an external conflict warning. Record without AI Polish is the name of a keybind. %@ is a key combination, such as Right ⌘."
+      )
+    case .recordTranslated:
+      return String(
+        localized:
+          "Record and translate (\(keys)) isn't working. macOS says this key combination is already taken. Choose another.",
+        comment:
+          "Keybinds settings: an external conflict warning. Record and translate is the name of a keybind. %@ is a key combination, such as Right ⌘."
       )
     case .quickAdd:
       return String(

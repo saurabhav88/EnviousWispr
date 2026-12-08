@@ -370,6 +370,67 @@ struct HotkeyExternalConflictTests {
     await settled.wait(until: 1)
     #expect(toggles == [.skipPolish])
   }
+
+  @Test(
+    "Both optional record keys hold distinct Carbon IDs and start their own intent; an ineligible Translate chord is not registered, and re-enabling restores it (#5005)"
+  )
+  func translateCarbonIDFollowsEligibility() async throws {
+    let admitted = PressCount()
+    let sink = HotkeyTelemetrySink(
+      registrationFailed: { _, _, _, _, _ in },
+      pressed: { _, _, _, _, _, _, _ in admitted.value += 1 })
+    let (service, effects) = makeHotkeyService(telemetry: sink)
+    // Control-Shift-F6 and Control-Shift-F7: neither clashes with Record or Quick Add defaults.
+    let unpolishedKey: UInt16 = 97
+    let translatedKey: UInt16 = 98
+    service.recordingMode = .toggle
+    var toggles: [DictationPolishIntent] = []
+    let settled = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onToggleRecording = { toggles.append($0) }
+    service.onQueuedToggleSettledForTesting = { settled.note() }
+    service.recordUnpolishedBinding = .keyboard(keyCode: unpolishedKey, modifiers: [.control, .shift])
+    service.recordTranslatedBinding = .keyboard(keyCode: translatedKey, modifiers: [.control, .shift])
+
+    // Greyed from the start: the saved Translate chord is never offered to Carbon.
+    service.start()
+    #expect(!effects.registrations.contains { $0.keyCode == translatedKey })
+    let unpolishedID = try #require(
+      effects.registrations.last(where: { $0.keyCode == unpolishedKey })?.id)
+    #expect(unpolishedID >= 7)
+
+    service.recordTranslatedEligible = true
+    let translatedID = try #require(
+      effects.registrations.last(where: { $0.keyCode == translatedKey })?.id)
+    #expect(translatedID >= 7)
+    #expect(translatedID != unpolishedID)
+
+    service.handleCarbonHotkey(id: unpolishedID, isRelease: false)
+    await settled.wait(until: 1)
+    service.handleCarbonHotkey(id: translatedID, isRelease: false)
+    await settled.wait(until: 2)
+    #expect(toggles == [.skipPolish, .translate])
+    #expect(admitted.value == 2)
+
+    // Losing eligibility gives the chord back to macOS and leaves its old ID inert.
+    let removedBefore = effects.removed.count
+    service.recordTranslatedEligible = false
+    #expect(effects.removed.count == removedBefore + 1)
+    service.handleCarbonHotkey(id: translatedID, isRelease: false)
+    #expect(admitted.value == 2, "an unarmed Translate chord must not be admitted")
+    // Unpolished is untouched by Translate's eligibility.
+    service.handleCarbonHotkey(id: unpolishedID, isRelease: false)
+    #expect(admitted.value == 3)
+    await settled.wait(until: 3)
+
+    // Re-enabling registers a fresh ID that dispatches Translate again.
+    service.recordTranslatedEligible = true
+    let restoredID = try #require(
+      effects.registrations.last(where: { $0.keyCode == translatedKey })?.id)
+    #expect(restoredID > translatedID)
+    service.handleCarbonHotkey(id: restoredID, isRelease: false)
+    await settled.wait(until: 4)
+    #expect(toggles == [.skipPolish, .translate, .skipPolish, .translate])
+  }
 }
 
 /// Count of admitted presses, written by the telemetry spy on the main actor.

@@ -363,7 +363,9 @@ ONBOARDING_EVENTS = ("next", "back", "chooseLanguage", "compareSpeech", "chooseS
                      "continueWithoutPolish", "reviewPermissions", "practiceSucceeded",
                      "skipPractice", "filmFinished", "skipFilm")
 # ShortcutRole raw values; the door refuses anything else.
-SHORTCUT_ROLES = ("record", "cancel", "recordUnpolished", "quickAdd", "pasteLast", "copyLast")
+SHORTCUT_ROLES = (
+    "record", "cancel", "recordUnpolished", "recordTranslated", "quickAdd", "pasteLast", "copyLast",
+)
 MODEL_ACTIONS = ("download", "cancel")
 # The call panel's buttons `call simulate --press` may name (DevControlCalls.buttons).
 CALL_PANEL_BUTTONS = ("yes", "no", "keepRecording", "stopRecording", "endRecording",

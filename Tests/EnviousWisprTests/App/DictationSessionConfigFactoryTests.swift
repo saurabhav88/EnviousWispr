@@ -158,9 +158,9 @@ struct DictationSessionConfigFactoryTests {
     let harness = try Harness.make(backend: .parakeet)
     harness.settings.languageMode = .locked("en")
     harness.settings.llmProvider = .claude
-    harness.settings.dictationTranslationTarget = .german
-    let captured = harness.settings.dictationTranslationTarget
-    harness.settings.dictationTranslationTarget = .hindi
+    harness.settings.translateKeyTarget = .german
+    let captured = harness.settings.translateKeyTarget
+    harness.settings.translateKeyTarget = .hindi
 
     let config = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager, kernelDriver: harness.kernelDriver,

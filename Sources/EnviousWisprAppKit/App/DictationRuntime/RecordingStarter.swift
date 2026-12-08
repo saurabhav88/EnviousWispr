@@ -1191,9 +1191,12 @@ final class RecordingStarter {
     let polishModel: LocalPolishModelID =
       skipPolish ? .singleModel(for: .none) : settings.polishModelID(for: settings.llmProvider)
     let polishWireModel = skipPolish ? "" : settings.effectiveLLMModel
+    // #5005 §3.3: only a take started by Record and translate carries a target, the key's language
+    // as it is now; a change during the take applies to the next one. Normal and unpolished takes
+    // carry none. No provider gate here: the key is armed only while the model can translate
+    // (§3.9), and `LLMPolishStep` still drops a target the take's provider cannot use.
     let translationTarget: DictationTranslationTarget? =
-      !skipPolish && polishModel.provider.supportsDictationTranslation
-      ? settings.dictationTranslationTarget : nil
+      polishIntent == .translate ? settings.translateKeyTarget : nil
     let recovery =
       armRecovery
       ? await recovery.makeDirective(

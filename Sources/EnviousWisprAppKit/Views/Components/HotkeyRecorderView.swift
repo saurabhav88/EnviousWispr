@@ -829,6 +829,12 @@ struct HotkeyRecorderView: View {
         comment:
           "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record without AI Polish is the name of a keybind."
       )
+    case .recordTranslated:
+      return String(
+        localized: "Already used by Record and translate. Choose another.",
+        comment:
+          "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record and translate is the name of a keybind."
+      )
     case .quickAdd:
       return String(
         localized: "Already used by the add-a-word keybind. Choose another.",
@@ -870,6 +876,13 @@ struct HotkeyRecorderView: View {
           "Clashes with Record without AI Polish: one needs a key the other uses on its own.",
         comment:
           "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record without AI Polish is the name of a keybind."
+      )
+    case .recordTranslated:
+      return String(
+        localized:
+          "Clashes with Record and translate: one needs a key the other uses on its own.",
+        comment:
+          "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record and translate is the name of a keybind."
       )
     case .quickAdd:
       return String(

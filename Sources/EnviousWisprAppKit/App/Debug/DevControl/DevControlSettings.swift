@@ -61,7 +61,7 @@
       .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop,
       .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
       .hasCompletedOnboarding, .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding,
-      .quickAddKeyCode,
+      .recordTranslatedBinding, .quickAddKeyCode,
       .quickAddModifiers, .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode,
       .copyLastModifiers, .toggleKeyCode, .toggleModifiers, .pushToTalkKeyCode,
       .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy, .restoreClipboardAfterPaste,
@@ -71,7 +71,7 @@
       .emojiFormatterEnabled, .spokenPunctuation, .casualModeEnabled, .crashRecoveryEnabled,
       .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
       .debugLogLevel, .whisperKitLanguage, .languageMode,
-      .englishSpelling, .egOneSize, .selectedInputDeviceUID, .preferredInputDeviceIDOverride,
+      .englishSpelling, .translateKeyTarget, .egOneSize, .selectedInputDeviceUID, .preferredInputDeviceIDOverride,
       .inputChannelByDeviceUID, .useStreamingASR, .livePreviewEnabled, .livePreviewEngine,
       .warmEnginePolicy, .appearance, .overlayPillPosition, .recordingPillDesignWithoutWords,
       .recordingPillDesignWithWords, .showBluetoothTips, .showInDock, .showMenuBarUpdateAlert,
@@ -113,13 +113,13 @@
         .overlayPillPosition, .showBluetoothTips, .showInDock, .showMenuBarUpdateAlert,
         .playRecordingSounds, .recordingSoundPairing, .otherAudioWhileDictating, .learnFromEdits,
         .fixLearnedWords,
-        .egOneSize, .saveDictationRecordings:
+        .egOneSize, .saveDictationRecordings, .translateKeyTarget:
         return make(.direct)
       case .selectedInputDeviceUID, .preferredInputDeviceIDOverride, .spokenPunctuation,
         .hasCompletedOnboarding, .recordingPillDesignWithoutWords, .recordingPillDesignWithWords,
         .languageMode, .englishSpelling:
         return make(.viaOwner)
-      case .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding,
+      case .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding, .recordTranslatedBinding,
         .quickAddKeyCode, .quickAddModifiers,
         .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode, .copyLastModifiers,
         .toggleKeyCode, .toggleModifiers, .vadSilenceTimeout, .fileImportLLMProvider,
@@ -183,12 +183,8 @@
       case .hasCompletedOnboarding: return settings.hasCompletedOnboarding
       case .cancelKeyCode: return Int(settings.cancelKeyCode)
       case .cancelModifiers: return settings.cancelModifiers.rawValue
-      case .recordUnpolishedBinding:
-        switch settings.recordUnpolishedBinding {
-        case .unbound: return NSNull()
-        case .keyboard(let code, let modifiers):
-          return ["keyCode": Int(code), "modifiers": modifiers.rawValue]
-        }
+      case .recordUnpolishedBinding: return Codec.encode(settings.recordUnpolishedBinding)
+      case .recordTranslatedBinding: return Codec.encode(settings.recordTranslatedBinding)
       case .quickAddKeyCode: return Int(settings.quickAddKeyCode)
       case .quickAddModifiers: return settings.quickAddModifiers.rawValue
       case .pasteLastKeyCode: return Int(settings.pasteLastKeyCode)
@@ -227,6 +223,7 @@
       case .meetingLiveWordsEngine: return settings.meetingLiveWordsEngine?.rawValue ?? NSNull()
       case .meetingLiveWordsLanguage: return settings.meetingLiveWordsLanguage ?? NSNull()
       case .englishSpelling: return settings.englishSpelling.rawValue
+      case .translateKeyTarget: return settings.translateKeyTarget.rawValue
       case .egOneSize: return settings.egOneSize?.rawValue ?? NSNull()
       case .selectedInputDeviceUID: return settings.selectedInputDeviceUID
       case .preferredInputDeviceIDOverride: return settings.preferredInputDeviceIDOverride
@@ -387,9 +384,8 @@
         return set(Codec.uint16(value)) { settings.cancelKeyCode = $0 }
       case .cancelModifiers:
         return set(Codec.modifiers(value)) { settings.cancelModifiers = $0 }
-      case .recordUnpolishedBinding:
-        return .badValue(
-          "recordUnpolishedBinding is written through shortcut.set or shortcut.clear")
+      case .recordUnpolishedBinding, .recordTranslatedBinding:
+        return .badValue("\(name(key)) is written through shortcut.set or shortcut.clear")
       case .quickAddKeyCode:
         return set(Codec.uint16(value)) { settings.quickAddKeyCode = $0 }
       case .quickAddModifiers:
@@ -483,6 +479,11 @@
         }
       case .englishSpelling:
         return set(Codec.raw(value, EnglishSpelling.self)) { settings.englishSpelling = $0 }
+      case .translateKeyTarget:
+        // #5005: a language code the key can translate into; an unknown code is refused.
+        return set(Codec.raw(value, DictationTranslationTarget.self)) {
+          settings.translateKeyTarget = $0
+        }
       case .egOneSize:
         return set(Codec.raw(value, EGOneSize.self)) { settings.selectEGOneSize($0) }
       case .selectedInputDeviceUID:
@@ -641,7 +642,8 @@
       /// One half of a Keybinds shortcut: checked as the whole binding it makes with the other
       /// half as saved (`setShortcut`); `shortcut.set` changes both halves together.
       case shortcutField
-      /// A whole optional Keybinds binding (`recordUnpolishedBinding`): null clears, `{keyCode, modifiers}` sets.
+      /// A whole optional Keybinds binding (`recordUnpolishedBinding`, `recordTranslatedBinding`),
+      /// written through `shortcut.set` / `shortcut.clear`.
       case shortcutBinding
     }
 
@@ -674,7 +676,7 @@
         return .ollamaModel
       case .inputChannelByDeviceUID:
         return .channelCommand
-      case .recordUnpolishedBinding:
+      case .recordUnpolishedBinding, .recordTranslatedBinding:
         return .shortcutBinding
       case .cancelKeyCode, .cancelModifiers,
         .quickAddKeyCode, .quickAddModifiers,
@@ -703,7 +705,7 @@
         .fixLearnedWords,
         .egOneSize, .saveDictationRecordings, .dictationRecordingRetention,
         .meetingRecordingRetention, .recordingStorageWarningThreshold,
-        .recordingThresholdBehavior:
+        .recordingThresholdBehavior, .translateKeyTarget:
         return .typed
       }
     }
@@ -815,7 +817,7 @@
       case .shortcutBinding:
         return .refused(
           code: "checkFailed",
-          message: "recordUnpolishedBinding is written through shortcut.set or shortcut.clear")
+          message: "\(name(key)) is written through shortcut.set or shortcut.clear")
       }
     }
 
@@ -1174,6 +1176,15 @@
           return .locked(code)
         default:
           return nil
+        }
+      }
+
+      /// An optional Keybinds binding: `null` when unset, else `{keyCode, modifiers}`.
+      static func encode(_ binding: ShortcutBinding) -> Any {
+        switch binding {
+        case .unbound: return NSNull()
+        case .keyboard(let code, let modifiers):
+          return ["keyCode": Int(code), "modifiers": modifiers.rawValue]
         }
       }
 

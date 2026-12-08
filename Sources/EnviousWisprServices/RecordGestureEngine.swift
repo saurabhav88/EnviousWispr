@@ -274,6 +274,9 @@ package final class RecordGestureEngine: Sendable {
     /// while a lone-tap stop timer is pending, cleared on every `cleanupAttempt`).
     var activeCarbonRegistrationID: UInt32?
     var cancelArmed = false
+    /// Whether the selected AI Polish model can translate, so Record and translate is armed
+    /// (#5005 §3.9). Starts false: unknown is ineligible until the service is told otherwise.
+    var recordTranslatedEligible = false
     /// Whether the active pipeline is running a session now (`PipelineState.isActive`, the same
     /// test `RecordingStarter.start()` uses to join one), as the dictation lifecycle reports it.
     /// Not cleared by suspend, resume, restart or reset: it is the pipeline's, not the shortcuts'.
@@ -395,7 +398,7 @@ package final class RecordGestureEngine: Sendable {
     state.withLock { s in
       ListenerClassification(
         configuration: KeyStateTracker.Configuration(
-          bindings: s.bindings, armed: ShortcutRole.armedRoles(cancelArmed: s.cancelArmed)),
+          bindings: s.bindings, armed: Self.armedRoles(s)),
         mode: s.mode, generation: s.listenerConfigurationGeneration)
     }
   }
@@ -423,6 +426,33 @@ package final class RecordGestureEngine: Sendable {
   /// before must not be refused for it.
   package func setCancelArmed(_ armed: Bool) {
     state.withLock { $0.cancelArmed = armed }
+  }
+
+  /// Whether Record and translate is armed (#5005 §3.9), published under the engine lock so the
+  /// listener's classification, press admission and the hold-and-Space check read one snapshot.
+  /// Not part of the listener generation: an eligibility change is not a binding change, so a
+  /// queued press of another role is never refused for it. Losing eligibility settles a
+  /// push-to-talk Translate attempt already started (held, locked or waiting for its lone-tap
+  /// stop) once, through the normal stop, so its audio is kept; nothing else is touched.
+  @MainActor
+  package func setRecordTranslatedEligible(_ eligible: Bool) {
+    let work = state.withLock { s -> TimerWork in
+      let lost = s.recordTranslatedEligible && !eligible
+      s.recordTranslatedEligible = eligible
+      var work = TimerWork()
+      if lost {
+        Self.settleRemovedAttempt(&s, role: .recordTranslated, includeBareBinding: true, into: &work)
+      }
+      return work
+    }
+    perform(work)
+    drainOnMain()
+  }
+
+  /// The roles a press may trigger now, from the engine's own snapshot.
+  private static func armedRoles(_ s: State) -> Set<ShortcutRole> {
+    ShortcutRole.armedRoles(
+      cancelArmed: s.cancelArmed, recordTranslatedEligible: s.recordTranslatedEligible)
   }
 
   /// Main found that `attempt`'s start joined a session that began after its press (#3544 P4): it
@@ -522,7 +552,9 @@ package final class RecordGestureEngine: Sendable {
     let (work, submit) = state.withLock { s -> (TimerWork, Bool) in
       guard role.isRecordRole else { return (TimerWork(), false) }
       if isPress {
-        guard s.bindings[role].isBound, !Self.isBlockedByOtherRecordRole(s, role: role) else {
+        guard s.bindings[role].isBound, Self.armedRoles(s).contains(role),
+          !Self.isBlockedByOtherRecordRole(s, role: role)
+        else {
           return (TimerWork(), false)
         }
       } else {
@@ -551,7 +583,9 @@ package final class RecordGestureEngine: Sendable {
     let work = state.withLock { s -> TimerWork in
       guard role.isRecordRole else { return TimerWork() }
       if isPress {
-        guard s.bindings[role].isBound, !Self.isBlockedByOtherRecordRole(s, role: role) else {
+        guard s.bindings[role].isBound, Self.armedRoles(s).contains(role),
+          !Self.isBlockedByOtherRecordRole(s, role: role)
+        else {
           return TimerWork()
         }
       } else {
@@ -797,6 +831,7 @@ package final class RecordGestureEngine: Sendable {
         s.listenerConfigurationGeneration == generation,
         s.mode == .pushToTalk,
         let owned = s.owned, !owned.fromMain, owned.role.isRecordRole,
+        Self.armedRoles(s).contains(owned.role),
         s.bindings[owned.role].isBareModifier,
         Self.key(s.bindings[owned.role]) == owned.keyCode,
         owned.generation == generation, owned.attemptID == s.gesture.attemptID,
@@ -904,7 +939,9 @@ package final class RecordGestureEngine: Sendable {
     guard s.listenerConfigurationGeneration == generation else { return .staleGeneration }
     guard role.isRecordRole else { return .wrongKey }
     let binding = s.bindings[role]
-    guard binding.isBareModifier, s.mode == .pushToTalk else { return .notListenerBinding }
+    guard binding.isBareModifier, s.mode == .pushToTalk, armedRoles(s).contains(role) else {
+      return .notListenerBinding
+    }
     guard Self.key(binding) == keyCode else { return .wrongKey }
     return nil
   }

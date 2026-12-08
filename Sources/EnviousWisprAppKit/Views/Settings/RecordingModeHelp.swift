@@ -73,7 +73,9 @@ enum RecordingModeHelpContent {
   }
 
   /// Hold plus Space is listed when ANY record role (Record or an optional record role) sits on a
-  /// single modifier key (#5109, #5005).
+  /// single modifier key (#5109, #5005). Callers pass the armed bindings
+  /// (`ShortcutBindings.active(recordTranslatedEligible:)`), so an ineligible Record and translate
+  /// key never advertises it.
   static func lines(isPushToTalk: Bool, bindings: ShortcutBindings) -> [Line] {
     guard isPushToTalk else { return [.toggle] }
     var lines: [Line] = [.hold, .doublePress]

@@ -566,6 +566,33 @@ import Testing
         keyIdentity: "right_command", pressAction: "start", recordRole: "record_unpolished")
       #expect(box.value?.stringProps["record_role"] == "record_unpolished")
     }
+
+    @Test(
+      "Record and translate emits record_role=record_translated and starts a translate intent; its wire value carries no language (#5005)"
+    )
+    func recordRoleOnTranslated() async throws {
+      let spy = Spy()
+      let effects = RecordingDesktopHotkeyEffects()
+      let service = HotkeyService(effects: effects, telemetry: spy.sink)
+      service.recordingMode = .pushToTalk
+      service.toggleKeyCode = ModifierKeyCodes.rightOption
+      service.recordTranslatedBinding = .keyboard(keyCode: 98, modifiers: [.control, .shift])
+      service.recordTranslatedEligible = true
+      var intents: [DictationPolishIntent] = []
+      service.onStartRecording = { intent in
+        intents.append(intent)
+        return .noRecording
+      }
+      service.start()
+      let translatedID = try #require(
+        effects.registrations.last(where: { $0.keyCode == 98 })?.id)
+      service.handleCarbonHotkey(id: translatedID, isRelease: false)
+      #expect(spy.presses.last?.recordRole == "record_translated")
+      await service.awaitInFlightStartForTesting()
+      #expect(intents == [.translate])
+      // The dictation events' `polish_intent` is this raw value; the language is never a field.
+      #expect(DictationPolishIntent.translate.rawValue == "translate")
+    }
   #endif
 
 }

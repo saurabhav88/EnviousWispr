@@ -74,7 +74,7 @@ public final class HotkeyService {
       case .quickAdd: self = .quickAdd
       case .pasteLast: self = .pasteLast
       case .copyLast: self = .copyLast
-      case .record, .cancel, .recordUnpolished: return nil
+      case .record, .cancel, .recordUnpolished, .recordTranslated: return nil
       }
     }
   }
@@ -339,6 +339,36 @@ public final class HotkeyService {
     didSet {
       if recordUnpolishedBinding != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
+      publishAccessibilityStuck()
+    }
+  }
+
+  /// Record and translate (#5005): optional record keybind whose take is translated.
+  package var recordTranslatedBinding: ShortcutBinding =
+    ShortcutRole.recordTranslated.defaultBinding
+  {
+    didSet {
+      if recordTranslatedBinding != oldValue { invalidateQuickTapDiagnostics() }
+      configureEngine()
+      publishAccessibilityStuck()
+    }
+  }
+
+  /// Whether the selected AI Polish model can translate, so Record and translate is armed (#5005
+  /// §3.9). Pushed by the app-lifetime eligibility owner before the first registration and on
+  /// every change; unknown is false. Never looked up on a keypress.
+  ///
+  /// On loss: the engine settles a push-to-talk Translate attempt already started once, through
+  /// the normal stop (audio kept), then the reconciler releases its Carbon chord, so the keystroke
+  /// reaches the front app; queued Translate starts are refused where they are about to run; a
+  /// running Toggle take keeps recording. The saved binding is untouched. On gain the chord is
+  /// registered again.
+  package var recordTranslatedEligible = false {
+    didSet {
+      guard recordTranslatedEligible != oldValue else { return }
+      engine.setRecordTranslatedEligible(recordTranslatedEligible)
+      if !recordTranslatedEligible { appShortcutsHeld[.recordTranslated] = nil }
+      reconcileAppShortcutRegistrations()
       publishAccessibilityStuck()
     }
   }
@@ -1191,6 +1221,12 @@ public final class HotkeyService {
           await pendingCancellation.value
           guard !Task.isCancelled, self.executingAttemptID == pressID else { return }
         }
+        // #5005 §3.9: a Record and translate start queued before its model stopped being able to
+        // translate starts nothing (eligibility is re-read here, never looked up on the keypress).
+        guard self.armedRoles.contains(press.role) else {
+          self.resolveStart(pressID: pressID, outcome: .noRecording)
+          return
+        }
         var outcome: RecordingStartOutcome
         if press.joinsRecording {
           guard let join = self.onJoinRecording else {
@@ -1212,6 +1248,7 @@ public final class HotkeyService {
         // fresh take is what the press would have been, so start one rather than drop it.
         if press.joinsRecording, press.mayStartIfJoinFails, outcome == .noRecording,
           !Task.isCancelled, self.executingAttemptID == pressID,
+          self.armedRoles.contains(press.role),
           let start = self.onStartRecording
         {
           self.engine.unmarkJoined(attempt: pressID)
@@ -1378,7 +1415,8 @@ public final class HotkeyService {
   /// that missed a role (bare-modifier cancel, then Quick Add) and left that shortcut stored,
   /// displayed and inert.
   package var bareModifierRoleAtRisk: ShortcutRole? {
-    bindings.bareModifierRoleAtRisk
+    // #5005 §3.9: a greyed Record and translate key dispatches nothing, so it is never at risk.
+    bindings.active(recordTranslatedEligible: recordTranslatedEligible).bareModifierRoleAtRisk
   }
 
   /// The binding a role is currently bound to. A switch, so a new role must be given one.
@@ -1387,6 +1425,7 @@ public final class HotkeyService {
     case .record: recordBinding
     case .cancel: cancelBinding
     case .recordUnpolished: recordUnpolishedBinding
+    case .recordTranslated: recordTranslatedBinding
     case .quickAdd: quickAddBinding
     case .pasteLast: .keyboard(keyCode: pasteLastKeyCode, modifiers: pasteLastModifiers)
     case .copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers)
@@ -1397,6 +1436,7 @@ public final class HotkeyService {
   package var bindings: ShortcutBindings {
     ShortcutBindings(
       record: recordBinding, cancel: cancelBinding, recordUnpolished: recordUnpolishedBinding,
+      recordTranslated: recordTranslatedBinding,
       quickAdd: quickAddBinding,
       pasteLast: binding(for: .pasteLast), copyLast: binding(for: .copyLast))
   }
@@ -1417,10 +1457,12 @@ public final class HotkeyService {
   }
 
   /// Which roles a press may currently trigger: record whenever the service is, cancel only between
-  /// `registerCancelHotkey()` and `unregisterCancelHotkey()`, the app shortcuts always. One owner,
-  /// `ShortcutRole.armedRoles(cancelArmed:)`, also read by the listener's classification.
+  /// `registerCancelHotkey()` and `unregisterCancelHotkey()`, Record and translate only while
+  /// eligible (#5005), the app shortcuts always. One owner, `ShortcutRole.armedRoles`, also read by
+  /// the engine's snapshot for the listener's classification and press admission.
   private var armedRoles: Set<ShortcutRole> {
-    ShortcutRole.armedRoles(cancelArmed: isCancelArmed)
+    ShortcutRole.armedRoles(
+      cancelArmed: isCancelArmed, recordTranslatedEligible: recordTranslatedEligible)
   }
 
   private func removeCarbonEventHandler() {
@@ -1682,9 +1724,13 @@ public final class HotkeyService {
   /// Stuck only while a recording key needs the listener: a bare-modifier record key, or a
   /// bare-modifier optional record key (a chord for any of them works through Carbon).
   private func publishAccessibilityStuck() {
+    // Armed optional roles only (#5005 §3.9): a greyed Record and translate key needs nothing.
+    let armed = armedRoles
     let needsListener =
       !recordBinding.isCarbonRegistrable
-      || ShortcutRole.optionalRecordRoles.contains { binding(for: $0).isBareModifier }
+      || ShortcutRole.optionalRecordRoles.contains {
+        armed.contains($0) && binding(for: $0).isBareModifier
+      }
     let stuck = trustedTapFailureStreak >= 2 && needsListener
     guard stuck != accessibilityStuck else { return }
     accessibilityStuck = stuck
@@ -1928,7 +1974,7 @@ public final class HotkeyService {
         role, isEnabled: isEnabled, isSuspended: isSuspended, bindings: bindings, armed: armedRoles)
     else { return false }
     switch role {
-    case .recordUnpolished, .quickAdd: return true
+    case .recordUnpolished, .recordTranslated, .quickAdd: return true
     case .pasteLast: return onPasteLast != nil
     case .copyLast: return onCopyLast != nil
     case .record, .cancel: return false
@@ -2160,8 +2206,7 @@ public final class HotkeyService {
     case HotkeyID.toggle.rawValue:
       if recordingMode == .toggle {
         guard !isRelease else { return }
-        queueToggleRecording(
-          intent: .configured, listenerInstallation: nil, carbonRegistration: nil)
+        queueToggleRecording(role: .record, listenerInstallation: nil, carbonRegistration: nil)
         emitHotkeyPressed(
           .toggle, trigger: .toggle, role: .record, frozen: (toggleKeyCode, .toggle))
       } else {
@@ -2180,7 +2225,7 @@ public final class HotkeyService {
           case .keyboard(let keyCode, _) = binding(for: role)
         else { return }
         queueToggleRecording(
-          intent: role.polishIntent, listenerInstallation: nil, carbonRegistration: (role, id))
+          role: role, listenerInstallation: nil, carbonRegistration: (role, id))
         emitHotkeyPressed(.toggle, trigger: .toggle, role: role, frozen: (keyCode, .toggle))
       } else {
         if !isRelease {
@@ -2257,7 +2302,7 @@ public final class HotkeyService {
       Task { await onQuickAdd?() }
       emitHotkeyPressed(.quickAdd, trigger: .quickAdd)
 
-    case .record, .recordUnpolished:
+    case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
       Task {
@@ -2267,7 +2312,7 @@ public final class HotkeyService {
         )
       }
       queueToggleRecording(
-        intent: edge.role.polishIntent, listenerInstallation: edge.installation,
+        role: edge.role, listenerInstallation: edge.installation,
         listenerConfigurationGeneration: edge.generation, carbonRegistration: nil)
       emitHotkeyPressed(
         .toggle, trigger: .toggle, role: edge.role, frozen: (edge.keyCode, .toggle))
@@ -2282,13 +2327,19 @@ public final class HotkeyService {
   /// `listenerCancellationTask`), so the toggle sees the cancelled session gone instead of
   /// stopping or ignoring it. Checks lifecycle, mode, listener installation, configuration
   /// generation, and Carbon registration identity immediately before dispatch in BOTH branches (#5109).
+  /// The acting role must still be armed then too (#5005 §3.9): a Record and translate press queued
+  /// before its model stopped being able to translate starts nothing. The role's own intent travels
+  /// with it, so the take is configured, unpolished or translated by the key that started it.
   private func queueToggleRecording(
-    intent: DictationPolishIntent, listenerInstallation: UInt64?,
+    role: ShortcutRole, listenerInstallation: UInt64?,
     listenerConfigurationGeneration: UInt64? = nil,
     carbonRegistration: (role: ShortcutRole, id: UInt32)?
   ) {
+    let intent = role.polishIntent
     let isStillCurrent: @MainActor (HotkeyService) -> Bool = { service in
-      guard service.isEnabled, !service.isSuspended, service.recordingMode == .toggle else {
+      guard service.isEnabled, !service.isSuspended, service.recordingMode == .toggle,
+        service.armedRoles.contains(role)
+      else {
         return false
       }
       if let listenerInstallation, listenerInstallation != service.listenerGeneration {
@@ -2384,7 +2435,7 @@ public final class HotkeyService {
       action()  // synchronous: the row copied is the one present at this press
       emitHotkeyPressed(.copyLast, trigger: .copyLast)
 
-    case .record, .cancel, .recordUnpolished, .quickAdd:
+    case .record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd:
       return
     }
   }

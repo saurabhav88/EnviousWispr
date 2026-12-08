@@ -94,6 +94,7 @@ struct HotkeyRecorderValidationTests {
       .record: "Already used by the recording keybind. Choose another.",
       .cancel: "Already used by the cancel keybind. Choose another.",
       .recordUnpolished: "Already used by Record without AI Polish. Choose another.",
+      .recordTranslated: "Already used by Record and translate. Choose another.",
       .quickAdd: "Already used by the add-a-word keybind. Choose another.",
       .pasteLast: "Already used by Paste last dictation. Choose another.",
       .copyLast: "Already used by Copy last dictation. Choose another.",
@@ -104,6 +105,8 @@ struct HotkeyRecorderValidationTests {
       .cancel: "Clashes with the cancel keybind: one needs a key the other uses on its own.",
       .recordUnpolished:
         "Clashes with Record without AI Polish: one needs a key the other uses on its own.",
+      .recordTranslated:
+        "Clashes with Record and translate: one needs a key the other uses on its own.",
       .quickAdd:
         "Clashes with the add-a-word keybind: one needs a key the other uses on its own.",
       .pasteLast:

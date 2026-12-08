@@ -114,6 +114,9 @@ enum SettingsProjection {
     case cancelHotkeyShape = "cancel_hotkey_shape"
     /// #5109: shape only (`unset`, `modifier_only`, or `chord`); never a key code.
     case recordUnpolishedHotkeyShape = "record_unpolished_hotkey_shape"
+    /// #5005: shape only (`unset`, `modifier_only`, or `chord`), like Record without AI Polish's;
+    /// never a key code. The key's language is never projected (`.translateKeyTarget` is silent).
+    case recordTranslatedHotkeyShape = "record_translated_hotkey_shape"
     /// #2381. Shape only — `chord` or `modifier_only` — never the key code, which would say
     /// which physical key a named user pressed.
     case quickAddHotkeyShape = "quick_add_hotkey_shape"
@@ -224,6 +227,9 @@ enum SettingsProjection {
     case .fixLearnedWords: return [.fixLearnedWords]
     case .languageMode: return [.languageMode]
     case .englishSpelling: return [.englishSpelling]
+    // #5005 §3.4: the Record and translate key's language is not sent; adoption reads
+    // `polish_intent = translate` on the dictation events instead.
+    case .translateKeyTarget: return []
     case .egOneSize: return [.egOneSize]
     case .useStreamingASR: return [.streamingASR]
     case .livePreviewEnabled: return [.livePreview]
@@ -238,6 +244,7 @@ enum SettingsProjection {
     case .pushToTalkKeyCode, .pushToTalkModifiers: return [.pushToTalkHotkeyShape]
     case .cancelKeyCode, .cancelModifiers: return [.cancelHotkeyShape]
     case .recordUnpolishedBinding: return [.recordUnpolishedHotkeyShape]
+    case .recordTranslatedBinding: return [.recordTranslatedHotkeyShape]
     case .quickAddKeyCode, .quickAddModifiers: return [.quickAddHotkeyShape]
     case .pasteLastKeyCode, .pasteLastModifiers: return [.pasteLastHotkeyShape]
     case .copyLastKeyCode, .copyLastModifiers: return [.copyLastHotkeyShape]
@@ -383,6 +390,11 @@ enum SettingsProjection {
     case .cancelHotkeyShape: return hotkeyShape(settings.cancelKeyCode)
     case .recordUnpolishedHotkeyShape:
       switch settings.recordUnpolishedBinding {
+      case .unbound: return "unset"
+      case .keyboard(let keyCode, _): return hotkeyShape(keyCode)
+      }
+    case .recordTranslatedHotkeyShape:
+      switch settings.recordTranslatedBinding {
       case .unbound: return "unset"
       case .keyboard(let keyCode, _): return hotkeyShape(keyCode)
       }

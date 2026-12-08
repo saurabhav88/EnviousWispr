@@ -252,6 +252,31 @@ import Testing
         == .keyboard(keyCode: 3, modifiers: [.option, .shift]))
   }
 
+  /// #5005: install hands the service the saved Translate binding AND its eligibility, so a greyed
+  /// key is never armed for a moment at launch; a later eligibility change reaches the service.
+  @Test func installPushesTheTranslateBindingAndEligibility() {
+    let name = "ew.hotkeyControllerInstall." + UUID().uuidString
+    let suite = TestDefaults.suite(name)!
+    suite.removePersistentDomain(forName: name)
+    defer { suite.removePersistentDomain(forName: name) }
+    let fx = Self.makeFixture(settings: SettingsManager(defaults: suite))
+    let chord = ShortcutBinding.keyboard(keyCode: 98, modifiers: [.control, .shift])
+    fx.settings.recordTranslatedBinding = chord
+
+    fx.controller.install()
+    #expect(fx.hotkeyService.recordTranslatedBinding == chord)
+    #expect(fx.hotkeyService.recordTranslatedEligible == false)
+
+    let eligible = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    eligible.install()
+    #expect(fx.hotkeyService.recordTranslatedEligible == true)
+    eligible.setRecordTranslatedEligible(false)
+    #expect(fx.hotkeyService.recordTranslatedEligible == false)
+    #expect(fx.hotkeyService.recordTranslatedBinding == chord, "eligibility never edits the binding")
+  }
+
   @Test func onIsProcessingDelegatesToStarter() {
     let fx = Self.makeFixture()
     fx.controller.install()

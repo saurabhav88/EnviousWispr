@@ -694,19 +694,30 @@ import os
     #expect(step.llmModel == LLMProvider.egOneModelName)
   }
 
+  /// #5005 §3.3: each intent is frozen at the press, through every start path. Only a translate
+  /// press carries the key's language; configured and skip takes carry none even with a language
+  /// saved. Scenario: (intent, useToggle, afterMeetingWait).
   @Test(
-    "polishIntent freezes skipPolish bypass across start, toggle, and meeting wait while preserving configured control and stop toggle",
-    arguments: [(true, false, false), (true, true, false), (true, false, true), (true, true, true), (false, false, false), (false, true, false)]
+    "polishIntent freezes skip, translate and configured across start, toggle and meeting wait; only translate carries the key's language",
+    arguments: [
+      (DictationPolishIntent.skipPolish, false, false), (.skipPolish, true, false),
+      (.skipPolish, false, true), (.skipPolish, true, true),
+      (.configured, false, false), (.configured, true, false),
+      (.translate, false, false), (.translate, true, false), (.translate, false, true),
+    ]
   )
-  func polishIntentAcrossStartToggleAndMeetingWait(_ scenario: (skipPolish: Bool, useToggle: Bool, afterMeetingWait: Bool)) async throws {
+  func polishIntentAcrossStartToggleAndMeetingWait(
+    _ scenario: (intent: DictationPolishIntent, useToggle: Bool, afterMeetingWait: Bool)
+  ) async throws {
     var recovery: [(model: LocalPolishModelID, wire: String)] = []
     let fx = Self.makeFixture(onRecoveryModel: { recovery.append(($0, $1)) })
     fx.settings.llmProvider = .claude
     fx.settings.llmModel = "claude-haiku-4-5"
-    fx.settings.dictationTranslationTarget = .german
+    fx.settings.translateKeyTarget = .german
     fx.asr.activeBackendType = .parakeet
     fx.asr.isModelLoaded = true
-    let intent: DictationPolishIntent = scenario.skipPolish ? .skipPolish : .configured
+    let intent = scenario.intent
+    let skipPolish = intent == .skipPolish
     let invoke: @MainActor () async -> Void = {
       if scenario.useToggle { await fx.starter.toggle(source: .toggleHotkey, polishIntent: intent) }
       else { _ = await fx.starter.start(polishIntent: intent) }
@@ -719,17 +730,53 @@ import os
       await invoke()
     }
     let config = try #require(fx.kernelDriver.currentSessionConfig)
-    let expectedModel: LocalPolishModelID = scenario.skipPolish ? .singleModel(for: .none) : .singleModel(for: .claude)
-    let expectedWire = scenario.skipPolish ? "" : "claude-haiku-4-5"
+    let expectedModel: LocalPolishModelID = skipPolish ? .singleModel(for: .none) : .singleModel(for: .claude)
+    let expectedWire = skipPolish ? "" : "claude-haiku-4-5"
     #expect(config.llmProvider == expectedModel.provider && config.polishModelID == expectedModel)
     #expect(config.llmModel == expectedWire && config.polishIntent == intent)
-    #expect(config.translationTarget == (scenario.skipPolish ? nil : .german))
+    #expect(config.translationTarget == (intent == .translate ? .german : nil))
     #expect(recovery.count == 1 && recovery.first?.model == expectedModel && recovery.first?.wire == expectedWire)
-    #expect(fx.settings.llmProvider == .claude && fx.settings.llmModel == "claude-haiku-4-5" && fx.settings.dictationTranslationTarget == .german)
-    if !scenario.skipPolish {
+    #expect(fx.settings.llmProvider == .claude && fx.settings.llmModel == "claude-haiku-4-5" && fx.settings.translateKeyTarget == .german)
+    if !skipPolish {
       await fx.starter.toggle(source: .toggleHotkey, polishIntent: .skipPolish)
       #expect(recovery.count == 1 && fx.kernelDriver.llmPolish.llmProvider == .claude)
     }
+  }
+
+  /// #5005 §3.3: the key's language is frozen before the recovery suspension, so a language
+  /// chosen while the press starts applies only to the next take.
+  @Test("a translate press freezes the key's language before recovery arms; a change mid-start reaches only the next take")
+  func translatePressFreezesTheLanguageAcrossTheRecoverySuspension() async throws {
+    var fxBox: Fixture?
+    let fx = Self.makeFixture(duringRecoveryArm: { fxBox?.settings.translateKeyTarget = .hindi })
+    fxBox = fx
+    fx.settings.llmProvider = .claude
+    fx.settings.llmModel = "claude-haiku-4-5"
+    fx.settings.translateKeyTarget = .german
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    _ = await fx.starter.start(polishIntent: .translate)
+    let config = try #require(fx.kernelDriver.currentSessionConfig)
+    #expect(config.translationTarget == .german)
+    #expect(fx.settings.translateKeyTarget == .hindi)
+  }
+
+  /// #5005 §5: a press that joins a running take does not change that take's intent or language.
+  @Test("a translate press that joins a running configured take keeps it configured, with no language")
+  func joiningKeepsTheRunningIntent() async throws {
+    let fx = Self.makeFixture()
+    fx.settings.llmProvider = .claude
+    fx.settings.llmModel = "claude-haiku-4-5"
+    fx.settings.translateKeyTarget = .german
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    _ = await fx.starter.start(polishIntent: .configured)
+    let running = try #require(fx.kernelDriver.currentSessionConfig)
+    #expect(fx.kernelDriver.state.isActive)
+    _ = await fx.starter.start(polishIntent: .translate)
+    let after = try #require(fx.kernelDriver.currentSessionConfig)
+    #expect(after.polishIntent == .configured && running.polishIntent == .configured)
+    #expect(after.translationTarget == nil)
   }
 
   @Test func lastUserStopAccessIsThreadedFromFinalizer() async {

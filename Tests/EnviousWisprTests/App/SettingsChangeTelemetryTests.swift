@@ -547,6 +547,42 @@ import Testing
       #expect(emitted[2].0 == "chord" && emitted[2].1 == "unset")
     }
 
+    /// #5005: Record and translate reports its binding's shape like Record without AI Polish, and
+    /// the key's language is never sent.
+    @Test("Record and translate routes to its own shape only, and its language to nothing")
+    func recordTranslatedShapeAndSilentLanguage() {
+      #expect(
+        SettingsProjection.logicals(for: .recordTranslatedBinding)
+          == [.recordTranslatedHotkeyShape])
+      #expect(
+        SettingsProjection.Logical.recordTranslatedHotkeyShape.rawValue
+          == "record_translated_hotkey_shape")
+      #expect(SettingsProjection.logicals(for: .translateKeyTarget).isEmpty)
+
+      let (settings, telemetry, box, _) = makeHarness()
+      defer { TelemetryService.shared.testEventHook = nil }
+      settings.recordTranslatedBinding = .keyboard(keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+      telemetry.flush()
+      settings.recordTranslatedBinding = .keyboard(keyCode: 17, modifiers: [.control, .option])
+      telemetry.flush()
+      settings.translateKeyTarget = .german
+      telemetry.flush()
+      settings.recordTranslatedBinding = .unbound
+      telemetry.flush()
+      let emitted = deltas(box, setting: "record_translated_hotkey_shape").map {
+        ($0.stringProps["from"], $0.stringProps["to"])
+      }
+      #expect(emitted.count == 3)
+      #expect(emitted[0].0 == "unset" && emitted[0].1 == "modifier_only")
+      #expect(emitted[1].0 == "modifier_only" && emitted[1].1 == "chord")
+      #expect(emitted[2].0 == "chord" && emitted[2].1 == "unset")
+      // No delta anywhere carries the language.
+      #expect(!box.all.isEmpty)
+      for delta in box.all {
+        #expect(!delta.stringProps.values.contains("de"), "\(delta.stringProps)")
+      }
+    }
+
     /// Discriminates the onboarding fan-out: the suppression branch must clear
     /// pending state and advance the baseline for EVERY returned logical. If that
     /// loop handled only the first, the stale second logical would emit here.

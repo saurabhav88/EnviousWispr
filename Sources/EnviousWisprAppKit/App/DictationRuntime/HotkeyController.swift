@@ -36,6 +36,10 @@ final class HotkeyController {
   /// running-session signal at the press or `markExecutingStartJoined` once the start finds one,
   /// and keeps the press's stop; this check covers interference decided before either.
   private var joinedSessionID: String?
+  /// #5005 §3.9: Record and translate eligibility as it stood when this controller was built,
+  /// pushed by `install()` before the launch registration. Later changes arrive through
+  /// `setRecordTranslatedEligible`.
+  private let initialRecordTranslatedEligible: Bool
 
   var hotkeyDescription: String { hotkeyService.hotkeyDescription }
 
@@ -49,12 +53,20 @@ final class HotkeyController {
     hotkeyService: HotkeyService,
     starter: RecordingStarter,
     finalizer: RecordingFinalizer,
-    settings: SettingsManager
+    settings: SettingsManager,
+    initialRecordTranslatedEligible: Bool = false
   ) {
     self.hotkeyService = hotkeyService
     self.starter = starter
     self.finalizer = finalizer
     self.settings = settings
+    self.initialRecordTranslatedEligible = initialRecordTranslatedEligible
+  }
+
+  /// #5005 §3.9: the selected model's translation eligibility changed; the hotkey service arms or
+  /// disarms Record and translate on it.
+  func setRecordTranslatedEligible(_ eligible: Bool) {
+    hotkeyService.recordTranslatedEligible = eligible
   }
 
   /// Push the initial key/modifier/mode configuration and wire the six
@@ -79,6 +91,10 @@ final class HotkeyController {
     hotkeyService.toggleKeyCode = settings.toggleKeyCode
     hotkeyService.toggleModifiers = settings.toggleModifiers
     hotkeyService.recordUnpolishedBinding = settings.recordUnpolishedBinding
+    // #5005: eligibility first, so the saved Record and translate binding is never armed for a
+    // model that cannot translate, even for the moment between the two assignments.
+    hotkeyService.recordTranslatedEligible = initialRecordTranslatedEligible
+    hotkeyService.recordTranslatedBinding = settings.recordTranslatedBinding
     hotkeyService.onToggleRecording = { [weak starter] intent in
       guard let starter else {
         Self.reportNilCollaborator(callback: "onToggleRecording")

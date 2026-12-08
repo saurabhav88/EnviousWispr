@@ -184,10 +184,10 @@
       #expect(payload["modifiers"] as? UInt == 0, "a lone modifier stores no modifiers")
       #expect(settings.toggleKeyCode == ModifierKeyCodes.rightCommand)
 
-      // F2, F6, F8, F9 and F5 with Control-Shift: no default and no Mac shortcut uses them.
+      // F2, F6, F7, F8, F9 and F5 with Control-Shift: no default and no Mac shortcut uses them.
       for (role, keyCode) in [
-        ("cancel", 120), ("recordUnpolished", 97), ("quickAdd", 100), ("pasteLast", 101),
-        ("copyLast", 96),
+        ("cancel", 120), ("recordUnpolished", 97), ("recordTranslated", 98), ("quickAdd", 100),
+        ("pasteLast", 101), ("copyLast", 96),
       ] {
         let saved = await dispatcher.handle(
           .shortcutSet,
@@ -201,6 +201,9 @@
       #expect(
         settings.recordUnpolishedBinding
           == .keyboard(keyCode: 97, modifiers: [.control, .shift]))
+      #expect(
+        settings.recordTranslatedBinding
+          == .keyboard(keyCode: 98, modifiers: [.control, .shift]))
       #expect(settings.copyLastModifiers == [.control, .shift])
 
       // shortcut.clear clears optional recordUnpolished and refuses required roles.
@@ -209,6 +212,11 @@
       #expect(cleared["role"] as? String == "recordUnpolished")
       #expect(cleared["binding"] is NSNull)
       #expect(settings.recordUnpolishedBinding == .unbound)
+      let clearedTranslate = try #require(
+        self.payload(await dispatcher.handle(.shortcutClear, args: ["role": "recordTranslated"])))
+      #expect(clearedTranslate["role"] as? String == "recordTranslated")
+      #expect(clearedTranslate["binding"] is NSNull)
+      #expect(settings.recordTranslatedBinding == .unbound)
       #expect(
         code(await dispatcher.handle(.shortcutClear, args: ["role": "record"])) == "checkFailed")
       #expect(code(await dispatcher.handle(.shortcutClear, args: [:])) == "badArgs")

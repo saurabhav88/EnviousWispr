@@ -401,9 +401,8 @@ struct AIPolishSettingsView: View {
 
   var body: some View {
     @Bindable var settings = settings
-    let canTranslate = Self.canTranslate(
-      provider: settings.llmProvider, ollamaModel: settings.ollamaModel,
-      ollama: setup.ollamaSetup)
+    let canTranslate = TranslationAvailability.canTranslate(
+      settings: settings, ollama: setup.ollamaSetup)
 
     SettingsContentView {
       // ── AI Polish master switch (slide toggle, on its own card) ──
@@ -470,8 +469,12 @@ struct AIPolishSettingsView: View {
             if canTranslate {
               SettingsMenuPicker(
                 title: String(localized: SettingsItemCopy.AIPolish.translationTitle),
-                selection: $settings.dictationTranslationTarget,
-                valueLabel: translationLabel(settings.dictationTranslationTarget)
+                // Interim (#5005 chunk 2): this row now edits the Record and translate key's
+                // language until the Keybinds row replaces it; "same as spoken" is not a value.
+                selection: Binding<DictationTranslationTarget?>(
+                  get: { settings.translateKeyTarget },
+                  set: { if let target = $0 { settings.translateKeyTarget = target } }),
+                valueLabel: translationLabel(settings.translateKeyTarget)
               ) {
                 Text(SettingsItemCopy.AIPolish.translationSameAsSpoken)
                   .tag(DictationTranslationTarget?.none)
@@ -499,20 +502,6 @@ struct AIPolishSettingsView: View {
   /// language the cloud engine can be asked for, so it is not here (`lockCode == code` drops it).
   static var translationLanguageRows: [LanguageCatalog.Entry] {
     LanguageCatalog.sortedForDisplay.filter { $0.code == $0.lockCode }
-  }
-
-  /// The row is usable for Claude, OpenAI and Gemini, and for Ollama only when the selected model
-  /// is hosted and the prompt planner would send it the cloud prompt (an S1-mini or EG-1 id never
-  /// is), the same decision the take makes (#5005).
-  static func canTranslate(
-    provider: LLMProvider, ollamaModel: String, ollama: OllamaSetupService
-  ) -> Bool {
-    guard provider.supportsDictationTranslation else { return false }
-    guard provider == .ollama else { return true }
-    return ollama.modelIsHosted(ollamaModel)
-      && DefaultPromptPlanner.family(
-        for: .ollama, modelID: ollamaModel, ollamaIsRemote: true, egOneFamily: .egOneFixed)
-        == .cloudFixed
   }
 
   private func translationLabel(_ target: DictationTranslationTarget?) -> String {

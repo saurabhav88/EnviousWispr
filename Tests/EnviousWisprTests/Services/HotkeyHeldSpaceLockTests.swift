@@ -343,4 +343,88 @@ struct HotkeyHeldSpaceLockTests {
     rig.service.unregisterCancelHotkey()
     await release(rightCmd, at: 10.8)
   }
+
+  @Test(
+    "A greyed bare Translate key starts nothing and Space passes; once eligible it starts and Space locks it (#5005)"
+  )
+  func ineligibleBareTranslateKeyIsInert() async {
+    let rig = Rig()
+    let rightCmd = ModifierKeyCodes.rightCommand
+    rig.service.recordTranslatedBinding = .keyboard(keyCode: rightCmd, modifiers: [])
+    rig.service.reapplyAppShortcutBinding(.recordTranslated)
+    func press(_ key: UInt16, at t: TimeInterval) async {
+      rig.clock.now = 500 + t
+      await rig.keyboard.press(key, at: 500 + t)
+    }
+    func release(_ key: UInt16, at t: TimeInterval) async {
+      rig.clock.now = 500 + t
+      await rig.keyboard.release(key, at: 500 + t)
+    }
+
+    // Ineligible (the default): the saved key is not admitted and does not enable hold-and-Space.
+    await press(rightCmd, at: 0)
+    #expect(await rig.space(1.0) == .pass)
+    _ = await rig.space(1.1, .keyUp)
+    await release(rightCmd, at: 1.5)
+    #expect(rig.rows.isEmpty)
+    #expect(rig.driver.enteredCount == 0)
+    #expect(rig.published.isEmpty)
+
+    // Eligible: the same key starts a Translate take and Space locks it.
+    rig.service.recordTranslatedEligible = true
+    await press(rightCmd, at: 3.0)
+    await rig.driver.resolve(.recording("T1"))
+    #expect(await rig.space(4.0) == .consume)
+    #expect(await rig.space(4.1, .keyUp) == .consume)
+    #expect(rig.published == ["T1"])
+    #expect(rig.rows.last?.recordRole == "record_translated")
+    await release(rightCmd, at: 4.5)
+    #expect(rig.stops == 0 && rig.service.isRecordingLocked)
+  }
+
+  @Test(
+    "Losing eligibility stops a held Translate take once through the normal stop; a Toggle take keeps running (#5005)"
+  )
+  func eligibilityLossSettlesOnlyAnOwnedPushToTalkTake() async {
+    let rig = Rig()
+    let rightCmd = ModifierKeyCodes.rightCommand
+    let stopped = HotkeyGlobeKeyTests.CallbackWaiter()
+    rig.service.onStopRecording = {
+      rig.stops += 1
+      stopped.note()
+    }
+    rig.service.recordTranslatedBinding = .keyboard(keyCode: rightCmd, modifiers: [])
+    rig.service.recordTranslatedEligible = true
+    rig.service.reapplyAppShortcutBinding(.recordTranslated)
+
+    // Held push-to-talk Translate take: loss settles it once, as a normal stop, never a cancel.
+    rig.clock.now = 500
+    await rig.keyboard.press(rightCmd, at: 500)
+    await rig.driver.resolve(.recording("T1"))
+    rig.service.recordTranslatedEligible = false
+    await stopped.wait(until: 1)
+    #expect(rig.stops == 1)
+    #expect(rig.cancels == 0)
+    rig.clock.now = 501
+    await rig.keyboard.release(rightCmd, at: 501)
+    #expect(rig.stops == 1, "the later release must not stop a second time")
+
+    // Toggle: the running take is not the engine's to stop, so loss leaves it recording.
+    rig.service.recordingMode = .toggle
+    var toggles: [DictationPolishIntent] = []
+    let settled = HotkeyGlobeKeyTests.CallbackWaiter()
+    rig.service.onToggleRecording = { toggles.append($0) }
+    rig.service.onQueuedToggleSettledForTesting = { settled.note() }
+    rig.service.recordTranslatedEligible = true
+    rig.clock.now = 510
+    await rig.keyboard.press(rightCmd, at: 510)
+    await rig.keyboard.release(rightCmd, at: 510.1)
+    await settled.wait(until: 1)
+    #expect(toggles == [.translate])
+    rig.service.recordTranslatedEligible = false
+    await Task.yield()
+    #expect(rig.stops == 1)
+    #expect(rig.cancels == 0)
+    #expect(toggles == [.translate])
+  }
 }

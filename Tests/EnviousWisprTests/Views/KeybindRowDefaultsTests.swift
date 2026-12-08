@@ -33,6 +33,7 @@ struct KeybindRowDefaultsTests {
         == .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: []))
     #expect(ShortcutRole.cancel.defaultBinding == .keyboard(keyCode: 53, modifiers: []))
     #expect(ShortcutRole.recordUnpolished.defaultBinding == .unbound)
+    #expect(ShortcutRole.recordTranslated.defaultBinding == .unbound)
     #expect(
       ShortcutRole.quickAdd.defaultBinding
         == .keyboard(keyCode: 13, modifiers: [.control, .shift]))
@@ -113,6 +114,8 @@ struct KeybindRowDefaultsTests {
     #expect(service.recordBinding == ShortcutRole.record.defaultBinding)
     #expect(service.cancelBinding == ShortcutRole.cancel.defaultBinding)
     #expect(service.recordUnpolishedBinding == .unbound)
+    #expect(service.recordTranslatedBinding == .unbound)
+    #expect(service.recordTranslatedEligible == false, "greyed until the model is known to translate")
     #expect(service.quickAddBinding == ShortcutRole.quickAdd.defaultBinding)
     #expect(service.binding(for: .pasteLast) == ShortcutRole.pasteLast.defaultBinding)
     #expect(service.binding(for: .copyLast) == ShortcutRole.copyLast.defaultBinding)

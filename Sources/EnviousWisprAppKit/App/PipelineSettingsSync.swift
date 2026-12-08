@@ -370,6 +370,9 @@ final class PipelineSettingsSync {
     case .recordUnpolishedBinding:
       hotkeyService.recordUnpolishedBinding = settings.recordUnpolishedBinding
       hotkeyService.reapplyAppShortcutBinding(.recordUnpolished)
+    case .recordTranslatedBinding:
+      hotkeyService.recordTranslatedBinding = settings.recordTranslatedBinding
+      hotkeyService.reapplyAppShortcutBinding(.recordTranslated)
     case .quickAddKeyCode:
       hotkeyService.quickAddKeyCode = settings.quickAddKeyCode
       hotkeyService.reapplyAppShortcutBinding(.quickAdd)
@@ -469,6 +472,10 @@ final class PipelineSettingsSync {
       .vadSensitivity, .vadEnergyGate, .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory,
       .remoteDesktopPasteMode, .smartInsertion, .languageMode, .englishSpelling, .useStreamingASR:
       break  // Frozen per recording; see `DictationSessionConfig`.
+    case .translateKeyTarget:
+      // #5005: read once by the Record and translate press (`RecordingStarter.makeSessionConfig`);
+      // a take already running keeps the language it started with.
+      break
     case .egOneSize:
       // #4473: the size new work freezes changed. The selected local model follows it like a
       // provider change: deferred while a running take, import or summary pins another model.

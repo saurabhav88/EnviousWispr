@@ -107,6 +107,20 @@ struct RecordingModeHelpTests {
         == Self.pushToTalkWithoutSpace)
   }
 
+  @Test("A bare Record and translate key lists hold plus Space only while it is eligible (#5005)")
+  func bareTranslateShowsSpaceOnlyWhenArmed() {
+    var saved = Self.bindings(record: .keyboard(keyCode: 49, modifiers: [.command]))
+    saved.recordTranslated = .keyboard(keyCode: 54, modifiers: [])
+    #expect(
+      RecordingModeHelpContent.lines(
+        isPushToTalk: true, bindings: saved.active(recordTranslatedEligible: true))
+        == Self.pushToTalkWithSpace)
+    #expect(
+      RecordingModeHelpContent.lines(
+        isPushToTalk: true, bindings: saved.active(recordTranslatedEligible: false))
+        == Self.pushToTalkWithoutSpace)
+  }
+
   @Test("Only the ways to record are bullets")
   func bulletsAreTheWaysToRecord() {
     #expect(Self.pushToTalkWithSpace.filter(\.isBullet) == [.hold, .doublePress, .holdAndSpace])

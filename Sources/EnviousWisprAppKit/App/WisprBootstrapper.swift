@@ -1085,6 +1085,14 @@ package final class WisprBootstrapper {
     // #1175: the live telemetry sink is constructor-injected so it is in place
     // before `start()` runs any registration (heart path + bootstrap ordering).
     let hotkeyService = HotkeyService(effects: makeHotkeyEffects(), telemetry: .live)
+    // #5005 §3.9: the one Record and translate eligibility, seeded from the cached model list
+    // now, before `DictationRuntime` hands it to the hotkey wiring and before the launch
+    // registration. Recomputed from the settings fanout below, the Ollama list commits it observes
+    // itself, and app activation (`applicationDidBecomeActive`).
+    let translateKeyEligibility = TranslateKeyEligibility(
+      settings: settings, ollama: setup.ollamaSetup,
+      requestOllamaRefresh: { [weak setup] in setup?.requestOffPageOllamaRefresh() })
+    translateKeyEligibility.start()
     // #4532 D3: a returning Accessibility grant installs the missing keyboard listener at once.
     permissions.onAccessibilityGranted = { [weak hotkeyService] in
       hotkeyService?.accessibilityDidReturn()
@@ -1604,11 +1612,13 @@ package final class WisprBootstrapper {
         bluetoothAwarenessPresenterHolder, weak egOneCoordinator = egOneUpgrade?.coordinator,
         weak learnFromEdits, weak appWindowCoordinator, polishSetupMonitorHolder,
         remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak kernelDriver,
-        asrManager
+        asrManager, weak translateKeyEligibility
       ] key
       in
       guard let settingsSync, let settings else { return }
       settingsSync.handleSettingChanged(key, settings: settings)
+      // #5005 §3.9: after the sync applied a provider or model change (it may mirror the model).
+      translateKeyEligibility?.settingChanged(key)
       if key == .shareUsageMetrics { idleMemoryObserverForSettings?.usageMetricsChanged() }
       // #3147: a committed keep period or a threshold change is applied by the next sweep, now.
       switch key {
@@ -2257,7 +2267,9 @@ package final class WisprBootstrapper {
       // #4069: the coordinator is assigned to the box later in this init, so read it live.
       isDictationOffForMeeting: { [settings, meetingBox] in
         meetingBox.refusesDictation(turnedOff: settings.meetingTurnsOffDictation)
-      }
+      },
+      // #5005 §3.9: seeds the hotkey service before the launch registration and keeps it current.
+      translateKeyEligibility: translateKeyEligibility
     )
 
     // PR-B.3 of #763: menu bar surface home.
@@ -2413,6 +2425,9 @@ package final class WisprBootstrapper {
         },
         performOverlayCardAction: { [recordingOverlay] id, action in
           recordingOverlay.perform(action, on: id)
+        },
+        recordTranslatedEligible: { [weak translateKeyEligibility] in
+          translateKeyEligibility?.isEligible ?? false
         }
       )
     )
@@ -4351,6 +4366,8 @@ package final class WisprBootstrapper {
     // #3438: after the pane-scoped probe above, so a visible watch is never doubled.
     polishSetup.monitor.applicationDidBecomeActive()
     polishSetup.summary.monitor.applicationDidBecomeActive()
+    // #5005 §3.9: an Ollama model the cached list does not know is asked about once, off-page.
+    dictationRuntime.translateKeyEligibility?.applicationDidBecomeActive()
     // #958: proactive foreground check (post-sleep freshness), strict >=3600 gated.
     sparkleUpdateController.updateCoordinator?.checkForUpdatesProactively(trigger: "foreground")
   }

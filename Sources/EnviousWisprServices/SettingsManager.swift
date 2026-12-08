@@ -72,6 +72,8 @@ public final class SettingsManager {
     case cancelModifiers
     /// #5109: optional second recording keybind that skips AI Polish for one take.
     case recordUnpolishedBinding
+    /// #5005: optional record keybind whose take is translated into `translateKeyTarget`.
+    case recordTranslatedBinding
     case quickAddKeyCode
     case quickAddModifiers
     case pasteLastKeyCode
@@ -111,6 +113,8 @@ public final class SettingsManager {
     case languageMode
     /// #3124: the English spelling preference; frozen per recording with `languageMode`.
     case englishSpelling
+    /// #5005: the language a Record and translate take is translated into.
+    case translateKeyTarget
     /// #4473: the EG-1 size preference.
     case egOneSize
     case selectedInputDeviceUID
@@ -184,7 +188,7 @@ public final class SettingsManager {
     "autoCopyToClipboard", "meetingCaptureCallSound", "meetingCallSoundExplained", "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute", "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingCallDetection", "meetingCallAppsOff", "meetingCallNoCounts", "meetingCallFirstTipShown", "meetingLanguageMode", "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage", "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
     "vadSensitivity", "vadEnergyGate", "silentMicWarnings", "onboardingState", "hasCompletedOnboarding",
     SettingsManager.onboardingCheckpointKey,
-    "cancelKeyCode", "cancelModifiersRaw", "recordUnpolishedBinding",
+    "cancelKeyCode", "cancelModifiersRaw", "recordUnpolishedBinding", "recordTranslatedBinding",
     "toggleKeyCode", "toggleModifiersRaw",
     "quickAddKeyCode", "quickAddModifiersRaw",
     "pasteLastKeyCode", "pasteLastModifiersRaw", "copyLastKeyCode", "copyLastModifiersRaw",
@@ -197,7 +201,7 @@ public final class SettingsManager {
     "spokenPunctuationStartWords", "spokenPunctuationEnglishPeriodWord", "casualModeEnabled",
     "crashRecoveryEnabled", "shareUsageMetrics", "sendCrashReports", "contactsSyncOnLaunchEnabled",
     "isDebugModeEnabled", "debugLogLevel",
-    "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling", "dictationTranslationTarget",
+    "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling", SettingsManager.translateKeyTargetKey,
     "selectedInputDeviceUID", "preferredInputDeviceIDOverride", "inputChannelByDeviceUID",
     "useStreamingASR", "livePreviewEnabled", "livePreviewEngine",
     "warmEnginePolicy", "appearancePreference",
@@ -210,6 +214,7 @@ public final class SettingsManager {
     WhatsNewConstants.lastSeenVersionDefaultsKey,
     globeGuidanceClaimKey,
     recordingDisclosureCohortKey, recordingDisclosureAcknowledgedKey,
+    translationMovedNoticeCohortKey, translationMovedNoticeAcknowledgedKey,
     lastHistoryTabKey,
   ]
 
@@ -285,6 +290,39 @@ public final class SettingsManager {
     }
     isRecordingDisclosureUpgrade = cohort == "upgrade"
     recordingDisclosureAcknowledged = defaults.bool(forKey: Self.recordingDisclosureAcknowledgedKey)
+  }
+
+  // MARK: - Translation moved notice (#5005)
+
+  /// The persisted key of `translateKeyTarget`. Kept as the v2.6.2 name so a language chosen in the
+  /// old AI Polish picker becomes the Record and translate key's language unchanged.
+  nonisolated static let translateKeyTargetKey = "dictationTranslationTarget"
+  /// #5005 §3.4: whether this install had chosen a translation language before translation moved to
+  /// Keybinds, decided ONCE at the first launch of a build that has the key, from the raw stored
+  /// value read before any target write, and stored (false for absent or invalid input), so a
+  /// language chosen later never puts a fresh install in the cohort. Not a user setting: no
+  /// `SettingKey`, no settings delta, no snapshot (like `recordingDisclosureCohortKey`).
+  private nonisolated static let translationMovedNoticeCohortKey = "translationMovedNoticeCohort"
+  /// #5005 §3.4: the user dismissed the History banner saying translation moved to Keybinds.
+  private nonisolated static let translationMovedNoticeAcknowledgedKey =
+    "translationMovedNoticeAcknowledged"
+
+  /// True when this install had a translation language saved before translation moved to Keybinds.
+  public private(set) var isTranslationMovedNoticeCohort = false
+  /// True once the translation-moved banner was dismissed.
+  public private(set) var translationMovedNoticeAcknowledged = false
+
+  /// The History banner shows only to that cohort, until it is dismissed.
+  public var showsTranslationMovedNotice: Bool {
+    isTranslationMovedNoticeCohort && !translationMovedNoticeAcknowledged
+  }
+
+  /// Records that the translation-moved banner was dismissed. Opening Keybinds from the banner is
+  /// not a dismissal.
+  public func acknowledgeTranslationMovedNotice() {
+    guard !translationMovedNoticeAcknowledged else { return }
+    translationMovedNoticeAcknowledged = true
+    defaults.set(true, forKey: Self.translationMovedNoticeAcknowledgedKey)
   }
 
   /// Claim the right to present the Globe-key guidance, exactly once per install.
@@ -1291,6 +1329,25 @@ public final class SettingsManager {
 
   private nonisolated static let recordUnpolishedBindingKey = "recordUnpolishedBinding"
 
+  /// Record and translate (#5005): optional record keybind whose take is translated into
+  /// `translateKeyTarget`. Persisted atomically like `recordUnpolishedBinding` and removed when
+  /// `.unbound`.
+  package var recordTranslatedBinding: ShortcutBinding {
+    didSet {
+      switch recordTranslatedBinding {
+      case .keyboard(let keyCode, let modifiers):
+        defaults.set(
+          ["keyCode": Int(keyCode), "modifiers": modifiers.rawValue],
+          forKey: Self.recordTranslatedBindingKey)
+      case .unbound:
+        defaults.removeObject(forKey: Self.recordTranslatedBindingKey)
+      }
+      onChange?(.recordTranslatedBinding)
+    }
+  }
+
+  private nonisolated static let recordTranslatedBindingKey = "recordTranslatedBinding"
+
   /// Decode an optional single-key shortcut dictionary from UserDefaults (#5109).
   /// Requires an integer `keyCode` in `0...UInt16.max` (preserving `0` = ANSI A); missing
   /// `modifiers` decodes as `0`; any present invalid/out-of-range `modifiers`, modifiers-only
@@ -1322,13 +1379,14 @@ public final class SettingsManager {
     return UInt(exactly: number)
   }
 
-  /// Every shortcut as the matcher reads it (#3106): the six saved bindings, so the menu and
+  /// Every shortcut as the matcher reads it (#3106): the seven saved bindings, so the menu and
   /// Settings ask `ShortcutMatcher` about what the user configured.
   package var shortcutBindings: ShortcutBindings {
     ShortcutBindings(
       record: .keyboard(keyCode: toggleKeyCode, modifiers: toggleModifiers),
       cancel: .keyboard(keyCode: cancelKeyCode, modifiers: cancelModifiers),
       recordUnpolished: recordUnpolishedBinding,
+      recordTranslated: recordTranslatedBinding,
       quickAdd: .keyboard(keyCode: quickAddKeyCode, modifiers: quickAddModifiers),
       pasteLast: .keyboard(keyCode: pasteLastKeyCode, modifiers: pasteLastModifiers),
       copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers))
@@ -1942,10 +2000,14 @@ public final class SettingsManager {
     }
   }
 
-  /// Next take's written language preference. Provider switches leave the choice intact.
-  package var dictationTranslationTarget: DictationTranslationTarget? {
+  /// The language a Record and translate take is translated into (#5005). Only takes started by
+  /// that key read it (`RecordingStarter.makeSessionConfig`, frozen per take); normal takes never
+  /// translate. Persisted as its raw code under the v2.6.2 key `dictationTranslationTarget`;
+  /// absent or invalid reads English and is not written back. Provider switches leave it intact.
+  package var translateKeyTarget: DictationTranslationTarget {
     didSet {
-      defaults.set(dictationTranslationTarget?.rawValue, forKey: "dictationTranslationTarget")
+      defaults.set(translateKeyTarget.rawValue, forKey: Self.translateKeyTargetKey)
+      onChange?(.translateKeyTarget)
     }
   }
 
@@ -2171,6 +2233,19 @@ public final class SettingsManager {
   public init(defaults: UserDefaults? = nil) {
     let defaults = defaults ?? SettingsDefaults.store
     self.defaults = defaults
+    // #5005 §3.4: the translation language as stored, read and decoded ONCE, before anything below
+    // can write a target. Runs after bootstrap's shared-defaults migration, which precedes every
+    // `SettingsManager`. A valid stored code is a language chosen in the old AI Polish picker:
+    // it becomes the Record and translate key's language and puts this install in the banner
+    // cohort, decided once and never recalculated from a later choice.
+    let storedTranslateKeyTarget = defaults.string(forKey: Self.translateKeyTargetKey)
+      .flatMap(DictationTranslationTarget.init(rawValue:))
+    if defaults.object(forKey: Self.translationMovedNoticeCohortKey) == nil {
+      defaults.set(storedTranslateKeyTarget != nil, forKey: Self.translationMovedNoticeCohortKey)
+    }
+    isTranslationMovedNoticeCohort = defaults.bool(forKey: Self.translationMovedNoticeCohortKey)
+    translationMovedNoticeAcknowledged = defaults.bool(
+      forKey: Self.translationMovedNoticeAcknowledgedKey)
     // #1176: backfill the durable everCompleted flag for users who completed
     // onboarding before it existed — runs at launch, BEFORE any Diagnostics restart
     // resets the legacy key, so their first restart still reads diagnostics_restart.
@@ -2328,6 +2403,8 @@ public final class SettingsManager {
 
     recordUnpolishedBinding = Self.decodeOptionalShortcutBinding(
       defaults.object(forKey: Self.recordUnpolishedBindingKey))
+    recordTranslatedBinding = Self.decodeOptionalShortcutBinding(
+      defaults.object(forKey: Self.recordTranslatedBindingKey))
 
     let savedQuickAddKeyCode = defaults.object(forKey: "quickAddKeyCode") as? Int
     quickAddKeyCode = UInt16(savedQuickAddKeyCode ?? SettingsDefaultValues.quickAddKeyCode)
@@ -2503,10 +2580,8 @@ public final class SettingsManager {
     englishSpelling =
       EnglishSpelling(rawValue: defaults.string(forKey: "englishSpelling") ?? "")
       ?? SettingsDefaultValues.englishSpelling
-    dictationTranslationTarget =
-      defaults.string(forKey: "dictationTranslationTarget")
-      .flatMap(DictationTranslationTarget.init(rawValue:))
-      ?? SettingsDefaultValues.dictationTranslationTarget
+    // Not written back: an absent or invalid stored code keeps reading English (#5005 §3.4).
+    translateKeyTarget = storedTranslateKeyTarget ?? SettingsDefaultValues.translateKeyTarget
     // #4473: no default here. Absent, and a value this build does not know, both load as nil
     // and are told apart at first resolution.
     egOneSize = defaults.string(forKey: Self.egOneSizeKey).flatMap(EGOneSize.init(rawValue:))
