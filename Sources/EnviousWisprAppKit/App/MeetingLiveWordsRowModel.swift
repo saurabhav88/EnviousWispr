@@ -741,10 +741,10 @@ final class MeetingLiveWordsRowModel {
           isLimitRefusal = true
         case .zeroCapacity?: notice = LivePreviewSettingsCopy.keptZeroCapacity
         case .noFreeSlot?: notice = LivePreviewSettingsCopy.packNoFreeSlot
-        // #5282: one Apple download runs at a time across the app; the running one may be
-        // another language started in Dictation, so never say THIS language is downloading.
+        // #5282: one Apple download runs at a time across the app; the running one may be this
+        // language or another, started in Dictation, so the sentence names neither.
         case .downloadInProgress?:
-          notice = String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload)
+          notice = String(localized: MeetingTranscriptionCopy.downloadSlotBusy)
         case .unsecured?, nil:
           // Installed and THEN threw, without our keep: macOS may delete it, so say so.
           let keptIt = fresh.kept.contains { $0.tag == tag }

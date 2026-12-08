@@ -421,7 +421,7 @@ struct MeetingLiveWordsRowModelTests {
     _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
     #expect(
       rig.model.visibleAppleNotice
-        == String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload))
+        == String(localized: MeetingTranscriptionCopy.downloadSlotBusy))
     #expect(rig.model.visibleAppleNotice != LivePreviewSettingsCopy.packDownloadInProgress)
     #expect(rig.mac.installCalls == ["fr-FR"], "German never started")
     gate.fire()

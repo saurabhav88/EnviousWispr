@@ -15547,6 +15547,29 @@
         }
       }
     },
+    "A language download is already running. Try again when it ends." : {
+      "comment" : "EnviousMeet Live Preview row: macOS refused this Apple download because a language download (this one or another, maybe started in Dictation) is already running.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Sprachdownload läuft bereits. Versuche es erneut, wenn er fertig ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un téléchargement de langue est déjà en cours. Réessayez une fois qu’il est terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya se está descargando un idioma. Vuelve a intentarlo cuando termine."
+          }
+        }
+      }
+    },
     "Choose my AI polish" : {
       "localizations" : {
         "de" : {

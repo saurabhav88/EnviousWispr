@@ -149,6 +149,9 @@ enum MeetingTranscriptionCopy {
   static let waitsForCurrentDownload = LocalizedStringResource(
     "Another language is downloading. Download this one when it ends.",
     comment: "EnviousMeet Live Preview row: the chosen Apple language waits because another Apple language is downloading.")
+  static let downloadSlotBusy = LocalizedStringResource(
+    "A language download is already running. Try again when it ends.",
+    comment: "EnviousMeet Live Preview row: macOS refused this Apple download because a language download (this one or another, maybe started in Dictation) is already running.")
   static let onThisMacHeading = LocalizedStringResource(
     "On this Mac",
     comment: "EnviousMeet Live Preview language window (Apple): heading over languages already downloaded.")

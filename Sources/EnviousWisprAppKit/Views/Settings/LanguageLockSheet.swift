@@ -561,13 +561,15 @@ private struct LanguagePickerManagedList: View {
           RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
             .strokeBorder(Color.stDivider, lineWidth: 1)
         )
-        if let note = section.note {
-          Text(note)
-            .font(.stHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.leading, 4)
-        }
+      }
+      // Outside the fold (#5282 review): a Remove can drop the list below full and fold it, and
+      // the sentence about that Remove must stay in view.
+      if let note = section.note {
+        Text(note)
+          .font(.stHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 4)
       }
     }
   }
