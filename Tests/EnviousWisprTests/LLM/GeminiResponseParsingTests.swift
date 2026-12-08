@@ -141,8 +141,8 @@ struct GeminiResponseParsingTests {
   }
 
   @Test(
-    "a stream that ends without a finish reason, or with CONTINUATION, returns its text marked unfinished",
-    arguments: [nil, "CONTINUATION"] as [String?])
+    "a stream that ends without STOP returns its text marked unfinished",
+    arguments: [nil, "CONTINUATION", "SAFETY", "OTHER"] as [String?])
   func streamingUnfinishedIsMarked(reason: String?) async throws {
     let tail = reason.map { #", "finishReason": "\#($0)""# } ?? ""
     let lines = [
@@ -155,6 +155,23 @@ struct GeminiResponseParsingTests {
     #expect(streamed.text == "Por favor")
     #expect(GeminiConnector.endedEarly(finishReason: streamed.finishReason))
     #expect(box.status == nil)
+  }
+
+  @Test("a final STOP framed as data: with no space still counts, after a usage-only event")
+  func streamingStopWithoutSpaceIsFinished() async throws {
+    let lines = [
+      #"data: {"candidates": [{"content": {"parts": [{"text": "Complete."}]}}]}"#,
+      "",
+      #"data:{"candidates": [{"finishReason": "STOP"}]}"#,
+      "",
+      #"data: {"usageMetadata": {"totalTokenCount": 12}}"#,
+    ]
+    let streamed = try await GeminiConnector.streamBodyPhase(
+      lines: sseStream(lines), statusCode: 200, config: config(),
+      onToken: { _ in }, recordStatus: { _ in })
+    #expect(streamed.text == "Complete.")
+    #expect(streamed.finishReason == "STOP")
+    #expect(GeminiConnector.endedEarly(finishReason: streamed.finishReason) == false)
   }
 
   // MARK: - Truncation-before-empty precedence (#1710 cloud review P2)

@@ -345,8 +345,12 @@ public struct GeminiConnector: TranscriptPolisher {
     for try await line in lines {
       // SSE format: lines prefixed with "data: " contain JSON
       // Empty lines delimit events, lines starting with ":" are comments
-      guard line.hasPrefix("data: ") else { continue }
-      let jsonString = String(line.dropFirst(6))
+      // #5005: the SSE field is `data:` with ONE optional space. A dropped final `STOP` would
+      // mark a complete reply unfinished, which a translation refuses.
+      guard line.hasPrefix("data:") else { continue }
+      var payload = line.dropFirst(5)
+      if payload.first == " " { payload = payload.dropFirst() }
+      let jsonString = String(payload)
 
       guard let jsonData = jsonString.data(using: .utf8),
         let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
@@ -396,13 +400,15 @@ public struct GeminiConnector: TranscriptPolisher {
     throw LLMError.classified(.outputTruncated)
   }
 
-  /// #5005: a reply Gemini did not finish. `CONTINUATION` says more output follows, and no
-  /// finish reason at all means the stream closed before the final chunk. The text is
-  /// returned, not rejected, so same-language polish keeps today's behavior; a translation
-  /// (and a meeting summary) refuses it through `LLMResult.stoppedEarly`, because the
-  /// same-language length checks that caught a fragment do not run on a translation.
+  /// #5005: a reply Gemini did not finish. Only `STOP` is a natural end. No finish reason at
+  /// all means the stream closed before the final chunk; `CONTINUATION` says more output
+  /// follows; `SAFETY`, `RECITATION`, `OTHER` and the rest stop mid-reply and can leave text
+  /// already sent. (`MAX_TOKENS` throws in `rejectTruncationIfNeeded` before this is read.)
+  /// The text is returned, not rejected, so same-language polish keeps today's behavior; a
+  /// translation and a meeting summary refuse it through `LLMResult.stoppedEarly`, because
+  /// the same-language length checks that caught a fragment do not run on a translation.
   static func endedEarly(finishReason: String?) -> Bool {
-    finishReason == nil || finishReason == "CONTINUATION"
+    finishReason != "STOP"
   }
 
   /// The diagnostics status a post-header body failure records (#1710). One
