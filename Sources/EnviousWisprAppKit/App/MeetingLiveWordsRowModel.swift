@@ -397,9 +397,13 @@ final class MeetingLiveWordsRowModel {
 
   /// Chooses a language for the current engine, exactly as picked (an Apple tag stays exact).
   /// With no engine saved, the window's engine is saved with it (#5282).
-  func selectLanguage(_ code: String) async {
+  /// `listedFor` is the engine the window listed `code` under: a row built before an engine
+  /// switch landed writes nothing, so it can never undo that switch.
+  func selectLanguage(_ code: String, listedFor: LivePreviewEngineChoice? = nil) async {
     let saved = environment.settings.meetingLiveWordsEngine
-    guard let engine = saved ?? effectiveEngine else { return }
+    guard let engine = saved ?? effectiveEngine, listedFor == nil || listedFor == engine else {
+      return
+    }
     selectionGeneration += 1
     environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: code)
     // The first pick that saves Universal chooses it, and choosing Universal asks for its
@@ -414,7 +418,10 @@ final class MeetingLiveWordsRowModel {
   /// choice is saved and nothing downloads (the row then says why).
   @discardableResult
   func selectAndDownloadApple(_ tag: String) -> DownloadOutcome {
-    guard let inventory, inventory.appleAvailable, inventory.appleSupportedTags.contains(tag) else {
+    guard let inventory, inventory.appleAvailable, inventory.appleSupportedTags.contains(tag),
+      // A row built before a switch to Universal landed never saves Apple again.
+      (environment.settings.meetingLiveWordsEngine ?? .apple) == .apple
+    else {
       return .notNeeded
     }
     selectionGeneration += 1

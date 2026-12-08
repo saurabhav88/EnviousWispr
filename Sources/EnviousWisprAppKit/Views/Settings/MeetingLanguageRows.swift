@@ -64,7 +64,8 @@ struct MeetingTranscriptLanguageRow: View {
           } label: {
             EnviousButtonLabel(MeetingTranscriptionCopy.switchToWhisper, size: .medium)
           }
-          .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+          .settingsButton(
+            .quiet, shape: .roundedRect, size: .medium, isEnabled: engine.canSwitchToWhisper)
           .settingsArrivalWithoutInheritedPlace()
           Button {
             model.transcriptLanguage = .auto
@@ -139,6 +140,9 @@ enum MeetingTranscriptionCopy {
   static let needsWhisperRow = LocalizedStringResource(
     "Choosing it switches the transcription model to Whisper.",
     comment: "EnviousMeet Transcript language window: the line under a language that needs Whisper.")
+  static let needsWhisperAfterMeeting = LocalizedStringResource(
+    "Choosing it switches to Whisper; download Whisper after the meeting.",
+    comment: "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.")
   static let onThisMacHeading = LocalizedStringResource(
     "On this Mac",
     comment: "EnviousMeet Live Preview language window (Apple): heading over languages already downloaded.")

@@ -52,6 +52,25 @@ struct MeetingTranscriptEngineRowModelTests {
     }
   }
 
+  @Test("#5282: Switch to Whisper is offered during a meeting only when Whisper is ready")
+  func switchToWhisperGate() async throws {
+    final class Activity { var active = false }
+    let activity = Activity()
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    let setup = WhisperSetupService(
+      engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded })
+    setup.isDictationInFlight = { false }
+    setup.isMeetingActive = { activity.active }
+    await setup.detectState()
+    let model = MeetingTranscriptEngineRowModel(
+      environment: .init(
+        settings: settings, whisperSetup: setup, isMeetingActive: { activity.active }))
+    try #require(!model.whisperReady)
+    #expect(model.canSwitchToWhisper, "idle: the press can start setup")
+    activity.active = true
+    #expect(!model.canSwitchToWhisper, "a meeting runs and Whisper is not here")
+  }
+
   /// #5282 review: a Needs Whisper pick saves the engine and language but never starts setup
   /// while Whisper's leftover files are being removed.
   @Test("#5282: a Whisper language pick during a Whisper removal saves but starts no download")

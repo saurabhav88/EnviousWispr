@@ -422,7 +422,7 @@ enum MeetingsCopy {
     "The engine and language for words shown while a meeting records.",
     comment: "EnviousMeet page: the short line under Live Preview.")
   static let liveWordsHelp = LocalizedStringResource(
-    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download, which starts when you choose it. Apple downloads wait while a meeting records or is being transcribed; a Universal download starts when the meeting ends. The full transcript is written after the meeting and does not depend on Live Preview.",
+    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download, which starts when you choose it. Apple downloads cannot start while a meeting records or is being transcribed. Start the download again after the meeting. A Universal download asked for during a meeting starts by itself when the meeting ends. The full transcript is written after the meeting and does not depend on Live Preview.",
     comment: "EnviousMeet page: help for Live Preview.")
   static let chooseEngine = LocalizedStringResource(
     "Choose an engine",

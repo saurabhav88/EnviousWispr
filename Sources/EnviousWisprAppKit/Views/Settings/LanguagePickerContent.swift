@@ -306,7 +306,7 @@ extension LanguagePickerContent {
     let options = model.languages(for: engine)
     let choose: (MeetingLiveWordsRowModel.LanguageOption) -> LanguagePickerRow = { option in
       row(option) {
-        Task { await model.selectLanguage(option.code) }
+        Task { await model.selectLanguage(option.code, listedFor: engine) }
         dismiss()
       }
     }
@@ -407,7 +407,8 @@ extension LanguagePickerContent {
           LanguagePickerButton(
             title: String(localized: MeetingTranscriptionCopy.downloadForMeetings),
             accessibilityLabel: MeetingTranscriptionCopy.downloadName(name),
-            isEnabled: idle, isDestructive: false
+            // One Apple download at a time: this one is offered again when the current one ends.
+            isEnabled: idle && model.appleDownloadingTag == nil, isDestructive: false
           ) {
             model.selectAndDownloadApple(pack.tag)
             dismiss()
@@ -485,7 +486,11 @@ extension LanguagePickerContent {
     let needsWhisper = all.filter { !MeetingWiring.engineSupports(engine, $0.lockCode) }.map { entry in
       dictationRow(
         entry, isSelected: entry.lockCode == locked,
-        requirement: String(localized: MeetingTranscriptionCopy.needsWhisperRow)
+        // Whisper's setup cannot start during a meeting: the choice is saved, its download waits.
+        requirement: String(
+          localized: engineModel.canSwitchToWhisper
+            ? MeetingTranscriptionCopy.needsWhisperRow
+            : MeetingTranscriptionCopy.needsWhisperAfterMeeting)
       ) {
         engineModel.lockOnWhisper(entry.lockCode)
         dismiss()

@@ -15933,6 +15933,29 @@
         }
       }
     },
+    "Choosing it switches to Whisper; download Whisper after the meeting." : {
+      "comment" : "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wechselt das Modell zu Whisper. Lade Whisper nach dem Meeting."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir fait passer à Whisper ; téléchargez Whisper après la réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, se cambia a Whisper; descarga Whisper después de la reunión."
+          }
+        }
+      }
+    },
     "Clashes with Copy last dictation: one needs a key the other uses on its own." : {
       "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Copy last dictation is the name of a keybind.",
       "localizations" : {
@@ -34138,25 +34161,25 @@
         }
       }
     },
-    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download, which starts when you choose it. Apple downloads wait while a meeting records or is being transcribed; a Universal download starts when the meeting ends. The full transcript is written after the meeting and does not depend on Live Preview." : {
+    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download, which starts when you choose it. Apple downloads cannot start while a meeting records or is being transcribed. Start the download again after the meeting. A Universal download asked for during a meeting starts by itself when the meeting ends. The full transcript is written after the meeting and does not depend on Live Preview." : {
       "comment" : "EnviousMeet page: help for Live Preview.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Während der Aufnahme eines Meetings zeigt die Live-Vorschau, was dein Mikrofon erfasst und was im Anruf gesagt wird. Apple nutzt die Spracherkennung auf diesem Mac und benötigt macOS 26 sowie einen Download pro Sprache. Universal funktioniert auf jedem unterstützten Mac und benötigt nur einen Download, der startet, sobald du Universal auswählst. Downloads für Apple werden zurückgestellt, solange ein Meeting aufgenommen oder transkribiert wird. Ein Download für Universal startet, sobald das Meeting endet. Das vollständige Transkript wird nach dem Meeting erstellt und hängt nicht von der Live-Vorschau ab."
+            "value" : "Während der Aufnahme eines Meetings zeigt die Live-Vorschau, was dein Mikrofon erfasst und was im Anruf gesagt wird. Apple nutzt die Spracherkennung auf diesem Mac und benötigt macOS 26 sowie einen Download pro Sprache. Universal funktioniert auf jedem unterstützten Mac und benötigt nur einen Download, der startet, sobald du Universal auswählst. Downloads für Apple können nicht starten, solange ein Meeting aufgenommen oder transkribiert wird. Starte den Download nach dem Meeting erneut. Ein Download für Universal, den du während eines Meetings anforderst, startet automatisch, sobald das Meeting endet. Das vollständige Transkript wird nach dem Meeting erstellt und hängt nicht von der Live-Vorschau ab."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pendant l’enregistrement d’une réunion, l’Aperçu en direct affiche ce que votre micro capte et ce qui se dit dans l’appel. Le moteur Apple s’appuie sur la reconnaissance vocale de ce Mac et nécessite macOS 26 ainsi qu’un téléchargement par langue. Le moteur Universal fonctionne sur tous les Mac compatibles et ne nécessite qu’un seul téléchargement, qui démarre dès que vous le choisissez. Les téléchargements du moteur Apple restent en attente pendant l’enregistrement ou la transcription d’une réunion ; celui du moteur Universal démarre à la fin de la réunion. La transcription complète est générée après la réunion, indépendamment de l’Aperçu en direct."
+            "value" : "Pendant l’enregistrement d’une réunion, l’Aperçu en direct affiche ce que votre micro capte et ce qui se dit dans l’appel. Le moteur Apple s’appuie sur la reconnaissance vocale de ce Mac et nécessite macOS 26 ainsi qu’un téléchargement par langue. Le moteur Universal fonctionne sur tous les Mac compatibles et ne nécessite qu’un seul téléchargement, qui démarre dès que vous le choisissez. Les téléchargements du moteur Apple ne peuvent pas démarrer pendant l’enregistrement ou la transcription d’une réunion. Relancez le téléchargement après la réunion. Un téléchargement du moteur Universal demandé pendant une réunion démarre automatiquement à la fin de celle-ci. La transcription complète est générée après la réunion, indépendamment de l’Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mientras se graba una reunión, la Vista previa en tiempo real muestra lo que capta tu micrófono y lo que se dice en la llamada. El motor de Apple usa el reconocimiento de voz de este Mac y requiere macOS 26 y una descarga por idioma. Universal funciona en cualquier Mac compatible y solo necesita una descarga, que se inicia al elegir Universal. Las descargas del motor de Apple quedan en espera mientras se graba o se transcribe una reunión. La descarga de Universal se inicia cuando termina la reunión. La transcripción completa se genera después de la reunión y no depende de la Vista previa en tiempo real."
+            "value" : "Mientras se graba una reunión, la Vista previa en tiempo real muestra lo que capta tu micrófono y lo que se dice en la llamada. El motor de Apple usa el reconocimiento de voz de este Mac y requiere macOS 26 y una descarga por idioma. Universal funciona en cualquier Mac compatible y solo necesita una descarga, que se inicia al elegir Universal. Las descargas del motor de Apple no pueden iniciarse mientras se graba o se transcribe una reunión. Vuelve a iniciar la descarga después de la reunión. Una descarga de Universal pedida durante una reunión se inicia sola cuando termina la reunión. La transcripción completa se genera después de la reunión y no depende de la Vista previa en tiempo real."
           }
         }
       }

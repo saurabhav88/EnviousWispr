@@ -759,6 +759,20 @@ struct MeetingLiveWordsRowModelTests {
     #expect(content.managedSection == nil, "no kept list and nothing to explain")
   }
 
+  @Test("#5282: an Apple row built before a switch to Universal landed never saves Apple again")
+  func staleAppleRowsWriteNothing() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    // The switch saved Universal; the window's rows were built for Apple before it landed.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
+    #expect(rig.model.selectAndDownloadApple("de-DE") == .notNeeded)
+    await rig.model.selectLanguage("fr-FR", listedFor: .apple)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en")
+    #expect(rig.mac.installCalls.isEmpty)
+  }
+
   @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")
   func pickWithNoEngineSaved() async throws {
     let rig = Rig(dictation: .locked("de"))
