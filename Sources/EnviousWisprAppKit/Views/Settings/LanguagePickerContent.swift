@@ -344,7 +344,11 @@ extension LanguagePickerContent {
       }
     }
     var content = meetingLiveContent(rows: onMac, query: query)
-    content.heading = String(localized: MeetingTranscriptionCopy.onThisMacHeading).localizedUppercase
+    // #5282 review: "Select your language" only over rows to select; a search with no match at
+    // all keeps the plain heading above "No language matches your search."
+    if !content.rows.isEmpty {
+      content.heading = String(localized: MeetingTranscriptionCopy.onThisMacHeading).localizedUppercase
+    }
     content.extraSections = [
       LanguagePickerSection(
         id: "needsDownload",

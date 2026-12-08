@@ -95,7 +95,7 @@ enum LivePreviewSettingsCopy {
     localized: "macOS may remove this language. If it does, download it again.",
     comment: "Live Preview languages sheet: a kept language the app could not hold.")
   static let keptMissing = String(
-    localized: "Removed by macOS",
+    localized: "Deleted by macOS. It still uses one place.",
     comment: "Live Preview languages sheet: a kept language macOS deleted.")
   static func unsecuredNotice(_ name: String) -> String {
     String(

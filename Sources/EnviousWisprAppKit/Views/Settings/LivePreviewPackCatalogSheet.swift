@@ -37,7 +37,7 @@ import SwiftUI
 ///
 /// **#5123 changed one premise of that.** macOS deletes a downloaded language within seconds
 /// unless an app keeps a claim on it, so a language the user downloads here is now KEPT by us,
-/// and stopping that is ours to offer: the "Kept on this Mac" section has a visible Remove on
+/// and stopping that is ours to offer: the "Installed" section has a visible Remove on
 /// each kept row (founder, 2026-11-30). Languages Apple or another app put on the Mac are still
 /// not ours, and still have no Remove.
 struct LivePreviewPackCatalogSheet: View {

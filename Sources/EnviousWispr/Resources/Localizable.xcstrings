@@ -92851,29 +92851,6 @@
         }
       }
     },
-    "Removed by macOS" : {
-      "comment" : "Live Preview languages sheet: a kept language macOS deleted.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von macOS entfernt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimée par macOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminado por macOS"
-          }
-        }
-      }
-    },
     "Removing" : {
       "comment" : "Live Preview languages sheet: a Remove in progress.",
       "localizations" : {
@@ -93727,6 +93704,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos los idiomas instalados están en uso. Elimina uno en “Instalados” para descargar otro."
+          }
+        }
+      }
+    },
+    "Deleted by macOS. It still uses one place." : {
+      "comment" : "Live Preview languages sheet: a kept language macOS deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von macOS gelöscht. Belegt weiter einen Platz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée par macOS. Elle occupe toujours une place."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS lo eliminó. Sigue ocupando un lugar."
           }
         }
       }
