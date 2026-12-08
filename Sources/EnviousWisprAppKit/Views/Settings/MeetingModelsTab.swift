@@ -447,7 +447,7 @@ enum MeetingLiveWordsEngineCards {
         ),
         (
           String(localized: presentation.languagesLabel),
-          MeetingsCopy.liveSpecLanguages(LanguageCatalog.all.count)
+          MeetingsCopy.liveSpecLanguages(MeetingLiveWordsChoice.universalLanguageCodes.count)
         ),
         (String(localized: presentation.runsOnLabel), String(localized: presentation.appleGPU)),
       ]

@@ -773,6 +773,19 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.mac.installCalls.isEmpty)
   }
 
+  @Test("#5282: a switch to Universal that clears the language downloads nothing until a pick")
+  func clearedSwitchWaitsForLanguage() async throws {
+    let rig = Rig()
+    rig.mac.supported.append("zh-HK")
+    rig.mac.installed.append("zh-HK")
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "zh-HK")
+    await rig.model.refresh()
+    await rig.model.selectEngine(.universal)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == nil, "Universal has no Cantonese")
+    #expect(rig.universal.starts == 0, "no transfer hidden behind the missing language")
+  }
+
   @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")
   func pickWithNoEngineSaved() async throws {
     let rig = Rig(dictation: .locked("de"))

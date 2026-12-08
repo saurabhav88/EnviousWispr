@@ -377,7 +377,9 @@ final class MeetingLiveWordsRowModel {
     // meeting); picking Apple lets a download nobody wants any more stop. Only the winning
     // selection reaches here.
     switch engine {
-    case .universal: _ = environment.startUniversalDownload()
+    // A switch that cleared the language (Universal has no Cantonese) waits for a language
+    // before downloading, so the row never hides a running transfer behind "choose a language".
+    case .universal: if kept != nil { _ = environment.startUniversalDownload() }
     case .apple: environment.previewChoiceChanged()
     }
     await refresh()

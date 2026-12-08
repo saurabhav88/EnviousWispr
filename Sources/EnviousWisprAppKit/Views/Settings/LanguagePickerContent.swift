@@ -344,7 +344,7 @@ extension LanguagePickerContent {
     content.managedSection = keptSection(model: model, dismiss: dismiss)
     let universalTitle = String(localized: MeetingTranscriptionCopy.useUniversal)
     content.footerOffer = LanguagePickerOffer(
-      text: MeetingTranscriptionCopy.universalOffer(LanguageCatalog.all.count),
+      text: MeetingTranscriptionCopy.universalOffer(MeetingLiveWordsChoice.universalLanguageCodes.count),
       button: LanguagePickerButton(
         title: universalTitle, accessibilityLabel: universalTitle, isEnabled: true,
         isDestructive: false
