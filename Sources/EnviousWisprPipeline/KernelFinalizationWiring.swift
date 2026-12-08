@@ -780,9 +780,7 @@ struct KernelFinalizationWiring {
       outcome.afmPrewarmOutcome = ctx.afmPrewarmOutcome
       outcome.afmPrewarmTakeID = ctx.afmPrewarmOutcome == nil ? nil : ctx.takeID
       outcome.polishNotice = result.polishNotice
-      if let target = ctx.requestedTranslationTarget,
-        target.rawValue != LanguageNormalizer.baseCode(ctx.language)
-      {
+      if let target = ctx.requestedTranslationTarget, !target.matchesSpokenLanguage(ctx.language) {
         if let notice = result.polishNotice, notice.leadIn == .failed {
           outcome.polishNotice = PolishNotice(
             leadIn: notice.leadIn, text: notice.text, isTranslationFailure: true)

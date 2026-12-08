@@ -957,6 +957,18 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   var wallNow: @MainActor () -> Date = { Date() }
 
   public func process(_ context: TextProcessingContext) async throws -> TextProcessingContext {
+    try await process(context, reportTranslationAdmission: { _ in })
+  }
+
+  /// #5005: `reportTranslationAdmission` is called once, just before the prompt is planned, with
+  /// the translation target this take actually sends. A local Ollama model reports nil. The
+  /// runner keeps that answer for the thrown and timed-out paths, where the step's returned
+  /// context never reaches it, so finalization never calls a take that was never asked to
+  /// translate a failed translation.
+  func process(
+    _ context: TextProcessingContext,
+    reportTranslationAdmission: @MainActor (DictationTranslationTarget?) -> Void
+  ) async throws -> TextProcessingContext {
     let fileBatchInput = self.fileBatchInput
     setupObservation = SetupObservation()
     // #3105: every caller (live take, file-import part, re-polish, recovery
@@ -983,8 +995,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     let localModel = polishModelID
     let usesDirectCloud = CloudModelMemory.cloudProviders.contains(provider)
     let translationTarget: DictationTranslationTarget? = context.requestedTranslationTarget.flatMap { target in
-      provider.supportsDictationTranslation
-        && target.rawValue != LanguageNormalizer.baseCode(context.language)
+      provider.supportsDictationTranslation && !target.matchesSpokenLanguage(context.language)
         ? target : nil
     }
     // #4353 D6: the operation's cloud model list, read with provider and model; every request
@@ -1315,10 +1326,21 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       }
     }
 
+    // #5005: Ollama translates only when this take's model gets the cloud prompt (a hosted
+    // model). The planner's own family decides, so S1-mini and EG-1 ids keep their training
+    // prompts. A local model gets today's same-language prompt and the take is not a
+    // translation. This one target feeds the prompt, the chatter strip and acceptance.
+    let effectiveTarget =
+      provider == .ollama
+        && DefaultPromptPlanner.family(
+          for: provider, modelID: model, ollamaIsRemote: ollamaRemote,
+          egOneFamily: .egOneFixed) != .cloudFixed
+      ? nil : translationTarget
+    reportTranslationAdmission(effectiveTarget)
     let plan = promptPlan(
       context: context, provider: provider, model: model, ollamaRemote: ollamaRemote,
       s1Control: s1Control, vocabularySnapshot: vocabularySnapshot,
-      namedLanguage: egOneDecision?.namedLanguage, translationTarget: translationTarget)
+      namedLanguage: egOneDecision?.namedLanguage, translationTarget: effectiveTarget)
     let envelope: PromptEnvelope
     if let batch = fileBatchInput {
       guard provider == batch.members[0].provider, model == batch.members[0].model,
@@ -1390,7 +1412,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // cleaned-empty skips still precede completion breadcrumbs and warmth stamps.
     // An opening translated into another language won't match the source words.
     let result =
-      translationTarget == nil
+      effectiveTarget == nil
       ? try response.removingModelChatter(dictation: context.text, provider: provider)
       : response
     let llmEnd = CFAbsoluteTimeGetCurrent()
@@ -1435,7 +1457,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
     return finishCleanedResult(
       result, context: context, mode: plan.mode, provider: provider, model: model,
-      ollamaRemote: ollamaRemote, family: plan.family, translationTarget: translationTarget)
+      ollamaRemote: ollamaRemote, family: plan.family, translationTarget: effectiveTarget)
   }
 
   private func promptPlan(

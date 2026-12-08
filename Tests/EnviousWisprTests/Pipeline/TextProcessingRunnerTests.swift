@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprLLM
+import EnviousWisprServices
 import Foundation
 import Testing
 
@@ -41,6 +42,67 @@ struct TextProcessingRunnerTests {
     #expect(result.context.requestedTranslationTarget == .german)
     #expect(result.context.language == "en")
     #expect(result.context.acceptedTranslationTarget == nil)
+  }
+
+  // MARK: #5005 an Ollama take is a translation only if its model was sent the translate prompt
+
+  /// How the polish dispatch ends. The two timeouts bracket the step's admission report:
+  /// `timeoutBeforeStep` never runs the step, `timeoutAfterStep` lets it finish then times out.
+  enum OllamaDispatchEnd: String, CaseIterable, CustomTestStringConvertible {
+    case success, providerThrows, timeoutBeforeStep, timeoutAfterStep
+    var testDescription: String { rawValue }
+  }
+
+  private func runOllamaTranslationTake(
+    remote: Bool, end: OllamaDispatchEnd
+  ) async throws -> TextProcessingRunResult {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let step = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    step.setPolish(provider: .ollama)
+    step.llmModel = remote ? "gpt-oss:20b-cloud" : "llama3.2:3b"
+    step.ollamaReadinessProbe = { _ in
+      .ready(facts: OllamaModelFacts(isRemote: remote, thinks: false))
+    }
+    step.makePolisher = { _, _, _, _ in
+      OllamaTranslationPolisher(fails: end == .providerThrows)
+    }
+    let executor: TextProcessingRunner.TimeoutExecutor =
+      switch end {
+      case .success, .providerThrows: { _, op in try await op() }
+      case .timeoutBeforeStep: { seconds, _ in throw TimeoutError(seconds: seconds) }
+      case .timeoutAfterStep: { seconds, op in
+          _ = try await op()
+          throw TimeoutError(seconds: seconds)
+        }
+      }
+    let runner = TextProcessingRunner(telemetry: .silent, timeoutExecutor: executor)
+    return try await runner.run(
+      rawText: "please send the update today", evidence: .locked("en"), targetAppName: nil,
+      steps: [step], translationTarget: spanish)
+  }
+
+  @Test("A local Ollama take is never left asking for a translation", arguments: OllamaDispatchEnd.allCases)
+  func localOllamaTakeIsNotATranslation(end: OllamaDispatchEnd) async throws {
+    let result = try await runOllamaTranslationTake(remote: false, end: end)
+
+    #expect(result.context.requestedTranslationTarget == nil)
+    #expect(result.context.acceptedTranslationTarget == nil)
+    // The ordinary polish notice is unchanged; only the translation label is not owed.
+    switch end {
+    case .success: #expect(result.polishNotice == nil)
+    case .providerThrows: #expect(result.polishNotice?.leadIn == .failed)
+    case .timeoutBeforeStep, .timeoutAfterStep: #expect(result.polishNotice?.leadIn == .skipped)
+    }
+  }
+
+  @Test("A hosted Ollama take keeps its target once the step admitted it", arguments: OllamaDispatchEnd.allCases)
+  func hostedOllamaTakeKeepsAdmittedTarget(end: OllamaDispatchEnd) async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let result = try await runOllamaTranslationTake(remote: true, end: end)
+
+    // Before the step runs nothing was sent, so nothing was asked of the model.
+    #expect(result.context.requestedTranslationTarget == (end == .timeoutBeforeStep ? nil : spanish))
+    #expect(result.context.acceptedTranslationTarget == (end == .success ? spanish : nil))
   }
 
   @Test("passes raw text, language, target app, and prior mutations through the real runner")
@@ -671,6 +733,24 @@ private final class RecordingStep: TextProcessingStep {
     runCount += 1
     seenInputs.append(context)
     return try await transform(context)
+  }
+}
+
+/// #5005: answers the translate prompt in Spanish and the same-language prompt in English, or
+/// fails the request when `fails` is set.
+private struct OllamaTranslationPolisher: TranscriptPolisher {
+  let fails: Bool
+
+  func polish(
+    text: String,
+    instructions: PolishInstructions,
+    config: LLMProviderConfig,
+    onToken: (@Sendable (String) -> Void)?
+  ) async throws -> LLMResult {
+    if fails { throw StepFailure(message: "Ollama request failed") }
+    return LLMResult(
+      polishedText: instructions.systemPrompt.contains("Translate this dictation")
+        ? "Por favor, envía la actualización hoy." : "Please send the update today.")
   }
 }
 

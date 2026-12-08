@@ -1,5 +1,6 @@
 import Testing
 
+@testable import EnviousWisprCore
 @testable import EnviousWisprPostProcessing
 
 // MARK: - Rule-set identity and registry construction (#1677, chunk 2)
@@ -71,5 +72,61 @@ struct LanguageRuleRegistryTests {
     #expect(LanguageRuleRegistry.production.ruleSet(forLanguage: "uk")?.baseCode == "uk")
     #expect(LanguageRuleRegistry.production.ruleSet(forLanguage: "fi") == nil)
     #expect(LanguageRuleRegistry.production.ruleSet(forLanguage: "en") == nil)
+  }
+
+  // MARK: - Dictation translation target (#5005)
+  //
+  // The target holds any dictation language, so these pin the same language-code edges the
+  // registry above folds: the target keeps Cantonese, Nynorsk and Javanese distinct.
+
+  @Test("every dictation language names itself in English for the translate prompt")
+  func translationTargetNamesEveryLanguage() throws {
+    for code in LanguageTypes.whisperSupportedLanguages.sorted() {
+      let target = try #require(DictationTranslationTarget(rawValue: code), "\(code)")
+      #expect(target.promptName != code, "Foundation has no English name for \(code)")
+    }
+    #expect(DictationTranslationTarget(rawValue: "jw")?.promptName == "Javanese")
+  }
+
+  @Test("a saved target decodes only a known code, whatever its case")
+  func translationTargetDecoding() {
+    #expect(DictationTranslationTarget(rawValue: "en") == .english)
+    #expect(DictationTranslationTarget(rawValue: "de") == .german)
+    #expect(DictationTranslationTarget(rawValue: "hi") == .hindi)
+    #expect(DictationTranslationTarget(rawValue: "ES")?.rawValue == "es")
+    #expect(DictationTranslationTarget(rawValue: "xx") == nil)
+    #expect(DictationTranslationTarget(rawValue: "") == nil)
+  }
+
+  @Test("each AI engine's translation eligibility is decided explicitly")
+  func translationEligibilityPerProvider() {
+    let expected: [LLMProvider: Bool] = [
+      .claude: true, .openAI: true, .gemini: true, .ollama: true,
+      .appleIntelligence: false, .egOne: false, .s1Mini: false, .none: false,
+    ]
+    #expect(Set(expected.keys) == Set(LLMProvider.allCases), "a new engine needs a decision here")
+    for provider in LLMProvider.allCases {
+      #expect(provider.supportsDictationTranslation == expected[provider], "\(provider)")
+    }
+  }
+
+  @Test("a target matches the spoken language without the registry's language folds")
+  func translationTargetMatchesSpokenLanguage() throws {
+    let cantonese = try #require(DictationTranslationTarget(rawValue: "yue"))
+    let chinese = try #require(DictationTranslationTarget(rawValue: "zh"))
+    let nynorsk = try #require(DictationTranslationTarget(rawValue: "nn"))
+    let norwegian = try #require(DictationTranslationTarget(rawValue: "no"))
+    let javanese = try #require(DictationTranslationTarget(rawValue: "jw"))
+    #expect(cantonese.matchesSpokenLanguage("zh") == false)
+    #expect(chinese.matchesSpokenLanguage("yue") == false)
+    #expect(cantonese.matchesSpokenLanguage("yue"))
+    #expect(nynorsk.matchesSpokenLanguage("no") == false)
+    #expect(norwegian.matchesSpokenLanguage("nn") == false)
+    #expect(nynorsk.matchesSpokenLanguage("nn"))
+    #expect(javanese.matchesSpokenLanguage("jv"))
+    #expect(javanese.matchesSpokenLanguage("jw"))
+    #expect(DictationTranslationTarget.german.matchesSpokenLanguage("de-DE"))
+    #expect(DictationTranslationTarget.german.matchesSpokenLanguage("en") == false)
+    #expect(DictationTranslationTarget.german.matchesSpokenLanguage(nil) == false)
   }
 }

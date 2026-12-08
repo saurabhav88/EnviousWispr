@@ -409,9 +409,16 @@ internal final class TextProcessingRunner {
       // #3438: stamped before the await, so it precedes everything the step observes.
       let polishObservedAt = step is LLMPolishStep ? polishSetup?.now() : nil
       var stepElapsedMs = 0.0
+      // #5005: what this dispatch's Ollama polish reported it sends as a translation target,
+      // nil until the step reports (a local model reports nil). Per dispatch, never shared.
+      let ollamaAdmission = TranslationAdmissionSlot()
       do {
         context = try await timeoutExecutor(budgetSeconds) {
-          try await step.process(input)
+          if let polish = step as? LLMPolishStep, polishProviderAtStart == .ollama {
+            return try await polish.process(
+              input, reportTranslationAdmission: { ollamaAdmission.target = $0 })
+          }
+          return try await step.process(input)
         }
         if let polishObservedAt {
           // A too-short dictation returns the step's bypassed context: no model was asked.
@@ -793,6 +800,12 @@ internal final class TextProcessingRunner {
         }
         // Heart & Limbs: limb failed, continue with input text
       }
+      // #5005: on success, throw and timeout alike, an Ollama take asked to translate only if
+      // its model was sent the translate prompt. A local model, or a timeout before the step
+      // decided, is not a translation, so finalization must not call it a failed one.
+      if polishProviderAtStart == .ollama {
+        context.requestedTranslationTarget = ollamaAdmission.target
+      }
       let timingLine = Self.stepTimingLine(
         name: stepName, milliseconds: stepElapsedMs, ran: true)
       Task { await logger.log(timingLine, level: .info, category: "Pipeline") }
@@ -882,4 +895,10 @@ internal final class TextProcessingRunner {
         "Dictation notice: Apple Intelligence polish failed. %@ is the reason, one sentence, already translated or from the system."
     )
   }
+}
+
+/// #5005: one runner dispatch's record of the translation target its Ollama polish admitted.
+@MainActor
+private final class TranslationAdmissionSlot {
+  var target: DictationTranslationTarget?
 }

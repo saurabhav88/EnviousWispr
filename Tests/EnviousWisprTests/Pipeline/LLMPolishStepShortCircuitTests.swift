@@ -259,20 +259,79 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.acceptedTranslationTarget == nil)
   }
 
-  @Test("Other cloud providers keep ordinary polish with a saved translation target")
-  func translationTargetDoesNotApplyToOpenAI() async throws {
+  @Test("OpenAI translates into any dictation language and reports the target it sent")
+  func openAITranslatesIntoSpanish() async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
     let counter = InvocationCounter()
-    let reply = "Mira bringt heute den Schlüssel."
+    let reply = "Claro, traigo la llave."
     let step = makeStep(counter: counter, result: reply)
-    var input = TextProcessingContext(text: "Mira bringt heute den Schlüssel", language: "de")
-    input.requestedTranslationTarget = .english
+    var input = TextProcessingContext(text: "Klar, ich bringe den Schlüssel mit.", language: "de")
+    input.requestedTranslationTarget = spanish
+    var reported: [DictationTranslationTarget?] = []
 
-    let result = try await step.process(input)
+    let result = try await step.process(input, reportTranslationAdmission: { reported.append($0) })
 
     let systemPrompt = try #require(await counter.systemPrompt)
-    #expect(systemPrompt.contains("Never translate it"))
+    #expect(systemPrompt.contains("Translate this dictation into Spanish."))
     #expect(result.polishedText == reply)
+    #expect(result.acceptedTranslationTarget == spanish)
+    #expect(reported == [spanish])
+  }
+
+  private func makeOllamaStep(
+    counter: InvocationCounter, result: String, remote: Bool
+  ) -> LLMPolishStep {
+    let step = makeStep(counter: counter, result: result, provider: .ollama)
+    step.llmModel = remote ? "gpt-oss:20b-cloud" : "llama3.2:3b"
+    step.ollamaReadinessProbe = { _ in
+      .ready(facts: OllamaModelFacts(isRemote: remote, thinks: false))
+    }
+    return step
+  }
+
+  @Test("A local Ollama model keeps ordinary same-language polish with a saved target")
+  func localOllamaIgnoresTranslationTarget() async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let cleaned = "Leave the spare key at reception."
+    let counter = InvocationCounter()
+    let step = makeOllamaStep(
+      counter: counter, result: "Here is the corrected text:\n\n" + cleaned, remote: false)
+    var input = TextProcessingContext(text: "leave the spare key at reception", language: "en")
+    let ordinary = try await step.process(input)
+    let ordinaryPrompt = try #require(await counter.systemPrompt)
+    input.requestedTranslationTarget = spanish
+    var reported: [DictationTranslationTarget?] = []
+
+    let result = try await step.process(input, reportTranslationAdmission: { reported.append($0) })
+
+    let systemPrompt = try #require(await counter.systemPrompt)
+    #expect(systemPrompt.utf8.elementsEqual(ordinaryPrompt.utf8))
+    #expect(systemPrompt.contains("Translate this dictation") == false)
+    // The same-language chatter strip ran, which a translation skips.
+    #expect(result.polishedText == cleaned)
+    #expect(result.polishedText == ordinary.polishedText)
+    #expect(result.polishValidatorGuard == nil)
     #expect(result.acceptedTranslationTarget == nil)
+    #expect(reported == [nil])
+  }
+
+  @Test("A hosted Ollama model gets the cloud translate prompt and reports its target")
+  func hostedOllamaTranslates() async throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let reply = "Claro, traigo la llave."
+    let counter = InvocationCounter()
+    let step = makeOllamaStep(counter: counter, result: reply, remote: true)
+    var input = TextProcessingContext(text: "Klar, ich bringe den Schlüssel mit.", language: "de")
+    input.requestedTranslationTarget = spanish
+    var reported: [DictationTranslationTarget?] = []
+
+    let result = try await step.process(input, reportTranslationAdmission: { reported.append($0) })
+
+    let systemPrompt = try #require(await counter.systemPrompt)
+    #expect(systemPrompt.contains("Translate this dictation into Spanish."))
+    #expect(result.polishedText == reply)
+    #expect(result.acceptedTranslationTarget == spanish)
+    #expect(reported == [spanish])
   }
 
   @Test("An exact source-language echo is rejected when Hindi is requested")
