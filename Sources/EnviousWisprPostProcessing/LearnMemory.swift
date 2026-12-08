@@ -145,6 +145,10 @@ package final class LearnMemory {
   private let commands = SerialCommandDrain()
   private let worker = DispatchQueue(label: "com.enviouswispr.learn-memory", qos: .userInitiated)
   private var pairs: [String: Entry] = [:]
+  /// #5281: `pairs` grouped by normalised corrected word, newest first, rebuilt
+  /// whenever `pairs` is replaced (`adopt`), so a look-alike lookup never
+  /// decodes keys on the edit path.
+  private var witnessBuckets: [String: [WitnessCandidate]] = [:]
   /// `StoreFile.fileID` of the last successful read; nil when absent or none.
   private var lastReadFileID: UUID?
   private var archives: ArchiveStatus = .none
@@ -218,6 +222,115 @@ package final class LearnMemory {
   }
 
   package func isBlocked(_ pairKey: String) -> Bool { live(pairKey)?.blocked ?? false }
+
+  // MARK: Look-alike witnesses (#5281)
+
+  /// One remembered fix as a look-alike lookup reads it.
+  package struct WitnessCandidate: Sendable {
+    package let key: String
+    /// Nil when the misheard side can never be compared (see `LookAlikeMisheard.Prepared`).
+    let original: LookAlikeMisheard.Prepared?
+  }
+
+  /// The memory as published when a paste was booked (#5281 plan §3.2-3.3).
+  /// Only fixes in it can witness a fix in that paste, so nothing written
+  /// during the paste, by this or another instance, ever can. A plain value:
+  /// the dictionaries are copy-on-write, so capturing it copies nothing.
+  package struct WitnessBaseline: Sendable {
+    let pairs: [String: Entry]
+    let buckets: [String: [WitnessCandidate]]
+    let fileID: UUID
+    let forgetEpoch: Int
+    /// Entries unseen since before this are expired at booking. Expiry only,
+    /// never paste identity.
+    let expiryCutoff: Date
+  }
+
+  /// Bucket entries one lookup may inspect, skipped ones included, so the
+  /// cost on the edit path is bounded however many fixes share a word.
+  package nonisolated static let lookAlikeComparisonBudget = 32
+
+  /// Nil while the published memory is unverified or has no store identity yet:
+  /// that paste takes no look-alike shortcut.
+  package func witnessBaseline() -> WitnessBaseline? {
+    guard !isStale, let fileID = lastReadFileID else { return nil }
+    return WitnessBaseline(
+      pairs: pairs, buckets: witnessBuckets, fileID: fileID, forgetEpoch: forgetEpoch,
+      expiryCutoff: now().addingTimeInterval(-Self.unblockedLifetime))
+  }
+
+  /// The key of an earlier fix that lets `original -> corrected` learn without
+  /// the judge, or nil. A witness was in `baseline`, live there, a different
+  /// look-alike misheard word fixed to the same word, refused by the judge or
+  /// said no to (blocked included), and is still live in current verified
+  /// memory of the same store with no Forget since booking.
+  package func lookAlikeWitness(
+    original: String, corrected: String, baseline: WitnessBaseline
+  ) -> String? {
+    guard !isStale, baseline.forgetEpoch == forgetEpoch, lastReadFileID == baseline.fileID,
+      let bucket = baseline.buckets[CorrectionPairKey.normalise(corrected)],
+      let heard = LookAlikeMisheard.Prepared(original)
+    else { return nil }
+    var scratch = WordCorrector.LevenshteinScratch()
+    for candidate in bucket.prefix(Self.lookAlikeComparisonBudget) {
+      guard let then = baseline.pairs[candidate.key], Self.canWitness(then),
+        then.blocked || then.lastSeen >= baseline.expiryCutoff,
+        live(candidate.key) != nil,
+        let earlier = candidate.original,
+        LookAlikeMisheard.isLookAlike(heard, earlier, scratch: &scratch)
+      else { continue }
+      return candidate.key
+    }
+    return nil
+  }
+
+  /// A judge refusal or a user "no" (decisions 1, 4, 5: a block counts).
+  nonisolated static func canWitness(_ entry: Entry) -> Bool {
+    entry.judgeRefusals >= 1 || entry.userNos >= 1 || entry.blocked
+  }
+
+  /// One key read for the look-alike buckets: its fixed word and its
+  /// misheard side ready to score. Parsed once per key and kept while the key
+  /// stays in memory, so a publication re-reads only the keys it added.
+  struct WitnessParse: Sendable {
+    let corrected: String
+    let original: LookAlikeMisheard.Prepared?
+  }
+
+  /// Groups `pairs` by fixed word, newest first (key order breaks ties), and
+  /// keeps only the `lookAlikeComparisonBudget` entries a lookup may inspect.
+  /// `parsed` is the per-key cache; on return it holds exactly the keys of
+  /// `pairs` that parse. One pass, no full sort: each word keeps a short
+  /// newest-first list, so the cost stays linear in the store.
+  nonisolated static func buckets(
+    _ pairs: [String: Entry], parsed: inout [String: WitnessParse]
+  ) -> [String: [WitnessCandidate]] {
+    let budget = lookAlikeComparisonBudget
+    var unparsed = 0
+    var grouped: [String: [(key: String, seen: Date)]] = [:]
+    for (key, entry) in pairs {
+      let parse: WitnessParse
+      if let cached = parsed[key] {
+        parse = cached
+      } else if let parts = CorrectionPairKey.parts(key) {
+        parse = WitnessParse(
+          corrected: parts.corrected, original: LookAlikeMisheard.Prepared(parts.original))
+        parsed[key] = parse
+      } else {
+        unparsed += 1
+        continue
+      }
+      let item = (key: key, seen: entry.lastSeen)
+      grouped[parse.corrected, default: []].withNewest(item, keeping: budget)
+    }
+    // Drop cache entries for keys that left the store (only when some did).
+    if parsed.count != pairs.count - unparsed {
+      parsed = parsed.filter { pairs[$0.key] != nil }
+    }
+    return grouped.mapValues { list in
+      list.map { WitnessCandidate(key: $0.key, original: parsed[$0.key]?.original) }
+    }
+  }
 
   package var blockedKeys: Set<String> { Set(pairs.filter { $0.value.blocked }.keys) }
 
@@ -364,7 +477,7 @@ package final class LearnMemory {
               usleep(min(ms, 10_000) * 1_000)
             }
           #endif
-          continuation.resume(returning: work(disk))
+          continuation.resume(returning: disk.withWitnessBuckets(work(disk)))
         }
       }
       return publish(executed)
@@ -535,6 +648,8 @@ package final class LearnMemory {
       isStale = true
     } else {
       isStale = false
+      // Built on the disk worker (`LearnMemoryDisk.withWitnessBuckets`); none means no witness.
+      witnessBuckets = observation.witnessBuckets ?? [:]
       pairs = observation.pairs
       lastReadFileID = observation.fileID
     }
@@ -613,6 +728,8 @@ fileprivate enum Probe: Equatable, Sendable {
 /// `pairs` and `fileID` mean nothing and only `archives` is evidence.
 fileprivate struct Observation: Sendable {
   var pairs: [String: LearnMemory.Entry] = [:]
+  /// #5281: `pairs` grouped for look-alike lookups, built on the disk worker.
+  var witnessBuckets: [String: [LearnMemory.WitnessCandidate]]?
   var fileID: UUID?
   var probe: Probe
   var archives: LearnMemory.ArchiveStatus
@@ -651,6 +768,20 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
 
   /// Worker only: the folder is prepared and the file tightened before the first command.
   private var prepared = false
+  /// #5281: per-key parse cache for the look-alike buckets. Worker-only.
+  private var witnessParsed: [String: LearnMemory.WitnessParse] = [:]
+
+  /// #5281: builds the look-alike buckets here on the worker, so the main
+  /// actor only assigns them. A first load of a full store parses every key
+  /// once; later publications parse only the keys they added.
+  func withWitnessBuckets<Outcome>(_ executed: Executed<Outcome>) -> Executed<Outcome> {
+    guard case .adopt(var observation) = executed.effect, observation.probe != .indeterminate
+    else { return executed }
+    observation.witnessBuckets = LearnMemory.buckets(observation.pairs, parsed: &witnessParsed)
+    var result = executed
+    result.effect = .adopt(observation)
+    return result
+  }
   func prepareOnce() {
     guard !prepared else { return }
     prepared = true
@@ -906,5 +1037,22 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   private static func isMissing(_ error: Error) -> Bool {
     let code = (error as? CocoaError)?.code
     return code == .fileNoSuchFile || code == .fileReadNoSuchFile
+  }
+}
+
+extension Array where Element == (key: String, seen: Date) {
+  /// Inserts `item` in newest-first order (key order breaks ties) and keeps
+  /// at most `limit` elements (#5281 look-alike buckets).
+  fileprivate mutating func withNewest(_ item: Element, keeping limit: Int) {
+    func before(_ a: Element, _ b: Element) -> Bool {
+      a.seen != b.seen ? a.seen > b.seen : a.key < b.key
+    }
+    if count == limit {
+      guard let last, before(item, last) else { return }
+      removeLast()
+    }
+    var index = endIndex
+    while index > startIndex, before(item, self[index - 1]) { index -= 1 }
+    insert(item, at: index)
   }
 }
