@@ -116,6 +116,41 @@ final class MeetingLiveWordsRowModel {
   /// The Apple install in flight, readable so a test can join it.
   private(set) var appleDownloadTask: Task<Void, Never>?
 
+  /// #5282: Apple's kept languages (shared with dictation, `LocaleClaims`) and the live keep
+  /// limit, from the meeting catalogue's last read; empty and nil until read or without Apple.
+  private(set) var appleKept: [LivePreviewPack] = []
+  private(set) var appleKeepLimit: Int?
+  /// #5282: the Apple tags this Mac's meeting module lists as supported (for "Download for
+  /// meetings" on a kept row).
+  private(set) var appleMeetingSupported: Set<String> = []
+  /// #5282: the kept language a Remove is running for.
+  private(set) var appleRemovingTag: String?
+  /// #5282: a sentence about the last Remove that did not simply finish.
+  private(set) var appleRemoveNotice: String?
+  /// #5282: the installed Apple tag that stands in while the chosen Universal language downloads,
+  /// read with the resolver meeting Start uses; `standInFor` is the Universal code it is for.
+  private(set) var appleStandIn: (standInFor: String, tag: String?)?
+  /// #5282: the one-click offer under Transcript language when the two languages differ.
+  private(set) var bridge: Bridge?
+  /// The purge watch after a Remove; replaced by the next Remove.
+  private var removalWatch: Task<Void, Never>?
+  /// How a Remove rechecks that macOS dropped the language (the dictation sheet's pace).
+  var removalRecheck: (interval: Duration, attempts: Int) = (.seconds(5), 12)
+
+  /// #5282: what the bridge line under Transcript language offers.
+  enum Bridge: Equatable {
+    /// Live Preview's engine can listen for the transcript language: use `tag` for it too.
+    case useSame(transcript: String, tag: String)
+    /// Apple cannot listen for it; Universal can.
+    case useUniversal(transcript: String, code: String)
+
+    var transcript: String {
+      switch self {
+      case .useSame(let code, _), .useUniversal(let code, _): code
+      }
+    }
+  }
+
   /// Every refresh publishes only if no newer one started.
   private var refreshGeneration = 0
   /// Every user selection bumps this, so an older engine switch still looking up its language
@@ -154,9 +189,23 @@ final class MeetingLiveWordsRowModel {
     let mine = refreshGeneration
     let inventory = await environment.choice.inventory()
     let snapshot = await environment.choice.peek()
+    // #5282: the kept list, the stand-in and the bridge, read in the same pass.
+    var room: PackCatalogState?
+    if inventory.appleAvailable { room = await environment.appleCatalog.state() }
+    let standIn = await Self.standIn(
+      snapshot: snapshot, inventory: inventory, appleEquivalent: environment.choice.appleEquivalent)
+    let bridge = await Self.bridge(
+      engine: snapshot.storedEngine, live: snapshot.storedLanguage,
+      transcript: environment.settings.meetingLanguageMode, inventory: inventory,
+      appleEquivalent: environment.choice.appleEquivalent)
     guard mine == refreshGeneration else { return }
     self.inventory = inventory
     self.snapshot = snapshot
+    self.appleKept = room?.kept ?? []
+    self.appleKeepLimit = room?.limit
+    self.appleMeetingSupported = Set(room?.packs.map(\.tag) ?? [])
+    self.appleStandIn = standIn
+    self.bridge = bridge
     // A failure the system has since resolved (the language is installed) is history.
     if let failed = appleFailedTag, inventory.appleInstalledTags.contains(failed) {
       appleFailedTag = nil
@@ -331,12 +380,175 @@ final class MeetingLiveWordsRowModel {
     await refresh()
   }
 
+  /// The engine the language window lists for: the saved one, else the suggestion's, else
+  /// Apple where it runs and Universal elsewhere (#5282: macOS 14 and 15, or Apple not ready,
+  /// save no engine until a choice). nil only while the first read has not finished.
+  var effectiveEngine: LivePreviewEngineChoice? {
+    if let selectedEngine { return selectedEngine }
+    guard inventory != nil else { return nil }
+    if case .notSetUp(let suggestion?) = status { return suggestion.engine }
+    return isAppleAvailable ? .apple : .universal
+  }
+
   /// Chooses a language for the current engine, exactly as picked (an Apple tag stays exact).
+  /// With no engine saved, the window's engine is saved with it (#5282).
   func selectLanguage(_ code: String) async {
-    guard let engine = environment.settings.meetingLiveWordsEngine else { return }
+    guard let engine = environment.settings.meetingLiveWordsEngine ?? effectiveEngine else { return }
     selectionGeneration += 1
     environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: code)
     await refresh()
+  }
+
+  /// #5282: an Apple language that needs a download, chosen in the language window: saves it and
+  /// starts its download in one main-actor step, so a later choice can never be downloaded in its
+  /// place. During a meeting, or when the kept list is full and the language is not kept, the
+  /// choice is saved and nothing downloads (the row then says why).
+  @discardableResult
+  func selectAndDownloadApple(_ tag: String) -> DownloadOutcome {
+    guard let inventory, inventory.appleAvailable, inventory.appleSupportedTags.contains(tag) else {
+      return .notNeeded
+    }
+    selectionGeneration += 1
+    environment.settings.commitMeetingLiveWordsChoice(engine: .apple, language: tag)
+    defer { Task { await self.refresh() } }
+    guard !inventory.appleInstalledTags.contains(tag) else { return .notNeeded }
+    guard MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive()) else {
+      return .refusedDuringMeeting
+    }
+    guard !appleKeptListBlocks(tag) else { return .notNeeded }
+    return startAppleDownload(tag)
+  }
+
+  /// #5282: the kept list is full and `tag` is not one of them, so its download would be refused
+  /// (a tag already kept, by dictation too, may still download: `LocaleClaims` limits new keeps).
+  func appleKeptListBlocks(_ tag: String) -> Bool {
+    guard let limit = appleKeepLimit else { return false }
+    return appleKept.count >= limit && !appleKept.contains { $0.tag == tag }
+  }
+
+  /// #5282: Universal for a language Apple cannot listen for, from the language window's footer
+  /// or the bridge line: saves both and asks for Universal's download (queued during a meeting).
+  func useUniversal(for code: String) async {
+    selectionGeneration += 1
+    environment.settings.commitMeetingLiveWordsChoice(
+      engine: .universal, language: MeetingLiveWordsChoice.catalogueCode(code))
+    _ = environment.startUniversalDownload()
+    await refresh()
+  }
+
+  /// #5282: the bridge line's button. Commits only the offer the line showed, and only if no
+  /// other choice or transcript change landed since it was read.
+  func applyBridge(_ shown: Bridge) async {
+    guard bridge == shown, case .locked(let code) = transcriptLanguage, code == shown.transcript
+    else { return }
+    switch shown {
+    case .useSame(_, let tag):
+      guard let engine = selectedEngine else { return }
+      selectionGeneration += 1
+      environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: tag)
+      await refresh()
+    case .useUniversal(_, let universalCode):
+      await useUniversal(for: universalCode)
+    }
+  }
+
+  /// The bridge for these values: shown only when the transcript is locked to a language and
+  /// Live Preview is set to another (compared as catalogue codes, Cantonese apart).
+  static func bridge(
+    engine: LivePreviewEngineChoice?, live: String?, transcript: LanguageMode,
+    inventory: MeetingLiveWordsChoice.Inventory,
+    appleEquivalent: @Sendable (String) async -> String?
+  ) async -> Bridge? {
+    guard let engine, let live, case .locked(let code) = transcript,
+      MeetingLiveWordsChoice.languagesDiffer(liveWords: live, transcript: transcript)
+    else { return nil }
+    if let tag = await MeetingLiveWordsChoice.language(
+      for: engine, from: code, inventory: inventory, appleEquivalent: appleEquivalent)
+    {
+      return .useSame(transcript: code, tag: tag)
+    }
+    let universal = MeetingLiveWordsChoice.catalogueCode(code)
+    if engine == .apple, inventory.universalCodes.contains(universal) {
+      return .useUniversal(transcript: code, code: universal)
+    }
+    return nil
+  }
+
+  // MARK: - Kept Apple languages
+
+  /// #5282: the kept language whose Remove is waiting for the user's yes.
+  private(set) var appleRemoveConfirming: String?
+
+  /// Remove asks first: dictation shares the kept list.
+  func askToRemoveApplePack(_ tag: String) {
+    appleRemoveNotice = nil
+    appleRemoveConfirming = tag
+  }
+
+  func cancelRemoveApplePack() { appleRemoveConfirming = nil }
+
+  /// Whether Apple's meeting module has `tag` on this Mac (last read).
+  func appleInstalled(_ tag: String) -> Bool {
+    inventory?.appleInstalledTags.contains(tag) ?? false
+  }
+
+  /// A meeting records or processes now.
+  var meetingActive: Bool { environment.isMeetingActive() }
+
+  /// #5282: stop keeping an Apple language, from the meeting language window. The keep list is
+  /// shared with dictation. Refused while a meeting is active.
+  func removeApplePack(_ tag: String) {
+    guard appleRemovingTag == nil else { return }
+    guard MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive()) else {
+      appleRemoveNotice = MeetingDownloadAdmission.refusal
+      return
+    }
+    appleRemoveConfirming = nil
+    appleRemovingTag = tag
+    appleRemoveNotice = nil
+    removalWatch?.cancel()
+    Task { [weak self, catalog = environment.appleCatalog] in
+      let (result, fresh) = await catalog.remove(tag: tag)
+      guard let self else { return }
+      self.appleKept = fresh.kept
+      self.appleKeepLimit = fresh.limit
+      self.appleMeetingSupported = Set(fresh.packs.map(\.tag))
+      self.appleRemovingTag = nil
+      self.appleRemoveNotice = Self.removeNotice(result)
+      await self.refresh()
+      if result == .released || result == .deferred,
+        fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled })
+      {
+        self.watchRemoval(of: tag, afterRelease: result == .deferred)
+      }
+    }
+  }
+
+  static func removeNotice(_ result: RemoveResult) -> String? {
+    switch result {
+    case .released, .deferred: nil
+    case .refusedInProgress: LivePreviewSettingsCopy.packDownloadInProgress
+    case .releaseRefused: String(localized: MeetingTranscriptionCopy.removeRefused)
+    case .notKept: String(localized: MeetingTranscriptionCopy.removeNotKept)
+    }
+  }
+
+  /// macOS lists a removed language for a while: recheck at the dictation sheet's pace, after a
+  /// deferred release settles, and publish once it is gone.
+  private func watchRemoval(of tag: String, afterRelease: Bool) {
+    let (interval, attempts) = removalRecheck
+    removalWatch = Task { [weak self, catalog = environment.appleCatalog] in
+      if afterRelease { await catalog.waitUntilRemovalSettles(tag: tag) }
+      for _ in 0..<attempts {
+        try? await Task.sleep(for: interval)
+        guard !Task.isCancelled, self != nil else { return }
+        let stillThere = await catalog.state().packs.contains { $0.tag == tag && $0.isInstalled }
+        if !stillThere {
+          await self?.refresh()
+          return
+        }
+      }
+    }
   }
 
   // MARK: - Downloading
@@ -393,9 +605,19 @@ final class MeetingLiveWordsRowModel {
   /// #4325: Apple's meeting module has an installed language for `code`, so it fills in while
   /// Universal downloads (the meeting resolves the exact tag at Start).
   func appleCanStandIn(forUniversal code: String) -> Bool {
-    guard let inventory, inventory.appleAvailable else { return false }
-    let base = MeetingLiveWordsChoice.baseCode(code)
-    return inventory.appleInstalledTags.contains { MeetingLiveWordsChoice.baseCode($0) == base }
+    // #5282: the resolver meeting Start uses, so Cantonese is never covered by Mandarin.
+    guard let appleStandIn, appleStandIn.standInFor == code else { return false }
+    return appleStandIn.tag != nil
+  }
+
+  private static func standIn(
+    snapshot: MeetingLiveWordsChoice.Initializer.Snapshot, inventory: MeetingLiveWordsChoice.Inventory,
+    appleEquivalent: @Sendable (String) async -> String?
+  ) async -> (standInFor: String, tag: String?)? {
+    guard snapshot.storedEngine == .universal, let code = snapshot.storedLanguage else { return nil }
+    let tag = await MeetingLiveWordsChoice.installedAppleStandIn(
+      forUniversal: code, inventory: inventory, appleEquivalent: appleEquivalent)
+    return (MeetingLiveWordsChoice.catalogueCode(code), tag)
   }
 
   /// #4325: "Available after the meeting." while a meeting is active, in place of an enabled
@@ -474,13 +696,11 @@ final class MeetingLiveWordsRowModel {
   /// the next meeting: a recorded meeting keeps the language it started with.
   var transcriptLanguage: LanguageMode {
     get { environment.settings.meetingLanguageMode }
-    set { environment.settings.meetingLanguageMode = newValue }
+    set {
+      environment.settings.meetingLanguageMode = newValue
+      // #5282: the bridge line follows the transcript language.
+      Task { await refresh() }
+    }
   }
 
-  /// The note under both pickers: shown when the transcript language is locked to a different
-  /// language than live words. It never blocks either choice.
-  var languagesDiffer: Bool {
-    MeetingLiveWordsChoice.languagesDiffer(
-      liveWords: selectedLanguage, transcript: transcriptLanguage)
-  }
 }

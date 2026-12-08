@@ -177,19 +177,16 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case meetingSummaryEngineClaude = "meetingSummaryEngine.claude"
   case meetingLiveWords = "meetingLiveWords"
   case meetingLiveWordsChange = "meetingLiveWords.change"
-  case meetingLiveWordsKeepCurrent = "meetingLiveWords.keepCurrent"
   case meetingLiveWordsApple = "meetingLiveWords.apple"
   case meetingLiveWordsUniversal = "meetingLiveWords.universal"
   // #4320: the Live Preview language row, a place of its own under the live engine card.
   case meetingLiveWordsLanguage = "meetingLiveWordsLanguage"
   case meetingTranscriptEngine = "meetingTranscriptEngine"
   case meetingTranscriptEngineChange = "meetingTranscriptEngine.change"
-  case meetingTranscriptEngineKeepCurrent = "meetingTranscriptEngine.keepCurrent"
   case meetingTranscriptEngineParakeet = "meetingTranscriptEngine.parakeet"
   case meetingTranscriptEngineWhisper = "meetingTranscriptEngine.whisper"
   case meetingTranscriptEngineApple = "meetingTranscriptEngine.apple"
   // #4320: the transcript Auto-detect switch, beside the Transcript language row.
-  case meetingTranscriptAutoDetect = "meetingTranscriptAutoDetect"
   case meetingTranscriptLanguage = "meetingTranscriptLanguage"
   // #4355 PR C: the Speaker labels card (live speaker model download and readiness).
   case meetingSpeakerLabels = "meetingSpeakerLabels"

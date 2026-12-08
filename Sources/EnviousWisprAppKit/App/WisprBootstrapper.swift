@@ -3695,7 +3695,8 @@ package final class WisprBootstrapper {
       isSetUp: { [settings] in settings.meetingOnboardingComplete })
     self.meetingTranscriptEngineRow = MeetingTranscriptEngineRowModel(
       environment: .init(
-        settings: settings, whisperSetup: whisper.setupService))
+        settings: settings, whisperSetup: whisper.setupService,
+        isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false }))
     let meetingStartFlow = MeetingStartFlow(
       dependencies: .init(
         isSetUp: { [settings] in settings.meetingOnboardingComplete },

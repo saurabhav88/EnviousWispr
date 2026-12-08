@@ -368,15 +368,9 @@ enum MeetingsCopy {
   static let changeLiveWordsEngine = LocalizedStringResource(
     "Change Live Preview engine",
     comment: "EnviousMeet Models tab: VoiceOver name of the Change button for the Live Preview engine.")
-  static let keepCurrentLiveWordsEngine = LocalizedStringResource(
-    "Keep current Live Preview engine",
-    comment: "EnviousMeet Models tab: closes the Live Preview engine choices without changing the engine.")
   static let changeTranscriptEngine = LocalizedStringResource(
-    "Change transcript engine",
-    comment: "EnviousMeet Models tab: VoiceOver name of the Change button for the transcript engine.")
-  static let keepCurrentTranscriptEngine = LocalizedStringResource(
-    "Keep current transcript engine",
-    comment: "EnviousMeet Models tab: closes the transcript engine choices without changing the engine.")
+    "Change transcription model",
+    comment: "EnviousMeet Transcription tab: VoiceOver name of the Change button for the transcription model.")
   static let liveWordsAppleTagline = LocalizedStringResource(
     "Uses Apple's speech recognition. Some languages need an Apple language download. Needs macOS 26.",
     comment: "EnviousMeet Models tab, Live Preview: the Apple engine card's line. Apple is a product name.")
@@ -428,7 +422,7 @@ enum MeetingsCopy {
     "The engine and language for words shown while a meeting records.",
     comment: "EnviousMeet page: the short line under Live Preview.")
   static let liveWordsHelp = LocalizedStringResource(
-    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download. Nothing downloads until you press Download, and Download here is off while a meeting records or is being transcribed. The full transcript is written after the meeting and does not depend on Live Preview.",
+    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download, which starts when you choose it. Apple downloads wait while a meeting records or is being transcribed; a Universal download starts when the meeting ends. The full transcript is written after the meeting and does not depend on Live Preview.",
     comment: "EnviousMeet page: help for Live Preview.")
   static let chooseEngine = LocalizedStringResource(
     "Choose an engine",
@@ -501,10 +495,10 @@ enum MeetingsCopy {
   // MARK: #3973 C3: Transcript engine
 
   static let transcriptEngineTitle = LocalizedStringResource(
-    "Transcript engine",
-    comment: "EnviousMeet page, Models tab: row that picks the speech engine that writes the full meeting transcript.")
+    "Transcription model",
+    comment: "EnviousMeet page, Transcription tab: row that picks the speech model (Parakeet or Whisper) that writes the full meeting transcript.")
   static let transcriptEngineShort = LocalizedStringResource(
-    "Chooses the engine that writes the full transcript after a meeting.",
+    "The model that writes the full transcript after a meeting.",
     comment: "EnviousMeet page: the short line under Transcript engine.")
   static let transcriptEngineHelp = LocalizedStringResource(
     "Changes apply to new meetings. Use Transcribe again to replace a saved transcript.",
@@ -557,16 +551,6 @@ enum MeetingsCopy {
       localized: "Available for \(engine)",
       comment: "EnviousMeet Models tab, Transcript language window: heading over the languages the transcript engine can write. The placeholder is the engine's name, such as Parakeet.")
   }
-  /// #4320: the short line under the transcript Auto-detect switch. The placeholder is the
-  /// engine's language coverage, such as "25 European languages".
-  static func transcriptAutoDetectShort(_ coverage: String) -> String {
-    String(
-      localized: "Works out the language from what is said. \(coverage).",
-      comment: "EnviousMeet Models tab, Transcript language section: the line under the Auto-detect switch. The placeholder is how many languages the transcript engine covers, such as 25 European languages.")
-  }
-  static let languagesDiffer = LocalizedStringResource(
-    "Live Preview and the transcript use different languages.",
-    comment: "EnviousMeet page: note under Transcript language when its language is not the Live Preview language. It does not block either choice.")
   static let calendarNamesTitle = LocalizedStringResource(
     "Name meetings from my calendar",
     comment: "EnviousMeet page: switch that names a meeting after the calendar event at its start.")

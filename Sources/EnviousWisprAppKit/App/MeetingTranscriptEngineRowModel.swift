@@ -14,6 +14,9 @@ final class MeetingTranscriptEngineRowModel {
     let settings: SettingsManager
     /// The shared Whisper setup (`WhisperSetupService`): its state, Download and Cancel.
     let whisperSetup: WhisperSetupService
+    /// #5282: a meeting records or processes (`MeetingCoordinator.isMeetingActive`); Whisper's
+    /// setup waits for it to end.
+    var isMeetingActive: @MainActor () -> Bool = { false }
   }
 
   @ObservationIgnored private let environment: Environment
@@ -47,6 +50,37 @@ final class MeetingTranscriptEngineRowModel {
   }
 
   // MARK: - Transcript language
+
+  /// #5282: the transcript language window's "Needs Whisper" row: saves the language lock and
+  /// Whisper together, then asks for Whisper's setup only when its model is not downloaded and no
+  /// meeting is active (a paused, checking or failed setup keeps its own actions). Returns
+  /// whether setup was requested.
+  @discardableResult
+  func lockOnWhisper(_ code: String) -> Bool {
+    environment.settings.meetingLanguageMode = .locked(code)
+    environment.settings.meetingTranscriptEngine = .whisper
+    guard environment.whisperSetup.setupState == .notDownloaded, !environment.isMeetingActive()
+    else { return false }
+    environment.whisperSetup.downloadModel()
+    return true
+  }
+
+  /// #5282: the unsupported-language note's Switch to Whisper: keeps the lock, selects Whisper
+  /// and asks for its setup on the same terms as `lockOnWhisper`.
+  @discardableResult
+  func switchToWhisper() -> Bool {
+    guard case .locked(let code) = environment.settings.meetingLanguageMode else {
+      select(.whisper)
+      return false
+    }
+    return lockOnWhisper(code)
+  }
+
+  /// Whether Whisper's model is on this Mac now.
+  var whisperReady: Bool { environment.whisperSetup.setupState == .ready }
+
+  /// Whether a meeting records or processes now.
+  var isMeetingActive: Bool { environment.isMeetingActive() }
 
   /// The chosen engine's lockable languages (`LanguageLockOptions`); Auto is offered beside
   /// these. No English (UK): it is dictation's British spelling choice, not a language.

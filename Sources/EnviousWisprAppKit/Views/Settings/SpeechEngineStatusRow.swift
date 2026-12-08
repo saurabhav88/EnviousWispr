@@ -161,6 +161,9 @@ struct SpeechEngineStatusRow: View {
 
   let engine: ASRBackendType
   let place: Place
+  /// #5282: EnviousMeet's model window picks the card when its Set up model or Resume is
+  /// pressed (never on a check retry, Cancel or Remove). nil elsewhere.
+  var onSelectEngine: (() -> Void)? = nil
 
   @Environment(SettingsManager.self) private var settings
   @Environment(SetupCoordinator.self) private var setup
@@ -442,6 +445,7 @@ struct SpeechEngineStatusRow: View {
 
   private func setUp() {
     guard !meetingActive else { return }
+    onSelectEngine?()
     switch engine {
     case .parakeet: library?.installParakeet()
     case .whisper: setup.whisperSetup.downloadModel()
@@ -461,6 +465,7 @@ struct SpeechEngineStatusRow: View {
       if cancel {
         modelDelivery?.cancelParakeetDownload()
       } else {
+        onSelectEngine?()
         modelDelivery?.resumeParakeetDownload()
       }
     case .parakeetUpgrade:
@@ -476,7 +481,12 @@ struct SpeechEngineStatusRow: View {
         modelDelivery?.retryParakeetUpgradeAndWarm()
       }
     case .whisper:
-      if cancel { setup.whisperSetup.cancelDownload() } else { setup.whisperSetup.downloadModel() }
+      if cancel {
+        setup.whisperSetup.cancelDownload()
+      } else {
+        onSelectEngine?()
+        setup.whisperSetup.downloadModel()
+      }
     case .whisperDetect:
       Task { await setup.whisperSetup.detectState() }
     }

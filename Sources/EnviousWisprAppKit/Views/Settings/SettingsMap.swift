@@ -747,12 +747,6 @@ enum SettingsMap {
       description: nil,
       parent: .meetingLiveWords, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, target: .meetingLiveWords, fallbacks: []),
-    SettingsMapNode(
-      id: .meetingLiveWordsKeepCurrent, structure: .item, item: .action,
-      title: .resource(MeetingsCopy.keepCurrentLiveWordsEngine),
-      description: nil,
-      parent: .meetingLiveWords, destination: .meetings(.models), dictionaryTab: nil,
-      visibility: .engineChoicesExpanded, target: .meetingLiveWords, fallbacks: []),
     // #4320: the Live Preview language row under the live engine card (founder decision 2).
     SettingsMapNode(
       id: .meetingLiveWordsLanguage, structure: .item, item: .setting,
@@ -775,20 +769,6 @@ enum SettingsMap {
       description: nil,
       parent: .meetingTranscriptEngine, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, target: .meetingTranscriptEngine, fallbacks: []),
-    SettingsMapNode(
-      id: .meetingTranscriptEngineKeepCurrent, structure: .item, item: .action,
-      title: .resource(MeetingsCopy.keepCurrentTranscriptEngine),
-      description: nil,
-      parent: .meetingTranscriptEngine, destination: .meetings(.models), dictionaryTab: nil,
-      visibility: .engineChoicesExpanded, target: .meetingTranscriptEngine, fallbacks: []),
-    // #4320: the transcript Auto-detect switch (founder decision 3). Its short line names the
-    // engine's coverage, so it is a runtime line.
-    SettingsMapNode(
-      id: .meetingTranscriptAutoDetect, structure: .item, item: .setting,
-      title: .resource(DictationSettingsCopy.Engine.autoDetectTitle),
-      description: .runtime,
-      parent: .meetingsTabModels, destination: .meetings(.models), dictionaryTab: nil,
-      visibility: .always, target: .meetingTranscriptAutoDetect, fallbacks: [.meetingTranscriptLanguage]),
     SettingsMapNode(
       id: .meetingTranscriptLanguage, structure: .item, item: .setting,
       title: .resource(MeetingsCopy.transcriptLanguageTitle),

@@ -20,6 +20,53 @@ struct LanguagePickerContent {
   var emptySearchText: String
   /// The main list, already filtered by the current search.
   var rows: [LanguagePickerRow]
+  /// #5282: more choice lists under the main one (EnviousMeet's Apple languages that need a
+  /// download), already filtered; an empty one hides.
+  var extraSections: [LanguagePickerSection] = []
+  /// #5282: languages listed to manage, not to choose (Apple's kept languages, with Remove).
+  var managedSection: LanguagePickerManagedSection?
+  /// #5282: a line and a button under the lists, offering another engine.
+  var footerOffer: LanguagePickerOffer?
+}
+
+/// #5282: a heading over more choice rows.
+struct LanguagePickerSection: Identifiable {
+  let id: String
+  let heading: String
+  let rows: [LanguagePickerRow]
+}
+
+/// #5282: a folded list of languages, each with its own buttons beside its name (never inside a
+/// row button). Opens by itself when `startsOpen` (the kept list is full).
+struct LanguagePickerManagedSection {
+  let heading: String
+  let startsOpen: Bool
+  let items: [LanguagePickerManagedItem]
+  /// A sentence under the list (why the last Remove did not finish), or nil.
+  let note: String?
+}
+
+struct LanguagePickerManagedItem: Identifiable {
+  let id: String
+  let name: String
+  let subtitle: String?
+  let buttons: [LanguagePickerButton]
+}
+
+struct LanguagePickerButton: Identifiable {
+  var id: String { title }
+  let title: String
+  /// VoiceOver and Voice Control name, naming the language.
+  let accessibilityLabel: String
+  let isEnabled: Bool
+  let isDestructive: Bool
+  let action: @MainActor () -> Void
+}
+
+/// #5282: "Need another language? ..." and its button.
+struct LanguagePickerOffer {
+  let text: String
+  let button: LanguagePickerButton
 }
 
 /// One selectable language.
@@ -41,7 +88,21 @@ struct LanguagePickerRow: Identifiable {
 /// The Automatic row: whether Auto is the current choice, and what choosing it does.
 struct LanguagePickerAutoRow {
   let isSelected: Bool
+  /// #5282: the row's words when a caller's Auto means something else than dictation's
+  /// (EnviousMeet's transcript Auto sets no language). nil keeps dictation's.
+  var title: String? = nil
+  var subtitle: String? = nil
   let action: @MainActor () -> Void
+
+  init(
+    isSelected: Bool, title: String? = nil, subtitle: String? = nil,
+    action: @escaping @MainActor () -> Void
+  ) {
+    self.isSelected = isSelected
+    self.title = title
+    self.subtitle = subtitle
+    self.action = action
+  }
 }
 
 // MARK: - Dictation
@@ -212,32 +273,138 @@ extension LanguagePickerContent {
 // MARK: - EnviousMeet
 
 extension LanguagePickerContent {
-  /// #4320: the EnviousMeet Live Preview language window. Rows are the chosen live engine's
+  /// #4320 / #5282: the EnviousMeet Live Preview language window. Rows are the window's engine's
   /// languages read now (`MeetingLiveWordsRowModel.languages(for:)`: Apple's exact runtime tags,
-  /// such as `en-US` and `en-GB`, or Universal's catalogue codes). No Automatic (live text needs
-  /// one language) and no Recent (dictation's recents are not meeting history). A choice writes
-  /// only the meeting's live language (`selectLanguage`), never dictation's, and reports nothing.
+  /// such as `en-US` and `en-GB`, or Universal's catalogue codes), for the saved engine or, with
+  /// none saved, the one the row model would use (`effectiveEngine`). No Automatic (live text needs
+  /// one language) and no Recent. A choice writes only the meeting's live language, never
+  /// dictation's, and reports nothing.
+  ///
+  /// Apple (#5282): languages on this Mac first, then those that need a download (a choice saves
+  /// it and starts the download), then the kept list shared with dictation, with Remove, and an
+  /// offer of Universal for any other language.
   @MainActor
   static func meetingLive(
     model: MeetingLiveWordsRowModel, query: String,
     dismiss: @escaping @MainActor () -> Void
   ) -> LanguagePickerContent {
-    guard let engine = model.selectedEngine else {
+    guard let engine = model.effectiveEngine else {
       return meetingLiveContent(rows: [], query: query)
     }
-    let rows = model.languages(for: engine).map { option in
+    func row(
+      _ option: MeetingLiveWordsRowModel.LanguageOption, subtitle: String? = nil,
+      action: @escaping @MainActor () -> Void
+    ) -> LanguagePickerRow {
       let names = liveNames(engine: engine, option: option)
+      let name = accessibilityLabel(displayName: option.name, nativeName: names.native)
       return LanguagePickerRow(
         id: option.code, code: option.code, nativeName: names.native, englishName: names.english,
-        displayName: option.name, subtitle: option.code,
-        isSelected: option.code == model.selectedLanguage,
-        accessibilityLabel: accessibilityLabel(displayName: option.name, nativeName: names.native)
-      ) {
+        displayName: option.name, subtitle: subtitle ?? option.code,
+        isSelected: model.selectedEngine == engine && option.code == model.selectedLanguage,
+        accessibilityLabel: subtitle.map { "\(name). \($0)" } ?? name, action: action)
+    }
+    let options = model.languages(for: engine)
+    let choose: (MeetingLiveWordsRowModel.LanguageOption) -> LanguagePickerRow = { option in
+      row(option) {
         Task { await model.selectLanguage(option.code) }
         dismiss()
       }
     }
-    return meetingLiveContent(rows: rows, query: query)
+    guard engine == .apple else {
+      return meetingLiveContent(rows: options.map(choose), query: query)
+    }
+    let onMac = options.filter { model.appleInstalled($0.code) }.map(choose)
+    let needsDownload = options.filter { !model.appleInstalled($0.code) }.map { option in
+      let subtitle: LocalizedStringResource =
+        model.meetingActive
+        ? MeetingTranscriptionCopy.downloadsAfterMeeting
+        : model.appleKeptListBlocks(option.code)
+          ? MeetingTranscriptionCopy.removeKeptFirst : MeetingTranscriptionCopy.downloadsWhenChosen
+      return row(option, subtitle: String(localized: subtitle)) {
+        model.selectAndDownloadApple(option.code)
+        dismiss()
+      }
+    }
+    var content = meetingLiveContent(rows: onMac, query: query)
+    content.heading = String(localized: MeetingTranscriptionCopy.onThisMacHeading).localizedUppercase
+    content.extraSections = [
+      LanguagePickerSection(
+        id: "needsDownload",
+        heading: String(localized: MeetingTranscriptionCopy.needsDownloadHeading).localizedUppercase,
+        rows: needsDownload.filter { matches($0, query: query) })
+    ]
+    content.managedSection = keptSection(model: model, dismiss: dismiss)
+    let universalTitle = String(localized: MeetingTranscriptionCopy.useUniversal)
+    content.footerOffer = LanguagePickerOffer(
+      text: MeetingTranscriptionCopy.universalOffer(LanguageCatalog.all.count),
+      button: LanguagePickerButton(
+        title: universalTitle, accessibilityLabel: universalTitle, isEnabled: true,
+        isDestructive: false
+      ) {
+        Task { await model.selectEngine(.universal) }
+        dismiss()
+      })
+    return content
+  }
+
+  /// #5282: Apple's kept languages (shared with dictation) with Remove, which asks first, and
+  /// Download for meetings on one kept for dictation that the meeting module offers but lacks.
+  @MainActor
+  static func keptSection(
+    model: MeetingLiveWordsRowModel, dismiss: @escaping @MainActor () -> Void
+  ) -> LanguagePickerManagedSection? {
+    guard let limit = model.appleKeepLimit, !model.appleKept.isEmpty else { return nil }
+    let items = model.appleKept.map { pack -> LanguagePickerManagedItem in
+      let name = pack.localizedName
+      let removeTitle = String(localized: MeetingTranscriptionCopy.remove)
+      let idle = model.appleRemovingTag == nil && !model.meetingActive
+      if model.appleRemoveConfirming == pack.tag {
+        let cancel = String(localized: MeetingTranscriptionCopy.cancel)
+        return LanguagePickerManagedItem(
+          id: pack.tag, name: name,
+          subtitle: String(localized: MeetingTranscriptionCopy.confirmRemove),
+          buttons: [
+            LanguagePickerButton(
+              title: removeTitle, accessibilityLabel: MeetingTranscriptionCopy.removeName(name),
+              isEnabled: idle, isDestructive: true
+            ) { model.removeApplePack(pack.tag) },
+            LanguagePickerButton(
+              title: cancel, accessibilityLabel: cancel, isEnabled: true, isDestructive: false
+            ) { model.cancelRemoveApplePack() },
+          ])
+      }
+      let meetingOffers = model.appleMeetingSupported.contains(pack.tag)
+      let subtitle: LocalizedStringResource =
+        pack.isInstalled
+        ? MeetingTranscriptionCopy.readyForMeetings
+        : meetingOffers
+          ? MeetingTranscriptionCopy.keptNotForMeetings : MeetingTranscriptionCopy.keptMeetingsCannotUse
+      var buttons: [LanguagePickerButton] = []
+      if !pack.isInstalled, meetingOffers {
+        buttons.append(
+          LanguagePickerButton(
+            title: String(localized: MeetingTranscriptionCopy.downloadForMeetings),
+            accessibilityLabel: MeetingTranscriptionCopy.downloadName(name),
+            isEnabled: idle, isDestructive: false
+          ) {
+            model.selectAndDownloadApple(pack.tag)
+            dismiss()
+          })
+      }
+      let removing = model.appleRemovingTag == pack.tag
+      buttons.append(
+        LanguagePickerButton(
+          title: removing ? String(localized: MeetingTranscriptionCopy.removing) : removeTitle,
+          accessibilityLabel: MeetingTranscriptionCopy.removeName(name), isEnabled: idle,
+          isDestructive: true
+        ) { model.askToRemoveApplePack(pack.tag) })
+      return LanguagePickerManagedItem(
+        id: pack.tag, name: name, subtitle: String(localized: subtitle), buttons: buttons)
+    }
+    return LanguagePickerManagedSection(
+      heading: MeetingTranscriptionCopy.keptHeading(model.appleKept.count, limit).localizedUppercase,
+      startsOpen: model.appleKept.count >= limit, items: items,
+      note: model.appleRemoveNotice ?? (model.meetingActive ? MeetingDownloadAdmission.refusal : nil))
   }
 
   private static func meetingLiveContent(rows: [LanguagePickerRow], query: String)
@@ -269,35 +436,61 @@ extension LanguagePickerContent {
     }
   }
 
-  /// #4320: the EnviousMeet Transcript language window: the transcript engine's lockable
-  /// languages through `LanguageLockOptions.pickerRows` (the same owner, search and order as
-  /// `transcriptLanguageOptions`), no English (UK), no Automatic (the section's switch owns
-  /// Auto) and no Recent. A choice locks only the meeting transcript's language.
+  /// #4320 / #5282: the EnviousMeet Transcript language window. Auto first (it sets no
+  /// language), then the languages the transcription model can write; on Parakeet, Whisper's
+  /// other languages follow under Needs Whisper, where a choice locks the language and switches
+  /// the model to Whisper (`MeetingTranscriptEngineRowModel.lockOnWhisper`). No English (UK) and
+  /// no Recent. A choice locks only the meeting transcript's language.
   @MainActor
   static func meetingTranscript(
-    model: MeetingLiveWordsRowModel, engine: MeetingEngineChoice, query: String,
+    model: MeetingLiveWordsRowModel, engineModel: MeetingTranscriptEngineRowModel, query: String,
     dismiss: @escaping @MainActor () -> Void
   ) -> LanguagePickerContent {
+    let engine = engineModel.selectedEngine
     let locked: String? = {
       if case .locked(let code) = model.transcriptLanguage { return code }
       return nil
     }()
-    let rows = LanguageLockOptions.pickerRows(
-      lockableCodes: LanguageLockOptions.lockableCodes(for: engine.backendType), query: query,
-      offersEnglishUK: false
-    ).map { entry in
+    let all = LanguageLockOptions.pickerRows(
+      lockableCodes: LanguageLockOptions.lockableCodes(for: MeetingEngineChoice.whisper.backendType),
+      query: query, offersEnglishUK: false)
+    let writes = all.filter { MeetingWiring.engineSupports(engine, $0.lockCode) }
+    let rows = writes.map { entry in
       dictationRow(entry, isSelected: entry.lockCode == locked) {
         model.transcriptLanguage = .locked(entry.lockCode)
         dismiss()
       }
     }
-    return LanguagePickerContent(
+    let needsWhisper = all.filter { !MeetingWiring.engineSupports(engine, $0.lockCode) }.map { entry in
+      dictationRow(
+        entry, isSelected: entry.lockCode == locked,
+        requirement: String(localized: MeetingTranscriptionCopy.needsWhisperRow)
+      ) {
+        engineModel.lockOnWhisper(entry.lockCode)
+        dismiss()
+      }
+    }
+    var content = LanguagePickerContent(
       title: String(localized: MeetingsCopy.transcriptLanguageTitle), contextSubtitle: nil,
-      autoRow: nil, recents: [],
+      autoRow: LanguagePickerAutoRow(
+        isSelected: locked == nil, title: String(localized: MeetingTranscriptionCopy.autoTitle),
+        subtitle: String(localized: MeetingTranscriptionCopy.autoSubtitle)
+      ) {
+        model.transcriptLanguage = .auto
+        dismiss()
+      },
+      recents: [],
       heading: MeetingsCopy.transcriptLanguageListHeading(
         MeetingTranscriptEngineRowTitles.title(of: engine)
       ).uppercased(),
       emptySearchText: String(localized: "No language matches your search."), rows: rows)
+    content.extraSections = [
+      LanguagePickerSection(
+        id: "needsWhisper",
+        heading: String(localized: MeetingTranscriptionCopy.needsWhisperHeading).localizedUppercase,
+        rows: needsWhisper)
+    ]
+    return content
   }
 
   /// Whether a caller-built row matches the search, by the fields `LanguageLockOptions.pickerRows`
