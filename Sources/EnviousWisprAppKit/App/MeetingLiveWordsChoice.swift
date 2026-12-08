@@ -131,11 +131,12 @@ enum MeetingLiveWordsChoice {
     case .universal:
       let code = catalogueCode(language)
       // #5282: Cantonese saved with Universal before Universal lost it (its model cannot decode
-      // `yue`) keeps the #4325 Apple stand-in while the model is not downloaded: Start then runs
-      // an installed Apple Cantonese pack, as it did before. With the model installed it cannot
-      // run, so it reads as not set up. New choices never offer Universal Cantonese.
+      // `yue`). `Initializer.run` moves it to Apple's Cantonese on the first read; until then it
+      // keeps the #4325 Apple stand-in while the model is not downloaded, as before. With the
+      // model installed, or no Apple engine, it cannot run, so it reads as not set up. New
+      // choices never offer Universal Cantonese.
       if code == "yue", !inventory.universalCodes.contains(code) {
-        return inventory.universalInstalled
+        return inventory.universalInstalled || !inventory.appleAvailable
           ? .notSetUp(suggestion: nil) : .notDownloaded(engine: .universal, language: code)
       }
       guard inventory.universalCodes.contains(code) else { return .notSetUp(suggestion: nil) }
@@ -403,6 +404,9 @@ extension MeetingLiveWordsChoice {
       let settings = environment.settings
       let generation = settings.meetingLiveWordsChoiceGeneration
       let inventory = await environment.inventory()
+      if let moved = await moveSavedUniversalCantonese(generation: generation, inventory: inventory) {
+        return moved
+      }
       let resolution = await MeetingLiveWordsChoice.resolve(
         engine: settings.meetingLiveWordsEngine, language: settings.meetingLiveWordsLanguage,
         guess: settings.languageMode, inventory: inventory,
@@ -418,6 +422,31 @@ extension MeetingLiveWordsChoice {
         settings.commitMeetingLiveWordsChoice(engine: engine, language: language)
       }
       return resolution
+    }
+
+    /// #5282: Universal's preview model cannot decode Cantonese, so a Universal Cantonese saved
+    /// before this change could never run on Universal, and a Universal download would not help.
+    /// Apple's Cantonese is what its #4325 stand-in already ran, so the choice moves there once,
+    /// the same language an engine switch would keep. Nil, writing nothing, for any other
+    /// choice, when Apple has no Cantonese here, or when the user changed the choice meanwhile.
+    private func moveSavedUniversalCantonese(generation: UInt64, inventory: Inventory) async
+      -> Resolution?
+    {
+      let settings = environment.settings
+      guard settings.meetingLiveWordsEngine == .universal,
+        let saved = settings.meetingLiveWordsLanguage,
+        MeetingLiveWordsChoice.catalogueCode(saved) == "yue",
+        !inventory.universalCodes.contains("yue"),
+        let tag = await MeetingLiveWordsChoice.language(
+          for: .apple, from: "yue", inventory: inventory,
+          appleEquivalent: environment.appleEquivalent)
+      else { return nil }
+      // No suspension from here to the commit.
+      guard settings.meetingLiveWordsChoiceGeneration == generation,
+        settings.meetingLiveWordsEngine == .universal, settings.meetingLiveWordsLanguage == saved
+      else { return nil }
+      settings.commitMeetingLiveWordsChoice(engine: .apple, language: tag)
+      return MeetingLiveWordsChoice.explicit(engine: .apple, language: tag, inventory: inventory)
     }
 
     /// This Mac's inventory and Apple's equivalence lookup, the same ones Start resolves with, so

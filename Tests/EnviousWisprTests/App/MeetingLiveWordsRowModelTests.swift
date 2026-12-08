@@ -384,6 +384,28 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.model.visibleAppleNotice == nil)
   }
 
+  /// #5282 review: Universal cannot decode Cantonese, so a saved Universal Cantonese moves to
+  /// Apple's Cantonese once, never offering a Universal download that cannot help.
+  @Test("a saved Universal Cantonese moves to Apple's Cantonese on first read")
+  func savedUniversalCantoneseMovesToApple() async throws {
+    let rig = Rig()
+    rig.mac.lock.withLock {
+      rig.mac.supported = ["zh-CN", "zh-HK", "yue-CN"]
+      rig.mac.installed = ["yue-CN"]
+    }
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "yue")
+    let resolution = await rig.choice.materializeIfUnset()
+    #expect(resolution == .ready(engine: .apple, language: "yue-CN"))
+    #expect(rig.settings.meetingLiveWordsEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "yue-CN")
+    #expect(rig.universal.starts == 0, "no Universal download")
+    // Any other Universal choice is left alone.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "de")
+    _ = await rig.choice.materializeIfUnset()
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == "de")
+  }
+
   /// #5282 review: one Apple download runs at a time across the app. One started elsewhere (the
   /// Dictation sheet) refuses this one, and the sentence never says THIS language is downloading.
   @Test("an Apple download running elsewhere makes this one wait, with an honest sentence")

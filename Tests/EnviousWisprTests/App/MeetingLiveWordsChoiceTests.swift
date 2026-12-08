@@ -296,6 +296,13 @@ struct MeetingLiveWordsChoiceTests {
     #expect(
       Choice.explicit(engine: .universal, language: "yue", inventory: inventory)
         == .notSetUp(suggestion: nil), "the installed model cannot decode Cantonese")
+    inventory.universalInstalled = false
+    inventory.appleAvailable = false
+    #expect(
+      Choice.explicit(engine: .universal, language: "yue", inventory: inventory)
+        == .notSetUp(suggestion: nil), "no Apple engine to stand in")
+    inventory.appleAvailable = true
+    inventory.universalInstalled = true
     let apple: @Sendable (String) async -> String? = { ["zh": "zh-CN", "yue": "zh-HK"][$0] }
     #expect(
       await Choice.language(for: .apple, from: "yue", inventory: inventory, appleEquivalent: apple)
