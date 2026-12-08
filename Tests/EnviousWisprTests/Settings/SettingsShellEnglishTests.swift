@@ -184,7 +184,7 @@ struct SettingsShellEnglishTests {
   func keybindConflicts() {
     let names: [ShortcutRole: String] = [
       .record: "the recording keybind", .cancel: "the cancel keybind",
-      .recordUnpolished: "Record without AI Polish",
+      .recordUnpolished: "Record without AI Polish", .recordTranslated: "Record and translate",
       .quickAdd: "the add-a-word keybind", .pasteLast: "Paste last dictation",
       .copyLast: "Copy last dictation",
     ]

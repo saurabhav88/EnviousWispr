@@ -303,7 +303,7 @@ struct HotkeyQuickAddShortcutTests {
     // relabels that telemetry instead of failing to compile. Pinned here so it cannot.
     #expect(
       ShortcutRole.allCases
-        == [.record, .cancel, .recordUnpolished, .quickAdd, .pasteLast, .copyLast])
+        == [.record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd, .pasteLast, .copyLast])
   }
 
   // MARK: - Telemetry names the right subject
