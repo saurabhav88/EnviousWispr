@@ -84,7 +84,7 @@ PROBES = [
     # names its own row (EnviousMeet's by its breadcrumb) so one cannot pass on the other's.
     {"name": "live-preview-meeting-from-keybinds", "page": "Keybinds", "tab": None,
      "query": "live preview", "title": "Live Preview", "row_has": "EnviousMeet",
-     "entry": "meetingLiveWords", "dest_page": "EnviousMeet", "dest_tab": "Models",
+     "entry": "meetingLiveWords", "dest_page": "EnviousMeet", "dest_tab": "Transcription",
      "landings": {("target", "meetingLiveWords")}},
     {"name": "live-preview-dictation-from-keybinds", "page": "Keybinds", "tab": None,
      "query": "live preview", "title": "Show words while you speak", "row_has": None,
@@ -92,11 +92,11 @@ PROBES = [
      "landings": {("target", "livePreview")}},
     {"name": "transcript-language-from-meet-call-apps", "page": "EnviousMeet", "tab": "Call Apps",
      "query": "transcript language", "title": "Transcript language", "row_has": None,
-     "entry": "meetingTranscriptLanguage", "dest_page": "EnviousMeet", "dest_tab": "Models",
+     "entry": "meetingTranscriptLanguage", "dest_page": "EnviousMeet", "dest_tab": "Transcription",
      "landings": {("target", "meetingTranscriptLanguage")}},
     {"name": "live-preview-universal-from-engine", "page": "Dictation Settings", "tab": "Engine",
      "query": "universal live preview meeting", "title": "Universal", "row_has": "EnviousMeet",
-     "entry": "meetingLiveWords.universal", "dest_page": "EnviousMeet", "dest_tab": "Models",
+     "entry": "meetingLiveWords.universal", "dest_page": "EnviousMeet", "dest_tab": "Transcription",
      "landings": {("target", "meetingLiveWords")}},
     # #4841: the silent-microphone warning switch, found by what a user calls it.
     {"name": "silent-mic-warning-from-keybinds", "page": "Keybinds", "tab": None,

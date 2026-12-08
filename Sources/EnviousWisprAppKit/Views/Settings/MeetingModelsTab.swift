@@ -36,11 +36,18 @@ struct MeetingEngineSheet<Cards: View>: View {
           .foregroundStyle(Color.stTextPrimary)
           .accessibilityAddTraits(.isHeader)
         Spacer(minLength: 12)
-        Button { dismiss() } label: { EnviousCloseGlyph() }
-          .buttonStyle(.plain)
-          .accessibilityLabel(
-            String(localized: "Close", comment: "EnviousMeet engine window: VoiceOver name of the close button."))
-          .keyboardShortcut(.cancelAction)
+        Button {
+          dismiss()
+        } label: {
+          EnviousCloseGlyph()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+          String(
+            localized: "Close",
+            comment: "EnviousMeet engine window: VoiceOver name of the close button.")
+        )
+        .keyboardShortcut(.cancelAction)
       }
       .padding(.horizontal, 16)
       .padding(.vertical, 12)
@@ -51,7 +58,9 @@ struct MeetingEngineSheet<Cards: View>: View {
       }
     }
     .background(Color.stPageBg)
-    .frame(minWidth: 620, idealWidth: 680, minHeight: 360)
+    // Three cards side by side need about 254 points each, or their spec values ("25 European
+    // languages") break mid-word; 820 = 3 x 254 + 2 gaps of 12 + 2 paddings of 16 (rounded).
+    .frame(minWidth: 820, idealWidth: 880, minHeight: 360)
   }
 }
 
@@ -449,7 +458,8 @@ enum MeetingLiveWordsEngineCards {
         (String(localized: presentation.modelLabel), "Whisper Small"),
         (
           String(localized: presentation.downloadSizeLabel),
-          String(localized: presentation.downloadSize(bytes: presentation.whisperPreviewDownloadBytes))
+          String(
+            localized: presentation.downloadSize(bytes: presentation.whisperPreviewDownloadBytes))
         ),
         (
           String(localized: presentation.languagesLabel),
@@ -488,7 +498,6 @@ enum MeetingEngineStatusPresentation {
         tone: .unavailable)
     }
   }
-
 
   /// #4355 PR C: Speaker labels, reusing the Live Preview chip labels for the download states.
   static func speakerLabels(_ status: MeetingSpeakerLabelsModel.Status) -> ProviderStatus {
@@ -543,7 +552,9 @@ struct MeetingSpeakerLabelsCard: View {
         // "Sprecherkennzeichnung" mid-word beside the chip).
         .rowStatus {
           VStack(alignment: .leading, spacing: 4) {
-            if model.finalStatus != nil { Text("Live Preview").font(.caption).foregroundStyle(.secondary) }
+            if model.finalStatus != nil {
+              Text("Live Preview").font(.caption).foregroundStyle(.secondary)
+            }
             ProviderStatusChip(
               status: MeetingEngineStatusPresentation.speakerLabels(model.status))
             statusLine(model.status)
@@ -562,9 +573,11 @@ struct MeetingSpeakerLabelsCard: View {
     // A check starts when the model is admitted while the card is shown, and when it appears.
     // Admission is part of the ID: validating an existing install and an admitted, unchecked
     // model both show Checking, so the status alone would not change when admission finishes.
-    .task(id: CheckTrigger(
-      status: model.status, installed: model.isInstalled,
-      finished: model.finalStatus, finalInstalled: model.isFinalInstalled)) {
+    .task(
+      id: CheckTrigger(
+        status: model.status, installed: model.isInstalled,
+        finished: model.finalStatus, finalInstalled: model.isFinalInstalled)
+    ) {
       model.checkIfNeeded()
     }
   }
@@ -619,7 +632,7 @@ struct MeetingSpeakerLabelsCard: View {
   @ViewBuilder private var action: some View {
     HStack(spacing: 8) {
       primaryAction
-      if (model.isInstalled || model.isFinalInstalled),
+      if model.isInstalled || model.isFinalInstalled,
         model.actionStatus != .ready, model.actionStatus != .loadFailed
       {
         removeButton
@@ -681,7 +694,9 @@ struct MeetingSpeakerLabelsCard: View {
     } label: {
       EnviousButtonLabel(SettingsItemCopy.LivePreview.universalRemove, size: .medium)
     }
-    .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: !model.removeWaitsForMeeting)
+    .settingsButton(
+      .quiet, shape: .roundedRect, size: .medium, isEnabled: !model.removeWaitsForMeeting
+    )
     .settingsArrivalWithoutInheritedPlace()
     .accessibilityLabel(String(localized: MeetingSpeakerLabelsCopy.removeName))
   }
@@ -704,22 +719,32 @@ enum MeetingSpeakerLabelsCopy {
     comment: "EnviousMeet Models page, Speaker labels: the model is missing from this build.")
   static let checking = LocalizedStringResource(
     "Checking that speaker labels work on this Mac.",
-    comment: "EnviousMeet Models page, Speaker labels: the downloaded model is being loaded once to check it works.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: the downloaded model is being loaded once to check it works."
+  )
   static let checkAfterMeeting = LocalizedStringResource(
     "Downloaded. The check runs when the meeting ends.",
-    comment: "EnviousMeet Models page, Speaker labels: the check that the model works waits for the meeting to end.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: the check that the model works waits for the meeting to end."
+  )
   static let loadFailed = LocalizedStringResource(
     "Speaker labels could not start on this Mac. Try again, or remove the download.",
     comment: "EnviousMeet Models page, Speaker labels: the downloaded model failed to load.")
   static let removeAfterMeeting = LocalizedStringResource(
     "Remove is available when the meeting ends.",
-    comment: "EnviousMeet Models page, Speaker labels: Remove is off while a meeting records or is being transcribed.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: Remove is off while a meeting records or is being transcribed."
+  )
   static let queuedChip = LocalizedStringResource(
     "Download queued",
-    comment: "EnviousMeet Models page, Speaker labels: status chip. The download was asked for during a meeting and starts when it ends.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: status chip. The download was asked for during a meeting and starts when it ends."
+  )
   static let waitingChip = LocalizedStringResource(
     "Check after the meeting",
-    comment: "EnviousMeet Models page, Speaker labels: status chip. Downloaded; the check that it works runs when the meeting ends.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: status chip. Downloaded; the check that it works runs when the meeting ends."
+  )
   static let downloadName = LocalizedStringResource(
     "Download speaker labels",
     comment: "EnviousMeet Models page, Speaker labels: accessibility name of the Download button.")
@@ -728,33 +753,43 @@ enum MeetingSpeakerLabelsCopy {
     comment: "EnviousMeet Models page, Speaker labels: accessibility name of the Cancel button.")
   static let retryDownloadName = LocalizedStringResource(
     "Retry speaker labels download",
-    comment: "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after a failed download.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after a failed download."
+  )
   static let retryCheckName = LocalizedStringResource(
     "Retry speaker labels check",
-    comment: "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after the model failed to start.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after the model failed to start."
+  )
   static let removeName = LocalizedStringResource(
     "Remove speaker labels",
     comment: "EnviousMeet Models page, Speaker labels: accessibility name of the Remove button.")
   static let progressName = LocalizedStringResource(
     "Speaker labels download progress",
-    comment: "EnviousMeet Models page, Speaker labels: accessibility name of the download progress bar.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: accessibility name of the download progress bar.")
   static let notEnoughSpace = LocalizedStringResource(
     "Not enough free space for speaker labels. Free up some space and try again.",
-    comment: "EnviousMeet Models page, Speaker labels: the download failed because the disk is full.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: the download failed because the disk is full.")
 
   static func setupDownloadNotice(_ bytes: Int64?) -> LocalizedStringResource? {
     guard let bytes, bytes > 0 else { return nil }
     let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     return LocalizedStringResource(
       "Finishing setup lets EnviousMeet download the missing speaker label models in the background (about \(size)).",
-      comment: "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less.")
+      comment:
+        "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less."
+    )
   }
 
   static func downloadSize(_ bytes: Int64) -> String {
     let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     return String(
       localized: "One download of \(size).",
-      comment: "EnviousMeet Models page, Speaker labels: the download size before downloading, such as 199 MB.")
+      comment:
+        "EnviousMeet Models page, Speaker labels: the download size before downloading, such as 199 MB."
+    )
   }
 
   static func progress(written: Int64, total: Int64) -> String {
@@ -762,7 +797,8 @@ enum MeetingSpeakerLabelsCopy {
     let all = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
     return String(
       localized: "Downloading: \(done) of \(all)",
-      comment: "EnviousMeet Models page, Speaker labels: download progress, such as 50 MB of 199 MB.")
+      comment:
+        "EnviousMeet Models page, Speaker labels: download progress, such as 50 MB of 199 MB.")
   }
 
   /// Why the download stopped. The shared delivery copy for every reason except full disk, whose
@@ -790,7 +826,8 @@ struct MeetingTranscriptEngineCard: View {
     BrandedSection(header: MeetingTranscriptionCopy.afterTheCall) {
       BrandedRow {
         SettingsRow(
-          map: .id(.meetingTranscriptEngine), icon: "waveform", help: MeetingsCopy.transcriptEngineHelp
+          map: .id(.meetingTranscriptEngine), icon: "waveform",
+          help: MeetingsCopy.transcriptEngineHelp
         ) {
           MeetingEngineChangeButton(
             row: .meetingTranscriptEngine, change: .meetingTranscriptEngineChange,
