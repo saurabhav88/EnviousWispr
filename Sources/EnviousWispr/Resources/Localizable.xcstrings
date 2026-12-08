@@ -8511,29 +8511,6 @@
         }
       }
     },
-    "All kept languages are in use. Remove one under Kept on this Mac to download another." : {
-      "comment" : "Meetings live words card: the kept-language limit is reached.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle gespeicherten Sprachen sind in Gebrauch. Entferne eine unter „Auf diesem Mac behalten“, um eine weitere zu laden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toutes les langues conservées sont utilisées. Supprimez-en une sous « Conservées sur ce Mac » pour en télécharger une autre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos los idiomas conservados están en uso. Elimina uno en “Conservados en este Mac” para descargar otro."
-          }
-        }
-      }
-    },
     "All languages" : {
       "comment" : "Setup speech compare: Whisper's tag.",
       "localizations" : {
@@ -92851,58 +92828,6 @@
         }
       }
     },
-    "Kept on this Mac (%lld of %lld)" : {
-      "comment" : "Live Preview languages sheet: kept section title, kept count and limit.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Kept on this Mac (%1$lld of %2$lld)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem Mac behalten (%1$lld von %2$lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservées sur ce Mac (%1$lld sur %2$lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservados en este Mac (%1$lld de %2$lld)"
-          }
-        }
-      }
-    },
-    "Kept on this Mac (%lld)" : {
-      "comment" : "Live Preview languages sheet: kept section title when no more can be kept.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem Mac behalten (%lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservées sur ce Mac (%lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservados en este Mac (%lld)"
-          }
-        }
-      }
-    },
     "Remove %@" : {
       "comment" : "EnviousMeet Live Preview language window, VoiceOver: the Remove button of one kept language.\nLive Preview languages sheet: accessibility label of a kept language's Remove button.",
       "localizations" : {
@@ -93732,7 +93657,7 @@
       }
     },
     "Installed (%lld of %lld)" : {
-      "comment" : "EnviousMeet Live Preview language window: heading over the Apple languages installed for EnviousWispr, shared with dictation, such as 2 of 4.",
+      "comment" : "EnviousMeet Live Preview language window: heading over the Apple languages installed for EnviousWispr, shared with dictation, such as 2 of 4.\nLive Preview languages sheet: kept section title, kept count and limit.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -93756,6 +93681,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Instalados (%1$lld de %2$lld)"
+          }
+        }
+      }
+    },
+    "Installed (%lld)" : {
+      "comment" : "Live Preview languages sheet: kept section title when no more can be kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiert (%lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installées (%lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalados (%lld)"
+          }
+        }
+      }
+    },
+    "All installed languages are in use. Remove one under Installed to download another." : {
+      "comment" : "Meetings live words card: the kept-language limit is reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle installierten Sprachen sind in Gebrauch. Entferne eine unter „Installiert“, um eine weitere zu laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les langues installées sont utilisées. Supprimez-en une sous « Installées » pour en télécharger une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los idiomas instalados están en uso. Elimina uno en “Instalados” para descargar otro."
           }
         }
       }

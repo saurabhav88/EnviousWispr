@@ -68,10 +68,10 @@ enum LivePreviewSettingsCopy {
   static func keptHeader(count: Int, limit: Int) -> String {
     limit > 0
       ? String(
-        localized: "Kept on this Mac (\(count) of \(limit))",
+        localized: "Installed (\(count) of \(limit))",
         comment: "Live Preview languages sheet: kept section title, kept count and limit.")
       : String(
-        localized: "Kept on this Mac (\(count))",
+        localized: "Installed (\(count))",
         comment: "Live Preview languages sheet: kept section title when no more can be kept.")
   }
   static let packRemove = String(
@@ -121,7 +121,7 @@ enum LivePreviewSettingsCopy {
     comment: "Live Preview languages sheet: the language is downloading from another place.")
   /// #5282: the meeting language window lists the kept languages with Remove.
   static let meetingKeptFull = String(
-    localized: "All kept languages are in use. Remove one under Kept on this Mac to download another.",
+    localized: "All installed languages are in use. Remove one under Installed to download another.",
     comment: "Meetings live words card: the kept-language limit is reached.")
 
   /// Placeholder and empty state for the language search. Wording matches `LanguageLockSheet`
