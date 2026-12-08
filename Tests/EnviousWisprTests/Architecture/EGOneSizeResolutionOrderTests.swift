@@ -30,15 +30,18 @@ struct EGOneSizeResolutionOrderTests {
     let source = try String(
       contentsOf: RepoRoot.sourceURL("Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift"),
       encoding: .utf8)
-    let sweeps = source.ranges(of: "reapOrphansIfIdle(")
-    try #require(sweeps.count == 1, "reapOrphansIfIdle( appears \(sweeps.count) times")
+    let sweeps = source.ranges(of: "localPolishCoordinator.reapOrphansIfIdle(")
+    try #require(
+      sweeps.count == 1, "localPolishCoordinator.reapOrphansIfIdle( appears \(sweeps.count) times")
+    #expect(source.ranges(of: "egmSummaryEngine.reapOrphansIfIdle(").count == 1)
     let sweep = sweeps[0].lowerBound
 
     // The loop that makes the call names both server binaries.
     let loopHeads = source.ranges(of: "for binary in [llamaServerBinaryURL, egOneHelperURL]")
     try #require(loopHeads.count == 1, "the sweep loop appears \(loopHeads.count) times")
     #expect(loopHeads[0].lowerBound < sweep)
-    #expect(source.distance(from: loopHeads[0].lowerBound, to: sweep) < 400, "the call is in that loop")
+    #expect(
+      source.distance(from: loopHeads[0].lowerBound, to: sweep) < 400, "the call is in that loop")
 
     let starts = source.ranges(of: "startIfActiveProvider()").map(\.lowerBound)
     #expect(starts.allSatisfy { $0 > sweep }, "a runtime starts before the sweep")

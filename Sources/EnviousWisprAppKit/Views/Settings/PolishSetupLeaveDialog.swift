@@ -709,7 +709,7 @@ extension ProviderSetupModel {
     case .openAI: return openAIKeyEdited && !openAIKey.isEmpty
     case .gemini: return geminiKeyEdited && !geminiKey.isEmpty
     case .claude: return claudeKeyEdited && !claudeKey.isEmpty
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return false
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
     }
   }
 }

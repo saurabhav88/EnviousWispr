@@ -99,8 +99,9 @@ extension PolishRailProvider {
     case .openAI: return .aiPolishProviderOpenAI
     case .gemini: return .aiPolishProviderGemini
     case .claude: return .aiPolishProviderClaude
-    case .none:
-      SettingsMap.wiringFault("the switched-off state is not a provider list entry")
+    case .none, .egM:
+      SettingsMap.wiringFault(
+        "the switched-off state and EG-M are not dictation provider list entries")
       return .aiPolishProvider
     }
   }
@@ -112,13 +113,13 @@ extension PolishRailProvider {
   var meetingSummaryMapID: SettingsMapID {
     switch provider {
     case .appleIntelligence: return .meetingSummaryEngineAppleIntelligence
-    case .egOne: return .meetingSummaryEngineEgOne
+    case .egM: return .meetingSummaryEngineEgM
     case .ollama: return .meetingSummaryEngineOllama
     case .openAI: return .meetingSummaryEngineOpenAI
     case .gemini: return .meetingSummaryEngineGemini
     case .claude: return .meetingSummaryEngineClaude
-    case .s1Mini, .none:
-      SettingsMap.wiringFault("S1-mini and the off state are not summary engine choices")
+    case .egOne, .s1Mini, .none:
+      SettingsMap.wiringFault("EG-1, S1-mini and the off state are not summary engine choices")
       return .meetingSummaryEngine
     }
   }

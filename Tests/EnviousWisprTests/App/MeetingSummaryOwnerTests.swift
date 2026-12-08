@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Observation
 import Testing
@@ -7,7 +8,6 @@ import os
 @testable import EnviousWisprCore
 @testable import EnviousWisprLLM
 @testable import EnviousWisprStorage
-import EnviousWisprAppKitTestSupport
 
 /// #3972 R39, R46, R50, R54 (build chunk C13a): when these fail, a meeting gets no summary or
 /// two, a summary overwrites the user's own text or describes a meeting that changed, a local
@@ -31,6 +31,7 @@ struct MeetingSummaryOwnerTests {
     var provider: LLMProvider = .openAI
     var model = "gpt-4o-mini"
     var execution: MeetingSummary.Execution = .hosted
+    var physicalMemoryBytes: UInt64 = 16 * (1 << 30)
     var unavailable: MeetingSummaryProviders.Unavailable?
     var window = MeetingSummary.Window(contextTokens: 128_000, outputReserveTokens: 1_500)
     /// #4353 D6: the cloud model list the owner reads, and each list `prepare` received.
@@ -94,7 +95,11 @@ struct MeetingSummaryOwnerTests {
     private(set) var finishWaiting = false
     /// #4319: when set, replaces the fake preparation (an engine under test prepares instead).
     @ObservationIgnored var prepareOverride:
-      (@MainActor () -> Result<MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable>)?
+      (
+        @MainActor () -> Result<
+          MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable
+        >
+      )?
 
     func finishAttempt() async {
       finishes += 1
@@ -243,7 +248,8 @@ struct MeetingSummaryOwnerTests {
               callTimeoutSeconds: timeout, references: references,
               waitForDeadline: waitForDeadline, admit: admit, complete: complete)
           },
-          artifactRevision: { _ in world.artifactRevision }),
+          artifactRevision: { _ in world.artifactRevision },
+          physicalMemoryBytes: { world.physicalMemoryBytes }),
         documents: documents ?? self.documents, lane: lane)
     }
 
@@ -297,9 +303,16 @@ struct MeetingSummaryOwnerTests {
     rig.world.enabled = true
     rig.world.provider = .none
     #expect(rig.owner.decide() == .noProvider)
-    // #4319: native EG-1 summarizes now; S1-mini and EG-1 through Ollama do not.
-    rig.world.provider = .egOne
+    // #4443: native EG-M summarizes on 16 GB+ Macs and is unsupported below 16 GB;
+    // retired EG-1, S1-mini and EG-1 through Ollama do not summarize.
+    rig.world.provider = .egM
+    rig.world.physicalMemoryBytes = 16 * (1 << 30)
     #expect(rig.owner.decide() == .scheduled)
+    rig.world.physicalMemoryBytes = 8 * (1 << 30)
+    #expect(rig.owner.decide() == .unsupported)
+    rig.world.physicalMemoryBytes = 16 * (1 << 30)
+    rig.world.provider = .egOne
+    #expect(rig.owner.decide() == .unsupported)
     rig.world.provider = .s1Mini
     #expect(rig.owner.decide() == .unsupported)
     rig.world.provider = .ollama
@@ -377,10 +390,11 @@ struct MeetingSummaryOwnerTests {
     rig.world.answer = "Title: Launch planning"
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("second") { rig.world.finished.count == 2 }
-    #expect(rig.world.logs == [
-      "meeting summary finished outcome=written provider=hosted",
-      "meeting summary finished outcome=failed provider=hosted",
-    ])
+    #expect(
+      rig.world.logs == [
+        "meeting summary finished outcome=written provider=hosted",
+        "meeting summary finished outcome=failed provider=hosted",
+      ])
     #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday.")
     #expect(rig.world.titles.isEmpty)
   }
@@ -443,7 +457,9 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.world.titles.isEmpty)
   }
 
-  @Test("a newer summary on disk wins against a first summary still being written, keeping the owed mark")
+  @Test(
+    "a newer summary on disk wins against a first summary still being written, keeping the owed mark"
+  )
   func manualSummaryRefusesANewerSave() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -531,7 +547,8 @@ struct MeetingSummaryOwnerTests {
     let first = try rig.readyMeeting()
     let replaced = try rig.readyMeeting()
     let emptied = try rig.readyMeeting()
-    _ = try rig.store.saveSummary("My own summary.", origin: .userEdited, inputs: nil, meeting: replaced)
+    _ = try rig.store.saveSummary(
+      "My own summary.", origin: .userEdited, inputs: nil, meeting: replaced)
     _ = try rig.store.saveSummary("", origin: .userEdited, inputs: nil, meeting: emptied)
     let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
 
@@ -639,7 +656,8 @@ struct MeetingSummaryOwnerTests {
     let rig = try Rig()
     let first = try rig.readyMeeting()
     let replaced = try rig.readyMeeting()
-    _ = try rig.store.saveSummary("My own summary.", origin: .userEdited, inputs: nil, meeting: replaced)
+    _ = try rig.store.saveSummary(
+      "My own summary.", origin: .userEdited, inputs: nil, meeting: replaced)
     await rig.documents.load(replaced)
     let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
     rig.world.holdCalls = true
@@ -747,7 +765,8 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.owner.isOutOfDate(id), "a changed fact makes the summary out of date")
   }
 
-  @Test("#4286: without facts nothing is fingerprinted, and facts arriving later make it out of date")
+  @Test(
+    "#4286: without facts nothing is fingerprinted, and facts arriving later make it out of date")
   func noFactsThenFacts() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -772,7 +791,9 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.summaryOnDisk(id) == nil)
   }
 
-  @Test("#4286: at a 4,096-token window the saved fingerprint is of the exact block sent, also after a re-plan")
+  @Test(
+    "#4286: at a 4,096-token window the saved fingerprint is of the exact block sent, also after a re-plan"
+  )
   func smallWindowHashMatchesSent() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -798,7 +819,9 @@ struct MeetingSummaryOwnerTests {
     #expect(inputs.contextSHA256 == MeetingDocumentHash.sha256(block))
   }
 
-  @Test("#4286: a block too long for a 4,096-token byte re-plan fails the summary, never drops the facts")
+  @Test(
+    "#4286: a block too long for a 4,096-token byte re-plan fails the summary, never drops the facts"
+  )
   func smallWindowFactsTooLongFails() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -876,7 +899,8 @@ struct MeetingSummaryOwnerTests {
     await Self.eventually("calling") { rig.world.callsWaiting == 1 }
     #expect(rig.owner.summaryPinnedOllamaModel == "mistral")
     rig.world.model = "llama3"
-    #expect(rig.owner.summaryPinnedOllamaModel == "mistral", "the attempt's own model, not the setting")
+    #expect(
+      rig.owner.summaryPinnedOllamaModel == "mistral", "the attempt's own model, not the setting")
 
     rig.world.releaseCall()
     await Self.eventually("finished") { rig.world.finished.count == 1 }
@@ -1041,7 +1065,8 @@ struct MeetingSummaryOwnerTests {
     #expect(log.events == ["qwen3", nil])
   }
 
-  @Test("a local Ollama call's end asks for the deferred eviction once; a local Apple call does not")
+  @Test(
+    "a local Ollama call's end asks for the deferred eviction once; a local Apple call does not")
   func releaseRetriesDeferredEviction() async throws {
     for (provider, expected) in [(LLMProvider.ollama, 1), (.appleIntelligence, 0)] {
       let rig = try Rig()
@@ -1081,10 +1106,14 @@ struct MeetingSummaryOwnerTests {
   }
 
   /// #4287 PR 3: a dictation on the same local engine skips polish only while this reports it.
-  @Test("the running local summary engine is reported from admission to the call's end, never for hosted")
+  @Test(
+    "the running local summary engine is reported from admission to the call's end, never for hosted"
+  )
   func runningLocalSummaryProviderLifetime() async throws {
     for (provider, execution, expected) in [
-      (LLMProvider.appleIntelligence, MeetingSummary.Execution.local, LLMProvider.appleIntelligence),
+      (
+        LLMProvider.appleIntelligence, MeetingSummary.Execution.local, LLMProvider.appleIntelligence
+      ),
       (.ollama, .local, .ollama), (.ollama, .hosted, nil), (.openAI, .hosted, nil),
     ] as [(LLMProvider, MeetingSummary.Execution, LLMProvider?)] {
       let rig = try Rig()
@@ -1097,17 +1126,20 @@ struct MeetingSummaryOwnerTests {
       _ = await Self.schedule(rig, id)
       if execution == .local {
         await Self.eventually("waiting") { rig.lane.summaryWaiting == 1 }
-        #expect(rig.owner.runningLocalSummaryProvider == nil, "\(provider): waiting reports nothing")
+        #expect(
+          rig.owner.runningLocalSummaryProvider == nil, "\(provider): waiting reports nothing")
         rig.world.localTurn = true
       }
       await Self.eventually("calling") { rig.world.callsWaiting == 1 }
       #expect(rig.owner.runningLocalSummaryProvider == expected, "\(provider) \(execution)")
       rig.world.provider = .claude
       #expect(
-        rig.owner.runningLocalSummaryProvider == expected, "\(provider): the attempt's own, not the setting")
+        rig.owner.runningLocalSummaryProvider == expected,
+        "\(provider): the attempt's own, not the setting")
       rig.world.releaseCall()
       await Self.eventually("finished") { rig.world.finished.count == 1 }
-      #expect(rig.owner.runningLocalSummaryProvider == nil, "\(provider): cleared at the call's end")
+      #expect(
+        rig.owner.runningLocalSummaryProvider == nil, "\(provider): cleared at the call's end")
     }
   }
 
@@ -1207,7 +1239,8 @@ struct MeetingSummaryOwnerTests {
     other.world.releasePrepare()
     await deletion.value
     #expect(other.world.finished == [Self.row(.cancelled, .hosted)])
-    #expect(other.world.finishes == 1, "a preparation that succeeded after the cancel is cleaned up")
+    #expect(
+      other.world.finishes == 1, "a preparation that succeeded after the cancel is cleaned up")
   }
 
   /// #4353 D6: the attempt reads the cloud model list once, with its selection, and a refresh
@@ -1275,7 +1308,8 @@ struct MeetingSummaryOwnerTests {
     await Self.eventually("both local attempts queued") {
       rig.lane.summaryWaiting == 2
     }
-    #expect(rig.world.borrows == 1, "the second attempt does not borrow before the first is cleaned up")
+    #expect(
+      rig.world.borrows == 1, "the second attempt does not borrow before the first is cleaned up")
     #expect(rig.world.calls.count == 1)
     rig.world.holdFinish = false
     rig.world.releaseFinish()
@@ -1297,7 +1331,9 @@ struct MeetingSummaryOwnerTests {
   }
 
   // A size changed while a summary is written must never leave it saved under the wrong size's identity.
-  @Test("a summary written under its attempt's revision is saved with it; a revision changed meanwhile saves nothing")
+  @Test(
+    "a summary written under its attempt's revision is saved with it; a revision changed meanwhile saves nothing"
+  )
   func theSavedSummaryKeepsItsAttemptRevision() async throws {
     func prepared(_ world: World) {
       world.prepareOverride = {
@@ -1432,7 +1468,10 @@ struct MeetingSummaryOwnerTests {
       await Self.eventually("finished") { rig.world.finished.count == 1 }
       #expect(rig.world.finished == [Self.row(.failed, .hosted)])
       #expect(rig.owner.activity[id] == .failed(.providerFailed))
-      #expect(rig.world.logs == ["meeting summary finished outcome=failed provider=hosted reason=\(reason)"])
+      #expect(
+        rig.world.logs == [
+          "meeting summary finished outcome=failed provider=hosted reason=\(reason)"
+        ])
     }
   }
 
@@ -1473,7 +1512,9 @@ struct MeetingSummaryOwnerTests {
     var owedAtEnd: Bool?
     harness.onEnded = { _ in
       let id = coordinator.meetings.first?.id
-      owedAtEnd = id.flatMap { try? harness.store.loadDocuments(meeting: $0).manifest.summaryPending }
+      owedAtEnd = id.flatMap {
+        try? harness.store.loadDocuments(meeting: $0).manifest.summaryPending
+      }
     }
     await coordinator.start(from: .history)
     let meetingID = try #require(coordinator.meetings.first?.id)
@@ -1492,7 +1533,8 @@ struct MeetingSummaryOwnerTests {
   /// #3973 C2 (plan §3 item 6): a summary still being written over the earlier transcript
   /// settles before the replacement commits, and the replacement schedules no new summary: the
   /// existing one (if any) stays, out of date, until Write again.
-  @Test("Transcribe again: a running summary settles first, and the replacement writes no new summary")
+  @Test(
+    "Transcribe again: a running summary settles first, and the replacement writes no new summary")
   func retryKeepsTheNewMark() async throws {
     let harness = try MeetingCoordinatorTests.Harness()
     let rig = try Rig()
@@ -1709,7 +1751,9 @@ struct MeetingSummaryOwnerTests {
     rig.owner.prepareForTermination()
   }
 
-  @Test("#5027: timed-out Apple call settles logical attempt while holding physical lane until call exits")
+  @Test(
+    "#5027: timed-out Apple call settles logical attempt while holding physical lane until call exits"
+  )
   func abandonedAppleTimeoutHoldsPhysicalLaneUntilCallExits() async throws {
     let rig = try Rig()
     let deadline1 = AsyncStream<Void>.makeStream()
@@ -1774,7 +1818,8 @@ struct MeetingSummaryOwnerTests {
     #expect(try rig.manifest(id).summaryPending == true)
   }
 
-  @Test("a mark that cannot be cleared leaves the attempt owed and silent; a relaunch settles it once")
+  @Test(
+    "a mark that cannot be cleared leaves the attempt owed and silent; a relaunch settles it once")
   func unsettledAttempt() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -1820,7 +1865,8 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.summaryOnDisk(id) == "Newer words")
   }
 
-  @Test("a rename while the save is parked after its check: saved with the old names, counted stale")
+  @Test(
+    "a rename while the save is parked after its check: saved with the old names, counted stale")
   func changeDuringSave() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -1864,7 +1910,8 @@ struct MeetingSummaryOwnerTests {
     await MeetingCoordinatorTests.livePassFinished(coordinator, meetingID)
     #expect(harness.ended.last?.summaryPlan == .scheduled)
     #expect(rowsAtEnd == [], "nothing settled before the ready row")
-    #expect(rig.world.finished == [Self.row(.failed, .hosted)], "settled at once, no attempt to lose")
+    #expect(
+      rig.world.finished == [Self.row(.failed, .hosted)], "settled at once, no attempt to lose")
     #expect(owner.isWriting(meetingID) == false, "no attempt was started")
     #expect(owner.activity[meetingID] == .failed(.storageFailed))
     #expect(rig.world.calls.isEmpty, "nothing is written without its mark")
@@ -1934,12 +1981,16 @@ struct MeetingSummaryOwnerTests {
     let id = try rig.readyMeeting()
     rig.world.execution = .local
     rig.world.window = MeetingSummary.Window(contextTokens: 4_096, outputReserveTokens: 1_500)
-    rig.world.transcript = Array(repeating: "Speaker 1: " + String(repeating: "word ", count: 60), count: 120)
-      .joined(separator: "\n")
+    rig.world.transcript = Array(
+      repeating: "Speaker 1: " + String(repeating: "word ", count: 60), count: 120
+    )
+    .joined(separator: "\n")
     // After the first call, dictation takes the turn.
     rig.world.duringCall = { rig.world.localTurn = false }
     _ = await Self.schedule(rig, id)
-    await Self.eventually("paused") { rig.world.calls.count == 1 && rig.owner.activity[id] == .waiting }
+    await Self.eventually("paused") {
+      rig.world.calls.count == 1 && rig.owner.activity[id] == .waiting
+    }
     #expect(rig.owner.hasWorkInFlight == false, "owed on disk; a relaunch may go ahead")
     #expect(rig.lane.summaryCallRunning == false)
     rig.world.duringCall = nil
@@ -2009,14 +2060,16 @@ struct MeetingSummaryOwnerTests {
     rig.owner.writeAgain(id, replacing: nil)
     hold.signal()
     await Self.eventually("both settled") { rig.world.finished.count == 2 }
-    #expect(rig.world.finished == [Self.row(.unsupported, .hosted), Self.row(.unsupported, .hosted)])
+    #expect(
+      rig.world.finished == [Self.row(.unsupported, .hosted), Self.row(.unsupported, .hosted)])
     #expect(try rig.manifest(id).summaryPending == nil, "no owed work is left")
     #expect(rig.owner.isWriting(id) == false)
   }
 
   // MARK: - The Summary tab's owners (C13b)
 
-  @Test("an edit makes the summary the user's own, keeps its inputs, and holds a relaunch until saved")
+  @Test(
+    "an edit makes the summary the user's own, keeps its inputs, and holds a relaunch until saved")
   func summaryEdit() async throws {
     let rig = try Rig()
     let id = try rig.readyMeeting()
@@ -2030,7 +2083,8 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday. Priya owns it.")
     let manifest = try rig.manifest(id)
     #expect(manifest.summary?.origin == .userEdited)
-    #expect(manifest.summary?.inputs == generatedInputs, "still shows out of date if the meeting changes")
+    #expect(
+      manifest.summary?.inputs == generatedInputs, "still shows out of date if the meeting changes")
   }
 
   @Test("a generated summary that arrives while the user types keeps the typing")
@@ -2099,7 +2153,8 @@ struct MeetingSummaryOwnerTests {
   func waitReasons() {
     var processing = MeetingCoordinator.Processing(meetingID: UUID(), stage: nil)
     processing.waitingForDictation = true
-    #expect(MeetingsPresentation.stage(processing, waitingOnSummary: false) == "Paused while you dictate")
+    #expect(
+      MeetingsPresentation.stage(processing, waitingOnSummary: false) == "Paused while you dictate")
     #expect(
       MeetingsPresentation.stage(processing, waitingOnSummary: true)
         == "Paused while a meeting summary is written")
@@ -2122,12 +2177,15 @@ struct MeetingSummaryOwnerTests {
 
   @Test("model limits keep the attempted engine and preserve existing outcomes")
   func modelLimits() async throws {
-    let cases: [(MeetingSummary.Failure, MeetingSummaryOwner.LimitFailure.Reason?,
-                 MeetingSummaryFinishedTelemetry.Outcome)] = [
-      (.tooLong, .tooLong, .unsupported),
-      (.truncated, .truncated, .failed),
-      (.providerFailed, nil, .failed),
-    ]
+    let cases:
+      [(
+        MeetingSummary.Failure, MeetingSummaryOwner.LimitFailure.Reason?,
+        MeetingSummaryFinishedTelemetry.Outcome
+      )] = [
+        (.tooLong, .tooLong, .unsupported),
+        (.truncated, .truncated, .failed),
+        (.providerFailed, nil, .failed),
+      ]
     for (failure, expectedReason, outcome) in cases {
       let rig = try Rig()
       let (id, saved) = try await Self.writtenMeeting(rig)
@@ -2225,7 +2283,8 @@ struct MeetingSummaryOwnerTests {
     let base = try Rig()
     let gate = MeetingDocumentsOwnerTests.DebounceGate()
     defer { gate.open() }
-    let rig = try Rig(sharing: base, documents: Rig.documents(base.store, debounce: { await gate.wait() }))
+    let rig = try Rig(
+      sharing: base, documents: Rig.documents(base.store, debounce: { await gate.wait() }))
     let id = try rig.readyMeeting()
     _ = await Self.schedule(rig, id)
     await Self.eventually("written") { rig.world.finished.count == 1 }
@@ -2252,7 +2311,8 @@ struct MeetingSummaryOwnerTests {
     // The edit's own debounced save is held, so only the press's flush saves it.
     let gate = MeetingDocumentsOwnerTests.DebounceGate()
     defer { gate.open() }
-    let rig = try Rig(sharing: base, documents: Rig.documents(base.store, debounce: { await gate.wait() }))
+    let rig = try Rig(
+      sharing: base, documents: Rig.documents(base.store, debounce: { await gate.wait() }))
     let id = try rig.readyMeeting()
     _ = await Self.schedule(rig, id)
     await Self.eventually("first") { rig.world.finished.count == 1 }
@@ -2291,8 +2351,10 @@ struct MeetingSummaryOwnerTests {
     let rig = try Rig()
     rig.world.provider = .none
     #expect(rig.owner.configurationProblem() == .noProvider)
-    rig.world.provider = .egOne
+    rig.world.provider = .egM
     #expect(rig.owner.configurationProblem() == nil)
+    rig.world.provider = .egOne
+    #expect(rig.owner.configurationProblem() == .notForSummaries)
     rig.world.provider = .s1Mini
     #expect(rig.owner.configurationProblem() == .notForSummaries)
     rig.world.provider = .ollama
@@ -2322,13 +2384,15 @@ struct MeetingSummaryOwnerTests {
     let manifest = try rig.manifest(id)
     #expect(manifest.summary?.origin == .userEdited)
     #expect(manifest.summary?.sha256 == MeetingDocumentHash.sha256("Newer, saved"))
-    #expect(rig.documents.manifest(id)?.summary?.sha256 == MeetingDocumentHash.sha256("Newer, saved"))
+    #expect(
+      rig.documents.manifest(id)?.summary?.sha256 == MeetingDocumentHash.sha256("Newer, saved"))
   }
 
   @Test("the current setting's problem is shown ahead of an older failure")
   func currentProblemFirst() {
     #expect(
-      MeetingSummaryView.shownProblem(activity: .failed(.providerFailed), configuration: .noProvider)
+      MeetingSummaryView.shownProblem(
+        activity: .failed(.providerFailed), configuration: .noProvider)
         == .noProvider)
     #expect(
       MeetingSummaryView.shownProblem(
@@ -2336,7 +2400,8 @@ struct MeetingSummaryOwnerTests {
     #expect(
       MeetingSummaryView.shownProblem(activity: .failed(.providerFailed), configuration: nil)
         == .providerFailed)
-    #expect(MeetingSummaryView.shownProblem(activity: nil, configuration: .noProvider) == .noProvider)
+    #expect(
+      MeetingSummaryView.shownProblem(activity: nil, configuration: .noProvider) == .noProvider)
     #expect(MeetingSummaryView.shownProblem(activity: nil, configuration: nil) == nil)
   }
 
@@ -2572,7 +2637,10 @@ struct MeetingSummaryOwnerTests {
     let cases: [(LLMProvider, String, MeetingSummary.Execution, [Error])] = [
       (.ollama, "llama3.2", .local, [LLMError.classified(.modelUnavailable)]),
       (.openAI, "gpt-4o-mini", .hosted, [LLMError.classified(.apiKeyRejected)]),
-      (.openAI, "gpt-4o-mini", .hosted, Array(repeating: URLError(.notConnectedToInternet), count: 3)),
+      (
+        .openAI, "gpt-4o-mini", .hosted,
+        Array(repeating: URLError(.notConnectedToInternet), count: 3)
+      ),
     ]
     for (provider, model, execution, failures) in cases {
       let rig = try Rig()
@@ -2597,7 +2665,8 @@ struct MeetingSummaryOwnerTests {
     rig.world.callFailures = [LLMError.classified(.badRequest)]
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("settled") { rig.world.finished.count == 1 }
-    #expect(rig.owner.activity[id] == .failed(.cloudModelUnavailable(.gemini, "gemini-3.5-transcribe")))
+    #expect(
+      rig.owner.activity[id] == .failed(.cloudModelUnavailable(.gemini, "gemini-3.5-transcribe")))
     #expect(rig.summaryOnDisk(id) == saved)
 
     let plain = try Rig()

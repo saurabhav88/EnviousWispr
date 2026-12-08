@@ -142,7 +142,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
   /// Consume once, and only when the shared timed runner accepted this invocation's receipt.
   func takeFileBatchResults(accepted context: TextProcessingContext) -> [TextProcessingContext]? {
-    defer { fileBatchConsumed = true; fileBatchInput = nil; fileBatchOutput = nil }
+    defer {
+      fileBatchConsumed = true
+      fileBatchInput = nil
+      fileBatchOutput = nil
+    }
     guard fileBatchConsumed == false, let input = fileBatchInput, let output = fileBatchOutput,
       context.fileBatchCompletionID == input.id, output.id == input.id
     else { return nil }
@@ -201,6 +205,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // Chunk 3 routes `.s1Mini` through the coordinator before consulting this
     // factory; reaching this case means no runtime handle was injected.
     case .s1Mini: nil
+    case .egM: nil
     case .none: nil
     }
   }
@@ -407,6 +412,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // to keep in step for no measured benefit, and the §3.7 length guard —
     // not the clock — is what bounds this provider's worst case.
     case .s1Mini: return .seconds(15)
+    case .egM: return .seconds(15)
     case .appleIntelligence: return .seconds(Self.appleBudgetSeconds)
     // #158 pre-merge latency receipt (30 real calls, Haiku + Sonnet 4.6,
     // short/medium/long): observed max 7.47s (Sonnet, long bucket), with
@@ -785,9 +791,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   }
 
   package var polishClaimedAFMSessionForTesting:
-    (@Sendable (String, (any Sendable)?) async throws -> (
-      LLMResult, AppleIntelligenceConnector.AFMPrewarmOutcome
-    ))?
+    (
+      @Sendable (String, (any Sendable)?) async throws -> (
+        LLMResult, AppleIntelligenceConnector.AFMPrewarmOutcome
+      )
+    )?
 
   package var appleDeadlineExecutor:
     @MainActor (
@@ -852,7 +860,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// #3111: the EG-1 language-naming decision for this take, from the language facts the
   /// runner froze from the RAW text before any cleanup step ran. One call site per reader,
   /// one function, so the prompt and anything that reports it cannot disagree.
-  static func egOneLanguageDecision(_ context: TextProcessingContext) -> EGOneLanguageNaming.Decision {
+  static func egOneLanguageDecision(_ context: TextProcessingContext)
+    -> EGOneLanguageNaming.Decision
+  {
     EGOneLanguageNaming.decide(
       textLanguage: context.textLanguage, resolvedLanguage: context.language,
       source: context.languageSource)
@@ -994,7 +1004,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     let model = llmModel
     let localModel = polishModelID
     let usesDirectCloud = CloudModelMemory.cloudProviders.contains(provider)
-    let translationTarget: DictationTranslationTarget? = context.requestedTranslationTarget.flatMap { target in
+    let translationTarget: DictationTranslationTarget? = context.requestedTranslationTarget.flatMap
+    { target in
       provider.supportsDictationTranslation && !target.matchesSpokenLanguage(context.language)
         ? target : nil
     }
@@ -1002,7 +1013,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // policy below (thinking, connector body, chat preflight) comes from this local.
     let cloudModelList = cloudModelList
     // Separate from usage telemetry: import/recovery's silent seam must not hide a crash.
-    let diagnosticOperation = SentryBreadcrumb.beginPolishOperation(provider: provider, model: model)
+    let diagnosticOperation = SentryBreadcrumb.beginPolishOperation(
+      provider: provider, model: model)
     defer { SentryBreadcrumb.endPolishOperation(diagnosticOperation) }
     let s1Control = s1Control
     // #3195: claimed here, before the first suspension, so the session prepared for
@@ -1132,19 +1144,22 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // #2649: both bundled-server engines take this path, and they take it for
     // the same reason — the endpoint is live state, not a keychain lookup. What
     // differs is only WHICH runtime answers and WHICH connector reads the reply.
-    let localServerHandles: (runtime: (any EGOneEndpointProviding)?,
-      make: (@MainActor (LocalPolishEndpoint) -> any TranscriptPolisher))? =
-      switch provider {
-      // #4473: the handle of the take's EXACT model, or none.
-      case .egOne: (localModel.flatMap { localRuntimes[$0] }, makeEGOnePolisher)
-      case .s1Mini: (localModel.flatMap { localRuntimes[$0] }, makeS1MiniPolisher)
-      // #2651: enumerated rather than `default:`. nil means "not served by a
-      // bundled server", which sends the provider down `makePolisher` and its
-      // keychain lookup. A NEW bundled-server engine reaching a `default:`
-      // would take the cloud path, ask a keychain for a key that does not
-      // exist, and fail as `providerUnavailable` rather than starting.
-      case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: nil
-      }
+    let localServerHandles:
+      (
+        runtime: (any EGOneEndpointProviding)?,
+        make: (@MainActor (LocalPolishEndpoint) -> any TranscriptPolisher)
+      )? =
+        switch provider {
+        // #4473: the handle of the take's EXACT model, or none.
+        case .egOne: (localModel.flatMap { localRuntimes[$0] }, makeEGOnePolisher)
+        case .s1Mini: (localModel.flatMap { localRuntimes[$0] }, makeS1MiniPolisher)
+        // #2651: enumerated rather than `default:`. nil means "not served by a
+        // bundled server", which sends the provider down `makePolisher` and its
+        // keychain lookup. A NEW bundled-server engine reaching a `default:`
+        // would take the cloud path, ask a keychain for a key that does not
+        // exist, and fail as `providerUnavailable` rather than starting.
+        case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none: nil
+        }
     if let handles = localServerHandles {
       guard let runtime = handles.runtime else {
         throw LLMError.localEngineSkipped(.notReady, provider)
@@ -1350,11 +1365,17 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         plan.family == .cloudFixed,
         plan.envelope.asSingleTurn()?.system == batch.members[0].system
       else { throw LLMError.requestFailed("Incompatible file cleanup batch") }
-      envelope = PromptEnvelope(messages: plan.envelope.messages.map { message in
-        PromptMessage(role: message.role, content: message.content
-          + (message.role == .system ? SectionEnvelope.addendum(count: batch.members.count) : ""))
-      })
-    } else { envelope = plan.envelope }
+      envelope = PromptEnvelope(
+        messages: plan.envelope.messages.map { message in
+          PromptMessage(
+            role: message.role,
+            content: message.content
+              + (message.role == .system
+                ? SectionEnvelope.addendum(count: batch.members.count) : ""))
+        })
+    } else {
+      envelope = plan.envelope
+    }
 
     // #1948 content-free routing receipt. `prompt_family` otherwise exists only inside the
     // Sentry breadcrumb below, which Live UAT cannot read — so without this line the UAT
@@ -1449,7 +1470,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     LLMNetworkSession.shared.recordPolishSuccess(provider: provider, model: model)
 
     if let batch = fileBatchInput {
-      guard let sections = SectionEnvelope.unwrap(result.polishedText, expected: batch.members.count)
+      guard
+        let sections = SectionEnvelope.unwrap(result.polishedText, expected: batch.members.count)
       else { throw LLMError.requestFailed("Invalid file cleanup section mapping") }
       let contexts = try zip(batch.members, sections).map { member, text in
         try finishResult(
@@ -1518,7 +1540,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       // #2651: enumerated rather than `default:`. These providers hold no API
       // key, so nil is the true answer. A NEW key-carrying provider reaching a
       // `default:` would silently send no key.
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: nil
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: nil
       }
 
     // Resolved from the ENTRY snapshot, never from `self` — this function's
@@ -1610,8 +1632,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     let validatedText = validation.text
 
     var ctx = context
-    let rejectedTranslation = translationTarget != nil && (
-      validation.guardName != nil || result.polishMetadata?.filterFellBackToRaw == true
+    let rejectedTranslation =
+      translationTarget != nil
+      && (validation.guardName != nil || result.polishMetadata?.filterFellBackToRaw == true
         || validatedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     ctx.polishedText = rejectedTranslation ? nil : validatedText
     ctx.acceptedTranslationTarget = rejectedTranslation ? nil : translationTarget
@@ -1738,12 +1761,14 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     var count = 0
     var searchStart = text.startIndex
     while let range = text.range(of: token, range: searchStart..<text.endIndex) {
-      let previous = range.lowerBound > text.startIndex
+      let previous =
+        range.lowerBound > text.startIndex
         ? text[text.index(before: range.lowerBound)] : nil
       let next = range.upperBound < text.endIndex ? text[range.upperBound] : nil
-      let continues = next.map {
-        $0.isASCII && ($0.isLetter || $0.isNumber || "-_~%+=&#@$".contains($0))
-      } ?? false
+      let continues =
+        next.map {
+          $0.isASCII && ($0.isLetter || $0.isNumber || "-_~%+=&#@$".contains($0))
+        } ?? false
       if !continues && previous != "/" && previous != "\\" { count += 1 }
       searchStart = range.upperBound
     }
@@ -1834,8 +1859,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
     }
 
-    if !translating && looksLikeQuestion(original) && !looksLikeQuestion(polished)
-    {
+    if !translating && looksLikeQuestion(original) && !looksLikeQuestion(polished) {
       Task {
         await AppLogger.shared.log(
           "LLM polish validator: question-to-answer conversion detected — "
@@ -1860,7 +1884,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       let polishedTokens = Self.symbolTokens(in: polished)
       let lowerPolished = polished.lowercased()
       let missing = originalTokens.reduce(0) {
-        let kept = translating
+        let kept =
+          translating
           ? Self.literalOccurrences(of: $1.key, in: lowerPolished)
           : polishedTokens[$1.key] ?? 0
         return $0 + max(0, $1.value - kept)
@@ -2053,7 +2078,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     case .claude:
       // The Anthropic API requires `max_tokens`; fixed generous value.
       return .capped(LLMConstants.claudeMaxOutputTokens)
-    case .openAI, .gemini, .appleIntelligence, .none:
+    case .openAI, .gemini, .appleIntelligence, .egM, .none:
       // Apple Intelligence ignores the field (computes its own budget).
       return .providerDefault
     }

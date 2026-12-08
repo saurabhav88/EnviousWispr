@@ -77,7 +77,7 @@ struct PolishRailCatalogTests {
     let flattened = PolishRailGroup.allCases.flatMap {
       PolishRailCatalog.providers(in: $0).map(\.provider)
     }
-    let selectable = Set(LLMProvider.allCases.filter { $0 != .none })
+    let selectable = Set(LLMProvider.allCases.filter { $0 != .none && $0 != .egM })
 
     #expect(Set(flattened).count == flattened.count, "a provider is in two groups")
     #expect(Set(flattened) == selectable, "a selectable provider is missing")
@@ -122,10 +122,12 @@ struct PolishRailCatalogTests {
 
   /// `.none` is the "polish off" sentinel, not an engine. A row for it would
   /// offer the user a provider that cannot polish anything.
-  @Test("the polish-off sentinel is not a rail row")
+  @Test("`.none` is not a rail row; `.egM` resolves by lookup outside the dictation rail")
   func noneIsNotARow() {
     #expect(PolishRailCatalog.all.contains { $0.provider == .none } == false)
+    #expect(PolishRailCatalog.all.contains { $0.provider == .egM } == false)
     #expect(PolishRailCatalog.entry(for: .none) == nil)
+    #expect(PolishRailCatalog.entry(for: .egM)?.provider == .egM)
   }
 
   // MARK: - Row copy

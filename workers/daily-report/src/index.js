@@ -196,6 +196,7 @@ const ENGINE_LABELS = { parakeet: "Parakeet", whisper: "Whisper" };
 const PROVIDER_LABELS = {
   appleIntelligence: "Apple Intelligence",
   egOne: "EG-1 (our own model)",
+  egM: "EG-M (our meeting model)",
   gemini: "Gemini",
   openAI: "OpenAI",
   ollama: "Ollama",

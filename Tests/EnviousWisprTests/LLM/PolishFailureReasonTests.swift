@@ -441,6 +441,10 @@ struct PolishFailureReasonTests {
         "AI polish skipped: no EG-1 API key set yet. Add one in Settings."
       ),
       (
+        .apiKeyMissing, .egM, .skipped,
+        "AI polish skipped: no EG-M API key set yet. Add one in Settings."
+      ),
+      (
         .apiKeyMissing, .s1Mini, .skipped,
         "AI polish skipped: no S1-mini API key set yet. Add one in Settings."
       ),
@@ -471,6 +475,10 @@ struct PolishFailureReasonTests {
       (
         .apiKeyUnreadable, .egOne, .skipped,
         "AI polish skipped: no EG-1 API key set yet. Add one in Settings."
+      ),
+      (
+        .apiKeyUnreadable, .egM, .skipped,
+        "AI polish skipped: no EG-M API key set yet. Add one in Settings."
       ),
       (
         .apiKeyUnreadable, .s1Mini, .skipped,
@@ -505,6 +513,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: EG-1 rejected your API key. Check or replace it in Settings."
       ),
       (
+        .apiKeyRejected, .egM, .failed,
+        "AI polish failed: EG-M rejected your API key. Check or replace it in Settings."
+      ),
+      (
         .apiKeyRejected, .s1Mini, .failed,
         "AI polish failed: S1-mini rejected your API key. Check or replace it in Settings."
       ),
@@ -535,6 +547,10 @@ struct PolishFailureReasonTests {
       (
         .accessDenied, .egOne, .failed,
         "AI polish failed: EG-1 denied access. Check your provider billing, API access, region, or selected model."
+      ),
+      (
+        .accessDenied, .egM, .failed,
+        "AI polish failed: EG-M denied access. Check your provider billing, API access, region, or selected model."
       ),
       (
         .accessDenied, .s1Mini, .failed,
@@ -569,6 +585,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: your EG-1 account is out of credits. Check your provider billing."
       ),
       (
+        .outOfCredits, .egM, .failed,
+        "AI polish failed: your EG-M account is out of credits. Check your provider billing."
+      ),
+      (
         .outOfCredits, .s1Mini, .failed,
         "AI polish failed: your S1-mini account is out of credits. Check your provider billing."
       ),
@@ -599,6 +619,10 @@ struct PolishFailureReasonTests {
       (
         .rateLimited, .egOne, .failed,
         "AI polish failed: too many requests to EG-1 right now. It should work again in a moment."
+      ),
+      (
+        .rateLimited, .egM, .failed,
+        "AI polish failed: too many requests to EG-M right now. It should work again in a moment."
       ),
       (
         .rateLimited, .s1Mini, .failed,
@@ -633,6 +657,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: EG-1 hit a rate or quota limit. Wait a moment, or check your EG-1 billing if it keeps happening."
       ),
       (
+        .rateLimitedOrQuota, .egM, .failed,
+        "AI polish failed: EG-M hit a rate or quota limit. Wait a moment, or check your EG-M billing if it keeps happening."
+      ),
+      (
         .rateLimitedOrQuota, .s1Mini, .failed,
         "AI polish failed: S1-mini hit a rate or quota limit. Wait a moment, or check your S1-mini billing if it keeps happening."
       ),
@@ -665,6 +693,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: the selected EG-1 model isn't available. Pick another in Settings."
       ),
       (
+        .modelUnavailable, .egM, .failed,
+        "AI polish failed: the selected EG-M model isn't available. Pick another in Settings."
+      ),
+      (
         .modelUnavailable, .s1Mini, .failed,
         "AI polish failed: the selected S1-mini model isn't available. Pick another in Settings."
       ),
@@ -694,6 +726,10 @@ struct PolishFailureReasonTests {
       ),
       (
         .noModelSelected, .egOne, .skipped,
+        "AI polish skipped: no polish model is selected. Pick one in Settings."
+      ),
+      (
+        .noModelSelected, .egM, .skipped,
         "AI polish skipped: no polish model is selected. Pick one in Settings."
       ),
       (
@@ -729,6 +765,10 @@ struct PolishFailureReasonTests {
         "AI polish skipped: this dictation is too long for the selected model. Try a shorter one or a larger model in Settings."
       ),
       (
+        .inputTooLong, .egM, .skipped,
+        "AI polish skipped: this dictation is too long for the selected model. Try a shorter one or a larger model in Settings."
+      ),
+      (
         .inputTooLong, .s1Mini, .skipped,
         "AI polish skipped: this dictation is too long for the selected model. Try a shorter one or a larger model in Settings."
       ),
@@ -759,6 +799,10 @@ struct PolishFailureReasonTests {
       (
         .contentBlocked, .egOne, .failed,
         "AI polish failed: EG-1 blocked this text. Pasted without AI polish."
+      ),
+      (
+        .contentBlocked, .egM, .failed,
+        "AI polish failed: EG-M blocked this text. Pasted without AI polish."
       ),
       (
         .contentBlocked, .s1Mini, .failed,
@@ -793,6 +837,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: couldn't reach EG-1. Check your internet connection, VPN, or proxy."
       ),
       (
+        .providerUnreachable, .egM, .failed,
+        "AI polish failed: couldn't reach EG-M. Check your internet connection, VPN, or proxy."
+      ),
+      (
         .providerUnreachable, .s1Mini, .failed,
         "AI polish failed: couldn't reach S1-mini. Check your internet connection, VPN, or proxy."
       ),
@@ -825,6 +873,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: EG-1 is having problems right now. Try again shortly."
       ),
       (
+        .providerServerError, .egM, .failed,
+        "AI polish failed: EG-M is having problems right now. Try again shortly."
+      ),
+      (
         .providerServerError, .s1Mini, .failed,
         "AI polish failed: S1-mini is having problems right now. Try again shortly."
       ),
@@ -854,6 +906,10 @@ struct PolishFailureReasonTests {
       ),
       (
         .badRequest, .egOne, .failed,
+        "AI polish failed: a configuration problem stopped it. Pasted without AI polish."
+      ),
+      (
+        .badRequest, .egM, .failed,
         "AI polish failed: a configuration problem stopped it. Pasted without AI polish."
       ),
       (
@@ -889,6 +945,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: EG-1 returned no polished text. Try again."
       ),
       (
+        .emptyResponse, .egM, .failed,
+        "AI polish failed: EG-M returned no polished text. Try again."
+      ),
+      (
         .emptyResponse, .s1Mini, .failed,
         "AI polish failed: S1-mini returned no polished text. Try again."
       ),
@@ -919,6 +979,10 @@ struct PolishFailureReasonTests {
       (
         .timedOut, .egOne, .skipped,
         "AI polish skipped: EG-1 did not answer in time. Pasted without AI polish."
+      ),
+      (
+        .timedOut, .egM, .skipped,
+        "AI polish skipped: EG-M did not answer in time. Pasted without AI polish."
       ),
       (
         .timedOut, .s1Mini, .skipped,
@@ -953,6 +1017,10 @@ struct PolishFailureReasonTests {
         "AI polish failed: EG-1 ended the response before AI polish finished. Pasted without AI polish. If this keeps happening, choose another model or use a shorter dictation."
       ),
       (
+        .outputTruncated, .egM, .failed,
+        "AI polish failed: EG-M ended the response before AI polish finished. Pasted without AI polish. If this keeps happening, choose another model or use a shorter dictation."
+      ),
+      (
         .outputTruncated, .s1Mini, .failed,
         "AI polish failed: S1-mini ended the response before AI polish finished. Pasted without AI polish. If this keeps happening, choose another model or use a shorter dictation."
       ),
@@ -982,6 +1050,10 @@ struct PolishFailureReasonTests {
       ),
       (
         .unknown, .egOne, .failed,
+        "AI polish failed: an unexpected error stopped it. Pasted without AI polish."
+      ),
+      (
+        .unknown, .egM, .failed,
         "AI polish failed: an unexpected error stopped it. Pasted without AI polish."
       ),
       (

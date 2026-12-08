@@ -34,7 +34,7 @@ public enum SummaryEngineClash {
     case .ollama:
       // Only a model this attempt's probe reported as local; an unknown answer never skips.
       return dictationOllamaRemote == false ? dictation : nil
-    case .s1Mini, .openAI, .gemini, .claude, .none:
+    case .s1Mini, .egM, .openAI, .gemini, .claude, .none:
       return nil
     }
   }

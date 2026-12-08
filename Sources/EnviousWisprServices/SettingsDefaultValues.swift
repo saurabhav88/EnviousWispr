@@ -62,6 +62,9 @@ enum SettingsDefaultValues {
   static let meetingOnboardingComplete = false
   /// #4017 R5: calendar names are off until the user allows calendar access.
   static let meetingUseCalendarForNames = false
+  /// Optional user name and company/role context for meeting summaries.
+  static let meetingSummaryUserName = ""
+  static let meetingSummaryUserContext = ""
   /// #4012 D1: ask "Record this call?" by default.
   static let meetingCallDetection = "ask"
   /// #4012 D5: every app asks.

@@ -255,10 +255,14 @@ struct TranscribeFileView: View {
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isStaticText)
         } else {
-          Button { coordinator.jump(to: step) } label: { chip }
-            .buttonStyle(StepButtonStyle())
-            .accessibilityLabel(title)
-            .disabled(!canGo)
+          Button {
+            coordinator.jump(to: step)
+          } label: {
+            chip
+          }
+          .buttonStyle(StepButtonStyle())
+          .accessibilityLabel(title)
+          .disabled(!canGo)
         }
       }
     }
@@ -274,7 +278,8 @@ struct TranscribeFileView: View {
     }
   }
 
-  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool, canGo: Bool) -> some View {
+  private func stepChip(_ step: FileImportCoordinator.Step, compact: Bool, canGo: Bool) -> some View
+  {
     let done = step.rawValue < coordinator.step.rawValue
     let current = step == coordinator.step
     // The design's tab: a numbered ring that FILLS once the step is
@@ -325,7 +330,8 @@ struct TranscribeFileView: View {
       .frame(width: size, height: size)
       .background(RoundedRectangle(cornerRadius: radius).fill(Color.stAccentLight))
       .overlay(
-        RoundedRectangle(cornerRadius: radius).strokeBorder(Color.stAccent.opacity(0.32)))
+        RoundedRectangle(cornerRadius: radius).strokeBorder(Color.stAccent.opacity(0.32))
+      )
       .accessibilityHidden(true)
   }
 
@@ -448,7 +454,8 @@ struct TranscribeFileView: View {
     case .rejected:
       if let reason = visibleRejection {
         InsetNotice(
-          verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle", tint: .orange
+          verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
+          tint: .orange
         )
       }
       dropZone
@@ -1090,7 +1097,7 @@ struct TranscribeFileView: View {
     // Enumerated, never `default:`. These carry no API key, so "absent" is the true
     // answer and the gate ignores it for them. A NEW key-carrying provider on a default
     // arm would have read as permanently key-less and blocked forever.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       savedKey = .absent
       edited = false
     }
@@ -1283,7 +1290,7 @@ struct TranscribeFileView: View {
   /// running app: this sentence is a privacy claim.
   static func polisherLocation(_ provider: LLMProvider, ollamaModelIsRemote: Bool?) -> String {
     switch provider {
-    case .egOne, .s1Mini, .appleIntelligence: return Self.thisMac
+    case .egOne, .egM, .s1Mini, .appleIntelligence: return Self.thisMac
     case .openAI, .gemini, .claude: return provider.displayName
     case .ollama:
       switch ollamaModelIsRemote {
@@ -1353,9 +1360,11 @@ struct TranscribeFileView: View {
                   comment: "Transcribe a File: a check under the chosen file."))
               check(coordinator.readyInText(backend: settings.selectedBackend))
               if file.isSharedMediaCopy {
-                Text("History keeps the transcript. To play the recording there, locate the original.")
-                  .font(.stHelper)
-                  .foregroundStyle(Color.stTextSecondary)
+                Text(
+                  "History keeps the transcript. To play the recording there, locate the original."
+                )
+                .font(.stHelper)
+                .foregroundStyle(Color.stTextSecondary)
               }
             }
           }
@@ -1735,7 +1744,8 @@ struct TranscribeFileView: View {
   static func cloudSetupSentence(_ setup: CloudPolishSetupOutcome) -> String {
     switch setup {
     case .noModelChosen(let provider): return PolishSetupSurfaceCopy.chooseModelTitle(provider)
-    case .modelUnavailable(_, let model): return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model)
+    case .modelUnavailable(_, let model):
+      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model)
     }
   }
 
@@ -2369,7 +2379,7 @@ struct TranscribeFileView: View {
   static func usesTheUsersOwnKey(_ provider: LLMProvider) -> Bool {
     switch provider {
     case .openAI, .gemini, .claude: return true
-    case .ollama, .egOne, .s1Mini, .appleIntelligence, .none: return false
+    case .ollama, .egOne, .egM, .s1Mini, .appleIntelligence, .none: return false
     }
   }
 
@@ -2431,7 +2441,7 @@ struct TranscribeFileView: View {
     switch provider {
     case .openAI, .gemini, .claude: return true
     case .ollama: return ollamaModelIsRemote ?? true
-    case .egOne, .s1Mini, .appleIntelligence, .none: return false
+    case .egOne, .egM, .s1Mini, .appleIntelligence, .none: return false
     }
   }
 
@@ -2490,7 +2500,8 @@ struct TranscribeFileView: View {
     case .engineBusy(.meeting):
       return String(
         localized: "A meeting is being transcribed. Try again when it finishes.",
-        comment: "Transcribe a File: why the file was refused. A meeting transcript is using the engine.")
+        comment:
+          "Transcribe a File: why the file was refused. A meeting transcript is using the engine.")
     case .failed:
       return String(
         localized: "The import didn't finish. Select the file again to retry.",
@@ -2516,9 +2527,12 @@ struct TranscribeFileView: View {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.audio, .movie, .mpeg4Movie, .mp3, .wav, .aiff]
-        return (panel, { response in
-          response == .OK ? panel.url : nil
-        })
+        return (
+          panel,
+          { response in
+            response == .OK ? panel.url : nil
+          }
+        )
       }
       guard !Task.isCancelled,
         let url,
@@ -2548,13 +2562,14 @@ struct TranscribeFileView: View {
       EnviousButtonLabel(
         verbatim: coordinator.exportButtonLabels.share,
         size: .medium,
-        systemImage: "square.and.arrow.up")
-        .modifier(
-          EnviousButtonFace(
-            emphasis: .quiet, shape: .roundedRect, size: .medium,
-            paintsEnabled: coordinator.hasDocument)
-        )
-        .disabled(!coordinator.hasDocument)
+        systemImage: "square.and.arrow.up"
+      )
+      .modifier(
+        EnviousButtonFace(
+          emphasis: .quiet, shape: .roundedRect, size: .medium,
+          paintsEnabled: coordinator.hasDocument)
+      )
+      .disabled(!coordinator.hasDocument)
     }
     .buttonStyle(.plain)
     // Same rule as Copy and Save: nothing to hand over means no offer, rather than a sheet

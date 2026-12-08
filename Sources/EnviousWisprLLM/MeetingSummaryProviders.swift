@@ -36,13 +36,18 @@ public enum MeetingSummaryProviders {
     /// size too), captured with the attempt. The attempt's saved configuration identity uses
     /// this, not a later reading of Settings. nil for a provider with no local artifact.
     public let artifactRevision: String?
+    /// Optional hook allowing `MeetingSummaryOwner` to attach a progress callback per attempt.
+    public let registerProgress:
+      (@Sendable (@escaping @Sendable (SummaryWriteProgress) -> Void) -> Void)?
 
     public init(
       execution: MeetingSummary.Execution, window: MeetingSummary.Window,
       complete: @escaping MeetingSummary.Complete,
       finish: @escaping @Sendable () async -> Void = {},
       borrow: (@Sendable () async throws -> BorrowOutcome)? = nil,
-      artifactRevision: String? = nil
+      artifactRevision: String? = nil,
+      registerProgress: (@Sendable (@escaping @Sendable (SummaryWriteProgress) -> Void) -> Void)? =
+        nil
     ) {
       self.artifactRevision = artifactRevision
       self.execution = execution
@@ -50,6 +55,7 @@ public enum MeetingSummaryProviders {
       self.complete = complete
       self.finish = finish
       self.borrow = borrow
+      self.registerProgress = registerProgress
     }
   }
 
@@ -100,7 +106,7 @@ public enum MeetingSummaryProviders {
     case .openAI:
       let large = ["gpt-4o", "gpt-4.1", "gpt-4.5", "gpt-5", "gpt-6", "o1", "o3", "o4"]
       return large.contains { id.hasPrefix($0) } ? 128_000 : 8_000
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return 0
     }
   }
@@ -127,7 +133,7 @@ public enum MeetingSummaryProviders {
         ? MeetingSummary.outputTokens + thinkingReserveTokens : MeetingSummary.outputTokens
     case .gemini: return MeetingSummary.outputTokens + thinkingReserveTokens
     case .claude: return LLMConstants.claudeMaxOutputTokens
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return 0
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return 0
     }
   }
 
@@ -230,7 +236,7 @@ public enum MeetingSummaryProviders {
     // EG-1 is prepared by the AppKit wiring, which can lend it the bundled server (#4319);
     // reaching here means a caller skipped that route, so it is refused rather than run against
     // a server nobody reserved.
-    case .egOne, .s1Mini, .none:
+    case .egOne, .egM, .s1Mini, .none:
       return .failure(.notForSummaries)
     }
   }
@@ -240,7 +246,7 @@ public enum MeetingSummaryProviders {
     switch provider {
     case .openAI, .gemini, .claude:
       return model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return false
     }
   }

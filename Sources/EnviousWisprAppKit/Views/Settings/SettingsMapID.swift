@@ -170,7 +170,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case meetingSummaryEngineChange = "meetingSummaryEngine.change"
   case meetingSummaryEngineKeepCurrent = "meetingSummaryEngine.keepCurrent"
   case meetingSummaryEngineAppleIntelligence = "meetingSummaryEngine.appleIntelligence"
-  case meetingSummaryEngineEgOne = "meetingSummaryEngine.egOne"
+  case meetingSummaryEngineEgM = "meetingSummaryEngine.egM"
   case meetingSummaryEngineOllama = "meetingSummaryEngine.ollama"
   case meetingSummaryEngineOpenAI = "meetingSummaryEngine.openAI"
   case meetingSummaryEngineGemini = "meetingSummaryEngine.gemini"

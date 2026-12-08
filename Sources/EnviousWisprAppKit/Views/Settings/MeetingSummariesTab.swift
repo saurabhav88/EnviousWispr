@@ -7,26 +7,36 @@ import SwiftUI
 /// #4287: the engines the Summaries tab offers, in the AI Polish list's order. S1-mini is left
 /// out (founder 2026-10-31: tested, not good enough to summarize).
 enum MeetingSummaryEngineChoices {
-  static let providers: [PolishRailProvider] = PolishRailCatalog.all.filter {
-    $0.provider != .s1Mini
-  }
+  static let providers: [PolishRailProvider] =
+    [PolishRailCatalog.egM]
+    + PolishRailCatalog.all.filter {
+      $0.provider != .egOne && $0.provider != .s1Mini
+    }
 
-  /// Whether a provider card can be picked now. The single gate is `MeetingSummary.capability`
-  /// (native EG-1 summarizes since #4319).
-  static func isSelectable(_ provider: LLMProvider) -> Bool {
+  /// Whether a provider card can be picked now. The single gate is `MeetingSummary.capability`.
+  static func isSelectable(
+    _ provider: LLMProvider,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> Bool {
     switch provider {
-    case .egOne:
-      return MeetingSummary.capability(
-        .egOne, model: LLMProvider.egOneModelName, ollamaModelIsRemote: nil) != .notForSummaries
+    case .egM: return LLMProvider.isEGMSupported(physicalMemoryBytes: physicalMemoryBytes)
     case .appleIntelligence, .ollama, .openAI, .gemini, .claude: return true
-    case .s1Mini, .none: return false
+    case .egOne, .s1Mini, .none: return false
     }
   }
 
-  /// The line under a card's name: where it runs, or that it is not ready to pick yet.
-  static func subtitle(for entry: PolishRailProvider) -> String {
-    isSelectable(entry.provider)
-      ? entry.group.heading : String(localized: MeetingsCopy.engineComingSoon)
+  /// The line under a card's name: where it runs, or why it cannot be picked yet.
+  static func subtitle(
+    for entry: PolishRailProvider,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> String {
+    if isSelectable(entry.provider, physicalMemoryBytes: physicalMemoryBytes) {
+      return entry.group.heading
+    }
+    if entry.provider == .egM {
+      return String(localized: MeetingsCopy.engineRequires16GBMemory)
+    }
+    return String(localized: MeetingsCopy.engineComingSoon)
   }
 }
 
@@ -34,14 +44,18 @@ enum MeetingSummaryEngineChoices {
 /// switch, the summary engine card with its engine choices, and the chosen engine's AI Polish
 /// setup controls on the `.meetingSummary` surface, all independent of dictation's AI Polish.
 struct MeetingSummariesTab: View {
+  var physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   @Environment(SettingsManager.self) private var settings
   @Environment(SetupCoordinator.self) private var setup
   @Environment(AIAvailabilityCoordinator.self) private var aiAvailability
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var setupModel = ProviderSetupModel()
   @State private var choicesOpen: Bool?
+  @FocusState private var nameFieldFocused: Bool
+  @FocusState private var contextFieldFocused: Bool
 
   private var provider: LLMProvider { settings.effectiveMeetingSummaryLLMProvider }
 
@@ -71,11 +85,14 @@ struct MeetingSummariesTab: View {
         } choices: {
           choiceGrid
         }
-        // An engine that cannot be picked shows no setup. #4328: EG-1's setup here offers the same
-        // download and Remove as AI Polish; a removal moves every surface that used it.
-        if provider != .none, MeetingSummaryEngineChoices.isSelectable(provider) {
+        // An engine that cannot be picked shows no setup.
+        if provider != .none,
+          MeetingSummaryEngineChoices.isSelectable(
+            provider, physicalMemoryBytes: physicalMemoryBytes)
+        {
           ProviderSetupSection(model: setupModel, surface: .meetingSummary)
         }
+        aboutYouSection
       }
     }
     .modifier(ProviderSetupLifecycle(model: setupModel, surface: .meetingSummary))
@@ -110,8 +127,7 @@ struct MeetingSummariesTab: View {
   private var status: some View {
     if let status = Self.cardStatus(
       provider: provider, model: settings.effectiveMeetingSummaryLLMModel, facts: statusFacts,
-      healthApplies: ProviderSetupSurface.mayActivateEGOne(
-        .meetingSummary, dictationProvider: settings.llmProvider) && provider == .egOne)
+      healthApplies: false, physicalMemoryBytes: physicalMemoryBytes)
     {
       ProviderStatusChip(status: status, isHeadline: true)
     }
@@ -133,16 +149,18 @@ struct MeetingSummariesTab: View {
       cloudVerdicts: llmDiscovery.cloudVerdicts,
       ollamaModel: settings.meetingSummaryOllamaModel,
       // #4353: the status chip reads the key; the model warning is the monitor's.
-      selectedCloudModel: nil, cloudModelEvidence: [:])
+      selectedCloudModel: nil, cloudModelEvidence: [:],
+      egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
   }
 
   /// Pure, for tests: nil says nothing (no engine, or a state never observed).
   static func cardStatus(
-    provider: LLMProvider, model: String, facts: PolishSetupFacts, healthApplies: Bool
-  ) -> ProviderStatus?
-  {
+    provider: LLMProvider, model: String, facts: PolishSetupFacts, healthApplies: Bool,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> ProviderStatus? {
     guard provider != .none else { return nil }
-    if MeetingSummary.capability(provider, model: model, ollamaModelIsRemote: nil)
+    if MeetingSummary.capability(
+      provider, model: model, ollamaModelIsRemote: nil, physicalMemoryBytes: physicalMemoryBytes)
       == .notForSummaries
     {
       return ProviderStatus(
@@ -170,16 +188,96 @@ struct MeetingSummariesTab: View {
       short: String(localized: MeetingsCopy.summaryEngineNoneShort))
   }
 
+  private var aboutYouSection: some View {
+    @Bindable var bindableSettings = settings
+    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
+      Text(
+        String(
+          localized: "About you",
+          comment: "EnviousMeet Summaries: optional user identity section heading."
+        ).uppercased()
+      )
+      .font(.stSectionHeader)
+      .tracking(0.6)
+      .foregroundStyle(.stAccent)
+      .accessibilityAddTraits(.isHeader)
+      .padding(.leading, 4)
+
+      BrandedSection {
+        BrandedRow {
+          SettingsRow(
+            notInSettingsMap: .statusLine,
+            icon: "person",
+            title: LocalizedStringResource(
+              "Your name",
+              comment: "EnviousMeet Summaries: optional user name row title."),
+            short: LocalizedStringResource(
+              "Optional. Learned automatically from your calendar invite when available.",
+              comment: "EnviousMeet Summaries: optional user name row subtitle."),
+            help: LocalizedStringResource(
+              "Helps meeting summaries recognize who you are on the call and when reading your own notes.",
+              comment: "EnviousMeet Summaries: help for optional user name field.")
+          ) {
+            TextField(
+              SettingsManager.autoDetectedUserFullName()
+                ?? String(
+                  localized: "Optional",
+                  comment: "EnviousMeet Summaries: placeholder when no name is set."),
+              text: $bindableSettings.meetingSummaryUserName
+            )
+            .textFieldStyle(.plain)
+            .font(.stBody)
+            .settingsFieldChrome(focused: $nameFieldFocused)
+            .frame(minWidth: 180, maxWidth: 260)
+            .accessibilityIdentifier("meetings.summaries.userName")
+          }
+        }
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            notInSettingsMap: .statusLine,
+            icon: "briefcase",
+            title: LocalizedStringResource(
+              "Role or company",
+              comment: "EnviousMeet Summaries: optional user role or company row title."),
+            short: LocalizedStringResource(
+              "Optional background for summaries. A meeting's calendar invite takes priority.",
+              comment: "EnviousMeet Summaries: optional user role or company row subtitle."),
+            help: LocalizedStringResource(
+              "Gives local and cloud summary models helpful context for impromptu calls without a calendar invite.",
+              comment: "EnviousMeet Summaries: help for optional user role or company field.")
+          ) {
+            TextField(
+              String(
+                localized: "Optional, e.g. Product Lead at Acme",
+                comment: "EnviousMeet Summaries: placeholder for role or company field."),
+              text: $bindableSettings.meetingSummaryUserContext
+            )
+            .textFieldStyle(.plain)
+            .font(.stBody)
+            .settingsFieldChrome(focused: $contextFieldFocused)
+            .frame(minWidth: 180, maxWidth: 260)
+            .accessibilityIdentifier("meetings.summaries.userContext")
+          }
+        }
+      }
+    }
+    .settingsMapExemptScope(.meetingSummarySetup, when: true)
+  }
+
   private var engineCards: some View {
     LazyVGrid(
       columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .top)],
       alignment: .leading, spacing: 10
     ) {
       ForEach(MeetingSummaryEngineChoices.providers) { entry in
+        let selectable = MeetingSummaryEngineChoices.isSelectable(
+          entry.provider, physicalMemoryBytes: physicalMemoryBytes)
         MeetingSummaryEngineCard(
           entry: entry,
+          subtitle: MeetingSummaryEngineChoices.subtitle(
+            for: entry, physicalMemoryBytes: physicalMemoryBytes),
           isSelected: provider == entry.provider,
-          isSelectable: MeetingSummaryEngineChoices.isSelectable(entry.provider)
+          isSelectable: selectable
         ) {
           PolishSettings.setProvider(entry.provider, on: .meetingSummary, in: settings)
           choicesOpen = false
@@ -194,6 +292,7 @@ struct MeetingSummariesTab: View {
 /// VoiceOver, and says why.
 struct MeetingSummaryEngineCard: View {
   let entry: PolishRailProvider
+  let subtitle: String
   let isSelected: Bool
   let isSelectable: Bool
   let onSelect: () -> Void
@@ -209,7 +308,7 @@ struct MeetingSummaryEngineCard: View {
             .accessibilityHidden(true)
         }
         Text(entry.name).font(.stRowLabel).fixedSize(horizontal: false, vertical: true)
-        Text(MeetingSummaryEngineChoices.subtitle(for: entry))
+        Text(subtitle)
           .font(.stRowHelper)
           .foregroundStyle(Color.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)

@@ -54,7 +54,7 @@ enum CloudModelRoutineCalls {
       switch provider {
       case .openAI: return attempts + OpenAIConnector.strippableParams.count
       case .gemini, .claude: return attempts
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return 0
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return 0
       }
     }
   }
@@ -136,7 +136,7 @@ enum CloudModelRoutineCalls {
         policies = [.thinkingDisabled, .effortLow, .thinkingBetweenTools].map {
           .claude(shape: $0)
         }
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
         policies = []
       }
       return policies.compactMap { Setting($0, provider: provider) }
@@ -215,7 +215,7 @@ enum CloudModelRoutineCalls {
         "usageMetadata", "promptTokenCount", "candidatesTokenCount", nil, "thoughtsTokenCount",
         false
       )
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return .malformed
     }
     guard let raw = root[key] else { return .absent }

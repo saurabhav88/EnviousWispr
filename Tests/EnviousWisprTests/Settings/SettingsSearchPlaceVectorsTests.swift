@@ -1,8 +1,8 @@
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
-import EnviousWisprAppKitTestSupport
 
 /// #3482 chunk 3: how a typed search's vector is scored against the place vectors. **When this
 /// fails, the meaning pass ranks the wrong settings, or scores places in a language the user did
@@ -167,35 +167,90 @@ struct SettingsSearchPlaceVectorsTests {
     }
   }
 
-  @Test("the shipped place vectors score fixture queries to the bits and fused order captured on 99a36e201, before #5171")
+  @Test(
+    "the shipped place vectors score fixture queries to the bits and fused order captured on 99a36e201, before #5171"
+  )
   func scoreBitAndFusedOrderGolden() throws {
-    let places = try SettingsSearchPlaceVectors.load(assets: SettingsSearchMeaningAssetsTests.assets(), manifest: SettingsSearchMeaningAssetsTests.assets().loadManifest())
+    let places = try SettingsSearchPlaceVectors.load(
+      assets: SettingsSearchMeaningAssetsTests.assets(),
+      manifest: SettingsSearchMeaningAssetsTests.assets().loadManifest())
     let ids = SettingsSearchCatalog.entries.map(\.id)
-    let vectors = Dictionary(uniqueKeysWithValues: try SettingsSearchMeaningEncoderTests.fixture().queries.map { ($0.q, $0.vector) })
-    let hits = ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"].map { SettingsSearchWordHit(entryID: $0, coverage: 1, score: 10) }
-    let snapshots = ["en": ("en", ["en"]), "de+en": ("de", ["en", "de"]), "en-names": ("en", [String]())]
+    let vectors = Dictionary(
+      uniqueKeysWithValues: try SettingsSearchMeaningEncoderTests.fixture().queries.map {
+        ($0.q, $0.vector)
+      })
+    let hits = ["theme", "showInDock", "startWordLanguage.fr", "startWordLanguage.de"].map {
+      SettingsSearchWordHit(entryID: $0, coverage: 1, score: 10)
+    }
+    let snapshots = [
+      "en": ("en", ["en"]), "de+en": ("de", ["en", "de"]), "en-names": ("en", [String]()),
+    ]
     // FNV-1a 64 over every similarity's bit pattern, low byte first, in catalog order.
     // #5007 re-captured only the score bits: the Dictionary tabs changed the catalog and the
     // place vectors. The meaning-only and fused orders below were left as #5171 captured them.
     // The Enable Dictionary row lost its grey line (founder 2026-12-07): its place text and vector
     // changed, so the score bits were re-captured again; the orders did not move.
-    let fnv1a = { (values: [Double]) -> UInt64 in values.flatMap { value in (0..<8).map { value.bitPattern >> ($0 * 8) & 0xff } }.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ $1) &* 0x0000_0100_0000_01b3 } }
-    let golden: [(query: String, snapshot: String, scoreBits: UInt64, meaningOnly: [String], withWords: [String])] = [
-      (query: "restore clipboard", snapshot: "en", scoreBits: 0xab76fda09e408e10, meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de", "restoreClipboard", "quickAddClipboardFallback"]),
-      (query: "Zwischenablage wiederherstellen", snapshot: "de+en", scoreBits: 0x2389bb9a54790bff, meaningOnly: ["restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr", "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"]),
-      (query: "Zwischenablage wiederherstellen", snapshot: "en-names", scoreBits: 0x92cc95a33d263601, meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
-    ]
+    // #4443 replaced meetingSummaryEngine.egOne with .egM: score bits re-captured; orders unchanged.
+    let fnv1a = { (values: [Double]) -> UInt64 in
+      values.flatMap { value in (0..<8).map { value.bitPattern >> ($0 * 8) & 0xff } }.reduce(
+        UInt64(0xcbf2_9ce4_8422_2325)
+      ) { ($0 ^ $1) &* 0x0000_0100_0000_01b3 }
+    }
+    let golden:
+      [(
+        query: String, snapshot: String, scoreBits: UInt64, meaningOnly: [String],
+        withWords: [String]
+      )] = [
+        (
+          query: "restore clipboard", snapshot: "en", scoreBits: 0x7786_5f2c_1204_09b8,
+          meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"],
+          withWords: [
+            "showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de",
+            "restoreClipboard", "quickAddClipboardFallback",
+          ]
+        ),
+        (
+          query: "Zwischenablage wiederherstellen", snapshot: "de+en",
+          scoreBits: 0x8bcf_5164_579d_cc5c,
+          meaningOnly: [
+            "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste",
+            "quickAddClipboardFallback",
+          ],
+          withWords: [
+            "showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr",
+            "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste",
+            "quickAddClipboardFallback",
+          ]
+        ),
+        (
+          query: "Zwischenablage wiederherstellen", snapshot: "en-names",
+          scoreBits: 0xaaca_26c0_591b_cb9e, meaningOnly: [],
+          withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]
+        ),
+      ]
     var tiedPairs = 0
     for want in golden {
-      let view = try #require(places.view(entryIDs: ids, appLanguage: snapshots[want.snapshot]?.0 ?? "", vocabularyLanguages: snapshots[want.snapshot]?.1 ?? []))
-      let scores = try #require(view.similarities(query: vectors[want.query] ?? []), "\(want.query) has no fixture vector")
+      let view = try #require(
+        places.view(
+          entryIDs: ids, appLanguage: snapshots[want.snapshot]?.0 ?? "",
+          vocabularyLanguages: snapshots[want.snapshot]?.1 ?? []))
+      let scores = try #require(
+        view.similarities(query: vectors[want.query] ?? []), "\(want.query) has no fixture vector")
       #expect(fnv1a(scores.values) == want.scoreBits, "\(want.query) [\(want.snapshot)] score bits")
-      #expect(SettingsSearchMeaningFusion.rank(wordHits: [], similarities: scores)?.map(\.entryID) == want.meaningOnly)
-      let fused = try #require(SettingsSearchMeaningFusion.rank(wordHits: hits, similarities: scores))
-      #expect(fused.map(\.entryID) == want.withWords, "\(want.query) [\(want.snapshot)] fused order")
+      #expect(
+        SettingsSearchMeaningFusion.rank(wordHits: [], similarities: scores)?.map(\.entryID)
+          == want.meaningOnly)
+      let fused = try #require(
+        SettingsSearchMeaningFusion.rank(wordHits: hits, similarities: scores))
+      #expect(
+        fused.map(\.entryID) == want.withWords, "\(want.query) [\(want.snapshot)] fused order")
       let shown = fused.compactMap { ids.firstIndex(of: $0.entryID) }
-      tiedPairs += zip(shown, shown.dropFirst()).filter { scores.values[$0] == scores.values[$1] }.count
+      tiedPairs +=
+        zip(shown, shown.dropFirst()).filter { scores.values[$0] == scores.values[$1] }.count
     }
-    #expect(tiedPairs > 0, "no fused order holds two neighbours with equal similarity (\"en-names\" scores both start words -1)")
+    #expect(
+      tiedPairs > 0,
+      "no fused order holds two neighbours with equal similarity (\"en-names\" scores both start words -1)"
+    )
   }
 }

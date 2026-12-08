@@ -51,7 +51,7 @@ package struct LlamaServerLaunchBuilder: Sendable {
     switch provider {
     case .s1Mini:
       return footprint + ["--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#]
-    case .egOne, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
+    case .egOne, .egM, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
       preconditionFailure(
         "LlamaServerLaunchBuilder builds flags for a model on llama-server; \(provider) is not one")
     }
@@ -75,7 +75,7 @@ package struct LlamaServerLaunchBuilder: Sendable {
     guard let learnedWordAdapterURL else { return engine }
     switch provider {
     case .s1Mini: break
-    case .egOne, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return engine
+    case .egOne, .egM, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return engine
     }
     let path = learnedWordAdapterURL.path
     guard !path.contains(","), !path.contains(":") else { return engine }
@@ -95,7 +95,8 @@ package struct LlamaServerLaunchBuilder: Sendable {
     // #3853: the idle-sleep flag is an engine flag, so a different choice is a different spec and
     // the runtime replaces a resident server launched with another one.
     let baseArguments =
-      engineArguments(for: modelID.provider) + LocalPolishSleepIdle.arguments(seconds: sleepIdleSeconds)
+      engineArguments(for: modelID.provider)
+      + LocalPolishSleepIdle.arguments(seconds: sleepIdleSeconds)
     let adapterArguments = launchArguments(
       for: modelID.provider, learnedWordAdapterURL: learnedWordAdapterURL
     ).dropFirst(engineArguments(for: modelID.provider).count)

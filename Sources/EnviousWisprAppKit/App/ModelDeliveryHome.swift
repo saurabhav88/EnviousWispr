@@ -268,6 +268,16 @@ final class ModelDeliveryHome {
       manifestBundle: manifestBundle, appSupport: appSupport)
   }
 
+  /// #4443: EG-M meeting summary engine registration, built by `init`. Installs into its own
+  /// `Models/eg-m` sibling directory (exhaustive per directory).
+  static func egmDeliveryRegistration(
+    manifestBundle: Bundle, appSupport: URL
+  ) throws -> DeliveryRegistration {
+    try bundledRegistration(
+      resource: "egm-delivery-manifest", directory: "eg-m",
+      manifestBundle: manifestBundle, appSupport: appSupport)
+  }
+
   private static func bundledRegistration(
     resource: String, directory: String, manifestBundle: Bundle, appSupport: URL
   ) throws -> DeliveryRegistration {
@@ -596,6 +606,8 @@ final class ModelDeliveryHome {
       speakerLiveLaunchProbeTaskDone = true
       speakerFinalLaunchProbeTaskDone = true
       maybeFinishSpeakerLaunchProbes()
+      egmLaunchProbeTaskDone = true
+      maybeFinishEGMLaunchProbe()
       Task {
         await AppLogger.shared.log(
           "Model delivery: storage is unavailable, so Parakeet and both Whisper "
@@ -863,7 +875,8 @@ final class ModelDeliveryHome {
       Task {
         defer { self.markSpeakerFinalLaunchProbeDone() }
         await controller.sweepSupersededStaging(registration)
-        await self.attachSpeakerLiveObserver(identity: registration.manifest.identity, finished: true)
+        await self.attachSpeakerLiveObserver(
+          identity: registration.manifest.identity, finished: true)
         await self.recordFirstRunBaseline(for: registration)
         _ = await controller.admitIfComplete(registration)
       }
@@ -873,6 +886,34 @@ final class ModelDeliveryHome {
       Task {
         await AppLogger.shared.log(
           "Finished-call speaker model manifest unavailable; existing speaker analysis remains available",
+          level: .info, category: "Delivery")
+      }
+    }
+
+    // #4443: EG-M meeting summary model. Same launch sequence: observer, first-run baseline,
+    // then the adopt-only probe that never starts a download. Automatic download is decided by
+    // `decideAutomaticEGMDownload()` via `EGMAutoFetchPolicy` once the launch probe settles.
+    do {
+      let registration = try Self.egmDeliveryRegistration(
+        manifestBundle: manifestBundle, appSupport: appSupportRoot)
+      egmRegistration = registration
+      egmHandle = DeliveredModelHandle(
+        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
+      let egmHome = self
+      let egmIdentity = registration.manifest.identity
+      Task {
+        defer { egmHome.markEGMLaunchProbeDone() }
+        await egmHome.controller.sweepSupersededStaging(registration)
+        await egmHome.attachEGMObserver(identity: egmIdentity)
+        await egmHome.recordFirstRunBaseline(for: registration)
+        _ = await egmHome.controller.admitIfComplete(registration)
+      }
+    } catch {
+      egmLaunchProbeTaskDone = true
+      maybeFinishEGMLaunchProbe()
+      Task {
+        await AppLogger.shared.log(
+          "EG-M delivery manifest unavailable; EG-M downloads disabled in this build: \(error)",
           level: .info, category: "Delivery")
       }
     }
@@ -1444,6 +1485,7 @@ final class ModelDeliveryHome {
     }
     // #4936: after both user queues, so a user's own speaker request wins.
     decideMissingFinalSpeakerModel()
+    decideAutomaticEGMDownload()
   }
 
   /// #4325: a page's Live Preview engine changed. When NEITHER page still wants Universal, a
@@ -2197,6 +2239,320 @@ final class ModelDeliveryHome {
     } catch {
       await gate.endUse(key)
       throw error
+    }
+  }
+
+  // MARK: - #4443: EG-M meeting summary model
+
+  private(set) var egmHandle: DeliveredModelHandle?
+  private(set) var egmRegistration: DeliveryRegistration?
+  private(set) var egmState: DeliveryState = .notReady
+
+  /// Render-test seam (#4443): sets the observable EG-M state without a running transfer.
+  // periphery:ignore - render-test seam (#4443): SettingsMapRenderingTests stages EG-M states
+  func applyEGMStateForTesting(_ state: DeliveryState) {
+    lastAppliedEGMStateSeq = .max
+    applyEGMState(state)
+  }
+  var egmProgress: Double? {
+    if case .downloading(let fraction, _, _) = egmState { return fraction }
+    return nil
+  }
+  var egmDirectory: URL? { egmRegistration?.installDirectory }
+
+  private var lastAppliedEGMStateSeq: UInt64 = 0
+  private let publishedEGMSeq = OSAllocatedUnfairLock<UInt64>(initialState: 0)
+  private var egmLaunchProbeTaskDone = false
+  private(set) var egmLaunchProbeDidFinish = false
+  var onEGMLaunchProbeFinished: (@MainActor () -> Void)? {
+    didSet { if egmLaunchProbeDidFinish { onEGMLaunchProbeFinished?() } }
+  }
+  /// Fired when `egmState` transitions to `.admitted`, so owed meeting summaries resume automatically.
+  var onEGMAdmitted: (@MainActor () -> Void)?
+  /// Fired on any `egmState` update so `PolishSetupMonitor` refreshes readiness.
+  var onEGMStateChanged: (@MainActor () -> Void)?
+  /// Awaited before deleting EG-M files so active summary attempts and child processes exit first.
+  var drainEGMHoldersBeforeRemoval: (() async -> Bool)?
+
+  private var isEGMSetUp: (@MainActor () -> Bool)?
+  private var isEGMSummaryProviderSelected: (@MainActor () -> Bool)?
+  private var egmAutoAttemptDecidedThisLaunch = false
+  private var egmScheduledEpoch: Int?
+  private var egmIntentEpoch = 0
+  private var egmFetchEpoch: Int?
+  private var egmPendingCancel: Task<Void, Never>?
+  private var egmCancelSerial = 0
+  private var egmCancelRunning = false
+  private var egmStaleTransferSeen = false
+  private var egmRemovalTask: Task<Void, Never>?
+  var isRemovingEGM: Bool { egmRemovalTask != nil }
+  private(set) var egmDownloadRefused = false
+  private(set) var egmRemovalFailed = false
+
+  package static let egmAutomaticDeclinedKey = DeliveryFlags.key("automaticDeclined", family: .egM)
+  private var egmDefaults: UserDefaults { checkerDeliveryDefaults ?? SettingsDefaults.store }
+  private var egmAutomaticDeclined: Bool {
+    get { egmDefaults.bool(forKey: Self.egmAutomaticDeclinedKey) }
+    set {
+      if newValue {
+        egmDefaults.set(true, forKey: Self.egmAutomaticDeclinedKey)
+      } else {
+        egmDefaults.removeObject(forKey: Self.egmAutomaticDeclinedKey)
+      }
+    }
+  }
+
+  /// True when EG-M is actively downloading/preparing/verifying or is queued for automatic
+  /// background download (so owed meeting summaries stay pending instead of failing).
+  var isEGMWaitingForDownload: Bool {
+    if egmScheduledEpoch != nil { return true }
+    switch egmState {
+    case .preparing, .downloading, .verifying:
+      return true
+    case .admitted, .cancelled:
+      return false
+    case .notReady, .failed:
+      guard let handle = egmHandle, handle.isEnabled(), !egmAutomaticDeclined else {
+        return false
+      }
+      return !egmAutoAttemptDecidedThisLaunch
+    }
+  }
+
+  private func markEGMLaunchProbeDone() {
+    egmLaunchProbeTaskDone = true
+    maybeFinishEGMLaunchProbe()
+  }
+
+  private func maybeFinishEGMLaunchProbe() {
+    guard !egmLaunchProbeDidFinish,
+      egmLaunchProbeTaskDone,
+      lastAppliedEGMStateSeq >= publishedEGMSeq.withLock({ $0 })
+    else { return }
+    egmLaunchProbeDidFinish = true
+    decideAutomaticEGMDownload()
+    onEGMLaunchProbeFinished?()
+  }
+
+  private func attachEGMObserver(identity: ModelIdentity) async {
+    let home = self
+    let sequencer = DeliveryStateSequencer()
+    await controller.addStateObserver { observedIdentity, state in
+      guard observedIdentity == identity else { return }
+      let seq = sequencer.next()
+      home.publishedEGMSeq.withLock { $0 = max($0, seq) }
+      Task { @MainActor in
+        guard seq > home.lastAppliedEGMStateSeq else { return }
+        home.lastAppliedEGMStateSeq = seq
+        home.applyEGMState(state)
+        home.maybeFinishEGMLaunchProbe()
+      }
+    }
+  }
+
+  private func applyEGMState(_ state: DeliveryState) {
+    let previous = egmState
+    egmState = state
+    switch state {
+    case .notReady, .preparing, .downloading, .verifying, .admitted:
+      egmRemovalFailed = false
+    case .cancelled, .failed:
+      break
+    }
+    cancelStaleEGMTransfer(on: state)
+    onEGMStateChanged?()
+    if state == .admitted, previous != .admitted {
+      onEGMAdmitted?()
+    }
+  }
+
+  private func cancelStaleEGMTransfer(on state: DeliveryState) {
+    guard egmFetchIsStale else { return }
+    switch state {
+    case .preparing, .downloading, .verifying:
+      if egmCancelRunning {
+        egmStaleTransferSeen = true
+      } else {
+        cancelEGMTransfer()
+      }
+    case .notReady, .admitted, .cancelled, .failed:
+      break
+    }
+  }
+
+  private var egmFetchIsStale: Bool {
+    guard let epoch = egmFetchEpoch else { return false }
+    return epoch != egmIntentEpoch && egmScheduledEpoch == nil
+  }
+
+  private func cancelEGMTransfer() {
+    egmCancelSerial += 1
+    let serial = egmCancelSerial
+    let previous = egmPendingCancel
+    egmCancelRunning = true
+    let controller = controller
+    let identity = egmRegistration?.manifest.identity
+    egmPendingCancel = Task.detached(priority: .userInitiated) { [weak self] in
+      await previous?.value
+      if let identity { _ = await controller.cancel(identity) }
+      await self?.egmCancelFinished(serial)
+    }
+  }
+
+  private func egmCancelFinished(_ serial: Int) {
+    guard egmCancelSerial == serial else { return }
+    egmCancelRunning = false
+    guard egmStaleTransferSeen else { return }
+    egmStaleTransferSeen = false
+    if egmFetchIsStale { cancelEGMTransfer() }
+  }
+
+  func startEGMAutoDownload(
+    isSetUp: @escaping @MainActor () -> Bool,
+    isSummaryProviderEGM: @escaping @MainActor () -> Bool
+  ) {
+    isEGMSetUp = isSetUp
+    isEGMSummaryProviderSelected = isSummaryProviderEGM
+    decideAutomaticEGMDownload()
+  }
+
+  func refreshEGMAutoDownload() {
+    egmAutoAttemptDecidedThisLaunch = false
+    decideAutomaticEGMDownload()
+  }
+
+  func decideAutomaticEGMDownload() {
+    guard let isEGMSetUp, let isEGMSummaryProviderSelected, egmLaunchProbeDidFinish,
+      !egmAutoAttemptDecidedThisLaunch
+    else { return }
+    guard !isMeetingActive() else {
+      logEGMAutoDownload("wait reason=meeting")
+      return
+    }
+    let decision = EGMAutoFetchPolicy.decide(
+      .init(
+        inThisBuild: egmHandle != nil,
+        supportedMac: LLMProvider.isEGMSupported(),
+        meetingSetUp: isEGMSetUp(),
+        summaryProviderIsEGM: isEGMSummaryProviderSelected(),
+        killSwitchOn: egmHandle?.isEnabled() ?? false,
+        declined: egmAutomaticDeclined,
+        requestBusy: egmScheduledEpoch != nil || egmRemovalTask != nil,
+        egmState: egmState))
+    switch decision {
+    case .hold(let reason):
+      switch reason {
+      case .setupIncomplete, .providerNotEGM, .inFlight:
+        break
+      case .notInThisBuild, .unsupportedMac, .killSwitchOff, .declined, .alreadyAdmitted:
+        egmAutoAttemptDecidedThisLaunch = true
+      }
+      logEGMAutoDownload("hold reason=\(reason.rawValue)")
+    case .start:
+      egmAutoAttemptDecidedThisLaunch = true
+      logEGMAutoDownload("start")
+      _ = startEGMDownload(automatic: true)
+    }
+  }
+
+  private func logEGMAutoDownload(_ decision: String) {
+    Task {
+      await AppLogger.shared.log(
+        "EGM_DOWNLOAD automatic decision=\(decision)", level: .info, category: "Delivery")
+    }
+  }
+
+  @discardableResult
+  func startEGMDownload(automatic: Bool = false) -> Bool {
+    guard let handle = egmHandle, egmRemovalTask == nil else {
+      if !automatic { egmDownloadRefused = true }
+      return false
+    }
+    guard LLMProvider.isEGMSupported() else {
+      Task {
+        await AppLogger.shared.log(
+          "EG-M download refused: requires at least 16 GB of memory",
+          level: .info, category: "Delivery")
+      }
+      if !automatic { egmDownloadRefused = true }
+      return false
+    }
+    guard handle.isEnabled() else {
+      Task {
+        await AppLogger.shared.log(
+          "EG-M download refused: the eg_m delivery kill switch is off "
+            + "(modelDelivery.eg_m.enabled = false)",
+          level: .info, category: "Delivery")
+      }
+      if !automatic { egmDownloadRefused = true }
+      return false
+    }
+    if !automatic {
+      egmAutomaticDeclined = false
+      egmDownloadRefused = false
+      egmRemovalFailed = false
+    }
+    if egmState == .admitted { return true }
+    if egmScheduledEpoch != nil { return true }
+    let epoch = egmIntentEpoch
+    egmScheduledEpoch = epoch
+    Task { [weak self] in
+      guard let self else { return }
+      defer { if self.egmScheduledEpoch == epoch { self.egmScheduledEpoch = nil } }
+      guard self.egmIntentEpoch == epoch else { return }
+      await self.egmPendingCancel?.value
+      guard self.egmIntentEpoch == epoch else { return }
+      if automatic {
+        if self.isMeetingActive() {
+          self.egmAutoAttemptDecidedThisLaunch = false
+          return
+        }
+        guard !self.egmAutomaticDeclined, handle.isEnabled() else { return }
+      }
+      self.egmFetchEpoch = epoch
+      defer { if self.egmFetchEpoch == epoch { self.egmFetchEpoch = nil } }
+      _ = await handle.ensureAvailable()
+    }
+    return true
+  }
+
+  func cancelEGMDownload() {
+    egmAutomaticDeclined = true
+    egmScheduledEpoch = nil
+    egmIntentEpoch += 1
+    cancelEGMTransfer()
+  }
+
+  func removeEGMModel() {
+    guard let handle = egmHandle, egmRemovalTask == nil else { return }
+    egmRemovalFailed = false
+    egmAutomaticDeclined = true
+    egmScheduledEpoch = nil
+    egmIntentEpoch += 1
+    cancelEGMTransfer()
+    egmRemovalTask = Task { [weak self] in
+      defer { self?.egmRemovalTask = nil }
+      await self?.egmPendingCancel?.value
+      while self?.egmCancelRunning == true, let pending = self?.egmPendingCancel {
+        await pending.value
+      }
+      let drained = await self?.drainEGMHoldersBeforeRemoval?() ?? true
+      guard drained else {
+        self?.egmRemovalFailed = true
+        self?.onEGMStateChanged?()
+        await AppLogger.shared.log(
+          "EG-M removal aborted: helper process is still running",
+          level: .info, category: "Delivery")
+        return
+      }
+      let removed = await handle.remove()
+      if !removed {
+        self?.egmRemovalFailed = true
+        self?.onEGMStateChanged?()
+        await AppLogger.shared.log(
+          "EG-M removal failed",
+          level: .info, category: "Delivery")
+      }
     }
   }
 

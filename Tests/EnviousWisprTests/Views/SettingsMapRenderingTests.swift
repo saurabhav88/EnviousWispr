@@ -262,8 +262,8 @@ struct SettingsMapRenderingTests {
     ] + MeetingsTab.allCases.map { "meetings.\($0.rawValue)" } + [
       // #4287: the Summaries tab with an engine chosen (collapsed card, setup card shown).
       "meetings.summaries.openAI",
-      // #4319: EG-1 is selectable; its setup shows the download state but never Remove.
-      "meetings.summaries.egOne", "meetings.summaries.egOne.installed",
+      // #4443: EG-M is selectable across all Macs; its setup shows Download vs Ready + Remove.
+      "meetings.summaries.egM", "meetings.summaries.egM.installed",
       // #4320: the Models tab with a live engine chosen, which shows the Live Preview language row.
       "meetings.models.universal",
     ]
@@ -620,8 +620,9 @@ struct SettingsMapRenderingTests {
       if state == "cardHidden" { home.settings.switchingCardHiddenOnYourWords = true }
       let list = try await registrations(
         AnyView(
-          DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(
-            words)))
+          DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns))
+            .environment(home.settings).environment(
+              words)))
       let always = alwaysShown(on: .dictionary).filter {
         let node = SettingsMap.node($0)
         return node.dictionaryTab == nil || node.dictionaryTab == .yourWords
@@ -868,18 +869,22 @@ struct SettingsMapRenderingTests {
     let tab = try #require(
       MeetingsTab(rawValue: parts.count > 1 ? parts[1] : ""), "\(label) names no tab")
     let variant = parts.count > 2 ? parts[2] : nil
-    let (home, environment) = try meetingsEnvironment(
+    let (home, delivery, environment) = try meetingsEnvironment(
       summaryProvider: tab == .summaries ? variant : nil,
       liveEngine: tab == .models ? variant : nil)
-    // #4319: an installed EG-1 on the Summaries tab (its card says ready, offers no Remove).
+    // #4443: EG-M on the Summaries tab (.notReady shows Download; .admitted shows Ready + Remove).
     if parts.count > 3, parts[3] == "installed" {
-      home.egOne.applyInstallStateForTesting(.installed(version: "1"))
+      delivery.applyEGMStateForTesting(.admitted)
+    } else if variant == "egM" {
+      delivery.applyEGMStateForTesting(.notReady)
     }
     // #4320: the live engine choice loads when the card appears; wait for its language row.
     let ready: ((Set<SettingsMapID>) -> Bool)? =
       tab == .models && variant != nil ? { $0.contains(.meetingLiveWordsLanguage) } : nil
     let list = try await registrations(
-      environment(AnyView(MeetingsView(selection: .constant(tab)))), until: ready)
+      environment(
+        AnyView(MeetingsView(selection: .constant(tab), physicalMemoryBytes: 16 * (1 << 30)))),
+      until: ready)
     return Rendered(list: list, destination: .meetings(tab), alwaysOnThisPage: [])
   }
 
@@ -887,7 +892,7 @@ struct SettingsMapRenderingTests {
   /// (`.meetingSetUp`, #4017); `appleAvailable` is the Live words row's Apple engine (#4105).
   static func meetingsEnvironment(
     appleAvailable: Bool = true, summaryProvider: String? = nil, liveEngine: String? = nil
-  ) throws -> (Home, (AnyView) -> AnyView) {
+  ) throws -> (Home, ModelDeliveryHome, (AnyView) -> AnyView) {
     let home = try Home(seed: {
       $0.set(true, forKey: "meetingOnboardingComplete")
       if let summaryProvider { $0.set(summaryProvider, forKey: "meetingSummaryLLMProvider") }
@@ -913,15 +918,28 @@ struct SettingsMapRenderingTests {
       environment: .init(
         settings: home.settings,
         whisperSetup: WhisperSetupService(engineMutationScope: .alwaysAllowedForTesting)))
+    let resources = RepoRoot.sourceURL("Sources/EnviousWispr/Resources")
+    let modelDelivery = ModelDeliveryHome(
+      engineMutationScope: .live(
+        tryBegin: {
+          Issue.record("render tried a model change")
+          return false
+        }, end: { true },
+        wake: {}, onRefused: { _ in }),
+      manifestBundle: try #require(Bundle(url: resources)),
+      appSupportOverride: home.directory.appending(path: "delivery", directoryHint: .isDirectory),
+      deliveryFlagDefaults: home.defaults)
     return (
-      home,
+      home, modelDelivery,
       { view in
         home.polish(
           view.environment(harness.coordinator).environment(flow).environment(transcripts)
-            .environment(PermissionsService(
-              flagStore: TestDefaults.permissionFlags())
+            .environment(
+              PermissionsService(
+                flagStore: TestDefaults.permissionFlags())
             ).environment(NavigationCoordinator())
-            .environment(row).environment(engineRow).environment(speakerLabels))
+            .environment(row).environment(engineRow).environment(speakerLabels)
+            .environment(modelDelivery))
       }
     )
   }
@@ -1117,7 +1135,8 @@ struct SettingsMapRenderingTests {
       let (home, words) = try Self.dictionaryHome()
       try await #require(words.add(CustomWord(canonical: "Envious")) == nil)
       let view = try Self.dictionaryEnvironment(
-        AnyView(DictionaryPageView(selection: .constant(tab), helpTourWay: .constant(.learns))), home: home, words: words)
+        AnyView(DictionaryPageView(selection: .constant(tab), helpTourWay: .constant(.learns))),
+        home: home, words: words)
       pages.append(
         (
           SettingsArrivalContent(page: .dictionary, dictionaryTab: tab),

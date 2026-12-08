@@ -126,7 +126,7 @@ public struct LLMModelDiscovery: Sendable {
     case .gemini:
       if statusCode == 429, body.contains("limit: 0") { return .confirmedUnavailable }
       reason = GeminiConnector.classify(statusCode: statusCode, bodyString: body)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return .inconclusive
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return .inconclusive
     }
     switch reason {
     case .modelUnavailable, .accessDenied: return .confirmedUnavailable
@@ -268,7 +268,7 @@ public struct LLMModelDiscovery: Sendable {
       // #1271: fixed first-party model — nothing to discover; the settings
       // row renders manifest identity from `LocalPolishRuntime`, not from here.
       return []
-    case .s1Mini:
+    case .s1Mini, .egM:
       // #2649: fixed third-party model, same answer. Routing it into the
       // key-provider discovery path instead would hand the coordinator an empty
       // model list and let it overwrite `llmModel` — the defect #1271 Codex r7
@@ -361,8 +361,9 @@ public struct LLMModelDiscovery: Sendable {
     switch provider {
     case .openAI: request = try Self.openAIListRequest(apiKey: apiKey)
     case .claude: request = try Self.claudeListRequest(apiKey: apiKey, afterID: nil)
-    case .gemini: request = try Self.geminiListRequest(apiKey: apiKey, pageToken: nil, strict: false)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .gemini:
+      request = try Self.geminiListRequest(apiKey: apiKey, pageToken: nil, strict: false)
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       throw CatalogFailure.unsupportedProvider
     }
     let data: Data
@@ -381,7 +382,7 @@ public struct LLMModelDiscovery: Sendable {
     case .gemini:
       failure = Self.geminiFailure(
         statusCode: httpResponse.statusCode, body: String(data: data, encoding: .utf8) ?? "")
-    case .openAI, .claude, .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .openAI, .claude, .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       failure = Self.keyListFailure(statusCode: httpResponse.statusCode)
     }
     if let failure { throw SavedKeyCheckFailure(error: failure, listAnsweredAt: answeredAt) }
@@ -394,7 +395,7 @@ public struct LLMModelDiscovery: Sendable {
     case .openAI: listed = Self.openAICandidates(fromModels: rows, list: cloudModelList)
     case .claude: listed = Self.claudeCandidates(fromModels: rows)
     case .gemini: listed = Self.geminiCandidates(fromModels: rows)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: listed = []
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: listed = []
     }
     var seen: Set<String> = []
     var probed: [LLMModelInfo] = []
@@ -419,7 +420,7 @@ public struct LLMModelDiscovery: Sendable {
     case .openAI, .claude: return json["data"] as? [[String: Any]]
     // Google omits an empty `models` list.
     case .gemini: return json["models"] == nil ? [] : json["models"] as? [[String: Any]]
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
     }
   }
 
@@ -504,8 +505,9 @@ public struct LLMModelDiscovery: Sendable {
   static func geminiListRequest(apiKey: String, pageToken: String?, strict: Bool) throws
     -> URLRequest
   {
-    guard var components = URLComponents(
-      string: "https://generativelanguage.googleapis.com/v1beta/models")
+    guard
+      var components = URLComponents(
+        string: "https://generativelanguage.googleapis.com/v1beta/models")
     else { throw ModelDiscoveryFailure.invalidURL }
     if strict {
       components.queryItems =
@@ -932,7 +934,7 @@ public struct LLMModelDiscovery: Sendable {
     case .openAI: rows = try await openAIModelRows(apiKey: apiKey, strict: true)
     case .claude: rows = try await claudeModelRows(apiKey: apiKey, strict: true)
     case .gemini: rows = try await geminiCatalogRows(apiKey: apiKey)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       throw CatalogFailure.unsupportedProvider
     }
     return try Self.catalog(provider: provider, rows: rows, list: cloudModelList)
@@ -1002,7 +1004,7 @@ public struct LLMModelDiscovery: Sendable {
         id = name.replacingOccurrences(of: "models/", with: "")
         providerReason = geminiExclusion(row)
         parsed = geminiCandidates(fromModels: [row]).first
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
         throw CatalogFailure.unsupportedProvider
       }
       guard !id.isEmpty else { throw CatalogFailure.malformedResponse }
@@ -1037,6 +1039,7 @@ public struct LLMModelDiscovery: Sendable {
     case .ollama: return .available  // If model appears in tags list, it's available
     case .appleIntelligence: return .available
     case .egOne: return .available  // #1271: availability is the health probe's job, not discovery's
+    case .egM: return .available
     case .s1Mini: return .available  // #2649: same — a fixed local model, health-probed, never discovered
     case .none: return .confirmedUnavailable
     }
