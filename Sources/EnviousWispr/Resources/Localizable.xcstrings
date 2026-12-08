@@ -56936,6 +56936,29 @@
         }
       }
     },
+    "Switch to Whisper and download" : {
+      "comment" : "EnviousMeet Transcript language note: makes Whisper the transcription model and starts its download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Whisper wechseln und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer à Whisper et télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar a Whisper y descargar"
+          }
+        }
+      }
+    },
     "Switching from another dictation app?" : {
       "comment" : "Dictionary and Snippets: title of the card that opens import from another app.",
       "localizations" : {
@@ -65948,6 +65971,29 @@
         }
       }
     },
+    "Use %@ for Live Preview and download" : {
+      "comment" : "EnviousMeet Transcript language: sets Live Preview to the transcript's language and starts its download. The placeholder is that language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ für die Live-Vorschau verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser %@ pour l’Aperçu en direct et la télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar %@ para la Vista previa en tiempo real y descargarlo"
+          }
+        }
+      }
+    },
     "Use Apple instead" : {
       "comment" : "Live Preview settings, Universal engine: button after a failed download that switches Live Preview to the Apple engine.",
       "localizations" : {
@@ -66063,6 +66109,29 @@
         }
       }
     },
+    "Use Universal and download" : {
+      "comment" : "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine, which is not downloaded yet; its download follows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser et télécharger Universal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar y descargar Universal"
+          }
+        }
+      }
+    },
     "Use Universal for Live Preview" : {
       "comment" : "EnviousMeet Transcript language: switches Live Preview to Universal, which can listen for the transcript language.",
       "localizations" : {
@@ -66082,6 +66151,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar Universal para la Vista previa en tiempo real"
+          }
+        }
+      }
+    },
+    "Use Universal for Live Preview and download" : {
+      "comment" : "EnviousMeet Transcript language: switches Live Preview to Universal and starts its download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal für die Live-Vorschau verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Universal pour l’Aperçu en direct et le télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Universal para la Vista previa en tiempo real y descargarlo"
           }
         }
       }

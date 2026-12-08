@@ -62,7 +62,10 @@ struct MeetingTranscriptLanguageRow: View {
           Button {
             engine.switchToWhisper()
           } label: {
-            EnviousButtonLabel(MeetingTranscriptionCopy.switchToWhisper, size: .medium)
+            EnviousButtonLabel(
+              engine.whisperDownloadStartsOnSwitch
+                ? MeetingTranscriptionCopy.switchToWhisperAndDownload
+                : MeetingTranscriptionCopy.switchToWhisper, size: .medium)
           }
           .settingsButton(
             .quiet, shape: .roundedRect, size: .medium, isEnabled: engine.canSwitchToWhisper)
@@ -87,21 +90,33 @@ struct MeetingTranscriptLanguageRow: View {
           Button {
             Task { await model.applyBridge(bridge) }
           } label: {
-            EnviousButtonLabel(verbatim: Self.bridgeTitle(bridge), size: .medium)
+            EnviousButtonLabel(
+              verbatim: Self.bridgeTitle(bridge, downloads: model.bridgeDownloads(bridge)),
+              size: .medium)
           }
-          .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+          .settingsButton(
+            .quiet, shape: .roundedRect, size: .medium, isEnabled: model.bridgeCanStart(bridge))
           .settingsArrivalWithoutInheritedPlace()
         }
       }
     }
   }
 
-  static func bridgeTitle(_ bridge: MeetingLiveWordsRowModel.Bridge) -> String {
+  /// `downloads`: the press also starts (or queues) a download, so the title says so first.
+  static func bridgeTitle(_ bridge: MeetingLiveWordsRowModel.Bridge, downloads: Bool = false)
+    -> String
+  {
     switch bridge {
     case .useSame(let code, _):
-      MeetingTranscriptionCopy.useForLiveToo(LanguageCatalog.entry(for: code).displayName)
+      let name = LanguageCatalog.entry(for: code).displayName
+      return downloads
+        ? MeetingTranscriptionCopy.useForLiveAndDownload(name)
+        : MeetingTranscriptionCopy.useForLiveToo(name)
     case .useUniversal:
-      String(localized: MeetingTranscriptionCopy.useUniversalForLive)
+      return String(
+        localized: downloads
+          ? MeetingTranscriptionCopy.useUniversalForLiveAndDownload
+          : MeetingTranscriptionCopy.useUniversalForLive)
     }
   }
 
@@ -212,6 +227,15 @@ enum MeetingTranscriptionCopy {
   static let switchToWhisper = LocalizedStringResource(
     "Switch to Whisper",
     comment: "EnviousMeet Transcript language note: makes Whisper the transcription model.")
+  static let switchToWhisperAndDownload = LocalizedStringResource(
+    "Switch to Whisper and download",
+    comment: "EnviousMeet Transcript language note: makes Whisper the transcription model and starts its download.")
+  static let useUniversalAndDownload = LocalizedStringResource(
+    "Use Universal and download",
+    comment: "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine, which is not downloaded yet; its download follows.")
+  static let useUniversalForLiveAndDownload = LocalizedStringResource(
+    "Use Universal for Live Preview and download",
+    comment: "EnviousMeet Transcript language: switches Live Preview to Universal and starts its download.")
   static let useAuto = LocalizedStringResource(
     "Use Auto",
     comment: "EnviousMeet Transcript language note: sets the transcript language back to Auto.")
@@ -241,6 +265,12 @@ enum MeetingTranscriptionCopy {
     String(
       localized: "Use \(language) for Live Preview too",
       comment: "EnviousMeet Transcript language: sets Live Preview to the transcript's language. The placeholder is that language.")
+  }
+
+  static func useForLiveAndDownload(_ language: String) -> String {
+    String(
+      localized: "Use \(language) for Live Preview and download",
+      comment: "EnviousMeet Transcript language: sets Live Preview to the transcript's language and starts its download. The placeholder is that language.")
   }
 
   static func removeName(_ language: String) -> String {

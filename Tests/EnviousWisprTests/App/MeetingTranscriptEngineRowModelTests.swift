@@ -73,6 +73,10 @@ struct MeetingTranscriptEngineRowModelTests {
     model.select(.whisper)
     again()
     #expect(settings.meetingTranscriptEngine == .whisper, "a newer other model survives")
+    let beforeLock = model.selectForSetup(.whisper)
+    settings.meetingLanguageMode = .locked("cy")  // a language chosen since may need Whisper
+    beforeLock()
+    #expect(settings.meetingTranscriptEngine == .whisper, "a newer language keeps the model")
   }
 
   @Test("#5282: Switch to Whisper is offered during a meeting only when Whisper is ready")

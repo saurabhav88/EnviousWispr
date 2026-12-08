@@ -713,6 +713,31 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.universal.starts == 1, "Universal's download is asked for with the switch")
   }
 
+  @Test("#5282: a bridge to an Apple language not on this Mac says it downloads, and downloads")
+  func bridgeToMissingAppleLanguageDownloads() async throws {
+    let activity = Activity()
+    let rig = Rig(meetingActive: { activity.active })
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    #expect(rig.model.bridgeDownloads(shown))
+    #expect(
+      MeetingTranscriptLanguageRow.bridgeTitle(shown, downloads: true)
+        == MeetingTranscriptionCopy.useForLiveAndDownload(LanguageCatalog.entry(for: "de").displayName))
+    // During a meeting the download cannot start: the working choice stays.
+    activity.active = true
+    #expect(!rig.model.bridgeCanStart(shown))
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
+    activity.active = false
+    #expect(rig.model.bridgeCanStart(shown))
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsLanguage == "de-DE")
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.mac.installCalls == ["de-DE"], "the press downloaded it")
+  }
+
   @Test("#5282: the languages-differ line shows even when no one-click switch exists")
   func differsWithoutBridge() async throws {
     let rig = Rig()

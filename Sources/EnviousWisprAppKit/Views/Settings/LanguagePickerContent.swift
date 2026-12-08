@@ -346,7 +346,9 @@ extension LanguagePickerContent {
         rows: needsDownload.filter { matches($0, query: query) })
     ]
     content.managedSection = keptSection(model: model, dismiss: dismiss)
-    let universalTitle = String(localized: MeetingTranscriptionCopy.useUniversal)
+    let universalTitle = String(
+      localized: model.universalNeedsDownload
+        ? MeetingTranscriptionCopy.useUniversalAndDownload : MeetingTranscriptionCopy.useUniversal)
     content.footerOffer = LanguagePickerOffer(
       text: MeetingTranscriptionCopy.universalOffer(MeetingLiveWordsChoice.universalLanguageCodes.count),
       button: LanguagePickerButton(

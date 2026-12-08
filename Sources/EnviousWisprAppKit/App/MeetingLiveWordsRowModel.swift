@@ -521,6 +521,11 @@ final class MeetingLiveWordsRowModel {
       selection == selectionGeneration, stored == choiceGeneration
     else { return }
     switch shown {
+    case .useSame(_, let tag) where engine == .apple && !appleInstalled(tag):
+      // The language needs a download: save it and start it in one step, as the window's rows
+      // do, so the button's "and download" holds (#5282 review).
+      guard bridgeCanStart(shown) else { return }
+      selectAndDownloadApple(tag)
     case .useSame(_, let tag):
       guard let engine else { return }
       selectionGeneration += 1
@@ -529,6 +534,25 @@ final class MeetingLiveWordsRowModel {
     case .useUniversal(_, let universalCode):
       await useUniversal(for: universalCode)
     }
+  }
+
+  /// #5282: the Universal model is not on this Mac, so choosing Universal also downloads it.
+  var universalNeedsDownload: Bool { inventory?.universalInstalled == false }
+
+  /// #5282: the bridge's press also starts (or queues) a download.
+  func bridgeDownloads(_ bridge: Bridge) -> Bool {
+    switch bridge {
+    case .useSame(_, let tag): selectedEngine == .apple && !appleInstalled(tag)
+    case .useUniversal: universalNeedsDownload
+    }
+  }
+
+  /// #5282: an Apple language that needs a download replaces a working choice only when its
+  /// download can start now; otherwise the button waits (the next meeting keeps the old one).
+  func bridgeCanStart(_ bridge: Bridge) -> Bool {
+    guard case .useSame(_, let tag) = bridge, bridgeDownloads(bridge) else { return true }
+    return !meetingActive && appleDownloadingTag == nil && appleKeepLimit != 0
+      && !appleKeptListBlocks(tag)
   }
 
   /// The bridge for these values: shown only when the transcript is locked to a language and

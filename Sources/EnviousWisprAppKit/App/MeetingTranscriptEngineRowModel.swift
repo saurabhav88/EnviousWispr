@@ -48,11 +48,15 @@ final class MeetingTranscriptEngineRowModel {
   /// previous choice back (for a refused download), only while this pick is still the saved one.
   func selectForSetup(_ engine: MeetingEngineChoice) -> @MainActor () -> Void {
     let previous = environment.settings.meetingTranscriptEngine
+    let language = environment.settings.meetingLanguageMode
     select(engine)
     let mine = selectionRevision
     return { [weak self] in
+      // A transcript language chosen since may rely on this model (a Whisper-only lock), so a
+      // language change keeps the pick too (#5282 review).
       guard let self, previous != engine, self.selectionRevision == mine,
-        self.environment.settings.meetingTranscriptEngine == engine
+        self.environment.settings.meetingTranscriptEngine == engine,
+        self.environment.settings.meetingLanguageMode == language
       else { return }
       self.select(previous)
     }
@@ -77,7 +81,7 @@ final class MeetingTranscriptEngineRowModel {
   @discardableResult
   func lockOnWhisper(_ code: String) -> Bool {
     environment.settings.meetingLanguageMode = .locked(code)
-    environment.settings.meetingTranscriptEngine = .whisper
+    select(.whisper)
     // The shared setup row's gates: no download while a meeting runs or Whisper's files are
     // being removed (a removal cancels the transfer and deletes its files).
     guard environment.whisperSetup.setupState == .notDownloaded,
