@@ -174,8 +174,8 @@ enum MeetingTranscriptionCopy {
     "Dictation uses this list too. Remove it?",
     comment: "EnviousMeet Live Preview language window: asks before removing a kept Apple language, which dictation shares.")
   static let downloadForMeetings = LocalizedStringResource(
-    "Download for meetings",
-    comment: "EnviousMeet Live Preview language window, Kept on this Mac: downloads a kept language for meetings and chooses it.")
+    "Use and download",
+    comment: "EnviousMeet Live Preview language window, Kept on this Mac: chooses a kept language for Live Preview and downloads it for meetings.")
   static let remove = LocalizedStringResource(
     "Remove", comment: "EnviousMeet Live Preview language window: removes a kept Apple language.")
   static let removing = LocalizedStringResource(
@@ -233,7 +233,7 @@ enum MeetingTranscriptionCopy {
 
   static func downloadName(_ language: String) -> String {
     String(
-      localized: "Download \(language) for meetings",
-      comment: "EnviousMeet Live Preview language window, VoiceOver: the Download for meetings button of one kept language.")
+      localized: "Use and download \(language) for meetings",
+      comment: "EnviousMeet Live Preview language window, VoiceOver: the Use and download button of one kept language.")
   }
 }

@@ -21993,25 +21993,25 @@
         }
       }
     },
-    "Download %@ for meetings" : {
-      "comment" : "EnviousMeet Live Preview language window, VoiceOver: the Download for meetings button of one kept language.",
+    "Use and download %@ for meetings" : {
+      "comment" : "EnviousMeet Live Preview language window, VoiceOver: the Use and download button of one kept language.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ für Meetings laden"
+            "value" : "%@ verwenden und für Meetings laden"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Télécharger %@ pour les réunions"
+            "value" : "Utiliser et télécharger %@ pour les réunions"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargar %@ para reuniones"
+            "value" : "Usar y descargar %@ para reuniones"
           }
         }
       }
@@ -22222,25 +22222,25 @@
         }
       }
     },
-    "Download for meetings" : {
-      "comment" : "EnviousMeet Live Preview language window, Kept on this Mac: downloads a kept language for meetings and chooses it.",
+    "Use and download" : {
+      "comment" : "EnviousMeet Live Preview language window, Kept on this Mac: chooses a kept language for Live Preview and downloads it for meetings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für Meetings laden"
+            "value" : "Verwenden und laden"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Télécharger pour les réunions"
+            "value" : "Utiliser et télécharger"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargar para reuniones"
+            "value" : "Usar y descargar"
           }
         }
       }

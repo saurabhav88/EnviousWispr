@@ -356,7 +356,7 @@ extension LanguagePickerContent {
   }
 
   /// #5282: Apple's kept languages (shared with dictation) with Remove, which asks first, and
-  /// Download for meetings on one kept for dictation that the meeting module offers but lacks.
+  /// Use and download on one kept for dictation that the meeting module offers but lacks.
   @MainActor
   static func keptSection(
     model: MeetingLiveWordsRowModel, dismiss: @escaping @MainActor () -> Void

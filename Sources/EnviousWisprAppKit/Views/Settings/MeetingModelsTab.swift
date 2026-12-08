@@ -131,11 +131,6 @@ struct MeetingLiveWordsCard: View {
   /// Re-reads whenever the stored live choice or the transcript language changes, whoever
   /// changes it (a meeting Start saving the first guess too); appear is a no-op save once a
   /// choice exists.
-  private struct ReadTrigger: Equatable {
-    let choice: UInt64
-    let transcript: LanguageMode
-  }
-
   var body: some View {
     BrandedSection(header: MeetingTranscriptionCopy.duringTheCall) {
       BrandedRow {
@@ -186,9 +181,10 @@ struct MeetingLiveWordsCard: View {
       // macOS can delete a language while this tab stays open: re-read on every visit.
       .task { await model.refresh() }
     }
-    .task(id: ReadTrigger(choice: model.choiceGeneration, transcript: settings.meetingLanguageMode)) {
-      await model.appear()
-    }
+    .task(id: model.choiceGeneration) { await model.appear() }
+    // A transcript language change only re-reads (the bridge line): it never saves a Live
+    // Preview choice, which stays independent of the transcript.
+    .onChange(of: settings.meetingLanguageMode) { Task { await model.refresh() } }
   }
 
   /// The window has rows once the engine's languages are read (Apple's list, or Universal's).
