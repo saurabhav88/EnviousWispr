@@ -119,6 +119,7 @@ struct PolishLengthCopyTests {
 @Suite("Dictation output language options (#5005)", .tags(.driftGuard))
 struct DictationOutputLanguageOptionsTests {
   @Test("options equal the catalog language rows: no duplicates, no English (UK), all decodable")
+  @MainActor
   func optionsMatchCatalog() {
     let rows = AIPolishSettingsView.translationLanguageRows
     let codes = rows.map(\.code)
