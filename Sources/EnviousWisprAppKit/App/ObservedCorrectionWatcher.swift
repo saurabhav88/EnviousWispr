@@ -321,6 +321,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// Diagnostics (#5281): watcher saves whose outcome was fully handled (saved, blocked, kept or
   /// dropped).
   private(set) var savesFinished = 0
+  /// Diagnostics (#5281): held corrections a strong settle dropped (gone, or no current
+  /// occurrence passes the shape check).
+  private(set) var weakHoldsDropped = 0
   /// Diagnostics (#5281): accepted settles fully processed, and judge requests whose answer (or
   /// non-answer) was fully handled. Saves they start are counted in `savesFinished`.
   private(set) var settlesFinished = 0
@@ -1181,11 +1184,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // Save the spelling the text holds NOW (a later case fix wins), matched by
     // pair key: whole changed runs first, then single-word steps, so an edit to
     // a neighbouring word that merges into the same run does not hide the fix.
-    // `starts` are the first pasted tokens of each occurrence of the pair, for the
-    // repeat shape guard's sentence-start test (#3975); one passing occurrence is enough.
-    var current: [String: (original: String, corrected: String, starts: [Int])] = [:]
+    // Each occurrence keeps its own spelling and `start`, the first pasted token, for the
+    // repeat shape guard's sentence-start test (#3975); one occurrence that passes on its
+    // own is enough, and its spelling is the one saved.
+    typealias Occurrence = (original: String, corrected: String, start: Int)
+    var current: [String: [Occurrence]] = [:]
     func record(_ key: String, _ original: String, _ corrected: String, _ start: Int) {
-      current[key] = (original, corrected, (current[key]?.starts ?? []) + [start])
+      current[key, default: []].append((original, corrected, start))
     }
     var pastedToken = 0
     for step in alignment.steps {
@@ -1223,12 +1228,14 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       admitted = admitted || deps.memory.forgetEpoch == decidedAt
     }
     let starts = RepeatShapeGuard.sentenceStarts(in: target.pastedText)
-    let held = release.held.compactMap { h in current[h.pairKey].map { (h, $0) } }.filter { h, run in
-      h.via == .judge
-        || run.starts.contains { start in
-          RepeatShapeGuard.passes(corrected: run.corrected, atSentenceStart: { starts.contains(start) })
-        }
+    let held: [(HeldCorrection, Occurrence)] = release.held.compactMap { h in
+      guard let occurrences = current[h.pairKey], let last = occurrences.last else { return nil }
+      if h.via == .judge { return (h, last) }
+      return occurrences.last { run in
+        RepeatShapeGuard.passes(corrected: run.corrected, atSentenceStart: { starts.contains(run.start) })
+      }.map { (h, $0) }
     }
+    weakHoldsDropped += release.held.count - held.count
     #if DEBUG
       LearnedCorrectionCoordinator.debugLog(
         "learn_weak_released pairs=\(held.count) dropped=\(release.held.count - held.count)")

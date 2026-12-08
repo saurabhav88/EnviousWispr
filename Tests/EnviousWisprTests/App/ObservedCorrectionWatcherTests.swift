@@ -1618,25 +1618,31 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "a fix made at a sentence start and mid-sentence learns once from the mid-sentence one, with no judge call",
-    arguments: [false, true])
-  func sentenceStartAndMidSentence(weak: Bool) async {
+    "a fix at a sentence start and mid-sentence learns from the mid-sentence one with no judge call, and not once that one is lowercased",
+    arguments: [0, 1, 2])
+  func sentenceStartAndMidSentence(weakThen: Int) async {
     judge.answer = { _ in false }
     await memory.recordJudgeRefusal(
       CorrectionPairKey.make(original: "Vesperize", corrected: "Wispreyes"))
     let watcher = makeWatcher()
-    // Strong: the sentence-start fix comes first. Weak: it comes last, at release.
+    // 0: strong, the sentence-start fix first. 1: weak, it is last at release.
+    // 2: weak, then the mid-sentence fix is lowercased before the strong settle.
     let (pasted, fixed) =
-      weak
-      ? ("Ask Visparize now. Visparize works", "Ask Wispreyes now. Wispreyes works")
-      : ("Visparize works. Ask Visparize today", "Wispreyes works. Ask Wispreyes today")
+      weakThen == 0
+      ? ("Visparize works. Ask Visparize today", "Wispreyes works. Ask Wispreyes today")
+      : ("Ask Visparize now. Visparize works", "Ask Wispreyes now. Wispreyes works")
     await watchedPaste(watcher, starts: 1, pasted: pasted)
-    if weak {
+    if weakThen > 0 {
       observer.fire(.settled(region: fixed, evidence: .weak))
       #expect(await waitUntil { watcher.settlesFinished == 1 } && presenter.offers.isEmpty)
     }
-    observer.fire(.settled(region: fixed, evidence: .strong))
-    #expect(await waitUntil { presenter.offers.count == 1 && watcher.settlesFinished == (weak ? 2 : 1) })
+    let final = weakThen == 2 ? "Ask wispreyes now. Wispreyes works" : fixed
+    if weakThen == 2 { observer.fire(.changed(region: final)) }
+    observer.fire(.settled(region: final, evidence: .strong))
+    let settles = weakThen == 0 ? 1 : 2
+    #expect(await waitUntil { watcher.settlesFinished == settles })
+    #expect(watcher.weakHoldsDropped == (weakThen == 2 ? 1 : 0), "the lowercased fix's hold was dropped")
+    #expect(await waitUntil { presenter.offers.count == (weakThen == 2 ? 0 : 1) })
     #expect(judge.requests.isEmpty)
   }
 
