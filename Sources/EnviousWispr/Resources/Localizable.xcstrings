@@ -21190,7 +21190,7 @@
       }
     },
     "Dictation only. Meetings cannot use it." : {
-      "comment" : "EnviousMeet Live Preview language window, Kept on this Mac: Apple's meeting speech does not offer this language.",
+      "comment" : "EnviousMeet Live Preview language window, Installed list: Apple's meeting speech does not offer this language.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22315,7 +22315,7 @@
       }
     },
     "Use and download" : {
-      "comment" : "EnviousMeet Live Preview language window, Kept on this Mac: chooses a kept language for Live Preview and downloads it for meetings.",
+      "comment" : "EnviousMeet Live Preview language window, Installed list: chooses a kept language for Live Preview and downloads it for meetings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22705,7 +22705,7 @@
       }
     },
     "Downloaded for dictation only" : {
-      "comment" : "EnviousMeet Live Preview language window, Kept on this Mac: kept, but not downloaded for meetings.",
+      "comment" : "EnviousMeet Live Preview language window, Installed list: kept, but not downloaded for meetings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47343,7 +47343,7 @@
       }
     },
     "Ready for meetings" : {
-      "comment" : "EnviousMeet Live Preview language window, Kept on this Mac: this language is downloaded for meetings.",
+      "comment" : "EnviousMeet Live Preview language window, Installed list: this language is downloaded for meetings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
