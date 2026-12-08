@@ -49,6 +49,9 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
   /// `egOneChecker`.
   case egOneMiniChecker = "eg_one_mini_checker"
   case egOneMicroChecker = "eg_one_micro_checker"
+  /// #4443: EG-M (EnviousMeet meeting summary engine, Gemma 4 12B IQ4_XS + DPO LoRA).
+  /// Delivered as its own family in `Models/eg-m` with its own marker and kill switch.
+  case egM = "eg_m"
 
   /// The base family a checker adapter runs on; nil for a family that is not
   /// a checker. Exhaustive, so a new family must say whether it is one.
@@ -59,7 +62,7 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
     case .egOneMiniChecker: .egOneMini
     case .egOneMicroChecker: .egOneMicro
     case .parakeet, .whisper, .egOne, .s1Mini, .editJudge, .wordCheck, .speakerLive, .egOneMini,
-      .egOneMicro:
+      .egOneMicro, .egM:
       nil
     }
   }

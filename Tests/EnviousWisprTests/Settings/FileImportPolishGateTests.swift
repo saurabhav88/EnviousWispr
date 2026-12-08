@@ -1,11 +1,11 @@
 import AppKit
 import EnviousWisprCore
-@testable import EnviousWisprLocalPolish
-@testable import EnviousWisprLLM
 import EnviousWisprServices
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
+@testable import EnviousWisprLocalPolish
 
 /// #2772 finding 7a — the Polish step let a user press Continue with a cloud engine
 /// selected and no key saved. The wizard moved on, the run started, and polish was skipped
@@ -36,7 +36,8 @@ struct FileImportPolishGateTests {
     writer.emit = { _, _, _ in }
     @MainActor
     func liveGate(_ provider: LLMProvider) -> FileImportPolishReadiness {
-      FileImportPolishGate.readiness(provider: provider, savedKey: .present,
+      FileImportPolishGate.readiness(
+        provider: provider, savedKey: .present,
         hasUnsavedKeyDraft: false, importOllamaModel: "", llmDiscovery: discovery,
         localPolishRuntimes: runtimes, egOneSize: .full, aiAvailability: availability,
         setup: home.setup, savedKeyPresence: presence)
@@ -57,10 +58,13 @@ struct FileImportPolishGateTests {
     let manager = KeychainManager(backend: .legacyFiles, legacyStore: storage)
     let presence = SavedKeyPresence()
     let pending = presence.beginMutation(for: .openAI)
-    #expect(FileImportPolishGate.savedKey(for: .openAI, keychain: manager, presence: presence) == .unknown)
+    #expect(
+      FileImportPolishGate.savedKey(for: .openAI, keychain: manager, presence: presence) == .unknown
+    )
     #expect(storage.readEntries == 0)
     presence.endMutation(pending)
-    #expect(FileImportPolishGate.savedKey(for: .openAI, keychain: manager, presence: presence) == .absent)
+    #expect(
+      FileImportPolishGate.savedKey(for: .openAI, keychain: manager, presence: presence) == .absent)
     #expect(storage.readEntries == 1)
   }
 
@@ -102,19 +106,22 @@ struct FileImportPolishGateTests {
     let world = try Self.sizedWorld()
     let settings = world.home.settings
     settings.selectEGOneSize(.mini)
-    world.runtimes.runtime(for: .egOne(.micro))?.applyInstallStateForTesting(.installed(version: "1.0"))
+    world.runtimes.runtime(for: .egOne(.micro))?.applyInstallStateForTesting(
+      .installed(version: "1.0"))
     let presence = SavedKeyPresence()
     let choices = HistoryPolishChoices(
       settings: settings, monitor: PolishSetupMonitorHolder(), runtime: world.runtimes,
-      availability: AIAvailabilityCoordinator(defaults: world.home.defaults), setup: world.home.setup,
+      availability: AIAvailabilityCoordinator(defaults: world.home.defaults),
+      setup: world.home.setup,
       discovery: LLMModelDiscoveryCoordinator(
         keychainManager: world.home.keys,
         cacheDefaults: world.home.defaults, savedKeyPresence: presence,
         discoverModels: { _, _ in [] }),
       savedKeys: presence, ollamaRemoteness: { _ in nil })
-    for surface in [HistoryRepolishRunner.Surface.dictation, .transcript, .summary] {
+    for surface in [HistoryRepolishRunner.Surface.dictation, .transcript] {
       #expect(Set(choices.available(for: surface).compactMap(\.egOneSize)) == [.full, .micro])
     }
+    #expect(choices.available(for: .summary).compactMap(\.egOneSize).isEmpty)
   }
 
   @Test("a saved Ollama embedder blocks Continue; unknown capability stays allowed (#2884)")
@@ -203,7 +210,8 @@ struct FileImportPolishGateTests {
         appleStatus: appleStatus, appleFailureReasons: [], appleIsChecking: false,
         // The verdict passed in is about the provider under test, as the live composer
         // arranges it.
-        validationProvider: provider, cloudValidation: keyValidation, credentialRevisions: [:], cloudVerdicts: [:],
+        validationProvider: provider, cloudValidation: keyValidation, credentialRevisions: [:],
+        cloudVerdicts: [:],
         openAIKeySaved: savedKey.asSavedFlag, geminiKeySaved: savedKey.asSavedFlag,
         claudeKeySaved: savedKey.asSavedFlag,
         ollamaSetup: ollamaSetup,
@@ -358,7 +366,8 @@ struct FileImportPolishGateTests {
     for status in [AIAvailabilityStatus.unavailable, .degraded, .unknown] {
       let verdict = Self.readiness(provider: .appleIntelligence, appleStatus: status)
       #expect(verdict == .blocked(.availabilityUnconfirmed), "\(status) said \(verdict)")
-      #expect(verdict.footer == "That engine is not ready. Check its status below, or pick another.")
+      #expect(
+        verdict.footer == "That engine is not ready. Check its status below, or pick another.")
       #expect(!verdict.footer!.contains("cannot run on this Mac"))
     }
     #expect(
@@ -448,11 +457,13 @@ struct FileImportPolishGateTests {
     // Import leaves; dictation stays on Ollama: keep.
     #expect(
       !SharedOllamaCleanup.mayCancel(
-        leaving: .fileImport, dictation: .ollama, importEffective: .appleIntelligence, summary: .none))
+        leaving: .fileImport, dictation: .ollama, importEffective: .appleIntelligence,
+        summary: .none))
     // Import leaves; dictation never used Ollama: cancel.
     #expect(
       SharedOllamaCleanup.mayCancel(
-        leaving: .fileImport, dictation: .claude, importEffective: .appleIntelligence, summary: .none))
+        leaving: .fileImport, dictation: .claude, importEffective: .appleIntelligence,
+        summary: .none))
     // Dictation leaves; import overrides to Ollama on its own: keep.
     #expect(
       !SharedOllamaCleanup.mayCancel(

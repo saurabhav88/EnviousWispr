@@ -23,7 +23,7 @@ struct LocalPolishCarrierDriftTests {
   static let scopes = [
     "Sources/EnviousWisprLocalPolish", "Sources/EnviousWisprEG1Engine",
     "Sources/EnviousWisprLlamaEngine", "Sources/EnviousDecodeHelper",
-    "Sources/EnviousWisprAppKit/App/EGOneSummaryEngine.swift",
+    "Sources/EnviousWisprAppKit/App/EGMSummaryEngine.swift",
   ]
 
   /// Spellings of the removed carrier.

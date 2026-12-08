@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 import Foundation
 import Observation
@@ -625,7 +626,7 @@ final class PolishSetupMonitor {
           return nil
         }
         return .cloudKeyRejected
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
         return nil
       }
     case .ollamaUnreachable:
@@ -733,7 +734,8 @@ final class PolishSetupMonitor {
         }
       case .cloudModelUnavailable?:
         if outcome.setupProblem == .cloudModelUnavailable {
-          recordCloudModelTake(works: false, take: take, configuration: configuration,
+          recordCloudModelTake(
+            works: false, take: take, configuration: configuration,
             observedAt: outcome.observedAt)
         }
       case .localEngineNotReady?, .localEngineDownloadPending?, .ollamaUnreachable?,
@@ -918,7 +920,7 @@ final class PolishSetupMonitor {
     else { return nil }
     switch stop.provider {
     case .egOne, .s1Mini: break
-    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return nil
+    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none: return nil
     }
     switch outcome.result {
     case .skippedSilently, .skippedWithNotice, .failed: return stop
@@ -1031,7 +1033,7 @@ final class PolishSetupMonitor {
   static func usesCloudKey(_ provider: LLMProvider) -> Bool {
     switch provider {
     case .openAI, .gemini, .claude: return true
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return false
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
     }
   }
 
@@ -1263,14 +1265,14 @@ extension PolishSetupInputs {
     settings: SettingsManager, localPolishRuntimes: LocalPolishRuntimeSet,
     aiAvailability: AIAvailabilityCoordinator, setup: SetupCoordinator,
     llmDiscovery: LLMModelDiscoveryCoordinator, savedKeyPresence: SavedKeyPresence,
-    scope: PolishSetupScope = .dictation
+    scope: PolishSetupScope = .dictation, egmState: DeliveryState? = nil
   ) -> PolishSetupInputs {
     let engine = PolishSetupEngineSelection(settings: settings, scope: scope)
     let provider = engine.provider
     let revision: UInt64?
     switch provider {
     case .openAI, .gemini, .claude: revision = savedKeyPresence.revision(for: provider)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: revision = nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: revision = nil
     }
     let validation = engine.validation(
       stateProvider: llmDiscovery.stateProvider, state: llmDiscovery.keyValidationState)
@@ -1292,7 +1294,8 @@ extension PolishSetupInputs {
         ollamaModel: engine.ollamaModel,
         // #4353: the scope's own cloud model, judged for the chosen cloud provider only.
         selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? engine.model : nil,
-        cloudModelEvidence: llmDiscovery.cloudModelObservations),
+        cloudModelEvidence: llmDiscovery.cloudModelObservations,
+        egmState: egmState),
       ollamaLastCommitAt: setup.ollamaSetup.lastCommitAt,
       rememberedCloudModels: Self.rememberedCloudModels(settings: settings, scope: scope))
   }

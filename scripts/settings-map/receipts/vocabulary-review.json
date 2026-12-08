@@ -123,11 +123,6 @@
       "reviewSHA256": "bcd3684c253e9f1be6bc02087cb693326dfcb9e959fda3021624a062c892daa4"
     },
     {
-      "id": "meetingSummaryEngine.egOne",
-      "review": "additions/meetingSummaryEngine.egOne.json",
-      "reviewSHA256": "98306e91ca1b757c49a90a54a31a0a57896607f5fdb529ee06ff7244cdddc3ab"
-    },
-    {
       "id": "meetingSummaryEngine.ollama",
       "review": "additions/meetingSummaryEngine.ollama.json",
       "reviewSHA256": "65b67717f5095211f0a41b38090dcaf853a49556bb7673e9a2a56909ff6a37c6"
@@ -176,11 +171,6 @@
       "id": "meetingLiveWordsLanguage",
       "review": "additions/meetingLiveWordsLanguage.json",
       "reviewSHA256": "4142b554ce55b2bec56170ca91fd0ac017fef3b69a6be00fcf0b9e920390e6c3"
-    },
-    {
-      "id": "meetingSummaryEngine.egOne",
-      "review": "additions/meetingSummaryEngine.egOne-4319.json",
-      "reviewSHA256": "af7a48095b617ac1885a6099d19f54150ba3ebe463fffde6545a8d707ad82903"
     },
     {
       "id": "meetingSpeakerLabels",
@@ -336,6 +326,11 @@
       "id": "dictionary.tab.help",
       "review": "additions/dictionary.tab.help.json",
       "reviewSHA256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+    },
+    {
+      "id": "meetingSummaryEngine.egM",
+      "review": "additions/meetingSummaryEngine.egM.json",
+      "reviewSHA256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
     }
   ],
   "retiredIDs": [
@@ -357,8 +352,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "6ee6ee4f18cd66681a9bf55661e4f62894f125c81ea53c6d8df5d93da1864e65",
-    "bytes": 1981614
+    "sha256": "ad089674e87e569e2369b93df2c07313413d5bd0065ba4047c6f0434ba45aa17",
+    "bytes": 1981551
   },
   "sources": [
     {
@@ -642,7 +637,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "f838f037316a9a5153df1505f361e079f36f930a1c36e21d6e8b2032a5ee8335",
+      "contentSHA256": "56b7c2139c77962c3fd98cf4b01aa9cfc9b235174814b349e09b0f1dcb14715d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2065,13 +2060,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "4fcae1e19a9d096460de17256c27a536a394af126e621bd24c0edfe8b6967f0a",
+      "contentSHA256": "4842ec33f89503c8c6ca12206ae0c5d288dc2d8647c0e50668c49d3e5f3402a8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3485,13 +3492,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "ff7a86979f21a8a05138d67006288190400ed5b0733f1f497139e82f47711377",
+      "contentSHA256": "c71480001df0b5a6299a3077265fa06804cec1ebd9fd73a60bf11661d6ebd222",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4905,13 +4924,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "575a560bf1bf3fb22b87a438174fc18abfb6fb256e71f5ad99dfb41bc0cd110a",
+      "contentSHA256": "bf14b9cd5750b9ffda83ea28ec698cfb4d700a5c7c3de96db2cbabf69fc60066",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6325,13 +6356,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "5040c28154e750537c6aa274b75aa8362754f0b0a1dec4ea54335af00fe54f15",
+      "contentSHA256": "8546d2542ab55c9b0618f49b435447d7a2cc2772d780ecfd9e405da9547e24a6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8077,13 +8120,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "6ee56d313230e1109e8fd0f28237fed72996a7b1e16245de8e3781a6c765c94d",
+      "contentSHA256": "14b20134e0d78908a16c033a325da75b222251b96377510a1d85250156475f6d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9506,13 +9561,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "d5f05ee4b0c1b5a3e2042559c4661342c995ff414ae40f99715409ad3d600889",
+      "contentSHA256": "700acd0add3d8e993ab0dcf638c3ee3450a5c8b0f3560640ced627f54b1a90f5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10960,13 +11027,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "17fd6d0ea84f0dba0aa92eca20a76622560fac1e4d37a465d6a023bb1b600255",
+      "contentSHA256": "9b12057c7cb773a2dfe18b0283c9c19d98e5ade149d141ac8ccabb0b885c4ff9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12422,13 +12501,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "e1d6cefb55aae7c501a7f5838d028da92006a835c03a0aa61b37b01b65b87c82",
+      "contentSHA256": "c3b9f8685e322d37180bf2ae4aad5c0bb4071b0c546086ff623ea3ac5684cb03",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13842,13 +13933,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "339a437b9d051e89588d62c1b8efa630a370597484c52dea2afaabf73e59409e",
+      "contentSHA256": "78ec977c68bd8b5078da7135aab31f04f7e35b9e6cc87da9470081ee1d9269f3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15262,13 +15365,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "80a00f4b69120d215eec14ac17331c82e40c6b640f6c35c9887250e31e55cf17",
+      "contentSHA256": "10193c1d87070caf7f570c0d3ce878a4474643e3a0648e8d93ff0c59074be429",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16715,13 +16830,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "e031ba602b4de3683a753ed14e985964a900c69dad635e18ed7f805740b8ec15",
+      "contentSHA256": "836cbb40224e9eaf762ebefcfd6e3c9c6f71b624ae41dcabacbd4a1e4fb003cc",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18135,13 +18262,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "277962704fee880a07c18ee52d762c4d719657d58dc6ddc843a0db91f95c94cc",
+      "contentSHA256": "637de458148b2df3b4a69ba88aa1e3bd4756ab97dad210a5cfa7ec2a6192f974",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19555,13 +19694,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "0a8b5f974c708fc5abce6f868c9c8a341a79ec3fe5cac5ee8b42cea88e46b3ef",
+      "contentSHA256": "a58cd293e7d98f9d13bbb86fce77cc254cf10fa61f55dc5e3da222b0b933f0b8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20975,13 +21126,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "ef5648a249df6cd799d46d3b9bbbf88f737e9f41bcbd0f164ebd8a1be9ef9a7c",
+      "contentSHA256": "aec55813ef294452236696fb0c4b6d59399688fcd2710d4d5afb1a7692f268cb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22404,13 +22567,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "3346c02061138bf977877c2c46e586c659440656b67d5ffc3a9528aefcdee16d",
+      "contentSHA256": "62974a663c16bd647e73078e755eadd6ff5a9c061197c15d8182c277f32f357c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23824,13 +23999,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "a2faffd9559fc7367ce203e8cc8113da15e049a66d251946d42a6a8f035050db",
+      "contentSHA256": "a7864938283d570fdfa40a655ec900a34b30bc5dbe21e0ba5842873e286e5a16",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25244,13 +25431,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "0f1ffbc5bb8ee6c86a2c0621d4b68d26fc86156b01547cd98015cce1ba087753",
+      "contentSHA256": "21244ed0fb07ec8b98526f8e20562659a44241661594e9b90ae9b1731a7e8d9d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26673,13 +26872,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "0fc36f86c53cb2cf7453a7cfc011fa4f94aca917dd448d216f9485d6b4731363",
+      "contentSHA256": "720eb3a9fe73d0cab23adabfb9ed91f64e2e10d49307a13b418f6f3ac4ca6961",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28093,13 +28304,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "125e8ab7a122f2a841af21b22853f629cb1213887be272336959deb2a6ab4c32",
+      "contentSHA256": "04e9219b0ef4629c192bcb81780bf6ad832d1a4a78bb1fe0773b8d206e1ce921",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29522,13 +29745,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "acd9e86f8e031d74a3bac053b1b57e4d9bc9db371c0448315c21943b6685b973",
+      "contentSHA256": "0b39b7d6b842d1fa19572b173d9e92fd6e8d362afa46a6cb68380a4991e9ee3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30942,13 +31177,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "2ef3f7e6efb57e0ae0d1a5a1e036f752d28abd9658efaa65077a2d85db876657",
+      "contentSHA256": "317372477991395bcb0eb064e888fc60b4908e4b0e47f15b600cc432cb60dc82",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32362,13 +32609,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "2008fa447ba3a3d2701b06f960b7fd37f44586c50889bb6859edccdad1d0c7cf",
+      "contentSHA256": "8c90065b0c68594845d4ac7ed63aade84ff2c1a755c45a8334b1710c38106529",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33790,13 +34049,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "db8eaa37ef9c633a1d3c5fa97d7d89b698d3c090304cc6f85dc9939e3745321d",
+      "contentSHA256": "c6968deaff42c9a1f0c62e9b6c9ecee0fd72b184f1fea4515fdeca59980946b2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35210,13 +35481,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "ec3eda408113355c024278a7420b5538a11adc81e24f11f95926443fd2c8d0bf",
+      "contentSHA256": "c0005399dadef44f6ff406a967142cb703961ae2c983223c45df71582492ed68",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36630,13 +36913,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "3abdd8020bdd007c309edbd45475dba07abdeb83b517b246ded378122a4573e0",
+      "contentSHA256": "213c507c88958ce6886532b720039d0895a873f838540829fe9e4ee8dd234e8e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38050,13 +38345,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "efe900b89091b413c123018f44e660119f8f2a6ec12cf0d57ff541d0577a4b70",
+      "contentSHA256": "60348e1a20f67546406543a54378f1a1619df1ef91f6493b09d0367f62d0d67f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39479,13 +39786,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "4e644da1890b53db881456040117a62038988877b60043dd502436d69ccd227f",
+      "contentSHA256": "7aef915ec82a288ba721ed21827f46b326f7d048b880a0f81119c59a230139c7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40899,13 +41218,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "a098a61fccb33e5b1eb452d4e806bb3b9c9dce47e316f3c4fd157a84557ffacb",
+      "contentSHA256": "c7931cc07d58a4a351604b87bc5743c9b609689f893bd74365cd27e39c995e1b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42319,13 +42650,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "ca90c9fabd8f7b9fb31988dc284109178ed26b482f785609eb7580de207e1eac",
+      "contentSHA256": "2ae6cdd3faa3520d9e4aa986c324cb984939b8333d0b8758c28ebbcfb28645ba",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43748,13 +44091,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "b7f0b1931d736c6713c2537149c39fc14fc2391ae712b00ccccc241ce49d9367",
+      "contentSHA256": "96520e64f239b763f4f86cb724c6b2fd265849ca4c39c02f9401abdee5192f3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45168,13 +45523,25 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "8b3a527a0288a20a006fa40ba4037e2a0ff9dfacd86423c61a4cdc442d333b62",
+      "contentSHA256": "74b9b1422bb8ceb81fe1ef2b60bca8d6e19a9e33bf4a857c7b7a02e0f673ea01",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46588,6 +46955,18 @@
             "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
           },
           "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSummaryEngine.egM",
+          "issue": 4443,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session, checked across all 32 languages by Codex, and German phrasing refined via LLM Council (gpt-6-2-sol + gemini-4-hydrogen).",
+          "output": {
+            "path": "additions/meetingSummaryEngine.egM.json",
+            "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+          },
+          "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
         }
       ],
       "phraseExemptions": []
@@ -46713,7 +47092,6 @@
     "meetingSummaryEngine.appleIntelligence": "edd6d793908512b37d4e975095884986eb2a2f29e7caaa96f307310151d79c46",
     "meetingSummaryEngine.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
     "meetingSummaryEngine.claude": "4febbdf849fb3984fdcbe7f44aded148363e91ca9ad9da7f3c47bb05d3a13d4c",
-    "meetingSummaryEngine.egOne": "7e3c81110d9f61576e3d1adb787592aee5feafe356c582b51d2cefb4b37e5333",
     "meetingSummaryEngine.gemini": "368593b9334bba55d272eeb01d8f547d91bc1f3a149c9bb840660014f612bac0",
     "meetingSummaryEngine.keepCurrent": "e64c09cde6619aea0bbea790c3b8a01c9d614d2adcefa92469f420c04c35a04a",
     "meetingSummaryEngine.ollama": "c90bf53e67a856572f80cfe51b2944ae8af037e922191d4e3b72e149064ee9e8",
@@ -46902,7 +47280,8 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
+    "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

@@ -294,7 +294,7 @@ if [[ "$MODE" == "check" ]]; then
   # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -604,3 +604,37 @@ printf 'derives from no third-party weights. Both upstream models are licensed\n
 printf 'under the Apache License, Version 2.0, reproduced in full in the S1-mini\n'
 printf 'section above. DFlash: arXiv:2602.06036.\n'
 # #4473 END
+
+# #4443 BEGIN: EG-M (EnviousMeet meeting summary model, downloaded at runtime from
+# models.enviouswispr.com). Base weights are Gemma 4 12B It by Google LLC (Apache-2.0),
+# quantized to IQ4_XS GGUF by Unsloth (Apache-2.0), paired with Envious Labs LLC's
+# egm-12b-biz-dpo-v2 LoRA adapter (Apache-2.0). Distinct from the Gemma 2 SentencePiece
+# tokenizer section above used by the correction judge. Apache-2.0 section 4(a) and 4(b)
+# require reproducing the license (already included in full in the S1-mini section above)
+# and carrying prominent modification notices for our sharded CDN distribution and LoRA.
+printf '\n'
+printf -- '--------------------------------------------------------------------------------\n'
+printf 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model, downloaded at runtime from Envious Labs)\n'
+printf '  License: Apache-2.0\n'
+printf '  Source:  https://huggingface.co/google/gemma-4-12b-it\n'
+printf -- '--------------------------------------------------------------------------------\n\n'
+printf 'EnviousWispr downloads EG-M for EnviousMeet meeting summaries from\n'
+printf 'models.enviouswispr.com; it is not distributed inside this disk image.\n'
+printf 'Attribution:\n'
+printf '  - Base model weights: Gemma 4 12B It (google/gemma-4-12b-it),\n'
+printf '    Copyright Google LLC, Apache-2.0\n'
+printf '    (https://huggingface.co/google/gemma-4-12b-it)\n'
+printf '  - Quantized GGUF conversion: gemma-4-12b-it-IQ4_XS.gguf (IQ4_XS GGUF\n'
+printf '    quantization by Unsloth), Apache-2.0\n'
+printf '  - LoRA summary adapter: egm-12b-biz-dpo-v2-lora.gguf (egm-12b-biz-dpo-v2\n'
+printf '    by Envious Labs LLC), Apache-2.0\n\n'
+printf 'Modifications (Apache-2.0 section 4(b)): Envious Labs LLC modified the\n'
+printf 'distribution by splitting the Unsloth IQ4_XS GGUF base weights into 24\n'
+printf 'shards (egm-base-00001..00024-of-00024.gguf, with shard 2 transferred in\n'
+printf 'two parts) for CDN delivery and adding the egm-12b-biz-dpo-v2 LoRA\n'
+printf 'adapter. Each file is verified against its published SHA-256 before use.\n'
+printf 'Licensed under the Apache License, Version 2.0, reproduced in full in the\n'
+printf 'S1-mini section above (and included beside the model files as\n'
+printf 'LICENSE.txt); nothing here removes rights granted directly by the\n'
+printf 'upstream licenses.\n'
+# #4443 END

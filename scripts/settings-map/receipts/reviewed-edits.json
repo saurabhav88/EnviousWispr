@@ -15920,232 +15920,6 @@
       "review": "additions/meetingSummaryEngine.appleIntelligence.json",
       "reviewSHA256": "f009ad24bc0615a9716f5458bb4275bcb830b71ab8fe6f2a9b5969bc0105491b"
     },
-    "meetingSummaryEngine.egOne": {
-      "blocks": {
-        "ar": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "استخدام EG-1 لتلخيص الاجتماعات"
-          ]
-        },
-        "bg": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "използвай EG-1 за обобщения на срещи"
-          ]
-        },
-        "cs": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "použít EG-1 pro shrnutí schůzek"
-          ]
-        },
-        "da": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "brug EG-1 til mødereferater"
-          ]
-        },
-        "de": {
-          "words": [],
-          "phrases": [
-            "EG-1 für Meetingzusammenfassungen auswählen"
-          ]
-        },
-        "el": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "χρήση του EG-1 για περιλήψεις συναντήσεων"
-          ]
-        },
-        "en": {
-          "words": [],
-          "phrases": [
-            "use EG-1 for meeting summaries"
-          ]
-        },
-        "es": {
-          "words": [],
-          "phrases": [
-            "usar EG-1 para resumir reuniones"
-          ]
-        },
-        "et": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "kasuta koosolekute kokkuvõteteks EG-1 mudelit"
-          ]
-        },
-        "fi": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "käytä EG-1:tä kokousten yhteenvetoihin"
-          ]
-        },
-        "fr": {
-          "words": [],
-          "phrases": [
-            "utiliser EG-1 pour résumer les réunions"
-          ]
-        },
-        "hi": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "मीटिंग का सारांश बनाने के लिए EG-1 चुनें"
-          ]
-        },
-        "hr": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "koristi EG-1 za sažetke sastanaka"
-          ]
-        },
-        "hu": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "EG-1 használata megbeszélések összefoglalásához"
-          ]
-        },
-        "it": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "usare EG-1 per riassumere le riunioni"
-          ]
-        },
-        "ja": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "会議の要約にEG-1を使う"
-          ]
-        },
-        "ko": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "회의 요약에 EG-1 사용"
-          ]
-        },
-        "lt": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "naudoti EG-1 susitikimų santraukoms"
-          ]
-        },
-        "lv": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "izmantot EG-1 sapulču kopsavilkumiem"
-          ]
-        },
-        "mt": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "uża EG-1 għas-sommarji tal-laqgħat"
-          ]
-        },
-        "nl": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "EG-1 gebruiken voor vergadersamenvattingen"
-          ]
-        },
-        "pl": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "użyj EG-1 do podsumowań spotkań"
-          ]
-        },
-        "pt": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "usar EG-1 para resumir reuniões"
-          ]
-        },
-        "ro": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "folosește EG-1 pentru rezumatele ședințelor"
-          ]
-        },
-        "ru": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "использовать EG-1 для итогов встреч"
-          ]
-        },
-        "sk": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "použiť EG-1 na zhrnutia stretnutí"
-          ]
-        },
-        "sl": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "uporabi EG-1 za povzetke sestankov"
-          ]
-        },
-        "sv": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "använd EG-1 för mötessammanfattningar"
-          ]
-        },
-        "tr": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "toplantı özetleri için EG-1 kullan"
-          ]
-        },
-        "uk": {
-          "title": "EG-1",
-          "words": [],
-          "phrases": [
-            "використовувати EG-1 для підсумків зустрічей"
-          ]
-        },
-        "vi": {
-          "title": "EG-1 cho tóm tắt cuộc họp",
-          "words": [],
-          "phrases": [
-            "dùng EG-1 để tóm tắt cuộc họp"
-          ]
-        },
-        "zh": {
-          "title": "EG-1会议摘要",
-          "words": [],
-          "phrases": [
-            "用EG-1生成会议摘要"
-          ]
-        }
-      },
-      "review": "additions/meetingSummaryEngine.egOne-4319.json",
-      "reviewSHA256": "2c9cf7d780fe1d2e6a6bc699a6e7befb6de658668bb9d4bc35534c6b152e6234"
-    },
     "meetingSummaryEngine.ollama": {
       "blocks": {
         "ar": {
@@ -28445,6 +28219,232 @@
       },
       "review": "additions/dictionary.tab.help.json",
       "reviewSHA256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
+    },
+    "meetingSummaryEngine.egM": {
+      "blocks": {
+        "ar": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "استخدام EG-M لتلخيص الاجتماعات"
+          ]
+        },
+        "bg": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "как да избера EG-M за резюмета на срещи"
+          ]
+        },
+        "cs": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "použít EG-M na shrnutí schůzek"
+          ]
+        },
+        "da": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "brug EG-M til mødeopsummeringer"
+          ]
+        },
+        "de": {
+          "words": [],
+          "phrases": [
+            "EG-M für Meeting-Zusammenfassungen verwenden"
+          ]
+        },
+        "el": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "χρήση του EG-M για περιλήψεις συναντήσεων"
+          ]
+        },
+        "en": {
+          "words": [],
+          "phrases": [
+            "use EG-M for meeting summaries"
+          ]
+        },
+        "es": {
+          "words": [],
+          "phrases": [
+            "usa EG-M para resumir tus reuniones"
+          ]
+        },
+        "et": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "kasuta EG-M-i koosolekute kokkuvõtete tegemiseks"
+          ]
+        },
+        "fi": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "tee kokousten yhteenvedot EG-M:llä"
+          ]
+        },
+        "fr": {
+          "words": [],
+          "phrases": [
+            "utilisez EG-M pour résumer vos réunions"
+          ]
+        },
+        "hi": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "मीटिंग का सारांश बनाने के लिए EG-M चुनें"
+          ]
+        },
+        "hr": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "koristi EG-M za sažetke sastanaka"
+          ]
+        },
+        "hu": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "értekezletek összefoglalása EG-M-mel"
+          ]
+        },
+        "it": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "usa EG-M per riassumere le riunioni"
+          ]
+        },
+        "ja": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "会議の要約にEG-Mを使う"
+          ]
+        },
+        "ko": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "회의 요약에 EG-M 사용"
+          ]
+        },
+        "lt": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "naudoti EG-M susitikimams apibendrinti"
+          ]
+        },
+        "lv": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "izmantot EG-M sapulču kopsavilkumiem"
+          ]
+        },
+        "mt": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "uża EG-M biex tiġbor fil-qosor il-laqgħat"
+          ]
+        },
+        "nl": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "vergaderingen samenvatten met EG-M"
+          ]
+        },
+        "pl": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "podsumowywanie spotkań za pomocą EG-M"
+          ]
+        },
+        "pt": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "usar EG-M para resumir reuniões"
+          ]
+        },
+        "ro": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "folosește EG-M pentru rezumatele ședințelor"
+          ]
+        },
+        "ru": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "выбрать EG-M для подведения итогов встреч"
+          ]
+        },
+        "sk": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "použiť EG-M na zhrnutia stretnutí"
+          ]
+        },
+        "sl": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "uporabi EG-M za povzetke sestankov"
+          ]
+        },
+        "sv": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "sammanfatta möten med EG-M"
+          ]
+        },
+        "tr": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "toplantı özetleri için EG-M seç"
+          ]
+        },
+        "uk": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "вибрати EG-M для підсумків зустрічей"
+          ]
+        },
+        "vi": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "dùng EG-M để tóm tắt cuộc họp"
+          ]
+        },
+        "zh": {
+          "title": "EG-M",
+          "words": [],
+          "phrases": [
+            "用 EG-M 生成会议摘要"
+          ]
+        }
+      },
+      "review": "additions/meetingSummaryEngine.egM.json",
+      "reviewSHA256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
     }
   },
   "retired": {

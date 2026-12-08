@@ -62,27 +62,29 @@ extension OnboardingCoordinator.Dependencies {
         capabilities: LanguageLockOptions.speechCapabilities)
     }
     return Self(
-      downloads: OnboardingDownloads(owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)),
-      readinessSources: OnboardingLiveMapping.withFaults(.live(
-        speechModels: owners.speechModels, engineCoordinator: owners.engineCoordinator,
-        localPolish: owners.localPolish,
-        appleIntelligence: appleIntelligence,
-        cloudEvidence: { provider in
-          OnboardingLiveMapping.cloudEvidence(
-            provider: provider,
-            selectedModel: settings.llmProvider == provider ? settings.llmModel : nil,
-            verdict: owners.llmDiscovery.cloudVerdicts[provider],
-            currentRevision: owners.savedKeyPresence.revision(for: provider),
-            observations: owners.llmDiscovery.cloudModelObservations)
-        },
-        permissions: {
-          // #4923: ready means the one classification is full (Choose Apps and pending are not).
-          (
-            owners.permissions.resolvedMicrophoneStatus == .authorized,
-            owners.permissions.resolvedAccessibilityAccess == .full
-          )
-        },
-        accessibility: { owners.permissions.resolvedAccessibilityAccess })),
+      downloads: OnboardingDownloads(
+        owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)),
+      readinessSources: OnboardingLiveMapping.withFaults(
+        .live(
+          speechModels: owners.speechModels, engineCoordinator: owners.engineCoordinator,
+          localPolish: owners.localPolish,
+          appleIntelligence: appleIntelligence,
+          cloudEvidence: { provider in
+            OnboardingLiveMapping.cloudEvidence(
+              provider: provider,
+              selectedModel: settings.llmProvider == provider ? settings.llmModel : nil,
+              verdict: owners.llmDiscovery.cloudVerdicts[provider],
+              currentRevision: owners.savedKeyPresence.revision(for: provider),
+              observations: owners.llmDiscovery.cloudModelObservations)
+          },
+          permissions: {
+            // #4923: ready means the one classification is full (Choose Apps and pending are not).
+            (
+              owners.permissions.resolvedMicrophoneStatus == .authorized,
+              owners.permissions.resolvedAccessibilityAccess == .full
+            )
+          },
+          accessibility: { owners.permissions.resolvedAccessibilityAccess })),
       legacyState: { settings.onboardingState },
       checkpointData: { settings.onboardingCheckpointData },
       writeCheckpoint: { settings.onboardingCheckpointData = $0 },
@@ -102,7 +104,8 @@ extension OnboardingCoordinator.Dependencies {
         let bytes = OnboardingLiveMapping.downloadBytes(
           model, parakeet: owners.modelDelivery.parakeetHandle?.modelTotalBytes,
           whisper: owners.modelDelivery.whisperRegistration?.manifest.totalBytes,
-          egOne: owners.egOneSizeCatalog.downloadBytes, s1Mini: OnboardingLiveMapping.s1MiniBundledBytes)
+          egOne: owners.egOneSizeCatalog.downloadBytes,
+          s1Mini: OnboardingLiveMapping.s1MiniBundledBytes)
         // Every model Setup offers ships a manifest: a missing size is a wiring defect, never 0.
         assert(bytes != nil, "no manifest size for \(model)")
         return bytes
@@ -173,17 +176,20 @@ extension OnboardingRuntime.Inputs {
         #endif
         return OnboardingLiveMapping.downloadSnapshot(
           choices: coordinator.state.choices, queuedPolish: coordinator.queuedPolishID,
-          downloads: OnboardingDownloads(owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)),
+          downloads: OnboardingDownloads(
+            owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)),
           bytes: { model in
             OnboardingLiveMapping.downloadBytes(
               model, parakeet: owners.modelDelivery.parakeetHandle?.modelTotalBytes,
               whisper: owners.modelDelivery.whisperRegistration?.manifest.totalBytes,
-              egOne: owners.egOneSizeCatalog.downloadBytes, s1Mini: OnboardingLiveMapping.s1MiniBundledBytes)
+              egOne: owners.egOneSizeCatalog.downloadBytes,
+              s1Mini: OnboardingLiveMapping.s1MiniBundledBytes)
           })
       },
       downloadsFinished: { [weak coordinator] in
         guard let coordinator else { return false }
-        let downloads = OnboardingDownloads(owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
+        let downloads = OnboardingDownloads(
+          owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
         return OnboardingLiveMapping.downloadsFinished(
           coordinator.state.choices, downloads: downloads)
       },
@@ -295,7 +301,7 @@ enum OnboardingLiveMapping {
       choices.polish = OnboardingChoices.polishCloud
       choices.cloudProvider = settings.llmProvider
       choices.cloudModel = settings.llmModel.isEmpty ? nil : settings.llmModel
-    case .ollama: choices.polish = nil
+    case .ollama, .egM: choices.polish = nil
     case .egOne, .s1Mini, .appleIntelligence:
       let model = settings.polishModelID(for: settings.llmProvider)
       choices.polish = SetupRules.registeredPolish.first { $0.value == model }?.key
@@ -330,7 +336,9 @@ enum OnboardingLiveMapping {
       guard let phase else { return nil }
       let size = bytes(model)
       var done: Int64?
-      if case .downloading(let fraction?) = phase, let size { done = Int64(fraction * Double(size)) }
+      if case .downloading(let fraction?) = phase, let size {
+        done = Int64(fraction * Double(size))
+      }
       return .init(id: id, phase: phase, downloadedBytes: done, totalBytes: size)
     }
     var snapshot = OnboardingDownloadSnapshot()
@@ -365,7 +373,8 @@ enum OnboardingLiveMapping {
   @MainActor
   static func offerStage(_ owners: OnboardingLiveOwners, choices: OnboardingChoices) -> AnyHashable
   {
-    guard let polish = choices.polish, let model = OnboardingDownloads.localModel(forPolish: polish),
+    guard let polish = choices.polish,
+      let model = OnboardingDownloads.localModel(forPolish: polish),
       let runtime = owners.localPolish.runtime(for: model)
     else { return AnyHashable("none") }
     return AnyHashable("\(polish):\(transferStage(runtime.installState))")

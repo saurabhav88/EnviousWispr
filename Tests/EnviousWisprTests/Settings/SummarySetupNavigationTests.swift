@@ -68,7 +68,8 @@ struct SummarySetupNavigationTests {
     let summaries = Self.onSummaries()
     #expect(scope.entered(from: summaries, to: after(summaries, .sidebar(.meetings))) == false)
     #expect(scope.entered(from: summaries, to: summaries) == false)
-    #expect(scope.entered(from: history, to: after(history, .destination(.meetings(.general)))) == false)
+    #expect(
+      scope.entered(from: history, to: after(history, .destination(.meetings(.general)))) == false)
     // Dictation's visits are judged the same way, on the AI Polish page only.
     #expect(
       PolishSetupScope.dictation.entered(from: history, to: after(history, .sidebar(.aiPolish))))
@@ -131,24 +132,24 @@ struct SummarySetupNavigationTests {
     let asked = try #require(
       Self.ask(
         .sidebar(.history), from: Self.onSummaries(), world: world, monitor: monitor,
-        previous: .egOne))
+        previous: .egM))
     #expect(
       PolishSetupLeaveGuard.resolve(
-        .goBack(.egOne), request: asked, monitor: monitor, previousProvider: .egOne,
+        .goBack(.egM), request: asked, monitor: monitor, previousProvider: .egM,
         currentProvider: world.provider, keyNotSaved: false)
-        == .restoreProvider(.egOne, then: .sidebar(.history)))
+        == .restoreProvider(.egM, then: .sidebar(.history)))
     // The window's recheck after the setter, from the guarded place in the request's scope.
-    world.provider = .egOne
+    world.provider = .egM
     #expect(
       Self.ask(
         .sidebar(.history), from: PolishSetupScope.meetingSummary.guardedState, world: world,
-        monitor: monitor, previous: .egOne) == nil)
+        monitor: monitor, previous: .egM) == nil)
     // Had the restored engine stopped being set up, the window would stay.
-    world.egOneInstall = .notInstalled
+    world.egMInstall = .notInstalled
     #expect(
       Self.ask(
         .sidebar(.history), from: PolishSetupScope.meetingSummary.guardedState, world: world,
-        monitor: monitor, previous: .egOne) != nil)
+        monitor: monitor, previous: .egM) != nil)
   }
 
   // MARK: - Key not saved yet
@@ -161,7 +162,7 @@ struct SummarySetupNavigationTests {
     #expect(model.hasUnsavedKeyDraft(for: .claude))
     // Another provider's field, or a local engine, never counts.
     #expect(model.hasUnsavedKeyDraft(for: .openAI) == false)
-    #expect(model.hasUnsavedKeyDraft(for: .egOne) == false)
+    #expect(model.hasUnsavedKeyDraft(for: .egM) == false)
     #expect(model.hasUnsavedKeyDraft(for: .appleIntelligence) == false)
     // Saved (the field matches what was last saved): not a draft.
     model.claudeKeyPersistedDigest = ProviderSetupModel.digest("sk-ant-typed")

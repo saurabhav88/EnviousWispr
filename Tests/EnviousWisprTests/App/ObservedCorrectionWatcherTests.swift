@@ -1475,6 +1475,171 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.count == 2)
   }
 
+  // MARK: Look-alike repeats (#5281)
+
+  /// The founder's two garbles of one word: the earlier one refused or said no to, the later one
+  /// fixed in a later paste.
+  private static let firstGarble = CorrectionPairKey.make(
+    original: "Vesperize", corrected: "WisprEyes")
+  private static let lookAlikeKey = CorrectionPairKey.make(
+    original: "Visparize", corrected: "WisprEyes")
+  private static let calvoraWitness = CorrectionPairKey.make(
+    original: "Kalvoren", corrected: "Calvora")
+  private static let lookAlikeFixed = "Ask WisprEyes today"
+
+  private func lookAlikePaste(_ watcher: ObservedCorrectionWatcher, starts: Int = 1) async {
+    await watchedPaste(watcher, starts: starts, pasted: "Ask Visparize today")
+  }
+
+  @Test(
+    "a look-alike fix in a later paste learns with no judge call after a refusal, a no or a block",
+    arguments: [0, 1, 2])
+  func lookAlikeLearnsInALaterPaste(nos: Int) async {
+    if nos == 0 { await memory.recordJudgeRefusal(Self.firstGarble) }
+    for _ in 0..<nos { await memory.recordUndo(Self.firstGarble) }
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(judge.requests.isEmpty)
+    #expect(telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+  }
+
+  @Test("a refusal earlier in the same paste does not teach a second look-alike fix")
+  func lookAlikeNeedsALaterPaste() async {
+    judge.answer = { _ in false }
+    let watcher = makeWatcher()
+    await watchedPaste(watcher, starts: 1, pasted: "Ask Vesperize and Visparize today")
+    observer.fire(.settled(region: "Ask WisprEyes and Visparize today", evidence: .strong))
+    #expect(await waitUntil { memory.entry(Self.firstGarble)?.judgeRefusals == 1 })
+    observer.fire(.changed(region: "Ask WisprEyes and WisprEyes today"))
+    observer.fire(.settled(region: "Ask WisprEyes and WisprEyes today", evidence: .strong))
+    #expect(await waitUntil { watcher.judgeAnswersFinished == 2 }, "the second fix was judged")
+    #expect(presenter.offers.isEmpty)
+  }
+
+  @Test(
+    "a paste spends two look-alike checks across settles (a miss counts, a repeated fix once); later look-alikes are judged, exact repeats learn"
+  )
+  func lookAlikeBudgetPerPaste() async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    await memory.recordJudgeRefusal(Self.calvoraWitness)
+    await memory.recordJudgeRefusal(Self.cenitKey)
+    let watcher = makeWatcher()
+    await watchedPaste(
+      watcher, starts: 1,
+      pasted: "Ask Gorblex and Visparize or Visparize then Kalvoran and senate today")
+    // Gorblex has no witness (check 1, judged); Visparize has one (check 2, learned), twice.
+    let first = "Ask Zenthora and WisprEyes or WisprEyes then Kalvoran and senate today"
+    observer.fire(.settled(region: first, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 && judge.requests.count == 1 })
+    #expect(judge.requests.first?.candidates.map(\.original) == ["Gorblex"])
+    // Kalvoran has a witness but the checks are spent: judged. senate -> CENIT repeats exactly.
+    let second = "Ask Zenthora and WisprEyes or WisprEyes then Calvora and CENIT today"
+    observer.fire(.changed(region: second))
+    observer.fire(.settled(region: second, evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 2 && presenter.offers.count == 2 })
+    #expect(judge.requests.last?.candidates.map(\.original) == ["Kalvoran"])
+    #expect(telemetry.events.filter { $0 == .added(.newWord, .repeatLookAlike) }.count == 1)
+    #expect(telemetry.events.contains(.added(.newWord, .repeat)))
+  }
+
+  @Test("a lowercase word and a blocked pair never take the look-alike route; an exact repeat wins")
+  func shapeBlockAndExactRepeat() async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "Vesperize", corrected: "wispreyes"))
+    let lower = makeWatcher()
+    await lookAlikePaste(lower, starts: 1)
+    observer.fire(.settled(region: "Ask wispreyes today", evidence: .strong))
+    #expect(await waitUntil { lower.judgeAnswersFinished == 1 }, "judged as today")
+    observer.fire(.ended(.focusChanged))
+
+    let blockedKey = CorrectionPairKey.make(original: "Visparize", corrected: "WisprAyes")
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "Vesperize", corrected: "WisprAyes"))
+    await memory.recordUndo(blockedKey)
+    await memory.recordUndo(blockedKey)
+    let blocked = makeWatcher()
+    await watchedPaste(blocked, starts: 2, pasted: "Ask Visparize today", takeID: "TAKE-B")
+    observer.fire(.settled(region: "Ask WisprAyes today", evidence: .strong))
+    #expect(await waitUntil { telemetry.events.contains(.blockedSeen("TAKE-B")) })
+    observer.fire(.ended(.focusChanged))
+
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    await memory.recordJudgeRefusal(Self.lookAlikeKey)
+    let exact = makeWatcher()
+    await lookAlikePaste(exact, starts: 3)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(telemetry.events.contains(.added(.newWord, .repeat)))
+    #expect(!telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+    #expect(judge.requests.count == 1)
+    withExtendedLifetime([lower, blocked, exact]) {}
+  }
+
+  @Test("a look-alike on weak evidence is held with no judge call and saved by the next strong settle")
+  func weakLookAlikeHoldReleases() async {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .weak))
+    #expect(await waitUntil { watcher.settlesFinished == 1 } && presenter.offers.isEmpty)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(judge.requests.isEmpty)
+  }
+
+  @Test(
+    "a fix at a sentence start and mid-sentence learns from the mid-sentence one with no judge call; lowercased, it goes to the judge",
+    arguments: [0, 1, 2])
+  func sentenceStartAndMidSentence(weakThen: Int) async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "Vesperize", corrected: "Wispreyes"))
+    let watcher = makeWatcher()
+    // 0: strong, the sentence-start fix first. 1: weak, it is last at release.
+    // 2: weak, then the mid-sentence fix is lowercased before the strong settle.
+    let (pasted, fixed) =
+      weakThen == 0
+      ? ("Visparize works. Ask Visparize today", "Wispreyes works. Ask Wispreyes today")
+      : ("Ask Visparize now. Visparize works", "Ask Wispreyes now. Wispreyes works")
+    await watchedPaste(watcher, starts: 1, pasted: pasted)
+    if weakThen > 0 {
+      observer.fire(.settled(region: fixed, evidence: .weak))
+      #expect(await waitUntil { watcher.settlesFinished == 1 } && presenter.offers.isEmpty)
+    }
+    let final = weakThen == 2 ? "Ask wispreyes now. Wispreyes works" : fixed
+    if weakThen == 2 { observer.fire(.changed(region: final)) }
+    observer.fire(.settled(region: final, evidence: .strong))
+    let settles = weakThen == 0 ? 1 : 2
+    #expect(await waitUntil { watcher.settlesFinished == settles })
+    // The lowercased fix's hold is dropped at release and the fix is judged instead.
+    #expect(watcher.weakHoldsDropped == (weakThen == 2 ? 1 : 0))
+    if weakThen == 2 {
+      #expect(await waitUntil { judge.requests.count == 1 } && presenter.offers.isEmpty)
+    } else {
+      #expect(await waitUntil { presenter.offers.count == 1 })
+      #expect(judge.requests.isEmpty)
+    }
+  }
+
+  @Test("Undo of a look-alike learn records one no on the exact saved pair")
+  func undoOfALookAlikeLearn() async throws {
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    let pill = try #require(presenter.offers.first)
+    #expect(await coordinator.undoThroughClaim(pillID: pill.id) == .undone)
+    #expect(await waitUntil { memory.entry(Self.lookAlikeKey)?.userNos == 1 })
+    #expect(memory.entry(Self.firstGarble)?.userNos == 0, "the witness is untouched")
+    #expect(telemetry.events.contains(.undone(.added, .undone, .repeatLookAlike, .watching)))
+    withExtendedLifetime(watcher) {}
+  }
+
   // MARK: A kept correction when no settle follows the end (#5157)
 
   /// S1 (a strong repeat) has its learn held at the start of its dictionary command; the user

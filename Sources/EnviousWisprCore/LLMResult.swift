@@ -8,6 +8,7 @@ public enum LLMProvider: String, Codable, CaseIterable, Sendable {
   case ollama
   case appleIntelligence
   case egOne
+  case egM
   /// #2649: S1-mini, a third-party ASR-output normalizer served by the same
   /// bundled server as EG-1 and offered beside it. A NEW case rather than a
   /// generalisation of `egOne` into a model-carrying `localServer`: renaming a
@@ -25,6 +26,14 @@ extension LLMProvider {
   /// same pattern as `apple-intelligence`. `LocalPolishRuntime` refuses to
   /// activate a manifest whose model name disagrees with this value.
   public static let egOneModelName = "eg-1"
+  public static let egMModelName = "eg-m"
+  public static let egMMinimumMemoryBytes: UInt64 = 16 * (1 << 30)
+
+  public static func isEGMSupported(
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+  ) -> Bool {
+    physicalMemoryBytes >= egMMinimumMemoryBytes
+  }
 
   /// Canonical model-identity literal for S1-mini (#2649), same fixed-literal
   /// pattern as EG-1 and Apple Intelligence: Core and Services cannot import
@@ -45,6 +54,7 @@ extension LLMProvider {
     case .ollama: return "Ollama"
     case .appleIntelligence: return "Apple Intelligence"
     case .egOne: return "EG-1"
+    case .egM: return "EG-M"
     // LICENCE-BOUND, not a style choice. The S1-mini licence carries an
     // ADDITIONAL TERM requiring this exact capitalisation wherever the model is
     // identified. Every user-facing surface reads this one value; a raw model
@@ -67,6 +77,7 @@ extension LLMProvider {
     case .ollama: return ollamaModel
     case .appleIntelligence: return "apple-intelligence"
     case .egOne: return LLMProvider.egOneModelName
+    case .egM: return LLMProvider.egMModelName
     case .s1Mini: return LLMProvider.s1MiniModelName
     case .none: return ""
     }
@@ -99,7 +110,7 @@ extension LLMProvider {
       return modelID.hasPrefix("gemini-")
     case .claude:
       return modelID.hasPrefix("claude-")
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       // Not a cloud provider -- this check does not apply to these arms.
       return true
     }
@@ -159,9 +170,11 @@ public struct LLMResult: Sendable {
   public let polishMetadata: PolishMetadata?
   /// The bundled local engine's own report on this answer; nil for every other provider.
   public let localDecode: LocalDecodeStats?
-  /// The model stopped before finishing (its output cap), and the connector returned the text
-  /// anyway. Only Ollama's chat path sets it, where a user's own model and budget are accepted
-  /// as they are; polish ignores it. The meeting summary refuses such an answer (#3972).
+  /// The model stopped before finishing, and the connector returned the text anyway. Ollama's
+  /// chat path sets it at its output cap, where a user's own model and budget are accepted as
+  /// they are; Gemini sets it for a reply with no finish reason or `CONTINUATION` (#5005).
+  /// Same-language polish ignores it. A translation and the meeting summary (#3972) refuse
+  /// such an answer.
   public let stoppedEarly: Bool
 
   public init(

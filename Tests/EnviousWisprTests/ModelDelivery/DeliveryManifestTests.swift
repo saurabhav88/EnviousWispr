@@ -1,9 +1,9 @@
 import CryptoKit
 import EnviousWisprCore
 import EnviousWisprPostProcessing
+@preconcurrency import FluidAudio
 import Foundation
 import Testing
-@preconcurrency import FluidAudio
 
 @testable import EnviousWisprLLM
 @testable import EnviousWisprModelDelivery
@@ -93,17 +93,22 @@ enum ManifestFixture {
     #expect(final.files.count == 5)
     #expect(final.sources.map(\.id) == live.sources.map(\.id))
     #expect(final.sources.map(\.baseURL) == live.sources.map(\.baseURL))
-    #expect(live.manifestDigest == "24ad0a799afdc68cf0ce527389729f830f47482fbfffdabfedba8602000bef8c")
-    #expect(final.files.first { $0.path.hasSuffix("weights/weight.bin") }?.sha256
-      == "bab76e5f190d0e4a4e174e7fcb1e9beea58c6b2be56e665e2cac8fba6d10f7f1")
+    #expect(
+      live.manifestDigest == "24ad0a799afdc68cf0ce527389729f830f47482fbfffdabfedba8602000bef8c")
+    #expect(
+      final.files.first { $0.path.hasSuffix("weights/weight.bin") }?.sha256
+        == "bab76e5f190d0e4a4e174e7fcb1e9beea58c6b2be56e665e2cac8fba6d10f7f1")
     // #4424: the real app reads Bundle.main; source-tree fixture loading cannot prove shipping.
-    let project = try String(contentsOf: ParakeetShippedManifestTests.repoRoot
-      .appendingPathComponent("Project.swift"), encoding: .utf8)
-    let declarations = Set(project.split(separator: "\n").map {
-      $0.trimmingCharacters(in: .whitespaces)
-    })
+    let project = try String(
+      contentsOf: ParakeetShippedManifestTests.repoRoot
+        .appendingPathComponent("Project.swift"), encoding: .utf8)
+    let declarations = Set(
+      project.split(separator: "\n").map {
+        $0.trimmingCharacters(in: .whitespaces)
+      })
     for leaf in ["speaker-live-delivery-manifest.json", "speaker-final-delivery-manifest.json"] {
-      #expect(declarations.contains("\"Sources/EnviousWispr/Resources/\(leaf)\","),
+      #expect(
+        declarations.contains("\"Sources/EnviousWispr/Resources/\(leaf)\","),
         "\(leaf) must ship in the app target for Bundle.main registration")
     }
   }
@@ -119,13 +124,15 @@ enum ManifestFixture {
     ])
     #expect(Set(final.files.map(\.resolvedInstallPath)) == expected)
     #expect(final.admission.entrypointFile == "\(model)/coremldata.bin")
-    #expect(final.files.filter { $0.component == model }.allSatisfy {
-      $0.path == "\(config.hubSubdirectory)/\($0.resolvedInstallPath)"
-    })
-    #expect(final.files.first { $0.path == ModelNames.Nemotron3.silenceEmbeddingFile }?.sha256
-      == live.files.first {
-        $0.path == ModelNames.Nemotron3.silenceEmbeddingFile
-      }?.sha256)
+    #expect(
+      final.files.filter { $0.component == model }.allSatisfy {
+        $0.path == "\(config.hubSubdirectory)/\($0.resolvedInstallPath)"
+      })
+    #expect(
+      final.files.first { $0.path == ModelNames.Nemotron3.silenceEmbeddingFile }?.sha256
+        == live.files.first {
+          $0.path == ModelNames.Nemotron3.silenceEmbeddingFile
+        }?.sha256)
   }
 }
 
@@ -247,7 +254,8 @@ enum ManifestFixture {
 /// reproduced by the Swift loader below.
 @Suite(.tags(.driftGuard)) struct WhisperGGUFManifestTests {
   static let turboGoldenDigest = "2c273da9b3d15647afdf694b18f5d45bdb3353bf887bbfd1fd3fd9e7189e4913"
-  static let previewGoldenDigest = "da2db7892d82cdd4c95bfef124e6af67cd181f4b9644410434f91ca874e28aa4"
+  static let previewGoldenDigest =
+    "da2db7892d82cdd4c95bfef124e6af67cd181f4b9644410434f91ca874e28aa4"
 
   static func load(_ name: String) throws -> (manifest: DeliveryManifest, data: Data) {
     let data = try Data(
@@ -896,5 +904,33 @@ struct S1MiniShippedManifestTests {
     ] {
       #expect(names.contains(required), "word check manifest is missing \(required)")
     }
+  }
+}
+
+/// #4443: EG-M meeting summary model manifest (base shards + LoRA + Apache-2.0 LICENSE.txt).
+@Suite(.tags(.driftGuard)) struct EGMManifestTests {
+  @Test func egmManifestLoadsWithExpectedIdentitySizeAndAppTargetResource() throws {
+    let root = ParakeetShippedManifestTests.repoRoot
+    let data = try Data(
+      contentsOf: root.appendingPathComponent(
+        "Sources/EnviousWispr/Resources/egm-delivery-manifest.json"))
+    let manifest = try DeliveryManifest.load(from: data)
+    #expect(try DeliveryManifest.canonicalDigest(of: data) == manifest.manifestDigest)
+    #expect(manifest.identity.family == .egM)
+    #expect(manifest.identity.name == "eg-m")
+    #expect(manifest.files.count == 26)
+    #expect(manifest.totalBytes == 6_506_932_110)
+    let names = Set(manifest.files.map(\.path))
+    #expect(names.contains("egm-base-00001-of-00024.gguf"))
+    #expect(names.contains("egm-12b-biz-dpo-v2-lora.gguf"))
+    #expect(names.contains("LICENSE.txt"))
+
+    let project = try String(
+      contentsOf: root.appendingPathComponent("Project.swift"), encoding: .utf8)
+    let declarations = Set(
+      project.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+    #expect(
+      declarations.contains("\"Sources/EnviousWispr/Resources/egm-delivery-manifest.json\","),
+      "egm-delivery-manifest.json must be listed in Project.swift resources")
   }
 }

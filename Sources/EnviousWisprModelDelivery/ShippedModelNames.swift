@@ -29,6 +29,7 @@ enum ShippedModelNames {
   /// for a validation-only manifest, in `retired`.
   static let current: [ModelFamily: Set<String>] = [
     .editJudge: ["xenc-mmbert-small"],
+    .egM: ["eg-m"],
     .egOne: ["eg-1"],
     .egOneChecker: ["eg1c"],
     .egOneMicro: ["eg-1-micro"],
@@ -49,7 +50,7 @@ enum ShippedModelNames {
   /// per-family sweep can exist for it, and `WhisperModelMigration` recognizes its
   /// leftovers by literal name.
   static let retired: [ModelFamily: Set<String>] = [
-    .parakeet: ["parakeet-tdt-0.6b-v3-coreml"],
+    .parakeet: ["parakeet-tdt-0.6b-v3-coreml"]
   ]
 
   /// The union, which is what the prefix-safety guard must reason over.
@@ -76,6 +77,7 @@ enum ShippedModelNames {
   /// author rather than detectable after the deletion.
   static let variants: [String: Set<String>] = [
     "edit_judge|xenc-mmbert-small": ["fp16"],
+    "eg_m|eg-m": ["iq4xs"],
     "eg_one|eg-1": ["mlx-q6", "q5km"],
     "eg_one_checker|eg1c": ["f16", "mlx-f32"],
     "eg_one_micro|eg-1-micro": ["mlx-q6"],

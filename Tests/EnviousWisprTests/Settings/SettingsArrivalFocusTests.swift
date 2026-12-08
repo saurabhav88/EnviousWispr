@@ -334,7 +334,9 @@ struct SettingsArrivalFocusTests {
     ("appSettings.appearance", [.theme, .appLanguage, .showInDock, .updateAlertInMenuBar], [.sectionAppearance]),
     (
       "aiPolish.openAI.savedKey",
-      [.apiKeyOpenAI, .apiKeySave, .apiKeyClear, .apiKeyGetKeyLink, .enableAIPolish, .aiPolishProvider, .polishModel],
+      // #5005: OpenAI translates dictations, so its page shows the output language picker.
+      [.apiKeyOpenAI, .apiKeySave, .apiKeyClear, .apiKeyGetKeyLink, .enableAIPolish, .aiPolishProvider, .polishModel,
+       .dictationOutputLanguage],
       [.sectionAiPolishModel, .aiPolishProviderSection]
     ),
     ("snippets", [.snippetKeyword, .snippetsAdd, .snippetsSearch], [.snippets]),

@@ -63,7 +63,7 @@ extension PolishFailureReason {
   public func meansCloudModelUnavailable(provider: LLMProvider, model: String) -> Bool {
     switch provider {
     case .openAI, .gemini, .claude: break
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return false
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
     }
     guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
     switch self {
@@ -415,7 +415,7 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
           comment:
             "Dictation notice: AI polish failed and the original text was used. %@ is the AI provider's name, such as OpenAI; keep it as is."
         )
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
         if !claimsPaste {
           return String(localized: "AI polish failed: a configuration problem stopped it.")
         }
@@ -459,7 +459,8 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
       if !claimsPaste {
         return String(
           localized:
-            "AI polish failed: \(name) ended the response before AI polish finished. Try a shorter dictation or another model.")
+            "AI polish failed: \(name) ended the response before AI polish finished. Try a shorter dictation or another model."
+        )
       }
       return String(
         localized:
@@ -511,7 +512,8 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
 
   /// The notice for this reason: its text and its tone, built together so they cannot drift.
   public func notice(provider: LLMProvider, claimsPaste: Bool = true) -> PolishNotice {
-    PolishNotice(leadIn: leadIn, text: composedMessage(provider: provider, claimsPaste: claimsPaste))
+    PolishNotice(
+      leadIn: leadIn, text: composedMessage(provider: provider, claimsPaste: claimsPaste))
   }
 
   /// `ollamaPreflightSkipMessage` as a notice. Always skip-toned: that copy is written with

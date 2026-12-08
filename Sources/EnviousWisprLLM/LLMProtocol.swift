@@ -168,7 +168,7 @@ extension String {
         word.unicodeScalars.append(scalar)
       } else if CharacterSet.alphanumerics.contains(scalar) {
         word.unicodeScalars.append(scalar)
-      } else if (scalar == "'" || scalar == "’"), !word.isEmpty,
+      } else if scalar == "'" || scalar == "’", !word.isEmpty,
         index + 1 < scalars.count,
         CharacterSet.alphanumerics.contains(scalars[index + 1]), !isMark(scalars[index + 1])
       {
@@ -195,10 +195,10 @@ extension String {
   }
 }
 
-public extension LLMResult {
+extension LLMResult {
   /// Finalize chatter only at a boundary holding the actual source (#3871).
   /// Apple has already filtered before its guards/classifier and must not run again.
-  func removingModelChatter(dictation: String, provider: LLMProvider) throws -> LLMResult {
+  public func removingModelChatter(dictation: String, provider: LLMProvider) throws -> LLMResult {
     if provider == .appleIntelligence { return self }
     let cleaned = polishedText.strippingLLMPreamble(dictation: dictation)
     if cleaned.isEmpty {
@@ -209,7 +209,7 @@ public extension LLMResult {
         if LocalPolishEmptyDisposition.classify(input: dictation) == .unexpectedEmpty {
           throw LLMError.localEngineSkipped(.crashed, provider)
         }
-      case .none, .appleIntelligence, .openAI, .gemini, .claude, .ollama:
+      case .none, .appleIntelligence, .egM, .openAI, .gemini, .claude, .ollama:
         break
       }
     }

@@ -1,8 +1,8 @@
+import EnviousWisprAppKitTestSupport
 import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
-import EnviousWisprAppKitTestSupport
 
 // MARK: - EngineMutationInventoryFreezeTests (#1741 Chunk 10)
 //
@@ -521,23 +521,15 @@ import EnviousWisprAppKitTestSupport
       file: "Sources/EnviousWisprAppKit/App/MeetingWiring.swift", matcher: "prepare",
       text: "return await MeetingSummaryProviders.prepare(",
       classification: .unrelatedDomain),
-    // #4319: EG-1's meeting-summary preparation (a cold summary attempt, no engine mutation).
+    // #4443: EG-M meeting-summary preparation (a cold summary attempt, no engine mutation).
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/MeetingWiring.swift", matcher: "prepare",
-      text: "return egOne.prepare(",
+      text: "return egm?.prepare() ?? .failure(.notReady)",
       classification: .unrelatedDomain),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/MeetingSummaryOwner.swift", matcher: "prepare",
-      text: "preparation = await deps.prepare(selection.provider, selection.model, cloudModelList)",
-      classification: .unrelatedDomain),
-    // #3147 PR6: request-scoped EG-1 summary preparation uses the same cold attempt.
-    CallSite(
-      file: "Sources/EnviousWisprAppKit/App/MeetingSummaryOwner.swift", matcher: "prepare",
-      text: "preparation = prepare(size)",
-      classification: .unrelatedDomain),
-    CallSite(
-      file: "Sources/EnviousWisprAppKit/App/MeetingWiring.swift", matcher: "prepare",
-      text: "egOne?.prepare(",
+      text:
+        "let preparation = await deps.prepare(selection.provider, selection.model, cloudModelList)",
       classification: .unrelatedDomain),
     // #3147 PR2: the History dictation card's text comparison (word alignment and marked-up runs)
     // prepared off the main actor. Pure text work; no engine, adapter or audio. Matched only by
@@ -550,7 +542,8 @@ import EnviousWisprAppKitTestSupport
     // files (encode and verify); no speech engine is loaded, switched or mutated.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/MeetingCoordinator.swift", matcher: "prepare",
-      text: "let verified = try await compactor.prepare(ticket: ticket, record: record, folder: folder)",
+      text:
+        "let verified = try await compactor.prepare(ticket: ticket, record: record, folder: folder)",
       classification: .unrelatedDomain),
     // MARK: ActiveEngineOperation — the one door for crash-recovery + the
     // Diagnostics benchmark. Not itself gated. `load` is called from BOTH
@@ -768,7 +761,8 @@ import EnviousWisprAppKitTestSupport
     // existing accepted site.
     CallSite(
       file: "Sources/EnviousWisprASR/ASRManager.swift", matcher: "unload",
-      text: "Task.detached(priority: .utility) { await retiring.unload() }", classification: .structurallySafe),
+      text: "Task.detached(priority: .utility) { await retiring.unload() }",
+      classification: .structurallySafe),
     // `startStreaming(options:)` — reached via BenchmarkSuite's gated claim
     // AND `ParakeetEngineAdapter.beginSession`'s structurally-safe
     // (session-start / minting-window) call; its own protection is inherited.
@@ -1516,13 +1510,17 @@ import EnviousWisprAppKitTestSupport
       text: "await engines.unload()", classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "asr = try await engines.transcribe(decoded?.samples ?? [], language: language)", classification: .structurallySafe),
+      text: "asr = try await engines.transcribe(decoded?.samples ?? [], language: language)",
+      classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "case .parakeet: return try await parakeetEngine.transcribe(samples: samples, language: language)", classification: .structurallySafe),
+      text:
+        "case .parakeet: return try await parakeetEngine.transcribe(samples: samples, language: language)",
+      classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "case .whisper: return try await whisper.transcribe(samples, language)", classification: .structurallySafe),
+      text: "case .whisper: return try await whisper.transcribe(samples, language)",
+      classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",
       text: "case .parakeet: await parakeetEngine.unload()", classification: .structurallySafe),
@@ -1531,7 +1529,8 @@ import EnviousWisprAppKitTestSupport
       text: "case .whisper: await whisper.unload()", classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "transcribe: { try await engine.transcribe(samples: $0, language: $1) },", classification: .structurallySafe),
+      text: "transcribe: { try await engine.transcribe(samples: $0, language: $1) },",
+      classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",
       text: "unload: { await engine.unload() })", classification: .structurallySafe),
@@ -1555,7 +1554,8 @@ import EnviousWisprAppKitTestSupport
       file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackEngineOutput.swift", matcher: "prepare",
       text: "engine.prepare()", classification: .unrelatedDomain),
     CallSite(
-      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift", matcher: "beginSession",
+      file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift",
+      matcher: "beginSession",
       text: "let receipt = arbiter.beginSession(for: self)", classification: .unrelatedDomain),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift", matcher: "park",
@@ -1700,8 +1700,9 @@ import EnviousWisprAppKitTestSupport
       } catch {
         throw ScanFailedError(file: url.path, reason: "could not be read: \(error)")
       }
-      hits.append(contentsOf: try Self.hits(
-        inSource: prepared.source, file: url.path, preparedTree: prepared.tree))
+      hits.append(
+        contentsOf: try Self.hits(
+          inSource: prepared.source, file: url.path, preparedTree: prepared.tree))
     }
     if let enumerationError {
       throw ScanFailedError(

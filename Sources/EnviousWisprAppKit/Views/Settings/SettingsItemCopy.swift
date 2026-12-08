@@ -9,9 +9,9 @@ enum SettingsItemCopy {
     static let translationTitle = LocalizedStringResource("Dictation output language")
     static let translationSameAsSpoken = LocalizedStringResource("Same as spoken")
     static let translationSummary = LocalizedStringResource(
-      "When Claude is selected, translate new dictations across apps into the chosen language after recording.")
+      "When a cloud AI engine is selected, translate new dictations across apps into the chosen language after recording.")
     static let translationUnavailable = LocalizedStringResource(
-      "Dictation translation requires Claude in AI Polish.")
+      "Dictation translation needs Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish.")
     static let translationHelp = LocalizedStringResource(
       "Very short dictations stay in the language you spoke. After cleanup, that means three words or fewer, or fewer than ten non-space characters for languages the app counts by characters.")
     static let aboutAppleIntelligence = LocalizedStringResource("About Apple Intelligence", comment: "AI Polish: link to Apple's Apple Intelligence support page.")

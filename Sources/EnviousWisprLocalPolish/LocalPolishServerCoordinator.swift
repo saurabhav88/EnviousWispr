@@ -267,7 +267,9 @@ public actor LocalPolishServerCoordinator {
   }
 
   /// Run in the same turn that accepts the new selection, before retiring the older observer.
-  private func transferCacheRepair(to model: LocalPolishModelID, target: LocalPolishTarget?, intent: Int) {
+  private func transferCacheRepair(
+    to model: LocalPolishModelID, target: LocalPolishTarget?, intent: Int
+  ) {
     guard let repair = cacheRepair else { return }
     guard repair.model == model,
       target.map({ new in repair.target.map { sameModelFiles($0, new) } ?? true }) ?? true
@@ -307,7 +309,8 @@ public actor LocalPolishServerCoordinator {
   private nonisolated let closedForQuit = OSAllocatedUnfairLock(initialState: false)
   private var probesInFlight = 0
   private var drainWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
-  private var drainWaitWatchersForTesting: [(id: UUID, continuation: CheckedContinuation<Void, Never>)] = []
+  private var drainWaitWatchersForTesting:
+    [(id: UUID, continuation: CheckedContinuation<Void, Never>)] = []
   private enum TransitionInFlight {
     case process
     case removing(LocalPolishModelID)
@@ -337,7 +340,9 @@ public actor LocalPolishServerCoordinator {
 
   private func mirrorAdmission() {
     let (model, isChanging, reserved) = (resident, changing, summaryReservation != nil)
-    let selection = model.flatMap { isCurrentSelection($0, intent: honouredIntent) ? honouredIntent : nil }
+    let selection = model.flatMap {
+      isCurrentSelection($0, intent: honouredIntent) ? honouredIntent : nil
+    }
     let latest = honouredIntent
     admissionMirror.withLock {
       $0.latestIntent = latest
@@ -382,10 +387,11 @@ public actor LocalPolishServerCoordinator {
   public nonisolated func dictationAdmissionOpenNow(
     for model: LocalPolishModelID, endpoint: LocalPolishEndpoint, intent: Int? = nil
   ) -> Bool {
-    !closedForQuit.withLock({ $0 }) && admissionMirror.withLock {
-      $0.resident == model && $0.state == .ready(endpoint) && !$0.changing && !$0.reserved
-        && (intent == nil || $0.selection == intent)
-    }
+    !closedForQuit.withLock({ $0 })
+      && admissionMirror.withLock {
+        $0.resident == model && $0.state == .ready(endpoint) && !$0.changing && !$0.reserved
+          && (intent == nil || $0.selection == intent)
+      }
   }
   enum ProbeAdmission {
     case open
@@ -410,13 +416,14 @@ public actor LocalPolishServerCoordinator {
   }
 
   nonisolated func canPublishStartupFailure(for model: LocalPolishModelID, intent: Int) -> Bool {
-    !closedForQuit.withLock({ $0 }) && admissionMirror.withLock {
-      guard $0.latestIntent <= intent else { return false }
-      switch $0.state {
-      case .ready, .starting: return $0.resident != model
-      case .stopped, .failed, .pausedForMemoryPressure, .stoppedOutside: return true
+    !closedForQuit.withLock({ $0 })
+      && admissionMirror.withLock {
+        guard $0.latestIntent <= intent else { return false }
+        switch $0.state {
+        case .ready, .starting: return $0.resident != model
+        case .stopped, .failed, .pausedForMemoryPressure, .stoppedOutside: return true
+        }
       }
-    }
   }
 
   private enum SelectedProbeTarget: Equatable {
@@ -427,7 +434,8 @@ public actor LocalPolishServerCoordinator {
 
   /// Only a live hold or an active recovery can postpone an owed check.
   /// A terminal stop ends the check, including intentional memory pressure relief.
-  private func selectedProbeTarget(_ model: LocalPolishModelID, intent: Int) -> SelectedProbeTarget {
+  private func selectedProbeTarget(_ model: LocalPolishModelID, intent: Int) -> SelectedProbeTarget
+  {
     guard ownsSelection(model, intent: intent), !Task.isCancelled else { return .unavailable }
     return admissionMirror.withLock {
       guard $0.resident == model else { return .unavailable }
@@ -454,7 +462,8 @@ public actor LocalPolishServerCoordinator {
     guard selectedProbeTarget(model, intent: intent) == .waiting else { return }
     await withCheckedContinuation { continuation in
       waitingSelectionProbe?.resume.resume()
-      waitingSelectionProbe = WaitingSelectionProbe(model: model, intent: intent, resume: continuation)
+      waitingSelectionProbe = WaitingSelectionProbe(
+        model: model, intent: intent, resume: continuation)
       onWaiting?()
     }
   }
@@ -470,7 +479,8 @@ public actor LocalPolishServerCoordinator {
   private var removalWaiters: [CheckedContinuation<Void, Never>] = []
   /// #3105: per engine, because each local engine boots its own checker adapter
   /// and one engine's fallback must not describe the other's.
-  private var recordedCheckerFailures: [LocalPolishModelID: LocalPolishProcessManager.CheckerFailureReason] = [:]
+  private var recordedCheckerFailures:
+    [LocalPolishModelID: LocalPolishProcessManager.CheckerFailureReason] = [:]
   /// The resident process was asked for an adapter and runs the bare base.
 
   /// One observer per model. See `setStateObserver(for:_:)` for why a single
@@ -552,7 +562,9 @@ public actor LocalPolishServerCoordinator {
 
   enum PendingStartPhase: Sendable { case queued, dequeued }
   private var pendingStartObserverForTesting: (@Sendable (PendingStartPhase) async -> Void)?
-  func observePendingStartsForTesting(_ observe: @escaping @Sendable (PendingStartPhase) async -> Void) {
+  func observePendingStartsForTesting(
+    _ observe: @escaping @Sendable (PendingStartPhase) async -> Void
+  ) {
     pendingStartObserverForTesting = observe
   }
 
@@ -643,7 +655,8 @@ public actor LocalPolishServerCoordinator {
   /// caller waits for a local turn (the import's own pin, read by the caller, covers its
   /// preparation before this hold exists). Cancelled while waiting: the reservation is
   /// removed and admission reopens.
-  public func reserveForSummary(_ model: LocalPolishModelID) async -> LocalPolishReservationOutcome {
+  public func reserveForSummary(_ model: LocalPolishModelID) async -> LocalPolishReservationOutcome
+  {
     guard Task.isCancelled == false, !closedForQuit.withLock({ $0 }) else { return .cancelled }
     guard summaryReservation == nil,
       !leases.values.contains(where: { $0.purpose == .residency })
@@ -798,7 +811,8 @@ public actor LocalPolishServerCoordinator {
   }
 
   func startForDictation(
-    _ target: LocalPolishTarget, intent: Int, canRepair: Bool, onHold: @escaping @Sendable () -> Void
+    _ target: LocalPolishTarget, intent: Int, canRepair: Bool,
+    onHold: @escaping @Sendable () -> Void
   ) async -> StartResult {
     await run(target, intent: intent, reservation: nil, canRepair: canRepair, onHold: onHold)
   }
@@ -863,7 +877,8 @@ public actor LocalPolishServerCoordinator {
     }
     if let target {
       let spec = target.configuration.spec
-      if (target.retriesAdapterFallback || checkerBecameAvailable), spec.learnedWordAdapterURL != nil {
+      if target.retriesAdapterFallback || checkerBecameAvailable, spec.learnedWordAdapterURL != nil
+      {
         acceptedSelection?.adapterRetry = spec
       } else if acceptedSelection?.adapterRetry != spec {
         acceptedSelection?.adapterRetry = nil
@@ -891,8 +906,12 @@ public actor LocalPolishServerCoordinator {
     if let cacheRepair, cacheRepair.model == model, cacheRepair.selectionIntent <= intent {
       self.cacheRepair = nil
     }
-    if let pendingRun, pendingRun.target.modelID == model, pendingRun.intent <= intent { self.pendingRun = nil }
-    if let replayReply, replayReply.model == model, replayReply.intent <= intent { finishReplay(.deferred) }
+    if let pendingRun, pendingRun.target.modelID == model, pendingRun.intent <= intent {
+      self.pendingRun = nil
+    }
+    if let replayReply, replayReply.model == model, replayReply.intent <= intent {
+      finishReplay(.deferred)
+    }
   }
 
   private func run(
@@ -901,11 +920,15 @@ public actor LocalPolishServerCoordinator {
   ) async -> StartResult {
     let model = target.modelID
     if let reservation {
-      guard summaryReservation == reservation, !changing, !closedForQuit.withLock({ $0 }) else { return .deferred }
+      guard summaryReservation == reservation, !changing, !closedForQuit.withLock({ $0 }) else {
+        return .deferred
+      }
     } else {
       guard !Task.isCancelled, isCurrentSelection(model, intent: intent) else { return .deferred }
       if intent > honouredIntent {
-        if let current = residentTarget, !sameStart(current, target) { refreshCanInheritStart = false }
+        if let current = residentTarget, !sameStart(current, target) {
+          refreshCanInheritStart = false
+        }
         transferCacheRepair(to: model, target: target, intent: intent)
         discardPendingSelection()
         acceptSelection(model, intent: intent, target: target)
@@ -913,24 +936,33 @@ public actor LocalPolishServerCoordinator {
     }
     var changesProcess = residentTarget?.configuration.spec != target.configuration.spec
     var held: Bool { !leases.isEmpty || (summaryReservation != nil && reservation == nil) }
-    var summaryNeedsTurn: Bool { reservation == nil && summaryReservation.map { $0.model != model } == true }
+    var summaryNeedsTurn: Bool {
+      reservation == nil && summaryReservation.map { $0.model != model } == true
+    }
     let preparingRepair = reservation == nil && waitsForCacheRepair(intent)
     if changing || (held && changesProcess) || summaryNeedsTurn || preparingRepair {
       guard reservation == nil else { return .deferred }
-      return await deferRun(target, intent: intent, canRepair: canRepair, held: held, onHold: onHold)
+      return await deferRun(
+        target, intent: intent, canRepair: canRepair, held: held, onHold: onHold)
     }
     if !changesProcess {
       // The selection already owns this resident. An older idle can arrive during the
       // manager read, so record the selection first without closing admission.
       if reservation == nil { residentIntent = intent }
       let live = await manager.liveStartReport()
-      if changing || summaryNeedsTurn || residentTarget?.configuration.spec != target.configuration.spec {
-        return await run(target, intent: intent, reservation: reservation, canRepair: canRepair, onHold: onHold)
+      if changing || summaryNeedsTurn
+        || residentTarget?.configuration.spec != target.configuration.spec
+      {
+        return await run(
+          target, intent: intent, reservation: reservation, canRepair: canRepair, onHold: onHold)
       }
       if let reservation, summaryReservation != reservation { return .deferred }
-      guard reservation != nil || isCurrentSelection(model, intent: intent) else { return .deferred }
+      guard reservation != nil || isCurrentSelection(model, intent: intent) else {
+        return .deferred
+      }
       recordCheckerState(live.checkerFailure, target: target)
-      changesProcess = live.checkerFailure != nil
+      changesProcess =
+        live.checkerFailure != nil
         && (reservation == nil
           ? acceptedSelection?.adapterRetry == target.configuration.spec
           : target.retriesAdapterFallback && target.configuration.spec.learnedWordAdapterURL != nil)
@@ -943,7 +975,8 @@ public actor LocalPolishServerCoordinator {
         }
       }
       if held {
-        return await deferRun(target, intent: intent, canRepair: canRepair, held: true, onHold: onHold)
+        return await deferRun(
+          target, intent: intent, canRepair: canRepair, held: true, onHold: onHold)
       }
     }
 
@@ -954,7 +987,9 @@ public actor LocalPolishServerCoordinator {
     transitionInFlight = .process
     let priorStop = changesProcess && resident != nil ? await stopResident() : nil
     var result = StartResult.deferred
-    if !closedForQuit.withLock({ $0 }) && (reservation != nil || isCurrentSelection(model, intent: intent)) {
+    if !closedForQuit.withLock({ $0 })
+      && (reservation != nil || isCurrentSelection(model, intent: intent))
+    {
       if reservation == nil { acceptedSelection?.adapterRetry = nil }
       setResident(model)
       residentTarget = target
@@ -970,7 +1005,8 @@ public actor LocalPolishServerCoordinator {
       switch boot.event.lifecycle.state {
       case .ready, .starting: result = .probe(boot.event)
       case .failed:
-        result = .failed(repair: canRepair && boot.repairable ? .failedLaunch(order: boot.event.order) : nil)
+        result = .failed(
+          repair: canRepair && boot.repairable ? .failedLaunch(order: boot.event.order) : nil)
       default: result = .deferred
       }
       if refreshCanInheritStart, let pendingRun, let replayReply,
@@ -1016,7 +1052,8 @@ public actor LocalPolishServerCoordinator {
       return .deferred
     }
     let (results, reply) = AsyncStream<StartResult>.makeStream(bufferingPolicy: .bufferingOldest(1))
-    replayReply = ReplayReply(model: target.modelID, intent: intent, continuation: reply, onHold: onHold)
+    replayReply = ReplayReply(
+      model: target.modelID, intent: intent, continuation: reply, onHold: onHold)
     if held { onHold() }
     if let observe = pendingStartObserverForTesting { await observe(.queued) }
     for await result in results { return result }
@@ -1082,10 +1119,12 @@ public actor LocalPolishServerCoordinator {
           ? .deferred : .probe(started)
       }
       let restore = LocalPolishTarget(configuration: target.configuration)
-      return await self.run(restore, intent: run.intent, reservation: nil,
+      return await self.run(
+        restore, intent: run.intent, reservation: nil,
         canRepair: run.canRepair, onHold: nil)
     }
-    return await self.run(target, intent: run.intent, reservation: nil,
+    return await self.run(
+      target, intent: run.intent, reservation: nil,
       canRepair: run.canRepair, onHold: nil)
   }
 
@@ -1180,7 +1219,8 @@ public actor LocalPolishServerCoordinator {
     intent: Int? = nil, operation: LocalPolishHealthProbe
   ) async -> EGOneHealth? {
     guard summaryReservation == nil, !Task.isCancelled,
-      intent.map({ isCurrentSelection(model, intent: $0) }) ?? true else { return nil }
+      intent.map({ isCurrentSelection(model, intent: $0) }) ?? true
+    else { return nil }
     guard resident == model else { return .red(reason: "not_running") }
     probesInFlight += 1
     let result = await manager.probeHealth(expecting: endpoint, operation: operation)
@@ -1201,7 +1241,8 @@ public actor LocalPolishServerCoordinator {
   /// process. A polish request must never be answered by different weights.
   /// #3988: `model`'s lifecycle, including an outstanding outside stop, read
   /// in one manager turn. Another model's stop is never this model's news.
-  public func lifecycle(for model: LocalPolishModelID) async -> LocalPolishProcessManager.Lifecycle {
+  public func lifecycle(for model: LocalPolishModelID) async -> LocalPolishProcessManager.Lifecycle
+  {
     guard resident == model else { return .stopped }
     let lifecycle = await manager.currentLifecycle()
     guard resident == model else { return .stopped }
@@ -1221,7 +1262,9 @@ public actor LocalPolishServerCoordinator {
   /// snapshot. A stop after that second read fails the request like any other.
   public func admitPolish(
     for model: LocalPolishModelID, takeID: String?
-  ) async -> (admission: LocalPolishLeaseAdmission, availability: LocalPolishProcessManager.Availability) {
+  ) async -> (
+    admission: LocalPolishLeaseAdmission, availability: LocalPolishProcessManager.Availability
+  ) {
     let availability = await manager.observeAvailability(for: model, claimingFor: takeID)
     let admission = acquireLease(for: model, purpose: .inference)
     guard case .granted = admission else { return (admission, availability) }
@@ -1439,7 +1482,7 @@ public final class LocalPolishRuntimeSet {
   public func runtime(for modelID: LocalPolishModelID) -> LocalPolishRuntime? {
     switch modelID.provider {
     case .egOne, .s1Mini: return all.first { $0.modelID == modelID }
-    case .appleIntelligence, .ollama, .openAI, .gemini, .claude, .none: return nil
+    case .appleIntelligence, .ollama, .openAI, .gemini, .claude, .egM, .none: return nil
     }
   }
 

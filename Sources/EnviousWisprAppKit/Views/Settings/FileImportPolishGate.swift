@@ -157,7 +157,7 @@ enum FileImportPolishGate {
       await setup.ollamaSetup.detectState(trigger: trigger)
     case .appleIntelligence:
       await availability.checkAvailability(trigger: trigger)
-    case .egOne, .s1Mini, .openAI, .gemini, .claude, .none:
+    case .egOne, .egM, .s1Mini, .openAI, .gemini, .claude, .none:
       break
     }
   }
@@ -193,6 +193,8 @@ enum FileImportPolishGate {
       return localServer(install: facts.egOneInstall, health: facts.egOneHealth)
     case .s1Mini:
       return localServer(install: facts.s1MiniInstall, health: facts.s1MiniHealth)
+    case .egM:
+      return localServer(install: facts.egMInstall, health: .green)
     case .appleIntelligence:
       return apple(facts.appleStatus)
     case .openAI, .gemini, .claude:
@@ -333,7 +335,7 @@ enum FileImportPolishSubtitle {
     switch readiness {
     case .ready:
       switch provider {
-      case .egOne, .s1Mini, .appleIntelligence:
+      case .egOne, .egM, .s1Mini, .appleIntelligence:
         return String(
           localized: "On device",
           comment: "Transcribe a File, Polish step: the line under an engine's name.")
@@ -371,7 +373,7 @@ enum FileImportPolishSubtitle {
           comment:
             "Transcribe a File, Polish step: the line under an engine's name. An API key is needed."
         )
-      case .egOne, .s1Mini:
+      case .egOne, .egM, .s1Mini:
         return String(
           localized: "Needs setup",
           comment: "Transcribe a File, Polish step: the line under an engine's name.")

@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "identity": {
+    "family": "eg_m",
+    "name": "eg-m",
+    "revision": "egm-1.0-g4-12b-biz-v2",
+    "variant": "iq4xs",
+    "runtimeABI": "llamacpp-egm-v1"
+  },
+  "runtimeCompatibility": {
+    "minAppVersion": "2.6.3"
+  },
+  "files": [
+    {
+      "path": "egm-base-00001-of-00024.gguf",
+      "sizeBytes": 15800928,
+      "sha256": "ff90534d8fc33388ea0f6021a194e9e9cfb916ba017d7a9d5a5130f5a0bb06a8",
+      "component": "egm-base-00001-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00002-of-00024.gguf",
+      "sizeBytes": 566231232,
+      "sha256": "89d6547730b206d920ea0e7568b2f892b185f87f81d2ee20ba4f6c3255783329",
+      "component": "egm-base-00002-of-00024.gguf",
+      "parts": [
+        {
+          "path": "egm-base-00002-of-00024.gguf.part1",
+          "sizeBytes": 283115616,
+          "sha256": "6968a1a9f8c7bd0b8287abc00c92de2bc3953655acd909df82659762f66cc906"
+        },
+        {
+          "path": "egm-base-00002-of-00024.gguf.part2",
+          "sizeBytes": 283115616,
+          "sha256": "838eaf230f9caaf93440e917f56d62272c96df3ed4e569f38f53abc05adebd51"
+        }
+      ]
+    },
+    {
+      "path": "egm-base-00003-of-00024.gguf",
+      "sizeBytes": 263355584,
+      "sha256": "294c909f89038e9e7a77e4390d4be6d617a1af84553d5f1b20a54bd309a946aa",
+      "component": "egm-base-00003-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00004-of-00024.gguf",
+      "sizeBytes": 269604704,
+      "sha256": "994d2ef5991c45aab26a74735166ac348351c394e0a2248a64cec06e10f3aee6",
+      "component": "egm-base-00004-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00005-of-00024.gguf",
+      "sizeBytes": 279022432,
+      "sha256": "b76ed461307ec6ea5200e5c43fd517ac2fdefe583851f58e1ebda8b9b962241c",
+      "component": "egm-base-00005-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00006-of-00024.gguf",
+      "sizeBytes": 273830112,
+      "sha256": "4613bba0ae34a0fad013ef99ce6018af8e1f7681f330815c7760f6b52bac5fb9",
+      "component": "egm-base-00006-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00007-of-00024.gguf",
+      "sizeBytes": 268563456,
+      "sha256": "ebb289e7a884ee86962a165ac1c152b54b2a72f9cb20dd67d4028e5363c1ccb7",
+      "component": "egm-base-00007-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00008-of-00024.gguf",
+      "sizeBytes": 269604736,
+      "sha256": "84d036a1781e0721ff63a60027f89d972d725236296931e1042cc498de5f6362",
+      "component": "egm-base-00008-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00009-of-00024.gguf",
+      "sizeBytes": 269620160,
+      "sha256": "4c8673624d882bd313d7cc19b9ec5b93c96ce6b5c425443e2b28c3aff480cc81",
+      "component": "egm-base-00009-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00010-of-00024.gguf",
+      "sizeBytes": 279037984,
+      "sha256": "795d5f909e8613fcb96898dab4140732a09b0d480d59a41286f7afa3fd310c0a",
+      "component": "egm-base-00010-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00011-of-00024.gguf",
+      "sizeBytes": 263355616,
+      "sha256": "5458ffce02ac070646c1033810ae175a387707a7321659067f2a5d739bdd6de1",
+      "component": "egm-base-00011-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00012-of-00024.gguf",
+      "sizeBytes": 269604736,
+      "sha256": "4004de8c0891dbd0060d213a05e342e7ed225ac25c4804af4e624477852a9ac4",
+      "component": "egm-base-00012-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00013-of-00024.gguf",
+      "sizeBytes": 279022464,
+      "sha256": "9abf607ce9317d6477c3bcee70e7793782e0e5f447ca0e761f78e5adb4c7a7d0",
+      "component": "egm-base-00013-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00014-of-00024.gguf",
+      "sizeBytes": 273830144,
+      "sha256": "0b86420125983902da8149492b2b51198ae5000b49eafd6bf8e19c7ab92152e4",
+      "component": "egm-base-00014-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00015-of-00024.gguf",
+      "sizeBytes": 268563456,
+      "sha256": "6ddbf92c9524152488c2f9409a2703d0122592e0e8c5702a668b51ec5d0cdd39",
+      "component": "egm-base-00015-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00016-of-00024.gguf",
+      "sizeBytes": 269604736,
+      "sha256": "aa1bf4ff1d89ed0bd08a26c51c58148be65412c3f741caba01259d1aef15a064",
+      "component": "egm-base-00016-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00017-of-00024.gguf",
+      "sizeBytes": 269620160,
+      "sha256": "e2d6b95ece9fd37b3fbeabb7f339955c76fdc379880fb2a4b8c81953e1ce301a",
+      "component": "egm-base-00017-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00018-of-00024.gguf",
+      "sizeBytes": 279037984,
+      "sha256": "b204704594048a7022cd26862889b6083831d800392cebcb22943dcc236bc429",
+      "component": "egm-base-00018-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00019-of-00024.gguf",
+      "sizeBytes": 263355616,
+      "sha256": "49ad73f5fcf32bcabf0638e5963f2bb551ebc96fb72e582c8ea2895dc20bbe66",
+      "component": "egm-base-00019-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00020-of-00024.gguf",
+      "sizeBytes": 269604736,
+      "sha256": "6af9766c0507a1b551827b6b09ea71bf2efb13cf7fbd9ba1181558341784b0d5",
+      "component": "egm-base-00020-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00021-of-00024.gguf",
+      "sizeBytes": 279022464,
+      "sha256": "0c8887788c14cdea442e633374290dda79a0d56de4e41ac4cb1c2f532cccf30c",
+      "component": "egm-base-00021-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00022-of-00024.gguf",
+      "sizeBytes": 273830144,
+      "sha256": "3b64ba69cccbbb747d48b6a144b07a13e7313e6a5d29e59ebf2d5c67117aebd9",
+      "component": "egm-base-00022-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00023-of-00024.gguf",
+      "sizeBytes": 268563456,
+      "sha256": "12860558390198bf401d7ef70fcc423579e6483d4981f5642e9ddfd87c0a07d0",
+      "component": "egm-base-00023-of-00024.gguf"
+    },
+    {
+      "path": "egm-base-00024-of-00024.gguf",
+      "sizeBytes": 94049856,
+      "sha256": "faceb761be423e989bd22f7cbbe7ebaedbbed09c5486c3cc6aaaa2379deb8f44",
+      "component": "egm-base-00024-of-00024.gguf"
+    },
+    {
+      "path": "egm-12b-biz-dpo-v2-lora.gguf",
+      "sizeBytes": 131182752,
+      "sha256": "d8702ca4cfb49bf811994f6760beaa935343fe9c3a205f79807625bd2a6fb237",
+      "component": "egm-12b-biz-dpo-v2-lora.gguf"
+    },
+    {
+      "path": "LICENSE.txt",
+      "sizeBytes": 12462,
+      "sha256": "c4a266b531062f1356398adb9885ac780d4bd745094894d8eca2e2f93a5715d4",
+      "component": "LICENSE.txt"
+    }
+  ],
+  "optionalFiles": [],
+  "totalBytes": 6506932110,
+  "sources": [
+    {
+      "id": "our_copy",
+      "baseURL": "https://models.enviouswispr.com/egm/egm-1.0-g4-12b-biz-v2/",
+      "servesParts": true
+    }
+  ],
+  "license": {
+    "name": "Apache-2.0 (Gemma 4 base weights with Envious Labs EG-M LoRA adapter)",
+    "url": "https://models.enviouswispr.com/egm/EG-M-MODEL-LICENSE.txt"
+  },
+  "admission": {
+    "layout": "componentSet",
+    "installLocation": "egmModelsCache",
+    "diskHeadroomFactor": "2.2",
+    "evictPreviousRevisions": true,
+    "entrypointFile": "egm-base-00001-of-00024.gguf"
+  },
+  "manifestDigest": "0b353aabb160e3a821112869f1543c1c2fa6c0274ca434faae9e574f2936bc4e"
+}

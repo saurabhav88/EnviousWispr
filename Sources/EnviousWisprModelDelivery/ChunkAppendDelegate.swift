@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Streaming download delegate for one manifest file — the generalized copy of
@@ -59,6 +60,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   private var acceptedResponseAt: ContinuousClock.Instant?
   private var edgeColo: String?
   private var transactions: [Observation.Transaction] = []
+  /// #4443: when writing from byte 0, hash chunks inline to avoid a second full-file SSD read.
+  private var streamedHasher: SHA256?
 
   struct Outcome {
     let response: HTTPURLResponse
@@ -67,6 +70,8 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     /// resumed request restarts the count with the restarted body), so the
     /// caller's telemetry byte accounting never undercounts.
     let bytesReceived: Int64
+    /// Hex SHA-256 of the bytes written from offset 0 when no pre-existing partial contributed.
+    let streamedSHA256: String?
   }
 
   /// #5266: what one request observed about the link, sanitized at capture
@@ -134,6 +139,7 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     self.onValidatedResponse = onValidatedResponse
     self.written = startingBytes
     self.lastReported = startingBytes
+    self.streamedHasher = startingBytes == 0 ? SHA256() : nil
   }
 
   func run(request: URLRequest) async -> Completion {
@@ -219,16 +225,21 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
         try handle.truncate(atOffset: 0)
         written = 0
         lastReported = 0
+        streamedHasher = SHA256()
       } catch {
         writeError = error
+        streamedHasher = nil
         completionHandler(.cancel)
         return
       }
+    } else if http.statusCode == 206, startingBytes > 0 {
+      streamedHasher = nil
     }
     // Non-success statuses (416, 5xx) carry no useful body — stop here; the
     // caller maps the recorded status to its failure class.
     if http.statusCode != 200, http.statusCode != 206 {
       selfCancelReason = .nonSuccessStatus
+      streamedHasher = nil
       completionHandler(.cancel)
       return
     }
@@ -242,6 +253,7 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
       selfCancelReason = .lengthMismatch(
         expected: remaining, contentLength: contentLength,
         contentType: http.value(forHTTPHeaderField: "Content-Type"))
+      streamedHasher = nil
       completionHandler(.cancel)
       return
     }
@@ -258,6 +270,7 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     lastBodyByteAt = ContinuousClock.now
     do {
       try handle.write(contentsOf: data)
+      streamedHasher?.update(data: data)
       written += Int64(data.count)
       bytesReceived += Int64(data.count)
       // Report every ~16 MB to keep the UI live without churn (EG-1 dial).
@@ -304,9 +317,19 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
       result = .failure(error)
     } else if let response {
       onBytesWritten(written)
+      let streamedSHA256: String?
+      if error == nil, selfCancelReason == nil, written == expectedTotal,
+        let hasher = streamedHasher
+      {
+        streamedSHA256 = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+      } else {
+        streamedSHA256 = nil
+      }
+      streamedHasher = nil
       result = .success(
         Outcome(
-          response: response, selfCancelReason: selfCancelReason, bytesReceived: bytesReceived))
+          response: response, selfCancelReason: selfCancelReason, bytesReceived: bytesReceived,
+          streamedSHA256: streamedSHA256))
     } else {
       result = .failure(error ?? URLError(.unknown))
     }

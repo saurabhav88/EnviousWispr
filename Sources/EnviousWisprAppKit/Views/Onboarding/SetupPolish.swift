@@ -53,7 +53,7 @@ enum SetupPolish {
     switch model.provider {
     case .appleIntelligence: return appleIntelligence == .available
     case .s1Mini: return s1MiniSupports(language)
-    case .egOne, .openAI, .gemini, .claude, .ollama, .none: return false
+    case .egOne, .egM, .openAI, .gemini, .claude, .ollama, .none: return false
     }
   }
 
@@ -168,7 +168,8 @@ enum SetupPolish {
       String(localized: "Best quality", comment: "Setup AI polish See all: EG-1 tile, 2-3 words.")
     case .mini:
       String(
-        localized: "Fast all-rounder", comment: "Setup AI polish See all: EG-1 Mini tile, 2-3 words.")
+        localized: "Fast all-rounder",
+        comment: "Setup AI polish See all: EG-1 Mini tile, 2-3 words.")
     case .micro:
       String(
         localized: "Smallest and fastest",

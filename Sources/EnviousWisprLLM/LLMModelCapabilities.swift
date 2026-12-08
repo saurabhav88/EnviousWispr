@@ -152,7 +152,7 @@ extension LLMProvider {
     case .openAI: return !id.hasPrefix("gpt-4o-mini")
     case .claude: return !id.hasPrefix("claude-haiku-4-5")
     case .gemini: return true
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return false
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
     }
   }
 
@@ -260,7 +260,7 @@ extension LLMProvider {
     // field — so there is no thinking control to express here. Sending one is
     // precisely the #2634 failure mode: a request-level thinking parameter
     // returns 0 characters of content after 11.6 s.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return LLMModelCapabilities(
         thinkingControl: .unsupported,
         temperaturePolicy: .include,

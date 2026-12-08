@@ -47,6 +47,11 @@
       /// #4528 C2c.2a (plan M22): S1-mini's Download/Resume and Cancel on its own runtime.
       case modelsS1MiniDownload = "models.s1mini.download"
       case modelsS1MiniCancel = "models.s1mini.cancel"
+      /// #4443: EG-M meeting summary model download, cancel, remove, and status.
+      case modelsEGMDownload = "models.egm.download"
+      case modelsEGMCancel = "models.egm.cancel"
+      case modelsEGMRemove = "models.egm.remove"
+      case modelsEGMStatus = "models.egm.status"
       /// #4528 C2c.2a (plan §3.9): the new Setup's DEBUG backend session. `status` reads only.
       case onboardingStatus = "onboarding.status"
       case onboardingBegin = "onboarding.begin"
@@ -202,6 +207,10 @@
       var s1MiniDownload: (@MainActor () -> Bool)? = nil
       var s1MiniCancel: (@MainActor () -> Void)? = nil
       var s1MiniState: (@MainActor () -> EGOneInstallState?)? = nil
+      var egmDownload: (@MainActor () -> Bool)? = nil
+      var egmCancel: (@MainActor () -> Void)? = nil
+      var egmRemove: (@MainActor () -> Void)? = nil
+      var egmState: (@MainActor () -> DeliveryState?)? = nil
     }
 
     /// Rows `history.list` returns when the request names no limit.
@@ -310,6 +319,14 @@
         return s1MiniModel("download", args)
       case .modelsS1MiniCancel:
         return s1MiniModel("cancel", args)
+      case .modelsEGMDownload:
+        return egmModel("download", args)
+      case .modelsEGMCancel:
+        return egmModel("cancel", args)
+      case .modelsEGMRemove:
+        return egmModel("remove", args)
+      case .modelsEGMStatus:
+        return egmModel("status", args)
       case .onboardingStatus:
         return onboardingCommand(args, allowed: []) { $0.status() }
       case .onboardingBegin:
@@ -323,7 +340,9 @@
           $0.profile(args)
         }
       case .onboardingPermissions:
-        return onboardingCommand(args, allowed: ["mic", "ax", "clear"]) { $0.permissionsCommand(args) }
+        return onboardingCommand(args, allowed: ["mic", "ax", "clear"]) {
+          $0.permissionsCommand(args)
+        }
       case .onboardingFault:
         return onboardingCommand(args, allowed: ["name", "off", "clear"]) { $0.fault(args) }
       case .onboardingPresent:
@@ -470,7 +489,8 @@
     private func setChannel(_ args: [String: Any]) -> Result {
       guard Set(args.keys) == ["deviceUID", "channel"],
         let uid = args["deviceUID"] as? String, !uid.isEmpty,
-        let raw = args["channel"], let channel = DevControlSettings.Codec.exactInteger(raw, Int.self)
+        let raw = args["channel"],
+        let channel = DevControlSettings.Codec.exactInteger(raw, Int.self)
       else {
         return .failure(.badArgs, "channel.set takes deviceUID (a string) and channel (an integer)")
       }
@@ -506,7 +526,8 @@
           "shortcut.set takes role (record, cancel, recordUnpolished, quickAdd, pasteLast or copyLast), "
             + "keyCode (0 to 127 for checked writes) and modifiers (a modifier-flags integer)")
       }
-      switch DevControlSettings.setShortcut(role, keyCode: keyCode, modifiers: modifiers, to: settings)
+      switch DevControlSettings.setShortcut(
+        role, keyCode: keyCode, modifiers: modifiers, to: settings)
       {
       case .written:
         guard
@@ -570,7 +591,8 @@
       // Never hold the synchronous dev-write attribution flag across storage suspension.
       // Discovery's later model repair retains its own system-write attribution.
       let admission = credentials.admit(provider, settings: settings, surface: .dictation)
-      let outcome = await credentials.save(value, for: provider, settings: settings,
+      let outcome = await credentials.save(
+        value, for: provider, settings: settings,
         surface: .dictation, admission: admission)
       switch outcome {
       case .failed:
@@ -788,18 +810,44 @@
     /// S1-mini's Download/Resume (refused when its runtime does not accept a start) and Cancel.
     /// The reply is the instant after the press, never a completion receipt.
     private func s1MiniModel(_ action: String, _ args: [String: Any]) -> Result {
-      guard args.isEmpty else { return .failure(.badArgs, "S1-mini model commands take no arguments") }
+      guard args.isEmpty else {
+        return .failure(.badArgs, "S1-mini model commands take no arguments")
+      }
       guard let download = models.s1MiniDownload, let cancel = models.s1MiniCancel,
         let state = models.s1MiniState
       else { return .failure(.notWired, "S1-mini is not wired") }
       if action == "download" {
         guard download() else {
-          return .failure(.rejected, "S1-mini did not accept a download start (\(Self.project(state())))")
+          return .failure(
+            .rejected, "S1-mini did not accept a download start (\(Self.project(state())))")
         }
       } else {
         cancel()
       }
       return .ok(["model": "s1mini", "action": action, "state": Self.project(state())])
+    }
+
+    private func egmModel(_ action: String, _ args: [String: Any]) -> Result {
+      guard args.isEmpty else { return .failure(.badArgs, "EG-M model commands take no arguments") }
+      guard let download = models.egmDownload, let cancel = models.egmCancel,
+        let remove = models.egmRemove, let state = models.egmState
+      else { return .failure(.notWired, "EG-M is not wired") }
+      switch action {
+      case "download":
+        guard download() else {
+          return .failure(.rejected, "EG-M did not accept a download start")
+        }
+      case "cancel":
+        cancel()
+      case "remove":
+        remove()
+      case "status":
+        break
+      default:
+        return .failure(.badArgs, "unknown EG-M action")
+      }
+      let projected: [String: Any] = state().map { Self.project($0) } ?? ["state": "unavailable"]
+      return .ok(["model": "egm", "action": action, "state": projected])
     }
 
     private func onboardingCommand(
@@ -867,8 +915,9 @@
         limit = value
       }
       let rows: [Transcript]
-      do { rows = try await history.visibleTranscripts() }
-      catch { return .failure(.catalogUnavailable, "could not read saved History") }
+      do { rows = try await history.visibleTranscripts() } catch {
+        return .failure(.catalogUnavailable, "could not read saved History")
+      }
       let visible = rows.filter { row in
         switch tab {
         case nil: return true

@@ -26,7 +26,8 @@ struct PolishSetupReadinessTests {
     geminiKeySaved: Bool? = true,
     claudeKeySaved: Bool? = true,
     ollamaSetup: OllamaSetupState = .ready,
-    ollamaModel: OllamaModelFact = .installed
+    ollamaModel: OllamaModelFact = .installed,
+    egMInstall: EGOneInstallState = .installed(version: "1.0")
   ) -> PolishSetupFacts {
     PolishSetupFacts(
       egOneInstall: egOneInstall, egOneHealth: egOneHealth,
@@ -38,7 +39,8 @@ struct PolishSetupReadinessTests {
       cloudVerdicts: cloudVerdict.map { [$0.provider: $0] } ?? [:],
       openAIKeySaved: openAIKeySaved, geminiKeySaved: geminiKeySaved,
       claudeKeySaved: claudeKeySaved,
-      ollamaSetup: ollamaSetup, ollamaModel: ollamaModel)
+      ollamaSetup: ollamaSetup, ollamaModel: ollamaModel,
+      egMInstall: egMInstall)
   }
 
   private static func evaluate(
@@ -91,7 +93,8 @@ struct PolishSetupReadinessTests {
     #expect(
       Self.evaluate(
         .claude,
-        Self.facts(credentialRevisions: [:], cloudVerdict: verdict(.claude, revision: 1, .rejected)))
+        Self.facts(credentialRevisions: [:], cloudVerdict: verdict(.claude, revision: 1, .rejected))
+      )
         == .noProblem)
     // A verdict about another provider says nothing about this one.
     #expect(
@@ -138,11 +141,19 @@ struct PolishSetupReadinessTests {
     #expect(
       Self.evaluate(.s1Mini, Self.facts(s1MiniInstall: .notInstalled))
         == .problem(.localEngineNotDownloaded(.s1Mini)))
+    #expect(
+      Self.evaluate(.egM, Self.facts(egMInstall: .notInstalled))
+        == .problem(.localEngineNotDownloaded(.egM)))
+    #expect(
+      Self.evaluate(
+        .egM, Self.facts(egMInstall: .downloading(fractionCompleted: 0.5, upgrade: nil)))
+        == .problem(.localEngineDownloading(.egM)))
   }
 
   @Test("an installed engine whose server is not healthy is not an unfinished setup")
   func installedButUnhealthyIsNotAProblem() {
-    #expect(Self.evaluate(.egOne, Self.facts(egOneHealth: .red(reason: "Server stopped"))) == .noProblem)
+    #expect(
+      Self.evaluate(.egOne, Self.facts(egOneHealth: .red(reason: "Server stopped"))) == .noProblem)
   }
 
   @Test("downloading, verifying and Apple's model not ready are informational")

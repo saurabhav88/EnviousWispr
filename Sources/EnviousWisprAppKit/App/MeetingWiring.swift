@@ -54,16 +54,15 @@ enum MeetingWiring {
     let log: @MainActor (String) -> Void
     /// The AI Polish keys, for meeting summaries (#3972 R44).
     let keychain: KeychainManager
-    /// #4353 D6: the cloud model list in use now (`CloudModelListHolder.snapshot`), read once
+    /// The cloud model list in use now (`CloudModelListHolder.snapshot`), read once
     /// per summary attempt by `MeetingSummaryOwner`.
     let cloudModelList: @MainActor () -> CloudModelList?
-    /// #4319: the bundled polisher a file import holds (`FileImportCoordinator`
-    /// `.pinnedLocalPolishProvider`), or nil; an EG-1 summary waits while it is set.
-    var importPinnedLocalProvider: @MainActor () -> LLMProvider? = { nil }
-    /// #4319: lends the bundled EG-1 server to a summary attempt; nil leaves EG-1 refused.
-    var egOneSummaryEngine: EGOneSummaryEngine?
+    var egmSummaryEngine: EGMSummaryEngine?
+    var isEGMWaitingForDownload: @MainActor () -> Bool = { false }
     var presentSummaryLimit:
-      @MainActor (MeetingSummaryOwner.LimitFailure, @escaping @MainActor () -> Bool) -> Void = { _, _ in }
+      @MainActor (MeetingSummaryOwner.LimitFailure, @escaping @MainActor () -> Bool) -> Void = {
+        _, _ in
+      }
     /// The `meeting.ended` emitter (`TelemetryService.trackMeetingEnded` in production).
     var emitMeetingEnded: @MainActor (MeetingEndedTelemetry) -> Void = {
       TelemetryService.shared.trackMeetingEnded($0)
@@ -93,6 +92,9 @@ enum MeetingWiring {
     /// The meeting's own Parakeet backend factory (the final pass while dictation runs
     /// Whisper). A seam so a test can prove the shared route builds none (#4052).
     var makeMeetingBackend: () -> any MeetingSpeechBackend = { ParakeetBackend() }
+    var summaryPhysicalMemoryBytes: @MainActor () -> UInt64 = {
+      ProcessInfo.processInfo.physicalMemory
+    }
     /// #3973: the meeting's live words (built where the engines' routes are), or nil for none.
     var liveWords: MeetingLiveWords?
     /// Custom Words for live words, read once at each recording's start.
@@ -296,7 +298,8 @@ enum MeetingWiring {
             sidecar, forRowID: rowID, expectedAttemptID: attemptID)
         },
         savePendingTranscriptTiming: {
-          [transcriptCoordinator = inputs.transcriptCoordinator] meetingID, rowID, attemptID, sidecar in
+          [transcriptCoordinator = inputs.transcriptCoordinator]
+          meetingID, rowID, attemptID, sidecar in
           await transcriptCoordinator.journalPendingTiming(
             sidecar, forRowID: rowID, expectedAttemptID: attemptID, meetingID: meetingID,
             holdInFlightLock: true)
@@ -390,7 +393,8 @@ enum MeetingWiring {
     }
     inputs.transcriptCoordinator.isMeetingTimingJournalProtected = {
       [weak coordinator] meetingID, rowID, attemptID in
-      coordinator?.isTimingJournalProtected(meetingID: meetingID, rowID: rowID, attemptID: attemptID)
+      coordinator?.isTimingJournalProtected(
+        meetingID: meetingID, rowID: rowID, attemptID: attemptID)
         ?? true
     }
     inputs.transcriptCoordinator.meetingsWillBeDeletedWithAll = { [weak coordinator] ids in
@@ -431,12 +435,13 @@ enum MeetingWiring {
         // #4287: the summary engine chosen on the Summaries tab, never dictation's.
         selection: { settings.meetingSummarySelection },
         cloudModelList: inputs.cloudModelList,
-        prepare: { [egOne = inputs.egOneSummaryEngine] provider, model, cloudModelList in
-          // #4319: native EG-1 is prepared by the engine that can lend it the bundled server;
-          // every other provider is unchanged.
-          if provider == .egOne, let egOne {
-            return egOne.prepare(
-              timeoutSeconds: MeetingSummaryOwner.Dependencies.defaultLocalCallTimeoutSeconds)
+        prepare: {
+          [egm = inputs.egmSummaryEngine] provider, model, cloudModelList in
+          if provider == .egM {
+            return egm?.prepare() ?? .failure(.notReady)
+          }
+          if provider == .egOne {
+            return .failure(.notForSummaries)
           }
           return await MeetingSummaryProviders.prepare(
             provider: provider, model: model, cloudModelList: cloudModelList, keychain: keychain)
@@ -448,7 +453,8 @@ enum MeetingWiring {
           // #3973 C2: only the committed generation's row: while a committed replacement is
           // not yet in History, the inputs are unknown (out of date, nothing written).
           guard let record = coordinator?.record(id: meetingID),
-            let row = transcriptCoordinator.verifiedRowForDelivery(id: record.transcriptID, fetchIfNeeded: true),
+            let row = transcriptCoordinator.verifiedRowForDelivery(
+              id: record.transcriptID, fetchIfNeeded: true),
             isCommittedRow(row, of: record),
             let text = transcriptCoordinator.meetingPresenter.summaryVisibleText(
               of: row, info: historyInfo(coordinator, meetingID: meetingID))
@@ -461,7 +467,8 @@ enum MeetingWiring {
           [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
           // #4148: the same live reads and projection; a missing record or row is not empty.
           guard let record = coordinator?.record(id: meetingID),
-            let row = transcriptCoordinator.verifiedRowForDelivery(id: record.transcriptID, fetchIfNeeded: true),
+            let row = transcriptCoordinator.verifiedRowForDelivery(
+              id: record.transcriptID, fetchIfNeeded: true),
             isCommittedRow(row, of: record)
           else { return false }
           return transcriptCoordinator.meetingPresenter.summaryHasNoWords(
@@ -469,19 +476,27 @@ enum MeetingWiring {
         },
         promptFacts: { [weak coordinator] meetingID in
           // #4286: the durable record's start, recorded length and call app, and the facts the
-          // documents owner holds; never the current settings or an AI title.
+          // documents owner holds, plus optional self-identity context.
           guard let coordinator, let record = coordinator.record(id: meetingID) else { return nil }
-          return MeetingPromptFacts(
+          var facts = MeetingPromptFacts(
             startedAt: record.createdAt, recordedDurationMs: record.recordedDurationMs,
             callApp: record.callApp, context: coordinator.documents.context(meetingID))
+          let configuredName = settings.meetingSummaryUserName.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+          if !configuredName.isEmpty {
+            facts.userName = String(configuredName.prefix(80))
+          } else if facts.userName?.isEmpty != false {
+            facts.userName = SettingsManager.autoDetectedUserFullName()
+          }
+          let configuredContext = settings.meetingSummaryUserContext.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+          if !configuredContext.isEmpty {
+            facts.userContext = String(configuredContext.prefix(160))
+          }
+          return facts
         },
-        isLocalTurn: { [weak coordinator, importPin = inputs.importPinnedLocalProvider] provider in
-          // #4319: an EG-1 summary borrows the bundled server, so it also waits while a file
-          // import holds one (from the import's preparation to its cancellation drain); the
-          // import's pin is observable, so its release wakes the wait. Other engines are
-          // unchanged.
+        isLocalTurn: { [weak coordinator] _ in
           isIdle() && lane.asrUnits == 0 && !(coordinator?.hasFinalPassWork ?? false)
-            && (provider != .egOne || importPin() == nil)
         },
         wakes: inputs.dictationWakes,
         emitFinished: inputs.emitSummaryFinished,
@@ -497,18 +512,17 @@ enum MeetingWiring {
         saveReferences: { [weak coordinator] meetingID, document in
           await coordinator?.documents.saveSummaryReferences(meetingID, document) ?? false
         },
-        artifactRevision: { [egOne = inputs.egOneSummaryEngine] provider in
-          provider == .egOne ? egOne?.artifactRevision : nil
+        artifactRevision: { provider in
+          provider == .egM ? EGMSummaryEngine.artifactRevision : nil
         },
-        prepareEGOneOverride: { [egOne = inputs.egOneSummaryEngine] size in
-          egOne?.prepare(
-            timeoutSeconds: MeetingSummaryOwner.Dependencies.defaultLocalCallTimeoutSeconds,
-            modelOverride: .egOne(size)) ?? .failure(.notReady)
+        isEGMWaitingForDownload: inputs.isEGMWaitingForDownload,
+        readyMeetingIDs: { [weak coordinator] in
+          coordinator?.readyMeetingIDsForSummaryResume() ?? []
         },
-        overrideArtifactRevision: { [egOne = inputs.egOneSummaryEngine] size in
-          egOne?.artifactRevision(for: .egOne(size))
+        beginTermination: { [egm = inputs.egmSummaryEngine] in
+          egm?.beginTermination()
         },
-        beginTermination: { [egOne = inputs.egOneSummaryEngine] in egOne?.beginTermination() }),
+        physicalMemoryBytes: inputs.summaryPhysicalMemoryBytes),
       documents: coordinator.documents, lane: lane)
   }
 
@@ -539,7 +553,8 @@ enum MeetingWiring {
     meetingID: UUID
   ) -> MeetingSummaryReferenceSources? {
     guard let coordinator, let record = coordinator.record(id: meetingID),
-      let row = transcriptCoordinator.verifiedRowForDelivery(id: record.transcriptID, fetchIfNeeded: true),
+      let row = transcriptCoordinator.verifiedRowForDelivery(
+        id: record.transcriptID, fetchIfNeeded: true),
       isCommittedRow(row, of: record),
       let info = historyInfo(coordinator, meetingID: meetingID)?.matching(row)
     else { return nil }
@@ -583,7 +598,8 @@ enum MeetingWiring {
       await correctedTurns(
         turns, rawText: row.text, lookups: lookups, deadline: deadline,
         isAdmitted: isAdmitted, wakes: wakes, canWrite: canWrite, setWaiting: setWaiting)
-    } onTimeout: {}
+    } onTimeout: {
+    }
     guard canWrite() else { return }
     guard ContinuousClock.now < deadline else {
       log("meeting custom words skipped reason=deadline")
@@ -640,10 +656,11 @@ enum MeetingWiring {
         document.append(original)
       } else {
         changed = true
-        output.append(Turn(
-          id: turn.id, speakerId: turn.speakerId, startMs: turn.startMs, endMs: turn.endMs,
-          originalTextRange: turn.originalTextRange, processedText: updated,
-          wasPolished: turn.wasPolished, granularity: turn.granularity))
+        output.append(
+          Turn(
+            id: turn.id, speakerId: turn.speakerId, startMs: turn.startMs, endMs: turn.endMs,
+            originalTextRange: turn.originalTextRange, processedText: updated,
+            wasPolished: turn.wasPolished, granularity: turn.granularity))
         document.append(updated)
       }
     }
@@ -711,28 +728,28 @@ enum MeetingWiring {
       forwardedNeural = nil
     }
     let shared = inputs.sharedEngine
-      let route: MeetingFinalEngineRoute
-      if resolution.engine == .whisper, let whisper = inputs.whisper {
-        route = MeetingWhisperRoute(
-          dependencies: .init(
-            isAdmitted: isIdle,
-            isDictationIdle: inputs.isDictationIdle,
-            isSwitchSettled: shared.isSwitchSettled,
-            activeBackend: shared.activeBackend,
-            wakes: wakes,
-            admission: shared.admission,
-            ensureDictationReady: shared.ensureReady,
-            modelPath: { whisper.isDeliveryEnabled() ? await whisper.modelPath() : nil },
-            modelIdentity: whisper.modelIdentity,
-            transcribeShared: whisper.transcribeShared,
-            disarmEngineTimers: shared.disarmEngineTimers,
-            rearmEngineTimers: shared.rearmEngineTimers,
-            ownLoad: whisper.ownLoad,
-            ownTranscribe: whisper.ownTranscribe,
-            ownUnload: whisper.ownUnload,
-            ownResidencyEnded: workChanged,
-            log: inputs.log))
-      } else {
+    let route: MeetingFinalEngineRoute
+    if resolution.engine == .whisper, let whisper = inputs.whisper {
+      route = MeetingWhisperRoute(
+        dependencies: .init(
+          isAdmitted: isIdle,
+          isDictationIdle: inputs.isDictationIdle,
+          isSwitchSettled: shared.isSwitchSettled,
+          activeBackend: shared.activeBackend,
+          wakes: wakes,
+          admission: shared.admission,
+          ensureDictationReady: shared.ensureReady,
+          modelPath: { whisper.isDeliveryEnabled() ? await whisper.modelPath() : nil },
+          modelIdentity: whisper.modelIdentity,
+          transcribeShared: whisper.transcribeShared,
+          disarmEngineTimers: shared.disarmEngineTimers,
+          rearmEngineTimers: shared.rearmEngineTimers,
+          ownLoad: whisper.ownLoad,
+          ownTranscribe: whisper.ownTranscribe,
+          ownUnload: whisper.ownUnload,
+          ownResidencyEnded: workChanged,
+          log: inputs.log))
+    } else {
       route = MeetingParakeetRoute(
         dependencies: .init(
           isAdmitted: isIdle,
@@ -761,58 +778,60 @@ enum MeetingWiring {
           ownWaitForAvailability: { try await engine.waitUntilOfflineModeAvailable() },
           ownResidencyEnded: workChanged,
           log: inputs.log))
-      }
-      var configuration = MeetingTranscriptionJob.Configuration()
-      configuration.cutsPieces = false
-      let job = MeetingTranscriptionJob(
-        dependencies: .init(
-          isDictationIdle: isIdle,
-          waitUntilDictationIdle: { await MeetingWorkAdmission.waitUntil(isIdle, wakes: wakes) },
-          beginModelUse: { try await route.acquire() },
-          endModelUse: {
-            await route.endModelUse()
-            workChanged()
-          },
-          loadEngine: { try await route.loadEngine() },
-          transcribe: { samples, language in
-            try await route.transcribe(samples, language: language)
-          },
-          unloadEngine: { await route.unloadEngine() },
-          analyzeSpeakers: { audio in
-            await analyzeSpeakers(audio, analyze: analyze, workChanged: workChanged)
-          },
-          // Only the meeting's own Parakeet throws this (offline-mode contention); the shared
-          // route waits inside `acquire()` and never surfaces it. #3973 C3: a Whisper load that
-          // gave way to dictation is the same: wait, then load again.
-          isTemporaryEngineContention: {
-            $0 is MeetingEngineYield || MeetingParakeetEngine.isTemporaryContention($0)
-          },
-          waitForEngineAvailability: { try await route.waitForEngineAvailability() },
-          isModelSourceUsable: { [whisper = inputs.whisper] in
-            resolution.engine == .whisper
-              ? (whisper?.isDeliveryEnabled() ?? false) : isDeliveryEnabled()
-          },
-          engineIdentity: { route.engineIdentity },
-          isMemoryPressureElevated: { pressure.isElevated },
-          waitUntilMemoryNormal: { await pressure.waitUntilNormal() },
-          // Every unit, teardown included, holds the lane from its admission to its physical end.
-          unitStarted: { lane.asrBegan() },
-          unitEnded: { lane.asrEnded() },
-          passStarted: { meetingID, seconds in
-            route.beginPass(meetingID: meetingID, meetingSeconds: seconds)
-          },
-          isOwnModelResident: { route.isOwnModelResident },
-          resolution: resolution,
-          neuralSpeakersAvailable: neuralAvailable,
-          analyzeNeuralSpeakers: forwardedNeural,
-          speakerSelectionObserved: { observation in
-            let route = observation.reason == .selected ? "offline" : "legacy"
-            log("MEETING_SPEAKER_SELECTION route=\(route) reason=\(observation.reason.rawValue) legacy_count=\(observation.legacyCount) offline_count=\(observation.offlineCount ?? -1) low_count=\(observation.lowCount ?? -1) elapsed_seconds=\(observation.elapsedSeconds) offline_counted=\(observation.offlineCounted ?? -1) low_counted=\(observation.lowCounted ?? -1)")
-          }),
-        configuration: configuration)
-      // The route's dictation waits show the job's "Paused while you dictate".
-      route.onWaitingForDictation = { [weak job] waiting in job?.onWaitingForDictation?(waiting) }
-      return job
+    }
+    var configuration = MeetingTranscriptionJob.Configuration()
+    configuration.cutsPieces = false
+    let job = MeetingTranscriptionJob(
+      dependencies: .init(
+        isDictationIdle: isIdle,
+        waitUntilDictationIdle: { await MeetingWorkAdmission.waitUntil(isIdle, wakes: wakes) },
+        beginModelUse: { try await route.acquire() },
+        endModelUse: {
+          await route.endModelUse()
+          workChanged()
+        },
+        loadEngine: { try await route.loadEngine() },
+        transcribe: { samples, language in
+          try await route.transcribe(samples, language: language)
+        },
+        unloadEngine: { await route.unloadEngine() },
+        analyzeSpeakers: { audio in
+          await analyzeSpeakers(audio, analyze: analyze, workChanged: workChanged)
+        },
+        // Only the meeting's own Parakeet throws this (offline-mode contention); the shared
+        // route waits inside `acquire()` and never surfaces it. #3973 C3: a Whisper load that
+        // gave way to dictation is the same: wait, then load again.
+        isTemporaryEngineContention: {
+          $0 is MeetingEngineYield || MeetingParakeetEngine.isTemporaryContention($0)
+        },
+        waitForEngineAvailability: { try await route.waitForEngineAvailability() },
+        isModelSourceUsable: { [whisper = inputs.whisper] in
+          resolution.engine == .whisper
+            ? (whisper?.isDeliveryEnabled() ?? false) : isDeliveryEnabled()
+        },
+        engineIdentity: { route.engineIdentity },
+        isMemoryPressureElevated: { pressure.isElevated },
+        waitUntilMemoryNormal: { await pressure.waitUntilNormal() },
+        // Every unit, teardown included, holds the lane from its admission to its physical end.
+        unitStarted: { lane.asrBegan() },
+        unitEnded: { lane.asrEnded() },
+        passStarted: { meetingID, seconds in
+          route.beginPass(meetingID: meetingID, meetingSeconds: seconds)
+        },
+        isOwnModelResident: { route.isOwnModelResident },
+        resolution: resolution,
+        neuralSpeakersAvailable: neuralAvailable,
+        analyzeNeuralSpeakers: forwardedNeural,
+        speakerSelectionObserved: { observation in
+          let route = observation.reason == .selected ? "offline" : "legacy"
+          log(
+            "MEETING_SPEAKER_SELECTION route=\(route) reason=\(observation.reason.rawValue) legacy_count=\(observation.legacyCount) offline_count=\(observation.offlineCount ?? -1) low_count=\(observation.lowCount ?? -1) elapsed_seconds=\(observation.elapsedSeconds) offline_counted=\(observation.offlineCounted ?? -1) low_counted=\(observation.lowCounted ?? -1)"
+          )
+        }),
+      configuration: configuration)
+    // The route's dictation waits show the job's "Paused while you dictate".
+    route.onWaitingForDictation = { [weak job] waiting in job?.onWaitingForDictation?(waiting) }
+    return job
   }
 
   /// Speaker analysis of one track; the speaker unit was an activation blocker and has ended.

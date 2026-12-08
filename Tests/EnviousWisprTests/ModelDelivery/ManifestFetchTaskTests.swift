@@ -1,11 +1,11 @@
 import EnviousWisprASR
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import Testing
 
 @testable import EnviousWisprModelDelivery
 @testable import EnviousWisprPipeline
-import EnviousWisprAppKitTestSupport
 
 // MARK: - URLProtocol stub (transport-semantics tests)
 
@@ -195,7 +195,9 @@ final class StubGate: @unchecked Sendable {
   private var started: [String] = []
   private var stoppedPaths: [String] = []
   private var parked: [(path: String, deliver: () -> Void)] = []
-  private var waiters: [UUID: (condition: @Sendable (Snapshot) -> Bool, resume: CheckedContinuation<Bool, Never>)] = [:]
+  private var waiters:
+    [UUID: (condition: @Sendable (Snapshot) -> Bool, resume: CheckedContinuation<Bool, Never>)] =
+      [:]
   /// Waits whose deadline fired before they registered; they register as failed.
   private var expired: Set<UUID> = []
 
@@ -2234,8 +2236,9 @@ extension ManifestFetchTaskTests {
   }
 
   @Test func aMixedAttemptPoolsWholeFilesThenAssemblesPartsSerially() async throws {
-    let (manifest, base, scope) = try Self.pooledManifest(names: ["a.bin", "b.bin"], partsFile: true)
-        let staging = try makeStaging()
+    let (manifest, base, scope) = try Self.pooledManifest(
+      names: ["a.bin", "b.bin"], partsFile: true)
+    let staging = try makeStaging()
     let gate = StubGate(parks: true)
     let hold = AsyncHold()
     let progress = ProgressLog()
@@ -2383,4 +2386,55 @@ extension ManifestFetchTaskTests {
       }
     }
   #endif
+
+  @Test func pooledPartsFetchConcurrentlyAndStreamedSHA256RejectsCorruptBytes() async throws {
+    let (manifest, base, scope) = try Self.pooledManifest(names: ["a.bin"], partsFile: true)
+    let staging = try makeStaging()
+    let gate = StubGate(parks: true)
+    try await withStubs {
+      serveWhole("a.bin", base: base)
+      let p1 = Data("01234".utf8)
+      let p2 = Data("56789".utf8)
+      DeliveryStubProtocol.enqueue(
+        url: "\(base)\(Self.partsFile).part-1",
+        .init(
+          status: 200, headers: ["Content-Length": "\(p1.count)", "ETag": "\"p1\""], body: p1,
+          gate: gate))
+      DeliveryStubProtocol.enqueue(
+        url: "\(base)\(Self.partsFile).part-2",
+        .init(
+          status: 200, headers: ["Content-Length": "\(p2.count)", "ETag": "\"p2\""], body: p2,
+          gate: gate))
+      let run = Task { try await pooledTask(manifest: manifest, staging: staging, cap: 4).run() }
+      try await failFast(run) {
+        try #require(
+          await gate.wait {
+            $0.parked.contains(scope + "\(Self.partsFile).part-1")
+              && $0.parked.contains(scope + "\(Self.partsFile).part-2")
+          },
+          "both parts should be in flight together under pooled part concurrency")
+        try #require(gate.release(path: scope + "\(Self.partsFile).part-1"))
+        try #require(gate.release(path: scope + "\(Self.partsFile).part-2"))
+      }
+      _ = try await run.value
+      #expect(
+        try Data(contentsOf: staging.appendingPathComponent(Self.partsFile)) == Self.partsContent)
+    }
+
+    // Inline streamed SHA-256 must still reject same-length corrupted bytes.
+    let badStaging = try makeStaging()
+    let badBody = Data(repeating: 0x58, count: Self.fileContent("a.bin").count)
+    try await withStubs {
+      DeliveryStubProtocol.enqueue(
+        url: base + "a.bin",
+        .init(status: 200, headers: ["Content-Length": "\(badBody.count)"], body: badBody))
+      do {
+        _ = try await pooledTask(manifest: manifest, staging: badStaging, cap: 4).run()
+        Issue.record("expected integrityMismatch for corrupt streamed payload")
+      } catch let failure as DeliveryFailure {
+        #expect(failure.reason == .integrityMismatch)
+        #expect(failure.detail == "sha256:a.bin")
+      }
+    }
+  }
 }

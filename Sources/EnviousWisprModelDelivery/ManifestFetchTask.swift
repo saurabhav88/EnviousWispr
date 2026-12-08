@@ -79,7 +79,8 @@ struct ManifestFetchTask {
         lhs.value != rhs.value ? lhs.value < rhs.value : latest[lhs.key]! < latest[rhs.key]!
       }?.key
       let fresh = transactions.filter { !$0.reusedConnection }
-      let colo = observations
+      let colo =
+        observations
         .filter { $0.transferSucceeded && $0.acceptedResponseAt != nil }
         .min { $0.acceptedResponseAt! < $1.acceptedResponseAt! }?
         .edgeColo
@@ -653,7 +654,13 @@ struct ManifestFetchTask {
               failingSourceID: source.id)
           }
           // Hash gate BEFORE this file counts (invariant 1).
-          let hashMatches = await CacheAdmission.streamingSHA256(of: stagedURL) == file.sha256
+          let actualSHA: String?
+          if let streamed = result.streamedSHA256 {
+            actualSHA = streamed
+          } else {
+            actualSHA = await CacheAdmission.streamingSHA256(of: stagedURL)
+          }
+          let hashMatches = actualSHA == file.sha256
           // #5266: a pooled job rechecks cancellation right after the awaited
           // verification, before a discard, a retry or a success mutation.
           if ledger != nil { try Task.checkCancellation() }
@@ -768,6 +775,8 @@ struct ManifestFetchTask {
     /// caller confirms it only after the object passes size and SHA-256, so
     /// a refused response can never name the edge.
     var edgeCandidate: UUID? = nil
+    /// #4443: SHA-256 streamed during a full from-zero transfer; nil when resumed or incomplete.
+    var streamedSHA256: String? = nil
   }
 
   /// One transport object (a whole file, or one §4d part) from `locator` on
@@ -922,8 +931,10 @@ struct ManifestFetchTask {
     }
 
     return FileFetchResult(
-      bytesReceived: outcome.bytesReceived, usedLocalBytes: existingBytes > 0,
-      edgeCandidate: edgeCandidate)
+      bytesReceived: outcome.bytesReceived,
+      usedLocalBytes: existingBytes > 0 && outcome.streamedSHA256 == nil,
+      edgeCandidate: edgeCandidate,
+      streamedSHA256: outcome.streamedSHA256)
   }
 
   // MARK: - Parts (contract §4d)
@@ -948,73 +959,190 @@ struct ManifestFetchTask {
     try checkTransportDestination(transportRoot)
     try FileManager.default.createDirectory(at: transportRoot, withIntermediateDirectories: true)
     try checkTransportDestination(transportRoot)
+    if transferPath == .pooled, sources.count == 1, maxConcurrentFiles > 1, parts.count > 1 {
+      try await fetchPartsConcurrently(
+        file, parts, from: source, progressBase: progressBase,
+        bytesDownloaded: &bytesDownloaded)
+    } else {
+      try await fetchPartsSerially(
+        file, parts, from: source, progressBase: progressBase,
+        bytesDownloaded: &bytesDownloaded)
+    }
+    try await assemble(file, parts, into: stagedURL, sourceID: source.id)
+  }
+
+  private func fetchPartsSerially(
+    _ file: DeliveryManifest.File, _ parts: [DeliveryManifest.Part],
+    from source: DeliveryManifest.Source, progressBase: Int64, bytesDownloaded: inout Int64
+  ) async throws {
     var partBase = progressBase
     for (index, part) in parts.enumerated() {
       try Task.checkCancellation()
       let partURL = TransportLayout.partURL(in: stagingDirectory, file: file, index: index)
       try checkTransportDestination(partURL)
       try checkTransportDestination(resumeIdentityURL(for: partURL))
-      var localRetryUsed = false
-      // Each part gets the ordinary per-object network budget (contract §4d);
-      // one part's transient trouble never spends another part's retries.
-      var networkRetriesUsed = 0
-      var verified = await Self.isVerified(
-        partURL, sizeBytes: part.sizeBytes, sha256: part.sha256)
-      while !verified {
-        let result: FileFetchResult
-        do {
-          result = try await fetchOneFile(
-            locator: part.path, sizeBytes: part.sizeBytes, from: source, to: partURL,
-            progressBase: partBase, transportObject: true)
-        } catch let failure as DeliveryFailure
-          where failure.detail == "http_416_local" && !localRetryUsed
-        {
-          // Same stale-range rule as a whole file: one clean retry from zero.
-          localRetryUsed = true
-          continue
-        } catch let failure as DeliveryFailure
-          where failure.reason != .cancelled && failure.retryableTransient
-        {
-          let retryAfterTooLong = (failure.retryAfter ?? 0) > Self.retryAfterCapSeconds
-          guard networkRetriesUsed < Self.maxNetworkRetries, !retryAfterTooLong else {
-            // This part's budget is spent: abandon the source. Rethrown as
-            // non-transient so the file-level loop fails over instead of
-            // retrying the same source a second time.
-            throw DeliveryFailure(
-              reason: failure.reason, detail: failure.detail,
-              failingSourceID: failure.failingSourceID)
-          }
-          let delay =
-            failure.retryAfter
-            ?? Self.backoffDelay(attempt: networkRetriesUsed, jitter: jitterFraction())
-          networkRetriesUsed += 1
-          do {
-            try await backoffSleep(delay)
-          } catch is CancellationError {
-            throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
-          }
-          continue
-        }
-        bytesDownloaded += result.bytesReceived
-        try Task.checkCancellation()
-        if await CacheAdmission.streamingSHA256(of: partURL) != part.sha256 {
-          discardPartial(at: partURL)
-          if result.usedLocalBytes, !localRetryUsed {
-            localRetryUsed = true
-            continue
-          }
-          throw DeliveryFailure(
-            reason: .integrityMismatch, detail: "sha256:\(file.component):part\(index + 1)",
-            failingSourceID: source.id)
-        }
-        if let id = result.edgeCandidate { transferRecorder.confirm(id) }
-        verified = true
-      }
+      let result = try await fetchSingleVerifiedPart(
+        file: file, part: part, index: index, from: source, to: partURL, progressBase: partBase)
+      bytesDownloaded += result.downloaded
+      if let id = result.edgeCandidate { transferRecorder.confirm(id) }
       discardResumeIdentity(at: partURL)
       partBase += part.sizeBytes
       onProgress(partBase, manifest.totalBytes)
     }
-    try await assemble(file, parts, into: stagedURL, sourceID: source.id)
+  }
+
+  private func fetchPartsConcurrently(
+    _ file: DeliveryManifest.File, _ parts: [DeliveryManifest.Part],
+    from source: DeliveryManifest.Source, progressBase: Int64, bytesDownloaded: inout Int64
+  ) async throws {
+    for index in parts.indices {
+      try Task.checkCancellation()
+      let partURL = TransportLayout.partURL(in: stagingDirectory, file: file, index: index)
+      try checkTransportDestination(partURL)
+      try checkTransportDestination(resumeIdentityURL(for: partURL))
+    }
+    let ledger = AttemptLedger(
+      base: progressBase, total: manifest.totalBytes, onProgress: onProgress)
+    let cap = min(max(1, maxConcurrentFiles), parts.count)
+    var pending = parts.enumerated().map { ($0.offset, $0.element) }[...]
+    var verdict = PoolVerdict()
+    var verified = 0
+    await withTaskGroup(of: DeliveryFailure?.self) { group in
+      for _ in 0..<cap {
+        guard !Task.isCancelled, let (index, part) = pending.popFirst() else { break }
+        group.addTask {
+          await self.runPartJob(file: file, part: part, index: index, from: source, ledger: ledger)
+        }
+      }
+      var stopped = false
+      while let failure = await group.next() {
+        if let failure {
+          verdict.observe(failure)
+          stopped = true
+          group.cancelAll()
+        } else {
+          verified += 1
+          if !stopped, !Task.isCancelled, let (index, part) = pending.popFirst() {
+            group.addTask {
+              await self.runPartJob(
+                file: file, part: part, index: index, from: source, ledger: ledger)
+            }
+          }
+        }
+      }
+    }
+    await ledger.close()
+    bytesDownloaded += await ledger.bytesDownloaded
+    for observation in await ledger.observations {
+      transferRecorder.record(observation)
+    }
+    if let terminal = verdict.terminal { throw terminal }
+    guard verified == parts.count else {
+      throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+    }
+  }
+
+  private func runPartJob(
+    file: DeliveryManifest.File, part: DeliveryManifest.Part, index: Int,
+    from source: DeliveryManifest.Source, ledger: AttemptLedger
+  ) async -> DeliveryFailure? {
+    guard !Task.isCancelled else {
+      return DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+    }
+    let partURL = TransportLayout.partURL(in: stagingDirectory, file: file, index: index)
+    let key = "part-\(index + 1)"
+    do {
+      try Task.checkCancellation()
+      let result = try await fetchSingleVerifiedPart(
+        file: file, part: part, index: index, from: source, to: partURL,
+        progressBase: 0, ledger: ledger, ledgerKey: key)
+      await ledger.addDownloaded(result.downloaded)
+      if let id = result.edgeCandidate { await ledger.confirm(id) }
+      discardResumeIdentity(at: partURL)
+      await ledger.markVerified(key, size: part.sizeBytes)
+      return nil
+    } catch let thrown as DeliveryFailure {
+      return thrown
+    } catch is CancellationError {
+      return DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+    } catch {
+      return Self.classifyTransportError(error, sourceID: source.id)
+    }
+  }
+
+  private func fetchSingleVerifiedPart(
+    file: DeliveryManifest.File, part: DeliveryManifest.Part, index: Int,
+    from source: DeliveryManifest.Source, to partURL: URL, progressBase: Int64,
+    ledger: AttemptLedger? = nil, ledgerKey: String = ""
+  ) async throws -> (downloaded: Int64, edgeCandidate: UUID?) {
+    var localRetryUsed = false
+    var networkRetriesUsed = 0
+    var downloaded: Int64 = 0
+    if await Self.isVerified(partURL, sizeBytes: part.sizeBytes, sha256: part.sha256) {
+      if ledger != nil { try Task.checkCancellation() }
+      return (0, nil)
+    }
+    while true {
+      if ledger != nil, Task.isCancelled {
+        throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+      }
+      let result: FileFetchResult
+      do {
+        result = try await fetchOneFile(
+          locator: part.path, sizeBytes: part.sizeBytes, from: source, to: partURL,
+          progressBase: progressBase, transportObject: true, ledger: ledger, ledgerKey: ledgerKey)
+      } catch let failure as DeliveryFailure
+        where failure.detail == "http_416_local" && !localRetryUsed
+      {
+        localRetryUsed = true
+        continue
+      } catch let failure as DeliveryFailure
+        where failure.reason != .cancelled && failure.retryableTransient
+      {
+        let retryAfterTooLong = (failure.retryAfter ?? 0) > Self.retryAfterCapSeconds
+        guard networkRetriesUsed < Self.maxNetworkRetries, !retryAfterTooLong else {
+          throw DeliveryFailure(
+            reason: failure.reason, detail: failure.detail,
+            failingSourceID: failure.failingSourceID)
+        }
+        let delay =
+          failure.retryAfter
+          ?? Self.backoffDelay(attempt: networkRetriesUsed, jitter: jitterFraction())
+        networkRetriesUsed += 1
+        do {
+          try await backoffSleep(delay)
+        } catch is CancellationError {
+          throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+        }
+        if ledger != nil, Task.isCancelled {
+          throw DeliveryFailure(reason: .cancelled, failingSourceID: source.id)
+        }
+        continue
+      }
+      downloaded += result.bytesReceived
+      try Task.checkCancellation()
+      let actualSHA: String?
+      if let streamed = result.streamedSHA256 {
+        actualSHA = streamed
+      } else {
+        actualSHA = await CacheAdmission.streamingSHA256(of: partURL)
+      }
+      let matches =
+        CacheAdmission.sizeMatches(url: partURL, expected: part.sizeBytes)
+        && actualSHA == part.sha256
+      if ledger != nil { try Task.checkCancellation() }
+      guard matches else {
+        discardPartial(at: partURL)
+        if result.usedLocalBytes, !localRetryUsed {
+          localRetryUsed = true
+          continue
+        }
+        throw DeliveryFailure(
+          reason: .integrityMismatch, detail: "sha256:\(file.component):part\(index + 1)",
+          failingSourceID: source.id)
+      }
+      return (downloaded, result.edgeCandidate)
+    }
   }
 
   /// Concatenates verified parts, in declared order, into a freshly truncated

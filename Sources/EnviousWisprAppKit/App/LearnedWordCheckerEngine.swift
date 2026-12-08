@@ -31,7 +31,7 @@ enum LearnedWordCheckerEngine: Hashable, Sendable {
       guard let size = model.size else { return nil }
       self = .egOne(size)
     case .s1Mini: self = .s1Mini
-    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return nil
+    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none: return nil
     }
   }
 
@@ -40,7 +40,7 @@ enum LearnedWordCheckerEngine: Hashable, Sendable {
   static func hasOwnChecker(_ provider: LLMProvider) -> Bool {
     switch provider {
     case .egOne, .s1Mini: true
-    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: false
+    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none: false
     }
   }
 

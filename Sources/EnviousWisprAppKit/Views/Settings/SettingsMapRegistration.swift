@@ -178,7 +178,9 @@ extension SettingsMap {
         )
         : String(
           localized: "Status", comment: "AI Polish, Apple Intelligence: the status row's title.")
-    case (.dynamic(.previewLanguagesInstall), .dynamic(_, .livePreviewPacks(let loading, let failed))):
+    case (
+      .dynamic(.previewLanguagesInstall), .dynamic(_, .livePreviewPacks(let loading, let failed))
+    ):
       if loading { return LivePreviewSettingsCopy.packsLoading }
       if failed { return LivePreviewSettingsCopy.packsUnavailable }
       return String(localized: LivePreviewSettingsCopy.packsInstallRowTitleResource)
@@ -232,7 +234,7 @@ extension SettingsMap {
       return String(
         localized: "Get your Claude API key",
         comment: "AI Polish: link to the Claude Platform API key page.")
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       wiringFault("Settings Map: \(provider) has no API key link")
       return ""
     }

@@ -242,7 +242,7 @@ public struct CloudModelList: Sendable, Equatable {
         throw fail("\(path).claudeShape is not thinkingDisabled, thinkingBetweenTools or effortLow")
       }
       return .claude(shape: shape)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       throw fail("\(path) belongs to a provider the list does not cover")
     }
   }

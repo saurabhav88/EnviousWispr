@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9888
   },
   "fingerprints" : {
-    "mapSHA256" : "2e74c4e83d223b2c627750d02d704f87e34429bd44380653ca0f5c7f34faac48",
+    "mapSHA256" : "7da8928f2a92b0f927ad5066e3633c437b4f744c2fb3a67ef28055849c9f2e6a",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "6ee6ee4f18cd66681a9bf55661e4f62894f125c81ea53c6d8df5d93da1864e65"
+    "vocabularySHA256" : "ad089674e87e569e2369b93df2c07313413d5bd0065ba4047c6f0434ba45aa17"
   },
   "interfaceLanguages" : [
     "en",
@@ -93260,7 +93260,7 @@
       "fallbacks" : [
 
       ],
-      "id" : "meetingSummaryEngine.egOne",
+      "id" : "meetingSummaryEngine.egM",
       "kind" : "choice",
       "parent" : "meetingSummaryEngine",
       "searchable" : true,
@@ -93269,49 +93269,49 @@
       "title" : {
         "note" : "a shared product name, the same in every language",
         "source" : "verbatim",
-        "text" : "EG-1"
+        "text" : "EG-M"
       },
       "visibility" : "always",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "استخدام EG-1 لتلخيص الاجتماعات"
+            "استخدام EG-M لتلخيص الاجتماعات"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "bg" : {
           "phrases" : [
-            "използвай EG-1 за обобщения на срещи"
+            "как да избера EG-M за резюмета на срещи"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "cs" : {
           "phrases" : [
-            "použít EG-1 pro shrnutí schůzek"
+            "použít EG-M na shrnutí schůzek"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "da" : {
           "phrases" : [
-            "brug EG-1 til mødereferater"
+            "brug EG-M til mødeopsummeringer"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "de" : {
           "phrases" : [
-            "EG-1 für Meetingzusammenfassungen auswählen"
+            "EG-M für Meeting-Zusammenfassungen verwenden"
           ],
           "words" : [
 
@@ -93319,16 +93319,16 @@
         },
         "el" : {
           "phrases" : [
-            "χρήση του EG-1 για περιλήψεις συναντήσεων"
+            "χρήση του EG-M για περιλήψεις συναντήσεων"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "en" : {
           "phrases" : [
-            "use EG-1 for meeting summaries"
+            "use EG-M for meeting summaries"
           ],
           "words" : [
 
@@ -93336,7 +93336,7 @@
         },
         "es" : {
           "phrases" : [
-            "usar EG-1 para resumir reuniones"
+            "usa EG-M para resumir tus reuniones"
           ],
           "words" : [
 
@@ -93344,25 +93344,25 @@
         },
         "et" : {
           "phrases" : [
-            "kasuta koosolekute kokkuvõteteks EG-1 mudelit"
+            "kasuta EG-M-i koosolekute kokkuvõtete tegemiseks"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "fi" : {
           "phrases" : [
-            "käytä EG-1:tä kokousten yhteenvetoihin"
+            "tee kokousten yhteenvedot EG-M:llä"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "fr" : {
           "phrases" : [
-            "utiliser EG-1 pour résumer les réunions"
+            "utilisez EG-M pour résumer vos réunions"
           ],
           "words" : [
 
@@ -93370,189 +93370,189 @@
         },
         "hi" : {
           "phrases" : [
-            "मीटिंग का सारांश बनाने के लिए EG-1 चुनें"
+            "मीटिंग का सारांश बनाने के लिए EG-M चुनें"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "hr" : {
           "phrases" : [
-            "koristi EG-1 za sažetke sastanaka"
+            "koristi EG-M za sažetke sastanaka"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "hu" : {
           "phrases" : [
-            "EG-1 használata megbeszélések összefoglalásához"
+            "értekezletek összefoglalása EG-M-mel"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "it" : {
           "phrases" : [
-            "usare EG-1 per riassumere le riunioni"
+            "usa EG-M per riassumere le riunioni"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "ja" : {
           "phrases" : [
-            "会議の要約にEG-1を使う"
+            "会議の要約にEG-Mを使う"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "ko" : {
           "phrases" : [
-            "회의 요약에 EG-1 사용"
+            "회의 요약에 EG-M 사용"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "lt" : {
           "phrases" : [
-            "naudoti EG-1 susitikimų santraukoms"
+            "naudoti EG-M susitikimams apibendrinti"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "lv" : {
           "phrases" : [
-            "izmantot EG-1 sapulču kopsavilkumiem"
+            "izmantot EG-M sapulču kopsavilkumiem"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "mt" : {
           "phrases" : [
-            "uża EG-1 għas-sommarji tal-laqgħat"
+            "uża EG-M biex tiġbor fil-qosor il-laqgħat"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "nl" : {
           "phrases" : [
-            "EG-1 gebruiken voor vergadersamenvattingen"
+            "vergaderingen samenvatten met EG-M"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "pl" : {
           "phrases" : [
-            "użyj EG-1 do podsumowań spotkań"
+            "podsumowywanie spotkań za pomocą EG-M"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "pt" : {
           "phrases" : [
-            "usar EG-1 para resumir reuniões"
+            "usar EG-M para resumir reuniões"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "ro" : {
           "phrases" : [
-            "folosește EG-1 pentru rezumatele ședințelor"
+            "folosește EG-M pentru rezumatele ședințelor"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "ru" : {
           "phrases" : [
-            "использовать EG-1 для итогов встреч"
+            "выбрать EG-M для подведения итогов встреч"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "sk" : {
           "phrases" : [
-            "použiť EG-1 na zhrnutia stretnutí"
+            "použiť EG-M na zhrnutia stretnutí"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "sl" : {
           "phrases" : [
-            "uporabi EG-1 za povzetke sestankov"
+            "uporabi EG-M za povzetke sestankov"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "sv" : {
           "phrases" : [
-            "använd EG-1 för mötessammanfattningar"
+            "sammanfatta möten med EG-M"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "tr" : {
           "phrases" : [
-            "toplantı özetleri için EG-1 kullan"
+            "toplantı özetleri için EG-M seç"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "uk" : {
           "phrases" : [
-            "використовувати EG-1 для підсумків зустрічей"
+            "вибрати EG-M для підсумків зустрічей"
           ],
-          "title" : "EG-1",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "vi" : {
           "phrases" : [
-            "dùng EG-1 để tóm tắt cuộc họp"
+            "dùng EG-M để tóm tắt cuộc họp"
           ],
-          "title" : "EG-1 cho tóm tắt cuộc họp",
+          "title" : "EG-M",
           "words" : [
 
           ]
         },
         "zh" : {
           "phrases" : [
-            "用EG-1生成会议摘要"
+            "用 EG-M 生成会议摘要"
           ],
-          "title" : "EG-1会议摘要",
+          "title" : "EG-M",
           "words" : [
 
           ]

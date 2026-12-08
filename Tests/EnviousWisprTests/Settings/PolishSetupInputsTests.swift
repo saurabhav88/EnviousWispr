@@ -229,7 +229,7 @@ struct PolishSetupCompositionTests {
       block.contains(".environment(b.polishSetup.monitor)"),
       "positive control failed: the Settings host does not inject dictation's monitor")
     #expect(block.contains(".environment(b.polishSetup.summary)"))
-    #expect(source.components(separatedBy: "scope: .meetingSummary)").count - 1 == 1)
+    #expect(source.components(separatedBy: "scope: .meetingSummary,").count - 1 == 1)
     #expect(source.contains("polishSetupMonitorHolder.summaryMonitor = summarySetupMonitor"))
     #expect(source.contains("polishSetup.start()"))
     #expect(source.contains("polishSetup.stop()"))

@@ -79,7 +79,7 @@ public struct DefaultPromptPlanner: PromptPlanning {
   /// Non-public and called from exactly one place — `plan()`. Before #1948 the pipeline
   /// called a public version a second time purely to stamp telemetry; `PolishPlan.family`
   /// now carries the result so the decision cannot be re-derived differently.
-  static func family(
+  package static func family(
     for provider: LLMProvider,
     modelID: String,
     ollamaIsRemote: Bool?,
@@ -135,7 +135,7 @@ public struct DefaultPromptPlanner: PromptPlanning {
       // could only arise from upstream publishing a different format, which
       // would be a new artifact and a new manifest.
       return .s1ControlLine
-    case .appleIntelligence, .none:
+    case .appleIntelligence, .egM, .none:
       // Should not reach the planner — Apple Intelligence has its own prompt path
       // (`LLMPolishStep` branches before planning). Fall back to the fixed cloud prompt,
       // which is provider-agnostic and mode-independent.
