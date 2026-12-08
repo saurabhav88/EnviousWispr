@@ -820,6 +820,26 @@ struct MeetingLiveWordsRowModelTests {
       "the row never asks for a Remove that cannot exist")
   }
 
+  /// #5282 review: a pick that will start the Universal download says so before the click.
+  @Test("#5282: Universal language rows say a pick downloads the model, only when it will")
+  func universalPickSaysItDownloads() async throws {
+    let rig = Rig()
+    rig.settings.meetingLiveWordsEngine = .universal
+    rig.settings.meetingLiveWordsLanguage = nil
+    await rig.model.refresh()
+    let line = String(localized: MeetingTranscriptionCopy.downloadsUniversalWhenChosen)
+    #expect(rig.model.languagePickStartsUniversalDownload)
+    let german = try #require(
+      LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.rows.first { $0.code == "de" })
+    #expect(german.subtitle == line)
+    await rig.model.selectLanguage("de", listedFor: .universal)
+    #expect(rig.universal.starts == 1, "the line was true")
+    #expect(!rig.model.languagePickStartsUniversalDownload, "a later change downloads nothing")
+    let french = try #require(
+      LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.rows.first { $0.code == "fr" })
+    #expect(french.subtitle != line)
+  }
+
   @Test("#5282: an Apple row built before a switch to Universal landed never saves Apple again")
   func staleAppleRowsWriteNothing() async throws {
     let rig = Rig()

@@ -430,6 +430,16 @@ final class MeetingLiveWordsRowModel {
   /// With no engine saved, the window's engine is saved with it (#5282).
   /// `listedFor` is the engine the window listed `code` under: a row built before an engine
   /// switch landed writes nothing, so it can never undo that switch.
+  /// #5282: whether a language picked now completes a Universal choice and so asks for the
+  /// Universal download (`selectLanguage`), with the model not on this Mac: the window says so.
+  var languagePickStartsUniversalDownload: Bool {
+    let saved = environment.settings.meetingLiveWordsEngine
+    guard (saved ?? effectiveEngine) == .universal, inventory?.universalInstalled == false else {
+      return false
+    }
+    return saved == nil || environment.settings.meetingLiveWordsLanguage == nil
+  }
+
   func selectLanguage(_ code: String, listedFor: LivePreviewEngineChoice? = nil) async {
     let saved = environment.settings.meetingLiveWordsEngine
     guard let engine = saved ?? effectiveEngine, listedFor == nil || listedFor == engine else {
@@ -585,14 +595,17 @@ final class MeetingLiveWordsRowModel {
       self.appleRemovingTag = nil
       // A refused release whose removal was saved (gone from the kept list) is pending: macOS
       // lets go later, and nothing is left to press again.
+      let pending = result == .releaseRefused && !fresh.kept.contains(where: { $0.tag == tag })
       self.appleRemoveNotice =
-        result == .releaseRefused && !fresh.kept.contains(where: { $0.tag == tag })
+        pending
         ? String(localized: MeetingTranscriptionCopy.removePending) : Self.removeNotice(result)
       await self.refresh()
-      if result == .released || result == .deferred,
+      // A pending removal is watched too (#5282 review): a later sweep can release and purge the
+      // language while this window stays open, and the row must not keep saying Ready.
+      if result == .released || result == .deferred || pending,
         fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled })
       {
-        self.watchRemoval(of: tag, afterRelease: result == .deferred)
+        self.watchRemoval(of: tag, afterRelease: result == .deferred || pending)
       }
     }
   }

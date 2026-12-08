@@ -99,6 +99,12 @@ final class MeetingTranscriptEngineRowModel {
     return lockOnWhisper(code)
   }
 
+  /// #5282: whether `lockOnWhisper` would start Whisper's download now, so the row says so first.
+  var whisperDownloadStartsOnSwitch: Bool {
+    environment.whisperSetup.setupState == .notDownloaded && !environment.whisperSetup.isRemoving
+      && MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive())
+  }
+
   /// Whether Whisper's model is on this Mac now.
   var whisperReady: Bool { environment.whisperSetup.setupState == .ready }
 

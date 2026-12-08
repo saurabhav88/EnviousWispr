@@ -304,8 +304,12 @@ extension LanguagePickerContent {
         accessibilityLabel: subtitle.map { "\(name). \($0)" } ?? name, action: action)
     }
     let options = model.languages(for: engine)
+    // #5282 review: the pick that completes a Universal choice starts its download; say so first.
+    let pickDownloads =
+      engine == .universal && model.languagePickStartsUniversalDownload
+      ? String(localized: MeetingTranscriptionCopy.downloadsUniversalWhenChosen) : nil
     let choose: (MeetingLiveWordsRowModel.LanguageOption) -> LanguagePickerRow = { option in
-      row(option) {
+      row(option, subtitle: pickDownloads) {
         Task { await model.selectLanguage(option.code, listedFor: engine) }
         dismiss()
       }
@@ -488,9 +492,11 @@ extension LanguagePickerContent {
         entry, isSelected: entry.lockCode == locked,
         // Whisper's setup cannot start during a meeting: the choice is saved, its download waits.
         requirement: String(
-          localized: engineModel.canSwitchToWhisper
-            ? MeetingTranscriptionCopy.needsWhisperRow
-            : MeetingTranscriptionCopy.needsWhisperAfterMeeting)
+          localized: !engineModel.canSwitchToWhisper
+            ? MeetingTranscriptionCopy.needsWhisperAfterMeeting
+            : engineModel.whisperDownloadStartsOnSwitch
+              ? MeetingTranscriptionCopy.needsWhisperRowDownloads
+              : MeetingTranscriptionCopy.needsWhisperRow)
       ) {
         engineModel.lockOnWhisper(entry.lockCode)
         dismiss()

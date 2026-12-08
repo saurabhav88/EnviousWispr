@@ -143,6 +143,12 @@ enum MeetingTranscriptionCopy {
   static let needsWhisperRow = LocalizedStringResource(
     "Choosing it switches the transcription model to Whisper.",
     comment: "EnviousMeet Transcript language window: the line under a language that needs Whisper.")
+  static let needsWhisperRowDownloads = LocalizedStringResource(
+    "Choosing it switches the transcription model to Whisper and starts its download.",
+    comment: "EnviousMeet Transcript language window, Whisper not downloaded: the line under a language that needs Whisper; choosing it also starts Whisper's download.")
+  static let downloadsUniversalWhenChosen = LocalizedStringResource(
+    "Choosing it also downloads the Universal model.",
+    comment: "EnviousMeet Live Preview language window (Universal, not downloaded): the line under each language; the first choice starts the Universal model's download.")
   static let needsWhisperAfterMeeting = LocalizedStringResource(
     "Choosing it switches to Whisper; download Whisper after the meeting.",
     comment: "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.")

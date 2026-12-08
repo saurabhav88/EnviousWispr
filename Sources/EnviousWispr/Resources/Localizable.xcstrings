@@ -15956,6 +15956,29 @@
         }
       }
     },
+    "Choosing it also downloads the Universal model." : {
+      "comment" : "EnviousMeet Live Preview language window (Universal, not downloaded): the line under each language; the first choice starts the Universal model's download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wird auch das Universal-Modell geladen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir télécharge aussi le modèle Universal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, también se descarga el modelo Universal."
+          }
+        }
+      }
+    },
     "Choosing it switches the transcription model to Whisper." : {
       "comment" : "EnviousMeet Transcript language window: the line under a language that needs Whisper.",
       "localizations" : {
@@ -15975,6 +15998,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al elegirlo, el modelo de transcripción cambia a Whisper."
+          }
+        }
+      }
+    },
+    "Choosing it switches the transcription model to Whisper and starts its download." : {
+      "comment" : "EnviousMeet Transcript language window, Whisper not downloaded: the line under a language that needs Whisper; choosing it also starts Whisper's download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wechselt das Transkriptionsmodell zu Whisper und der Download startet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir fait passer le modèle de transcription à Whisper et lance son téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, el modelo de transcripción cambia a Whisper y se inicia su descarga."
           }
         }
       }
