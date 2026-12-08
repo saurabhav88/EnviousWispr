@@ -1225,6 +1225,14 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }.map { (h, $0) }
     }
     weakHoldsDropped += release.held.count - held.count
+    // A look-alike hold whose fix is still here but no longer passes the shape check gives its
+    // pair back, so this settle's burst can send it to the judge like any other lowercase fix. (An
+    // exact repeat's pair was already refused by the judge, so it is not asked again, #3975.)
+    let kept = Set(held.map(\.0.pairKey))
+    for h in release.held
+    where h.via == .repeatLookAlike && current[h.pairKey] != nil && !kept.contains(h.pairKey) {
+      if watch?.generation == gen { watch?.sentPairKeys.remove(h.pairKey) }
+    }
     #if DEBUG
       LearnedCorrectionCoordinator.debugLog(
         "learn_weak_released pairs=\(held.count) dropped=\(release.held.count - held.count)")

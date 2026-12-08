@@ -1592,7 +1592,7 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "a fix at a sentence start and mid-sentence learns from the mid-sentence one with no judge call, and not once that one is lowercased",
+    "a fix at a sentence start and mid-sentence learns from the mid-sentence one with no judge call; lowercased, it goes to the judge",
     arguments: [0, 1, 2])
   func sentenceStartAndMidSentence(weakThen: Int) async {
     judge.answer = { _ in false }
@@ -1615,9 +1615,11 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: final, evidence: .strong))
     let settles = weakThen == 0 ? 1 : 2
     #expect(await waitUntil { watcher.settlesFinished == settles })
-    // The lowercased fix's hold is dropped at release; the pair stays reserved, so no judge call.
+    // The lowercased fix's hold is dropped at release and the fix is judged instead.
     #expect(watcher.weakHoldsDropped == (weakThen == 2 ? 1 : 0))
-    if weakThen < 2 {
+    if weakThen == 2 {
+      #expect(await waitUntil { judge.requests.count == 1 } && presenter.offers.isEmpty)
+    } else {
       #expect(await waitUntil { presenter.offers.count == 1 })
       #expect(judge.requests.isEmpty)
     }
