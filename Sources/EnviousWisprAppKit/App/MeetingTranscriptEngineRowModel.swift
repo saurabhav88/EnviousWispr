@@ -59,7 +59,8 @@ final class MeetingTranscriptEngineRowModel {
   func lockOnWhisper(_ code: String) -> Bool {
     environment.settings.meetingLanguageMode = .locked(code)
     environment.settings.meetingTranscriptEngine = .whisper
-    guard environment.whisperSetup.setupState == .notDownloaded, !environment.isMeetingActive()
+    guard environment.whisperSetup.setupState == .notDownloaded,
+      MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive())
     else { return false }
     environment.whisperSetup.downloadModel()
     return true
