@@ -193,7 +193,7 @@ struct LanguageLockSheet: View {
   private func titleBar(_ title: String) -> some View {
     HStack(spacing: 8) {
       Text(title)
-        .font(.system(size: 15, weight: .semibold))
+        .font(LanguageWindowFonts.title)
         .foregroundStyle(Color.stTextPrimary)
       Spacer(minLength: 12)
       Button { dismiss() } label: {
@@ -291,7 +291,7 @@ struct LanguageLockSheet: View {
             Spacer()
             if isAuto {
               Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .semibold))
+                .font(LanguageWindowFonts.glyph)
                 .foregroundStyle(Color.stAccent)
             }
           }
@@ -466,7 +466,7 @@ private struct LanguageLockRow: View {
         Spacer()
         if row.isSelected {
           Image(systemName: "checkmark")
-            .font(.system(size: 12, weight: .semibold))
+            .font(LanguageWindowFonts.glyph)
             .foregroundStyle(Color.stAccent)
         }
       }
@@ -496,6 +496,16 @@ private struct LanguageLockRow: View {
 // `EnviousCloseGlyph` in `Views/Design/EnviousButtonStyle.swift`, shared with
 // `LivePreviewPackCatalogSheet`, which held a byte-identical copy.
 
+// MARK: - Window type (#5282)
+
+/// The language and engine windows' own type, shared by their title bars and small glyphs
+/// (check marks, the fold chevron). DESIGN.md has no window-title token yet; one value here keeps
+/// every window the same instead of each typing its own.
+enum LanguageWindowFonts {
+  static let title = Font.system(size: 15, weight: .semibold)
+  static let glyph = Font.system(size: 12, weight: .semibold)
+}
+
 // MARK: - Managed list (#5282)
 
 /// A folded list of languages to manage (EnviousMeet's kept Apple languages): each row is the
@@ -517,7 +527,7 @@ private struct LanguagePickerManagedList: View {
             .font(.stSectionHeader)
             .foregroundStyle(.stTextSecondary)
           Image(systemName: "chevron.right")
-            .font(.system(size: 10, weight: .semibold))
+            .font(LanguageWindowFonts.glyph)
             .foregroundStyle(.stTextSecondary)
             .rotationEffect(.degrees(open ? 90 : 0))
           Spacer(minLength: 0)

@@ -32,7 +32,7 @@ struct MeetingEngineSheet<Cards: View>: View {
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         Text(title)
-          .font(.system(size: 15, weight: .semibold))
+          .font(LanguageWindowFonts.title)
           .foregroundStyle(Color.stTextPrimary)
           .accessibilityAddTraits(.isHeader)
         Spacer(minLength: 12)
