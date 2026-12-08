@@ -201,12 +201,110 @@ struct PipelineStateChangeHandlerTests {
       historySaved: true,
       historySaveReason: nil,
       clipboardCopy: true,
-      clipboardPolishReason: reason)
+      clipboardPolishReason: reason,
+      translationLeadSentence: Self.leadSentence)
 
     #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
     #expect(callbacks.scheduleWarningCount == 1)
-    #expect(callbacks.polishWarningReason == .clipboardPolishFailed(copied: true, reason: reason))
+    // #5005: a failed translation keeps the real delivery result (copied) and says it was not
+    // translated, without claiming the polish failed (it may have polished in the spoken language).
+    #expect(
+      callbacks.polishWarningReason
+        == (isTranslationFailure
+          ? .translationFailed(
+            message: "Copied. Couldn’t translate. Your original-language text was kept.")
+          : .clipboardPolishFailed(copied: true, reason: reason)))
     #expect(callbacks.completedCalls.count == 1)
+  }
+
+  /// #5005: stands in for AppKit's narrator, one distinct sentence per disclosure, so each test
+  /// can read which disclosure led the translation warning.
+  private static func leadSentence(_ intent: OverlayIntent) -> String? {
+    switch intent {
+    case .clipboardFallback: "Copied"
+    case .remoteClipboardFallback: "Copied. Paste it yourself."
+    case .accessibilityToast: "Auto-paste needs Accessibility. Copied"
+    case .warning(.historySaveFailed(let reason)): reason
+    case .warning(.salvagedBeginning): "Beginning was skipped"
+    case .warning(.interruptedTail): "Recording interrupted. Text may be cut short."
+    default: nil
+    }
+  }
+
+  private static let translationSentence = "Couldn’t translate. Your original-language text was kept."
+
+  @Test("#5005: each completion branch shows ONE warning carrying the translation sentence",
+        arguments: [
+          ("direct", false, false, false, nil, "Couldn’t translate. Your original-language text was kept."),
+          ("clipboard_only", false, false, false, nil, "Copied. Couldn’t translate. Your original-language text was kept."),
+          ("clipboard_only_ax_denied", false, false, false, nil,
+           "Auto-paste needs Accessibility. Copied. Couldn’t translate. Your original-language text was kept."),
+          ("direct", true, false, false, nil,
+           "Couldn’t save to history. Couldn’t translate. Your original-language text was kept."),
+          ("clipboard_only", false, true, false, nil,
+           "Beginning was skipped. Couldn’t translate. Your original-language text was kept."),
+          ("direct", false, false, true, nil,
+           "Recording interrupted. Text may be cut short. Couldn’t translate. Your original-language text was kept."),
+          ("direct", false, false, false, "OpenAI needs an API key",
+           "OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
+          ("clipboard_only", false, false, false, "OpenAI needs an API key",
+           "Copied. OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
+          ("direct", true, false, false, "OpenAI needs an API key",
+           "Couldn’t save to history. Couldn’t translate. Your original-language text was kept."),
+        ] as [(String, Bool, Bool, Bool, String?, String)])
+  func translationWarningPerBranch(
+    pasteTier: String, historyFailed: Bool, salvaged: Bool, interrupted: Bool,
+    setupReason: String?, expected: String
+  ) {
+    let overlay = OverlaySpy()
+    let callbacks = CallbackRecorder()
+    let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
+
+    let withholdsCard = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      // A skipped-tone provider notice: the translation fact must survive it.
+      lastPolishNotice: PolishNotice(
+        leadIn: setupReason == nil ? .failed : .skipped, text: "Provider detail.",
+        isTranslationFailure: true),
+      currentTranscript: Self.makeTranscript(pasteTier: pasteTier),
+      historySaved: !historyFailed,
+      historySaveReason: historyFailed ? "Couldn’t save to history" : nil,
+      salvagedLead: salvaged,
+      interruptionDisclosure: interrupted ? .otherInterruption : nil,
+      polishSetupBlocked: setupReason != nil,
+      polishSetupReason: setupReason,
+      translationLeadSentence: Self.leadSentence)
+
+    // Exactly one warning in the last-writer-wins slot, and it is the translation disclosure.
+    #expect(callbacks.scheduleWarningCount == 1)
+    #expect(callbacks.historySaveWarnings.isEmpty)
+    #expect(callbacks.interruptionWarnings.isEmpty)
+    #expect(callbacks.polishWarningReason == .translationFailed(message: expected))
+    // A delivery notice is said once, inside the warning; a data-loss disclosure leaves today's
+    // delivery overlay before it.
+    let expectedOverlay: OverlayIntent =
+      historyFailed || salvaged || interrupted
+      ? (pasteTier == "clipboard_only" ? .clipboardFallback : .hidden) : .hidden
+    #expect(overlay.calls == [OverlaySpy.Call(intent: expectedOverlay)])
+    #expect(withholdsCard, "the setup card never shows beside the translation warning")
+  }
+
+  @Test("#5005: without the narrator the translation sentence still shows alone")
+  func translationWarningWithoutLeadSentence() {
+    let callbacks = CallbackRecorder()
+    let handler = Self.makeHandler(overlay: OverlaySpy(), callbacks: callbacks)
+
+    handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .failed, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Self.makeTranscript(pasteTier: "clipboard_only"),
+      historySaved: true,
+      historySaveReason: nil)
+
+    #expect(callbacks.polishWarningReason == .translationFailed(message: Self.translationSentence))
   }
 
   @Test("#729: menu_paste tier is a successful delivery, not a clipboard fallback")

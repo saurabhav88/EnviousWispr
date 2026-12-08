@@ -45,7 +45,8 @@ struct LLMPolishStepShortCircuitTests {
       config: LLMProviderConfig,
       onToken: (@Sendable (String) -> Void)?
     ) async throws -> LLMResult {
-      await counter.record(systemPrompt: instructions.systemPrompt, outputTokens: config.outputTokens)
+      await counter.record(
+        systemPrompt: instructions.systemPrompt, outputTokens: config.outputTokens)
       return LLMResult(polishedText: result, stoppedEarly: stoppedEarly)
     }
   }
@@ -168,6 +169,38 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.text == text)
   }
 
+  @Test(
+    "#5005: only the too-short skip carries the short-bypass receipt",
+    arguments: [
+      ("please call today", "en"),
+      ("こんにちは元気です", "ja"),
+    ])
+  func shortSkipCarriesReceipt(text: String, language: String) async throws {
+    let counter = InvocationCounter()
+    let step = makeStep(counter: counter, provider: .claude)
+    var input = TextProcessingContext(text: text, language: language)
+    input.requestedTranslationTarget = .german
+
+    let result = try await step.process(input)
+
+    #expect(await counter.count == 0)
+    #expect(result.polishWasBypassed)
+    #expect(result.polishShortBypassed, "finalization reads this to skip the translation warning")
+  }
+
+  @Test("#5005: a polished take carries no short-bypass receipt")
+  func polishedTakeCarriesNoShortReceipt() async throws {
+    let counter = InvocationCounter()
+    let step = makeStep(counter: counter, result: "Ruf mich bitte heute an.", provider: .claude)
+    var input = TextProcessingContext(text: "please call me today", language: "en")
+    input.requestedTranslationTarget = .german
+
+    let result = try await step.process(input)
+
+    #expect(await counter.count == 1)
+    #expect(result.polishShortBypassed == false)
+  }
+
   @Test("A valid translated opening survives the existing provider call")
   func translationKeepsOpening() async throws {
     let counter = InvocationCounter()
@@ -206,14 +239,16 @@ struct LLMPolishStepShortCircuitTests {
     let sameLanguage = try await english.process(input)
     #expect(ordinary.polishValidatorGuard == "question_flip")
     #expect(sameLanguage.polishValidatorGuard == ordinary.polishValidatorGuard)
-    #expect((sameLanguage.polishedText ?? sameLanguage.text).utf8.elementsEqual(
-      (ordinary.polishedText ?? ordinary.text).utf8))
+    #expect(
+      (sameLanguage.polishedText ?? sameLanguage.text).utf8.elementsEqual(
+        (ordinary.polishedText ?? ordinary.text).utf8))
   }
 
   @Test("A translation can exceed the usual length ceiling, while ordinary polish cannot")
   func translationKeepsNaturalExpansion() async throws {
     let source = "明早九点在北门集合。带护照、雨衣、水和车票。下雨就去车站咖啡馆等。别忘了告诉李娜改到周五。"
-    let reply = "Meet at the north gate at nine tomorrow morning. Bring your passport, a raincoat, "
+    let reply =
+      "Meet at the north gate at nine tomorrow morning. Bring your passport, a raincoat, "
       + "some water, and your train ticket. If it rains, wait at the café inside the train station. "
       + "Remember to tell Li Na that we moved it to Friday."
     #expect(reply.count > max(3 * source.count, 200))
@@ -237,8 +272,9 @@ struct LLMPolishStepShortCircuitTests {
     let sameLanguage = try await step.process(input)
     #expect(ordinaryEnglish.polishValidatorGuard == "expansion")
     #expect(sameLanguage.polishValidatorGuard == ordinaryEnglish.polishValidatorGuard)
-    #expect((sameLanguage.polishedText ?? sameLanguage.text).utf8.elementsEqual(
-      (ordinaryEnglish.polishedText ?? ordinaryEnglish.text).utf8))
+    #expect(
+      (sameLanguage.polishedText ?? sameLanguage.text).utf8.elementsEqual(
+        (ordinaryEnglish.polishedText ?? ordinaryEnglish.text).utf8))
   }
 
   @Test("A known matching target keeps ordinary Polish and removes undictated chatter")
@@ -450,14 +486,21 @@ struct LLMPolishStepShortCircuitTests {
     "Translations are not measured against the source by length, words or question marks",
     arguments: [
       // Korean → English: four faithful sentences are far longer than the Korean.
-      ("ko", "en", String(repeating: "재발 방지책을 마련했습니다. ", count: 4),
-       String(repeating: "We have put measures in place to prevent this from happening again. ", count: 4)),
+      (
+        "ko", "en", String(repeating: "재발 방지책을 마련했습니다. ", count: 4),
+        String(
+          repeating: "We have put measures in place to prevent this from happening again. ",
+          count: 4)
+      ),
       // Vietnamese → English: 11 spaced syllables become three words.
       ("vi", "en", "Bây giờ tôi không còn có khả năng thanh toán nữa.", "I’m now insolvent."),
       // English → Japanese: a question ends with 。 in Japanese.
       ("en", "ja", "Where is the train station please?", "駅はどこですか。"),
       // Undetected source, English opening "Do not" → Spanish.
-      ("", "es", "Do not send the file to the client today.", "No envíes el archivo al cliente hoy."),
+      (
+        "", "es", "Do not send the file to the client today.",
+        "No envíes el archivo al cliente hoy."
+      ),
     ])
   func translationsSkipSameLanguageChecks(
     source: String, target: String, text: String, reply: String
@@ -540,7 +583,8 @@ struct LLMPolishStepShortCircuitTests {
 
   @Test("An exact source-language echo is rejected when Hindi is requested")
   func translationEchoPreservesSourceAndReportsRejection() async throws {
-    let source = "Please keep this message in English exactly as I said it. Do not translate it. "
+    let source =
+      "Please keep this message in English exactly as I said it. Do not translate it. "
       + "We are meeting Emma and Sam at the north entrance on Friday."
     let step = makeStep(counter: InvocationCounter(), result: source, provider: .claude)
     var input = TextProcessingContext(text: source, language: "en")

@@ -89,13 +89,16 @@ final class PolishSetupCardPresenter {
   /// passed). Asks the overlay once; a refusal keeps the allowance for a later take. When the
   /// same completion scheduled a data-loss disclosure (`dataLossDisclosureScheduled`), that
   /// disclosure replaces anything shown now, so no card is offered and the allowance waits.
+  /// #5005: the same flag arrives for a Record and translate take whose translation warning
+  /// carries this setup's short reason in the card's place; that warning is always scheduled,
+  /// so a withheld card never leaves the take without a visible disclosure.
   /// #3988: a take that missed polish because the engine was stopped from outside raises the
   /// outside-stop notice instead, under the monitor's frozen-miss rules.
   func offer(after outcome: PolishTakeOutcome, dataLossDisclosureScheduled: Bool) {
     let missedOutsideStop = PolishSetupMonitor.outsideStopMissed(outcome) != nil
     guard missedOutsideStop || Self.isCandidate(outcome) else { return }
     guard dataLossDisclosureScheduled == false else {
-      log("card not offered: a data-loss disclosure follows this dictation")
+      log("card not offered: another disclosure follows this dictation")
       return
     }
     guard pending == nil, current == nil else {

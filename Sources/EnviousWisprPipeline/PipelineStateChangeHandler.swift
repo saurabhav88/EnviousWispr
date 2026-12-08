@@ -40,8 +40,7 @@ public final class PipelineStateChangeHandler {
   private let schedulePolishFailedWarning: @MainActor (RecordingWarningReason) -> Void
   /// #4930 phase 2: refresh the delivered row's metrics for this take's live publication and
   /// run the durable-save spool cleanup. Inserts nothing; the History commit already did.
-  private let refreshCompletedTranscript:
-    @MainActor (Transcript, FinishedTakePublication?) -> Void
+  private let refreshCompletedTranscript: @MainActor (Transcript, FinishedTakePublication?) -> Void
   private let reportDictationCompleted: @MainActor (Transcript) -> Void
   private let reportPipelineFailed: @MainActor (String) -> Void
   /// #1167: schedule the transient "Couldn't save to history: <reason>" pill.
@@ -123,6 +122,8 @@ public final class PipelineStateChangeHandler {
   ///
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
+  /// #5005: also true when it scheduled the translation warning, which carries the setup
+  /// reason in the card's place.
   @discardableResult
   package func handle(
     to newState: any PipelineStateProtocol,
@@ -147,6 +148,15 @@ public final class PipelineStateChangeHandler {
     polishSetupBlocked: Bool = false,
     clipboardCopy: Bool? = nil,
     clipboardPolishReason: String? = nil,
+    // #5005: the concluded take's confirmed unfinished setup, as its short reason; read only
+    // for a failed translation, whose warning replaces the setup card.
+    polishSetupReason: String? = nil,
+    // #5005: the sentence the overlay shows for a delivery notice or a warning, so the one
+    // translation warning can lead with the disclosure it replaces. AppKit's narrator owns
+    // those words; this module cannot reach them. The only production caller
+    // (`PipelineStateChangeDispatch`) supplies it. Nil drops only that lead sentence: the
+    // translation sentence itself is always shown.
+    translationLeadSentence: @MainActor (OverlayIntent) -> String? = { _ in nil },
     // #5073: non-nil when this take copied only because a third-party remote desktop app was
     // targeted while `remoteDesktopPasteMode == .off`.
     remoteDesktopDiscoveryAppName: String? = nil
@@ -156,7 +166,8 @@ public final class PipelineStateChangeHandler {
       pipelineOverlayIntent: pipelineOverlayIntent,
       isClipboardFallback: currentTranscript?.metrics?.pasteTier == "clipboard_only"
         || currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied"
-        || currentTranscript?.metrics?.deliveryOutcome == ExecutionMetrics.automaticPasteDisabledDelivery,
+        || currentTranscript?.metrics?.deliveryOutcome
+          == ExecutionMetrics.automaticPasteDisabledDelivery,
       clipboardFallbackReason: currentTranscript?.metrics?.clipboardFallbackReason
         .flatMap(ClipboardFallbackReason.init(rawValue:)) ?? .standard,
       isAccessibilityToast: currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied",
@@ -169,18 +180,21 @@ public final class PipelineStateChangeHandler {
       escapeRecoveryOutcome: escapeRecoveryCompletion?.outcome,
       polishSetupBlocked: polishSetupBlocked,
       clipboardCopy: clipboardCopy,
-      clipboardPolishReason: clipboardPolishReason
+      clipboardPolishReason: clipboardPolishReason,
+      polishSetupReason: polishSetupReason
     )
-    let translationWarning: RecordingWarningReason? =
-      lastPolishNotice?.isTranslationFailure == true
-      ? .translationFailed(message: PolishNotice.translationFailureText)
-      : nil
     for effect in plan.effects {
       switch effect {
       case .cancelPendingWarning:
         cancelPendingWarning()
       case .schedulePolishFailedWarning:
-        schedulePolishFailedWarning(translationWarning ?? .polishFailed)
+        schedulePolishFailedWarning(.polishFailed)
+      case .scheduleTranslationWarning(let primary, let setupReason):
+        // #5005 §3.7: one warning, through the same single slot, its lead first.
+        let lead = primary.flatMap { translationLeadSentence($0) }
+        schedulePolishFailedWarning(
+          .translationFailed(
+            message: Self.translationDisclosure(lead: lead, setupReason: setupReason)))
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):
@@ -219,6 +233,20 @@ public final class PipelineStateChangeHandler {
         reportEscapeRecoveryCompleted(outcome, currentTranscript)
       }
     }
-    return plan.schedulesDataLossDisclosure
+    // #5005: a translation warning replaces this take's setup card too, so the caller withholds
+    // the card exactly as it does for a data-loss disclosure.
+    return plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning
+  }
+
+  /// #5005 §3.7: the translation warning's words: the disclosure it replaces, then the setup
+  /// reason, then the existing translation sentence, each ending as a sentence.
+  static func translationDisclosure(lead: String?, setupReason: String?) -> String {
+    let parts = [lead, setupReason].compactMap { part -> String? in
+      let trimmed = part?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard !trimmed.isEmpty else { return nil }
+      guard let last = trimmed.last, !".!?。！？".contains(last) else { return trimmed }
+      return trimmed + "."
+    }
+    return (parts + [PolishNotice.translationFailureText]).joined(separator: " ")
   }
 }

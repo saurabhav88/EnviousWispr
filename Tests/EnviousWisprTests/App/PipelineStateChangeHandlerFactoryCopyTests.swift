@@ -19,7 +19,9 @@ import Testing
 /// the disclosure→reason mapping cannot drift and only a verified device removal
 /// can ever be forwarded as `.deviceRemoved`.
 @MainActor
-@Suite("PipelineStateChangeHandlerFactory — interruption reason matrix (#1408/#1567)", .tags(.localParallel))
+@Suite(
+  "PipelineStateChangeHandlerFactory — interruption reason matrix (#1408/#1567)",
+  .tags(.localParallel))
 struct PipelineStateChangeHandlerFactoryCopyTests {
 
   @MainActor
@@ -116,6 +118,55 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
       salvagedLead: false,
       interruptionDisclosure: nil)
     #expect(box.reasons.isEmpty)
+  }
+
+  /// #5005 §3.7: a factory-built handler given the production lead sentences (the dispatch's
+  /// narrator mapping) schedules one warning whose words repeat the disclosure it replaces, in
+  /// the narrator's own sentences, then the translation sentence.
+  @Test(
+    "a failed translation's one warning repeats the narrator's words for the disclosure it replaces"
+  )
+  func translationWarningUsesNarratorWords() {
+    let translation = PolishNotice.translationFailureText
+    let cases:
+      [(
+        tier: String, historyFailed: Bool, disclosure: CompletionInterruptionDisclosure?,
+        lead: String?
+      )] = [
+        ("direct", false, nil, nil),
+        ("clipboard_only", false, nil, DictationNarrator.clipboardFallbackText),
+        (
+          "clipboard_only_ax_denied", false, nil,
+          "\(DictationNarrator.accessibilityToastText). \(DictationNarrator.clipboardFallbackText)"
+        ),
+        (
+          "direct", false, .deviceRemoved,
+          DictationNarrator.copy(
+            for: .interruptedTail(disclosure: .deviceRemoved, alsoTrimmedLead: false))
+        ),
+        ("direct", true, nil, "Couldn’t save to history"),
+      ]
+    for item in cases {
+      let box = WarningBox()
+      let handler = makeHandler(recording: box)
+      handler.handle(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: .hidden,
+        lastPolishNotice: PolishNotice(
+          leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+        currentTranscript: Transcript(
+          text: "hello", backendType: .parakeet,
+          metrics: ExecutionMetrics(pasteTier: item.tier)),
+        historySaved: !item.historyFailed,
+        historySaveReason: item.historyFailed ? "Couldn’t save to history" : nil,
+        interruptionDisclosure: item.disclosure,
+        translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+      let expected = PipelineStateChangeHandler.translationDisclosure(
+        lead: item.lead, setupReason: nil)
+      #expect(box.reasons == [.translationFailed(message: expected)], "\(item)")
+      #expect(expected.hasSuffix(translation))
+      if let lead = item.lead { #expect(expected.hasPrefix(lead), "\(item)") }
+    }
   }
 
   // MARK: - #1714: the terminal stamps, driven through the PRODUCTION owners

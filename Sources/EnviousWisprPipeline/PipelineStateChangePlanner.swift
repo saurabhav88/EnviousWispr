@@ -98,6 +98,17 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   /// flags, not two effects: the difference is a message, not a mechanism.
   case scheduleInterruptionWarning(
     disclosure: CompletionInterruptionDisclosure, alsoTrimmedLead: Bool)
+
+  /// #5005 §3.7: a Record and translate take ended with untranslated text. The ONE warning this
+  /// completion schedules, replacing whichever warning-slot effect the planner chose, so the
+  /// slot never holds two warnings. `primary` is the disclosure that would have won without the
+  /// translation fact: a higher-priority warning (`.warning`, a data-loss disclosure) or the
+  /// real delivery notice (clipboard or Accessibility fallback, an intentional copy). Nil means
+  /// an ordinary paste, or a route that confirmed no copy, so nothing about delivery is claimed.
+  /// `setupReason` is the confirmed unfinished setup's short reason, carried when no data-loss
+  /// disclosure leads, because this warning replaces that take's setup card. The handler
+  /// writes the sentence: primary first, then setup, then the translation sentence.
+  case scheduleTranslationWarning(primary: OverlayIntent?, setupReason: String?)
 }
 
 struct PipelineStateChangePlan: Equatable, Sendable {
@@ -112,9 +123,22 @@ struct PipelineStateChangePlan: Equatable, Sendable {
       case .scheduleHistorySaveFailedWarning, .scheduleSalvagedLeadWarning,
         .scheduleInterruptionWarning:
         return true
+      case .scheduleTranslationWarning(let primary?, _):
+        // #5005: a data-loss disclosure that also carries the translation fact is still one.
+        return PipelineStateChangePlanner.isDataLossWarning(primary)
       default:
         return false
       }
+    }
+  }
+
+  /// #5005: this completion schedules the translation warning. It replaces the AI polish setup
+  /// card for this take (the warning carries the setup reason instead), so the card is not
+  /// offered and its allowance waits for a later take.
+  var schedulesTranslationWarning: Bool {
+    effects.contains { effect in
+      if case .scheduleTranslationWarning = effect { return true }
+      return false
     }
   }
 }
@@ -163,7 +187,10 @@ enum PipelineStateChangePlanner {
     // the pill is not scheduled, whether or not the card can show. False keeps today's plan.
     polishSetupBlocked: Bool = false,
     clipboardCopy: Bool? = nil,
-    clipboardPolishReason: String? = nil
+    clipboardPolishReason: String? = nil,
+    // #5005: the confirmed unfinished setup's short reason for the concluded take, read only
+    // when `lastPolishNotice` reports a failed translation. Nil keeps today's plan.
+    polishSetupReason: String? = nil
   ) -> PipelineStateChangePlan {
     var effects: [PipelineStateSideEffect] = []
     let interrupted = interruptionDisclosure != nil
@@ -343,6 +370,103 @@ enum PipelineStateChangePlanner {
       }
     }
 
+    // Step 4 — #5005 §3.7: a Record and translate take that ended with untranslated text gets
+    // exactly one warning carrying that fact. Applied after every other step so it folds into
+    // whichever disclosure already won, rather than restating their priority rules.
+    if case .complete = newState.activity, lastPolishNotice?.isTranslationFailure == true {
+      effects = foldTranslationWarning(
+        into: effects,
+        setupReason: polishSetupBlocked ? polishSetupReason : nil)
+    }
+
     return PipelineStateChangePlan(effects: effects)
+  }
+
+  /// #5005: the higher-priority warnings that keep the slot and gain the translation sentence.
+  nonisolated static func isDataLossWarning(_ intent: OverlayIntent) -> Bool {
+    guard case .warning(let reason) = intent else { return false }
+    switch reason {
+    case .historySaveFailed, .salvagedBeginning, .interruptedTail: return true
+    default: return false
+    }
+  }
+
+  /// The delivery notices a completion can show instead of an ordinary paste.
+  private static func isDeliveryNotice(_ intent: OverlayIntent) -> Bool {
+    switch intent {
+    case .clipboardFallback, .remoteClipboardFallback, .screenSharingClipboardNotice,
+      .accessibilityToast:
+      return true
+    default:
+      return false
+    }
+  }
+
+  /// #5005 §3.7: replaces every warning-slot effect with one translation warning.
+  ///
+  /// - A data-loss disclosure (history save failed, interrupted tail, salvaged lead) stays
+  ///   primary; the delivery overlay before it is left as today.
+  /// - Otherwise a delivery notice (clipboard, Screen Sharing or Accessibility fallback) or an
+  ///   intentional copy becomes the warning's primary sentence, and the overlay shows nothing in
+  ///   its place, as the intentional copy's own polish warning already does. A copy route that
+  ///   confirmed no write claims nothing.
+  /// - The provider's own sentence is not repeated in the pill: "without AI polish" is false
+  ///   for a take that polished in the spoken language. It stays on the notice the take keeps.
+  private static func foldTranslationWarning(
+    into effects: [PipelineStateSideEffect], setupReason: String?
+  ) -> [PipelineStateSideEffect] {
+    var dataLoss: RecordingWarningReason?
+    var copiedByPreference: Bool?
+    var slotIndex: Int?
+    var kept: [PipelineStateSideEffect] = []
+    for effect in effects {
+      let replaced: Bool
+      switch effect {
+      case .scheduleHistorySaveFailedWarning(let reason):
+        dataLoss = .historySaveFailed(reason: reason)
+        replaced = true
+      case .scheduleInterruptionWarning(let disclosure, let alsoTrimmedLead):
+        dataLoss = dataLoss ?? .interruptedTail(disclosure: disclosure, alsoTrimmedLead: alsoTrimmedLead)
+        replaced = true
+      case .scheduleSalvagedLeadWarning:
+        dataLoss = dataLoss ?? .salvagedBeginning
+        replaced = true
+      case .scheduleClipboardPolishWarning(let copied, _):
+        copiedByPreference = copied
+        replaced = true
+      case .schedulePolishFailedWarning:
+        replaced = true
+      default:
+        replaced = false
+      }
+      if replaced {
+        slotIndex = slotIndex ?? kept.count
+      } else {
+        kept.append(effect)
+      }
+    }
+    let primary: OverlayIntent?
+    if let dataLoss {
+      primary = .warning(reason: dataLoss)
+    } else if let copiedByPreference {
+      primary = copiedByPreference ? .clipboardFallback : nil
+    } else if let index = kept.firstIndex(where: {
+      if case .showOverlay(let intent) = $0 { return isDeliveryNotice(intent) }
+      return false
+    }), case .showOverlay(let intent) = kept[index] {
+      primary = intent
+      kept[index] = .showOverlay(.hidden)
+    } else {
+      primary = nil
+    }
+    let warning = PipelineStateSideEffect.scheduleTranslationWarning(
+      primary: primary, setupReason: dataLoss == nil ? setupReason : nil)
+    // Position decides nothing (the slot is last-writer-wins and holds this one warning); it
+    // keeps the effect where the replaced one sat, so existing order expectations read the same.
+    kept.insert(warning, at: slotIndex ?? kept.firstIndex(where: {
+      if case .showOverlay = $0 { return true }
+      return false
+    }) ?? kept.count)
+    return kept
   }
 }

@@ -780,13 +780,17 @@ struct KernelFinalizationWiring {
       outcome.afmPrewarmOutcome = ctx.afmPrewarmOutcome
       outcome.afmPrewarmTakeID = ctx.afmPrewarmOutcome == nil ? nil : ctx.takeID
       outcome.polishNotice = result.polishNotice
-      if let target = ctx.requestedTranslationTarget, !target.matchesSpokenLanguage(ctx.language) {
-        if let notice = result.polishNotice, notice.leadIn == .failed {
+      if Self.translationUndelivered(
+        requested: context.config?.translationTarget, spokenLanguage: ctx.language,
+        accepted: ctx.acceptedTranslationTarget, shortBypassed: ctx.polishShortBypassed)
+      {
+        // #5005 §3.7: decided once, here, after `SnippetFinalizer`. A provider notice keeps its
+        // tone and its words (the setup and provider details); the flag only adds the
+        // translation fact, so a skipped-tone notice can no longer hide it.
+        if let notice = result.polishNotice {
           outcome.polishNotice = PolishNotice(
             leadIn: notice.leadIn, text: notice.text, isTranslationFailure: true)
-        } else if result.polishNotice == nil, ctx.acceptedTranslationTarget == nil,
-          ctx.polishValidatorGuard != nil || ctx.polishFallbackReason == SnippetFinalizer.sentinelLossReason
-        {
+        } else {
           outcome.polishNotice = PolishNotice(
             leadIn: .failed, text: PolishNotice.translationFailureText, isTranslationFailure: true)
         }
@@ -1235,11 +1239,13 @@ struct KernelFinalizationWiring {
         // #2465: auto-copy never enters `PasteCascadeExecutor`, so it reaches the board without
         // passing any of the claim sites there. Same ownership failure as Tier 3, one layer up.
         ClipboardCleanup.deliveryClaimsBoard()
-        let hideCopy = copyOnlyByPreference && config?.restoreClipboardAfterPaste == true
+        let hideCopy =
+          copyOnlyByPreference && config?.restoreClipboardAfterPaste == true
           && config?.keepDictationsOutOfClipboardHistory == true
         let copied = copyToClipboard(text, hideCopy ? .keptHidden : .kept)
         outcome.practiceCopiedToClipboard = copied
-        deliveryOutcome = copyOnlyByPreference ? .intentionalClipboard(copied: copied) : .clipboardOnly
+        deliveryOutcome =
+          copyOnlyByPreference ? .intentionalClipboard(copied: copied) : .clipboardOnly
       } else {
         deliveryOutcome = .clipboardOnly
       }
@@ -1834,6 +1840,21 @@ struct KernelFinalizationWiring {
   ) -> Bool {
     guard itnChanged else { return false }
     return polishedText == nil || pipelineFellBackToRaw || polishedText == rawText
+  }
+
+  /// #5005 §3.7: whether a Record and translate take ends with untranslated text. `requested` is
+  /// the target the take froze at its start (the session config), never the runner's
+  /// `requestedTranslationTarget`, which describes what Ollama admitted, not what the user asked
+  /// for. No warning for a known same-language target, a surviving accepted translation, or a
+  /// true too-short take. AI Polish Off, Apple Intelligence, a local Ollama model, a timeout
+  /// before admission, missing credentials and validator or snippet rejection all leave
+  /// `accepted` nil and so warn. No language detector: an accepted reply is trusted as is.
+  static func translationUndelivered(
+    requested: DictationTranslationTarget?, spokenLanguage: String?,
+    accepted: DictationTranslationTarget?, shortBypassed: Bool
+  ) -> Bool {
+    guard let requested, !requested.matchesSpokenLanguage(spokenLanguage) else { return false }
+    return accepted == nil && !shortBypassed
   }
 
   /// #1358: given an EMPTY limb-chain display result, the deterministic recovery

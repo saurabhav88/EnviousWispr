@@ -758,9 +758,11 @@ import os
     #expect(saves.last?.text == "hello world this is a test")
   }
 
-  @Test("An Ollama polish failure is a failed translation only for a hosted model",
+  // #5005 §3.7: the frozen take target decides, not what Ollama admitted. A Record and translate
+  // take on a local model was asked to translate and returned untranslated text, so it warns.
+  @Test("An Ollama polish failure on a translate take is a failed translation, local or hosted",
         arguments: [false, true])
-  func ollamaFailureIsTranslationFailureOnlyWhenHosted(remote: Bool) async throws {
+  func ollamaFailureIsTranslationFailureLocalOrHosted(remote: Bool) async throws {
     let outcome = KernelFinalizationOutcome()
     let context = KernelSessionContext()
     context.config = .testDefault(
@@ -780,12 +782,12 @@ import os
     #expect(text == "hello world this is a test")
     let notice = try #require(outcome.polishNotice)
     #expect(notice.leadIn == .failed)
-    #expect(notice.isTranslationFailure == remote)
+    #expect(notice.isTranslationFailure)
     #expect(notice.text != PolishNotice.translationFailureText, "Provider details stay available")
   }
 
-  @Test("A local Ollama take with a saved target delivers ordinary polish with no notice")
-  func localOllamaSuccessIsNotATranslation() async throws {
+  @Test("A local Ollama translate take polishes in the spoken language and warns once")
+  func localOllamaTranslateTakeWarns() async throws {
     let outcome = KernelFinalizationOutcome()
     let context = KernelSessionContext()
     context.config = .testDefault(
@@ -804,7 +806,9 @@ import os
 
     #expect(outcome.polishedText == "Hello world, this is a test.")
     #expect(outcome.acceptedTranslationTarget == nil)
-    #expect(outcome.polishNotice == nil)
+    let notice = try #require(outcome.polishNotice)
+    #expect(notice.isTranslationFailure)
+    #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
   }
 
   @Test("A translation that drops a snippet delivers the prepared source exactly once")
@@ -842,10 +846,144 @@ import os
     let original = "the code is 203 and you can email it to sam@example.com today"
     #expect(outcome.polishFallbackReason == SnippetFinalizer.sentinelLossReason)
     #expect(outcome.polishNotice?.text == "Couldn’t translate. Your original-language text was kept.")
+    #expect(outcome.polishNotice?.isTranslationFailure == true)
     #expect(outcome.transcript?.text == original)
     #expect(outcome.transcript?.polishedText == nil)
     #expect(delivery == .pasted)
     #expect(requests.legacyTexts == [original + " "])
+  }
+
+  // MARK: #5005 §3.7 one translation outcome, decided from the take's frozen target
+
+  /// How a Record and translate take ends with untranslated text. Each is admitted (the take
+  /// froze German) but the selected route cannot or did not deliver a translation.
+  enum UntranslatedEnd: String, CaseIterable, CustomTestStringConvertible {
+    case polishOff, appleSpokenLanguage, appleFrameworkUnavailable, hostedOllamaTimeoutBeforeAdmission
+    case missingCredentials, noCloudModelSkip, rejectedReply
+    var testDescription: String { rawValue }
+  }
+
+  private func runUntranslatedTake(
+    _ end: UntranslatedEnd, outcome: KernelFinalizationOutcome
+  ) async throws -> String {
+    let context = KernelSessionContext()
+    context.config = .testDefault(languageMode: .locked("en"), translationTarget: .german)
+    let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    var runner: TextProcessingRunner?
+    switch end {
+    case .polishOff:
+      break
+    case .appleSpokenLanguage, .appleFrameworkUnavailable:
+      polish.setPolish(provider: .appleIntelligence)
+      polish.llmModel = "apple-intelligence"
+      polish.appleDeadlineExecutor = { _, operation in await operation() }
+      polish.makePolisher = { _, _, _, _ in
+        end == .appleSpokenLanguage
+          ? CannedPolisher(output: "Hello world, this is a test.") as any TranscriptPolisher
+          : ErrorPolisher(error: LLMError.frameworkUnavailable("pre-26"))
+      }
+    case .hostedOllamaTimeoutBeforeAdmission:
+      polish.setPolish(provider: .ollama)
+      polish.llmModel = "gpt-oss:20b-cloud"
+      polish.ollamaReadinessProbe = { _ in
+        .ready(facts: OllamaModelFacts(isRemote: true, thinks: false))
+      }
+      polish.makePolisher = { _, _, _, _ in CannedPolisher(output: "Hallo Welt, das ist ein Test.") }
+      // Only the polish step's 15 s budget times out, before the step runs at all.
+      runner = TextProcessingRunner(timeoutExecutor: { seconds, operation in
+        if (15..<16).contains(seconds) { throw TimeoutError(seconds: seconds) }
+        return try await operation()
+      })
+    case .missingCredentials, .noCloudModelSkip, .rejectedReply:
+      polish.setPolish(provider: .claude)
+      polish.llmModel = end == .noCloudModelSkip ? "" : "claude-haiku-4-5"
+      polish.makePolisher = { _, _, _, _ in
+        end == .missingCredentials
+          ? ErrorPolisher(error: LLMError.classified(.apiKeyMissing)) as any TranscriptPolisher
+          : CannedPolisher(output: "")
+      }
+    }
+    let wiring = makeWiring(
+      outcome: outcome, context: context, steps: makeSteps(polish: polish),
+      textProcessingRunner: runner)
+    return try await wiring.processText("hello world this is a test") {}
+  }
+
+  @Test("A translate take that ends untranslated warns once and keeps provider details",
+        arguments: UntranslatedEnd.allCases)
+  func untranslatedTranslateTakeWarns(end: UntranslatedEnd) async throws {
+    let outcome = KernelFinalizationOutcome()
+
+    let text = try await runUntranslatedTake(end, outcome: outcome)
+
+    #expect(outcome.acceptedTranslationTarget == nil)
+    let notice = try #require(outcome.polishNotice)
+    #expect(notice.isTranslationFailure)
+    switch end {
+    case .polishOff, .appleFrameworkUnavailable, .rejectedReply:
+      // No provider sentence to keep: the translation sentence is the notice.
+      #expect(notice.leadIn == .failed)
+      #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
+      #expect(text == "hello world this is a test", "the original-language text is delivered")
+    case .appleSpokenLanguage:
+      #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
+      #expect(text == "Hello world, this is a test.", "ordinary polish in the spoken language")
+    case .hostedOllamaTimeoutBeforeAdmission, .noCloudModelSkip:
+      // A skipped-tone provider notice keeps its tone and words and still carries the fact.
+      #expect(notice.leadIn == .skipped)
+      #expect(notice.text != PolishNotice.translationFailureText)
+    case .missingCredentials:
+      #expect(notice.text != PolishNotice.translationFailureText, "Provider details stay available")
+    }
+  }
+
+  enum TranslatedOrExempt: String, CaseIterable, CustomTestStringConvertible {
+    case accepted, sameLanguage, shortBypass, ordinaryTakeWithFailure
+    var testDescription: String { rawValue }
+  }
+
+  @Test("No translation warning for an accepted reply, a same-language target, a short take or an ordinary take",
+        arguments: TranslatedOrExempt.allCases)
+  func translatedOrExemptTakeDoesNotWarn(end: TranslatedOrExempt) async throws {
+    let outcome = KernelFinalizationOutcome()
+    let context = KernelSessionContext()
+    let target: DictationTranslationTarget? =
+      switch end {
+      case .accepted, .shortBypass: .german
+      case .sameLanguage: .english
+      case .ordinaryTakeWithFailure: nil
+      }
+    context.config = .testDefault(languageMode: .locked("en"), translationTarget: target)
+    let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    polish.setPolish(provider: .claude)
+    polish.llmModel = "claude-haiku-4-5"
+    polish.makePolisher = { _, _, _, _ in
+      switch end {
+      case .accepted:
+        CannedPolisher(
+          output: "Hallo Welt, das ist ein Test.",
+          expectedInstruction: "Translate this dictation into German.") as any TranscriptPolisher
+      case .sameLanguage, .shortBypass:
+        CannedPolisher(output: "Hello world, this is a test.")
+      case .ordinaryTakeWithFailure:
+        ThrowingPolisher()
+      }
+    }
+    let wiring = makeWiring(outcome: outcome, context: context, steps: makeSteps(polish: polish))
+
+    _ = try await wiring.processText(end == .shortBypass ? "hello there" : "hello world this is a test") {}
+
+    #expect(outcome.polishNotice?.isTranslationFailure != true)
+    switch end {
+    case .accepted:
+      #expect(outcome.acceptedTranslationTarget == .german)
+      #expect(outcome.polishNotice == nil)
+    case .sameLanguage, .shortBypass:
+      #expect(outcome.polishNotice == nil)
+    case .ordinaryTakeWithFailure:
+      // The normal key's polish failure keeps exactly its existing notice.
+      #expect(outcome.polishNotice?.leadIn == .failed)
+    }
   }
 
   // MARK: #1914 remoteness carrier, through the real wiring
@@ -3956,6 +4094,20 @@ private struct ThrowingPolisher: TranscriptPolisher {
     onToken: (@Sendable (String) -> Void)?
   ) async throws -> LLMResult {
     throw WiringTestError.storage
+  }
+}
+
+/// #5005: fails with one chosen error, so a test can drive a typed provider outcome.
+private struct ErrorPolisher: TranscriptPolisher {
+  let error: any Error
+
+  func polish(
+    text: String,
+    instructions: PolishInstructions,
+    config: LLMProviderConfig,
+    onToken: (@Sendable (String) -> Void)?
+  ) async throws -> LLMResult {
+    throw error
   }
 }
 

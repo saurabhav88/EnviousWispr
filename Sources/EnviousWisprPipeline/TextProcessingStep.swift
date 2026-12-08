@@ -138,6 +138,11 @@ public struct TextProcessingContext: Sendable {
   ///
   /// Defaults to false, so every existing reader is unchanged.
   public var polishWasBypassed = false
+  /// #5005: set only by `LLMPolishStep.bypassIfTooShort`, the too-short skip. A Record and
+  /// translate take that stays in the spoken language because it was too short is not a failed
+  /// translation. `polishWasBypassed` cannot answer that: the runner also sets it for silent
+  /// skips, a busy summary and a cloud model with no model chosen.
+  var polishShortBypassed = false
 
   /// The `PromptFamily` the planner selected for this polish (#1948). Stamped by
   /// `LLMPolishStep` from `PolishPlan.family` on the success path only, so it is nil for a
