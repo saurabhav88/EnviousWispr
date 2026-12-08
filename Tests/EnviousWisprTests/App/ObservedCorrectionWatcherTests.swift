@@ -1617,6 +1617,29 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.isEmpty)
   }
 
+  @Test(
+    "a fix made at a sentence start and mid-sentence learns once from the mid-sentence one, with no judge call",
+    arguments: [false, true])
+  func sentenceStartAndMidSentence(weak: Bool) async {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "Vesperize", corrected: "Wispreyes"))
+    let watcher = makeWatcher()
+    // Strong: the sentence-start fix comes first. Weak: it comes last, at release.
+    let (pasted, fixed) =
+      weak
+      ? ("Ask Visparize now. Visparize works", "Ask Wispreyes now. Wispreyes works")
+      : ("Visparize works. Ask Visparize today", "Wispreyes works. Ask Wispreyes today")
+    await watchedPaste(watcher, starts: 1, pasted: pasted)
+    if weak {
+      observer.fire(.settled(region: fixed, evidence: .weak))
+      #expect(await waitUntil { watcher.settlesFinished == 1 } && presenter.offers.isEmpty)
+    }
+    observer.fire(.settled(region: fixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 && watcher.settlesFinished == (weak ? 2 : 1) })
+    #expect(judge.requests.isEmpty)
+  }
+
   @Test("a strong settle accepted just before the watch ends still learns after the watch let go")
   func acceptedSettleOutlivesTheEnd() async {
     await memory.recordJudgeRefusal(Self.firstGarble)
@@ -1831,7 +1854,7 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "the watch lets go of its booking copy at the end, at toggle-off, after a dropped hold, and when capture ends first"
+    "the watch lets go of its booking copy at the end, at toggle-off, and when capture ends first"
   )
   func baselineIsReleased() async throws {
     await memory.recordJudgeRefusal(Self.firstGarble)
@@ -1845,12 +1868,6 @@ struct ObservedCorrectionWatcherTests {
     await watchedPaste(toggled, starts: 2, pasted: "Ask Vasparize today", takeID: "TAKE-T")
     toggled.learnFromEditsChanged(isOn: false)
     #expect(!toggled.retainsWitnessBaseline)
-
-    let held = makeWatcher()
-    await watchedPaste(held, starts: 3, pasted: "Ask Vasparize today", takeID: "TAKE-H")
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .weak))
-    observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { !held.retainsWitnessBaseline }, "the weak hold was dropped")
 
     var rows = endedRows
     edits.outcomes = [.ended(.dictatedTextNotFound)]

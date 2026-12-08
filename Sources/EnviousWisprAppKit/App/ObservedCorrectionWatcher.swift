@@ -747,6 +747,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var judged: [CorrectionCandidateFilter.Filtered] = []
     // #5281: one lookup per pair in this burst; the same fix made twice spends one check.
     var lookedUp: [String: LookAlikeEvidence?] = [:]
+    // The paste's sentence starts, read once for every shape check in this burst.
+    var starts: Set<Int>?
+    func atSentenceStart(_ token: Int) -> Bool {
+      if starts == nil { starts = RepeatShapeGuard.sentenceStarts(in: target.pastedText) }
+      return starts?.contains(token) == true
+    }
     for f in eligible {
       // A pair this burst already saved or reserved (the same fix made twice) spends nothing.
       if watch?.sentPairKeys.contains(f.pairKey) == true { continue }
@@ -767,8 +773,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // pays for it, and a fix that fails it spends no look-alike check.
       guard isRepeat || lookAlikeBaseline != nil,
         RepeatShapeGuard.passes(
-          corrected: f.run.coreReplacement, startToken: f.run.originalRange.lowerBound,
-          pasted: target.pastedText)
+          corrected: f.run.coreReplacement,
+          atSentenceStart: { atSentenceStart(f.run.originalRange.lowerBound) })
       else {
         judged.append(f)
         continue
@@ -813,6 +819,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
             pairKey: f.pairKey, expectedTarget: expectedTarget, via: via, lookAlike: lookAlike))
       }
     }
+    // A pair one of its occurrences saved or held above is not also sent to the judge.
+    judged.removeAll { watch?.sentPairKeys.contains($0.pairKey) == true }
     guard judgeable, !judged.isEmpty else { return }
     // One request per judge WINDOW of the pasted sentence: the judge was
     // trained and examined on the PASTED sentence (`Sentence:` is the
@@ -1173,9 +1181,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // Save the spelling the text holds NOW (a later case fix wins), matched by
     // pair key: whole changed runs first, then single-word steps, so an edit to
     // a neighbouring word that merges into the same run does not hide the fix.
-    // `start` is the first pasted token of the pair, for the repeat shape
-    // guard's sentence-start test (#3975).
-    var current: [String: (original: String, corrected: String, start: Int)] = [:]
+    // `starts` are the first pasted tokens of each occurrence of the pair, for the
+    // repeat shape guard's sentence-start test (#3975); one passing occurrence is enough.
+    var current: [String: (original: String, corrected: String, starts: [Int])] = [:]
+    func record(_ key: String, _ original: String, _ corrected: String, _ start: Int) {
+      current[key] = (original, corrected, (current[key]?.starts ?? []) + [start])
+    }
     var pastedToken = 0
     for step in alignment.steps {
       let start = pastedToken
@@ -1186,8 +1197,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let original = EditAlignment.lexicalCore(o)
       let corrected = EditAlignment.lexicalCore(e)
       guard !original.isEmpty, !corrected.isEmpty else { continue }
-      current[CorrectionPairKey.make(original: original, corrected: corrected)] =
-        (original, corrected, start)
+      record(CorrectionPairKey.make(original: original, corrected: corrected), original, corrected, start)
     }
     let blocked = deps.memory.blockedKeys
     for f in CorrectionCandidateFilter.filter(
@@ -1195,7 +1205,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       inputs: .init(
         userWords: deps.userWords(), packTerms: deps.packTerms(), blockedPairKeys: blocked))
     {
-      current[f.pairKey] = (f.run.coreOriginal, f.run.coreReplacement, f.run.originalRange.lowerBound)
+      record(f.pairKey, f.run.coreOriginal, f.run.coreReplacement, f.run.originalRange.lowerBound)
     }
     // #3975: a pair blocked meanwhile is dropped from both maps; a repeat
     // hold saves only if its CURRENT spelling and position still pass the
@@ -1212,10 +1222,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       admitRefusal(key, epoch: decidedAt)
       admitted = admitted || deps.memory.forgetEpoch == decidedAt
     }
+    let starts = RepeatShapeGuard.sentenceStarts(in: target.pastedText)
     let held = release.held.compactMap { h in current[h.pairKey].map { (h, $0) } }.filter { h, run in
       h.via == .judge
-        || RepeatShapeGuard.passes(
-          corrected: run.corrected, startToken: run.start, pasted: target.pastedText)
+        || run.starts.contains { start in
+          RepeatShapeGuard.passes(corrected: run.corrected, atSentenceStart: { starts.contains(start) })
+        }
     }
     #if DEBUG
       LearnedCorrectionCoordinator.debugLog(
