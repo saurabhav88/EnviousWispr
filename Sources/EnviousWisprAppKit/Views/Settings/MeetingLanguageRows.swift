@@ -233,6 +233,9 @@ enum MeetingTranscriptionCopy {
   static let chooseUniversalLanguage = LocalizedStringResource(
     "Choose a Universal language",
     comment: "EnviousMeet Live Preview language window (Apple): switches to Universal, which cannot keep the current language (Cantonese), and shows Universal's languages to choose one.")
+  static let universalSwitchRefused = LocalizedStringResource(
+    "Universal could not start its download, so Live Preview stays as it was.",
+    comment: "EnviousMeet Live Preview row: a switch to Universal was undone because its download was refused.")
   static let setUpAndUse = LocalizedStringResource(
     "Set up and use for meetings",
     comment: "EnviousMeet Transcription model window: on a card that is not the meetings' model, downloads it and makes it the model future meeting transcripts use.")

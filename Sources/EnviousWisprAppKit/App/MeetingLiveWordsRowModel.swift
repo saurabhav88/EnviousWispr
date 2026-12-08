@@ -418,12 +418,21 @@ final class MeetingLiveWordsRowModel {
 
   /// #5282: the Apple window's "Choose a Universal language": Universal with no language, so the
   /// window lists Universal's languages and nothing is saved for, or downloaded before, a pick.
-  func chooseUniversalLanguage() async {
-    selectionGeneration += 1
-    environment.settings.meetingLiveWordsLanguage = nil
-    environment.settings.meetingLiveWordsEngine = .universal
-    await refresh()
+  /// Nothing is saved until a pick: closing the window keeps the working choice (#5282 review).
+  func chooseUniversalLanguage() {
+    browsingUniversal = true
   }
+
+  /// The language window closed: a Universal list opened from the Apple window ends with it.
+  func endBrowsing() {
+    browsingUniversal = false
+  }
+
+  /// The Apple window is showing Universal's languages for a pick (`chooseUniversalLanguage`).
+  private(set) var browsingUniversal = false
+
+  /// The engine the language window lists for now.
+  var windowEngine: LivePreviewEngineChoice? { browsingUniversal ? .universal : effectiveEngine }
 
   /// The engine the language window lists for: the saved one, else the suggestion's, else
   /// Apple where it runs and Universal elsewhere (#5282: macOS 14 and 15, or Apple not ready,
@@ -437,13 +446,10 @@ final class MeetingLiveWordsRowModel {
     return isAppleAvailable ? .apple : .universal
   }
 
-  /// Chooses a language for the current engine, exactly as picked (an Apple tag stays exact).
-  /// With no engine saved, the window's engine is saved with it (#5282).
-  /// `listedFor` is the engine the window listed `code` under: a row built before an engine
-  /// switch landed writes nothing, so it can never undo that switch.
   /// #5282: whether a language picked now completes a Universal choice and so asks for the
   /// Universal download (`selectLanguage`), with the model not on this Mac: the window says so.
   var languagePickStartsUniversalDownload: Bool {
+    if browsingUniversal { return inventory?.universalInstalled == false }
     let saved = environment.settings.meetingLiveWordsEngine
     guard (saved ?? effectiveEngine) == .universal, inventory?.universalInstalled == false else {
       return false
@@ -451,7 +457,17 @@ final class MeetingLiveWordsRowModel {
     return saved == nil || environment.settings.meetingLiveWordsLanguage == nil
   }
 
+  /// Chooses a language for the current engine, exactly as picked (an Apple tag stays exact).
+  /// With no engine saved, the window's engine is saved with it (#5282).
+  /// `listedFor` is the engine the window listed `code` under: a row built before an engine
+  /// switch landed writes nothing, so it can never undo that switch.
   func selectLanguage(_ code: String, listedFor: LivePreviewEngineChoice? = nil) async {
+    if browsingUniversal, listedFor == .universal {
+      // The Apple window's Universal list: Universal and the language are saved together, now.
+      browsingUniversal = false
+      await useUniversal(for: code)
+      return
+    }
     let saved = environment.settings.meetingLiveWordsEngine
     guard let engine = saved ?? effectiveEngine, listedFor == nil || listedFor == engine else {
       return
@@ -504,11 +520,26 @@ final class MeetingLiveWordsRowModel {
 
   /// #5282: Universal for a language Apple cannot listen for, from the language window's footer
   /// or the bridge line: saves both and asks for Universal's download (queued during a meeting).
+  /// If the delivery refuses the download at once (no delivery, kill switch), the working choice
+  /// comes back and the row says why, so the next meeting keeps its Live Preview (#5282 review).
   func useUniversal(for code: String) async {
+    let settings = environment.settings
+    let previous = settings.meetingLiveWordsEngine.flatMap { engine in
+      settings.meetingLiveWordsLanguage.map { (engine: engine, language: $0) }
+    }
     selectionGeneration += 1
-    environment.settings.commitMeetingLiveWordsChoice(
+    settings.commitMeetingLiveWordsChoice(
       engine: .universal, language: MeetingLiveWordsChoice.catalogueCode(code))
-    _ = environment.startUniversalDownload()
+    if !environment.startUniversalDownload(), let previous, previous.engine != .universal,
+      !(inventory?.universalInstalled ?? false)
+    {
+      settings.commitMeetingLiveWordsChoice(engine: previous.engine, language: previous.language)
+      appleNotice = (
+        tag: previous.language,
+        text: String(localized: MeetingTranscriptionCopy.universalSwitchRefused),
+        isLimitRefusal: false
+      )
+    }
     await refresh()
   }
 

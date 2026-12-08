@@ -93684,6 +93684,29 @@
           }
         }
       }
+    },
+    "Universal could not start its download, so Live Preview stays as it was." : {
+      "comment" : "EnviousMeet Live Preview row: a switch to Universal was undone because its download was refused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal konnte den Download nicht starten, daher bleibt die Live-Vorschau unverändert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal n’a pas pu lancer son téléchargement, l’Aperçu en direct reste donc inchangé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal no pudo iniciar su descarga, así que la Vista previa en tiempo real no cambia."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

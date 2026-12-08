@@ -174,7 +174,13 @@ struct MeetingLiveWordsCard: View {
     }
     // A Remove still asking "Remove it?" never carries over to the next visit; a confirmed
     // removal keeps running.
-    .sheet(isPresented: $showLanguages, onDismiss: { model.cancelRemoveApplePack() }) {
+    .sheet(
+      isPresented: $showLanguages,
+      onDismiss: {
+        model.cancelRemoveApplePack()
+        model.endBrowsing()
+      }
+    ) {
       LanguageLockSheet { query, dismiss in
         LanguagePickerContent.meetingLive(model: model, query: query, dismiss: dismiss)
       }

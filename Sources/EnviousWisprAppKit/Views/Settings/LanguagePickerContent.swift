@@ -288,7 +288,7 @@ extension LanguagePickerContent {
     model: MeetingLiveWordsRowModel, query: String,
     dismiss: @escaping @MainActor () -> Void
   ) -> LanguagePickerContent {
-    guard let engine = model.effectiveEngine else {
+    guard let engine = model.windowEngine else {
       return meetingLiveContent(rows: [], query: query)
     }
     func row(
@@ -366,7 +366,7 @@ extension LanguagePickerContent {
           Task { await model.selectEngine(.universal) }
           dismiss()
         } else {
-          Task { await model.chooseUniversalLanguage() }
+          model.chooseUniversalLanguage()
         }
       })
     return content
