@@ -861,7 +861,7 @@ struct MeetingTranscriptEngineCard: View {
         if case .engine(let engine) = item {
           SpeechEngineStatusRow(
             engine: engine.backendType, place: .meetings,
-            onSelectEngine: { model.select(engine) }
+            onSelectEngine: { model.selectForSetup(engine) }
           )
           .padding([.horizontal, .bottom], 16)
         }

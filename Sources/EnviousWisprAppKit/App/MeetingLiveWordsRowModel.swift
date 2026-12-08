@@ -356,6 +356,14 @@ final class MeetingLiveWordsRowModel {
       default: break
       }
     }
+    // #5282: the kept list is full and this language is not kept: Download would be refused.
+    switch status {
+    case .notDownloaded(.apple, let tag), .failed(.apple, let tag):
+      if appleKeptListBlocks(tag) { return LivePreviewSettingsCopy.meetingKeptFull }
+    case .notSetUp(let suggestion?) where suggestion.engine == .apple:
+      if appleKeptListBlocks(suggestion.language) { return LivePreviewSettingsCopy.meetingKeptFull }
+    default: break
+    }
     // #4325: only Apple's installer waits for the meeting; a Universal Download press queues.
     guard environment.isMeetingActive() else { return nil }
     switch status {

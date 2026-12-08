@@ -52,6 +52,27 @@ struct MeetingTranscriptEngineRowModelTests {
     }
   }
 
+  @Test("#5282: a refused setup puts the previous model back, never over a newer choice")
+  func setupUndoKeepsNewerChoice() async throws {
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    settings.meetingTranscriptEngine = .parakeet
+    let setup = WhisperSetupService(
+      engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded })
+    let model = MeetingTranscriptEngineRowModel(
+      environment: .init(settings: settings, whisperSetup: setup))
+    let undo = model.selectForSetup(.whisper)
+    #expect(settings.meetingTranscriptEngine == .whisper, "the press picks it at once")
+    undo()
+    #expect(settings.meetingTranscriptEngine == .parakeet, "refused: the previous choice is back")
+
+    let later = model.selectForSetup(.whisper)
+    model.select(.parakeet)
+    model.select(.whisper)  // a newer pick of the same model is still the user's
+    settings.meetingTranscriptEngine = .parakeet
+    later()
+    #expect(settings.meetingTranscriptEngine == .parakeet, "a newer choice is never overwritten")
+  }
+
   @Test("#5282: Switch to Whisper is offered during a meeting only when Whisper is ready")
   func switchToWhisperGate() async throws {
     final class Activity { var active = false }

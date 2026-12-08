@@ -39,6 +39,19 @@ final class MeetingTranscriptEngineRowModel {
     environment.settings.meetingTranscriptEngine = engine
   }
 
+  /// #5282: a card's Set up model or Resume picks it at once. The returned closure puts the
+  /// previous choice back (for a refused download), only while this pick is still the saved one.
+  func selectForSetup(_ engine: MeetingEngineChoice) -> @MainActor () -> Void {
+    let previous = environment.settings.meetingTranscriptEngine
+    select(engine)
+    return { [weak self] in
+      guard let self, previous != engine,
+        self.environment.settings.meetingTranscriptEngine == engine
+      else { return }
+      self.select(previous)
+    }
+  }
+
   /// The warning when meetings and dictation use different engines (decisions 8 and 10), unless
   /// dictation is already turned off during meetings. Nil when they match.
   var engineMismatch: MeetingEngineChoice? {

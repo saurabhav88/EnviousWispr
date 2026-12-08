@@ -162,8 +162,9 @@ struct SpeechEngineStatusRow: View {
   let engine: ASRBackendType
   let place: Place
   /// #5282: EnviousMeet's model window picks the card when its Set up model or Resume is
-  /// pressed (never on a check retry, Cancel or Remove). nil elsewhere.
-  var onSelectEngine: (() -> Void)? = nil
+  /// pressed (never on a check retry, Cancel or Remove). It returns how to put the previous
+  /// choice back, which the row calls when the download is refused. nil elsewhere.
+  var onSelectEngine: (() -> (@MainActor () -> Void))? = nil
 
   @Environment(SettingsManager.self) private var settings
   @Environment(SetupCoordinator.self) private var setup
@@ -443,19 +444,28 @@ struct SpeechEngineStatusRow: View {
     }
   }
 
-  /// #5282: the engine is selected only once its download is accepted, so a refused request
-  /// (delivery off, a claim refused) keeps the previous choice.
+  /// #5282: the press picks the engine at once; a refused request (delivery off, a claim
+  /// refused, a cancel that outran it) puts the previous choice back unless a newer one landed.
   private func setUp() {
     guard !meetingActive else { return }
+    let undo = onSelectEngine?()
     switch engine {
-    case .parakeet: if library?.installParakeet() != nil { onSelectEngine?() }
-    case .whisper: selectWhenAccepted(setup.whisperSetup.downloadModel())
+    case .parakeet: undoIfRefused(library?.installParakeet(), undo)
+    case .whisper: undoIfRefused(setup.whisperSetup.downloadModel(), undo)
     }
   }
 
-  private func selectWhenAccepted(_ request: Task<Bool, Never>) {
-    guard let onSelectEngine else { return }
-    Task { if await request.value { onSelectEngine() } }
+  private func undoIfRefused(
+    _ request: Task<ParakeetDownloadAnswer, Never>?, _ undo: (@MainActor () -> Void)?
+  ) {
+    guard let undo else { return }
+    guard let request else { return undo() }
+    Task { if case .refused = await request.value { undo() } }
+  }
+
+  private func undoIfRefused(_ request: Task<Bool, Never>, _ undo: (@MainActor () -> Void)?) {
+    guard let undo else { return }
+    Task { if await request.value == false { undo() } }
   }
 
   private func recheck() {
@@ -470,14 +480,15 @@ struct SpeechEngineStatusRow: View {
     case .parakeetForeground:
       if cancel {
         modelDelivery?.cancelParakeetDownload()
-      } else if modelDelivery?.resumeParakeetDownload() != nil {
-        onSelectEngine?()
+      } else {
+        let undo = onSelectEngine?()
+        undoIfRefused(modelDelivery?.resumeParakeetDownload(), undo)
       }
     case .parakeetUpgrade:
       if cancel {
         modelDelivery?.cancelParakeetUpgradeDownload()
       } else {
-        onSelectEngine?()
+        _ = onSelectEngine?()
         modelDelivery?.resumeParakeetUpgradeDownload()
       }
     case .parakeetRetry:
@@ -490,7 +501,8 @@ struct SpeechEngineStatusRow: View {
       if cancel {
         setup.whisperSetup.cancelDownload()
       } else {
-        selectWhenAccepted(setup.whisperSetup.downloadModel())
+        let undo = onSelectEngine?()
+        undoIfRefused(setup.whisperSetup.downloadModel(), undo)
       }
     case .whisperDetect:
       Task { await setup.whisperSetup.detectState() }

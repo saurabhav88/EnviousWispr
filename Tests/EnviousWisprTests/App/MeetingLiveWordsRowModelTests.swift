@@ -885,6 +885,12 @@ struct MeetingLiveWordsRowModelTests {
     #expect(!rig.model.appleKeptListBlocks("fr-FR"), "a kept language is never blocked")
     #expect(rig.model.selectAndDownloadApple("de-DE") == .notNeeded)
     #expect(rig.mac.installCalls == ["fr-FR"], "no download refused by the limit was started")
+    for _ in 0..<50 where rig.model.selectedLanguage != "de-DE" { await rig.model.refresh() }
+    #expect(
+      rig.model.downloadRefusal == LivePreviewSettingsCopy.meetingKeptFull,
+      "the row says why instead of offering a Download that is refused")
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
+    await rig.model.refresh()
 
     rig.model.askToRemoveApplePack("fr-FR")
     #expect(rig.model.appleRemoveConfirming == "fr-FR", "Remove asks first")
