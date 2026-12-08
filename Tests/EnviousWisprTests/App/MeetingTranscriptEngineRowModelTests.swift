@@ -66,11 +66,13 @@ struct MeetingTranscriptEngineRowModelTests {
     #expect(settings.meetingTranscriptEngine == .parakeet, "refused: the previous choice is back")
 
     let later = model.selectForSetup(.whisper)
-    model.select(.parakeet)
-    model.select(.whisper)  // a newer pick of the same model is still the user's
-    settings.meetingTranscriptEngine = .parakeet
+    model.select(.whisper)  // a newer pick of the same model is the user's own
     later()
-    #expect(settings.meetingTranscriptEngine == .parakeet, "a newer choice is never overwritten")
+    #expect(settings.meetingTranscriptEngine == .whisper, "a newer pick of Whisper survives")
+    let again = model.selectForSetup(.parakeet)
+    model.select(.whisper)
+    again()
+    #expect(settings.meetingTranscriptEngine == .whisper, "a newer other model survives")
   }
 
   @Test("#5282: Switch to Whisper is offered during a meeting only when Whisper is ready")

@@ -357,11 +357,14 @@ final class MeetingLiveWordsRowModel {
       }
     }
     // #5282: the kept list is full and this language is not kept: Download would be refused.
+    // Where macOS keeps no languages at all, no Remove can help.
+    let keptFull =
+      appleKeepLimit == 0 ? LivePreviewSettingsCopy.keptZeroCapacity : LivePreviewSettingsCopy.meetingKeptFull
     switch status {
     case .notDownloaded(.apple, let tag), .failed(.apple, let tag):
-      if appleKeptListBlocks(tag) { return LivePreviewSettingsCopy.meetingKeptFull }
+      if appleKeptListBlocks(tag) { return keptFull }
     case .notSetUp(let suggestion?) where suggestion.engine == .apple:
-      if appleKeptListBlocks(suggestion.language) { return LivePreviewSettingsCopy.meetingKeptFull }
+      if appleKeptListBlocks(suggestion.language) { return keptFull }
     default: break
     }
     // #4325: only Apple's installer waits for the meeting; a Universal Download press queues.

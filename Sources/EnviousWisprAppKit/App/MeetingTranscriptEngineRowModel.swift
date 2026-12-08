@@ -36,16 +36,22 @@ final class MeetingTranscriptEngineRowModel {
   /// missing engine's card says Set up model, and a meeting uses the other downloaded engine
   /// until it is back.
   func select(_ engine: MeetingEngineChoice) {
+    selectionRevision += 1
     environment.settings.meetingTranscriptEngine = engine
   }
+
+  /// Every pick bumps this, so a refused setup's rollback never undoes a newer pick, even of the
+  /// same model.
+  @ObservationIgnored private var selectionRevision = 0
 
   /// #5282: a card's Set up model or Resume picks it at once. The returned closure puts the
   /// previous choice back (for a refused download), only while this pick is still the saved one.
   func selectForSetup(_ engine: MeetingEngineChoice) -> @MainActor () -> Void {
     let previous = environment.settings.meetingTranscriptEngine
     select(engine)
+    let mine = selectionRevision
     return { [weak self] in
-      guard let self, previous != engine,
+      guard let self, previous != engine, self.selectionRevision == mine,
         self.environment.settings.meetingTranscriptEngine == engine
       else { return }
       self.select(previous)

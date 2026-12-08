@@ -769,6 +769,11 @@ struct MeetingLiveWordsRowModelTests {
     let german = try #require(content.extraSections.flatMap(\.rows).first { $0.code == "de-DE" })
     #expect(german.subtitle == LivePreviewSettingsCopy.keptZeroCapacity)
     #expect(content.managedSection == nil, "no kept list and nothing to explain")
+    _ = rig.model.selectAndDownloadApple("de-DE")
+    for _ in 0..<50 where rig.model.selectedLanguage != "de-DE" { await rig.model.refresh() }
+    #expect(
+      rig.model.downloadRefusal == LivePreviewSettingsCopy.keptZeroCapacity,
+      "the row never asks for a Remove that cannot exist")
   }
 
   @Test("#5282: an Apple row built before a switch to Universal landed never saves Apple again")

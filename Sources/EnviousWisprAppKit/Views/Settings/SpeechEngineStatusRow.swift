@@ -488,8 +488,12 @@ struct SpeechEngineStatusRow: View {
       if cancel {
         modelDelivery?.cancelParakeetUpgradeDownload()
       } else {
-        _ = onSelectEngine?()
-        modelDelivery?.resumeParakeetUpgradeDownload()
+        let undo = onSelectEngine?()
+        if let request = modelDelivery?.resumeParakeetUpgradeDownload() {
+          undoIfRefused(request, undo)
+        } else {
+          undo?()
+        }
       }
     case .parakeetRetry:
       if cancel {
