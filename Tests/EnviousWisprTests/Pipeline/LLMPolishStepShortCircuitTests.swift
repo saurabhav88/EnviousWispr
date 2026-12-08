@@ -22,10 +22,12 @@ struct LLMPolishStepShortCircuitTests {
   private actor InvocationCounter {
     private(set) var count = 0
     private(set) var systemPrompt: String?
+    private(set) var outputTokens: OutputTokenPolicy?
 
-    func record(systemPrompt: String) {
+    func record(systemPrompt: String, outputTokens: OutputTokenPolicy? = nil) {
       count += 1
       self.systemPrompt = systemPrompt
+      self.outputTokens = outputTokens
     }
   }
 
@@ -43,7 +45,7 @@ struct LLMPolishStepShortCircuitTests {
       config: LLMProviderConfig,
       onToken: (@Sendable (String) -> Void)?
     ) async throws -> LLMResult {
-      await counter.record(systemPrompt: instructions.systemPrompt)
+      await counter.record(systemPrompt: instructions.systemPrompt, outputTokens: config.outputTokens)
       return LLMResult(polishedText: result, stoppedEarly: stoppedEarly)
     }
   }
@@ -330,6 +332,34 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.polishedText == reply)
     #expect(result.acceptedTranslationTarget == spanish)
     #expect(reported == [spanish])
+  }
+
+  @Test("A hosted Ollama translation asks for a reply budget sized for another script")
+  func hostedOllamaTranslationGetsTranslationBudget() async throws {
+    let japanese = try #require(DictationTranslationTarget(rawValue: "ja"))
+    let text = String(repeating: "Please review the budget before the meeting. ", count: 20)
+    let counter = InvocationCounter()
+    let step = makeOllamaStep(counter: counter, result: "unused", remote: true)
+    var input = TextProcessingContext(text: text, language: "en")
+    input.requestedTranslationTarget = japanese
+
+    _ = try await step.process(input)
+
+    #expect(await counter.outputTokens == .capped(text.count * 2))
+  }
+
+  @Test("A local Ollama model keeps the same-language reply budget with a saved target")
+  func localOllamaKeepsSameLanguageBudget() async throws {
+    let japanese = try #require(DictationTranslationTarget(rawValue: "ja"))
+    let text = String(repeating: "Please review the budget before the meeting. ", count: 20)
+    let counter = InvocationCounter()
+    let step = makeOllamaStep(counter: counter, result: "unused", remote: false)
+    var input = TextProcessingContext(text: text, language: "en")
+    input.requestedTranslationTarget = japanese
+
+    _ = try await step.process(input)
+
+    #expect(await counter.outputTokens == .capped(text.count / 3 + 100))
   }
 
   @Test("A hosted Ollama translation cut off by the token cap is rejected, not pasted")

@@ -1209,9 +1209,20 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       throw LLMError.providerUnavailable
     }
 
+    // #5005: Ollama translates only when this take's model gets the cloud prompt (a hosted
+    // model). The planner's own family decides, so S1-mini and EG-1 ids keep their training
+    // prompts. A local model gets today's same-language prompt and the take is not a
+    // translation. This one target feeds the prompt, the output budget, the chatter strip and
+    // acceptance.
+    let effectiveTarget =
+      provider == .ollama
+        && DefaultPromptPlanner.family(
+          for: provider, modelID: model, ollamaIsRemote: ollamaRemote,
+          egOneFamily: .egOneFixed) != .cloudFixed
+      ? nil : translationTarget
     let config = providerConfig(
       context: context, provider: provider, model: model, cloudModelList: cloudModelList,
-      ollamaThinks: ollamaThinks)
+      ollamaThinks: ollamaThinks, translating: effectiveTarget != nil)
     let outputTokens = config.outputTokens
     let thinking = config.thinking
 
@@ -1326,16 +1337,6 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       }
     }
 
-    // #5005: Ollama translates only when this take's model gets the cloud prompt (a hosted
-    // model). The planner's own family decides, so S1-mini and EG-1 ids keep their training
-    // prompts. A local model gets today's same-language prompt and the take is not a
-    // translation. This one target feeds the prompt, the chatter strip and acceptance.
-    let effectiveTarget =
-      provider == .ollama
-        && DefaultPromptPlanner.family(
-          for: provider, modelID: model, ollamaIsRemote: ollamaRemote,
-          egOneFamily: .egOneFixed) != .cloudFixed
-      ? nil : translationTarget
     reportTranslationAdmission(effectiveTarget)
     let plan = promptPlan(
       context: context, provider: provider, model: model, ollamaRemote: ollamaRemote,
@@ -1505,7 +1506,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
   private func providerConfig(
     context: TextProcessingContext, provider: LLMProvider, model: String,
-    cloudModelList: CloudModelList?, ollamaThinks: Bool?
+    cloudModelList: CloudModelList?, ollamaThinks: Bool?, translating: Bool = false
   ) -> LLMProviderConfig {
     let keychainId: String? =
       switch provider {
@@ -1540,7 +1541,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       )
     let outputTokens = Self.outputTokenPolicy(
       provider: provider, textCount: context.text.count,
-      thinks: ollamaThinks)
+      thinks: ollamaThinks, translating: translating)
 
     // Prefer live LID but fall back to the context's persisted language so
     // standalone callers that clear `languageDetection` (crash-recovery's
@@ -1985,7 +1986,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// polish. Local engines and Claude keep explicit caps. Static and pure
   /// for fixture testing.
   nonisolated static func outputTokenPolicy(
-    provider: LLMProvider, textCount: Int, thinks: Bool?
+    provider: LLMProvider, textCount: Int, thinks: Bool?, translating: Bool = false
   ) -> OutputTokenPolicy {
     switch provider {
     case .ollama:
@@ -2021,7 +2022,14 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         thinks == false
         ? LLMConstants.ollamaMaxTokens
         : LLMConstants.ollamaThinkingMaxTokens
-      return .capped(max(textCount / 3 + 100, floor))
+      // #5005: a translation is budgeted by the SOURCE, not by the reply, and a reply in
+      // another script can need more tokens than the source has characters (English into
+      // Japanese, Korean into English). The `count/3` estimate assumes same-language Latin
+      // output, so it cut long translations off and the truncation check delivered the
+      // source instead. Two tokens per source character gives that headroom; only hosted
+      // Ollama models translate, and the pipeline timeout still bounds wall-clock.
+      let scaled = translating ? textCount * 2 : textCount / 3 + 100
+      return .capped(max(scaled, floor))
     case .egOne:
       // #1271: character-count cap, CJK-safe shape (Codex r14) — the
       // Ollama-style `count/3` estimate assumes spaced Latin text and
