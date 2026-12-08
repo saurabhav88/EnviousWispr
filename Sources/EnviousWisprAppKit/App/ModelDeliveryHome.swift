@@ -2536,16 +2536,16 @@ final class ModelDeliveryHome {
         self?.onEGMStateChanged?()
         await AppLogger.shared.log(
           "EG-M removal aborted: helper process is still running",
-          level: .error, category: "Delivery")
+          level: .info, category: "Delivery")
         return
       }
-      let outcome = await handle.remove()
-      if case .failed(let failure) = outcome {
+      let removed = await handle.remove()
+      if !removed {
         self?.egmRemovalFailed = true
         self?.onEGMStateChanged?()
         await AppLogger.shared.log(
-          "EG-M removal failed: \(failure.reason.rawValue)",
-          level: .error, category: "Delivery")
+          "EG-M removal failed",
+          level: .info, category: "Delivery")
       }
     }
   }

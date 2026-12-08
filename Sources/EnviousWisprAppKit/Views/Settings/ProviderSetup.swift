@@ -3237,9 +3237,7 @@ struct ProviderSetupSection: View {
   /// catalog has not caught up with — the control is then merely unhelpful
   /// rather than wrong, and warm-up itself still refuses to run for it.
   private var selectedOllamaModelIsRemote: Bool {
-    let canonical = OllamaSetupService.canonicalModelName(surfaceCloudModel)
-    return setup.ollamaSetup.downloadedModels
-      .first { $0.canonicalName == canonical }?.facts.isRemote ?? false
+    setup.ollamaSetup.modelIsHosted(surfaceCloudModel)
   }
 
   /// Prepare: loads the chosen local model into memory ahead of the next dictation. The four
@@ -3678,5 +3676,15 @@ enum ModelFieldLabel {
         ? String(localized: "No model selected") : PolishSetupSurfaceCopy.chooseAModel
     }
     return CloudModelPresentation.label(for: chosen, provider: provider, models: models, list: list)
+  }
+}
+
+extension OllamaSetupService {
+  /// #1914: whether `model` runs on Ollama's servers, looked up in the downloaded catalog by
+  /// canonical name. Unknown reads as not hosted. The one lookup behind the warm-up control and
+  /// the dictation-translation row (#5005).
+  func modelIsHosted(_ model: String) -> Bool {
+    let canonical = Self.canonicalModelName(model)
+    return downloadedModels.first { $0.canonicalName == canonical }?.facts.isRemote ?? false
   }
 }

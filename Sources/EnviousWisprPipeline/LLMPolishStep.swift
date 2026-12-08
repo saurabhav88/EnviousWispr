@@ -967,6 +967,18 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   var wallNow: @MainActor () -> Date = { Date() }
 
   public func process(_ context: TextProcessingContext) async throws -> TextProcessingContext {
+    try await process(context, reportTranslationAdmission: { _ in })
+  }
+
+  /// #5005: `reportTranslationAdmission` is called once, just before the prompt is planned, with
+  /// the translation target this take actually sends. A local Ollama model reports nil. The
+  /// runner keeps that answer for the thrown and timed-out paths, where the step's returned
+  /// context never reaches it, so finalization never calls a take that was never asked to
+  /// translate a failed translation.
+  func process(
+    _ context: TextProcessingContext,
+    reportTranslationAdmission: @MainActor (DictationTranslationTarget?) -> Void
+  ) async throws -> TextProcessingContext {
     let fileBatchInput = self.fileBatchInput
     setupObservation = SetupObservation()
     // #3105: every caller (live take, file-import part, re-polish, recovery
@@ -994,8 +1006,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     let usesDirectCloud = CloudModelMemory.cloudProviders.contains(provider)
     let translationTarget: DictationTranslationTarget? = context.requestedTranslationTarget.flatMap
     { target in
-      provider.supportsDictationTranslation
-        && target.rawValue != LanguageNormalizer.baseCode(context.language)
+      provider.supportsDictationTranslation && !target.matchesSpokenLanguage(context.language)
         ? target : nil
     }
     // #4353 D6: the operation's cloud model list, read with provider and model; every request
@@ -1213,9 +1224,20 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       throw LLMError.providerUnavailable
     }
 
+    // #5005: Ollama translates only when this take's model gets the cloud prompt (a hosted
+    // model). The planner's own family decides, so S1-mini and EG-1 ids keep their training
+    // prompts. A local model gets today's same-language prompt and the take is not a
+    // translation. This one target feeds the prompt, the output budget, the chatter strip and
+    // acceptance.
+    let effectiveTarget =
+      provider == .ollama
+        && DefaultPromptPlanner.family(
+          for: provider, modelID: model, ollamaIsRemote: ollamaRemote,
+          egOneFamily: .egOneFixed) != .cloudFixed
+      ? nil : translationTarget
     let config = providerConfig(
       context: context, provider: provider, model: model, cloudModelList: cloudModelList,
-      ollamaThinks: ollamaThinks)
+      ollamaThinks: ollamaThinks, translating: effectiveTarget != nil)
     let outputTokens = config.outputTokens
     let thinking = config.thinking
 
@@ -1330,10 +1352,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       }
     }
 
+    reportTranslationAdmission(effectiveTarget)
     let plan = promptPlan(
       context: context, provider: provider, model: model, ollamaRemote: ollamaRemote,
       s1Control: s1Control, vocabularySnapshot: vocabularySnapshot,
-      namedLanguage: egOneDecision?.namedLanguage, translationTarget: translationTarget)
+      namedLanguage: egOneDecision?.namedLanguage, translationTarget: effectiveTarget)
     let envelope: PromptEnvelope
     if let batch = fileBatchInput {
       guard provider == batch.members[0].provider, model == batch.members[0].model,
@@ -1410,8 +1433,15 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // This source-owning boundary replaces connector chatter stripping. Native
     // cleaned-empty skips still precede completion breadcrumbs and warmth stamps.
     // An opening translated into another language won't match the source words.
+    // #5005: Ollama (at its token cap) and Gemini (no finish reason, or CONTINUATION) mark an
+    // unfinished reply but return it; a partial translation would paste as if complete, since
+    // the same-language length checks do not run on a translation. OpenAI and Claude reject
+    // their capped replies in the connector.
+    if effectiveTarget != nil && response.stoppedEarly {
+      throw LLMError.classified(.outputTruncated)
+    }
     let result =
-      translationTarget == nil
+      effectiveTarget == nil
       ? try response.removingModelChatter(dictation: context.text, provider: provider)
       : response
     let llmEnd = CFAbsoluteTimeGetCurrent()
@@ -1457,7 +1487,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
     return finishCleanedResult(
       result, context: context, mode: plan.mode, provider: provider, model: model,
-      ollamaRemote: ollamaRemote, family: plan.family, translationTarget: translationTarget)
+      ollamaRemote: ollamaRemote, family: plan.family, translationTarget: effectiveTarget)
   }
 
   private func promptPlan(
@@ -1500,7 +1530,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
   private func providerConfig(
     context: TextProcessingContext, provider: LLMProvider, model: String,
-    cloudModelList: CloudModelList?, ollamaThinks: Bool?
+    cloudModelList: CloudModelList?, ollamaThinks: Bool?, translating: Bool = false
   ) -> LLMProviderConfig {
     let keychainId: String? =
       switch provider {
@@ -1535,7 +1565,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       )
     let outputTokens = Self.outputTokenPolicy(
       provider: provider, textCount: context.text.count,
-      thinks: ollamaThinks)
+      thinks: ollamaThinks, translating: translating)
 
     // Prefer live LID but fall back to the context's persisted language so
     // standalone callers that clear `languageDetection` (crash-recovery's
@@ -1591,15 +1621,13 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       ctx.symbolTokens = nil
       return ctx
     }
-    let crossLanguageSource =
-      translationTarget == nil
-      ? nil : LanguageNormalizer.baseCode(context.language)
     let validation = validatePolishOutput(
       polished: result.polishedText,
       original: context.text,
       mode: mode,
       provider: provider, model: model, policy: policy,
-      crossLanguageSource: crossLanguageSource
+      translationTarget: translationTarget,
+      sourceLanguageKnown: LanguageNormalizer.baseCode(context.language) != nil
     )
     let validatedText = validation.text
 
@@ -1723,6 +1751,30 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     return counts
   }
 
+  /// #5005: how often `token` appears in a translation as a whole literal. A translation can
+  /// join a URL or path to words with no space (Japanese 「https://example.com/docs」を), so the
+  /// token need not stand alone, but it must start its slash run and the next character must
+  /// not continue it: neither `/clear-all` nor `//clear` counts as `/clear`. Words joined by a
+  /// slash (`tea/coffee`) cannot be told apart from a relative path (`src/docs`), so they are
+  /// kept like every other token and a translation that rewrites them falls back.
+  nonisolated static func literalOccurrences(of token: String, in text: String) -> Int {
+    var count = 0
+    var searchStart = text.startIndex
+    while let range = text.range(of: token, range: searchStart..<text.endIndex) {
+      let previous =
+        range.lowerBound > text.startIndex
+        ? text[text.index(before: range.lowerBound)] : nil
+      let next = range.upperBound < text.endIndex ? text[range.upperBound] : nil
+      let continues =
+        next.map {
+          $0.isASCII && ($0.isLetter || $0.isNumber || "-_~%+=&#@$".contains($0))
+        } ?? false
+      if !continues && previous != "/" && previous != "\\" { count += 1 }
+      searchStart = range.upperBound
+    }
+    return count
+  }
+
   /// Validate LLM polish output with mode-aware thresholds.
   /// Falls back to original text when the output looks like a hallucination,
   /// content drop, question-to-answer conversion, or (#3038, Guard 4) when it lost a
@@ -1730,17 +1782,24 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   func validatePolishOutput(
     polished: String, original: String, mode: PolishMode,
     provider: LLMProvider, model: String, policy: ResultPolicy = .ordinary,
-    crossLanguageSource: String? = nil
+    translationTarget: DictationTranslationTarget? = nil, sourceLanguageKnown: Bool = true
   ) -> PolishValidation {
     guard !original.isEmpty else {
       return PolishValidation(text: polished, guardName: nil, symbolTokens: nil)
     }
 
-    if crossLanguageSource != nil, polished.utf8.elementsEqual(original.utf8) {
+    // #5005: a translation is a different text in another language, so the length, word-count
+    // and question checks below cannot compare it with the source (a correct Japanese, Korean,
+    // Vietnamese or Greek translation failed them). It keeps the echo check and the symbol check.
+    // Keyed on the requested target, not the source: a take whose spoken language was not
+    // detected is still a translation. The echo check alone needs a detected source: with none,
+    // an unchanged reply may already be in the target language (French said, French chosen).
+    let translating = translationTarget != nil
+    if translating, sourceLanguageKnown, polished.utf8.elementsEqual(original.utf8) {
       return PolishValidation(text: original, guardName: "translation_echo", symbolTokens: nil)
     }
 
-    if policy == .ordinary {
+    if policy == .ordinary && !translating {
       // Mode-aware thresholds (from plan Appendix C).
       //
       // #1948: ONLY `.message` is reachable in production. `DefaultPromptPlanner` forces it for
@@ -1769,11 +1828,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         contentDropFraction = (1, 3)
       }
 
-      // A character ratio cannot compare unsegmented source text with translated words.
-      // Claude still caps generation and rejects a truncated reply.
-      let unsegmentedTranslation =
-        crossLanguageSource.map(LanguageTypes.isUnsegmentedScript) ?? false
-      if !unsegmentedTranslation && polished.count > expansionThreshold {
+      if polished.count > expansionThreshold {
         Task {
           await AppLogger.shared.log(
             "LLM polish validator: expansion \(polished.count)/\(original.count) chars "
@@ -1804,11 +1859,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
     }
 
-    // An English opening like "Do not" does not identify a question across languages.
-    let inferFromOpening = crossLanguageSource == nil
-    if looksLikeQuestion(original, inferFromOpening: inferFromOpening)
-      && !looksLikeQuestion(polished, inferFromOpening: inferFromOpening)
-    {
+    if !translating && looksLikeQuestion(original) && !looksLikeQuestion(polished) {
       Task {
         await AppLogger.shared.log(
           "LLM polish validator: question-to-answer conversion detected — "
@@ -1831,8 +1882,13 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     let total = originalTokens.values.reduce(0, +)
     if total > 0 {
       let polishedTokens = Self.symbolTokens(in: polished)
+      let lowerPolished = polished.lowercased()
       let missing = originalTokens.reduce(0) {
-        $0 + max(0, $1.value - (polishedTokens[$1.key] ?? 0))
+        let kept =
+          translating
+          ? Self.literalOccurrences(of: $1.key, in: lowerPolished)
+          : polishedTokens[$1.key] ?? 0
+        return $0 + max(0, $1.value - kept)
       }
       if missing > 0 {
         Task {
@@ -1852,9 +1908,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// Conservative question detection using strong signals only.
   /// Returns true if the text contains `?` or full-width `？`, or starts with an interrogative pattern.
   /// Leading fillers and common preambles are stripped before checking.
-  private func looksLikeQuestion(_ text: String, inferFromOpening: Bool) -> Bool {
+  private func looksLikeQuestion(_ text: String) -> Bool {
     if text.contains("?") || text.contains("\u{FF1F}") { return true }
-    guard inferFromOpening else { return false }
 
     // Strip leading fillers to find the real sentence start.
     let fillers: Set<String> = ["um", "uh", "so", "like", "well", "okay", "ok"]
@@ -1958,7 +2013,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// polish. Local engines and Claude keep explicit caps. Static and pure
   /// for fixture testing.
   nonisolated static func outputTokenPolicy(
-    provider: LLMProvider, textCount: Int, thinks: Bool?
+    provider: LLMProvider, textCount: Int, thinks: Bool?, translating: Bool = false
   ) -> OutputTokenPolicy {
     switch provider {
     case .ollama:
@@ -1994,7 +2049,14 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         thinks == false
         ? LLMConstants.ollamaMaxTokens
         : LLMConstants.ollamaThinkingMaxTokens
-      return .capped(max(textCount / 3 + 100, floor))
+      // #5005: a translation is budgeted by the SOURCE, not by the reply, and a reply in
+      // another script can need more tokens than the source has characters (English into
+      // Japanese, Korean into English). The `count/3` estimate assumes same-language Latin
+      // output, so it cut long translations off and the truncation check delivered the
+      // source instead. Two tokens per source character gives that headroom; only hosted
+      // Ollama models translate, and the pipeline timeout still bounds wall-clock.
+      let scaled = translating ? textCount * 2 : textCount / 3 + 100
+      return .capped(max(scaled, floor))
     case .egOne:
       // #1271: character-count cap, CJK-safe shape (Codex r14) — the
       // Ollama-style `count/3` estimate assumes spaced Latin text and

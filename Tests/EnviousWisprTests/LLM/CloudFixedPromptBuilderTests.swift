@@ -94,6 +94,28 @@ struct CloudFixedPromptBuilderTests {
     #expect(messages[1].content == "Transcript to translate:\n\nMira can send the key.")
   }
 
+  @Test("A target beyond the pilot's three is named in English for every cloud engine",
+        arguments: [LLMProvider.claude, .openAI, .gemini])
+  func translationNamesAnyDictationLanguage(provider: LLMProvider) throws {
+    let spanish = try #require(DictationTranslationTarget(rawValue: "es"))
+    let input = PromptBuildInput(
+      transcript: "Mira can send the key.",
+      provider: provider,
+      modelID: "model",
+      appName: nil,
+      language: nil,
+      polishVocabulary: PolishVocabulary(terms: [], generation: 0),
+      languageDetection: LanguageDetectionResult(
+        lang: "en", confidence: 0.95, margin: 0.9, tier: .highAuto,
+        voicedDuration: 3, abstained: false, usedSessionPrior: false),
+      backend: .whisper,
+      translationTarget: spanish)
+    let messages = DefaultPromptPlanner().plan(input: input).envelope.messages
+
+    #expect(messages[0].content.contains("Translate this dictation into Spanish."))
+    #expect(messages[0].content.contains("into es") == false)
+  }
+
   // MARK: - Mode invariance (the whole premise: no per-transcript segregation)
 
   @Test("mode is ignored — inline and structured produce identical envelopes")

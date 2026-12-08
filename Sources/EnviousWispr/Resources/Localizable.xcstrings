@@ -21210,24 +21210,24 @@
         }
       }
     },
-    "Dictation translation requires Claude in AI Polish." : {
+    "Dictation translation needs Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zum Übersetzen von Diktaten muss Claude in der KI-Nachbearbeitung ausgewählt sein."
+            "value" : "Zum Übersetzen von Diktaten muss in der KI-Nachbearbeitung Claude, OpenAI, Gemini oder ein Ollama-Cloud-Modell ausgewählt sein."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La traduction des dictées nécessite Claude dans la Retouche IA."
+            "value" : "La traduction des dictées nécessite Claude, OpenAI, Gemini ou un modèle cloud Ollama dans la Retouche IA."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La traducción del dictado requiere seleccionar Claude en Pulido con IA."
+            "value" : "La traducción del dictado requiere seleccionar Claude, OpenAI, Gemini o un modelo en la nube de Ollama en Pulido con IA."
           }
         }
       }
@@ -67231,24 +67231,24 @@
         }
       }
     },
-    "When Claude is selected, translate new dictations across apps into the chosen language after recording." : {
+    "When a cloud AI engine is selected, translate new dictations across apps into the chosen language after recording." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist Claude ausgewählt, werden neue Diktate nach Abschluss appübergreifend in die gewählte Zielsprache übersetzt."
+            "value" : "Wenn eine Cloud-KI-Engine ausgewählt ist, werden neue Diktate nach der Aufnahme appübergreifend in die gewählte Sprache übersetzt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si vous sélectionnez Claude, vos nouvelles dictées sont traduites après l’enregistrement, dans la langue de votre choix, quelle que soit l’app utilisée."
+            "value" : "Si vous sélectionnez un moteur d’IA dans le cloud, vos nouvelles dictées sont traduites après l’enregistrement, dans la langue de votre choix, quelle que soit l’app utilisée."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si eliges Claude, los nuevos dictados se traducen al idioma elegido después de grabarlos, sea cual sea la app en la que dictes."
+            "value" : "Si eliges un motor de IA en la nube, los nuevos dictados se traducen al idioma elegido después de grabarlos, sea cual sea la app en la que dictes."
           }
         }
       }
