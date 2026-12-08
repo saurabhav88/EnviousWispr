@@ -2520,6 +2520,7 @@ final class ModelDeliveryHome {
     egmAutomaticDeclined = true
     egmScheduledEpoch = nil
     egmIntentEpoch += 1
+    cancelEGMTransfer()
     egmRemovalTask = Task { [weak self] in
       await self?.drainEGMHoldersBeforeRemoval?()
       _ = await handle.remove()

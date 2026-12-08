@@ -85,9 +85,18 @@ final class EGMSummaryEngine {
     let connection: LocalPolishLaunchConnection
   }
 
+  private struct WeakAttempt {
+    weak var value: Attempt?
+  }
+
   private(set) var isTerminating = false
   private let ownedChild = OSAllocatedUnfairLock<OwnedChild?>(initialState: nil)
-  private weak var activeAttempt: Attempt?
+  private var liveAttempts: [ObjectIdentifier: WeakAttempt] = [:]
+  private var removalEpoch: UInt64 = 0
+  private var activeRemovalCount = 0
+  private var isRemoving: Bool { activeRemovalCount > 0 }
+  private var activeBorrowCount = 0
+  private var activeTeardowns: [ObjectIdentifier: Task<Void, Never>] = [:]
   private var activeOrphanSweepTask: Task<Void, Never>?
   private let send: LocalPolishHelperExchange.Perform
   private let customVocabulary: @MainActor () -> String
@@ -118,8 +127,17 @@ final class EGMSummaryEngine {
     return Self.filesExist(in: resolvedModelDirectory)
   }
 
+  private func pruneLiveAttempts() {
+    liveAttempts = liveAttempts.filter { $0.value.value != nil }
+  }
+
   func beginTermination() {
     isTerminating = true
+    removalEpoch &+= 1
+    pruneLiveAttempts()
+    for entry in liveAttempts.values {
+      entry.value?.markFinishedDuringTermination()
+    }
     let child = ownedChild.withLock { current -> OwnedChild? in
       let taken = current
       current = nil
@@ -133,45 +151,76 @@ final class EGMSummaryEngine {
     }
   }
 
-  /// Stops and awaits any running EG-M helper before model removal deletes files on disk,
-  /// without setting `isTerminating` so a subsequent re-download works in the same launch.
+  /// Stops and awaits any running EG-M helper and teardown/sweep tasks before model removal deletes
+  /// files on disk, without setting `isTerminating` so a subsequent re-download works in the same launch.
   func stopForRemoval() async {
-    if let attempt = activeAttempt {
-      activeAttempt = nil
-      await attempt.finish()
+    activeRemovalCount += 1
+    removalEpoch &+= 1
+    defer { activeRemovalCount -= 1 }
+
+    while true {
+      pruneLiveAttempts()
+      let currentAttempts = liveAttempts.values.compactMap(\.value)
+      for attempt in currentAttempts {
+        await attempt.finish()
+      }
+      if let child = clearOwnedChild() {
+        await terminateAndAwaitExitTracking(child: child)
+      }
+      await awaitActiveTeardowns()
+      if let sweep = activeOrphanSweepTask {
+        await sweep.value
+      }
+      pruneLiveAttempts()
+      let hasChild = ownedChild.withLock { $0 != nil }
+      if liveAttempts.isEmpty && !hasChild && activeTeardowns.isEmpty
+        && activeOrphanSweepTask == nil
+      {
+        break
+      }
     }
-    let child = ownedChild.withLock { current -> OwnedChild? in
-      let taken = current
-      current = nil
-      return taken
+  }
+
+  private func awaitActiveTeardowns() async {
+    while let task = activeTeardowns.values.first {
+      await task.value
     }
-    if let child {
+  }
+
+  private func terminateAndAwaitExitTracking(child: OwnedChild) async {
+    let task = Task {
       await Self.terminateAndAwaitExit(child: child)
     }
+    let token = ObjectIdentifier(child.process)
+    activeTeardowns[token] = task
+    await task.value
+    activeTeardowns.removeValue(forKey: token)
   }
 
-  private func awaitActiveOrphanSweep() async {
-    while let sweep = activeOrphanSweepTask {
-      await sweep.value
-    }
-  }
-
-  /// Sweeps leftover `Runtime/eg-m/llama-server-egm` processes on launch when no attempt is active.
-  func reapOrphansIfIdle() async {
+  private func runOrphanSweep(binaryPath: String, requireIdle: Bool) async {
     if let existing = activeOrphanSweepTask {
       await existing.value
-      return
+      if requireIdle { return }
     }
-    let hasChild = ownedChild.withLock { $0 != nil }
-    guard !hasChild, activeAttempt == nil, !isTerminating else { return }
-    let binaryPath = Self.serverSymlinkURL.path
-    // Detached utility task so the synchronous `pkill` + wait never blocks the main actor at launch.
+    if requireIdle {
+      pruneLiveAttempts()
+      let hasChild = ownedChild.withLock { $0 != nil }
+      guard !hasChild, liveAttempts.isEmpty, activeTeardowns.isEmpty,
+        activeBorrowCount == 0, !isTerminating, !isRemoving
+      else { return }
+    }
+    // Detached utility task so the synchronous `pkill` + wait never blocks the main actor.
     let sweep = Task.detached(priority: .utility) {
       EGMSummaryEngine.reapOrphans(binaryPath: binaryPath)
     }
     activeOrphanSweepTask = sweep
     await sweep.value
     activeOrphanSweepTask = nil
+  }
+
+  /// Sweeps leftover `Runtime/eg-m/llama-server-egm` processes on launch when no attempt is active.
+  func reapOrphansIfIdle() async {
+    await runOrphanSweep(binaryPath: Self.serverSymlinkURL.path, requireIdle: true)
   }
 
   private nonisolated static func reapOrphans(binaryPath: String) {
@@ -190,11 +239,12 @@ final class EGMSummaryEngine {
   }
 
   func prepare() -> Result<MeetingSummaryProviders.Prepared, MeetingSummaryProviders.Unavailable> {
-    guard !isTerminating, LLMProvider.isEGMSupported(), isInstalled else {
+    pruneLiveAttempts()
+    guard !isTerminating, !isRemoving, LLMProvider.isEGMSupported(), isInstalled else {
       return .failure(.notReady)
     }
-    let attempt = Attempt(engine: self)
-    activeAttempt = attempt
+    let attempt = Attempt(engine: self, removalEpoch: removalEpoch)
+    liveAttempts[ObjectIdentifier(attempt)] = WeakAttempt(value: attempt)
     return .success(
       MeetingSummaryProviders.Prepared(
         execution: .local,
@@ -243,14 +293,30 @@ final class EGMSummaryEngine {
   @MainActor
   final class Attempt {
     private weak var engine: EGMSummaryEngine?
+    private let removalEpoch: UInt64
     private var endpoint: LocalPolishEndpoint?
     private var activeChild: OwnedChild?
     private var finished = false
     private let progressSink = OSAllocatedUnfairLock<(@Sendable (SummaryWriteProgress) -> Void)?>(
       initialState: nil)
 
-    init(engine: EGMSummaryEngine) {
+    init(engine: EGMSummaryEngine, removalEpoch: UInt64) {
       self.engine = engine
+      self.removalEpoch = removalEpoch
+    }
+
+    func markFinishedDuringTermination() {
+      finished = true
+    }
+
+    private func ensureActive(engine: EGMSummaryEngine?) throws -> EGMSummaryEngine {
+      try Task.checkCancellation()
+      guard let engine, !engine.isTerminating, !engine.isRemoving, !finished,
+        engine.removalEpoch == removalEpoch
+      else {
+        throw CancellationError()
+      }
+      return engine
     }
 
     nonisolated func setProgressSink(_ sink: @escaping @Sendable (SummaryWriteProgress) -> Void) {
@@ -263,12 +329,17 @@ final class EGMSummaryEngine {
     }
 
     func borrow() async throws -> MeetingSummaryProviders.BorrowOutcome {
-      guard let engine, !engine.isTerminating, !finished else { throw CancellationError() }
+      let engine = try ensureActive(engine: self.engine)
       if let existing = activeChild, existing.process.isRunning, endpoint != nil {
         return .ready
       }
+      engine.activeBorrowCount += 1
+      defer { engine.activeBorrowCount -= 1 }
+
       emitProgress(SummaryWriteProgress(stage: .startingEngine, fraction: 0.08))
       await teardownActiveChild()
+      await engine.awaitActiveTeardowns()
+      _ = try ensureActive(engine: self.engine)
 
       guard let bundled = EGMSummaryEngine.bundledLlamaServerURL else {
         throw LLMError.requestFailed("Bundled llama-server is missing for EG-M")
@@ -279,18 +350,15 @@ final class EGMSummaryEngine {
         throw LLMError.requestFailed("Invalid EG-M adapter path")
       }
 
+      if let prior = engine.clearOwnedChild() {
+        await engine.terminateAndAwaitExitTracking(child: prior)
+        await engine.awaitActiveTeardowns()
+        _ = try ensureActive(engine: self.engine)
+      }
+
       let symlinkURL = try ensureServerSymlink(to: bundled)
-      await engine.awaitActiveOrphanSweep()
-      guard !engine.isTerminating, !finished, engine.activeAttempt === self else {
-        throw CancellationError()
-      }
-      let symlinkPath = symlinkURL.path
-      await Task.detached(priority: .utility) {
-        EGMSummaryEngine.reapOrphans(binaryPath: symlinkPath)
-      }.value
-      guard !engine.isTerminating, !finished, engine.activeAttempt === self else {
-        throw CancellationError()
-      }
+      await engine.runOrphanSweep(binaryPath: symlinkURL.path, requireIdle: false)
+      _ = try ensureActive(engine: self.engine)
 
       let secret = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
       let connection = try LocalPolishLaunchConnection.create(secret: secret)
@@ -336,7 +404,7 @@ final class EGMSummaryEngine {
         try await waitForHealthy(process: proc, endpoint: ep, send: engine.send)
         connection.removeKeyFile()
         try await verifyLoRAAdapter(endpoint: ep, send: engine.send)
-        guard !engine.isTerminating, !finished else { throw CancellationError() }
+        _ = try ensureActive(engine: self.engine)
         endpoint = ep
         emitProgress(
           SummaryWriteProgress(
@@ -369,7 +437,7 @@ final class EGMSummaryEngine {
       emitProgress(SummaryWriteProgress(stage: initialStage, fraction: band.start))
 
       for attemptThink in [true, false] {
-        try Task.checkCancellation()
+        _ = try ensureActive(engine: self.engine)
         let isMap = stage.hasPrefix("map")
         let maxTokens = isMap ? 1792 : (attemptThink ? 3072 : 2304)
         let payload: [String: Any] = [
@@ -462,12 +530,10 @@ final class EGMSummaryEngine {
     }
 
     func finish() async {
-      guard !finished else { return }
       finished = true
-      if engine?.activeAttempt === self {
-        engine?.activeAttempt = nil
-      }
+      engine?.liveAttempts.removeValue(forKey: ObjectIdentifier(self))
       await teardownActiveChild()
+      await engine?.awaitActiveTeardowns()
     }
 
     private func teardownActiveChild() async {
@@ -476,7 +542,11 @@ final class EGMSummaryEngine {
       activeChild = nil
       guard let child else { return }
       _ = engine?.clearOwnedChild(matching: child.process)
-      await EGMSummaryEngine.terminateAndAwaitExit(child: child)
+      if let engine {
+        await engine.terminateAndAwaitExitTracking(child: child)
+      } else {
+        await EGMSummaryEngine.terminateAndAwaitExit(child: child)
+      }
     }
 
     private func ensureServerSymlink(to target: URL) throws -> URL {

@@ -358,9 +358,12 @@ final class MeetingSummaryOwner {
 
   /// Cancels and drains any active EG-M summary attempts before removing EG-M files from disk.
   func cancelEGMAttemptsForRemoval() async {
-    let egmRunning = attempts.values.filter { $0.provider == .egM }
-    for running in egmRunning { running.task.cancel() }
-    for running in egmRunning { await running.task.value }
+    while true {
+      let egmRunning = attempts.values.filter { $0.provider == .egM }
+      if egmRunning.isEmpty { break }
+      for running in egmRunning { running.task.cancel() }
+      for running in egmRunning { await running.task.value }
+    }
   }
 
   /// The meeting is being deleted: its attempt ends, and this returns once logical attempt and
@@ -535,7 +538,7 @@ final class MeetingSummaryOwner {
         meetingID, attempt: attempt, selection: selection, approvedUserEdit: approvedUserEdit,
         owedAlready: owedAlready, preview: preview)
     }
-    attempts[attempt] = Running(meetingID: meetingID, task: task)
+    attempts[attempt] = Running(meetingID: meetingID, task: task, provider: selection.provider)
     currentAttempt[meetingID] = attempt
   }
 
