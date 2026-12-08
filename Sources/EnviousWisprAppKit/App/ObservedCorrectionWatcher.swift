@@ -318,23 +318,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private(set) var toggledOffMidWatch = 0
   /// Diagnostics: decided corrections kept for the next strong settle or the end release (#5157).
   private(set) var keptForNextSettle = 0
-  /// Diagnostics (#5281): watcher saves whose outcome was fully handled (saved, blocked, kept or
-  /// dropped).
-  private(set) var savesFinished = 0
   /// Diagnostics (#5281): held corrections a strong settle dropped (gone, or no current
   /// occurrence passes the shape check).
   private(set) var weakHoldsDropped = 0
   /// Diagnostics (#5281): accepted settles fully processed, and judge requests whose answer (or
-  /// non-answer) was fully handled. Saves they start are counted in `savesFinished`.
+  /// non-answer) was fully handled.
   private(set) var settlesFinished = 0
   private(set) var judgeAnswersFinished = 0
-  /// Diagnostics (#5281): the current watch still holds a booking baseline, in its own copy, its
-  /// replay metadata or a look-alike hold.
-  var retainsWitnessBaseline: Bool {
-    guard let w = watch else { return false }
-    return w.witnessBaseline != nil || w.lastStrong?.witnessBaseline != nil
-      || w.books.weakHeld.contains { $0.lookAlike != nil }
-  }
   /// `learn_skipped{model_unavailable}` is reported ONCE per launch. The arm
   /// selection is fixed for the process (production has no judge on every
   /// macOS today), so a row per paste would add one contentless event to
@@ -1117,7 +1107,6 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           generation: gen)
       default: break
       }
-      savesFinished += 1
     }
   }
 

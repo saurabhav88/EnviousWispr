@@ -183,12 +183,6 @@ package final class LearnMemory {
     get { disk.afterCommitForTesting }
     set { disk.afterCommitForTesting = newValue }
   }
-  /// Test seam (#5281): runs on the worker right after the look-alike buckets are built and
-  /// before the final file check, so a test can change the file while they are built.
-  package var afterWitnessBucketsForTesting: (() -> Void)? {
-    get { disk.afterWitnessBucketsForTesting }
-    set { disk.afterWitnessBucketsForTesting = newValue }
-  }
   /// Runs on the main actor after a command published a changed snapshot or wrote (or tried a
   /// Forget), so a screen showing the memory (Settings) takes the new summary (#3975). It reads
   /// `snapshot`, never the disk.
@@ -773,7 +767,6 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
   private let lockSyscall: (Int32, Int32) -> Int32
   var afterReadForTesting: (() -> Void)?
   var afterCommitForTesting: (() -> Void)?
-  var afterWitnessBucketsForTesting: (() -> Void)?
 
   init(fileURL: URL, now: @escaping () -> Date, lockSyscall: @escaping (Int32, Int32) -> Int32) {
     self.fileURL = fileURL
@@ -901,7 +894,6 @@ fileprivate final class LearnMemoryDisk: @unchecked Sendable {
       // built is read again rather than published as verified. A first load of a full store
       // parses every key once; later publications parse only the keys they added.
       seen.witnessBuckets = LearnMemory.buckets(seen.pairs, parsed: &witnessParsed)
-      afterWitnessBucketsForTesting?()
       if probe() == seen.probe, listArchives() == seen.archives { return seen }
       seen = freshObservation(repairing: repairing)
     }

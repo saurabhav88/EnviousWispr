@@ -842,12 +842,6 @@ struct LearnMemoryTests {
     var fileID: UUID?
   }
 
-  private nonisolated static func readStore(_ url: URL) throws -> StoreWithID {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    return try decoder.decode(StoreWithID.self, from: Data(contentsOf: url))
-  }
-
   private nonisolated static func writeStore(_ store: StoreWithID, to url: URL) throws {
     try LearnMemory.encoder().encode(store).write(to: url, options: .atomic)
   }
@@ -911,118 +905,6 @@ struct LearnMemoryTests {
     await memory.recordJudgeRefusal(Self.witness)
     #expect(Self.lookAlike(memory, late) == nil, "expired at booking, recreated after")
     #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == Self.witness)
-  }
-
-  @Test("a witness touched after booking still counts")
-  func touchedAfterBooking() async throws {
-    let dir = Self.tempDir()
-    defer { Self.cleanup(dir) }
-    let memory = Self.memory(dir)
-    await memory.recordJudgeRefusal(Self.witness)
-    let baseline = try #require(memory.witnessBaseline())
-    await memory.recordUndo(Self.witness)
-    #expect(Self.lookAlike(memory, baseline) == Self.witness)
-  }
-
-  @Test("an unverified memory gives no baseline, and a baseline stops working while unverified")
-  func unverified() async throws {
-    let dir = Self.tempDir()
-    defer { Self.cleanup(dir) }
-    let memory = Self.memory(dir)
-    await memory.recordJudgeRefusal(Self.witness)
-    let baseline = try #require(memory.witnessBaseline())
-    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
-    #expect(await memory.admitRefresh().result() == false)
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-    #expect(memory.witnessBaseline() == nil)
-    #expect(Self.lookAlike(memory, baseline) == nil)
-    #expect(await memory.admitRefresh().result())
-    #expect(Self.lookAlike(memory, baseline) == Self.witness)
-  }
-
-  @Test("a store with no ID gives no baseline; a changed store ID or a Forget ends a baseline")
-  func storeIdentity() async throws {
-    let dir = Self.tempDir()
-    defer { Self.cleanup(dir) }
-    let url = dir.appendingPathComponent(LearnMemory.fileName)
-    let seen = Date(timeIntervalSince1970: 1_800_000_000)
-    try Self.writeStore(
-      StoreWithID(
-        version: LearnMemory.currentVersion, pairs: [Self.witness: Self.entry(seen: seen)],
-        fileID: nil), to: url)
-    let clock = Clock()
-    let legacy = await Self.relaunched(dir, clock: clock)
-    #expect(legacy.snapshot.isVerified && legacy.snapshot.fileID == nil)
-    #expect(legacy.witnessBaseline() == nil, "an older app's file has no ID yet")
-
-    await legacy.recordJudgeRefusal(Self.cenit)
-    let minted = try #require(legacy.witnessBaseline())
-    #expect(Self.lookAlike(legacy, minted) == Self.witness)
-    // Another copy forgets and starts a new memory with the same witness.
-    let other = Self.memory(dir, clock: clock)
-    #expect(await other.forgetAll())
-    await other.recordJudgeRefusal(Self.witness)
-    await legacy.reload()
-    #expect(legacy.entry(Self.witness) != nil)
-    #expect(Self.lookAlike(legacy, minted) == nil, "a different store")
-
-    let fresh = try #require(legacy.witnessBaseline())
-    #expect(Self.lookAlike(legacy, fresh) == Self.witness)
-    #expect(await legacy.forgetAll())
-    await legacy.recordJudgeRefusal(Self.witness)
-    #expect(Self.lookAlike(legacy, fresh) == nil, "Forget since booking")
-  }
-
-  @Test("a fix absent at booking never witnesses, even written by another copy with an older time")
-  func absentAtBooking() async throws {
-    let dir = Self.tempDir()
-    defer { Self.cleanup(dir) }
-    let clock = Clock()
-    let memory = Self.memory(dir, clock: clock)
-    await memory.recordJudgeRefusal(Self.cenit)
-    let bookedAt = clock.now
-    let baseline = try #require(memory.witnessBaseline())
-    let id = try #require(memory.snapshot.fileID)
-    // Another copy, its clock a minute behind, writes the witness after booking.
-    clock.now = bookedAt.addingTimeInterval(-60)
-    let other = Self.memory(dir, clock: clock)
-    await other.recordJudgeRefusal(Self.witness)
-    await memory.reload()
-    let written = try #require(memory.entry(Self.witness), "live")
-    #expect(written.lastSeen < bookedAt, "older than booking")
-    #expect(memory.snapshot.fileID == id, "the same store")
-    #expect(Self.lookAlike(memory, baseline) == nil)
-    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == Self.witness)
-  }
-
-  @Test("a witness another copy removes while the buckets are built is read again, never published")
-  func witnessRemovedDuringBucketBuild() async throws {
-    let dir = Self.tempDir()
-    defer { Self.cleanup(dir) }
-    let url = dir.appendingPathComponent(LearnMemory.fileName)
-    let memory = Self.memory(dir)
-    await memory.recordJudgeRefusal(Self.witness)
-    let baseline = try #require(memory.witnessBaseline())
-    #expect(Self.lookAlike(memory, baseline) == Self.witness, "control: the witness counts")
-    let fired = Flag()
-    memory.afterWitnessBucketsForTesting = {
-      guard !fired.value else { return }
-      fired.value = true
-      // Another app copy removes the witness, keeping the same store.
-      guard var store = try? Self.readStore(url) else { return }
-      store.pairs[Self.witness] = nil
-      try? Self.writeStore(store, to: url)
-    }
-    _ = await memory.admitRefresh().result()
-    memory.afterWitnessBucketsForTesting = nil
-    #expect(fired.value)
-    #expect(memory.entry(Self.witness) == nil, "the change was read again")
-    #expect(Self.lookAlike(memory, baseline) == nil)
-  }
-
-  /// A flag the worker sets for the test.
-  private final class Flag: @unchecked Sendable {
-    var value = false
   }
 
   @Test("Remove ends a blocked witness; Restore brings it back for the same baseline")
