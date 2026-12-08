@@ -784,6 +784,10 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.settings.meetingLiveWordsEngine == .universal)
     #expect(rig.settings.meetingLiveWordsLanguage == nil, "Universal has no Cantonese")
     #expect(rig.universal.starts == 0, "no transfer hidden behind the missing language")
+    await rig.model.selectLanguage("en", listedFor: .universal)
+    #expect(rig.universal.starts == 1, "the pick that completes the choice asks for the download")
+    await rig.model.selectLanguage("fr", listedFor: .universal)
+    #expect(rig.universal.starts == 1, "a later language change asks nothing more")
   }
 
   @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")

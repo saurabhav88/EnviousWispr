@@ -145,7 +145,8 @@ struct LanguageLockSheet: View {
           ForEach(content.extraSections.filter { !$0.rows.isEmpty }) { section in
             rowsSection(heading: section.heading, rows: section.rows)
           }
-          if searchText.isEmpty, let managed = content.managedSection {
+          // Shown during a search too: a result can say "remove a kept language below".
+          if let managed = content.managedSection {
             if !managed.items.isEmpty {
               LanguagePickerManagedList(section: managed)
             } else if let note = managed.note {

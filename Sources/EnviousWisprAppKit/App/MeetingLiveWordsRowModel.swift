@@ -406,11 +406,15 @@ final class MeetingLiveWordsRowModel {
     guard let engine = saved ?? effectiveEngine, listedFor == nil || listedFor == engine else {
       return
     }
+    let hadLanguage = environment.settings.meetingLiveWordsLanguage != nil
     selectionGeneration += 1
     environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: code)
-    // The first pick that saves Universal chooses it, and choosing Universal asks for its
-    // download (queued during a meeting), as picking the engine does.
-    if saved == nil, engine == .universal { _ = environment.startUniversalDownload() }
+    // The pick that completes a Universal choice (no engine saved yet, or a switch that cleared
+    // the language) asks for its download (queued during a meeting), as picking the engine
+    // does; a later language change asks nothing more.
+    if engine == .universal, saved == nil || !hadLanguage {
+      _ = environment.startUniversalDownload()
+    }
     await refresh()
   }
 
