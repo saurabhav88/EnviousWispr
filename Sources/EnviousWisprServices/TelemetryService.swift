@@ -5771,9 +5771,13 @@ public final class TelemetryService {
     /// `learn_added.via` / `learn_undone.via` (#3975): how the pair was
     /// learned. `repeat` is a pair the judge refused, fixed again the same
     /// way in a later dictation and learned without asking the judge.
+    /// `repeat_look_alike` (#5281) is a fix of a DIFFERENT misheard word that
+    /// looks like one the judge refused or the user said no to, to the same
+    /// word, in a later dictation, learned without asking the judge.
     package enum LearnVia: String, Sendable, CaseIterable {
       case judge
       case `repeat`
+      case repeatLookAlike = "repeat_look_alike"
     }
 
     /// `learn_undone.memory` / `learn_refused_by_user.result` (#3975): what

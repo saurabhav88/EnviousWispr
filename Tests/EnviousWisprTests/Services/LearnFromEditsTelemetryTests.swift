@@ -125,6 +125,22 @@ import Testing
     }
 
     @MainActor
+    @Test("a look-alike learn and its Undo say via=repeat_look_alike, with no other key (#5281)")
+    func lookAlikeVia() throws {
+      let box = Self.capture {
+        TelemetryService.shared.learnAdded(state: .newWord, via: .repeatLookAlike)
+        TelemetryService.shared.learnUndone(
+          kind: .added, outcome: .undone, via: .repeatLookAlike, memory: .watching)
+      }
+      let added = try #require(box.values.first { $0.name == "custom_words.learn_added" })
+      #expect(added.stringProps["via"] == "repeat_look_alike")
+      #expect(Self.keys(added) == Self.contract["custom_words.learn_added"])
+      let undone = try #require(box.values.first { $0.name == "custom_words.learn_undone" })
+      #expect(undone.stringProps["via"] == "repeat_look_alike")
+      #expect(Self.keys(undone) == Self.contract["custom_words.learn_undone"])
+    }
+
+    @MainActor
     @Test("values are the enum raw values and the counts travel as Int")
     func valuesAreClosedVocabulary() throws {
       let box = Self.capture {
@@ -218,7 +234,7 @@ struct LearnFromEditsTelemetryVocabularyTests {
     #expect(T.AddedState.allCases.map(\.rawValue) == ["existing_word", "new_word", "pack_override"])
     #expect(T.UndoKind.allCases.map(\.rawValue) == ["added", "updated"])
     #expect(T.UndoOutcome.allCases.map(\.rawValue) == ["undone", "already_changed", "failed"])
-    #expect(T.LearnVia.allCases.map(\.rawValue) == ["judge", "repeat"])
+    #expect(T.LearnVia.allCases.map(\.rawValue) == ["judge", "repeat", "repeat_look_alike"])
     #expect(T.UndoMemory.allCases.map(\.rawValue) == ["watching", "blocked"])
     #expect(
       T.RefusalSource.allCases.map(\.rawValue) == ["undo", "delete_word", "remove_sound_alike"])
