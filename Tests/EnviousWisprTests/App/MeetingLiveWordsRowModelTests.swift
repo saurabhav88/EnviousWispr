@@ -807,6 +807,20 @@ struct MeetingLiveWordsRowModelTests {
     #expect(english.button.title == String(localized: MeetingTranscriptionCopy.useUniversalAndDownload))
   }
 
+  @Test("#5282: a switch to Universal for a language Apple lacks waits for the meeting to end")
+  func universalBridgeWaitsForMeeting() async throws {
+    let activity = Activity()
+    let rig = Rig(meetingActive: { activity.active })
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("ja")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    activity.active = true
+    #expect(!rig.model.bridgeCanStart(shown))
+    activity.active = false
+    #expect(rig.model.bridgeCanStart(shown))
+  }
+
   @Test("#5282: the languages-differ line shows even when no one-click switch exists")
   func differsWithoutBridge() async throws {
     let rig = Rig()

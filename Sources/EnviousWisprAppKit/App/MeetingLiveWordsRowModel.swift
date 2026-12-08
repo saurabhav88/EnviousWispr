@@ -467,6 +467,8 @@ final class MeetingLiveWordsRowModel {
     if browsingUniversal, listedFor == .universal {
       // The Apple window's Universal list: Universal and the language are saved together, now.
       browsingUniversal = false
+      // A meeting that started while the list was open: nothing changes until it ends.
+      guard universalSwitchCanStart else { return }
       await useUniversal(for: code)
       return
     }
@@ -596,6 +598,7 @@ final class MeetingLiveWordsRowModel {
       environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: tag)
       await refresh()
     case .useUniversal(_, let universalCode):
+      guard bridgeCanStart(shown) else { return }
       await useUniversal(for: universalCode)
     }
   }
@@ -614,10 +617,21 @@ final class MeetingLiveWordsRowModel {
   /// #5282: an Apple language that needs a download replaces a working choice only when its
   /// download can start now; otherwise the button waits (the next meeting keeps the old one).
   func bridgeCanStart(_ bridge: Bridge) -> Bool {
-    guard case .useSame(_, let tag) = bridge, bridgeDownloads(bridge) else { return true }
-    return !meetingActive && appleDownloadingTag == nil && appleKeepLimit != 0
-      && !appleKeptListBlocks(tag)
+    guard bridgeDownloads(bridge) else { return true }
+    switch bridge {
+    case .useSame(_, let tag):
+      return !meetingActive && appleDownloadingTag == nil && appleKeepLimit != 0
+        && !appleKeptListBlocks(tag)
+    case .useUniversal:
+      return universalSwitchCanStart
+    }
   }
+
+  /// #5282 review: a switch to Universal for a language Apple cannot listen for replaces the
+  /// working Apple choice, and Apple cannot stand in for the new language. During a meeting its
+  /// download would only be queued, and a refusal when the meeting ends would leave the next
+  /// meeting with no Live Preview, so the switch waits until the meeting ends.
+  var universalSwitchCanStart: Bool { !(meetingActive && universalNeedsDownload) }
 
   /// The bridge for these values: shown only when the transcript is locked to a language and
   /// Live Preview is set to another (compared as catalogue codes, Cantonese apart).
@@ -652,7 +666,14 @@ final class MeetingLiveWordsRowModel {
     appleRemoveConfirming = tag
   }
 
-  func cancelRemoveApplePack() { appleRemoveConfirming = nil }
+  /// The language window closed: a Remove still asking is dropped, and a sentence about the last
+  /// Remove ends with the visit (macOS may let go of a Dictation-only language later, which this
+  /// window cannot watch, #5282 review).
+  func cancelRemoveApplePack() {
+    appleRemoveConfirming = nil
+    appleRemoveNotice = nil
+    appleRemoveNoticeTag = nil
+  }
 
   /// Whether Apple's meeting module has `tag` on this Mac (last read).
   func appleInstalled(_ tag: String) -> Bool {

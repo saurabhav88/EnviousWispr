@@ -359,7 +359,9 @@ extension LanguagePickerContent {
     content.footerOffer = LanguagePickerOffer(
       text: MeetingTranscriptionCopy.universalOffer(MeetingLiveWordsChoice.universalLanguageCodes.count),
       button: LanguagePickerButton(
-        title: universalTitle, accessibilityLabel: universalTitle, isEnabled: true,
+        title: universalTitle, accessibilityLabel: universalTitle,
+        // A language Apple cannot listen for waits for the meeting to end (Apple cannot stand in).
+        isEnabled: keepsLanguage || model.universalSwitchCanStart,
         isDestructive: false
       ) {
         if keepsLanguage {
