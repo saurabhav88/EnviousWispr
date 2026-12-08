@@ -67,20 +67,8 @@ public final class HotkeyService {
     case pasteLast = 5
     case copyLast = 6
 
-    /// Which role this Carbon registration belongs to. A switch, so a new id must declare one
-    /// rather than borrowing a neighbour's telemetry name.
-    var role: ShortcutRole {
-      switch self {
-      case .toggle: .record
-      case .cancel: .cancel
-      case .quickAdd: .quickAdd
-      case .pasteLast: .pasteLast
-      case .copyLast: .copyLast
-      }
-    }
-
-    /// The id an app shortcut registers under. Record, Cancel, and Record Unpolished (which uses
-    /// dynamic monotonic IDs >= 7) do not use static app-shortcut IDs here.
+    /// The id an app shortcut registers under. Record, Cancel, and the optional record roles (which
+    /// use dynamic monotonic IDs >= 7) do not use static app-shortcut IDs here.
     init?(appShortcut role: ShortcutRole) {
       switch role {
       case .quickAdd: self = .quickAdd
@@ -91,24 +79,27 @@ public final class HotkeyService {
     }
   }
 
-  /// Dynamic Carbon registration IDs for `.recordUnpolished` start at 7 (`2` stays retired).
-  /// Each registration receives a fresh monotonic ID so a stale refused-removal event can never
-  /// match a newer registration or admitted hold (#5109).
-  private static let firstRecordUnpolishedCarbonID: UInt32 = 7
-  private var nextRecordUnpolishedCarbonID: UInt32 = firstRecordUnpolishedCarbonID
-  private var activeRecordUnpolishedCarbonID: UInt32?
+  /// Dynamic Carbon registration IDs for the optional record roles start at 7 (`2` stays retired).
+  /// One allocator serves every optional record role (#5005). Each registration attempt takes a
+  /// fresh ID, never reused for the service's lifetime (failed attempts, retries and rebinds
+  /// included), so a stale refused-removal event can never match a newer registration or admitted
+  /// hold (#5109). At exhaustion new optional registrations are declined rather than wrapping onto
+  /// an ID an old event may still carry.
+  private static let firstOptionalRecordCarbonID: UInt32 = 7
+  private var nextOptionalRecordCarbonID: UInt32? = firstOptionalRecordCarbonID
+  /// The ID each optional record role's CURRENT registration holds. Set only after Carbon returns
+  /// a token; cleared when the registration is released (a refused removal keeps the token but
+  /// makes its ID inert here).
+  private var activeOptionalRecordCarbonIDs: [ShortcutRole: UInt32] = [:]
+  /// Which role every allocated optional ID was taken for. A RELEASE is routed by this, so it
+  /// reaches the press its role admitted even after that registration went inactive; an ID never
+  /// allocated (stale, retired or unknown) maps to nothing and never dispatches.
+  private var optionalRecordRoleByCarbonID: [UInt32: ShortcutRole] = [:]
 
-  private static func role(forCarbonID id: UInt32) -> ShortcutRole {
-    if let fixed = HotkeyID(rawValue: id) { return fixed.role }
-    if id >= firstRecordUnpolishedCarbonID { return .recordUnpolished }
-    return .record
-  }
-
-  private func allocateRecordUnpolishedCarbonID() -> UInt32 {
-    let id = nextRecordUnpolishedCarbonID
-    nextRecordUnpolishedCarbonID =
-      nextRecordUnpolishedCarbonID == UInt32.max
-      ? Self.firstRecordUnpolishedCarbonID : nextRecordUnpolishedCarbonID &+ 1
+  private func allocateOptionalRecordCarbonID(for role: ShortcutRole) -> UInt32? {
+    guard let id = nextOptionalRecordCarbonID else { return nil }
+    nextOptionalRecordCarbonID = id == UInt32.max ? nil : id + 1
+    optionalRecordRoleByCarbonID[id] = role
     return id
   }
 
@@ -745,7 +736,7 @@ public final class HotkeyService {
     guard cancelBinding.isCarbonRegistrable else { return }
     guard cancelHotkeyToken == nil else { return }
     cancelHotkeyToken = registerHotkey(
-      id: HotkeyID.cancel.rawValue,
+      role: .cancel, id: HotkeyID.cancel.rawValue,
       keyCode: cancelKeyCode,
       modifiers: carbonModifiers(from: cancelModifiers)
     )
@@ -1688,10 +1679,11 @@ public final class HotkeyService {
 
   /// Recomputes `accessibilityStuck` from the streak and the recording keys (also on a key change).
   /// Stuck only while a recording key needs the listener: a bare-modifier record key, or a
-  /// bare-modifier Record Without Polish key (a chord for either works through Carbon).
+  /// bare-modifier optional record key (a chord for any of them works through Carbon).
   private func publishAccessibilityStuck() {
     let needsListener =
-      !recordBinding.isCarbonRegistrable || recordUnpolishedBinding.isBareModifier
+      !recordBinding.isCarbonRegistrable
+      || ShortcutRole.optionalRecordRoles.contains { binding(for: $0).isBareModifier }
     let stuck = trustedTapFailureStreak >= 2 && needsListener
     guard stuck != accessibilityStuck else { return }
     accessibilityStuck = stuck
@@ -1898,7 +1890,7 @@ public final class HotkeyService {
     // first place.
     guard recordBinding.isCarbonRegistrable else { return }
     toggleHotkeyToken = registerHotkey(
-      id: HotkeyID.toggle.rawValue,
+      role: .record, id: HotkeyID.toggle.rawValue,
       keyCode: toggleKeyCode,
       modifiers: carbonModifiers(from: toggleModifiers)
     )
@@ -1908,10 +1900,9 @@ public final class HotkeyService {
     forgetHotkey(&toggleHotkeyToken, role: .record)
   }
 
-  /// The reconciled Carbon-chord roles, most severe first (#3106, #5109).
-  private static let reconciledChordRoles: [ShortcutRole] = [
-    .recordUnpolished, .quickAdd, .pasteLast, .copyLast,
-  ]
+  /// The reconciled Carbon-chord roles, most severe first (#3106, #5109, #5005).
+  private static let reconciledChordRoles: [ShortcutRole] =
+    ShortcutRole.optionalRecordRoles + [.quickAdd, .pasteLast, .copyLast]
 
   /// The ONE place that decides which reconciled chord shortcuts hold their Carbon chords (#2381, #3106, #5109).
   ///
@@ -1971,7 +1962,8 @@ public final class HotkeyService {
     // A registration still held for an OLD binding (or an inactive optional token whose removal
     // Carbon refused during suspend/stop/cancel) must be retried here, so the next reconcile
     // recovers a fresh active ID instead of leaving the shortcut dead (#5109).
-    let inactiveOptionalToken = role == .recordUnpolished && activeRecordUnpolishedCarbonID == nil
+    let isOptionalRecord = ShortcutRole.optionalRecordRoles.contains(role)
+    let inactiveOptionalToken = isOptionalRecord && activeOptionalRecordCarbonIDs[role] == nil
     if reconciledChordTokens[role] != nil,
       reconciledChordRegisteredBindings[role] != binding || inactiveOptionalToken
     {
@@ -1981,18 +1973,26 @@ public final class HotkeyService {
       case .keyboard(let keyCode, let modifiers) = binding
     else { return }
     let carbonID: UInt32
-    if role == .recordUnpolished {
-      carbonID = allocateRecordUnpolishedCarbonID()
+    if isOptionalRecord {
+      guard let fresh = allocateOptionalRecordCarbonID(for: role) else {
+        Task {
+          await AppLogger.shared.log(
+            "Optional record shortcut not registered: role=\(role.rawValue); Carbon IDs exhausted",
+            level: .info, category: "HotkeyService")
+        }
+        return
+      }
+      carbonID = fresh
     } else if let fixed = HotkeyID(appShortcut: role) {
       carbonID = fixed.rawValue
     } else {
       return
     }
     reconciledChordTokens[role] = registerHotkey(
-      id: carbonID, keyCode: keyCode, modifiers: carbonModifiers(from: modifiers))
+      role: role, id: carbonID, keyCode: keyCode, modifiers: carbonModifiers(from: modifiers))
     if reconciledChordTokens[role] != nil {
       reconciledChordRegisteredBindings[role] = binding
-      if role == .recordUnpolished { activeRecordUnpolishedCarbonID = carbonID }
+      if isOptionalRecord { activeOptionalRecordCarbonIDs[role] = carbonID }
     }
   }
 
@@ -2000,11 +2000,11 @@ public final class HotkeyService {
   /// the removal, the old chord is still registered and must stay named as the old chord. Quick Add
   /// keeps its pre-#3106 behaviour (`forgetHotkey`); its dispatch has no binding gate yet (#3108).
   private func releaseAppShortcut(_ role: ShortcutRole) {
-    if role == .recordUnpolished {
+    if ShortcutRole.optionalRecordRoles.contains(role) {
       // #5109: settle any active main-origin optional PTT attempt (held, locked, or lone-tap
       // waiting) once via immediate stop BEFORE removing the Carbon release route or tearing down.
-      engine.settleOwnedMainAttemptForRemoval(role: .recordUnpolished)
-      activeRecordUnpolishedCarbonID = nil
+      engine.settleOwnedMainAttemptForRemoval(role: role)
+      activeOptionalRecordCarbonIDs[role] = nil
     }
     if role == .quickAdd {
       forgetHotkey(&reconciledChordTokens[role], role: role)
@@ -2029,13 +2029,8 @@ public final class HotkeyService {
     appShortcutsHeld.removeAll()
   }
 
-  /// Re-apply `.recordUnpolished`'s binding after the user changes or clears it (#5109).
-  package func reapplyRecordUnpolishedBinding() {
-    reapplyAppShortcutBinding(.recordUnpolished)
-  }
-
   /// Re-apply an app shortcut's binding after the user changes it (#2381 for Quick Add; #3106 for
-  /// Paste Last and Copy Last).
+  /// Paste Last and Copy Last; #5109 and #5005 for the optional record roles, also when cleared).
   ///
   /// The binding can change SHAPE — chord to bare modifier or back — which moves it between Carbon
   /// and the keyboard listener. Carbon needs re-registering here; the listener already classifies
@@ -2088,14 +2083,16 @@ public final class HotkeyService {
     return failed.keyCode == keyCode && failed.carbonModifiers == carbonModifiers(from: modifiers)
   }
 
-  private func registerHotkey(id: UInt32, keyCode: UInt16, modifiers: UInt32)
+  /// `role` is passed by every caller rather than derived from `id`: an optional record role's ID
+  /// is dynamic, and a refusal or accepted-without-token result must be attributed to the role that
+  /// asked (#5005).
+  private func registerHotkey(role: ShortcutRole, id: UInt32, keyCode: UInt16, modifiers: UInt32)
     -> DesktopEffectToken?
   {
     // The adapter reports; this module decides (#2455 C2). That split is
     // deliberate: with both sides emitting, one Carbon refusal could produce two
     // `registrationFailed` events or none, depending on which side thought the
     // other had it — the #2381 defect class, one wire signal with two owners.
-    let role = Self.role(forCarbonID: id)
     let candidate = ConflictedHotkey(keyCode: keyCode, carbonModifiers: modifiers)
     switch effects.registerHotkey(
       id: id, keyCode: keyCode, rawModifiers: UInt64(modifiers))
@@ -2163,7 +2160,7 @@ public final class HotkeyService {
       if recordingMode == .toggle {
         guard !isRelease else { return }
         queueToggleRecording(
-          intent: .configured, listenerInstallation: nil, carbonRegistrationID: nil)
+          intent: .configured, listenerInstallation: nil, carbonRegistration: nil)
         emitHotkeyPressed(
           .toggle, trigger: .toggle, role: .record, frozen: (toggleKeyCode, .toggle))
       } else {
@@ -2172,27 +2169,26 @@ public final class HotkeyService {
           role: .record, isPress: !isRelease, input: capture(timestamp), carbonRegistrationID: nil)
       }
 
-    case let id where id >= Self.firstRecordUnpolishedCarbonID:
+    case let id where id >= Self.firstOptionalRecordCarbonID:
+      // An ID never allocated (stale, retired or unknown) never dispatches, least of all as Record.
+      guard let role = optionalRecordRoleByCarbonID[id] else { return }
       if recordingMode == .toggle {
-        guard !isRelease, id == activeRecordUnpolishedCarbonID,
-          carbonEventIsCurrent(for: .recordUnpolished),
-          case .keyboard(let keyCode, _) = recordUnpolishedBinding
+        guard !isRelease, activeOptionalRecordCarbonIDs[role] == id,
+          carbonEventIsCurrent(for: role),
+          case .keyboard(let keyCode, _) = binding(for: role)
         else { return }
         queueToggleRecording(
-          intent: .skipPolish, listenerInstallation: nil, carbonRegistrationID: id)
-        emitHotkeyPressed(
-          .toggle, trigger: .toggle, role: .recordUnpolished, frozen: (keyCode, .toggle))
+          intent: role.polishIntent, listenerInstallation: nil, carbonRegistration: (role, id))
+        emitHotkeyPressed(.toggle, trigger: .toggle, role: role, frozen: (keyCode, .toggle))
       } else {
         if !isRelease {
-          guard id == activeRecordUnpolishedCarbonID,
-            carbonEventIsCurrent(for: .recordUnpolished)
+          guard activeOptionalRecordCarbonIDs[role] == id, carbonEventIsCurrent(for: role)
           else { return }
         }
         // Releases bypass `carbonEventIsCurrent` and match only the admitted press stamped with
-        // this exact `carbonRegistrationID` inside `RecordGestureEngine`.
+        // this exact role and `carbonRegistrationID` inside `RecordGestureEngine`.
         handleRecordAction(
-          role: .recordUnpolished, isPress: !isRelease, input: capture(timestamp),
-          carbonRegistrationID: id)
+          role: role, isPress: !isRelease, input: capture(timestamp), carbonRegistrationID: id)
       }
 
     case HotkeyID.cancel.rawValue:
@@ -2271,7 +2267,7 @@ public final class HotkeyService {
       }
       queueToggleRecording(
         intent: edge.role.polishIntent, listenerInstallation: edge.installation,
-        listenerConfigurationGeneration: edge.generation, carbonRegistrationID: nil)
+        listenerConfigurationGeneration: edge.generation, carbonRegistration: nil)
       emitHotkeyPressed(
         .toggle, trigger: .toggle, role: edge.role, frozen: (edge.keyCode, .toggle))
 
@@ -2287,7 +2283,8 @@ public final class HotkeyService {
   /// generation, and Carbon registration identity immediately before dispatch in BOTH branches (#5109).
   private func queueToggleRecording(
     intent: DictationPolishIntent, listenerInstallation: UInt64?,
-    listenerConfigurationGeneration: UInt64? = nil, carbonRegistrationID: UInt32?
+    listenerConfigurationGeneration: UInt64? = nil,
+    carbonRegistration: (role: ShortcutRole, id: UInt32)?
   ) {
     let isStillCurrent: @MainActor (HotkeyService) -> Bool = { service in
       guard service.isEnabled, !service.isSuspended, service.recordingMode == .toggle else {
@@ -2301,15 +2298,15 @@ public final class HotkeyService {
       {
         return false
       }
-      if let carbonRegistrationID {
-        guard carbonRegistrationID == service.activeRecordUnpolishedCarbonID,
-          service.carbonEventIsCurrent(for: .recordUnpolished)
+      if let carbonRegistration {
+        guard service.activeOptionalRecordCarbonIDs[carbonRegistration.role] == carbonRegistration.id,
+          service.carbonEventIsCurrent(for: carbonRegistration.role)
         else { return false }
       }
       return true
     }
     guard let pendingCancellation = listenerCancellationTask else {
-      guard listenerInstallation != nil || carbonRegistrationID != nil else {
+      guard listenerInstallation != nil || carbonRegistration != nil else {
         Task { [weak self] in
           defer { self?.onQueuedToggleSettledForTesting?() }
           await self?.onToggleRecording?(intent)

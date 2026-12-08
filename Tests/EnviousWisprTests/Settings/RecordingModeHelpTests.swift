@@ -25,13 +25,24 @@ struct RecordingModeHelpTests {
     .hold, .doublePress, .closing,
   ]
 
+  /// The shipped bindings with Record (and optionally Record without AI Polish) replaced.
+  private static func bindings(
+    record: ShortcutBinding, recordUnpolished: ShortcutBinding = .unbound
+  ) -> ShortcutBindings {
+    var bindings = ShortcutBindings.shipped
+    bindings.record = record
+    bindings.recordUnpolished = recordUnpolished
+    return bindings
+  }
+
   @Test(
     "Push to Talk with a single modifier key lists hold, double-press, hold plus Space and the closing line",
     arguments: bareModifierKeyCodes)
   func bareModifierListsSpace(keyCode: UInt16) {
     let record = ShortcutBinding.keyboard(keyCode: keyCode, modifiers: [])
     #expect(
-      RecordingModeHelpContent.lines(isPushToTalk: true, record: record)
+      RecordingModeHelpContent.lines(
+        isPushToTalk: true, bindings: Self.bindings(record: record))
         == Self.pushToTalkWithSpace)
   }
 
@@ -44,7 +55,8 @@ struct RecordingModeHelpTests {
     ]
     for record in chords {
       #expect(
-        RecordingModeHelpContent.lines(isPushToTalk: true, record: record)
+        RecordingModeHelpContent.lines(
+        isPushToTalk: true, bindings: Self.bindings(record: record))
           == Self.pushToTalkWithoutSpace,
         "\(record)")
     }
@@ -55,7 +67,8 @@ struct RecordingModeHelpTests {
     for keyCode: UInt16 in [57, 179] {
       let record = ShortcutBinding.keyboard(keyCode: keyCode, modifiers: [])
       #expect(
-        RecordingModeHelpContent.lines(isPushToTalk: true, record: record)
+        RecordingModeHelpContent.lines(
+        isPushToTalk: true, bindings: Self.bindings(record: record))
           == Self.pushToTalkWithoutSpace,
         "key code \(keyCode)")
     }
@@ -65,11 +78,13 @@ struct RecordingModeHelpTests {
   func toggleShowsOneSentence() {
     let bare = ShortcutBinding.keyboard(keyCode: 61, modifiers: [])
     let chord = ShortcutBinding.keyboard(keyCode: 49, modifiers: [.command])
-    #expect(RecordingModeHelpContent.lines(isPushToTalk: false, record: bare) == [.toggle])
-    #expect(RecordingModeHelpContent.lines(isPushToTalk: false, record: chord) == [.toggle])
+    #expect(RecordingModeHelpContent.lines(
+        isPushToTalk: false, bindings: Self.bindings(record: bare)) == [.toggle])
+    #expect(RecordingModeHelpContent.lines(
+        isPushToTalk: false, bindings: Self.bindings(record: chord)) == [.toggle])
     #expect(
       RecordingModeHelpContent.lines(
-        isPushToTalk: false, record: chord, recordUnpolished: bare) == [.toggle])
+        isPushToTalk: false, bindings: Self.bindings(record: chord, recordUnpolished: bare)) == [.toggle])
   }
 
   @Test(
@@ -81,14 +96,14 @@ struct RecordingModeHelpTests {
     let chordOpt = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .shift])
     #expect(
       RecordingModeHelpContent.lines(
-        isPushToTalk: true, record: chord, recordUnpolished: bareOpt) == Self.pushToTalkWithSpace)
+        isPushToTalk: true, bindings: Self.bindings(record: chord, recordUnpolished: bareOpt)) == Self.pushToTalkWithSpace)
     #expect(
       RecordingModeHelpContent.lines(
-        isPushToTalk: true, record: chord, recordUnpolished: chordOpt)
+        isPushToTalk: true, bindings: Self.bindings(record: chord, recordUnpolished: chordOpt))
         == Self.pushToTalkWithoutSpace)
     #expect(
       RecordingModeHelpContent.lines(
-        isPushToTalk: true, record: chord, recordUnpolished: .unbound)
+        isPushToTalk: true, bindings: Self.bindings(record: chord, recordUnpolished: .unbound))
         == Self.pushToTalkWithoutSpace)
   }
 

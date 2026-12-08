@@ -478,7 +478,7 @@ package final class KeyboardListenerIngress: Sendable {
       let input = RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled)
       if isFreshSpaceDown, !heldFlags.isEmpty, let press {
         var heldBareRecordFlags: NSEvent.ModifierFlags = []
-        for role in [ShortcutRole.record, .recordUnpolished] {
+        for role in [ShortcutRole.record] + ShortcutRole.optionalRecordRoles {
           if let code = Self.bareRecordKey(configuration.bindings[role]),
             let flag = ModifierKeyCodes.flag(for: code),
             s.tracker.held[code] != nil

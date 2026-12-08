@@ -17,8 +17,7 @@ struct KeybindsSettingsView: View {
             icon: "hand.tap"
           ) {
             RecordingModeHelpPanel(
-              isPushToTalk: settings.isPushToTalk, record: settings.shortcutBindings.record,
-              recordUnpolished: settings.shortcutBindings.recordUnpolished)
+              isPushToTalk: settings.isPushToTalk, bindings: settings.shortcutBindings)
           } control: {
             BrandedSegmentedPicker(
               options: SettingsChoicePresentation.recordingMode.map(\.pickerOption),

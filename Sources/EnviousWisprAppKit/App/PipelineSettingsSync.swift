@@ -369,7 +369,7 @@ final class PipelineSettingsSync {
       hotkeyService.reapplyCancelBinding()
     case .recordUnpolishedBinding:
       hotkeyService.recordUnpolishedBinding = settings.recordUnpolishedBinding
-      hotkeyService.reapplyRecordUnpolishedBinding()
+      hotkeyService.reapplyAppShortcutBinding(.recordUnpolished)
     case .quickAddKeyCode:
       hotkeyService.quickAddKeyCode = settings.quickAddKeyCode
       hotkeyService.reapplyAppShortcutBinding(.quickAdd)

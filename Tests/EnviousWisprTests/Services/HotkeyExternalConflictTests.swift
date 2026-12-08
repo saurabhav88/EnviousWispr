@@ -208,7 +208,7 @@ struct HotkeyExternalConflictTests {
 
     // Successful reapply clears the conflict and assigns a dynamic ID >= 7.
     effects.nextResults = [.registered(DesktopEffectToken())]
-    service.reapplyRecordUnpolishedBinding()
+    service.reapplyAppShortcutBinding(.recordUnpolished)
     #expect(!service.isCurrentBindingConflicted(.recordUnpolished))
     let regID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
     #expect(regID >= 7)
@@ -269,7 +269,7 @@ struct HotkeyExternalConflictTests {
     // C2-3 (direct branch): a valid Carbon press queued before clear is dropped on dispatch.
     service.handleCarbonHotkey(id: resumedID, isRelease: false)
     service.recordUnpolishedBinding = .unbound
-    service.reapplyRecordUnpolishedBinding()
+    service.reapplyAppShortcutBinding(.recordUnpolished)
     await toggleSettled.wait(until: 1)
     #expect(toggles.isEmpty, "direct-branch Carbon press must drop after clear before dispatch")
 
@@ -278,7 +278,7 @@ struct HotkeyExternalConflictTests {
     service.cancelKeyCode = ModifierKeyCodes.rightCommand
     service.cancelModifiers = []
     service.recordUnpolishedBinding = chord
-    service.reapplyRecordUnpolishedBinding()
+    service.reapplyAppShortcutBinding(.recordUnpolished)
     let waitingCarbonID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
     let keys = ListenerKeyboard(effects)
 
@@ -297,7 +297,7 @@ struct HotkeyExternalConflictTests {
     service.handleCarbonHotkey(id: waitingCarbonID, isRelease: false)  // valid queued Carbon press
     await waitEntered.wait(until: 1)
     service.recordUnpolishedBinding = .unbound
-    service.reapplyRecordUnpolishedBinding()
+    service.reapplyAppShortcutBinding(.recordUnpolished)
     cancelGate?.resume()
     await keys.release(ModifierKeyCodes.rightCommand)
     await toggleSettled.wait(until: 2)
@@ -307,19 +307,62 @@ struct HotkeyExternalConflictTests {
     cancelGate = nil
     let bareOpt = ModifierKeyCodes.rightShift
     service.recordUnpolishedBinding = .keyboard(keyCode: bareOpt, modifiers: [])
-    service.reapplyRecordUnpolishedBinding()
+    service.reapplyAppShortcutBinding(.recordUnpolished)
     service.registerCancelHotkey()
     await keys.press(ModifierKeyCodes.rightCommand)
     await cancelEntered.wait(until: 2)
     await keys.press(bareOpt)
     await waitEntered.wait(until: 2)
     service.recordUnpolishedBinding = .unbound
-    service.reapplyRecordUnpolishedBinding()
+    service.reapplyAppShortcutBinding(.recordUnpolished)
     cancelGate?.resume()
     await keys.release(bareOpt)
     await keys.release(ModifierKeyCodes.rightCommand)
     await toggleSettled.wait(until: 3)
     #expect(toggles.isEmpty, "waiting-branch bare optional press must drop after rebind/clear")
+  }
+
+  @Test(
+    "Optional record IDs are never reused: a refused or tokenless attempt consumes its ID, is attributed to its role, and unknown IDs never dispatch (#5005)"
+  )
+  func optionalRecordCarbonIDsAreNeverReused() async throws {
+    let (service, effects) = makeHotkeyService()
+    let chord = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .shift])
+    service.recordingMode = .toggle
+    var toggles: [DictationPolishIntent] = []
+    let settled = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onToggleRecording = { toggles.append($0) }
+    service.onQueuedToggleSettledForTesting = { settled.note() }
+    service.recordUnpolishedBinding = chord
+
+    // A refused attempt takes an ID and reports the conflict on the optional role, not on Record.
+    effects.nextResults = [.refused(status: Self.hotKeyExistsStatus)]
+    service.start()
+    let refusedID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    #expect(service.isCurrentBindingConflicted(.recordUnpolished))
+    #expect(!service.isCurrentBindingConflicted(.record))
+
+    // Accepted without a token: no conflict, and the ID is still consumed.
+    effects.nextResults = [.acceptedWithoutToken]
+    service.reapplyAppShortcutBinding(.recordUnpolished)
+    let tokenlessID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    #expect(tokenlessID > refusedID)
+    #expect(!service.isCurrentBindingConflicted(.recordUnpolished))
+
+    // A later success gets a fresh ID; the refused, tokenless and never-allocated IDs stay inert.
+    effects.nextResults = [.registered(DesktopEffectToken())]
+    service.reapplyAppShortcutBinding(.recordUnpolished)
+    let liveID = try #require(effects.registrations.last(where: { $0.id >= 7 })?.id)
+    #expect(liveID > tokenlessID)
+    for inert in [refusedID, tokenlessID, liveID + 1_000, 2] {
+      service.handleCarbonHotkey(id: inert, isRelease: false)
+    }
+    await Task.yield()
+    #expect(toggles.isEmpty, "only the live registration's ID may start a take")
+
+    service.handleCarbonHotkey(id: liveID, isRelease: false)
+    await settled.wait(until: 1)
+    #expect(toggles == [.skipPolish])
   }
 }
 

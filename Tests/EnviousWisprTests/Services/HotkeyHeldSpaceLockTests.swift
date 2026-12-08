@@ -287,7 +287,7 @@ struct HotkeyHeldSpaceLockTests {
     let rig = Rig()
     let rightCmd = ModifierKeyCodes.rightCommand
     rig.service.recordUnpolishedBinding = .keyboard(keyCode: rightCmd, modifiers: [])
-    rig.service.reapplyRecordUnpolishedBinding()
+    rig.service.reapplyAppShortcutBinding(.recordUnpolished)
     func press(_ key: UInt16, at t: TimeInterval) async {
       rig.clock.now = 500 + t
       await rig.keyboard.press(key, at: 500 + t)

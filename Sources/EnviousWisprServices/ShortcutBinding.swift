@@ -66,6 +66,14 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
     }
   }
 
+  /// The optional record roles, most severe first (#5005): record roles a user may leave unset.
+  /// Derived from the role metadata, so a new optional record role joins every generic site
+  /// (arming, Cancel's prefix check, the listener's hold-and-Space scan, Carbon dispatch) by
+  /// declaring `isRecordRole` and `allowsUnbound`, never by being named there.
+  package static let optionalRecordRoles: [ShortcutRole] = allCases.filter {
+    $0.isRecordRole && $0.allowsUnbound
+  }
+
   /// The per-take polish intent a recording started by this role carries.
   package var polishIntent: DictationPolishIntent {
     switch self {
@@ -678,13 +686,14 @@ extension ShortcutMatcher {
         return .modifierConflict(other)
       }
     }
-    // #5109: refuse a bare Cancel modifier that prefixes `.recordUnpolished`'s chord when editing
-    // Cancel too (in either recording mode), so arming Cancel can never revoke the optional PTT
-    // chord as it starts. Cancel still wins for conflicting saved data.
-    if role == .cancel,
-      bareModifier(proposed, isPrefixOf: bindings.recordUnpolished, within: prefixModifiers)
-    {
-      return .modifierConflict(.recordUnpolished)
+    // #5109: refuse a bare Cancel modifier that prefixes an optional record role's chord when
+    // editing Cancel too (in either recording mode), so arming Cancel can never revoke the optional
+    // PTT chord as it starts. Cancel still wins for conflicting saved data.
+    if role == .cancel {
+      for optional in ShortcutRole.optionalRecordRoles
+      where bareModifier(proposed, isPrefixOf: bindings[optional], within: prefixModifiers) {
+        return .modifierConflict(optional)
+      }
     }
     return nil
   }
@@ -692,12 +701,10 @@ extension ShortcutMatcher {
 
 extension ShortcutRole {
   /// The roles whose shortcut may act now (#3544 P3): Quick Add, Paste Last and Copy Last are
-  /// unconditional (they belong to the app, not to a recording), record and recordUnpolished
-  /// always, cancel only while a recording has armed it. One owner for the service and the
-  /// listener's classification.
+  /// unconditional (they belong to the app, not to a recording), every record role always, cancel
+  /// only while a recording has armed it. One owner for the service and the listener's
+  /// classification.
   package static func armedRoles(cancelArmed: Bool) -> Set<ShortcutRole> {
-    cancelArmed
-      ? [.record, .cancel, .recordUnpolished, .quickAdd, .pasteLast, .copyLast]
-      : [.record, .recordUnpolished, .quickAdd, .pasteLast, .copyLast]
+    Set(allCases.filter { $0 != .cancel || cancelArmed })
   }
 }

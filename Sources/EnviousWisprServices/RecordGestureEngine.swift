@@ -105,7 +105,7 @@ package final class RecordGestureEngine: Sendable {
 
   package struct Press: Sendable {
     package let inputSequence: UInt64
-    /// Which record role (`record` or `recordUnpolished`) produced this press (#5109).
+    /// Which record role (`record` or an optional record role) produced this press (#5109).
     package let role: ShortcutRole
     /// The mode and record key this press was decided under, so its telemetry reports them even
     /// if the configuration changes before the main thread executes it (r1 A).
@@ -359,8 +359,9 @@ package final class RecordGestureEngine: Sendable {
     }
   }
 
-  /// Atomically publish `bindings` and `mode` under the engine lock and, when `.recordUnpolished`
-  /// actually changed/cleared or mode left `.pushToTalk`, settle any active optional PTT attempt
+  /// Atomically publish `bindings` and `mode` under the engine lock and, when an optional record
+  /// role's binding actually changed/cleared or mode left `.pushToTalk`, settle that role's (or, on
+  /// leaving push-to-talk, every optional role's) active optional PTT attempt
   /// (Carbon or bare-key) and retire any orphaned optional hold in the same critical section
   /// (#5109). No listener press can interleave between settling and observing the new mode/binding,
   /// and re-saving an unchanged bare shortcut leaves a running take untouched.
@@ -376,12 +377,12 @@ package final class RecordGestureEngine: Sendable {
       }
       s.bindings = bindings
       s.mode = mode
-      let optionalChanged = previousBindings.recordUnpolished != bindings.recordUnpolished
       let leftPushToTalk = previousMode == .pushToTalk && mode != .pushToTalk
-      guard optionalChanged || leftPushToTalk else { return TimerWork() }
       var work = TimerWork()
-      Self.settleRemovedAttempt(
-        &s, role: .recordUnpolished, includeBareBinding: true, into: &work)
+      for role in ShortcutRole.optionalRecordRoles
+      where leftPushToTalk || previousBindings[role] != bindings[role] {
+        Self.settleRemovedAttempt(&s, role: role, includeBareBinding: true, into: &work)
+      }
       return work
     }
     perform(work)
