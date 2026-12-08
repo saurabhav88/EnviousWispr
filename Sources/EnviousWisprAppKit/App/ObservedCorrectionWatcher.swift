@@ -745,7 +745,11 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // #5281: so is a fix of a different misheard word that looks like one refused or said no to
     // before this paste, to the same word (the exact pair keeps precedence).
     var judged: [CorrectionCandidateFilter.Filtered] = []
+    // #5281: one lookup per pair in this burst; the same fix made twice spends one check.
+    var lookedUp: [String: LookAlikeEvidence?] = [:]
     for f in eligible {
+      // A pair this burst already saved or reserved (the same fix made twice) spends nothing.
+      if watch?.sentPairKeys.contains(f.pairKey) == true { continue }
       guard case .candidate(let expectedTarget) = f.disposition, deps.memory.isVerified else {
         judged.append(f)
         continue
@@ -756,7 +760,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let staleStrong = evidence == .strong && watch?.revision != revision
       let allowanceLeft =
         (watch?.lookAlikeLookups ?? Self.maxLookAlikeLookupsPerPaste) < Self.maxLookAlikeLookupsPerPaste
-      let lookAlikeBaseline = !isRepeat && !staleStrong && allowanceLeft ? witnessBaseline : nil
+      let lookAlikeBaseline =
+        !isRepeat && !staleStrong && (allowanceLeft || lookedUp[f.pairKey] != nil)
+        ? witnessBaseline : nil
       // The shape scan reads the paste from its start, so only a fix that can take a shortcut
       // pays for it, and a fix that fails it spends no look-alike check.
       guard isRepeat || lookAlikeBaseline != nil,
@@ -769,12 +775,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
       var lookAlike: LookAlikeEvidence?
-      if let baseline = lookAlikeBaseline, let spent = watch?.lookAlikeLookups {
+      if let earlier = lookedUp[f.pairKey] {
+        lookAlike = earlier
+      } else if let baseline = lookAlikeBaseline, let spent = watch?.lookAlikeLookups {
         watch?.lookAlikeLookups = spent + 1
         let evidence = LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch)
         if hasWitness(evidence, original: f.run.coreOriginal, corrected: f.run.coreReplacement) {
           lookAlike = evidence
         }
+        lookedUp[f.pairKey] = .some(lookAlike)
       }
       if isRepeat {
         via = .repeat

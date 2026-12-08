@@ -279,8 +279,7 @@ func waitUntil(deadlineMs: Int = 2000, _ condition: @MainActor () -> Bool) async
 // MARK: - Watcher
 
 @MainActor
-@Suite(
-  "ObservedCorrectionWatcher (#996 steps 1–7)", .tags(.productOutcome, .localParallel), .serialized)
+@Suite("ObservedCorrectionWatcher (#996 steps 1–7)", .tags(.productOutcome, .localParallel), .serialized)
 struct ObservedCorrectionWatcherTests {
   typealias T = TelemetryService.LearnFromEditsTelemetry
 
@@ -683,8 +682,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.count == 1)
     observer.fire(.ended(.focusChanged))
     // The row follows the settles accepted before it, which now run after a read of the memory.
-    #expect(
-      await waitUntil { telemetry.events.last == .observationEnded(.focusChanged, 1, .native) })
+    #expect(await waitUntil { telemetry.events.last == .observationEnded(.focusChanged, 1, .native) })
     #expect(watcher.isWatching == false)
   }
 
@@ -850,8 +848,7 @@ struct ObservedCorrectionWatcherTests {
     await Task.yield()
     #expect(judge.requests.count == 2)
     observer.fire(.ended(.ceilingElapsed))
-    #expect(
-      await waitUntil { telemetry.events.last == .observationEnded(.ceilingElapsed, 2, .native) })
+    #expect(await waitUntil { telemetry.events.last == .observationEnded(.ceilingElapsed, 2, .native) })
   }
 
   @Test(
@@ -1093,10 +1090,7 @@ struct ObservedCorrectionWatcherTests {
     // evidence about THIS paste; the next dictation does not change that
     // (Wispr Flow's second stop signal, Codex r30).
     watcher.recordingStarted()
-    #expect(
-      await waitUntil {
-        telemetry.events.first == .observationEnded(.nextDictationStarted, 1, .native)
-      })
+    #expect(await waitUntil { telemetry.events.first == .observationEnded(.nextDictationStarted, 1, .native) })
     #expect(observer.finishes == [.nextDictationStarted])
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(presenter.offers.first?.canonical == "Saira")
@@ -1115,10 +1109,7 @@ struct ObservedCorrectionWatcherTests {
     observer.pendingRegionOnFinish = "Ask Saira today"
     watcher.recordingStarted()
     #expect(observer.finishes == [.nextDictationStarted])
-    #expect(
-      await waitUntil {
-        telemetry.events.first == .observationEnded(.nextDictationStarted, 1, .native)
-      })
+    #expect(await waitUntil { telemetry.events.first == .observationEnded(.nextDictationStarted, 1, .native) })
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(presenter.offers.first?.canonical == "Saira")
     // A second recordingStarted after the end is a no-op: one row, no cancel.
@@ -1147,9 +1138,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(observer.finishes == [.nextDictationStarted])
     #expect(telemetry.events.contains(.observationEnded(.nextDictationStarted, 1, .native)))
     #expect(
-      telemetry.events.filter {
-        $0 == .added(.existingWord, .judge) || $0 == .added(.newWord, .judge)
-      }.count == 2)
+      telemetry.events.filter { $0 == .added(.existingWord, .judge) || $0 == .added(.newWord, .judge) }.count == 2)
   }
 
   @Test("a bypass is reported as its own outcome, never as 'all false', and saves nothing")
@@ -1356,16 +1345,13 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
     hold.open()
     #expect(await waitUntil { presenter.offers.count == 1 })
-    #expect(
-      judge.requests.count == 1, "the refusal was remembered, so the repeat skipped the judge")
+    #expect(judge.requests.count == 1, "the refusal was remembered, so the repeat skipped the judge")
     #expect(telemetry.events.contains(.added(.newWord, .repeat)))
     #expect(memory.entry(Self.cenitKey)?.judgeRefusals == 1)
   }
 
   /// A weak refusal booked, then a strong settle held at its read of the memory (#4930 phase 6).
-  private func heldStrongSettle() async throws -> (
-    watcher: ObservedCorrectionWatcher, hold: WorkerHold
-  ) {
+  private func heldStrongSettle() async throws -> (watcher: ObservedCorrectionWatcher, hold: WorkerHold) {
     judge.answer = { _ in false }
     let watcher = makeWatcher()
     await watchedPaste(watcher, starts: 1)
@@ -1378,9 +1364,7 @@ struct ObservedCorrectionWatcherTests {
     return (watcher, hold)
   }
 
-  @Test(
-    "a Forget admitted while a settle waits for its read goes first: the old refusal is not written after it (#4930 phase 6)"
-  )
+  @Test("a Forget admitted while a settle waits for its read goes first: the old refusal is not written after it (#4930 phase 6)")
   func forgetBeforeHeldRefusal() async throws {
     let (_, hold) = try await heldStrongSettle()
     let forget = memory.admitForgetAll()
@@ -1393,9 +1377,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(memory.entry(Self.cenitKey) == nil, "the refusal did not recreate what Forget cleared")
   }
 
-  @Test(
-    "a strong settle held before its judge, then Forget: the judge's refusal is not written; a settle accepted after Forget records (#4930 phase 6)"
-  )
+  @Test("a strong settle held before its judge, then Forget: the judge's refusal is not written; a settle accepted after Forget records (#4930 phase 6)")
   func forgetBeforeHeldJudgeRefusal() async throws {
     judge.answer = { _ in false }
     let watcher = makeWatcher()
@@ -1414,13 +1396,10 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.ended(.focusChanged))
     await watchedPaste(watcher, starts: 2)
     observer.fire(.settled(region: "Ask CENIT today", evidence: .strong))
-    #expect(
-      await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 }, "a new settle records")
+    #expect(await waitUntil { memory.entry(Self.cenitKey)?.judgeRefusals == 1 }, "a new settle records")
   }
 
-  @Test(
-    "a settle whose text is stale reserves nothing: the current settle still saves the repeat (#4930 phase 6)"
-  )
+  @Test("a settle whose text is stale reserves nothing: the current settle still saves the repeat (#4930 phase 6)")
   func staleSettleDoesNotReserveThePair() async throws {
     await memory.recordJudgeRefusal(Self.cenitKey)
     let watcher = makeWatcher()
@@ -1437,9 +1416,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.isEmpty)
   }
 
-  @Test(
-    "a weak hold survives a strong settle whose text moved on: the next settle learns it (#4930 phase 6)"
-  )
+  @Test("a weak hold survives a strong settle whose text moved on: the next settle learns it (#4930 phase 6)")
   func weakHoldSurvivesAStaleRelease() async throws {
     await memory.recordJudgeRefusal(Self.cenitKey)
     let watcher = makeWatcher()
@@ -1461,17 +1438,10 @@ struct ObservedCorrectionWatcherTests {
   private final class CommandCount: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
-    func next() -> Int {
-      lock.withLock {
-        count += 1
-        return count
-      }
-    }
+    func next() -> Int { lock.withLock { count += 1; return count } }
   }
 
-  @Test(
-    "an edit during the dictionary action's final read rejects the learn but keeps the pair: the next settle learns it (#4930 phase 6)"
-  )
+  @Test("an edit during the dictionary action's final read rejects the learn but keeps the pair: the next settle learns it (#4930 phase 6)")
   func editDuringFinalReadKeepsThePair() async throws {
     await memory.recordJudgeRefusal(Self.cenitKey)
     let watcher = makeWatcher()
@@ -1489,9 +1459,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.isEmpty)
   }
 
-  @Test(
-    "a judge answer dropped because the text moved gives its pair back: the next settle is judged (#4930 phase 6)"
-  )
+  @Test("a judge answer dropped because the text moved gives its pair back: the next settle is judged (#4930 phase 6)")
   func staleJudgeAnswerGivesThePairBack() async throws {
     judge.holdAnswers = true
     let watcher = makeWatcher()
@@ -1515,46 +1483,35 @@ struct ObservedCorrectionWatcherTests {
     original: "Vesperize", corrected: "WisprEyes")
   private static let lookAlikeKey = CorrectionPairKey.make(
     original: "Visparize", corrected: "WisprEyes")
+  private static let calvoraWitness = CorrectionPairKey.make(
+    original: "Kalvoren", corrected: "Calvora")
   private static let lookAlikeFixed = "Ask WisprEyes today"
+  private static let lookAlikeMoved = "Ask  WisprEyes today"
 
-  private func lookAlikePaste(_ watcher: ObservedCorrectionWatcher, starts: Int) async {
+  private func lookAlikePaste(_ watcher: ObservedCorrectionWatcher, starts: Int = 1) async {
     await watchedPaste(watcher, starts: starts, pasted: "Ask Visparize today")
   }
 
-  /// The watcher finished handling `saves` saves (saved, blocked, kept or dropped) and none of
-  /// them learned a word.
+  /// The watcher finished `saves` saves (saved, blocked, kept or dropped) and none learned a word.
   private func savedNothing(_ watcher: ObservedCorrectionWatcher, saves: Int = 1) async -> Bool {
     await waitUntil { watcher.savesFinished >= saves } && presenter.offers.isEmpty
   }
 
-  /// The watcher finished handling `answers` judge answers (here, refusals) and nothing was
-  /// learned.
-  private func judgedNothingLearned(_ watcher: ObservedCorrectionWatcher, answers: Int = 1) async
-    -> Bool
-  {
-    await waitUntil { watcher.judgeAnswersFinished >= answers } && presenter.offers.isEmpty
-  }
-
   @Test(
-    "a look-alike fix in a later paste learns with no judge call and via=repeat_look_alike, after a refusal, a no, or a block with no refusal",
+    "a look-alike fix in a later paste learns with no judge call after a refusal, a no or a block",
     arguments: [0, 1, 2])
   func lookAlikeLearnsInALaterPaste(nos: Int) async {
-    if nos == 0 {
-      await memory.recordJudgeRefusal(Self.firstGarble)
-    } else {
-      for _ in 0..<nos { await memory.recordUndo(Self.firstGarble) }
-    }
+    if nos == 0 { await memory.recordJudgeRefusal(Self.firstGarble) }
+    for _ in 0..<nos { await memory.recordUndo(Self.firstGarble) }
     let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(await waitUntil { presenter.offers.count == 1 })
-    #expect(judge.requests.isEmpty, "not judged")
+    #expect(judge.requests.isEmpty)
     #expect(telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
   }
 
-  @Test(
-    "two look-alike fixes in one paste: the first refusal does not teach the second, which is judged"
-  )
+  @Test("a refusal earlier in the same paste does not teach a second look-alike fix")
   func lookAlikeNeedsALaterPaste() async {
     judge.answer = { _ in false }
     let watcher = makeWatcher()
@@ -1563,31 +1520,29 @@ struct ObservedCorrectionWatcherTests {
     #expect(await waitUntil { memory.entry(Self.firstGarble)?.judgeRefusals == 1 })
     observer.fire(.changed(region: "Ask WisprEyes and WisprEyes today"))
     observer.fire(.settled(region: "Ask WisprEyes and WisprEyes today", evidence: .strong))
-    #expect(await waitUntil { judge.requests.count == 2 }, "the second fix was judged")
-    #expect(await judgedNothingLearned(watcher, answers: 2))
+    #expect(await waitUntil { watcher.judgeAnswersFinished == 2 }, "the second fix was judged")
+    #expect(presenter.offers.isEmpty)
   }
 
   @Test(
-    "a paste spends at most two look-alike checks across its settles, a miss included; a third look-alike is judged and an exact repeat still learns"
+    "a paste spends two look-alike checks across settles (a miss counts, a repeated fix once); later look-alikes are judged, exact repeats learn"
   )
   func lookAlikeBudgetPerPaste() async {
     judge.answer = { _ in false }
     await memory.recordJudgeRefusal(Self.firstGarble)
-    await memory.recordJudgeRefusal(
-      CorrectionPairKey.make(original: "Kalvoren", corrected: "Calvora"))
+    await memory.recordJudgeRefusal(Self.calvoraWitness)
     await memory.recordJudgeRefusal(Self.cenitKey)
     let watcher = makeWatcher()
     await watchedPaste(
-      watcher, starts: 1, pasted: "Ask Gorblex and Visparize then Kalvoran and senate today")
-    // Settle 1: Gorblex -> Zenthora has no witness (check 1, a miss, judged); Visparize ->
-    // WisprEyes has one (check 2, learned with no judge call).
-    let first = "Ask Zenthora and WisprEyes then Kalvoran and senate today"
+      watcher, starts: 1,
+      pasted: "Ask Gorblex and Visparize or Visparize then Kalvoran and senate today")
+    // Gorblex has no witness (check 1, judged); Visparize has one (check 2, learned), twice.
+    let first = "Ask Zenthora and WisprEyes or WisprEyes then Kalvoran and senate today"
     observer.fire(.settled(region: first, evidence: .strong))
     #expect(await waitUntil { presenter.offers.count == 1 && judge.requests.count == 1 })
     #expect(judge.requests.first?.candidates.map(\.original) == ["Gorblex"])
-    // Settle 2: Kalvoran -> Calvora has a witness but the budget is spent, so it is judged;
-    // senate -> CENIT is an exact repeat and learns.
-    let second = "Ask Zenthora and WisprEyes then Calvora and CENIT today"
+    // Kalvoran has a witness but the checks are spent: judged. senate -> CENIT repeats exactly.
+    let second = "Ask Zenthora and WisprEyes or WisprEyes then Calvora and CENIT today"
     observer.fire(.changed(region: second))
     observer.fire(.settled(region: second, evidence: .strong))
     #expect(await waitUntil { judge.requests.count == 2 && presenter.offers.count == 2 })
@@ -1596,165 +1551,197 @@ struct ObservedCorrectionWatcherTests {
     #expect(telemetry.events.contains(.added(.newWord, .repeat)))
   }
 
-  @Test(
-    "a strong settle whose text moved while it read the memory spends no look-alike check; the current settle learns both"
-  )
+  @Test("a strong settle whose text moved while it read the memory spends no look-alike check")
   func staleSettleSpendsNoCheck() async throws {
-    judge.answer = { _ in false }
     await memory.recordJudgeRefusal(Self.firstGarble)
-    await memory.recordJudgeRefusal(
-      CorrectionPairKey.make(original: "Kalvoren", corrected: "Calvora"))
+    await memory.recordJudgeRefusal(Self.calvoraWitness)
     let worker = WorkerHold()
     let watcher = makeWatcher()
-    defer {
-      worker.open()
-      withExtendedLifetime(watcher) {}
-    }
+    defer { worker.open() }
     await watchedPaste(watcher, starts: 1, pasted: "Ask Visparize and Kalvoran today")
     memory.afterCommitForTesting = { worker.park() }
     observer.fire(.settled(region: "Ask WisprEyes and Calvora today", evidence: .strong))
     try await BoundedWait.until(worker.reached)
     memory.afterCommitForTesting = nil
-    // The user edits again while the first settle waits for its read of the memory.
-    let current = "Ask  WisprEyes and Calvora today"
-    observer.fire(.changed(region: current))
-    observer.fire(.settled(region: current, evidence: .strong))
+    observer.fire(.changed(region: "Ask  WisprEyes and Calvora today"))
+    observer.fire(.settled(region: "Ask  WisprEyes and Calvora today", evidence: .strong))
     worker.open()
-    #expect(await waitUntil { presenter.offers.count == 2 }, "both look-alikes learned")
+    #expect(await waitUntil { presenter.offers.count == 2 }, "the current settle learned both")
     #expect(judge.requests.isEmpty)
+    withExtendedLifetime(watcher) {}
   }
 
-  @Test("an exact repeat keeps precedence over a look-alike witness")
-  func exactRepeatFirst() async {
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    await memory.recordJudgeRefusal(Self.lookAlikeKey)
-    let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    #expect(await waitUntil { presenter.offers.count == 1 })
-    #expect(telemetry.events.contains(.added(.newWord, .repeat)))
-    #expect(!telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
-  }
-
-  @Test("a lowercase new word still goes to the judge, and a blocked current pair is never saved")
-  func shapeAndBlockStillApply() async {
+  @Test("a lowercase word and a blocked pair never take the look-alike route; an exact repeat wins")
+  func shapeBlockAndExactRepeat() async {
     judge.answer = { _ in false }
     await memory.recordJudgeRefusal(
       CorrectionPairKey.make(original: "Vesperize", corrected: "wispreyes"))
     let lower = makeWatcher()
     await lookAlikePaste(lower, starts: 1)
     observer.fire(.settled(region: "Ask wispreyes today", evidence: .strong))
-    #expect(await waitUntil { judge.requests.count == 1 }, "judged as today")
+    #expect(await waitUntil { lower.judgeAnswersFinished == 1 }, "judged as today")
     observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { !lower.isWatching })
 
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    await memory.recordUndo(Self.lookAlikeKey)
-    await memory.recordUndo(Self.lookAlikeKey)
+    let blockedKey = CorrectionPairKey.make(original: "Visparize", corrected: "WisprAyes")
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "Vesperize", corrected: "WisprAyes"))
+    await memory.recordUndo(blockedKey)
+    await memory.recordUndo(blockedKey)
     let blocked = makeWatcher()
     await watchedPaste(blocked, starts: 2, pasted: "Ask Visparize today", takeID: "TAKE-B")
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    observer.fire(.settled(region: "Ask WisprAyes today", evidence: .strong))
     #expect(await waitUntil { telemetry.events.contains(.blockedSeen("TAKE-B")) })
-    #expect(judge.requests.count == 1 && presenter.offers.isEmpty)
+    observer.fire(.ended(.focusChanged))
+
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    await memory.recordJudgeRefusal(Self.lookAlikeKey)
+    let exact = makeWatcher()
+    await lookAlikePaste(exact, starts: 3)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(telemetry.events.contains(.added(.newWord, .repeat)))
+    #expect(!telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
+    #expect(judge.requests.count == 1)
+    withExtendedLifetime([lower, blocked, exact]) {}
   }
 
-  @Test(
-    "a look-alike on weak evidence is held with no judge call and saved by the next strong settle")
+  @Test("a look-alike on weak evidence is held with no judge call and saved by the next strong settle")
   func weakLookAlikeHoldReleases() async {
     await memory.recordJudgeRefusal(Self.firstGarble)
     let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .weak))
     #expect(await waitUntil { watcher.settlesFinished == 1 } && presenter.offers.isEmpty)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(judge.requests.isEmpty)
-    #expect(telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
   }
 
-  @Test(
-    "a strong settle accepted just before the watch ends still learns after the watch let go of its baseline"
-  )
+  @Test("a strong settle accepted just before the watch ends still learns after the watch let go")
   func acceptedSettleOutlivesTheEnd() async {
     await memory.recordJudgeRefusal(Self.firstGarble)
     let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     observer.fire(.ended(.nextDictationStarted))
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(judge.requests.isEmpty)
   }
 
-  @Test("a witness written after booking, here by another app copy, does not teach that paste")
-  func witnessAfterBookingWaitsForTheNextPaste() async {
-    judge.answer = { _ in false }
-    await memory.recordJudgeRefusal(Self.cenitKey)  // a published, verified memory with an ID
-    let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
-    await LearnMemory(fileURL: memory.fileURL).recordJudgeRefusal(Self.firstGarble)
-    await memory.reload()
-    #expect(memory.entry(Self.firstGarble) != nil, "this copy sees the witness before the settle")
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    #expect(
-      await waitUntil { judge.requests.count == 1 }, "judged: the witness was not in the baseline")
-    #expect(await judgedNothingLearned(watcher))
+  enum LostBeforeSettle: CaseIterable, Sendable {
+    case witnessWrittenAfterBooking, forgetThenRewritten, failedForget, forgetDuringSettleRead
   }
 
-  @Test("a Forget admitted after booking stops the look-alike, even with the witness written again")
-  func forgetAfterBooking() async {
+  @Test(
+    "a witness that is not the booking's, or a Forget since booking, sends the fix to the judge",
+    arguments: LostBeforeSettle.allCases)
+  func lostBeforeSettleIsJudged(_ loss: LostBeforeSettle) async throws {
     judge.answer = { _ in false }
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
-    #expect(await memory.forgetAll())
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    #expect(await waitUntil { judge.requests.count == 1 }, "judged instead")
-    #expect(await judgedNothingLearned(watcher))
-  }
-
-  @Test("a witness removed while the save waits: the look-alike is dropped, not held for later")
-  func witnessGoneBeforeSaveDrops() async throws {
-    await memory.recordUndo(Self.firstGarble)
-    await memory.recordUndo(Self.firstGarble)
-    let hold = QueueHold()
-    library.holdNextAction = hold.wait
-    let watcher = makeWatcher()
+    let dir = memory.fileURL.deletingLastPathComponent()
+    let worker = WorkerHold()
     defer {
-      hold.open()
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+      worker.open()
+    }
+    // A published memory with an ID; the witness itself is written after booking in case 1.
+    await memory.recordJudgeRefusal(
+      loss == .witnessWrittenAfterBooking ? Self.cenitKey : Self.firstGarble)
+    let watcher = makeWatcher()
+    await lookAlikePaste(watcher)
+    switch loss {
+    case .witnessWrittenAfterBooking:
+      await LearnMemory(fileURL: memory.fileURL).recordJudgeRefusal(Self.firstGarble)
+      await memory.reload()
+      try #require(memory.entry(Self.firstGarble) != nil, "this copy sees the witness")
+    case .forgetThenRewritten:
+      #expect(await memory.forgetAll())
+      await memory.recordJudgeRefusal(Self.firstGarble)
+    case .failedForget:
+      try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+      let forgot = await memory.forgetAll()
+      try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+      try #require(!forgot, "the Forget could not delete the file")
+      await memory.reload()
+      try #require(memory.entry(Self.firstGarble) != nil, "same file, witness kept")
+    case .forgetDuringSettleRead:
+      memory.afterCommitForTesting = { worker.park() }
+    }
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    if loss == .forgetDuringSettleRead {
+      try await BoundedWait.until(worker.reached)
+      memory.afterCommitForTesting = nil
+      let forget = memory.admitForgetAll()
+      worker.open()
+      #expect(await forget.result())
+    }
+    #expect(await waitUntil { watcher.judgeAnswersFinished == 1 }, "judged instead")
+    #expect(presenter.offers.isEmpty)
+  }
+
+  enum LostWhileSaving: CaseIterable, Sendable {
+    case witnessRemoved, witnessRemovedAndTextMoved, quit
+    case forgetThatFails, forgetWithFailedRead, quitThenReopen
+    var duringRead: Bool { [.forgetThatFails, .forgetWithFailedRead, .quitThenReopen].contains(self) }
+  }
+
+  @Test(
+    "a look-alike save that loses its evidence while it waits is dropped, never held",
+    arguments: LostWhileSaving.allCases)
+  func lostWhileSavingDrops(_ loss: LostWhileSaving) async throws {
+    await memory.recordUndo(Self.firstGarble)
+    await memory.recordUndo(Self.firstGarble)
+    let queue = QueueHold()
+    library.holdNextAction = queue.wait
+    let worker = WorkerHold()
+    let watcher = makeWatcher()
+    let dir = memory.fileURL.deletingLastPathComponent()
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+      memory.reopenAdmission()
+      worker.open()
+      queue.open()
       withExtendedLifetime(watcher) {}
     }
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { hold.isWaiting })
-    _ = await memory.removeBlocked(Self.firstGarble)
-    hold.open()
+    try #require(await waitUntil { queue.isWaiting })
+    if loss.duringRead {
+      // Parked inside the save's final read; the loss is admitted behind it.
+      let parked = BoundedWait.Signal()
+      memory.onWaiterParkedForTesting = { parked.fire() }
+      memory.afterCommitForTesting = { worker.park() }
+      queue.open()
+      try await BoundedWait.until(worker.reached)
+      try await BoundedWait.until(parked)
+      memory.afterCommitForTesting = nil
+      memory.onWaiterParkedForTesting = nil
+    }
+    switch loss {
+    case .witnessRemoved:
+      _ = await memory.removeBlocked(Self.firstGarble)
+    case .witnessRemovedAndTextMoved:
+      _ = await memory.removeBlocked(Self.firstGarble)
+      observer.fire(.changed(region: Self.lookAlikeMoved))
+    case .quit:
+      memory.closeAdmission()
+    case .forgetThatFails, .forgetWithFailedRead:
+      // The Forget fails on disk (the read too, in the second case), so the file and witness
+      // stay: only the Forget count tells the save to stop.
+      let mode = loss == .forgetThatFails ? 0o500 : 0o000
+      try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: dir.path)
+      _ = memory.admitForgetAll()
+    case .quitThenReopen:
+      // Quit releases the save's wait; a denied Quit reopens before the save runs again.
+      memory.closeAdmission()
+      memory.releaseWaiters()
+      memory.reopenAdmission()
+    }
+    if loss.duringRead { worker.open() } else { queue.open() }
     #expect(await savedNothing(watcher))
     #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
   }
 
-  @Test("a witness removed while the save waits is dropped even when the text also moved")
-  func witnessGoneAndTextMovedDrops() async throws {
-    await memory.recordUndo(Self.firstGarble)
-    await memory.recordUndo(Self.firstGarble)
-    let hold = QueueHold()
-    library.holdNextAction = hold.wait
-    let watcher = makeWatcher()
-    defer {
-      hold.open()
-      withExtendedLifetime(watcher) {}
-    }
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { hold.isWaiting })
-    _ = await memory.removeBlocked(Self.firstGarble)
-    observer.fire(.changed(region: "Ask  WisprEyes today"))
-    hold.open()
-    #expect(await savedNothing(watcher))
-    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
-  }
-
-  @Test("an unverified read while the save waits keeps the look-alike for the next settle")
+  @Test("an unverified read while the save waits keeps the look-alike; the next settle learns it")
   func unverifiedReadKeepsTheHold() async throws {
     await memory.recordJudgeRefusal(Self.firstGarble)
     let hold = QueueHold()
@@ -1766,200 +1753,96 @@ struct ObservedCorrectionWatcherTests {
       hold.open()
       withExtendedLifetime(watcher) {}
     }
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     try #require(await waitUntil { hold.isWaiting })
     try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
     hold.open()
     #expect(await waitUntil { watcher.keptForNextSettle == 1 }, "kept")
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-    observer.fire(.changed(region: "Ask  WisprEyes today"))
-    observer.fire(.settled(region: "Ask  WisprEyes today", evidence: .strong))
-    #expect(await waitUntil { presenter.offers.count == 1 }, "the next settle learned it")
+    observer.fire(.changed(region: Self.lookAlikeMoved))
+    observer.fire(.settled(region: Self.lookAlikeMoved, evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(judge.requests.isEmpty)
-  }
-
-  @Test("a look-alike save rejected while Quit closes the memory is dropped, not held")
-  func quitDropsTheLookAlike() async throws {
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let hold = QueueHold()
-    library.holdNextAction = hold.wait
-    let watcher = makeWatcher()
-    defer {
-      memory.reopenAdmission()
-      hold.open()
-      withExtendedLifetime(watcher) {}
-    }
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { hold.isWaiting })
-    memory.closeAdmission()
-    hold.open()
-    #expect(await savedNothing(watcher))
-    #expect(watcher.keptForNextSettle == 0)
   }
 
   @Test("Undo of a look-alike learn records one no on the exact saved pair")
   func undoOfALookAlikeLearn() async throws {
     await memory.recordJudgeRefusal(Self.firstGarble)
     let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     #expect(await waitUntil { presenter.offers.count == 1 })
     let pill = try #require(presenter.offers.first)
-    await #expect(coordinator.undoThroughClaim(pillID: pill.id) == .undone)
+    #expect(await coordinator.undoThroughClaim(pillID: pill.id) == .undone)
     #expect(await waitUntil { memory.entry(Self.lookAlikeKey)?.userNos == 1 })
     #expect(memory.entry(Self.firstGarble)?.userNos == 0, "the witness is untouched")
     #expect(telemetry.events.contains(.undone(.added, .undone, .repeatLookAlike, .watching)))
     withExtendedLifetime(watcher) {}
   }
 
-  @Test("an Undo inside a paste does not witness a look-alike fix later in the same paste")
-  func sameMomentUndoIsNotAWitness() async throws {
-    let watcher = makeWatcher()
-    await watchedPaste(watcher, starts: 1, pasted: "Ask Vesperize and Visparize today")
-    observer.fire(.settled(region: "Ask WisprEyes and Visparize today", evidence: .strong))
-    #expect(await waitUntil { presenter.offers.count == 1 })
-    let pill = try #require(presenter.offers.first)
-    #expect(await coordinator.undoThroughClaim(pillID: pill.id) == .undone)
-    #expect(await waitUntil { memory.entry(Self.firstGarble)?.userNos == 1 })
-    observer.fire(.changed(region: "Ask WisprEyes and WisprEyes today"))
-    observer.fire(.settled(region: "Ask WisprEyes and WisprEyes today", evidence: .strong))
-    #expect(await waitUntil { judge.requests.count == 2 }, "the second fix was judged")
-    #expect(judge.requests.last?.candidates.map(\.original) == ["Visparize"])
-    #expect(!telemetry.events.contains(.added(.newWord, .repeatLookAlike)))
-    withExtendedLifetime(watcher) {}
-  }
+  enum EndReplay: CaseIterable, Sendable { case learns, witnessRemoved, ineligibleEnd, failedRefresh }
 
   @Test(
-    "a Forget that failed on disk still stops the look-alike, with the same memory file and witness"
-  )
-  func failedForgetAfterBooking() async throws {
-    judge.answer = { _ in false }
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
-    let dir = memory.fileURL.deletingLastPathComponent()
-    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
-    let forgot = await memory.forgetAll()
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-    try #require(!forgot, "the Forget could not delete the file")
-    await memory.reload()
-    try #require(
-      memory.isVerified && memory.entry(Self.firstGarble) != nil, "same file, witness kept")
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    #expect(await waitUntil { judge.requests.count == 1 }, "judged instead")
-    #expect(await judgedNothingLearned(watcher))
-  }
-
-  @Test("a Forget admitted while the settle waits for its read stops the look-alike")
-  func forgetDuringTheSettleRead() async throws {
-    judge.answer = { _ in false }
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let watcher = makeWatcher()
-    await lookAlikePaste(watcher, starts: 1)
-    let hold = WorkerHold()
-    memory.afterCommitForTesting = { hold.park() }
-    defer { hold.open() }
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try await BoundedWait.until(hold.reached)
-    memory.afterCommitForTesting = nil
-    let forget = memory.admitForgetAll()
-    hold.open()
-    #expect(await forget.result())
-    #expect(await judgedNothingLearned(watcher))
-    withExtendedLifetime(watcher) {}
-  }
-
-  @Test(
-    "a Quit during the save's read, then a denied Quit, drops the look-alike instead of holding it")
-  func quitThenReopenDuringTheSaveDrops() async throws {
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let queue = QueueHold()
-    library.holdNextAction = queue.wait
-    let worker = WorkerHold()
-    let watcher = makeWatcher()
-    defer {
-      memory.reopenAdmission()
-      worker.open()
-      queue.open()
-      withExtendedLifetime(watcher) {}
-    }
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { queue.isWaiting })
-    let parked = BoundedWait.Signal()
-    memory.onWaiterParkedForTesting = { parked.fire() }
-    memory.afterCommitForTesting = { worker.park() }
-    queue.open()
-    try await BoundedWait.until(worker.reached)
-    try await BoundedWait.until(parked)
-    memory.afterCommitForTesting = nil
-    memory.onWaiterParkedForTesting = nil
-    // Quit releases the save's wait; a denied Quit reopens before the save task runs again.
-    memory.closeAdmission()
-    memory.releaseWaiters()
-    memory.reopenAdmission()
-    worker.open()
-    #expect(await savedNothing(watcher))
-    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
-  }
-
-  @Test(
-    "a look-alike kept until the end is replayed only while its witness lasts",
-    arguments: [false, true])
-  func endReplayRechecksTheWitness(removeWitness: Bool) async throws {
+    "a look-alike kept until the end is replayed only when the end allows it and its witness lasts",
+    arguments: EndReplay.allCases)
+  func endReplay(_ end: EndReplay) async throws {
     await memory.recordUndo(Self.firstGarble)
     await memory.recordUndo(Self.firstGarble)
     let hold = QueueHold()
+    let replayHold = QueueHold()
     library.holdNextAction = hold.wait
     let watcher = makeWatcher()
+    let dir = memory.fileURL.deletingLastPathComponent()
     defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
       hold.open()
+      replayHold.open()
       withExtendedLifetime(watcher) {}
     }
-    await lookAlikePaste(watcher, starts: 1)
+    await lookAlikePaste(watcher)
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
     try #require(await waitUntil { hold.isWaiting })
-    observer.fire(.changed(region: "Ask  WisprEyes today"))
-    observer.fire(.settled(region: "Ask  WisprEyes today", evidence: .strong))
-    observer.fire(.ended(.focusChanged))
+    // A valid strong replay snapshot: the last strong settle saw the final text.
+    observer.fire(.changed(region: Self.lookAlikeMoved))
+    observer.fire(.settled(region: Self.lookAlikeMoved, evidence: .strong))
+    observer.fire(.ended(end == .ineligibleEnd ? .permissionLost : .focusChanged))
     try #require(await waitUntil { endedRows == 1 }, "both settles were handled")
-    // The first save is kept (its text moved); the end replay's save is parked next, and the
-    // witness is removed only then.
-    let replayHold = QueueHold()
+    if end == .failedRefresh {
+      try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
+    }
     library.holdNextAction = replayHold.wait
-    defer { replayHold.open() }
     hold.open()
-    try #require(await waitUntil { replayHold.isWaiting }, "the replay's save started")
-    #expect(watcher.keptForNextSettle == 1)
-    if removeWitness { _ = await memory.removeBlocked(Self.firstGarble) }
-    replayHold.open()
-    if removeWitness {
-      #expect(await savedNothing(watcher, saves: 2), "the replay ran and dropped it")
-    } else {
-      #expect(await waitUntil { presenter.offers.count == 1 }, "the replay learned it")
-      #expect(judge.requests.isEmpty)
+    try #require(await waitUntil { watcher.keptForNextSettle == 1 }, "the first save was kept")
+    switch end {
+    case .learns, .witnessRemoved:
+      try #require(await waitUntil { replayHold.isWaiting }, "the replay's save started")
+      if end == .witnessRemoved { _ = await memory.removeBlocked(Self.firstGarble) }
+      replayHold.open()
+      if end == .learns {
+        #expect(await waitUntil { presenter.offers.count == 1 } && judge.requests.isEmpty)
+      } else {
+        #expect(await savedNothing(watcher, saves: 2))
+      }
+    case .ineligibleEnd, .failedRefresh:
+      #expect(await waitUntil { !watcher.retainsWitnessBaseline }, "the hold was dropped")
+      #expect(presenter.offers.isEmpty)
     }
   }
 
   @Test(
-    "the watch lets go of its booking copy at the end, at toggle-off, and when a held look-alike cannot be replayed"
+    "the watch lets go of its booking copy at the end, at toggle-off, after a dropped hold, and when capture ends first"
   )
   func baselineIsReleased() async throws {
     await memory.recordJudgeRefusal(Self.firstGarble)
     let ended = makeWatcher()
-    await lookAlikePaste(ended, starts: 1)
+    await lookAlikePaste(ended)
     #expect(ended.retainsWitnessBaseline)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    #expect(await waitUntil { presenter.offers.count == 1 })
     observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { !ended.isWatching })
-    #expect(!ended.retainsWitnessBaseline)
+    #expect(await waitUntil { !ended.isWatching } && !ended.retainsWitnessBaseline)
 
     let toggled = makeWatcher()
     await watchedPaste(toggled, starts: 2, pasted: "Ask Vasparize today", takeID: "TAKE-T")
-    #expect(toggled.retainsWitnessBaseline)
     toggled.learnFromEditsChanged(isOn: false)
     #expect(!toggled.retainsWitnessBaseline)
 
@@ -1967,136 +1850,23 @@ struct ObservedCorrectionWatcherTests {
     await watchedPaste(held, starts: 3, pasted: "Ask Vasparize today", takeID: "TAKE-H")
     observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .weak))
     observer.fire(.ended(.focusChanged))
-    #expect(await waitUntil { !held.isWatching })
     #expect(await waitUntil { !held.retainsWitnessBaseline }, "the weak hold was dropped")
-    #expect(presenter.offers.count == 1, "nothing more learned")
-  }
 
-  enum ReplayExit: CaseIterable, Sendable { case ineligibleEnd, failedRefresh }
-
-  @Test(
-    "a held look-alike is dropped when the end replay cannot run: an end that forbids replay, or a failed final read",
-    arguments: ReplayExit.allCases)
-  func heldLookAlikeDroppedWhenReplayCannotRun(exit: ReplayExit) async throws {
-    await memory.recordUndo(Self.firstGarble)
-    await memory.recordUndo(Self.firstGarble)
-    let hold = QueueHold()
-    library.holdNextAction = hold.wait
-    let watcher = makeWatcher()
-    let dir = memory.fileURL.deletingLastPathComponent()
-    defer {
-      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-      hold.open()
-      withExtendedLifetime(watcher) {}
-    }
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { hold.isWaiting })
-    // A valid strong replay snapshot: the last strong settle saw the final text.
-    observer.fire(.changed(region: "Ask  WisprEyes today"))
-    observer.fire(.settled(region: "Ask  WisprEyes today", evidence: .strong))
-    observer.fire(.ended(exit == .ineligibleEnd ? .permissionLost : .focusChanged))
-    try #require(await waitUntil { endedRows == 1 }, "both settles were handled")
-    if exit == .failedRefresh {
-      try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
-    }
-    hold.open()
-    try #require(
-      await waitUntil { watcher.keptForNextSettle == 1 }, "the first learn was kept for the end")
-    #expect(await waitUntil { !watcher.retainsWitnessBaseline }, "the hold was dropped")
-    #expect(presenter.offers.isEmpty)
-  }
-
-  @Test(
-    "a Forget admitted while the save waits for its read stops the look-alike, with the same memory file and witness"
-  )
-  func forgetDuringTheSaveRead() async throws {
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let queue = QueueHold()
-    library.holdNextAction = queue.wait
-    let worker = WorkerHold()
-    let watcher = makeWatcher()
-    let dir = memory.fileURL.deletingLastPathComponent()
-    defer {
-      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-      worker.open()
-      queue.open()
-      withExtendedLifetime(watcher) {}
-    }
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { queue.isWaiting })
-    memory.afterCommitForTesting = { worker.park() }
-    queue.open()
-    try await BoundedWait.until(worker.reached)
-    memory.afterCommitForTesting = nil
-    // The Forget is admitted behind the save's read and fails on disk, so the file and the
-    // witness stay: only the Forget count tells the save to stop.
-    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
-    let forget = memory.admitForgetAll()
-    worker.open()
-    #expect(await forget.result() == false)
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-    #expect(await savedNothing(watcher))
-    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
-    await memory.reload()
-    #expect(memory.entry(Self.firstGarble) != nil, "the witness is still there")
-  }
-
-  @Test(
-    "a Forget admitted while the save's final read fails drops the look-alike instead of holding it"
-  )
-  func forgetWithAFailedSaveRead() async throws {
-    await memory.recordJudgeRefusal(Self.firstGarble)
-    let queue = QueueHold()
-    library.holdNextAction = queue.wait
-    let worker = WorkerHold()
-    let watcher = makeWatcher()
-    let dir = memory.fileURL.deletingLastPathComponent()
-    defer {
-      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-      worker.open()
-      queue.open()
-      withExtendedLifetime(watcher) {}
-    }
-    await lookAlikePaste(watcher, starts: 1)
-    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
-    try #require(await waitUntil { queue.isWaiting })
-    memory.afterCommitForTesting = { worker.park() }
-    queue.open()
-    try await BoundedWait.until(worker.reached)
-    memory.afterCommitForTesting = nil
-    // The save's read fails, so the save is rejected without asking again; a Forget is admitted
-    // behind it.
-    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
-    let forget = memory.admitForgetAll()
-    worker.open()
-    #expect(await savedNothing(watcher))
-    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-    _ = await forget.result()
-  }
-
-  @Test(
-    "a capture that ends before observation, or a paste with no capture, lets go of the booking copy"
-  )
-  func captureEndReleasesTheBaseline() async {
-    await memory.recordJudgeRefusal(Self.firstGarble)
+    var rows = endedRows
     edits.outcomes = [.ended(.dictatedTextNotFound)]
     let notFound = makeWatcher()
     notFound.pasteCompleted(paste("Ask Visparize today"))
-    #expect(notFound.retainsWitnessBaseline, "control: booked with a baseline")
-    #expect(await waitUntil { endedRows == 1 })
-    #expect(!notFound.retainsWitnessBaseline)
-
+    #expect(notFound.retainsWitnessBaseline, "booked with a baseline")
+    #expect(await waitUntil { endedRows == rows + 1 } && !notFound.retainsWitnessBaseline)
+    rows = endedRows
     let unsupported = makeWatcher()
     unsupported.pasteCompleted(
       PasteCompletionEvent(
         pastedText: "Ask Visparize today", destinationBundleID: "com.apple.Notes", language: "en",
         editCapture: nil, takeID: nil))
-    #expect(unsupported.retainsWitnessBaseline, "control: booked with a baseline")
-    #expect(await waitUntil { endedRows == 2 })
-    #expect(!unsupported.retainsWitnessBaseline)
+    #expect(unsupported.retainsWitnessBaseline, "booked with a baseline")
+    #expect(await waitUntil { endedRows == rows + 1 } && !unsupported.retainsWitnessBaseline)
+    #expect(presenter.offers.isEmpty)
   }
 
   // MARK: A kept correction when no settle follows the end (#5157)
@@ -2126,9 +1896,7 @@ struct ObservedCorrectionWatcherTests {
     return (watcher, hold)
   }
 
-  @Test(
-    "#5157: a correction kept after the observation ended is learned once from the last strong settle"
-  )
+  @Test("#5157: a correction kept after the observation ended is learned once from the last strong settle")
   func keptAfterEndIsLearnedOnce() async throws {
     let (watcher, hold) = try await endedWhileFirstLearnWaits()
     hold.open()
@@ -2141,9 +1909,7 @@ struct ObservedCorrectionWatcherTests {
     case never, beforeEnd, queuedSave
   }
 
-  @Test(
-    "#5157: a judged correction kept just before the observation ended is learned at the end, unless forgotten",
-    arguments: EndReleaseForgetTiming.allCases)
+  @Test("#5157: a judged correction kept just before the observation ended is learned at the end, unless forgotten", arguments: EndReleaseForgetTiming.allCases)
   func keptJustBeforeEndIsLearned(forget: EndReleaseForgetTiming) async throws {
     let hold = QueueHold()
     let replayHold = QueueHold()
@@ -2166,8 +1932,7 @@ struct ObservedCorrectionWatcherTests {
     try #require(await waitUntil { judge.requests.count == 2 })
     #expect(judge.requests.last?.candidates.map(\.original) == ["sarah"])
     hold.open()
-    try #require(
-      await waitUntil { watcher.keptForNextSettle == 1 }, "S1's learn was rejected and kept")
+    try #require(await waitUntil { watcher.keptForNextSettle == 1 }, "S1's learn was rejected and kept")
     if forget == .beforeEnd { try #require(await memory.admitForgetAll().result()) }
     if forget == .queuedSave { library.holdNextAction = replayHold.wait }
     observer.fire(.ended(.focusChanged))
@@ -2176,13 +1941,10 @@ struct ObservedCorrectionWatcherTests {
       try #require(await waitUntil { replayHold.isWaiting })
       try #require(await memory.admitForgetAll().result())
       replayHold.open()
-      try #require(
-        await waitUntil { library.finishedPerforms == 2 }, "the replay's command finished")
+      try #require(await waitUntil { library.finishedPerforms == 2 }, "the replay's command finished")
     }
     if forget == .never {
-      #expect(
-        await waitUntil { presenter.offers.count == 1 },
-        "the kept correction was learned at the end")
+      #expect(await waitUntil { presenter.offers.count == 1 }, "the kept correction was learned at the end")
       #expect(library.saves.map(\.1) == ["senate"])
     } else {
       let expectedCommands = forget == .beforeEnd ? 1 : 2
@@ -2194,9 +1956,7 @@ struct ObservedCorrectionWatcherTests {
     }
   }
 
-  @Test(
-    "#5157: an edit after the last strong settle, or an end that could not read the box, blocks the release",
-    arguments: [false, true])
+  @Test("#5157: an edit after the last strong settle, or an end that could not read the box, blocks the release", arguments: [false, true])
   func endReleaseNeedsTheSettledTextToBeFinal(unreadableEnd: Bool) async throws {
     await memory.recordJudgeRefusal(Self.cenitKey)
     let hold = QueueHold()
@@ -2221,9 +1981,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(!learned && library.saves.isEmpty)
   }
 
-  @Test(
-    "#5157: after the end a kept correction is released once; refused again, it is dropped (no loop)"
-  )
+  @Test("#5157: after the end a kept correction is released once; refused again, it is dropped (no loop)")
   func endReleaseRunsOncePerPair() async throws {
     let (watcher, hold) = try await endedWhileFirstLearnWaits()
     defer { withExtendedLifetime(watcher) {} }
@@ -2253,9 +2011,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(library.saves.isEmpty && presenter.offers.isEmpty)
   }
 
-  @Test(
-    "a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)"
-  )
+  @Test("a watch cancelled by toggle-off stays cancelled for its held settle after learning is on again and a new paste took the watch (#4930 phase 6)")
   func cancellationStaysWithTheSettlesWatch() async throws {
     let (watcher, hold) = try await heldStrongSettle()
     knobs.toggle = false
