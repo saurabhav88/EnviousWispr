@@ -250,6 +250,18 @@ struct MeetingLiveWordsChoiceTests {
 
   /// #5282 review: the spoken language holds for a bare code too, and a Simplified Hong Kong
   /// locale guess is Mandarin.
+  @Test("#5282: Universal never offers Cantonese, so a switch from Apple's Cantonese asks for a language")
+  func universalHasNoCantonese() async throws {
+    #expect(!Choice.universalLanguageCodes.contains("yue"))
+    #expect(Choice.universalLanguageCodes.contains("zh"))
+    let inventory = Choice.Inventory(
+      appleAvailable: true, appleSupportedTags: ["zh-HK", "zh-CN"], appleInstalledTags: ["zh-HK"],
+      universalInstalled: true, universalCodes: Choice.universalLanguageCodes)
+    let switched = await Choice.switchedLanguage(
+      to: .universal, from: "zh-HK", inventory: inventory, appleEquivalent: { _ in nil })
+    #expect(switched == nil, "cleared, never Mandarin")
+  }
+
   @Test("Mandarin and Cantonese never stand in for each other, even from a bare code")
   func mandarinAndCantoneseApart() async {
     #expect(Choice.catalogueCode("zh-Hans-HK") == "zh", "Apple reads it as Mandarin zh-CN")

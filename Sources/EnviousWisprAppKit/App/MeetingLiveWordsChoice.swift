@@ -61,6 +61,13 @@ enum MeetingLiveWordsChoice {
     return LanguageLockOptions.catalogueCode(forPackTag: tag) ?? baseCode(tag)
   }
 
+  /// #5282: the languages Universal's preview model can decode: the catalogue without Cantonese.
+  /// Its Whisper Small model rejects `yue` (`TRANSCRIBE_ERR_UNSUPPORTED_LANGUAGE`, measured in the
+  /// #5282 Codex review run r7); only Large v3 has it. So a switch from Apple's Cantonese clears
+  /// the language and asks for a choice, never a silent Mandarin.
+  static let universalLanguageCodes: Set<String> = Set(LanguageCatalog.all.map(\.code))
+    .subtracting(["yue"])
+
   /// #5282: whether `tag` names spoken Cantonese. Apple's pack tags `zh-HK` and `zh-Hant-HK`
   /// and `yue` do; a Simplified Hong Kong locale (`zh-Hans-HK`, a system locale guess) is
   /// Mandarin, as Apple's own resolver reads it (`zh-CN`).
@@ -301,7 +308,7 @@ enum MeetingLiveWordsChoice {
     return Inventory(
       appleAvailable: apple.available, appleSupportedTags: apple.supported,
       appleInstalledTags: apple.installed, universalInstalled: await universalAdmitted(),
-      universalCodes: Set(LanguageCatalog.all.map(\.code)),
+      universalCodes: universalLanguageCodes,
       macRegion: Locale.current.region?.identifier)
   }
 
