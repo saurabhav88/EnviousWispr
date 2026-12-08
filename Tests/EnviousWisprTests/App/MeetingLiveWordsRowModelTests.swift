@@ -817,6 +817,15 @@ struct MeetingLiveWordsRowModelTests {
     let shown = try #require(rig.model.bridge)
     activity.active = true
     #expect(!rig.model.bridgeCanStart(shown))
+    // The Apple window's Universal list says the pick waits, instead of a pick that does nothing.
+    rig.model.chooseUniversalLanguage()
+    let german = try #require(
+      LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.rows.first { $0.code == "de" })
+    #expect(german.subtitle == MeetingDownloadAdmission.refusal)
+    rig.model.endBrowsing()
+    // Universal removed elsewhere: the live delivery state says so before the next inventory read.
+    rig.universal.state = .notReady
+    #expect(rig.model.universalNeedsDownload)
     activity.active = false
     #expect(rig.model.bridgeCanStart(shown))
   }

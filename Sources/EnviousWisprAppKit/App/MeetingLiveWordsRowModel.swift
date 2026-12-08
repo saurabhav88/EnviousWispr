@@ -550,8 +550,8 @@ final class MeetingLiveWordsRowModel {
   private func requestUniversalDownload(
     restoring previous: (engine: LivePreviewEngineChoice, language: String)?
   ) {
-    guard !environment.startUniversalDownload(), let previous, previous.engine == .apple,
-      !(inventory?.universalInstalled ?? false)
+    let needed = universalNeedsDownload
+    guard !environment.startUniversalDownload(), let previous, previous.engine == .apple, needed
     else { return }
     selectionGeneration += 1
     environment.settings.commitMeetingLiveWordsChoice(
@@ -604,7 +604,12 @@ final class MeetingLiveWordsRowModel {
   }
 
   /// #5282: the Universal model is not on this Mac, so choosing Universal also downloads it.
-  var universalNeedsDownload: Bool { inventory?.universalInstalled == false }
+  /// Read from the live delivery state first: a removal elsewhere lands there before the next
+  /// inventory read (#5282 review).
+  var universalNeedsDownload: Bool {
+    if let state = environment.universalState() { return state != .admitted }
+    return inventory?.universalInstalled == false
+  }
 
   /// #5282: the bridge's press also starts (or queues) a download.
   func bridgeDownloads(_ bridge: Bridge) -> Bool {

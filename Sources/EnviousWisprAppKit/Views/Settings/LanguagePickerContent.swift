@@ -308,8 +308,14 @@ extension LanguagePickerContent {
     let pickDownloads =
       engine == .universal && model.languagePickStartsUniversalDownload
       ? String(localized: MeetingTranscriptionCopy.downloadsUniversalWhenChosen) : nil
+    // A meeting that started while the Apple window's Universal list was open: the pick waits
+    // for it to end, says so, and the window stays open (#5282 review).
+    let pickWaits = engine == .universal && model.browsingUniversal && !model.universalSwitchCanStart
     let choose: (MeetingLiveWordsRowModel.LanguageOption) -> LanguagePickerRow = { option in
-      row(option, subtitle: pickDownloads) {
+      if pickWaits {
+        return row(option, subtitle: MeetingDownloadAdmission.refusal) {}
+      }
+      return row(option, subtitle: pickDownloads) {
         Task { await model.selectLanguage(option.code, listedFor: engine) }
         dismiss()
       }
