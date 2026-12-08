@@ -443,13 +443,19 @@ struct SpeechEngineStatusRow: View {
     }
   }
 
+  /// #5282: the engine is selected only once its download is accepted, so a refused request
+  /// (delivery off, a claim refused) keeps the previous choice.
   private func setUp() {
     guard !meetingActive else { return }
-    onSelectEngine?()
     switch engine {
-    case .parakeet: library?.installParakeet()
-    case .whisper: setup.whisperSetup.downloadModel()
+    case .parakeet: if library?.installParakeet() != nil { onSelectEngine?() }
+    case .whisper: selectWhenAccepted(setup.whisperSetup.downloadModel())
     }
+  }
+
+  private func selectWhenAccepted(_ request: Task<Bool, Never>) {
+    guard let onSelectEngine else { return }
+    Task { if await request.value { onSelectEngine() } }
   }
 
   private func recheck() {
@@ -464,9 +470,8 @@ struct SpeechEngineStatusRow: View {
     case .parakeetForeground:
       if cancel {
         modelDelivery?.cancelParakeetDownload()
-      } else {
+      } else if modelDelivery?.resumeParakeetDownload() != nil {
         onSelectEngine?()
-        modelDelivery?.resumeParakeetDownload()
       }
     case .parakeetUpgrade:
       if cancel {
@@ -485,8 +490,7 @@ struct SpeechEngineStatusRow: View {
       if cancel {
         setup.whisperSetup.cancelDownload()
       } else {
-        onSelectEngine?()
-        setup.whisperSetup.downloadModel()
+        selectWhenAccepted(setup.whisperSetup.downloadModel())
       }
     case .whisperDetect:
       Task { await setup.whisperSetup.detectState() }

@@ -802,6 +802,32 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.universal.starts == 1, "a later language change asks nothing more")
   }
 
+  @Test("#5282: a second Apple language waits for the running download, and the row says so")
+  func secondAppleLanguageWaits() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    let gate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.installGate = gate }
+    #expect(rig.model.selectAndDownloadApple("fr-FR") == .started)
+    try await BoundedWait.until(rig.mac.installEntered)
+    _ = rig.model.selectAndDownloadApple("de-DE")
+    #expect(rig.settings.meetingLiveWordsLanguage == "de-DE")
+    // The pick's own refresh runs on the main actor; a newer read publishes once it settles.
+    for _ in 0..<50 where rig.model.selectedLanguage != "de-DE" { await rig.model.refresh() }
+    try #require(rig.model.status == .notDownloaded(engine: .apple, language: "de-DE"))
+    #expect(
+      rig.model.downloadRefusal
+        == String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload),
+      "no Download that does nothing")
+    rig.mac.lock.withLock { rig.mac.installGate = nil }
+    gate.fire()
+    await rig.model.appleDownloadTask?.value
+    await rig.model.refresh()
+    #expect(rig.model.downloadRefusal == nil, "Download works once the first one ends")
+    #expect(rig.mac.installCalls == ["fr-FR"])
+  }
+
   @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")
   func pickWithNoEngineSaved() async throws {
     let rig = Rig(dictation: .locked("de"))

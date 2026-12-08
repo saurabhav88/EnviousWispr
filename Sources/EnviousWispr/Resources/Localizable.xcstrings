@@ -15524,6 +15524,29 @@
         }
       }
     },
+    "Another language is downloading. Download this one when it ends." : {
+      "comment" : "EnviousMeet Live Preview row: the chosen Apple language waits because another Apple language is downloading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere Sprache wird gerade geladen. Lade diese, sobald der Download fertig ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre langue est en cours de téléchargement. Téléchargez celle-ci une fois le téléchargement terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está descargando otro idioma. Descarga este cuando termine."
+          }
+        }
+      }
+    },
     "Choose my AI polish" : {
       "localizations" : {
         "de" : {

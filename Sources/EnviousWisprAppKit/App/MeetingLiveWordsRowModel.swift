@@ -344,6 +344,18 @@ final class MeetingLiveWordsRowModel {
 
   /// "Available after the meeting." while a meeting records or processes; nil otherwise.
   var downloadRefusal: String? {
+    // #5282: one Apple download at a time; another language's running download blocks this one.
+    if let running = appleDownloadingTag {
+      switch status {
+      case .notDownloaded(.apple, let tag), .failed(.apple, let tag):
+        if tag != running { return String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload) }
+      case .notSetUp(let suggestion?) where suggestion.engine == .apple:
+        if suggestion.language != running {
+          return String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload)
+        }
+      default: break
+      }
+    }
     // #4325: only Apple's installer waits for the meeting; a Universal Download press queues.
     guard environment.isMeetingActive() else { return nil }
     switch status {

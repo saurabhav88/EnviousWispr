@@ -146,6 +146,9 @@ enum MeetingTranscriptionCopy {
   static let needsWhisperAfterMeeting = LocalizedStringResource(
     "Choosing it switches to Whisper; download Whisper after the meeting.",
     comment: "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.")
+  static let waitsForCurrentDownload = LocalizedStringResource(
+    "Another language is downloading. Download this one when it ends.",
+    comment: "EnviousMeet Live Preview row: the chosen Apple language waits because another Apple language is downloading.")
   static let onThisMacHeading = LocalizedStringResource(
     "On this Mac",
     comment: "EnviousMeet Live Preview language window (Apple): heading over languages already downloaded.")
