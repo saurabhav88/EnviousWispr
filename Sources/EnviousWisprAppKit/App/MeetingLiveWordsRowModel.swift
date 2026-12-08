@@ -127,6 +127,8 @@ final class MeetingLiveWordsRowModel {
   private(set) var appleRemovingTag: String?
   /// #5282: a sentence about the last Remove that did not simply finish.
   private(set) var appleRemoveNotice: String?
+  /// The language `appleRemoveNotice` is about, so a confirmed removal clears only its own.
+  @ObservationIgnored private var appleRemoveNoticeTag: String?
   /// #5282: the installed Apple tag that stands in while the chosen Universal language downloads,
   /// read with the resolver meeting Start uses; `standInFor` is the Universal code it is for.
   private(set) var appleStandIn: (standInFor: String, tag: String?)?
@@ -462,12 +464,15 @@ final class MeetingLiveWordsRowModel {
   /// place. During a meeting, or when the kept list is full and the language is not kept, the
   /// choice is saved and nothing downloads (the row then says why).
   @discardableResult
-  func selectAndDownloadApple(_ tag: String) -> DownloadOutcome {
+  func selectAndDownloadApple(_ tag: String, restoreOnRefusal: Bool = false) -> DownloadOutcome {
     guard let inventory, inventory.appleAvailable, inventory.appleSupportedTags.contains(tag),
       // A row built before a switch to Universal landed never saves Apple again.
       (environment.settings.meetingLiveWordsEngine ?? .apple) == .apple
     else {
       return .notNeeded
+    }
+    let previous = environment.settings.meetingLiveWordsEngine.flatMap { engine in
+      environment.settings.meetingLiveWordsLanguage.map { (engine: engine, language: $0) }
     }
     selectionGeneration += 1
     environment.settings.commitMeetingLiveWordsChoice(engine: .apple, language: tag)
@@ -477,7 +482,8 @@ final class MeetingLiveWordsRowModel {
       return .refusedDuringMeeting
     }
     guard !appleKeptListBlocks(tag) else { return .notNeeded }
-    return startAppleDownload(tag)
+    return startAppleDownload(
+      tag, restoreOnRefusal: restoreOnRefusal ? previous : nil, selection: selectionGeneration)
   }
 
   /// #5282: the kept list is full and `tag` is not one of them, so its download would be refused
@@ -525,7 +531,7 @@ final class MeetingLiveWordsRowModel {
       // The language needs a download: save it and start it in one step, as the window's rows
       // do, so the button's "and download" holds (#5282 review).
       guard bridgeCanStart(shown) else { return }
-      selectAndDownloadApple(tag)
+      selectAndDownloadApple(tag, restoreOnRefusal: true)
     case .useSame(_, let tag):
       guard let engine else { return }
       selectionGeneration += 1
@@ -623,6 +629,7 @@ final class MeetingLiveWordsRowModel {
       self.appleRemoveNotice =
         pending
         ? String(localized: MeetingTranscriptionCopy.removePending) : Self.removeNotice(result)
+      self.appleRemoveNoticeTag = pending ? tag : nil
       await self.refresh()
       // A pending removal is watched too (#5282 review): a later sweep can release and purge the
       // language while this window stays open, and the row must not keep saying Ready.
@@ -654,6 +661,11 @@ final class MeetingLiveWordsRowModel {
         guard !Task.isCancelled, self != nil else { return }
         let stillThere = await catalog.state().packs.contains { $0.tag == tag && $0.isInstalled }
         if !stillThere {
+          // macOS let go: a "kept for now" sentence about this language is no longer true.
+          if let self, self.appleRemoveNoticeTag == tag {
+            self.appleRemoveNotice = nil
+            self.appleRemoveNoticeTag = nil
+          }
           await self?.refresh()
           return
         }
@@ -748,7 +760,14 @@ final class MeetingLiveWordsRowModel {
   /// row says so beside its Download, which stays there for a retry.
   var universalDownloadUnavailable: Bool { environment.universalDownloadRefused() }
 
-  private func startAppleDownload(_ tag: String) -> DownloadOutcome {
+  /// `restoreOnRefusal`: the working choice a bridge press replaced. If macOS refuses this
+  /// download (another download holds the app-wide slot, maybe from Dictation) and nothing was
+  /// chosen since, it comes back and the refusal shows beside it (#5282 review).
+  private func startAppleDownload(
+    _ tag: String,
+    restoreOnRefusal: (engine: LivePreviewEngineChoice, language: String)? = nil,
+    selection: Int? = nil
+  ) -> DownloadOutcome {
     guard appleDownloadingTag == nil else { return .busy }
     // Set before the first suspension: the row shows the spinner on the press, and a second
     // press cannot slip in behind it.
@@ -791,10 +810,20 @@ final class MeetingLiveWordsRowModel {
         }
       }
       guard let self else { return }
+      var noticeTag = tag
+      if !landed, notice != nil, let restore = restoreOnRefusal, selection == self.selectionGeneration,
+        self.environment.settings.meetingLiveWordsEngine == .apple,
+        self.environment.settings.meetingLiveWordsLanguage == tag
+      {
+        self.selectionGeneration += 1
+        self.environment.settings.commitMeetingLiveWordsChoice(
+          engine: restore.engine, language: restore.language)
+        noticeTag = restore.language
+      }
       await self.refresh()
       // Released only after the refresh settled, so a retry never races this task's results.
       self.appleDownloadingTag = nil
-      self.appleNotice = notice.map { (tag: tag, text: $0, isLimitRefusal: isLimitRefusal) }
+      self.appleNotice = notice.map { (tag: noticeTag, text: $0, isLimitRefusal: isLimitRefusal) }
       // A refusal is not a failed download: no "Try again" beside a sentence that says why.
       self.appleFailedTag = (landed || notice != nil) ? nil : tag
       if landed { _ = await self.environment.choice.materializeIfUnset() }

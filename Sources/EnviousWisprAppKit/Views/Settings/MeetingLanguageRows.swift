@@ -230,6 +230,9 @@ enum MeetingTranscriptionCopy {
   static let switchToWhisperAndDownload = LocalizedStringResource(
     "Switch to Whisper and download",
     comment: "EnviousMeet Transcript language note: makes Whisper the transcription model and starts its download.")
+  static let chooseUniversalLanguage = LocalizedStringResource(
+    "Choose a Universal language",
+    comment: "EnviousMeet Live Preview language window (Apple): switches to Universal, which cannot keep the current language (Cantonese), and shows Universal's languages to choose one.")
   static let useUniversalAndDownload = LocalizedStringResource(
     "Use Universal and download",
     comment: "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine, which is not downloaded yet; its download follows.")

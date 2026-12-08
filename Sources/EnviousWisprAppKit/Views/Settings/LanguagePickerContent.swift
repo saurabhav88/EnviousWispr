@@ -346,9 +346,16 @@ extension LanguagePickerContent {
         rows: needsDownload.filter { matches($0, query: query) })
     ]
     content.managedSection = keptSection(model: model, dismiss: dismiss)
+    // A language Universal cannot keep (Cantonese) is cleared by the switch, which then starts
+    // nothing: the window stays open on Universal's list to choose one (#5282 review).
+    let keepsLanguage = model.selectedLanguage.map {
+      MeetingLiveWordsChoice.universalLanguageCodes.contains(MeetingLiveWordsChoice.catalogueCode($0))
+    } ?? false
     let universalTitle = String(
-      localized: model.universalNeedsDownload
-        ? MeetingTranscriptionCopy.useUniversalAndDownload : MeetingTranscriptionCopy.useUniversal)
+      localized: !keepsLanguage
+        ? MeetingTranscriptionCopy.chooseUniversalLanguage
+        : model.universalNeedsDownload
+          ? MeetingTranscriptionCopy.useUniversalAndDownload : MeetingTranscriptionCopy.useUniversal)
     content.footerOffer = LanguagePickerOffer(
       text: MeetingTranscriptionCopy.universalOffer(MeetingLiveWordsChoice.universalLanguageCodes.count),
       button: LanguagePickerButton(
@@ -356,7 +363,7 @@ extension LanguagePickerContent {
         isDestructive: false
       ) {
         Task { await model.selectEngine(.universal) }
-        dismiss()
+        if keepsLanguage { dismiss() }
       })
     return content
   }

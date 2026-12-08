@@ -738,6 +738,44 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.mac.installCalls == ["de-DE"], "the press downloaded it")
   }
 
+  @Test("#5282: a bridge download refused by a download elsewhere keeps the working language")
+  func refusedBridgeKeepsWorkingLanguage() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    // Dictation holds the app-wide download slot.
+    let gate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.installGate = gate }
+    let elsewhere = Task { [catalog = rig.catalog] in try? await catalog.install(tag: "fr-FR") }
+    try await BoundedWait.until(rig.mac.installEntered)
+    await rig.model.applyBridge(shown)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US", "the working choice is back")
+    #expect(
+      rig.model.visibleAppleNotice == String(localized: MeetingTranscriptionCopy.downloadSlotBusy))
+    gate.fire()
+    _ = await elsewhere.value
+  }
+
+  @Test("#5282: Cantonese's Universal footer asks for a language instead of promising a download")
+  func cantoneseFooterAsksForLanguage() async throws {
+    let rig = Rig()
+    rig.mac.lock.withLock {
+      rig.mac.supported.append("zh-HK")
+      rig.mac.installed.append("zh-HK")
+    }
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "zh-HK")
+    await rig.model.refresh()
+    let offer = try #require(LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.footerOffer)
+    #expect(offer.button.title == String(localized: MeetingTranscriptionCopy.chooseUniversalLanguage))
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    let english = try #require(LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.footerOffer)
+    #expect(english.button.title == String(localized: MeetingTranscriptionCopy.useUniversalAndDownload))
+  }
+
   @Test("#5282: the languages-differ line shows even when no one-click switch exists")
   func differsWithoutBridge() async throws {
     let rig = Rig()
