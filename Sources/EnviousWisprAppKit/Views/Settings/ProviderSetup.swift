@@ -1282,16 +1282,22 @@ struct ProviderSetupSection: View {
         if modelDelivery?.egmHandle != nil {
           PolishRowDivider()
           HStack(spacing: 12) {
+            let removalFailed = modelDelivery?.egmRemovalFailed == true
             Text(
-              String(
-                localized:
-                  "Removing frees \(EGMSummaryEngine.downloadSizeLabel). You can download it again anytime.",
-                comment:
-                  "EnviousMeet Summaries, EG-M: what Remove Model does. %@ is the download size, such as 6.5 GB."
-              )
+              removalFailed
+                ? String(
+                  localized: "Couldn’t remove. Try again.",
+                  comment: "Blocked words window: Remove could not save."
+                )
+                : String(
+                  localized:
+                    "Removing frees \(EGMSummaryEngine.downloadSizeLabel). You can download it again anytime.",
+                  comment:
+                    "EnviousMeet Summaries, EG-M: what Remove Model does. %@ is the download size, such as 6.5 GB."
+                )
             )
             .font(.stRowHelper)
-            .foregroundStyle(Color.stTextSecondary)
+            .foregroundStyle(removalFailed ? Color.stError : Color.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             PolishTextAction(

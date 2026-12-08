@@ -96,7 +96,7 @@ final class EGMSummaryEngine {
   private var activeRemovalCount = 0
   private var isRemoving: Bool { activeRemovalCount > 0 }
   private var activeBorrowCount = 0
-  private var activeTeardowns: [ObjectIdentifier: Task<Void, Never>] = [:]
+  private var activeTeardowns: [ObjectIdentifier: Task<Bool, Never>] = [:]
   private var activeOrphanSweepTask: Task<Void, Never>?
   private var activeOrphanSweepToken: UInt64 = 0
   private var lingeringProcesses: [ObjectIdentifier: Process] = [:]
@@ -197,9 +197,27 @@ final class EGMSummaryEngine {
     return lingeringProcesses.isEmpty
   }
 
+  fileprivate func ensureNoLingeringHelpers() async throws {
+    lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
+    guard !lingeringProcesses.isEmpty else { return }
+    for proc in lingeringProcesses.values where proc.isRunning {
+      kill(proc.processIdentifier, SIGKILL)
+    }
+    let deadline = ContinuousClock.now + .seconds(1)
+    while ContinuousClock.now < deadline {
+      lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
+      if lingeringProcesses.isEmpty { return }
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+    lingeringProcesses = lingeringProcesses.filter { $0.value.isRunning }
+    if !lingeringProcesses.isEmpty {
+      throw LLMError.requestFailed("Previous EG-M helper process has not exited yet")
+    }
+  }
+
   private func awaitActiveTeardowns() async {
     while let task = activeTeardowns.values.first {
-      await task.value
+      _ = await task.value
     }
   }
 
@@ -380,8 +398,9 @@ final class EGMSummaryEngine {
       if let prior = engine.clearOwnedChild() {
         await engine.terminateAndAwaitExitTracking(child: prior)
         await engine.awaitActiveTeardowns()
-        _ = try ensureActive(engine: self.engine)
       }
+      try await engine.ensureNoLingeringHelpers()
+      _ = try ensureActive(engine: self.engine)
 
       let symlinkURL = try ensureServerSymlink(to: bundled)
       await engine.runOrphanSweep(binaryPath: symlinkURL.path, requireIdle: false)

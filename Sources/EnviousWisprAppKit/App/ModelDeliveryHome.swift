@@ -2287,6 +2287,7 @@ final class ModelDeliveryHome {
   private var egmRemovalTask: Task<Void, Never>?
   var isRemovingEGM: Bool { egmRemovalTask != nil }
   private(set) var egmDownloadRefused = false
+  private(set) var egmRemovalFailed = false
 
   package static let egmAutomaticDeclinedKey = DeliveryFlags.key("automaticDeclined", family: .egM)
   private var egmDefaults: UserDefaults { checkerDeliveryDefaults ?? SettingsDefaults.store }
@@ -2483,6 +2484,7 @@ final class ModelDeliveryHome {
     if !automatic {
       egmAutomaticDeclined = false
       egmDownloadRefused = false
+      egmRemovalFailed = false
     }
     if egmState == .admitted { return true }
     if egmScheduledEpoch != nil { return true }
@@ -2517,6 +2519,7 @@ final class ModelDeliveryHome {
 
   func removeEGMModel() {
     guard let handle = egmHandle, egmRemovalTask == nil else { return }
+    egmRemovalFailed = false
     egmAutomaticDeclined = true
     egmScheduledEpoch = nil
     egmIntentEpoch += 1
@@ -2528,8 +2531,22 @@ final class ModelDeliveryHome {
         await pending.value
       }
       let drained = await self?.drainEGMHoldersBeforeRemoval?() ?? true
-      guard drained else { return }
-      _ = await handle.remove()
+      guard drained else {
+        self?.egmRemovalFailed = true
+        self?.onEGMStateChanged?()
+        await AppLogger.shared.log(
+          "EG-M removal aborted: helper process is still running",
+          level: .error, category: "Delivery")
+        return
+      }
+      let outcome = await handle.remove()
+      if case .failed(let failure) = outcome {
+        self?.egmRemovalFailed = true
+        self?.onEGMStateChanged?()
+        await AppLogger.shared.log(
+          "EG-M removal failed: \(failure.reason.rawValue)",
+          level: .error, category: "Delivery")
+      }
     }
   }
 
