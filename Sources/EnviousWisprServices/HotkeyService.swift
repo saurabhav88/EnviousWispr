@@ -87,20 +87,21 @@ public final class HotkeyService {
   /// an ID an old event may still carry.
   private static let firstOptionalRecordCarbonID: UInt32 = 7
   private var nextOptionalRecordCarbonID: UInt32? = firstOptionalRecordCarbonID
-  /// The ID each optional record role's CURRENT registration holds. Set only after Carbon returns
-  /// a token; cleared when the registration is released (a refused removal keeps the token but
-  /// makes its ID inert here).
+  /// The one dispatch table for optional record roles: the ID each role's CURRENT registration
+  /// holds. Set only after Carbon returns a token; cleared when the registration is released, after
+  /// the engine has settled that role's owned press (a refused removal keeps the token but makes
+  /// its ID inert here). An ID not in this table (failed, stale, retired or unknown) never dispatches.
   private var activeOptionalRecordCarbonIDs: [ShortcutRole: UInt32] = [:]
-  /// Which role every allocated optional ID was taken for. A RELEASE is routed by this, so it
-  /// reaches the press its role admitted even after that registration went inactive; an ID never
-  /// allocated (stale, retired or unknown) maps to nothing and never dispatches.
-  private var optionalRecordRoleByCarbonID: [UInt32: ShortcutRole] = [:]
 
-  private func allocateOptionalRecordCarbonID(for role: ShortcutRole) -> UInt32? {
+  private func allocateOptionalRecordCarbonID() -> UInt32? {
     guard let id = nextOptionalRecordCarbonID else { return nil }
     nextOptionalRecordCarbonID = id == UInt32.max ? nil : id + 1
-    optionalRecordRoleByCarbonID[id] = role
     return id
+  }
+
+  /// The optional record role whose current registration holds `id`, or nil.
+  private func activeOptionalRecordRole(forCarbonID id: UInt32) -> ShortcutRole? {
+    activeOptionalRecordCarbonIDs.first { $0.value == id }?.key
   }
 
   // MARK: - Carbon State
@@ -1974,7 +1975,7 @@ public final class HotkeyService {
     else { return }
     let carbonID: UInt32
     if isOptionalRecord {
-      guard let fresh = allocateOptionalRecordCarbonID(for: role) else {
+      guard let fresh = allocateOptionalRecordCarbonID() else {
         Task {
           await AppLogger.shared.log(
             "Optional record shortcut not registered: role=\(role.rawValue); Carbon IDs exhausted",
@@ -2170,11 +2171,12 @@ public final class HotkeyService {
       }
 
     case let id where id >= Self.firstOptionalRecordCarbonID:
-      // An ID never allocated (stale, retired or unknown) never dispatches, least of all as Record.
-      guard let role = optionalRecordRoleByCarbonID[id] else { return }
+      // Only a live registration's ID dispatches; a failed, stale, retired or unknown ID never
+      // does, least of all as Record. Removal settles the owned press first, so a release that
+      // arrives after its registration went inactive has nothing left to end.
+      guard let role = activeOptionalRecordRole(forCarbonID: id) else { return }
       if recordingMode == .toggle {
-        guard !isRelease, activeOptionalRecordCarbonIDs[role] == id,
-          carbonEventIsCurrent(for: role),
+        guard !isRelease, carbonEventIsCurrent(for: role),
           case .keyboard(let keyCode, _) = binding(for: role)
         else { return }
         queueToggleRecording(
@@ -2182,8 +2184,7 @@ public final class HotkeyService {
         emitHotkeyPressed(.toggle, trigger: .toggle, role: role, frozen: (keyCode, .toggle))
       } else {
         if !isRelease {
-          guard activeOptionalRecordCarbonIDs[role] == id, carbonEventIsCurrent(for: role)
-          else { return }
+          guard carbonEventIsCurrent(for: role) else { return }
         }
         // Releases bypass `carbonEventIsCurrent` and match only the admitted press stamped with
         // this exact role and `carbonRegistrationID` inside `RecordGestureEngine`.

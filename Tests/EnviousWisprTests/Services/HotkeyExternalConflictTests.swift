@@ -326,7 +326,13 @@ struct HotkeyExternalConflictTests {
     "Optional record IDs are never reused: a refused or tokenless attempt consumes its ID, is attributed to its role, and unknown IDs never dispatch (#5005)"
   )
   func optionalRecordCarbonIDsAreNeverReused() async throws {
-    let (service, effects) = makeHotkeyService()
+    // `pressed` is emitted synchronously when a Carbon toggle press is admitted, so an empty count
+    // right after an inert ID is proof it was refused, not merely not yet run.
+    let admitted = PressCount()
+    let sink = HotkeyTelemetrySink(
+      registrationFailed: { _, _, _, _, _ in },
+      pressed: { _, _, _, _, _, _, _ in admitted.value += 1 })
+    let (service, effects) = makeHotkeyService(telemetry: sink)
     let chord = ShortcutBinding.keyboard(keyCode: 97, modifiers: [.control, .shift])
     service.recordingMode = .toggle
     var toggles: [DictationPolishIntent] = []
@@ -356,14 +362,19 @@ struct HotkeyExternalConflictTests {
     #expect(liveID > tokenlessID)
     for inert in [refusedID, tokenlessID, liveID + 1_000, 2] {
       service.handleCarbonHotkey(id: inert, isRelease: false)
+      #expect(admitted.value == 0, "Carbon ID \(inert) must not be admitted")
     }
-    await Task.yield()
-    #expect(toggles.isEmpty, "only the live registration's ID may start a take")
 
     service.handleCarbonHotkey(id: liveID, isRelease: false)
+    #expect(admitted.value == 1)
     await settled.wait(until: 1)
     #expect(toggles == [.skipPolish])
   }
+}
+
+/// Count of admitted presses, written by the telemetry spy on the main actor.
+@MainActor private final class PressCount {
+  var value = 0
 }
 
 /// Reference box so the `withObservationTracking` `onChange` callback (`@Sendable`, not
