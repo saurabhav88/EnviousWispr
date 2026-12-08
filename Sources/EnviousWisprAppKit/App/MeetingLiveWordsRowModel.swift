@@ -398,9 +398,13 @@ final class MeetingLiveWordsRowModel {
   /// Chooses a language for the current engine, exactly as picked (an Apple tag stays exact).
   /// With no engine saved, the window's engine is saved with it (#5282).
   func selectLanguage(_ code: String) async {
-    guard let engine = environment.settings.meetingLiveWordsEngine ?? effectiveEngine else { return }
+    let saved = environment.settings.meetingLiveWordsEngine
+    guard let engine = saved ?? effectiveEngine else { return }
     selectionGeneration += 1
     environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: code)
+    // The first pick that saves Universal chooses it, and choosing Universal asks for its
+    // download (queued during a meeting), as picking the engine does.
+    if saved == nil, engine == .universal { _ = environment.startUniversalDownload() }
     await refresh()
   }
 

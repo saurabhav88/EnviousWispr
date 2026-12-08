@@ -183,6 +183,8 @@ struct MeetingLiveWordsCard: View {
       LanguageLockSheet { query, dismiss in
         LanguagePickerContent.meetingLive(model: model, query: query, dismiss: dismiss)
       }
+      // macOS can delete a language while this tab stays open: re-read on every visit.
+      .task { await model.refresh() }
     }
     .task(id: ReadTrigger(choice: model.choiceGeneration, transcript: settings.meetingLanguageMode)) {
       await model.appear()

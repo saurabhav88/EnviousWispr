@@ -179,8 +179,8 @@ enum MeetingTranscriptionCopy {
   static let cancel = LocalizedStringResource(
     "Cancel", comment: "EnviousMeet Live Preview language window: keeps the language instead of removing it.")
   static let removeRefused = LocalizedStringResource(
-    "macOS kept this language for now. EnviousWispr asks again later.",
-    comment: "EnviousMeet Live Preview language window: macOS refused to let go of a removed language.")
+    "This language could not be removed right now. Try again later.",
+    comment: "EnviousMeet Live Preview language window: the Remove was not saved; the language stays kept until Remove is pressed again.")
   static let removeNotKept = LocalizedStringResource(
     "This language was no longer kept.",
     comment: "EnviousMeet Live Preview language window: the language was already removed elsewhere.")

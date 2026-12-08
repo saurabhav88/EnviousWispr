@@ -75240,25 +75240,25 @@
         }
       }
     },
-    "macOS kept this language for now. EnviousWispr asks again later." : {
-      "comment" : "EnviousMeet Live Preview language window: macOS refused to let go of a removed language.",
+    "This language could not be removed right now. Try again later." : {
+      "comment" : "EnviousMeet Live Preview language window: the Remove was not saved; the language stays kept until Remove is pressed again.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS hat diese Sprache vorerst behalten. EnviousWispr versucht später erneut, sie zu entfernen."
+            "value" : "Diese Sprache konnte gerade nicht entfernt werden. Versuche es später noch einmal."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS a conservé cette langue pour le moment. EnviousWispr réessaiera de la supprimer plus tard."
+            "value" : "Impossible de supprimer cette langue pour le moment. Réessayez plus tard."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS ha conservado este idioma por ahora. EnviousWispr volverá a intentar eliminarlo más adelante."
+            "value" : "No se pudo eliminar este idioma ahora. Inténtalo de nuevo más tarde."
           }
         }
       }

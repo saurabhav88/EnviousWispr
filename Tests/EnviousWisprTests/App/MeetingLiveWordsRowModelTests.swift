@@ -775,6 +775,11 @@ struct MeetingLiveWordsRowModelTests {
     await old.model.appear()
     #expect(old.settings.meetingLiveWordsEngine == nil)
     #expect(old.model.effectiveEngine == .universal, "no Apple: Universal's languages")
+    await old.model.selectLanguage("de")
+    #expect(old.settings.meetingLiveWordsEngine == .universal)
+    #expect(old.universal.starts == 1, "the first pick that saves Universal asks for its download")
+    await old.model.selectLanguage("fr")
+    #expect(old.universal.starts == 1, "a later language pick asks nothing more")
   }
 
   @Test("#5282: an Apple language that needs a download is saved and that exact tag downloads")
