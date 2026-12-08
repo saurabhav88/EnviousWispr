@@ -503,13 +503,14 @@ private struct LanguageLockRow: View {
 private struct LanguagePickerManagedList: View {
   let section: LanguagePickerManagedSection
   @State private var isOpen: Bool?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var open: Bool { isOpen ?? section.startsOpen }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       Button {
-        withAnimation(.easeInOut(duration: 0.15)) { isOpen = !open }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { isOpen = !open }
       } label: {
         HStack(spacing: 6) {
           Text(section.heading)

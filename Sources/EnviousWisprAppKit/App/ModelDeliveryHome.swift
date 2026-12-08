@@ -345,8 +345,7 @@ final class ModelDeliveryHome {
     Task { [weak self] in
       guard let upgrade = self?.parakeetUpgrade else { return false }
       do {
-        try await upgrade.resumeBackgroundUpgrade()
-        return true
+        return try await upgrade.resumeBackgroundUpgrade()
       } catch {
         return false
       }

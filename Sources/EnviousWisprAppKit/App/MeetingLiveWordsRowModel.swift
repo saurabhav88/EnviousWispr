@@ -583,7 +583,11 @@ final class MeetingLiveWordsRowModel {
       self.appleKeepLimit = fresh.limit
       self.appleMeetingSupported = Set(fresh.packs.map(\.tag))
       self.appleRemovingTag = nil
-      self.appleRemoveNotice = Self.removeNotice(result)
+      // A refused release whose removal was saved (gone from the kept list) is pending: macOS
+      // lets go later, and nothing is left to press again.
+      self.appleRemoveNotice =
+        result == .releaseRefused && !fresh.kept.contains(where: { $0.tag == tag })
+        ? String(localized: MeetingTranscriptionCopy.removePending) : Self.removeNotice(result)
       await self.refresh()
       if result == .released || result == .deferred,
         fresh.packs.contains(where: { $0.tag == tag && $0.isInstalled })
