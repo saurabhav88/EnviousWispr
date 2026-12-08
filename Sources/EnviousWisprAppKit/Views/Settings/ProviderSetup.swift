@@ -1183,9 +1183,11 @@ struct ProviderSetupSection: View {
             comment:
               "EnviousMeet Summaries, EG-M: downloading the model. First %@ is version, second is size."
           ),
-          subtitle: String(
-            localized: "Summaries will be written automatically once ready.",
-            comment: "EnviousMeet Summaries, EG-M: while the model downloads."),
+          subtitle: settings.meetingWriteSummary
+            ? String(
+              localized: "Summaries will be written automatically once ready.",
+              comment: "EnviousMeet Summaries, EG-M: while the model downloads.")
+            : nil,
           detail: {
             PolishProgressBar(fraction: fraction)
               .padding(.top, 6)
@@ -1240,12 +1242,18 @@ struct ProviderSetupSection: View {
           .settingsButton(.filled, size: .medium, isEnabled: true)
         }
       case .failed(let failure):
+        let isRemovalFailure =
+          modelDelivery?.egmRemovalFailed == true || failure.detail?.hasPrefix("remove") == true
         let message =
-          failure.reason == .insufficientDisk
+          isRemovalFailure
           ? String(
-            localized: "Not enough free disk space to install EG-M. Free up space and try again.",
-            comment: "EnviousMeet Summaries, EG-M: download failed because disk space is low.")
-          : ModelDeliveryCopy.message(reason: failure.reason, detail: failure.detail)
+            localized: "Couldn’t remove. Try again.",
+            comment: "Blocked words window: Remove could not save.")
+          : failure.reason == .insufficientDisk
+            ? String(
+              localized: "Not enough free disk space to install EG-M. Free up space and try again.",
+              comment: "EnviousMeet Summaries, EG-M: download failed because disk space is low.")
+            : ModelDeliveryCopy.message(reason: failure.reason, detail: failure.detail)
         PolishRow(
           notInSettingsMap: .statusLine,
           icon: "xmark.octagon",
@@ -1254,9 +1262,18 @@ struct ProviderSetupSection: View {
           adaptsTrailing: true
         ) {
           Button {
-            modelDelivery?.startEGMDownload()
+            if isRemovalFailure {
+              modelDelivery?.removeEGMModel()
+            } else {
+              modelDelivery?.startEGMDownload()
+            }
           } label: {
-            EnviousButtonLabel(SettingsItemCopy.AIPolish.ollamaTryAgain, size: .medium)
+            EnviousButtonLabel(
+              isRemovalFailure
+                ? LocalizedStringResource(
+                  "Remove Model", comment: "AI Polish, local model: deletes the model.")
+                : SettingsItemCopy.AIPolish.ollamaTryAgain,
+              size: .medium)
           }
           .settingsButton(.filled, size: .medium, isEnabled: true)
         }

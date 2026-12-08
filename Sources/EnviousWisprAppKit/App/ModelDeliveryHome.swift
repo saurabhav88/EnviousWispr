@@ -2353,6 +2353,12 @@ final class ModelDeliveryHome {
   private func applyEGMState(_ state: DeliveryState) {
     let previous = egmState
     egmState = state
+    switch state {
+    case .notReady, .preparing, .downloading, .verifying, .admitted:
+      egmRemovalFailed = false
+    case .cancelled, .failed:
+      break
+    }
     cancelStaleEGMTransfer(on: state)
     onEGMStateChanged?()
     if state == .admitted, previous != .admitted {
