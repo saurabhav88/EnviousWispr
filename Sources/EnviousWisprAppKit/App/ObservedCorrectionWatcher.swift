@@ -168,6 +168,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
 
   /// Plan §3.1 step 4: at most two settled bursts are judged per paste.
   static let maxJudgeCallsPerPaste = 2
+  /// #5281: look-alike lookups one settle may make; later fixes go to the judge as before. Eight
+  /// worst-case lookups (12,000-entry memory on one word, 40-character words) took at most
+  /// 1.19 ms in Release on the M5 Max, inside the 2 ms settle limit (founder decision 8).
+  static let maxLookAlikeLookupsPerSettle = 8
 
   /// A correction the judge called one, or a repeat of a pair it refused
   /// (#3975), held back only because the evidence that the edit was finished
@@ -250,7 +254,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let books: WatchBooks
     /// #5281: the paste's look-alike baseline, copied at acceptance so ending the watch never
     /// revokes work already accepted. Nil: this paste takes no look-alike shortcut.
-    let witnessBaseline: LearnMemory.WitnessBaseline?
+    var witnessBaseline: LearnMemory.WitnessBaseline?
     /// `LearnMemory.forgetEpoch` when the settle was accepted: a Forget admitted since means the
     /// settle's refusals must not be written (they would recreate what the user cleared).
     let forgetEpoch: Int
@@ -311,6 +315,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private(set) var toggledOffMidWatch = 0
   /// Diagnostics: decided corrections kept for the next strong settle or the end release (#5157).
   private(set) var keptForNextSettle = 0
+  /// Diagnostics (#5281): the current watch still holds a booking baseline, in its own copy, its
+  /// replay metadata or a look-alike hold.
+  var retainsWitnessBaseline: Bool {
+    guard let w = watch else { return false }
+    return w.witnessBaseline != nil || w.lastStrong?.witnessBaseline != nil
+      || w.books.weakHeld.contains { $0.lookAlike != nil }
+  }
   /// `learn_skipped{model_unavailable}` is reported ONCE per launch. The arm
   /// selection is fixed for the process (production has no judge on every
   /// macOS today), so a row per paste would add one contentless event to
@@ -362,6 +373,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     }
     watch?.cancelled = true
     watch?.books.cancelled = true
+    watch?.witnessBaseline = nil
     w.event.editCapture?.cancelEditWatchCapture()
     deps.observer.stop()
     emitEnded(reason: .nextDictationStarted, generation: w.generation)
@@ -390,6 +402,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     guard let w = watch, !w.cancelled else { return }
     watch?.cancelled = true
     watch?.books.cancelled = true
+    watch?.witnessBaseline = nil
     guard !w.ended else { return }
     w.event.editCapture?.cancelEditWatchCapture()
     deps.observer.stop()
@@ -405,6 +418,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     guard let w = watch, w.generation == gen, !w.cancelled else { return }
     watch?.cancelled = true
     watch?.books.cancelled = true
+    watch?.witnessBaseline = nil
     guard !w.ended else { return }
     // A pending capture stops reading for a watch that no longer exists.
     w.event.editCapture?.cancelEditWatchCapture()
@@ -581,7 +595,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// Queues an accepted settle behind the earlier ones; they run after the end of the
   /// observation too.
   private func accept(_ settle: Settle) {
-    if settle.evidence == .strong { watch?.lastStrong = settle }
+    if settle.evidence == .strong {
+      // #5281: replay metadata only; the queued settle below carries the baseline.
+      var replay = settle
+      replay.witnessBaseline = nil
+      watch?.lastStrong = replay
+    }
     _ = settles.enqueue { [weak self] in await self?.process(settle) }
   }
 
@@ -711,6 +730,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // #5281: so is a fix of a different misheard word that looks like one refused or said no to
     // before this paste, to the same word (the exact pair keeps precedence).
     var judged: [CorrectionCandidateFilter.Filtered] = []
+    var lookAlikeLookups = 0
     for f in eligible {
       guard case .candidate(let expectedTarget) = f.disposition,
         deps.memory.isVerified,
@@ -723,15 +743,20 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
       var lookAlike: LookAlikeEvidence?
-      if deps.memory.isRepeat(f.pairKey) {
-        via = .repeat
-      } else if let baseline = witnessBaseline,
-        hasWitness(
-          LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch),
-          original: f.run.coreOriginal, corrected: f.run.coreReplacement)
+      let isRepeat = deps.memory.isRepeat(f.pairKey)
+      if !isRepeat, let baseline = witnessBaseline,
+        lookAlikeLookups < Self.maxLookAlikeLookupsPerSettle
       {
+        lookAlikeLookups += 1
+        let evidence = LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch)
+        if hasWitness(evidence, original: f.run.coreOriginal, corrected: f.run.coreReplacement) {
+          lookAlike = evidence
+        }
+      }
+      if isRepeat {
+        via = .repeat
+      } else if lookAlike != nil {
         via = .repeatLookAlike
-        lookAlike = LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch)
       } else {
         judged.append(f)
         continue
@@ -1001,6 +1026,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     Task { @MainActor [weak self] in
       guard let self else { return }
       let lookAlikeGone = Flag()
+      let closures = deps.memory.admissionClosures
       let outcome = await deps.coordinator.learn(
         original: original, corrected: corrected, expectedTarget: expectedTarget, via: via,
         stillWanted: { [weak self] in
@@ -1032,7 +1058,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // for another release. A rejected after-end replay is dropped. A look-alike whose witness
       // is gone, or one rejected while Quit closes the memory, is dropped (#5281).
       case .noLongerWanted:
-        if via == .repeatLookAlike, lookAlikeGone.value || !deps.memory.isAcceptingCommands {
+        if via == .repeatLookAlike,
+          lookAlikeGone.value || deps.memory.admissionClosures != closures
+            || !deps.memory.isAcceptingCommands
+        {
           break
         }
         keepForNextSettle(

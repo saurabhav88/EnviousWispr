@@ -362,6 +362,9 @@ package final class LearnMemory {
   /// False from Quit's `closeAdmission` until a denied Quit reopens it (#5281: a look-alike save
   /// rejected then is dropped, never held again).
   package var isAcceptingCommands: Bool { isAdmissionOpen }
+  /// Counts Quit's `closeAdmission` calls that closed an open memory: a save that sees it change
+  /// knows a Quit happened while it waited, even if a denied Quit reopened admission since.
+  package private(set) var admissionClosures = 0
 
   /// The last published state, from memory only: expired entries are left out as they would
   /// be after a fresh launch.
@@ -499,6 +502,7 @@ package final class LearnMemory {
     deadline: ContinuousClock.Instant? = nil,
     now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
   ) {
+    if isAdmissionOpen { admissionClosures &+= 1 }
     isAdmissionOpen = false
     quitDeadline = deadline.map { ($0, now) }
   }
