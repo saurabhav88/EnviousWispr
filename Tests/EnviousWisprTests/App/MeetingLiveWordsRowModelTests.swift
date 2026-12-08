@@ -795,6 +795,12 @@ struct MeetingLiveWordsRowModelTests {
     #expect(
       rig.model.visibleAppleNotice
         == String(localized: MeetingTranscriptionCopy.universalSwitchRefused))
+    // The footer's Use Universal (an engine switch that keeps the language) does the same.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    await rig.model.selectEngine(.universal)
+    #expect(rig.settings.meetingLiveWordsEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
     rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
     await rig.model.refresh()
     let english = try #require(LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.footerOffer)

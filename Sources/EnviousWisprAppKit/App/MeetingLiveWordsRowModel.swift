@@ -391,6 +391,7 @@ final class MeetingLiveWordsRowModel {
     selectionGeneration += 1
     let mine = selectionGeneration
     let settings = environment.settings
+    let previous = savedChoice
     let current =
       settings.meetingLiveWordsLanguage ?? MeetingLiveWordsChoice.guessCode(settings.languageMode)
     let inventory = await environment.choice.inventory()
@@ -410,7 +411,8 @@ final class MeetingLiveWordsRowModel {
     switch engine {
     // A switch that cleared the language (Universal has no Cantonese) waits for a language
     // before downloading, so the row never hides a running transfer behind "choose a language".
-    case .universal: if kept != nil { _ = environment.startUniversalDownload() }
+    case .universal:
+      if kept != nil { requestUniversalDownload(restoring: previous) }
     case .apple: environment.previewChoiceChanged()
     }
     await refresh()
@@ -523,24 +525,40 @@ final class MeetingLiveWordsRowModel {
   /// If the delivery refuses the download at once (no delivery, kill switch), the working choice
   /// comes back and the row says why, so the next meeting keeps its Live Preview (#5282 review).
   func useUniversal(for code: String) async {
+    let previous = savedChoice
+    selectionGeneration += 1
+    environment.settings.commitMeetingLiveWordsChoice(
+      engine: .universal, language: MeetingLiveWordsChoice.catalogueCode(code))
+    requestUniversalDownload(restoring: previous)
+    await refresh()
+  }
+
+  /// The saved engine and language, when both are saved.
+  private var savedChoice: (engine: LivePreviewEngineChoice, language: String)? {
     let settings = environment.settings
-    let previous = settings.meetingLiveWordsEngine.flatMap { engine in
+    return settings.meetingLiveWordsEngine.flatMap { engine in
       settings.meetingLiveWordsLanguage.map { (engine: engine, language: $0) }
     }
-    selectionGeneration += 1
-    settings.commitMeetingLiveWordsChoice(
-      engine: .universal, language: MeetingLiveWordsChoice.catalogueCode(code))
-    if !environment.startUniversalDownload(), let previous, previous.engine != .universal,
+  }
+
+  /// #5282: every switch to Universal asks for its download here. If the delivery refuses at
+  /// once (no delivery, kill switch) while the model is not on this Mac, the working Apple
+  /// choice the switch replaced comes back and the row says why, so the next meeting keeps its
+  /// Live Preview.
+  private func requestUniversalDownload(
+    restoring previous: (engine: LivePreviewEngineChoice, language: String)?
+  ) {
+    guard !environment.startUniversalDownload(), let previous, previous.engine == .apple,
       !(inventory?.universalInstalled ?? false)
-    {
-      settings.commitMeetingLiveWordsChoice(engine: previous.engine, language: previous.language)
-      appleNotice = (
-        tag: previous.language,
-        text: String(localized: MeetingTranscriptionCopy.universalSwitchRefused),
-        isLimitRefusal: false
-      )
-    }
-    await refresh()
+    else { return }
+    selectionGeneration += 1
+    environment.settings.commitMeetingLiveWordsChoice(
+      engine: previous.engine, language: previous.language)
+    appleNotice = (
+      tag: previous.language,
+      text: String(localized: MeetingTranscriptionCopy.universalSwitchRefused),
+      isLimitRefusal: false
+    )
   }
 
   /// #5282: the bridge line's button. Commits only the offer the line showed, and only if no
