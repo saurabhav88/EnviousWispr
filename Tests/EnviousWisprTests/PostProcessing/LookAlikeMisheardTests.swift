@@ -3,6 +3,7 @@ import EnviousWisprCore
 import Foundation
 import Testing
 
+@testable import EnviousWisprAppKit
 @testable import EnviousWisprPostProcessing
 
 /// #5281: two DIFFERENT misheard spellings of one word count as the same
@@ -197,10 +198,11 @@ struct LookAlikeMisheardMeasurement {
 /// the edit path. Fills a real memory to both caps (2,000 unblocked + 10,000
 /// blocked fixes), every one fixed to the SAME word, then times the bucket
 /// rebuild after one new fix and the first-load rebuild (both reported: they
-/// run on the memory's disk worker, founder decision 8) and one settle's
-/// lookups (the lookup plus both save re-checks, gated on the slowest run),
-/// each a miss that inspects the whole comparison budget. A Dev diagnostic:
-/// the Release receipt is the run folder's `timing-release2.txt`. Opt-in: runs only with
+/// run on the memory's disk worker, founder decision 8) and one settle's worst
+/// case (every detection check a paste allows, each with both save re-checks,
+/// gated on the slowest run), each a miss on words of the maximum length that
+/// inspects the whole comparison budget. A Dev diagnostic:
+/// the Release receipt is the run folder's `timing-release-lookups.txt` (lookups=6 rows). Opt-in: runs only with
 /// `--real-boundary` and `TEST_RUNNER_EW_5281_TIMING` naming the receipt file.
 /// Class: `.productOutcome` (a slow lookup is a slow paste-edit path).
 @MainActor
@@ -209,15 +211,21 @@ struct LookAlikeMisheardMeasurement {
   .enabled(if: ProcessInfo.processInfo.environment["EW_5281_TIMING"] != nil))
 struct LookAlikeWitnessTiming {
 
-  /// A distinct eight-letter misheard word for `index`, far from "Visparize".
+  /// A distinct misheard word of the maximum comparable length for `index`: a unique
+  /// nine-letter head and a varied tail.
   private static func garble(_ index: Int) -> String {
     var value = index
-    var letters: [Character] = []
+    var letters: [Character] = ["q"]
     for _ in 0..<8 {
       letters.append(Character(UnicodeScalar(UInt8(ascii: "a") + UInt8(value % 26))))
       value /= 26
     }
-    return "q" + String(letters)
+    var i = 0
+    while letters.count < LookAlikeMisheard.maxLength {
+      letters.append(Character(UnicodeScalar(UInt8(ascii: "a") + UInt8((index + i * 7) % 26))))
+      i += 1
+    }
+    return String(letters)
   }
 
   @Test("12,000 fixes to one word stay inside the edit-path budget")
@@ -261,6 +269,10 @@ struct LookAlikeWitnessTiming {
     var rebuilds: [Duration] = []
     var settles: [Duration] = []
     var warm: [String: LearnMemory.WitnessParse] = [:]
+    // Every detection check a paste allows, each followed by both save re-checks.
+    let lookups = ObservedCorrectionWatcher.maxLookAlikeLookupsPerPaste * 3
+    let query = String(Self.garble(999_999).reversed())
+    #expect(LookAlikeMisheard.Prepared(query) != nil, "the query is comparable at full length")
     _ = LearnMemory.buckets(pairs, parsed: &warm)
     for round in 0..<15 {
       colds.append(
@@ -275,9 +287,9 @@ struct LookAlikeWitnessTiming {
       rebuilds.append(clock.measure { _ = LearnMemory.buckets(next, parsed: &warm) })
       settles.append(
         clock.measure {
-          for _ in 0..<3 {
+          for _ in 0..<lookups {
             let hit = memory.lookAlikeWitness(
-              original: "Visparize", corrected: "WisprEyes", baseline: baseline)
+              original: query, corrected: "WisprEyes", baseline: baseline)
             precondition(hit == nil)
           }
         })
@@ -289,13 +301,17 @@ struct LookAlikeWitnessTiming {
     let rebuild = rebuilds.map(ms).sorted()
     let settle = settles.map(ms).sorted()
     let line =
-      "entries=\(total) budget=\(LearnMemory.lookAlikeComparisonBudget) "
+      "entries=\(total) lookups=\(lookups) length=\(query.count) budget=\(LearnMemory.lookAlikeComparisonBudget) "
       + "first_load_rebuild_ms median=\(cold[7]) max=\(cold.last!) "
       + "rebuild_ms median=\(rebuild[7]) max=\(rebuild.last!) "
       + "settle_ms median=\(settle[7]) max=\(settle.last!)\n"
     try line.write(to: receipt, atomically: true, encoding: .utf8)
-    // Founder decision 8: the settle limit is gated on the slowest run; the
-    // rebuild runs on the memory's disk worker and is reported, not gated.
-    #expect(settle.last! <= 2)
+    // Founder decision 8: the settle limit is gated on the slowest run in an optimised build
+    // (Release receipt: six 40-character lookups, max 1.03 ms on the M5 Max). A Debug build is
+    // unoptimised (about 37 ms here), so it only reports. The rebuild runs on the memory's disk
+    // worker and is reported, not gated.
+    #if !DEBUG
+      #expect(settle.last! <= 2)
+    #endif
   }
 }

@@ -1521,6 +1521,12 @@ struct ObservedCorrectionWatcherTests {
     await watchedPaste(watcher, starts: starts, pasted: "Ask Visparize today")
   }
 
+  /// The watcher finished handling `saves` saves (saved, blocked, kept or dropped) and none of
+  /// them learned a word.
+  private func savedNothing(_ watcher: ObservedCorrectionWatcher, saves: Int = 1) async -> Bool {
+    await waitUntil { watcher.savesFinished >= saves } && presenter.offers.isEmpty
+  }
+
   /// No offer appears within a short wait.
   private func staysUnlearned() async -> Bool {
     !(await waitUntil(deadlineMs: 400) { !presenter.offers.isEmpty })
@@ -1585,6 +1591,34 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.last?.candidates.map(\.original) == ["Kalvoran"])
     #expect(telemetry.events.filter { $0 == .added(.newWord, .repeatLookAlike) }.count == 1)
     #expect(telemetry.events.contains(.added(.newWord, .repeat)))
+  }
+
+  @Test(
+    "a strong settle whose text moved while it read the memory spends no look-alike check; the current settle learns both"
+  )
+  func staleSettleSpendsNoCheck() async throws {
+    judge.answer = { _ in false }
+    await memory.recordJudgeRefusal(Self.firstGarble)
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "Kalvoren", corrected: "Calvora"))
+    let worker = WorkerHold()
+    let watcher = makeWatcher()
+    defer {
+      worker.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await watchedPaste(watcher, starts: 1, pasted: "Ask Visparize and Kalvoran today")
+    memory.afterCommitForTesting = { worker.park() }
+    observer.fire(.settled(region: "Ask WisprEyes and Calvora today", evidence: .strong))
+    try await BoundedWait.until(worker.reached)
+    memory.afterCommitForTesting = nil
+    // The user edits again while the first settle waits for its read of the memory.
+    let current = "Ask  WisprEyes and Calvora today"
+    observer.fire(.changed(region: current))
+    observer.fire(.settled(region: current, evidence: .strong))
+    worker.open()
+    #expect(await waitUntil { presenter.offers.count == 2 }, "both look-alikes learned")
+    #expect(judge.requests.isEmpty)
   }
 
   @Test("an exact repeat keeps precedence over a look-alike witness")
@@ -1692,7 +1726,7 @@ struct ObservedCorrectionWatcherTests {
     try #require(await waitUntil { hold.isWaiting })
     _ = await memory.removeBlocked(Self.firstGarble)
     hold.open()
-    #expect(await staysUnlearned())
+    #expect(await savedNothing(watcher))
     #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
   }
 
@@ -1737,7 +1771,7 @@ struct ObservedCorrectionWatcherTests {
     try #require(await waitUntil { hold.isWaiting })
     memory.closeAdmission()
     hold.open()
-    #expect(await staysUnlearned())
+    #expect(await savedNothing(watcher))
     #expect(watcher.keptForNextSettle == 0)
   }
 
@@ -1843,7 +1877,7 @@ struct ObservedCorrectionWatcherTests {
     memory.releaseWaiters()
     memory.reopenAdmission()
     worker.open()
-    #expect(await staysUnlearned())
+    #expect(await savedNothing(watcher))
     #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
   }
 
@@ -1870,7 +1904,7 @@ struct ObservedCorrectionWatcherTests {
     if removeWitness { _ = await memory.removeBlocked(Self.firstGarble) }
     hold.open()
     if removeWitness {
-      #expect(await staysUnlearned())
+      #expect(await savedNothing(watcher, saves: 2), "the replay ran and dropped it")
     } else {
       #expect(await waitUntil { presenter.offers.count == 1 }, "the replay learned it")
       #expect(judge.requests.isEmpty)
@@ -1971,7 +2005,7 @@ struct ObservedCorrectionWatcherTests {
     worker.open()
     #expect(await forget.result() == false)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
-    #expect(await staysUnlearned())
+    #expect(await savedNothing(watcher))
     #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
     await memory.reload()
     #expect(memory.entry(Self.firstGarble) != nil, "the witness is still there")

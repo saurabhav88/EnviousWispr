@@ -318,6 +318,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private(set) var toggledOffMidWatch = 0
   /// Diagnostics: decided corrections kept for the next strong settle or the end release (#5157).
   private(set) var keptForNextSettle = 0
+  /// Diagnostics (#5281): watcher saves whose outcome was fully handled (saved, blocked, kept or
+  /// dropped).
+  private(set) var savesFinished = 0
   /// Diagnostics (#5281): the current watch still holds a booking baseline, in its own copy, its
   /// replay metadata or a look-alike hold.
   var retainsWitnessBaseline: Bool {
@@ -746,7 +749,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
       var lookAlike: LookAlikeEvidence?
       let isRepeat = deps.memory.isRepeat(f.pairKey)
-      if !isRepeat, let baseline = witnessBaseline,
+      // A strong settle whose text moved is skipped below; it must not spend the allowance the
+      // current settle needs (a weak hold is kept and rechecked at release, so it may).
+      let staleStrong = evidence == .strong && watch?.revision != revision
+      if !isRepeat, !staleStrong, let baseline = witnessBaseline,
         let spent = watch?.lookAlikeLookups, spent < Self.maxLookAlikeLookupsPerPaste
       {
         watch?.lookAlikeLookups = spent + 1
@@ -1071,6 +1077,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           generation: gen)
       default: break
       }
+      savesFinished += 1
     }
   }
 
