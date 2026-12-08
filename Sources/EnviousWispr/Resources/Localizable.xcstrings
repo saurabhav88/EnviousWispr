@@ -49278,25 +49278,25 @@
         }
       }
     },
-    "Remove a kept language below before this one can download." : {
+    "Remove a kept language above before this one can download." : {
       "comment" : "EnviousMeet Live Preview language window (Apple): the kept-language list is full.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entferne eine der unten aufgeführten Sprachen, um die neue Sprache laden zu können."
+            "value" : "Entferne eine der oben aufgeführten Sprachen, um die neue Sprache laden zu können."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimez l’une des langues de la liste ci-dessous pour pouvoir télécharger la nouvelle langue."
+            "value" : "Supprimez l’une des langues de la liste ci-dessus pour pouvoir télécharger la nouvelle langue."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina uno de los idiomas de la lista de abajo para poder descargar este."
+            "value" : "Elimina uno de los idiomas de la lista de arriba para poder descargar este."
           }
         }
       }

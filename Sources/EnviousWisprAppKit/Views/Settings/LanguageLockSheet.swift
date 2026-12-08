@@ -131,6 +131,20 @@ struct LanguageLockSheet: View {
 
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
+          // #5282: first, so "2 of 4" is seen before any pick (founder). Shown during a search too:
+          // a result can say "remove a kept language above".
+          if let managed = content.managedSection {
+            if !managed.items.isEmpty {
+              LanguagePickerManagedList(section: managed)
+            } else if let note = managed.note {
+              // #5282: a Remove that left the kept list empty still says why it did not finish.
+              Text(note)
+                .font(.stHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 4)
+            }
+          }
           if searchText.isEmpty, let autoRow = content.autoRow {
             autoDetectSection(autoRow)
           }
@@ -144,19 +158,6 @@ struct LanguageLockSheet: View {
           }
           ForEach(content.extraSections.filter { !$0.rows.isEmpty }) { section in
             rowsSection(heading: section.heading, rows: section.rows)
-          }
-          // Shown during a search too: a result can say "remove a kept language below".
-          if let managed = content.managedSection {
-            if !managed.items.isEmpty {
-              LanguagePickerManagedList(section: managed)
-            } else if let note = managed.note {
-              // #5282: a Remove that left the kept list empty still says why it did not finish.
-              Text(note)
-                .font(.stHelper)
-                .foregroundStyle(.stTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
-            }
           }
           if let offer = content.footerOffer {
             HStack(alignment: .firstTextBaseline, spacing: 10) {

@@ -37,7 +37,7 @@ struct LanguagePickerSection: Identifiable {
 }
 
 /// #5282: a folded list of languages, each with its own buttons beside its name (never inside a
-/// row button). Opens by itself when `startsOpen` (the kept list is full).
+/// row button). Opens by itself when `startsOpen`; the kept list always does, at the top (founder).
 struct LanguagePickerManagedSection {
   let heading: String
   let startsOpen: Bool
@@ -451,7 +451,7 @@ extension LanguagePickerContent {
     }
     return LanguagePickerManagedSection(
       heading: MeetingTranscriptionCopy.keptHeading(model.appleKept.count, limit).localizedUppercase,
-      startsOpen: model.appleKept.count >= limit, items: items, note: note)
+      startsOpen: true, items: items, note: note)
   }
 
   private static func meetingLiveContent(rows: [LanguagePickerRow], query: String)
