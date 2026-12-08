@@ -821,4 +821,251 @@ struct LearnMemoryTests {
     #expect(await memory.admitUndo(Self.sify).result() == .committed(.watching))
     #expect(await memory.wait(for: memory.admitRefresh()) == true, "waits work again after a denial")
   }
+
+  // MARK: Look-alike witnesses (#5281)
+
+  private static let wispr = "WisprEyes"
+  /// The founder's first garble: a look-alike of `heardNow`.
+  private static let witness = CorrectionPairKey.make(original: "Visparize", corrected: wispr)
+  private static let heardNow = "Vesperize"
+
+  private static func lookAlike(
+    _ memory: LearnMemory, _ baseline: LearnMemory.WitnessBaseline,
+    heard: String = heardNow, fixed: String = wispr
+  ) -> String? {
+    memory.lookAlikeWitness(original: heard, corrected: fixed, baseline: baseline)
+  }
+
+  private struct StoreWithID: Codable {
+    var version: Int
+    var pairs: [String: LearnMemory.Entry]
+    var fileID: UUID?
+  }
+
+  private nonisolated static func readStore(_ url: URL) throws -> StoreWithID {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return try decoder.decode(StoreWithID.self, from: Data(contentsOf: url))
+  }
+
+  private nonisolated static func writeStore(_ store: StoreWithID, to url: URL) throws {
+    try LearnMemory.encoder().encode(store).write(to: url, options: .atomic)
+  }
+
+  private static func entry(refusals: Int = 1, nos: Int = 0, blocked: Bool = false, seen: Date)
+    -> LearnMemory.Entry
+  {
+    LearnMemory.Entry(
+      judgeRefusals: refusals, userNos: nos, blocked: blocked, lastSeen: seen, display: nil)
+  }
+
+  @Test("a refused fix, a single no, and a block with no refusal each witness a look-alike fix")
+  func everyNoKindWitnesses() async throws {
+    for kind in ["refusal", "no", "block"] {
+      let dir = Self.tempDir()
+      defer { Self.cleanup(dir) }
+      let memory = Self.memory(dir)
+      switch kind {
+      case "refusal": await memory.recordJudgeRefusal(Self.witness)
+      case "no": await memory.recordUndo(Self.witness)
+      default:
+        await memory.recordUndo(Self.witness)
+        await memory.recordUndo(Self.witness)
+        #expect(memory.isBlocked(Self.witness) && memory.entry(Self.witness)?.judgeRefusals == 0)
+      }
+      let baseline = try #require(memory.witnessBaseline())
+      #expect(Self.lookAlike(memory, baseline) == Self.witness, "\(kind)")
+    }
+  }
+
+  @Test("an unlike misheard word, another fixed word, or no witness at all teaches nothing")
+  func nonWitnesses() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    await memory.recordJudgeRefusal(Self.cenit)
+    var baseline = try #require(memory.witnessBaseline())
+    #expect(Self.lookAlike(memory, baseline) == nil, "nothing was fixed to WisprEyes")
+    await memory.recordJudgeRefusal(Self.witness)
+    baseline = try #require(memory.witnessBaseline())
+    #expect(Self.lookAlike(memory, baseline, heard: "Bob") == nil)
+    #expect(Self.lookAlike(memory, baseline, fixed: "Whisper") == nil)
+    #expect(Self.lookAlike(memory, baseline, heard: "Visparize") == nil, "the exact pair is a repeat")
+  }
+
+  @Test("a witness expired at booking, or expiring after it without any publication, teaches nothing")
+  func expiry() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let clock = Clock()
+    let memory = Self.memory(dir, clock: clock)
+    await memory.recordJudgeRefusal(Self.witness)
+    clock.now = clock.now.addingTimeInterval(LearnMemory.unblockedLifetime - 60)
+    let booked = try #require(memory.witnessBaseline())
+    #expect(Self.lookAlike(memory, booked) == Self.witness)
+    clock.now = clock.now.addingTimeInterval(120)
+    #expect(Self.lookAlike(memory, booked) == nil, "expired since booking, no publication")
+    let late = try #require(memory.witnessBaseline())
+    #expect(Self.lookAlike(memory, late) == nil, "expired at booking")
+    // Recreated during the paste: the baseline still holds the expired entry.
+    await memory.recordJudgeRefusal(Self.witness)
+    #expect(Self.lookAlike(memory, late) == nil, "expired at booking, recreated after")
+    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == Self.witness)
+  }
+
+  @Test("a witness touched after booking still counts")
+  func touchedAfterBooking() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    await memory.recordJudgeRefusal(Self.witness)
+    let baseline = try #require(memory.witnessBaseline())
+    await memory.recordUndo(Self.witness)
+    #expect(Self.lookAlike(memory, baseline) == Self.witness)
+  }
+
+  @Test("an unverified memory gives no baseline, and a baseline stops working while unverified")
+  func unverified() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    await memory.recordJudgeRefusal(Self.witness)
+    let baseline = try #require(memory.witnessBaseline())
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: dir.path)
+    #expect(await memory.admitRefresh().result() == false)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+    #expect(memory.witnessBaseline() == nil)
+    #expect(Self.lookAlike(memory, baseline) == nil)
+    #expect(await memory.admitRefresh().result())
+    #expect(Self.lookAlike(memory, baseline) == Self.witness)
+  }
+
+  @Test("a store with no ID gives no baseline; a changed store ID or a Forget ends a baseline")
+  func storeIdentity() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    let seen = Date(timeIntervalSince1970: 1_800_000_000)
+    try Self.writeStore(
+      StoreWithID(
+        version: LearnMemory.currentVersion, pairs: [Self.witness: Self.entry(seen: seen)],
+        fileID: nil), to: url)
+    let clock = Clock()
+    let legacy = await Self.relaunched(dir, clock: clock)
+    #expect(legacy.snapshot.isVerified && legacy.snapshot.fileID == nil)
+    #expect(legacy.witnessBaseline() == nil, "an older app's file has no ID yet")
+
+    await legacy.recordJudgeRefusal(Self.cenit)
+    let minted = try #require(legacy.witnessBaseline())
+    #expect(Self.lookAlike(legacy, minted) == Self.witness)
+    // Another copy forgets and starts a new memory with the same witness.
+    let other = Self.memory(dir, clock: clock)
+    #expect(await other.forgetAll())
+    await other.recordJudgeRefusal(Self.witness)
+    await legacy.reload()
+    #expect(legacy.entry(Self.witness) != nil)
+    #expect(Self.lookAlike(legacy, minted) == nil, "a different store")
+
+    let fresh = try #require(legacy.witnessBaseline())
+    #expect(Self.lookAlike(legacy, fresh) == Self.witness)
+    #expect(await legacy.forgetAll())
+    await legacy.recordJudgeRefusal(Self.witness)
+    #expect(Self.lookAlike(legacy, fresh) == nil, "Forget since booking")
+  }
+
+  @Test("a fix absent at booking never witnesses, even written by another copy with an older time")
+  func absentAtBooking() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let clock = Clock()
+    let memory = Self.memory(dir, clock: clock)
+    await memory.recordJudgeRefusal(Self.cenit)
+    let bookedAt = clock.now
+    let baseline = try #require(memory.witnessBaseline())
+    let id = try #require(memory.snapshot.fileID)
+    // Another copy, its clock a minute behind, writes the witness after booking.
+    clock.now = bookedAt.addingTimeInterval(-60)
+    let other = Self.memory(dir, clock: clock)
+    await other.recordJudgeRefusal(Self.witness)
+    await memory.reload()
+    let written = try #require(memory.entry(Self.witness), "live")
+    #expect(written.lastSeen < bookedAt, "older than booking")
+    #expect(memory.snapshot.fileID == id, "the same store")
+    #expect(Self.lookAlike(memory, baseline) == nil)
+    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == Self.witness)
+  }
+
+  @Test("Remove ends a blocked witness; Restore brings it back for the same baseline")
+  func removeAndRestoreWitness() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    await Self.block(memory, Self.witness, "Visparize", Self.wispr)
+    let baseline = try #require(memory.witnessBaseline())
+    guard case .committed(let token?) = await memory.removeBlocked(Self.witness) else {
+      Issue.record("removeBlocked did not commit a token")
+      return
+    }
+    #expect(Self.lookAlike(memory, baseline) == nil)
+    #expect(await memory.restoreBlocked(token) == .committed(true))
+    #expect(Self.lookAlike(memory, baseline) == Self.witness)
+  }
+
+  @Test("newest witness first, pair key breaks ties, and every inspected entry counts toward the budget")
+  func orderAndBudget() async throws {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let url = dir.appendingPathComponent(LearnMemory.fileName)
+    let base = Date(timeIntervalSince1970: 1_800_000_000)
+    let older = CorrectionPairKey.make(original: "Vesperise", corrected: Self.wispr)
+    let tieA = CorrectionPairKey.make(original: "Vesparize", corrected: Self.wispr)
+    let tieB = Self.witness
+    #expect(tieA < tieB)
+    #expect(LookAlikeMisheard.isLookAlike("Vesperise", Self.heardNow))
+    func store(fillers: Int) -> [String: LearnMemory.Entry] {
+      var pairs: [String: LearnMemory.Entry] = [
+        older: Self.entry(seen: base),
+        tieA: Self.entry(seen: base.addingTimeInterval(10)),
+        tieB: Self.entry(seen: base.addingTimeInterval(10)),
+      ]
+      // Newer, not look-alike: each still uses one inspection.
+      for n in 0..<fillers {
+        let word = "Kobold" + String(UnicodeScalar(UInt8(ascii: "a") + UInt8(n % 26))) + "\(n / 26)"
+        pairs[CorrectionPairKey.make(original: word, corrected: Self.wispr)] =
+          Self.entry(seen: base.addingTimeInterval(100 + Double(n)))
+      }
+      return pairs
+    }
+    let clock = Clock()
+    clock.now = base.addingTimeInterval(1_000)
+    let budget = LearnMemory.lookAlikeComparisonBudget
+    // Room for both tied witnesses: the lower pair key wins.
+    try Self.writeStore(
+      StoreWithID(version: LearnMemory.currentVersion, pairs: store(fillers: budget - 2), fileID: UUID()),
+      to: url)
+    var memory = await Self.relaunched(dir, clock: clock)
+    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == tieA)
+    // Room for one witness only.
+    try Self.writeStore(
+      StoreWithID(version: LearnMemory.currentVersion, pairs: store(fillers: budget - 1), fileID: UUID()),
+      to: url)
+    memory = await Self.relaunched(dir, clock: clock)
+    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == tieA)
+    // Budget spent on newer non-look-alikes: no witness, though three exist.
+    try Self.writeStore(
+      StoreWithID(version: LearnMemory.currentVersion, pairs: store(fillers: budget), fileID: UUID()),
+      to: url)
+    memory = await Self.relaunched(dir, clock: clock)
+    #expect(memory.snapshot.pairs.count == budget + 3)
+    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == nil)
+    // Without the tie, the newest look-alike wins over an older one.
+    var pairs = store(fillers: 0)
+    pairs[tieA] = nil
+    pairs[tieB] = nil
+    pairs[Self.witness] = Self.entry(seen: base.addingTimeInterval(20))
+    try Self.writeStore(
+      StoreWithID(version: LearnMemory.currentVersion, pairs: pairs, fileID: UUID()), to: url)
+    memory = await Self.relaunched(dir, clock: clock)
+    #expect(Self.lookAlike(memory, try #require(memory.witnessBaseline())) == Self.witness)
+  }
 }
