@@ -384,6 +384,28 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.model.visibleAppleNotice == nil)
   }
 
+  /// #5282 review: one Apple download runs at a time across the app. One started elsewhere (the
+  /// Dictation sheet) refuses this one, and the sentence never says THIS language is downloading.
+  @Test("an Apple download running elsewhere makes this one wait, with an honest sentence")
+  func downloadElsewhereSaysWait() async throws {
+    let rig = Rig()
+    let gate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.installGate = gate }
+    let elsewhere = Task { [catalog = rig.catalog] in try? await catalog.install(tag: "fr-FR") }
+    try await BoundedWait.until(rig.mac.installEntered)
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "de-DE")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(
+      rig.model.visibleAppleNotice
+        == String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload))
+    #expect(rig.model.visibleAppleNotice != LivePreviewSettingsCopy.packDownloadInProgress)
+    #expect(rig.mac.installCalls == ["fr-FR"], "German never started")
+    gate.fire()
+    _ = await elsewhere.value
+  }
+
   @Test("the kept-limit sentence clears once a language is removed elsewhere")
   func limitRefusalClearsWhenRoomIsMade() async throws {
     let rig = Rig(claimsMaximum: 2)  // limit 1

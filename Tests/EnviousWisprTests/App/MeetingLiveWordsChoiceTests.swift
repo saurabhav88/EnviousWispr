@@ -280,6 +280,35 @@ struct MeetingLiveWordsChoiceTests {
         == "zh-HK", "Cantonese never reuses the installed Mandarin pack")
   }
 
+  @Test("#5282: a saved Universal Cantonese keeps Apple's stand-in, and either Cantonese spelling serves")
+  func legacyCantoneseKeepsStandIn() async {
+    var inventory = Self.inventory
+    inventory.appleSupportedTags = ["zh-CN", "zh-HK", "yue-CN"]
+    inventory.appleInstalledTags = ["yue-CN"]
+    inventory.macRegion = "US"
+    inventory.universalInstalled = false
+    inventory.universalCodes = Choice.universalLanguageCodes
+    #expect(
+      Choice.explicit(engine: .universal, language: "yue", inventory: inventory)
+        == .notDownloaded(engine: .universal, language: "yue"),
+      "the old choice still reaches the stand-in")
+    inventory.universalInstalled = true
+    #expect(
+      Choice.explicit(engine: .universal, language: "yue", inventory: inventory)
+        == .notSetUp(suggestion: nil), "the installed model cannot decode Cantonese")
+    let apple: @Sendable (String) async -> String? = { ["zh": "zh-CN", "yue": "zh-HK"][$0] }
+    #expect(
+      await Choice.language(for: .apple, from: "yue", inventory: inventory, appleEquivalent: apple)
+        == "yue-CN", "the installed yue-CN pack serves a Cantonese request")
+    #expect(
+      await Choice.installedAppleStandIn(
+        forUniversal: "yue", inventory: inventory, appleEquivalent: apple) == "yue-CN")
+    inventory.appleInstalledTags = ["zh-CN"]
+    #expect(
+      await Choice.language(for: .apple, from: "yue", inventory: inventory, appleEquivalent: apple)
+        == "zh-HK", "Mandarin still never serves Cantonese")
+  }
+
   @Test("Partial choices keep what the user stored")
   func partialChoices() async {
     // Engine only (a switch cleared the language): not set up until a language is picked; a

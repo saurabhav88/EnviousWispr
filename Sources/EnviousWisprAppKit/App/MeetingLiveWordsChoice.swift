@@ -130,6 +130,14 @@ enum MeetingLiveWordsChoice {
         : .notDownloaded(engine: .apple, language: language)
     case .universal:
       let code = catalogueCode(language)
+      // #5282: Cantonese saved with Universal before Universal lost it (its model cannot decode
+      // `yue`) keeps the #4325 Apple stand-in while the model is not downloaded: Start then runs
+      // an installed Apple Cantonese pack, as it did before. With the model installed it cannot
+      // run, so it reads as not set up. New choices never offer Universal Cantonese.
+      if code == "yue", !inventory.universalCodes.contains(code) {
+        return inventory.universalInstalled
+          ? .notSetUp(suggestion: nil) : .notDownloaded(engine: .universal, language: code)
+      }
       guard inventory.universalCodes.contains(code) else { return .notSetUp(suggestion: nil) }
       return inventory.universalInstalled
         ? .ready(engine: .universal, language: code)
@@ -230,6 +238,16 @@ enum MeetingLiveWordsChoice {
         installedTags: inventory.appleInstalledTags.filter(inScript), macRegion: inventory.macRegion)
       {
         return installed
+      }
+      // #5282: Apple writes Cantonese two ways (`zh-HK`, `yue-CN`), with different base codes,
+      // so the match above misses an installed pack spelled the other way. A Cantonese request
+      // takes any installed Cantonese pack in its script before it asks for a download.
+      if cantonese,
+        let tag = inventory.appleInstalledTags.filter({
+          ApplePreviewEngineResolver.isCantonese($0) && inScript($0)
+        }).sorted().first
+      {
+        return tag
       }
       // #5282: the download target. A full-tag match stays Apple's own; a bare code prefers this
       // Mac's region, then the language's main region, then Apple's equivalent.
