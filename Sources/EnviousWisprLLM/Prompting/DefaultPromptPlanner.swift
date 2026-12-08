@@ -79,7 +79,7 @@ public struct DefaultPromptPlanner: PromptPlanning {
   /// Non-public and called from exactly one place — `plan()`. Before #1948 the pipeline
   /// called a public version a second time purely to stamp telemetry; `PolishPlan.family`
   /// now carries the result so the decision cannot be re-derived differently.
-  static func family(
+  package static func family(
     for provider: LLMProvider,
     modelID: String,
     ollamaIsRemote: Bool?,

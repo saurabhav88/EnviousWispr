@@ -62,23 +62,54 @@ public enum LanguageConfidenceTier: String, Sendable, Equatable, Codable {
 
 /// Requested written language for dictation translation. Independent of the
 /// spoken-language lock, which still controls recognition and source cleanup.
-public enum DictationTranslationTarget: String, CaseIterable, Sendable {
-  case english = "en"
-  case german = "de"
-  case hindi = "hi"
+/// #5005: any language the app can dictate (`LanguageTypes.whisperSupportedLanguages`),
+/// stored by its code. The pilot's three targets keep their saved values.
+public struct DictationTranslationTarget: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
 
+  /// Nil for an empty or unknown code, so a stale saved value reads as "same as spoken".
+  public init?(rawValue: String) {
+    let code = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard LanguageTypes.whisperSupportedLanguages.contains(code) else { return nil }
+    self.rawValue = code
+  }
+
+  public static let english = Self(rawValue: "en")!
+  public static let german = Self(rawValue: "de")!
+  public static let hindi = Self(rawValue: "hi")!
+
+  /// The language's English name for the translate prompt. Whisper's `jw` is Javanese,
+  /// whose ISO code is `jv`.
   package var promptName: String {
-    switch self {
-    case .english: return "English"
-    case .german: return "German"
-    case .hindi: return "Hindi"
+    Locale(identifier: "en")
+      .localizedString(forLanguageCode: rawValue == "jw" ? "jv" : rawValue) ?? rawValue
+  }
+
+  /// True when the spoken language is already this target, so nothing needs translating.
+  /// `LanguageNormalizer.baseCode` folds Cantonese into Chinese and Nynorsk into Norwegian;
+  /// as translation targets those stay distinct languages.
+  package func matchesSpokenLanguage(_ language: String?) -> Bool {
+    guard let language else { return false }
+    let subtag = language.trimmingCharacters(in: .whitespacesAndNewlines)
+      .lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first
+    switch subtag {
+    case "yue": return rawValue == "yue"
+    case "nn": return rawValue == "nn"
+    case "jv", "jw": return rawValue == "jw"
+    default: return rawValue == LanguageNormalizer.baseCode(language)
     }
   }
 }
 
 extension LLMProvider {
-  /// Translation availability is narrower than ordinary cloud polish.
-  package var supportsDictationTranslation: Bool { self == .claude }
+  /// #5005: the cloud engines translate. For Ollama only a model that runs on Ollama's
+  /// servers does; `LLMPolishStep` decides that per take from the prompt family.
+  package var supportsDictationTranslation: Bool {
+    switch self {
+    case .claude, .openAI, .gemini, .ollama: return true
+    case .appleIntelligence, .egOne, .s1Mini, .none: return false
+    }
+  }
 }
 
 /// Persisted user setting: auto-detect or locked to a specific ISO 639-1 code.

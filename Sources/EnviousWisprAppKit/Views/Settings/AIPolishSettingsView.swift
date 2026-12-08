@@ -473,7 +473,7 @@ struct AIPolishSettingsView: View {
               ) {
                 Text(SettingsItemCopy.AIPolish.translationSameAsSpoken)
                   .tag(DictationTranslationTarget?.none)
-                ForEach(DictationTranslationTarget.allCases, id: \.self) { target in
+                ForEach([DictationTranslationTarget.english, .german, .hindi], id: \.self) { target in
                   Text(verbatim: translationLabel(target)).tag(Optional(target))
                 }
               }
