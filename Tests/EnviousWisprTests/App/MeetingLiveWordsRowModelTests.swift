@@ -491,6 +491,18 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.settings.meetingLiveWordsLanguage == "ja")
   }
 
+  /// #5282 review: the language window lists the suggestion's engine through its download.
+  @Test("#5282: with nothing saved, the window keeps Universal's list while its suggested download runs")
+  func windowKeepsSuggestedEngineDuringDownload() async throws {
+    let rig = Rig(dictation: .locked("ja"))
+    await rig.model.appear()
+    try #require(rig.settings.meetingLiveWordsEngine == nil)
+    #expect(rig.model.effectiveEngine == .universal)
+    #expect(rig.model.download() == .started)
+    rig.universal.state = .downloading(fractionCompleted: 0.5, bytesWritten: 5, totalBytes: 10)
+    #expect(rig.model.effectiveEngine == .universal, "not Apple's list while Universal downloads")
+  }
+
   @Test("a ready Universal choice reads not downloaded once the engine is removed")
   func removedUniversalIsNotReady() async throws {
     let rig = Rig()

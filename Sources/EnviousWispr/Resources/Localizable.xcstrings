@@ -15501,6 +15501,29 @@
         }
       }
     },
+    "Choose it now; download it when the current download ends." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple), while another Apple language downloads: the line under a language that needs a download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt auswählen und nach dem laufenden Download laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-la maintenant ; téléchargez-la une fois le téléchargement en cours terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elígelo ahora; descárgalo cuando termine la descarga en curso."
+          }
+        }
+      }
+    },
     "Choose my AI polish" : {
       "localizations" : {
         "de" : {

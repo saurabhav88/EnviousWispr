@@ -319,7 +319,11 @@ extension LanguagePickerContent {
         model.meetingActive
         ? MeetingTranscriptionCopy.downloadsAfterMeeting
         : model.appleKeptListBlocks(option.code)
-          ? MeetingTranscriptionCopy.removeKeptFirst : MeetingTranscriptionCopy.downloadsWhenChosen
+          ? MeetingTranscriptionCopy.removeKeptFirst
+          // One Apple download at a time: a second pick is saved, and its Download waits.
+          : model.appleDownloadingTag != nil
+            ? MeetingTranscriptionCopy.downloadsAfterCurrent
+            : MeetingTranscriptionCopy.downloadsWhenChosen
       return row(option, subtitle: String(localized: subtitle)) {
         model.selectAndDownloadApple(option.code)
         dismiss()
@@ -374,11 +378,16 @@ extension LanguagePickerContent {
           ])
       }
       let meetingOffers = model.appleMeetingSupported.contains(pack.tag)
-      let subtitle: LocalizedStringResource =
+      // macOS can delete a kept pack from both speech modules: say so, as the dictation
+      // picker does, before "for dictation only".
+      let subtitle: String =
         pack.isInstalled
-        ? MeetingTranscriptionCopy.readyForMeetings
-        : meetingOffers
-          ? MeetingTranscriptionCopy.keptNotForMeetings : MeetingTranscriptionCopy.keptMeetingsCannotUse
+        ? String(localized: MeetingTranscriptionCopy.readyForMeetings)
+        : pack.keptStatus == .missing
+          ? LivePreviewSettingsCopy.keptMissing
+          : meetingOffers
+            ? String(localized: MeetingTranscriptionCopy.keptNotForMeetings)
+            : String(localized: MeetingTranscriptionCopy.keptMeetingsCannotUse)
       var buttons: [LanguagePickerButton] = []
       if !pack.isInstalled, meetingOffers {
         buttons.append(
@@ -399,7 +408,7 @@ extension LanguagePickerContent {
           isDestructive: true
         ) { model.askToRemoveApplePack(pack.tag) })
       return LanguagePickerManagedItem(
-        id: pack.tag, name: name, subtitle: String(localized: subtitle), buttons: buttons)
+        id: pack.tag, name: name, subtitle: subtitle, buttons: buttons)
     }
     return LanguagePickerManagedSection(
       heading: MeetingTranscriptionCopy.keptHeading(model.appleKept.count, limit).localizedUppercase,

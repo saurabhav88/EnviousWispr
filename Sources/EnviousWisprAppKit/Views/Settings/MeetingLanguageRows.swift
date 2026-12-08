@@ -151,6 +151,9 @@ enum MeetingTranscriptionCopy {
   static let downloadsAfterMeeting = LocalizedStringResource(
     "Choose it now; download it after the meeting.",
     comment: "EnviousMeet Live Preview language window (Apple), during a meeting: the line under a language that needs a download.")
+  static let downloadsAfterCurrent = LocalizedStringResource(
+    "Choose it now; download it when the current download ends.",
+    comment: "EnviousMeet Live Preview language window (Apple), while another Apple language downloads: the line under a language that needs a download.")
   static let removeKeptFirst = LocalizedStringResource(
     "Remove a kept language below before this one can download.",
     comment: "EnviousMeet Live Preview language window (Apple): the kept-language list is full.")

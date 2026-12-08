@@ -388,7 +388,9 @@ final class MeetingLiveWordsRowModel {
   var effectiveEngine: LivePreviewEngineChoice? {
     if let selectedEngine { return selectedEngine }
     guard inventory != nil else { return nil }
-    if case .notSetUp(let suggestion?) = status { return suggestion.engine }
+    // The suggestion from the saved choice, not from `status`: a suggested Universal download
+    // turns `status` into downloading, and the window must keep Universal's list meanwhile.
+    if case .notSetUp(let suggestion?) = snapshot?.resolution { return suggestion.engine }
     return isAppleAvailable ? .apple : .universal
   }
 

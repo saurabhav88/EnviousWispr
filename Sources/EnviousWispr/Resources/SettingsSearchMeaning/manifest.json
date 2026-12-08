@@ -22,7 +22,7 @@
  "placeVectors": {
   "bin": {
    "bytes": 23207424,
-   "sha256": "6d4b326ea76ed04b11fffc1982001fcd3e788d16aaa766a10b43b4590ff48b4f"
+   "sha256": "744bf2700db073a22375cc345fbcb07c9a72cb8635b500d9a3d2631146ca10d9"
   },
   "dimension": 384,
   "dtype": "float16",
