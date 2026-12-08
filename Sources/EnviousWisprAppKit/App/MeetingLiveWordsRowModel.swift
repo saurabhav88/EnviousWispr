@@ -132,6 +132,8 @@ final class MeetingLiveWordsRowModel {
   private(set) var appleStandIn: (standInFor: String, tag: String?)?
   /// #5282: the one-click offer under Transcript language when the two languages differ.
   private(set) var bridge: Bridge?
+  /// The Remove in flight, readable so a test can join it.
+  private(set) var appleRemoveTask: Task<Void, Never>?
   /// The purge watch after a Remove; replaced by the next Remove.
   private var removalWatch: Task<Void, Never>?
   /// How a Remove rechecks that macOS dropped the language (the dictation sheet's pace).
@@ -507,7 +509,7 @@ final class MeetingLiveWordsRowModel {
     appleRemovingTag = tag
     appleRemoveNotice = nil
     removalWatch?.cancel()
-    Task { [weak self, catalog = environment.appleCatalog] in
+    appleRemoveTask = Task { [weak self, catalog = environment.appleCatalog] in
       let (result, fresh) = await catalog.remove(tag: tag)
       guard let self else { return }
       self.appleKept = fresh.kept

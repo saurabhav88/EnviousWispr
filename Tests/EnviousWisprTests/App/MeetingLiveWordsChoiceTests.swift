@@ -221,6 +221,33 @@ struct MeetingLiveWordsChoiceTests {
     #expect(await switched("fr", region: "US") == "fr-CA")
   }
 
+  /// #5282: Apple's Hong Kong Chinese is Cantonese; a bare code that is not installed downloads in
+  /// this Mac's region, then the language's main region, never Apple's minority equivalent
+  /// (measured: `fr` gave Swiss French).
+  @Test("Cantonese stays Cantonese, and a bare code downloads in the Mac's or the main region")
+  func cantoneseAndMainRegion() async {
+    #expect(Choice.catalogueCode("zh-HK") == "yue")
+    #expect(Choice.catalogueCode("zh-CN") == "zh")
+    #expect(Choice.languagesDiffer(liveWords: "zh-HK", transcript: .locked("zh")))
+    #expect(!Choice.languagesDiffer(liveWords: "zh-HK", transcript: .locked("yue")))
+    var inventory = Self.inventory
+    inventory.appleSupportedTags = ["fr-CA", "fr-CH", "fr-FR", "zh-CN", "zh-HK"]
+    inventory.appleInstalledTags = []
+    inventory.macRegion = "US"
+    let swiss: @Sendable (String) async -> String? = { ["fr": "fr-CH"][Choice.baseCode($0)] }
+    #expect(
+      await Choice.language(for: .apple, from: "fr", inventory: inventory, appleEquivalent: swiss)
+        == "fr-FR", "the main region, not Apple's Swiss French")
+    inventory.macRegion = "CA"
+    #expect(
+      await Choice.language(for: .apple, from: "fr", inventory: inventory, appleEquivalent: swiss)
+        == "fr-CA", "this Mac's region first")
+    #expect(
+      await Choice.switchedLanguage(
+        to: .apple, from: "zh-HK", inventory: inventory, appleEquivalent: swiss) == "zh-HK",
+      "a switch back keeps Cantonese, never Mandarin")
+  }
+
   @Test("Partial choices keep what the user stored")
   func partialChoices() async {
     // Engine only (a switch cleared the language): not set up until a language is picked; a

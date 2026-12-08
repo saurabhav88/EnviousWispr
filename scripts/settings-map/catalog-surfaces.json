@@ -62,7 +62,6 @@
    "meetingLiveWords.apple",
    "meetingLiveWords.universal",
    "meetingLiveWords.change",
-   "meetingLiveWords.keepCurrent",
    "meetingLiveWordsLanguage"
   ],
   "mac-ctl-meeting-transcript-engine": [
@@ -70,11 +69,9 @@
    "meetingTranscriptEngine.parakeet",
    "meetingTranscriptEngine.whisper",
    "meetingTranscriptEngine.apple",
-   "meetingTranscriptEngine.change",
-   "meetingTranscriptEngine.keepCurrent"
+   "meetingTranscriptEngine.change"
   ],
   "mac-ctl-meeting-transcript-language": [
-   "meetingTranscriptAutoDetect",
    "meetingTranscriptLanguage"
   ],
   "mac-ctl-meeting-calendar-names": [

@@ -499,7 +499,7 @@ enum MeetingsCopy {
     comment: "EnviousMeet page, Transcription tab: row that picks the speech model (Parakeet or Whisper) that writes the full meeting transcript.")
   static let transcriptEngineShort = LocalizedStringResource(
     "The model that writes the full transcript after a meeting.",
-    comment: "EnviousMeet page: the short line under Transcript engine.")
+    comment: "EnviousMeet page: the short line under Transcription model.")
   static let transcriptEngineHelp = LocalizedStringResource(
     "Changes apply to new meetings. Use Transcribe again to replace a saved transcript.",
     comment: "EnviousMeet page: help for Transcript engine. Transcribe again is the button on a meeting's page that writes its transcript again.")
