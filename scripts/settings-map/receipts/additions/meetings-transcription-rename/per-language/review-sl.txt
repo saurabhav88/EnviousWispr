@@ -1,0 +1,22 @@
+{
+  "meetings.tab.models": {
+    "language": "sl",
+    "title": "prepis",
+    "words": [],
+    "phrases": [
+      "zavihek za prepis v EnviousMeet",
+      "predogled in končni prepis sestankov",
+      "kdo je kaj povedal na sestanku"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "sl",
+    "title": "model za prepis",
+    "words": [],
+    "phrases": [
+      "izberi model za celoten prepis sestanka",
+      "zamenjaj model za prepis po sestanku",
+      "Parakeet ali Whisper za prepis sestanka"
+    ]
+  }
+}

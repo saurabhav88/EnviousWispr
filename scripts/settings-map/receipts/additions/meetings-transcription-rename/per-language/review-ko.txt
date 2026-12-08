@@ -1,0 +1,23 @@
+{
+  "meetings.tab.models": {
+    "language": "ko",
+    "title": "전사",
+    "words": [],
+    "phrases": [
+      "EnviousMeet 전사 탭",
+      "회의 중 미리보기와 회의 후 전사 설정",
+      "회의 전사와 화자 표시 설정"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "ko",
+    "title": "전사 모델",
+    "words": [
+      "회의 녹취록 엔진"
+    ],
+    "phrases": [
+      "회의 녹취록 모델 바꾸기",
+      "회의 후 전체 녹취록을 만드는 모델 선택"
+    ]
+  }
+}

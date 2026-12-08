@@ -1,0 +1,20 @@
+{
+  "meetings.tab.models": {
+    "language": "pl",
+    "title": "transkrypcja",
+    "words": [],
+    "phrases": [
+      "karta transkrypcji w EnviousMeet",
+      "ustawienia transkrypcji spotkań i oznaczania mówców"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "pl",
+    "title": "model transkrypcji",
+    "words": [],
+    "phrases": [
+      "zmień model pełnej transkrypcji po spotkaniu",
+      "Parakeet czy Whisper do transkrypcji spotkań"
+    ]
+  }
+}

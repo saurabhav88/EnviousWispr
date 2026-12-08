@@ -357,8 +357,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "be697cd9b719c9460aecfbea34386aaa72aa83186ea132e21920f466d330f4ab",
-    "bytes": 1974381
+    "sha256": "f996ddbf51e7b4eb59c131053e108743005972528cf9bb9aa4a6636dec437493",
+    "bytes": 1976710
   },
   "sources": [
     {
@@ -642,7 +642,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "ec455ead27e792a8f6b0213881fdec89ba37b80ca40a9bd4a7fbb70611d57d7a",
+      "contentSHA256": "a077f7d8f93886ff990aa5c5d421f0c175223058e1b61caf3775e87ac187c67b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2037,13 +2037,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ar.txt",
+            "sha256": "ea445c05f4e554584199b77819dbe8ac12821c839a605d7524c462e733bef48b"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ar.txt",
+            "sha256": "11f5c2af383ed6d249e2fde27ee8bec6299602ef8fc4989ce29320a369b697a9"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "c16ad7629907debccac71e9d2c73c81e9abfcbe44b9e0e2d5dfc101aa1c433b3",
+      "contentSHA256": "ca30ea650a02b3fbcfe4dc52ec43e03be3cbc5475c7251c0bebbb450327b44ce",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3429,13 +3447,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-bg.txt",
+            "sha256": "5091e933a69384fd83c0a1b90083e3bc92ec8c3fce62b07dd804c028071ffb6f"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-bg.txt",
+            "sha256": "717a1bd8aaa34db9522e16d2c9e181f1bd0294cfff8cc47ca545a5a74abb9a39"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "0462673ca8014feb907539aa90f6038d428fe7c2464291a6f37319fc34f7e4f9",
+      "contentSHA256": "01438b541b9e355eb212411414322b247ee0d63730a3c594a0e7d0b3cb891bc0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4821,13 +4857,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-cs.txt",
+            "sha256": "cef027981fe6ffd0b6225897ebad47c0db347eb7743e26570b01a12750beede2"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-cs.txt",
+            "sha256": "b9f71fb96f8ec9546ee3b634ce1c5c70334c66f8b18559f993464854a02ef8cb"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "261cdd40db1f4d070dc489cd4e09c6f3b16a0fd19495ceb4c89434323b3aee36",
+      "contentSHA256": "08d3c5471dfdc6876e8e99e4e98f9113da1f581937f4403fd89e47b570f4801d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6213,13 +6267,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-da.txt",
+            "sha256": "5c60faf7cb04be81e55a428666af9e97b9fc358277e6555292e4613bfb266cec"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-da.txt",
+            "sha256": "a8b18cac9471c3666e8786e229a156cd76c1d6116e4a7e0362a9f649341301a0"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "24fe793dcd030a00c33c1b4710ade939a982ef39aafdc878a09b4d3ca09d257d",
+      "contentSHA256": "d5cea5de13774c19b46bb19993af425de70911f2bd2f52c67329b99084f5cee5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7937,13 +8009,31 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-de.txt",
+            "sha256": "11e0207920dd26a03ed86651103991ef1227c081f5cb0a58e5126bc6cbdd3dce"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-de.txt",
+            "sha256": "9e6415bf7cc9951de49143b2521257bc7d53e73a1d2dba273c14bbfd0f400d3c"
+          },
+          "disposition": "adopted with the German label and council changes; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "7bdb16c0c15ac9106403ad94ebe2981cabfeb13c2625b70dea7902b40e94e8b3",
+      "contentSHA256": "83cd5314cbb2c32dd5d81a6ad7e6e4716d487e2236889ab8b23a7727cf154b5c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9338,13 +9428,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-el.txt",
+            "sha256": "16559b563eaff3843fe77424a531c67c58c1daa6d0f56b4dbd2d6a992aa1c015"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-el.txt",
+            "sha256": "e139b1aadd88310b1cdcf6ec11d6f7251930ed1ee8fef028e7e7c4b3339cdaee"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "ee8a3bd35dfcab1267c1e060ee57cf799f3441dabf12aa5536ac50b2a52cdb64",
+      "contentSHA256": "5a19e8eeec1446c3b628297e50e918d46e45a672758b73fef1f29f7be10a8705",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10764,13 +10872,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-en.txt",
+            "sha256": "78c3c9a053f0e4983e01723f27e6b477f717c616929146550796fe6e16f9827d"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-en.txt",
+            "sha256": "7067acbea454895353e612d09f04cf337084a40226f9bcef091b7f61e8c5abf5"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "0dea091cf82639ba0078e1a77b07db12e05c1642b3d890baae023b4c45bbd528",
+      "contentSHA256": "8c24ee0784f0d0d5aba3052c72324303a96dba3fc143e0f6f5cac01515db9827",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12198,13 +12324,31 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-es.txt",
+            "sha256": "26f02b8c2d20fe30d28b2c466c703f870415904393bda84b5b0e070f44731404"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-es.txt",
+            "sha256": "7a427b7cfe5b9e4d284a888d6b81cb916ad49bdc163e1e551d82939f49db08d1"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "5c77d6846142f2b6c0cd42bd3745e95cdb062177bde5e37cd90022c70d8c9222",
+      "contentSHA256": "1de7cfaecca8330c04e0200cad4dba68e7f6bdee35763e775974a1e4320aad10",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13590,13 +13734,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-et.txt",
+            "sha256": "40a4d24784a0464d32ca10e437249a9dcec727af7fdd3afbe771cf69084ae991"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-et.txt",
+            "sha256": "54f3df873accfdc6fae5731003028b40e38d1de1067af56cdda388f3bfc52959"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "a927e09ab092d692aad74dd497b123c117cb11c190a154fa3a907c9a99b93f83",
+      "contentSHA256": "06309032eca6e77ac423475049522e854ef5e2a502b8ff9f1a7a2bb6b281c150",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14982,13 +15144,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-fi.txt",
+            "sha256": "cbd10c04dc2be8d9d394677f974409e10c6557312a73371b349243fc374a6b1d"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-fi.txt",
+            "sha256": "21f319418cd788bed6930063bb850be5fb3ad74eacc68193da08df62d86a91ce"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "3c6c74e7e2f8efefa4e9d6732c36886e797542e9ae0e2ab02a8b362f18622ee6",
+      "contentSHA256": "1fcbadc9e92331779df1c159e14b9001d974c14f61a78b14ea7270ab0a2f17fb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16407,13 +16587,31 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-fr.txt",
+            "sha256": "9d3e1a9da33fb9f0a7ecce5637cd770e0ed7edaa99029b7d1baf08ebf580c174"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-fr.txt",
+            "sha256": "869c77c34e342f58f224784408176f0b7776620d4c4440f13cb6a706ee987264"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "eeb1fbc1a4f91c05dbb9936e371d589a24de9e506f82b17fa4caa61275c3ab92",
+      "contentSHA256": "0fce17d681affcf23fb356e929511d9af1d79e5bff3811eed56a6d3fc5bcaa53",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17799,13 +17997,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-hi.txt",
+            "sha256": "4792b54828e1f986500cc842e8f2c7e3c3cacd70571bb1e918006efb2be043a4"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-hi.txt",
+            "sha256": "685aca4b42d3a96352c4cd84a5abdaa558a51d70403937fa9372e38f06e08a99"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "6b58ab9efa6a3bb18546262d2dafb3f243e65ce97fef4c6f13870229e5f8e168",
+      "contentSHA256": "1a231b46e577fd4a1b26b3345947895936fdd56c3e8eac21c7c0f4d33be16511",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19191,13 +19407,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-hr.txt",
+            "sha256": "838542d32c18881763c4b4b68d7acdb61a9cd38e4b3ef5cc11c129e8eb325385"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-hr.txt",
+            "sha256": "e5d76f39cd81befd2ff9ae3293b759987af3ed0f83ec5789a462f484e3c6ee5e"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "2f3dba922fe8da9fbeeef9a6df2da8e5eb0947c238b0d9b7666c1db37597c8fb",
+      "contentSHA256": "4af9c500f71c6fd1d9a776cc382bd53cc5b4b1d1bea6be8914d51fedc56fe074",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20583,13 +20817,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-hu.txt",
+            "sha256": "456bf7074f40d376ea70a164690e0fedbcbb524442edf025dfbe728bbf954691"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-hu.txt",
+            "sha256": "832d5b746156a2dec747951eb7194474b90b1b85a6d0465953bfe433913a5d6b"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "407ff3908460ef0c4fb67d3dd2b1865e772ded18f54f6c16ed30a85fab467756",
+      "contentSHA256": "f546118d500f1e9ed01936f2d670094e0e649e2ffeb44dfc26455ab7df5c1065",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21984,13 +22236,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-it.txt",
+            "sha256": "0d5c99152fc7219b4d8d25f4c0e090382ebae71d26c52d8e3fbfe27a034b1618"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-it.txt",
+            "sha256": "c80f27347e3207bef40ba0aa4e9d96bd60556c3e3ae217918f79b2e6e7a95a3e"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "d6b5407eacfe794dc948dfc968a0c08caf497df925f9eb2bbef8d30fb3082e63",
+      "contentSHA256": "4c947be7bc8c6f53429120a69e984efd84dd4e7851dcfbe67b4c90ef7a1ac969",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23376,13 +23646,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ja.txt",
+            "sha256": "f22e187da645c89ee5af11f228ee74bee576308c3bd2584c459b0460b5044112"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ja.txt",
+            "sha256": "1ccca46e366d8fea0fe88c00c8798a229b75c3fdd15d1f1ed6439038d6953edc"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "8c073061cacaf6f6e3a2a665bf015f851630cfb67af795045587601c06e56285",
+      "contentSHA256": "349ad2751f449ffb9984b78a1448a98c29201ac032aaf7f4c97aceac1f174766",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24768,13 +25056,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ko.txt",
+            "sha256": "5aaa65a739dbc41b6349bdadda65971a967a010e516ed67c8c50ef0fb70d0386"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ko.txt",
+            "sha256": "e7a4abb7bdc15ec8d7dfc2180fc21b2ef67e5958389ede4b5c35e0c42857b6e1"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "d0ab63f23d6653fa6d7dd95d94fdbf2c3d9c9cc86e7e147af24ce2884844c9fd",
+      "contentSHA256": "615a44767c4abe9a7e4fcd5d1d297b2ea84138c3bc4fb4fdeaa2075754335b35",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26169,13 +26475,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-lt.txt",
+            "sha256": "6ec096f6ab63639572a782de249d2731b290f06b5076e9f16ac43aca30a6429e"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-lt.txt",
+            "sha256": "643d6307a637e23eec4d9bbc18aef51d19b0bc5de54e3ed8d0ac9f6c7758290d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "858e7b8feefeed9ee805ba4a8fac9108366bdd524b0209837a7fa56feb5b9e90",
+      "contentSHA256": "50812003583d9621b8bd5d11c2e6cdffd547785debc3a136d3f4d12dfe4d97d5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27561,13 +27885,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-lv.txt",
+            "sha256": "8f89bae1ff2c47c37c8b836940824300fd303fefbd18509e8bb79f755fb059ab"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-lv.txt",
+            "sha256": "be5622fb3298b9816226ab70e2da80281bcbb997e386663e001e80cb554910f5"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "c822634a00a8e1e0e6eb59062f2ca5eb6a12f266515b51c779cffbad1e12aee4",
+      "contentSHA256": "3147486bad60cd6d0e8ccb4bab52d652ee038a58f33b2ef98591416b2df87b54",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28962,13 +29304,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-mt.txt",
+            "sha256": "efde813ac7f185b594faf74b45facb0aa1a349c57fd42ac7a3fa6919960d3c6c"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-mt.txt",
+            "sha256": "a2c8459fdea55b2f390928920014c15d23c0ada2b6a1bb41f8e1c0451007c3a8"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "662c5d965a9f403c73c2c0bf5513619174b8c5a5e6b9df022ff492ab51ec9910",
+      "contentSHA256": "f822db4caa9c8cc64cd21a136af333ad84440d57ca687f02fcaaa6d290eaea11",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30354,13 +30714,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-nl.txt",
+            "sha256": "7024785bac130ae3640e078a9866e40def6746c8d3f080cab3bac4ad258d0b19"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-nl.txt",
+            "sha256": "ee5ef52f9312790a598da23638befb5865d29a09a791fb9b1b79b24b86c13f38"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "1ee3d8ec03ae4079f2e560178d81b456a1cac654a9a4fde4f8e8985cf8dce196",
+      "contentSHA256": "02c70f5fc5b87c5276189c6a63b12f34db3216e263a51780c93bc94ad95fd3bf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31746,13 +32124,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-pl.txt",
+            "sha256": "c9a569e16f5ba70a42c0a73edd601456abbbbde647fd3609bb1b2e73027a9dcb"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-pl.txt",
+            "sha256": "d4f7261dc6c000ab8a54517fedd614c3e7b5fa26b5b6a979a3d0824d5e5679a0"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "ba97833aaa21e2f6e534b8b2ccfeae125a9981b4a46991b08e39bb3c5c7182b4",
+      "contentSHA256": "d400141c0a9edc6a94c4306317ce89c535d842e9e0f1af35f7ae4005ca0b013a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33146,13 +33542,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-pt.txt",
+            "sha256": "9e4a3eb62cc8aa9ac89531e8c0b645a23ae9c0c193a554f747d12f54b3a752e3"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-pt.txt",
+            "sha256": "53ba1d7606f021afd7cd4dac6e6fb34cbbc66f148fe46aa3f0d769144cdc61d4"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "8eec778d0ed010d053e3f95defa8bb3db98fe5a7479ea14b6f6b4c9593907c86",
+      "contentSHA256": "b0bf8ab38381ad798a6aac99e97bef1b4de801c98456ae20589814804fe680c9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34538,13 +34952,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ro.txt",
+            "sha256": "ab86d50536852b92599abf5cdd24f4648e356de30c34269adc4f4f420c43ca1a"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ro.txt",
+            "sha256": "dec6859163009769a0a5836f8097c60904fe98befda5836837b203a876f6bc5e"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "67648e9cc6a0efa98ea2c2f3e45187a8288c9d7b0a48848202a40d014d3cff4f",
+      "contentSHA256": "c3fa1f1511a8ac64eeac0630445749092bfde0b7ad928be044e27cc21de8e168",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35930,13 +36362,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ru.txt",
+            "sha256": "bd02e11d2c0bf385fa9df6164020f7eb7ca3d828363654a490b7a7ccd081daee"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ru.txt",
+            "sha256": "b3371ca3408196134d4d9ea28744ad6da5ff62d990debdbfb1fec98e3333bbbf"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "74b38a1b6ce7baf581e69fcea962b5ea930b3d9937b0dac4c57c553c3b4d63e4",
+      "contentSHA256": "8ad3d0e9c7f11632eecfa82e011565096bc8817eedcc153e25cc26ed763b5d3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37322,13 +37772,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-sk.txt",
+            "sha256": "90502b8ba1a7df4ce8041b54ed1731c1475277b5abddf0a8f4de1acdc8e549ad"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-sk.txt",
+            "sha256": "a1cf064e680e57ae7274e8aaba89518fd6d21f95d0d00ca91ecfc72d11911013"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "20c5f8d7f5ac337c4c15618cf5cdcc6bcb4e7306a32f7a2946ec65fb5863bd84",
+      "contentSHA256": "09f15e32c9cb2c546d9d7baba38b3a17e9edb6da47f33f551de4fb61b88daaa3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38723,13 +39191,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-sl.txt",
+            "sha256": "c519c76c866b362335269f2e007ed14e71a427d74f319855fb88c9aaa4645b2c"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-sl.txt",
+            "sha256": "35005d5e4983b39b9a0af70bb5cc20e3993caee928a88ab89765e2ca6bf1b3ad"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "8f9da6fbd8c565696db4eac6edf87525b94761ff223ae08388407182b50d25af",
+      "contentSHA256": "097c4d44a5ed35b68d35693fd4246158c710f6687b989b8a97ea2babf422497e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40115,13 +40601,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-sv.txt",
+            "sha256": "def7a1cf2a9720132fb2e5bf2680a23896979a4e65206b36e788ce9d8066c3c3"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-sv.txt",
+            "sha256": "12d0e439a9adc19991fc8e948a75e490fcc16a53c6cbf253d1a6b9c3306749b5"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "50b7c6bb4fdaef4cc2d2d122fde74f5e3211622794df79e8b673750afc65f3f4",
+      "contentSHA256": "089fb70743ce1e079e4392dd14ec78a8ca141d9e3df6e50cca20c8c6a297df83",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41507,13 +42011,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-tr.txt",
+            "sha256": "dfedd3b8f58a2ef3943c44dffdd3821348369ab1235dc2b24627e5299ff426f8"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-tr.txt",
+            "sha256": "57aab3286123c30f9a7d17392df33387b7b15aa17744f909a3e9b095e92d05fe"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "df50ef79b8b5976ee9bc6a5ed7e8a8d9789175d9332952c1d51cd5ef8ea63ee0",
+      "contentSHA256": "25c9db2d6c36a98231b6e8e4c4bc8be2f7930f3de421758a7ed909c32c1351b7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42908,13 +43430,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-uk.txt",
+            "sha256": "aba724803a912d1b67226dd08209a2513922d7108a294cf5900582ff953c5437"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-uk.txt",
+            "sha256": "fab058c9290ddfb841329999d9c943cf97c2a8dec6ddc182fef3e899d5f6440b"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "83b86e7bae12b6fb2d84683fee0cf7e08420913d07e0333f56546f66887329a2",
+      "contentSHA256": "3d1860493e49c6b068a656ce7cb93cf2f7e34e5dabb8c1fd92b640d10807b77d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44300,13 +44840,31 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-vi.txt",
+            "sha256": "72b4ffe4f6c66bba84ec614717a6ac6efb34835fd4e90e2ed711e57f6a2a3e5f"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-vi.txt",
+            "sha256": "0abfa1605dbf6bfdb72f8906a456b7a298ff335fcca1811b0df444a6703be572"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "c3f1119f53a67f5083c172e3dd97c72e01bf004b7d2d9104a97090565b93b346",
+      "contentSHA256": "34b117ee76b409cb9b3e2b5b71692521e6876c4ad37b1c2aeb00fc06d55be8c8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45692,6 +46250,24 @@
             "sha256": "479c86132ab18e42fbc02eb425d7d9bc4c1a8a409c30ccd8861bd8f2dbd0c05d"
           },
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
+        },
+        {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-zh.txt",
+            "sha256": "dfe6c9acee9272ce568bb98ab71d912da796464b5c64761313284e78dd0cf2a1"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-zh.txt",
+            "sha256": "340d0cbd1f6dbb20d41ea0c6c33ccf0aeb1e4a239d0fc7154ea0020a41dce116"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
         }
       ],
       "phraseExemptions": []
@@ -45822,7 +46398,7 @@
     "meetingSummaryEngine.keepCurrent": "e64c09cde6619aea0bbea790c3b8a01c9d614d2adcefa92469f420c04c35a04a",
     "meetingSummaryEngine.ollama": "c90bf53e67a856572f80cfe51b2944ae8af037e922191d4e3b72e149064ee9e8",
     "meetingSummaryEngine.openAI": "97d5ec2f6af3da423c995619307d0fcc81bbeafc8f214153c2c0f8d24b2a95b0",
-    "meetingTranscriptEngine": "264c21ee1f140d4a93209a0695218755e505f68e1bb373c30878b0f8fe429160",
+    "meetingTranscriptEngine": "83b4d64aded012e3c358bca4cb373e8df5219bd45454d05a7ba35cadb786cb44",
     "meetingTranscriptEngine.apple": "f0c4896f86584c8eb2002ee647d666324d0cfce50440b66b2fc92e317bd713a8",
     "meetingTranscriptEngine.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
     "meetingTranscriptEngine.parakeet": "33a15c8e5584d12e1ecbf8cb4862acd6ff323f53c8726a9a7693914f7897b81c",
@@ -45833,7 +46409,7 @@
     "meetingWriteSummary": "ea0bd6329823af66ca84fe16a7a95cbe4119092e0717101b009c170b129128d7",
     "meetings.tab.callApps": "d3596e3b3103efb3058bf9e1253e2fe28aebff3b81cc3dac6346c7545e877266",
     "meetings.tab.general": "eb61dcc5ade549cbc95f3534cb1266185805c18a5a4bc409678408f601e8cce6",
-    "meetings.tab.models": "abbd57d935d39352b3af5d99640756cf7b634b658709f15d9beaf5cb1ae335c7",
+    "meetings.tab.models": "0886ddc9f26c8f038e1bb88d14e41868b5aeee642f4b01ced443501fb5bbc5d4",
     "meetings.tab.permissions": "659b60cb068e578a1d1dad89d85db0622749e04467fcbbd65dbb456c912351f6",
     "meetings.tab.summaries": "40ca427fd8b3649ecc78683f4545f34cec17c19605cd19ed359e34032e1d22fb",
     "micReadiness": "bf8b4b6cae2085a1dff902e99abf148a5adb4f508c89ef195283d205992f0472",

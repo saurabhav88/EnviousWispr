@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "da",
+    "title": "transskription",
+    "words": [],
+    "phrases": [
+      "fanen transskription i EnviousMeet",
+      "indstillinger for transskription af møder",
+      "vis hvem der sagde hvad i mødetransskriptionen"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "da",
+    "title": "transskriptionsmodel",
+    "words": [],
+    "phrases": [
+      "vælg model til transskription efter mødet",
+      "skift mellem Parakeet og Whisper i EnviousMeet"
+    ]
+  }
+}

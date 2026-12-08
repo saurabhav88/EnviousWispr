@@ -1,0 +1,20 @@
+{
+  "meetings.tab.models": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "EnviousMeet transcription tab",
+      "meeting transcription settings",
+      "meeting live preview and speaker labels"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "change the meeting transcription model",
+      "choose Parakeet or Whisper for meeting transcripts",
+      "which model writes the full meeting transcript"
+    ]
+  }
+}

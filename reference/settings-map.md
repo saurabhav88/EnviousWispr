@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-340 nodes, 312 searchable, 9984 vocabulary blocks.
+337 nodes, 309 searchable, 9888 vocabulary blocks.
 
-Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f04f805dbc`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791`
+Fingerprints: mapSHA256 `2e74c4e83d223b2c627750d02d704f87e34429bd44380653ca0f5c7f34faac48`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `f996ddbf51e7b4eb59c131053e108743005972528cf9bb9aa4a6636dec437493`
 
 ## Structure
 
@@ -316,20 +316,17 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
       - [Leave my voice out when I'm muted / Meine Stimme weglassen, wenn ich stummgeschaltet bin / No grabar mi voz si mi micrófono está silenciado / Ne pas enregistrer ma voix quand mon micro est coupé](#node-meetingFollowsCallMute) `meetingFollowsCallMute` (setting)
       - [Name meetings from my calendar / Meetings nach meinem Kalender benennen / Nombrar reuniones según mi calendario / Nommer les réunions d’après mon calendrier](#node-meetingUseCalendarForNames) `meetingUseCalendarForNames` (setting)
       - [When a call starts / Wenn ein Anruf beginnt / Cuando comienza una llamada / Au début d’un appel](#node-meetingCallDetection) `meetingCallDetection` (setting)
-    - [Models / Modelle / Modelos / Modèles](#node-meetings-tab-models) `meetings.tab.models` (feature)
+    - [Transcription / Transkription / Transcripción / Transcription](#node-meetings-tab-models) `meetings.tab.models` (feature)
       - [Live Preview / Live-Vorschau / Vista previa en tiempo real / Aperçu en direct](#node-meetingLiveWords) `meetingLiveWords` (setting)
         - [Change / Ändern / Cambiar / Modifier](#node-meetingLiveWords-change) `meetingLiveWords.change` (action)
-        - [Keep current Live Preview engine / Aktuelle Live-Vorschau-Engine beibehalten / Mantener el motor actual de Vista previa en tiempo real / Conserver le moteur actuel d’Aperçu en direct](#node-meetingLiveWords-keepCurrent) `meetingLiveWords.keepCurrent` (action)
         - [Apple](#node-meetingLiveWords-apple) `meetingLiveWords.apple` (choice)
         - [Universal / Universal / Universal / Universal](#node-meetingLiveWords-universal) `meetingLiveWords.universal` (choice)
       - [Live Preview language / Sprache der Live-Vorschau / Idioma de la Vista previa en tiempo real / Langue de l’Aperçu en direct](#node-meetingLiveWordsLanguage) `meetingLiveWordsLanguage` (setting)
-      - [Transcript engine / Transkript-Engine / Motor de transcripción / Moteur de transcription](#node-meetingTranscriptEngine) `meetingTranscriptEngine` (setting)
+      - [Transcription model / Transkriptionsmodell / Modelo de transcripción / Modèle de transcription](#node-meetingTranscriptEngine) `meetingTranscriptEngine` (setting)
         - [Change / Ändern / Cambiar / Modifier](#node-meetingTranscriptEngine-change) `meetingTranscriptEngine.change` (action)
-        - [Keep current transcript engine / Aktuelle Transkript-Engine beibehalten / Mantener el motor actual de transcripción / Conserver le moteur de transcription actuel](#node-meetingTranscriptEngine-keepCurrent) `meetingTranscriptEngine.keepCurrent` (action)
         - [Parakeet / Parakeet / Parakeet / Parakeet](#node-meetingTranscriptEngine-parakeet) `meetingTranscriptEngine.parakeet` (choice)
         - [Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo](#node-meetingTranscriptEngine-whisper) `meetingTranscriptEngine.whisper` (choice)
         - [Apple](#node-meetingTranscriptEngine-apple) `meetingTranscriptEngine.apple` (choice)
-      - [Auto-detect language / Sprache automatisch erkennen / Detectar idioma automáticamente / Détecter automatiquement la langue](#node-meetingTranscriptAutoDetect) `meetingTranscriptAutoDetect` (setting)
       - [Transcript language / Transkriptsprache / Idioma de la transcripción / Langue de transcription](#node-meetingTranscriptLanguage) `meetingTranscriptLanguage` (setting)
       - [Speaker labels / Sprecherkennzeichnung / Etiquetas de participantes / Libellés des intervenants](#node-meetingSpeakerLabels) `meetingSpeakerLabels` (feature)
     - [Summaries / Zusammenfassungen / Resúmenes / Résumés](#node-meetings-tab-summaries) `meetings.tab.summaries` (feature)
@@ -3026,29 +3023,6 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 | Search (fr) | phrases: afficher les moteurs disponibles pour la transcription en direct des réunions dans EnviousMeet |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-meetingLiveWords-keepCurrent"></a>
-
-### Keep current Live Preview engine / Aktuelle Live-Vorschau-Engine beibehalten / Mantener el motor actual de Vista previa en tiempo real / Conserver le moteur actuel d’Aperçu en direct (`meetingLiveWords.keepCurrent`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`meetingLiveWords`](#node-meetingLiveWords) |
-| Title source | catalog key `Keep current Live Preview engine` |
-| Description | none |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `engineChoicesExpanded` |
-| Arrival target | [`meetingLiveWords`](#node-meetingLiveWords) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: keep using the same engine for live meeting transcription |
-| Search (de) | phrases: bisherige Engine für die Live-Vorschau im Meeting behalten |
-| Search (es) | words: mantener el motor actual de “Mostrar palabras mientras hablas” en EnviousMeet<br>phrases: cerrar las opciones sin cambiar el motor de la vista previa de EnviousMeet |
-| Search (fr) | phrases: fermer le choix des moteurs sans changer le moteur de l’aperçu en direct des réunions dans EnviousMeet |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
 <a id="node-meetingLiveWordsLanguage"></a>
 
 ### Live Preview language / Sprache der Live-Vorschau / Idioma de la Vista previa en tiempo real / Langue de l’Aperçu en direct (`meetingLiveWordsLanguage`)
@@ -3075,26 +3049,26 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 
 <a id="node-meetingTranscriptEngine"></a>
 
-### Transcript engine / Transkript-Engine / Motor de transcripción / Moteur de transcription (`meetingTranscriptEngine`)
+### Transcription model / Transkriptionsmodell / Modelo de transcripción / Modèle de transcription (`meetingTranscriptEngine`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`meetings.tab.models`](#node-meetings-tab-models) |
-| Title source | catalog key `Transcript engine` |
-| Description | Chooses the engine that writes the full transcript after a meeting. / Wählt die Engine, die nach einem Meeting das vollständige Transkript erstellt. / Determina qué motor genera la transcripción completa después de una reunión. / Choisit le moteur qui rédige la transcription complète après une réunion. |
-| Description source | catalog key `Chooses the engine that writes the full transcript after a meeting.` |
+| Title source | catalog key `Transcription model` |
+| Description | The model that writes the full transcript after a meeting. / Das Modell, das nach einem Meeting das vollständige Transkript erstellt. / El modelo que genera la transcripción completa después de una reunión. / Le modèle qui rédige la transcription complète après une réunion. |
+| Description source | catalog key `The model that writes the full transcript after a meeting.` |
 | Destination | `meetings` › `models` |
 | Dictionary tab | none |
 | Shown when | `always` |
 | Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: meeting transcript engine<br>phrases: choose model for the full meeting transcript; change the engine for full meeting transcripts |
-| Search (de) | phrases: Modell für das vollständige Meetingtranskript auswählen; Engine für die Transkription nach dem Meeting ändern |
-| Search (es) | words: motor de transcripción de reuniones<br>phrases: elegir motor para la transcripción completa de la reunión; cambiar el motor que transcribe después de la reunión |
-| Search (fr) | phrases: choisir le moteur qui transcrit toute la réunion une fois terminée; changer le moteur de transcription complète des réunions |
+| Search (en) | phrases: change the meeting transcription model; which model writes the full meeting transcript |
+| Search (de) | words: Transkriptionsmodell<br>phrases: Transkriptionsmodell für Meetings ändern; welches Modell erstellt das Transkript nach dem Meeting |
+| Search (es) | phrases: cambiar el modelo de transcripción de EnviousMeet; modelo que transcribe la reunión al terminar |
+| Search (fr) | phrases: changer le modèle de transcription des réunions; modèle de transcription après la réunion |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingTranscriptEngine-change"></a>
@@ -3118,52 +3092,6 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 | Search (de) | phrases: Engine für das Transkript nach dem Meeting ändern |
 | Search (es) | phrases: abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet |
 | Search (fr) | phrases: afficher les moteurs disponibles pour transcrire toute la réunion après l’enregistrement dans EnviousMeet |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-meetingTranscriptEngine-keepCurrent"></a>
-
-### Keep current transcript engine / Aktuelle Transkript-Engine beibehalten / Mantener el motor actual de transcripción / Conserver le moteur de transcription actuel (`meetingTranscriptEngine.keepCurrent`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Title source | catalog key `Keep current transcript engine` |
-| Description | none |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `engineChoicesExpanded` |
-| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: keep using the same engine for meeting transcripts |
-| Search (de) | phrases: bisherige Engine für das Transkript nach dem Meeting behalten |
-| Search (es) | phrases: cerrar las opciones sin cambiar el motor de transcripción completa de reuniones en EnviousMeet |
-| Search (fr) | phrases: fermer le choix des moteurs sans changer celui qui transcrit toute la réunion après l’enregistrement dans EnviousMeet |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-meetingTranscriptAutoDetect"></a>
-
-### Auto-detect language / Sprache automatisch erkennen / Detectar idioma automáticamente / Détecter automatiquement la langue (`meetingTranscriptAutoDetect`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | setting |
-| Parent | [`meetings.tab.models`](#node-meetings-tab-models) |
-| Title source | catalog key `Auto-detect language` |
-| Description | composed at display time from live state (not exported) |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`meetingTranscriptAutoDetect`](#node-meetingTranscriptAutoDetect) |
-| Fallbacks, in order | [`meetingTranscriptLanguage`](#node-meetingTranscriptLanguage) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: automatically detect the language for the full meeting transcript; turn off automatic language detection for meeting transcripts |
-| Search (de) | words: Transkript, Spracherkennung, automatisch<br>phrases: Sprache des Transkripts automatisch erkennen; automatische Spracherkennung im Meeting |
-| Search (es) | phrases: activar la detección automática del idioma en la transcripción final de la reunión; desactivar la detección automática del idioma al transcribir de nuevo una reunión |
-| Search (fr) | phrases: détecter automatiquement la langue pour transcrire la réunion une fois terminée; désactiver la détection automatique de la langue pour la transcription des réunions |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingTranscriptLanguage"></a>
@@ -5173,14 +5101,14 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 
 <a id="node-meetings-tab-models"></a>
 
-### Models / Modelle / Modelos / Modèles (`meetings.tab.models`)
+### Transcription / Transkription / Transcripción / Transcription (`meetings.tab.models`)
 
 | Field | Value |
 |---|---|
 | Structure | tab |
 | Kind | feature |
 | Parent | [`page.meetings`](#node-page-meetings) |
-| Title source | catalog key `Models` |
+| Title source | catalog key `Transcription` |
 | Description | none |
 | Destination | `meetings` › `models` |
 | Dictionary tab | none |
@@ -5188,10 +5116,10 @@ Fingerprints: mapSHA256 `d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f
 | Arrival target | [`meetings.tab.models`](#node-meetings-tab-models) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: meeting models; EnviousMeet models |
-| Search (de) | phrases: Modelle für Meetings; Modelle in EnviousMeet |
-| Search (es) | phrases: modelos para reuniones |
-| Search (fr) | phrases: modèles pour les réunions |
+| Search (en) | phrases: EnviousMeet transcription tab; meeting transcription settings; meeting live preview and speaker labels |
+| Search (de) | phrases: Transkription in EnviousMeet; Einstellungen für die Transkription von Meetings; Live-Vorschau und Sprecherkennzeichnung in EnviousMeet |
+| Search (es) | phrases: pestaña de transcripción de EnviousMeet; ajustes de transcripción de reuniones; quién dijo qué en la reunión |
+| Search (fr) | phrases: ouvrir l’onglet transcription d’EnviousMeet; réglages de transcription des réunions; qui a dit quoi dans la réunion |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetings-tab-summaries"></a>

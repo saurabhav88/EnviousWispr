@@ -1,0 +1,120 @@
+You are reviewing the search vocabulary blocks for two places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). It also has EnviousMeet, a meeting recorder on its own page. The language you review is "da".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: both places were RENAMED in the app. Their current blocks still describe the old names. Update them to the new names.
+
+The places (English titles and descriptions are the source of truth):
+- meetings.tab.models: old name English "Models" (German "Modelle", French "Modèles", Spanish "Modelos"); NEW name English "Transcription" (German "Transkription", French "Transcription", Spanish "Transcripción"). What it really is: A tab on the EnviousMeet (meeting recorder) page. It holds two parts: 'During the call' (Live Preview: the engine, Apple or Universal, and the language of the rough words shown on screen while a meeting records) and 'After the call' (the transcription model, Parakeet or Whisper, that writes the full transcript after the meeting, and the transcript language), plus Speaker labels ('Who said what'). It was renamed because the Summaries tab also has models. It does NOT hold the summary model (Summaries tab) and is NOT dictation's speech engine tab.
+- meetingTranscriptEngine: old name English "Transcript engine" (German "Transkript-Engine"); description "Chooses the engine that writes the full transcript after a meeting."; NEW name English "Transcription model" (German "Transkriptionsmodell", French "Modèle de transcription", Spanish "Modelo de transcripción"); description "The model that writes the full transcript after a meeting.". What it really is: A row in the 'After the call' part of the Transcription tab of the EnviousMeet page. It shows which speech model (Parakeet or Whisper) writes the full meeting transcript after the meeting, with a Change button that opens a window with the model choices. It does NOT choose the live words engine (Live Preview), the summary model, the transcript language, or dictation's speech engine.
+
+Review and update each block for language "da":
+1. Accuracy: the title (where the language has one) must name the place by its NEW name, the way an app in "da" would label it, and the phrases must fit what the place does now. Remove anything the place does not do.
+2. Old name: people may still search for the old name. You may keep ONE short old-name term in "words" (for example "models" for the tab) when it still points only to this place; never in the title.
+3. Collisions: a block must not fit a sibling place equally well. Each block must make clear it is about meetings/EnviousMeet, not dictation. The siblings' current blocks in this language are listed below.
+4. Naturalness: wording a native speaker of "da" would really type or see in an app's settings. Keep product names (EnviousMeet, EnviousWispr, Apple, Universal, Parakeet, Whisper, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one, each at most 8 words. No dashes. For en, de, fr and es there is no title (the interface supplies it); for de use du-form, fr vous-form, es tú-form.
+
+Current blocks (id -> block):
+{
+ "meetings.tab.models": {
+  "language": "da",
+  "title": "modeller",
+  "words": [],
+  "phrases": [
+   "modeller til møder"
+  ]
+ },
+ "meetingTranscriptEngine": {
+  "language": "da",
+  "title": "transskriptionsmotor",
+  "words": [],
+  "phrases": [
+   "vælg motor til mødets fulde transskription",
+   "skift motor til transskription efter mødet"
+  ]
+ }
+}
+
+Sibling blocks in "da" (id -> block):
+{
+ "meetings.tab.summaries": {
+  "language": "da",
+  "title": "opsummeringer",
+  "words": [],
+  "phrases": [
+   "fanen med opsummeringer i EnviousMeet",
+   "indstillinger for mødeopsummeringer"
+  ]
+ },
+ "meetings.tab.general": {
+  "language": "da",
+  "title": "generelt",
+  "words": [],
+  "phrases": [
+   "generelle indstillinger for EnviousMeet"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "da",
+  "title": "vis ord mens du taler i EnviousMeet",
+  "words": [
+   "livetekst til møder",
+   "livetransskription af møder"
+  ],
+  "phrases": [
+   "indstillinger for livevisning i EnviousMeet",
+   "motor og sprog til mødets livevisning"
+  ]
+ },
+ "meetingLiveWordsLanguage": {
+  "language": "da",
+  "title": "sprog for mødets livevisning",
+  "words": [],
+  "phrases": [
+   "skift sprog for teksten, der vises, mens mødet optages",
+   "vælg sprog for livevisning i EnviousMeet"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "da",
+  "title": "sprog for transskription",
+  "words": [],
+  "phrases": [
+   "vælg sprog for den fulde transskription efter mødet",
+   "registrér automatisk sproget til mødets fulde transskription"
+  ]
+ },
+ "meetingSummaryEngine": {
+  "language": "da",
+  "title": "opsummeringsmotor",
+  "words": [],
+  "phrases": [
+   "hvilken AI opsummerer mine møder",
+   "se den aktuelle motor til mødeopsummeringer"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "da",
+  "title": "Model til diktering",
+  "words": [
+   "dikteringsmodel",
+   "talemodel"
+  ],
+  "phrases": [
+   "hvor vælger jeg modellen til min diktering"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "da",
+  "title": "Dikteringsmotor",
+  "words": [
+   "motorfane",
+   "motorindstillinger"
+  ],
+  "phrases": [
+   "åbn fanen med indstillinger for dikteringsmotoren"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: {"meetings.tab.models": <block>, "meetingTranscriptEngine": <block>}, each block in exactly the current shape {"language": "da", "title": "...", "words": [...], "phrases": [...]} (omit "title" where the current block has none). After the JSON add nothing.

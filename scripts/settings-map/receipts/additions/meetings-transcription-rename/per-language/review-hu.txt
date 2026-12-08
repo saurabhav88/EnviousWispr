@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "hu",
+    "title": "átírás",
+    "words": [],
+    "phrases": [
+      "EnviousMeet átírási beállításai",
+      "élő és utólagos átírás az EnviousMeetben",
+      "beszélők megjelölése a megbeszélés átiratában"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "hu",
+    "title": "átírási modell",
+    "words": [],
+    "phrases": [
+      "melyik modell készíti a megbeszélés teljes átiratát",
+      "Parakeet vagy Whisper a megbeszélés utáni átíráshoz"
+    ]
+  }
+}

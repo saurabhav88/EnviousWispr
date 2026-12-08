@@ -13824,507 +13824,563 @@
     "meetings.tab.models": {
       "blocks": {
         "ar": {
-          "title": "النماذج",
+          "title": "تفريغ الاجتماعات",
           "words": [],
           "phrases": [
-            "نماذج الاجتماعات"
+            "تبويب تفريغ الاجتماعات في EnviousMeet",
+            "إعدادات التفريغ أثناء الاجتماع وبعده",
+            "معرفة من قال ماذا في نص الاجتماع"
           ]
         },
         "bg": {
-          "title": "модели",
+          "title": "транскрипция",
           "words": [],
           "phrases": [
-            "модели за срещи"
+            "раздел за транскрипция в EnviousMeet",
+            "настройки за транскрипция на срещи",
+            "кой какво е казал на срещата"
           ]
         },
         "cs": {
-          "title": "modely",
+          "title": "přepis",
           "words": [],
           "phrases": [
-            "modely pro schůzky"
+            "karta přepisu v EnviousMeet",
+            "nastavení přepisu schůzek",
+            "kdo co řekl na schůzce"
           ]
         },
         "da": {
-          "title": "modeller",
+          "title": "transskription",
           "words": [],
           "phrases": [
-            "modeller til møder"
+            "fanen transskription i EnviousMeet",
+            "indstillinger for transskription af møder",
+            "vis hvem der sagde hvad i mødetransskriptionen"
           ]
         },
         "de": {
           "words": [],
           "phrases": [
-            "Modelle für Meetings",
-            "Modelle in EnviousMeet"
+            "Transkription in EnviousMeet",
+            "Einstellungen für die Transkription von Meetings",
+            "Live-Vorschau und Sprecherkennzeichnung in EnviousMeet"
           ]
         },
         "el": {
-          "title": "μοντέλα",
+          "title": "απομαγνητοφώνηση",
           "words": [],
           "phrases": [
-            "μοντέλα για συναντήσεις"
+            "καρτέλα απομαγνητοφώνησης του EnviousMeet",
+            "ζωντανή προεπισκόπηση και πλήρες κείμενο συνάντησης",
+            "ρυθμίσεις για το ποιος είπε τι στο EnviousMeet"
           ]
         },
         "en": {
           "words": [],
           "phrases": [
-            "meeting models",
-            "EnviousMeet models"
+            "EnviousMeet transcription tab",
+            "meeting transcription settings",
+            "meeting live preview and speaker labels"
           ]
         },
         "es": {
           "words": [],
           "phrases": [
-            "modelos para reuniones"
+            "pestaña de transcripción de EnviousMeet",
+            "ajustes de transcripción de reuniones",
+            "quién dijo qué en la reunión"
           ]
         },
         "et": {
-          "title": "mudelid",
+          "title": "transkriptsioon",
           "words": [],
           "phrases": [
-            "koosolekute mudelid"
+            "EnviousMeet transkriptsiooni vahekaart",
+            "kus on koosolekute transkriptsiooni seaded",
+            "kes koosolekul mida ütles"
           ]
         },
         "fi": {
-          "title": "mallit",
+          "title": "litterointi",
           "words": [],
           "phrases": [
-            "EnviousMeetin mallit"
+            "EnviousMeetin litterointiasetukset",
+            "kokouksen esikatselun ja litteroinnin asetukset",
+            "kuka sanoi mitä kokouksessa"
           ]
         },
         "fr": {
           "words": [],
           "phrases": [
-            "modèles pour les réunions"
+            "ouvrir l’onglet transcription d’EnviousMeet",
+            "réglages de transcription des réunions",
+            "qui a dit quoi dans la réunion"
           ]
         },
         "hi": {
-          "title": "मॉडल",
+          "title": "ट्रांसक्रिप्शन",
           "words": [],
           "phrases": [
-            "मीटिंग के लिए मॉडल"
+            "EnviousMeet में ट्रांसक्रिप्शन वाला टैब",
+            "मीटिंग की ट्रांसक्रिप्शन सेटिंग्स कहाँ हैं",
+            "मीटिंग में स्पीकर लेबल की सेटिंग्स"
           ]
         },
         "hr": {
-          "title": "modeli",
+          "title": "transkripcija",
           "words": [],
           "phrases": [
-            "modeli za sastanke"
+            "kartica za transkripciju u EnviousMeet",
+            "postavke transkripcije sastanaka",
+            "postavke oznaka govornika na sastanku"
           ]
         },
         "hu": {
-          "title": "modellek",
+          "title": "átírás",
           "words": [],
           "phrases": [
-            "modellek megbeszélésekhez"
+            "EnviousMeet átírási beállításai",
+            "élő és utólagos átírás az EnviousMeetben",
+            "beszélők megjelölése a megbeszélés átiratában"
           ]
         },
         "it": {
-          "title": "modelli",
+          "title": "trascrizione",
           "words": [],
           "phrases": [
-            "modelli per le riunioni"
+            "scheda trascrizione di EnviousMeet",
+            "anteprima e trascrizione completa delle riunioni"
           ]
         },
         "ja": {
-          "title": "モデル",
-          "words": [],
+          "title": "文字起こし",
+          "words": [
+            "会議の文字起こし設定",
+            "話者ラベル"
+          ],
           "phrases": [
-            "会議用モデル"
+            "EnviousMeetの文字起こしタブを開く",
+            "会議中と会議後の文字起こし設定",
+            "会議の文字起こしで話者を区別する"
           ]
         },
         "ko": {
-          "title": "모델",
+          "title": "전사",
           "words": [],
           "phrases": [
-            "회의용 모델"
+            "EnviousMeet 전사 탭",
+            "회의 중 미리보기와 회의 후 전사 설정",
+            "회의 전사와 화자 표시 설정"
           ]
         },
         "lt": {
-          "title": "modeliai",
+          "title": "transkripcija",
           "words": [],
           "phrases": [
-            "susitikimų modeliai"
+            "EnviousMeet transkripcijos skirtukas",
+            "susitikimų transkripcijos nustatymai",
+            "kas ką pasakė per susitikimą"
           ]
         },
         "lv": {
-          "title": "modeļi",
+          "title": "transkripcija",
           "words": [],
           "phrases": [
-            "sapulču modeļi"
+            "EnviousMeet transkripcijas cilne",
+            "sapulču transkripcijas iestatījumi",
+            "runātāju atzīmēšana sapulces transkripcijā"
           ]
         },
         "mt": {
-          "title": "mudelli",
+          "title": "traskrizzjoni",
           "words": [],
           "phrases": [
-            "mudelli għal-laqgħat"
+            "settings ta’ traskrizzjoni f’EnviousMeet",
+            "tab ta’ traskrizzjoni għal laqgħat",
+            "min qal xiex f’EnviousMeet"
           ]
         },
         "nl": {
-          "title": "modellen",
-          "words": [],
+          "title": "transcriptie",
+          "words": [
+            "sprekerlabels"
+          ],
           "phrases": [
-            "modellen voor vergaderingen"
+            "tabblad transcriptie in EnviousMeet",
+            "live tekst en transcriptie van vergaderingen instellen",
+            "wie zei wat tijdens de vergadering"
           ]
         },
         "pl": {
-          "title": "modele",
+          "title": "transkrypcja",
           "words": [],
           "phrases": [
-            "modele do spotkań"
+            "karta transkrypcji w EnviousMeet",
+            "ustawienia transkrypcji spotkań i oznaczania mówców"
           ]
         },
         "pt": {
-          "title": "modelos",
-          "words": [],
+          "title": "transcrição",
+          "words": [
+            "transcrição de reuniões"
+          ],
           "phrases": [
-            "modelos para reuniões"
+            "aba de transcrição do EnviousMeet",
+            "configurações de transcrição das reuniões",
+            "identificar quem falou na transcrição da reunião"
           ]
         },
         "ro": {
-          "title": "modele",
+          "title": "transcriere",
           "words": [],
           "phrases": [
-            "modele pentru ședințe"
+            "fila de transcriere din EnviousMeet",
+            "previzualizare și transcriere pentru întâlniri",
+            "transcrierea întâlnirilor cu etichete pentru vorbitori"
           ]
         },
         "ru": {
-          "title": "модели",
+          "title": "расшифровка",
           "words": [],
           "phrases": [
-            "модели для встреч"
+            "вкладка расшифровки в EnviousMeet",
+            "где настройки расшифровки встреч"
           ]
         },
         "sk": {
-          "title": "modely",
+          "title": "prepis",
           "words": [],
           "phrases": [
-            "modely pre schôdze"
+            "karta prepisu v EnviousMeet",
+            "nastavenia prepisu stretnutí",
+            "kto čo povedal v prepise stretnutia"
           ]
         },
         "sl": {
-          "title": "modeli",
+          "title": "prepis",
           "words": [],
           "phrases": [
-            "modeli za sestanke"
+            "zavihek za prepis v EnviousMeet",
+            "predogled in končni prepis sestankov",
+            "kdo je kaj povedal na sestanku"
           ]
         },
         "sv": {
-          "title": "modeller",
-          "words": [],
+          "title": "transkribering",
+          "words": [
+            "transkriberingsfliken"
+          ],
           "phrases": [
-            "modeller för möten"
+            "fliken transkribering i EnviousMeet",
+            "inställningar för mötestranskribering i EnviousMeet",
+            "transkribering under och efter möten"
           ]
         },
         "tr": {
-          "title": "modeller",
+          "title": "deşifre",
           "words": [],
           "phrases": [
-            "toplantı modelleri"
+            "EnviousMeet deşifre sekmesi",
+            "toplantı için canlı önizleme ve döküm ayarları",
+            "toplantıda kimin ne dediğini gösteren ayarlar"
           ]
         },
         "uk": {
-          "title": "моделі",
+          "title": "транскрибування",
           "words": [],
           "phrases": [
-            "моделі для зустрічей"
+            "вкладка транскрибування в EnviousMeet",
+            "налаштування транскрибування зустрічей",
+            "позначки мовців у стенограмі зустрічі"
           ]
         },
         "vi": {
-          "title": "mô hình",
+          "title": "chép lời",
           "words": [],
           "phrases": [
-            "mô hình cho cuộc họp"
+            "tab chép lời cuộc họp",
+            "cài đặt chép lời trong EnviousMeet",
+            "tab chép lời và nhãn người nói"
           ]
         },
         "zh": {
-          "title": "模型",
-          "words": [],
+          "title": "转写",
+          "words": [
+            "会议转写设置",
+            "发言人标签"
+          ],
           "phrases": [
-            "会议用的模型"
+            "EnviousMeet 转写选项卡",
+            "会议实时预览和会后转写设置",
+            "怎么在会议文字稿里区分发言人"
           ]
         }
       },
       "review": "additions/meetings.tab.models.json",
-      "reviewSHA256": "fedb0ebb763ebbd3d67092bbf3891266b53bfd68cc4c6bd5bca8c3a19cc894c7"
+      "reviewSHA256": "5af36255735e3b7cf36ebff6ac6df67f9a0d31f1f1d50ccb133d2f24150eba2c"
     },
     "meetingTranscriptEngine": {
       "blocks": {
         "ar": {
-          "title": "محرك تفريغ الاجتماعات",
-          "words": [
-            "محرك نص الاجتماع"
-          ],
+          "title": "نموذج تفريغ الاجتماعات",
+          "words": [],
           "phrases": [
-            "اختيار محرك لكتابة نص الاجتماع كاملًا بعد انتهائه",
-            "تغيير محرك تفريغ الاجتماعات"
+            "تغيير نموذج كتابة النص الكامل للاجتماع"
           ]
         },
         "bg": {
-          "title": "модел за транскрипция на срещи",
+          "title": "модел за транскрипция",
           "words": [],
           "phrases": [
-            "избор на модел за пълната транскрипция след срещата",
-            "смяна на модела за транскрипция на срещи"
+            "смяна на модела за транскрипция на срещи",
+            "кой модел прави транскрипцията след срещата"
           ]
         },
         "cs": {
-          "title": "modul přepisu schůzek",
+          "title": "model pro přepis",
           "words": [],
           "phrases": [
-            "vybrat model pro úplný přepis schůzky",
-            "změnit modul pro přepis po skončení schůzky"
+            "změnit model pro přepis po schůzce"
           ]
         },
         "da": {
-          "title": "transskriptionsmotor",
+          "title": "transskriptionsmodel",
           "words": [],
           "phrases": [
-            "vælg motor til mødets fulde transskription",
-            "skift motor til transskription efter mødet"
+            "vælg model til transskription efter mødet"
           ]
         },
         "de": {
-          "words": [],
+          "words": [
+            "Transkriptionsmodell"
+          ],
           "phrases": [
-            "Modell für das vollständige Meetingtranskript auswählen",
-            "Engine für die Transkription nach dem Meeting ändern"
+            "Transkriptionsmodell für Meetings ändern",
+            "welches Modell erstellt das Transkript nach dem Meeting"
           ]
         },
         "el": {
-          "title": "μηχανή απομαγνητοφώνησης",
+          "title": "μοντέλο απομαγνητοφώνησης",
           "words": [],
           "phrases": [
-            "επιλογή μηχανής για την πλήρη απομαγνητοφώνηση της συνάντησης",
-            "ποια μηχανή γράφει το πλήρες κείμενο μετά τη συνάντηση"
+            "αλλαγή μοντέλου απομαγνητοφώνησης συναντήσεων στο EnviousMeet",
+            "ποιο μοντέλο γράφει το κείμενο μετά τη συνάντηση"
           ]
         },
         "en": {
-          "words": [
-            "meeting transcript engine"
-          ],
+          "words": [],
           "phrases": [
-            "choose model for the full meeting transcript",
-            "change the engine for full meeting transcripts"
+            "change the meeting transcription model",
+            "which model writes the full meeting transcript"
           ]
         },
         "es": {
-          "words": [
-            "motor de transcripción de reuniones"
-          ],
+          "words": [],
           "phrases": [
-            "elegir motor para la transcripción completa de la reunión",
-            "cambiar el motor que transcribe después de la reunión"
+            "cambiar el modelo de transcripción de EnviousMeet",
+            "modelo que transcribe la reunión al terminar"
           ]
         },
         "et": {
-          "title": "transkriptsioonimootor",
+          "title": "transkriptsioonimudel",
           "words": [],
           "phrases": [
-            "vali koosoleku lõpliku transkriptsiooni mootor",
-            "muuda koosolekujärgse transkriptsiooni mootorit"
+            "muuda koosolekujärgset transkriptsioonimudelit"
           ]
         },
         "fi": {
-          "title": "litterointimoottori",
+          "title": "litterointimalli",
           "words": [],
           "phrases": [
-            "valitse kokouksen lopullisen litteroinnin moottori",
-            "vaihda kokouksen jälkeisen litteroinnin moottoria"
+            "vaihda kokouksen jälkeen käytettävää litterointimallia",
+            "mikä malli litteroi koko kokouksen"
           ]
         },
         "fr": {
           "words": [],
           "phrases": [
-            "choisir le moteur qui transcrit toute la réunion une fois terminée",
-            "changer le moteur de transcription complète des réunions"
+            "changer le modèle de transcription des réunions",
+            "modèle de transcription après la réunion"
           ]
         },
         "hi": {
-          "title": "ट्रांसक्रिप्ट इंजन",
+          "title": "ट्रांसक्रिप्शन मॉडल",
           "words": [
             "मीटिंग ट्रांसक्रिप्ट मॉडल"
           ],
           "phrases": [
-            "पूरी मीटिंग को टेक्स्ट में लिखने वाला मॉडल चुनें",
-            "मीटिंग के बाद ट्रांसक्रिप्ट बनाने वाला इंजन बदलें"
+            "मीटिंग के बाद ट्रांसक्रिप्ट बनाने वाला मॉडल बदलें"
           ]
         },
         "hr": {
-          "title": "model za prijepis sastanka",
-          "words": [],
+          "title": "model za transkripciju",
+          "words": [
+            "model za prijepis sastanka"
+          ],
           "phrases": [
-            "odaberi model za potpuni prijepis sastanka",
-            "promijeni model za prijepis koji se izrađuje nakon sastanka"
+            "promijeni model za prijepis nakon sastanka",
+            "koji model izrađuje cijeli prijepis sastanka"
           ]
         },
         "hu": {
-          "title": "átírási motor",
+          "title": "átírási modell",
           "words": [],
           "phrases": [
-            "modell kiválasztása a megbeszélés teljes átiratához",
-            "megbeszélés utáni átírás motorjának módosítása"
+            "melyik modell készíti a megbeszélés teljes átiratát"
           ]
         },
         "it": {
-          "title": "motore di trascrizione delle riunioni",
+          "title": "modello di trascrizione",
           "words": [],
           "phrases": [
-            "scegliere il motore che trascrive le riunioni dopo la registrazione",
-            "cambiare il motore per la trascrizione completa delle riunioni"
+            "cambiare modello per trascrivere le riunioni",
+            "modello per la trascrizione dopo la riunione"
           ]
         },
         "ja": {
-          "title": "会議の全文文字起こしエンジン",
-          "words": [],
+          "title": "文字起こしモデル",
+          "words": [
+            "会議の全文文字起こしエンジン"
+          ],
           "phrases": [
-            "会議の全文を書き起こすモデルを選ぶ",
-            "会議後の文字起こしエンジンを変更"
+            "会議後の文字起こしモデルを変更",
+            "会議の全文文字起こしに使うモデルを確認"
           ]
         },
         "ko": {
-          "title": "회의 녹취록 엔진",
-          "words": [],
+          "title": "전사 모델",
+          "words": [
+            "회의 녹취록 엔진"
+          ],
           "phrases": [
-            "회의 후 전체 녹취록을 작성할 엔진 선택",
-            "회의 녹취록용 음성 인식 모델 바꾸기"
+            "회의 녹취록 모델 바꾸기",
+            "회의 후 전체 녹취록을 만드는 모델 선택"
           ]
         },
         "lt": {
-          "title": "susitikimų transkripcijos variklis",
+          "title": "transkripcijos modelis",
           "words": [],
           "phrases": [
-            "pasirinkti variklį susitikimui transkribuoti po įrašymo",
-            "pakeisti susitikimų transkripcijos variklį"
+            "pakeisti susitikimo transkripcijos modelį",
+            "kuris modelis transkribuoja įrašą po susitikimo"
           ]
         },
         "lv": {
-          "title": "sapulces atšifrējuma dzinis",
+          "title": "sapulces transkripcijas modelis",
           "words": [],
           "phrases": [
-            "izvēlēties dzini pilnam sapulces atšifrējumam",
-            "mainīt dzini atšifrējuma veidošanai pēc sapulces"
+            "mainīt modeli pilnam sapulces atšifrējumam"
           ]
         },
         "mt": {
-          "title": "magna tat-traskrizzjoni tal-laqgħat",
-          "words": [
-            "mudell għat-traskrizzjoni tal-laqgħat"
-          ],
+          "title": "mudell ta’ traskrizzjoni",
+          "words": [],
           "phrases": [
-            "agħżel il-magna għat-traskrizzjoni sħiħa tal-laqgħat",
-            "ibdel il-magna li tittraskrivi l-laqgħat wara li jintemmu"
+            "mudell għal traskrizzjoni sħiħa wara laqgħa"
           ]
         },
         "nl": {
-          "title": "transcriptie-engine",
+          "title": "transcriptiemodel",
           "words": [],
           "phrases": [
-            "model kiezen voor het volledige vergadertranscript",
-            "engine voor transcriptie na de vergadering wijzigen"
+            "model voor transcriptie na de vergadering wijzigen"
           ]
         },
         "pl": {
-          "title": "silnik transkrypcji spotkań",
+          "title": "model transkrypcji",
           "words": [],
           "phrases": [
-            "wybierz model do pełnej transkrypcji spotkania",
-            "zmień silnik tworzący transkrypcję po spotkaniu"
+            "zmień model pełnej transkrypcji po spotkaniu"
           ]
         },
         "pt": {
-          "title": "motor de transcrição de reuniões",
-          "words": [
-            "motor da transcrição completa"
-          ],
+          "title": "modelo de transcrição",
+          "words": [],
           "phrases": [
-            "escolher o motor da transcrição completa da reunião",
-            "mudar o motor que transcreve a reunião depois que ela termina"
+            "mudar o modelo de transcrição da reunião",
+            "modelo que transcreve a reunião inteira"
           ]
         },
         "ro": {
-          "title": "motor de transcriere a întâlnirilor",
+          "title": "model de transcriere",
           "words": [],
           "phrases": [
-            "alege motorul pentru transcrierea completă după încheierea întâlnirii",
-            "schimbă motorul de transcriere de după întâlnire"
+            "schimbă modelul de transcriere din EnviousMeet",
+            "ce model scrie transcrierea completă după întâlnire"
           ]
         },
         "ru": {
-          "title": "движок полной расшифровки встреч",
+          "title": "модель расшифровки",
           "words": [],
           "phrases": [
-            "выбрать движок для полной расшифровки встречи после её завершения",
-            "сменить модель для полной расшифровки встреч"
+            "сменить модель расшифровки встречи",
+            "какая модель расшифровывает запись после встречи"
           ]
         },
         "sk": {
-          "title": "model prepisu stretnutí",
+          "title": "model prepisu",
           "words": [
             "model prepisu stretnutí"
           ],
           "phrases": [
-            "vybrať model na úplný prepis stretnutia",
-            "zmeniť model na prepis po skončení stretnutia"
+            "zmeniť model prepisu po skončení stretnutia"
           ]
         },
         "sl": {
-          "title": "pogon za celotni prepis sestanka",
+          "title": "model za prepis",
           "words": [],
           "phrases": [
             "izberi model za celoten prepis sestanka",
-            "zamenjaj pogon za prepis po sestanku"
+            "zamenjaj model za prepis po sestanku"
           ]
         },
         "sv": {
-          "title": "motor för mötestranskript",
-          "words": [],
+          "title": "modell för transkribering",
+          "words": [
+            "modell för mötestranskript"
+          ],
           "phrases": [
-            "välj motor för att transkribera hela mötet",
-            "byt motor för transkribering efter mötet"
+            "byt modell för transkribering efter mötet"
           ]
         },
         "tr": {
-          "title": "toplantı dökümü motoru",
+          "title": "deşifre modeli",
           "words": [
-            "toplantı deşifre motoru"
+            "toplantı döküm modeli"
           ],
           "phrases": [
-            "toplantının tamamını yazıya dökecek modeli seç",
-            "toplantı sonrası deşifre motorunu değiştir"
+            "toplantıyı yazıya dökecek modeli değiştir"
           ]
         },
         "uk": {
-          "title": "рушій транскрибування зустрічей",
+          "title": "модель транскрибування",
           "words": [],
           "phrases": [
-            "вибрати рушій для повної стенограми зустрічі",
-            "змінити модель для розшифрування записаних зустрічей"
+            "змінити модель для повної стенограми після зустрічі"
           ]
         },
         "vi": {
-          "title": "công cụ chép lời cuộc họp",
+          "title": "mô hình chép lời cuộc họp",
           "words": [],
           "phrases": [
-            "chọn công cụ tạo bản chép lời đầy đủ sau cuộc họp",
-            "đổi mô hình chép lời cho cuộc họp mới"
+            "đổi mô hình chép lời cuộc họp"
           ]
         },
         "zh": {
-          "title": "会后转写引擎",
+          "title": "转写模型",
           "words": [
-            "会议转写引擎",
-            "会议转写模型"
+            "会议转写模型",
+            "会后转写引擎"
           ],
           "phrases": [
-            "选择转写整场会议的模型",
-            "更改会后生成完整文字稿的引擎"
+            "更换会后转写模型",
+            "用哪个模型生成完整会议文字稿"
           ]
         }
       },
       "review": "additions/meetingTranscriptEngine.json",
-      "reviewSHA256": "b41c2010f2db38be9cee89b655775f114b0f5dae1d95f68c610a7be308cebfba"
+      "reviewSHA256": "9c9ba6b72964d32efd29c51aeabbe99a4f39ce366f06267e425a925eff3bd051"
     },
     "meetingTranscriptEngine.parakeet": {
       "blocks": {

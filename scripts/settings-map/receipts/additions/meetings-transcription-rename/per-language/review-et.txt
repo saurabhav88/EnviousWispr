@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "et",
+    "title": "transkriptsioon",
+    "words": [],
+    "phrases": [
+      "EnviousMeet transkriptsiooni vahekaart",
+      "kus on koosolekute transkriptsiooni seaded",
+      "kes koosolekul mida ütles"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "et",
+    "title": "transkriptsioonimudel",
+    "words": [],
+    "phrases": [
+      "muuda koosolekujärgset transkriptsioonimudelit",
+      "vali koosoleku transkriptsiooniks Parakeet või Whisper"
+    ]
+  }
+}
