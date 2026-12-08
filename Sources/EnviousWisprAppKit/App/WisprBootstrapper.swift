@@ -3396,7 +3396,11 @@ package final class WisprBootstrapper {
       restoreSelection: { [weak settingsSync, settings] in
         settingsSync?.retryDeferredEGOneDeactivation(settings: settings, forceReconciliation: true)
       })
-    meetingInputs.egmSummaryEngine = EGMSummaryEngine()
+    meetingInputs.egmSummaryEngine = EGMSummaryEngine(
+      customVocabulary: { [weak customWordsCoordinator] in
+        guard let words = customWordsCoordinator?.customWords else { return "" }
+        return EGMSummaryEngine.formatVocabularyHint(words)
+      })
     meetingInputs.presentSummaryLimit = {
       [weak recordingOverlay, weak navigationCoordinator, weak appWindowCoordinator]
       failure, isCurrent in

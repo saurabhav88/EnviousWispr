@@ -2,6 +2,24 @@ import CryptoKit
 import EnviousWisprCore
 import Foundation
 
+/// Live progress reported while writing a meeting summary.
+public struct SummaryWriteProgress: Sendable, Equatable {
+  public enum Stage: Sendable, Equatable {
+    case startingEngine
+    case readingTranscript(part: Int?, totalParts: Int?)
+    case writingSummary(part: Int?, totalParts: Int?)
+    case checkingDetails
+  }
+
+  public let stage: Stage
+  public let fraction: Double
+
+  public init(stage: Stage, fraction: Double) {
+    self.stage = stage
+    self.fraction = min(0.98, max(0.02, fraction))
+  }
+}
+
 /// Writes a meeting summary with the user's own AI Polish provider (#3972 R39, R44). A task of
 /// its own, never the dictation polish pipeline: its prompt, budgets and validators are for a
 /// summary, and nothing here changes how dictation is polished. Text goes only to the provider
@@ -99,11 +117,15 @@ public enum MeetingSummary {
     /// caller returns immediately without awaiting a stubborn child that ignores `Task.cancel()`.
     public let abandonsTimedOutCall: Bool
     public let usesEGMRecipe: Bool
+    public var customVocabularyHint: String
+    public var onProgress: (@Sendable (SummaryWriteProgress) -> Void)?
 
     public init(
       contextTokens: Int, outputReserveTokens: Int, listTarget: ListTarget = .words,
       endReminder: Bool = false, recovery: Recovery = .none,
-      abandonsTimedOutCall: Bool = false, usesEGMRecipe: Bool = false
+      abandonsTimedOutCall: Bool = false, usesEGMRecipe: Bool = false,
+      customVocabularyHint: String = "",
+      onProgress: (@Sendable (SummaryWriteProgress) -> Void)? = nil
     ) {
       self.contextTokens = contextTokens
       self.outputReserveTokens = outputReserveTokens
@@ -112,6 +134,19 @@ public enum MeetingSummary {
       self.recovery = recovery
       self.abandonsTimedOutCall = abandonsTimedOutCall
       self.usesEGMRecipe = usesEGMRecipe
+      self.customVocabularyHint = customVocabularyHint
+      self.onProgress = onProgress
+    }
+
+    public static func == (lhs: Window, rhs: Window) -> Bool {
+      lhs.contextTokens == rhs.contextTokens
+        && lhs.outputReserveTokens == rhs.outputReserveTokens
+        && lhs.listTarget == rhs.listTarget
+        && lhs.endReminder == rhs.endReminder
+        && lhs.recovery == rhs.recovery
+        && lhs.abandonsTimedOutCall == rhs.abandonsTimedOutCall
+        && lhs.usesEGMRecipe == rhs.usesEGMRecipe
+        && lhs.customVocabularyHint == rhs.customVocabularyHint
     }
   }
 
@@ -779,10 +814,36 @@ public enum MeetingSummary {
       let minutes = max(1, (facts.recordedDurationMs + 30_000) / 60_000)
       started += ", recorded \(minutes) minute\(minutes == 1 ? "" : "s")"
     }
+    if let scheduled = facts.scheduledDurationMinutes, scheduled > 0 {
+      started += ", scheduled \(scheduled) minute\(scheduled == 1 ? "" : "s")"
+    }
     head.append(started)
     if let app = facts.callAppName { head.append("Call app: \(app)") }
     if let title = facts.calendarTitle {
       head.append("Calendar event: \(clip(title, 200))")
+    }
+    if facts.userName != nil || facts.userContext != nil || facts.selfEmailDomain != nil {
+      var selfMarks: [String] = []
+      if let domain = facts.selfEmailDomain, !domain.isEmpty { selfMarks.append(domain) }
+      if facts.selfIsOrganizer { selfMarks.append("organizer") }
+      let nameBase =
+        facts.userName.flatMap {
+          let t = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+          return t.isEmpty ? nil : clip(t, 80)
+        } ?? "you, the user"
+      let identity =
+        selfMarks.isEmpty ? nameBase : "\(nameBase) (\(selfMarks.joined(separator: ", ")))"
+      let contextSuffix: String
+      if let ctx = facts.userContext.flatMap({
+        let t = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : clip(t, 160)
+      }) {
+        contextSuffix =
+          " — \(ctx) (background profile; follow this meeting's calendar invite if domains differ)"
+      } else {
+        contextSuffix = ""
+      }
+      head.append("About you: \(identity)\(contextSuffix)")
     }
     let people = facts.participants.map(personText)
     func render(named count: Int) -> String {

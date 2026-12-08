@@ -185,6 +185,8 @@ enum SettingsProjection {
     case .meetingOnboardingComplete: return []
     // #4017: no settings delta yet; the calendar permission answer rides on `meeting.setup`.
     case .meetingUseCalendarForNames: return []
+    // Never emit personal user name or company profile text to telemetry.
+    case .meetingSummaryUserName, .meetingSummaryUserContext: return []
     // #4012: `meeting.call_prompt` carries the mode with every answer; the counters are state.
     case .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
       .meetingCallFirstTipShown:

@@ -1,5 +1,6 @@
 import AppKit
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprPipeline
 import EnviousWisprPostProcessing
 import EnviousWisprServices
@@ -99,10 +100,11 @@ struct HistoryMeetingAfterView: View {
   // Actions
   @State private var completedTranscriptRead: TranscriptReadKey?
   @State private var orphanRowID: UUID?
-  @State private var subtitleCache: (
-    key: SubtitleCapabilitiesKey, capabilities: SubtitleCapabilities,
-    verified: HistoryDelivery.VerifiedSubtitleCapabilities?
-  )?
+  @State private var subtitleCache:
+    (
+      key: SubtitleCapabilitiesKey, capabilities: SubtitleCapabilities,
+      verified: HistoryDelivery.VerifiedSubtitleCapabilities?
+    )?
 
   private struct SubtitleCapabilitiesKey: Equatable {
     let rowID: UUID?
@@ -197,7 +199,8 @@ struct HistoryMeetingAfterView: View {
     .task(
       id: SubtitleCapabilitiesKey(
         row: currentSubtitleTargetRow,
-        timingRevision: currentSubtitleTargetRow.map { transcripts.timingRevision(for: $0.id) } ?? 0)
+        timingRevision: currentSubtitleTargetRow.map { transcripts.timingRevision(for: $0.id) } ?? 0
+      )
     ) {
       guard let row = currentSubtitleTargetRow else {
         subtitleCache = nil
@@ -301,7 +304,8 @@ struct HistoryMeetingAfterView: View {
         comment: "History meeting: confirmation message before Transcribe again with.")
     }
     .alert(
-      Text("Couldn't save the file", comment: "History: the save panel's file could not be written."),
+      Text(
+        "Couldn't save the file", comment: "History: the save panel's file could not be written."),
       isPresented: Binding(
         get: { commands.saveError != nil }, set: { if !$0 { commands.saveError = nil } })
     ) {
@@ -732,8 +736,12 @@ struct HistoryMeetingAfterView: View {
         summaryWaitsForTurn: meetings.summaries?.waitsForLocalTurn(meetingID) ?? false,
         hasSummary: meetings.documents.summary(meetingID) != nil)
       let writingProvider = meetings.summaries?.writingProvider(for: meetingID)
+      let writingProgress = meetings.summaries?.writeProgress[meetingID]
       let statusLine: String? =
-        if state == .writingSummary, let writingProvider {
+        if state == .writingSummary, let writingProgress {
+          MeetingSummaryProgressCopy.line(
+            writingProgress, providerName: writingProvider?.displayName ?? "EG-M")
+        } else if state == .writingSummary, let writingProvider {
           String(
             localized: "Writing the summary with \(writingProvider.displayName)…",
             comment: "History meeting: summary progress with the selected engine name.")
@@ -744,6 +752,11 @@ struct HistoryMeetingAfterView: View {
       if let line = statusLine, state != .summaryReady {
         HStack(spacing: DesignSpacing.sm) {
           switch state {
+          case .writingSummary where writingProgress != nil:
+            ProgressView(value: writingProgress?.fraction ?? 0)
+              .progressViewStyle(.linear)
+              .tint(.stAccent)
+              .frame(maxWidth: 160)
           case .writingSummary, .summaryWaitsForTurn, .waiting:
             ProgressView().controlSize(.small)
           case .summaryReady:
@@ -817,7 +830,8 @@ struct HistoryMeetingAfterView: View {
     let revision = transcripts.timingRevision(for: targetID)
     guard let verified else {
       subtitleCache = (
-        SubtitleCapabilitiesKey(row: row, timingRevision: revision), .unavailable, nil)
+        SubtitleCapabilitiesKey(row: row, timingRevision: revision), .unavailable, nil
+      )
       refreshOpenMoreMenuIfNeeded()
       return
     }
@@ -1039,7 +1053,8 @@ struct HistoryMeetingAfterView: View {
         id: "asr-\(title)",
         title: engine == record.transcriptEngineUsed
           ? HistoryTranscriptView.currentChoiceTitle(title) : title,
-        isEnabled: offered.transcribeAgain, kind: .action { commands.pendingTranscription = engine })
+        isEnabled: offered.transcribeAgain, kind: .action { commands.pendingTranscription = engine }
+      )
     }
     if engines.isEmpty {
       // #4578 (plan §3.10 item 8): with no speech engine downloaded, say how to get one back.
@@ -1125,37 +1140,50 @@ struct HistoryMeetingAfterView: View {
           let first = meetings.documents.summary(meetingID) == nil
           // #4724: the one progress line, so a model waiting its turn says so.
           let waiting = summaries.waitsForLocalTurn(meetingID)
+          let progress = summaries.writeProgress[meetingID]
+          let providerName =
+            summaries.writingProvider(for: meetingID)?.displayName ?? "EG-M"
           InsetNotice(
             verbatim: waiting
               ? P.summaryWaitsForTurnLine
               : first
-              ? String(
-                localized: "It shows here when it's ready.",
-                comment: "History meeting: under Writing a summary, for a meeting with no summary yet."
-              )
-              : String(
-                localized: "Your current summary stays until you pick.",
-                comment: "History meeting: under Writing a new summary; nothing is replaced yet."),
+                ? String(
+                  localized: "It shows here when it's ready.",
+                  comment:
+                    "History meeting: under Writing a summary, for a meeting with no summary yet."
+                )
+                : String(
+                  localized: "Your current summary stays until you pick.",
+                  comment: "History meeting: under Writing a new summary; nothing is replaced yet."),
             title: waiting
               ? nil
-              : first
-              ? String(
-                localized: "Writing a summary…",
-                comment: "History meeting: the first summary of a meeting is being written.")
-              : String(
-                localized: "Writing a new summary…",
-                comment: "History meeting: a new summary is being written for comparison."),
+              : progress.map { MeetingSummaryProgressCopy.line($0, providerName: providerName) }
+                ?? (first
+                  ? String(
+                    localized: "Writing a summary…",
+                    comment: "History meeting: the first summary of a meeting is being written.")
+                  : String(
+                    localized: "Writing a new summary…",
+                    comment: "History meeting: a new summary is being written for comparison.")),
             busy: true
           ) {
-            Button {
-              summaryEdit.discardPreview(meetingID, summaries: summaries)
-            } label: {
-              EnviousButtonLabel(
-                LocalizedStringResource(
-                  "Cancel", comment: "History meeting: stops writing the new summary."),
-                size: .medium)
+            VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+              if !waiting, let progress {
+                ProgressView(value: progress.fraction)
+                  .progressViewStyle(.linear)
+                  .tint(.stAccent)
+                  .frame(maxWidth: 240)
+              }
+              Button {
+                summaryEdit.discardPreview(meetingID, summaries: summaries)
+              } label: {
+                EnviousButtonLabel(
+                  LocalizedStringResource(
+                    "Cancel", comment: "History meeting: stops writing the new summary."),
+                  size: .medium)
+              }
+              .settingsButton(.quiet, size: .medium, isEnabled: true)
             }
-            .settingsButton(.quiet, size: .medium, isEnabled: true)
           }
         case .comparing:
           EmptyView()
@@ -1174,7 +1202,8 @@ struct HistoryMeetingAfterView: View {
             refreshItems: refreshItems,
             dismiss: { summaryEdit.discardPreview(meetingID, summaries: meetings.summaries) })
         }
-      } else if summaryEdit.keepFailed(meetingID) || summaries.firstSaveRefused.contains(meetingID) {
+      } else if summaryEdit.keepFailed(meetingID) || summaries.firstSaveRefused.contains(meetingID)
+      {
         summaryProblemNotice(
           title: String(
             localized: "The saved summary changed.",
@@ -1198,11 +1227,15 @@ struct HistoryMeetingAfterView: View {
     highlightEngineChoice: Bool = false, dismiss: @escaping () -> Void
   ) -> some View {
     InsetNotice(
-      verbatim: highlightEngineChoice ? title : String(
-        localized: "Try writing it with a different model.",
-        comment:
-          "History meeting: under a failed new summary; nudges the user to pick another AI model."),
-      title: highlightEngineChoice ? nil : title, systemImage: "exclamationmark.triangle", tint: .stWarning
+      verbatim: highlightEngineChoice
+        ? title
+        : String(
+          localized: "Try writing it with a different model.",
+          comment:
+            "History meeting: under a failed new summary; nudges the user to pick another AI model."
+        ),
+      title: highlightEngineChoice ? nil : title, systemImage: "exclamationmark.triangle",
+      tint: .stWarning
     ) {
       if highlightEngineChoice {
         MeetingSummarySettingsLink(highlightEngineChoice: true)
@@ -1480,13 +1513,14 @@ extension HistoryMeetingAfterView {
               summaryBusy && meetings.summaries?.waitsForLocalTurn(meetingID) == true
                 ? P.summaryWaitsForTurnLine
                 : summaryBusy
-                ? String(
-                  localized: "AI summary, writing a new version",
-                  comment:
-                    "History meeting: hover hint on the AI summary tab while a summary is written.")
-                : String(
-                  localized: "The AI-written summary of this meeting",
-                  comment: "History meeting: hover hint on the AI summary tab.")
+                  ? String(
+                    localized: "AI summary, writing a new version",
+                    comment:
+                      "History meeting: hover hint on the AI summary tab while a summary is written."
+                  )
+                  : String(
+                    localized: "The AI-written summary of this meeting",
+                    comment: "History meeting: hover hint on the AI summary tab.")
             }
           },
           busy: { $0 == .summary && summaryBusy }

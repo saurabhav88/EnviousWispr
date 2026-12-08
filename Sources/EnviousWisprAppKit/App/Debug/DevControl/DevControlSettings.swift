@@ -56,7 +56,8 @@
       .automaticDictationPasteEnabled, .autoCopyToClipboard,
       .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
       .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete,
-      .meetingUseCalendarForNames, .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
+      .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
+      .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
       .meetingCallFirstTipShown, .meetingLanguageMode, .meetingTranscriptEngine,
       .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop,
       .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
@@ -102,7 +103,8 @@
         .meetingCaptureCallSound,
         .meetingCallSoundExplained, .meetingWriteSummary, .meetingTurnsOffDictation,
         .meetingFollowsCallMute, .meetingOnboardingComplete,
-        .meetingUseCalendarForNames, .meetingCallDetection, .meetingCallAppsOff,
+        .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
+        .meetingCallDetection, .meetingCallAppsOff,
         .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop,
         .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
@@ -172,6 +174,8 @@
       case .meetingFollowsCallMute: return settings.meetingFollowsCallMute
       case .meetingOnboardingComplete: return settings.meetingOnboardingComplete
       case .meetingUseCalendarForNames: return settings.meetingUseCalendarForNames
+      case .meetingSummaryUserName: return settings.meetingSummaryUserName
+      case .meetingSummaryUserContext: return settings.meetingSummaryUserContext
       case .meetingCallDetection: return settings.meetingCallDetection
       case .meetingCallAppsOff: return settings.meetingCallAppsOff
       case .meetingCallNoCounts: return settings.meetingCallNoCounts
@@ -354,6 +358,10 @@
         return set(Codec.bool(value)) { settings.meetingOnboardingComplete = $0 }
       case .meetingUseCalendarForNames:
         return set(Codec.bool(value)) { settings.meetingUseCalendarForNames = $0 }
+      case .meetingSummaryUserName:
+        return set(Codec.string(value)) { settings.meetingSummaryUserName = $0 }
+      case .meetingSummaryUserContext:
+        return set(Codec.string(value)) { settings.meetingSummaryUserContext = $0 }
       case .meetingCallDetection:
         return set(Codec.string(value)) { settings.meetingCallDetection = $0 }
       case .meetingCallAppsOff:
@@ -697,7 +705,8 @@
         .meetingCaptureCallSound,
         .meetingCallSoundExplained,
         .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute,
-        .meetingOnboardingComplete, .meetingUseCalendarForNames,
+        .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
+        .meetingSummaryUserContext,
         .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts, .meetingCallFirstTipShown,
         .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine,
         .meetingLiveWordsLanguage, .hotkeyEnabled,

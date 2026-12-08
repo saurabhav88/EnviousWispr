@@ -28,18 +28,16 @@ public enum EGMSummaryRecipe {
     "um", "uh", "hmm", "hm", "ah", "oh", "eh",
   ]
 
-  private static let honorifics: Set<String> = [
-    "mr", "mrs", "ms", "dr", "prof", "sir", "madam",
-  ]
-
   private static let miniExtraRules =
-    "\n7. STRICT SPEAKER SEPARATION: Every speaker label (`You`, `Speaker 1`, `Speaker 2`, or a named participant) "
-    + "is a STRICTLY SEPARATE individual. NEVER merge two speakers' employers, career histories, family events, interviews, "
-    + "or commitments into one person. Keep `You` distinct from every other speaker (do not collapse both into 'the speaker')."
+    "\n7. SELF-IDENTITY & SPEAKER SEPARATION: 'You' in the transcript IS the user reading this summary, "
+    + "and 'User's personal notes' were written by 'You' in first person ('I', 'me', 'my', or short subjectless notes). "
+    + "ALWAYS address the user as 'You' in second person ('You asked...', 'You explained...', 'You will share...'), "
+    + "NEVER in third person as 'the interviewer', 'the host', 'the user', or 'the speaker'. "
+    + "Every speaker label ('You', 'Speaker 1', or a participant name) is a STRICTLY SEPARATE person: NEVER merge two speakers' employers, career histories, observations, or commitments."
     + "\n8. STRICT ACRONYM RULE: NEVER expand an acronym or abbreviation (such as NSC, NSE, EY, OXM, TCM, AE) "
     + "unless the exact full expansion is spoken aloud verbatim in the transcript."
-    + "\n9. COMPLETE BULLETS ONLY: NEVER emit a blank or dangling `- [ ]` checkbox with no text after it."
-    + " Only format a [N#] user note as a '- [ ]' bullet under ## Action items if it is an explicit future to-do task (or already marked '[ ]'); observational or factual notes belong in ## Key points or ## Overview."
+    + "\n9. COMPLETE BULLETS & REAL ACTION ITEMS ONLY: NEVER emit a blank or dangling `- [ ]` checkbox with no text after it. "
+    + "Under `## Action items`, include ONLY genuine FUTURE follow-up tasks to be done after the meeting (never past-tense events, personal impressions, or call-logistics notes such as 'Joined early', 'Was told...', or 'Finished questions')."
 
   private static let mapV51PromptTemplate = """
     Part {part_idx} of {total_parts} of a long meeting ({lang_name}, <= 240 words). Extract ONLY strictly verified grounded facts; omit uncertain items.
@@ -100,18 +98,12 @@ public enum EGMSummaryRecipe {
     let content: String
   }
 
-  private struct Attendee {
-    let name: String
-    let isSelf: Bool
-    let isOrganizer: Bool
-    let status: String
-  }
-
   private struct ParsedFacts {
-    var recordedDurationMs: Int = 0
+    var startedLine: String = ""
     var callApp: String = ""
     var calendarTitle: String = ""
-    var attendees: [Attendee] = []
+    var aboutYou: String = ""
+    var rawInvited: String = ""
   }
 
   // MARK: - Regex helpers
@@ -140,10 +132,14 @@ public enum EGMSummaryRecipe {
   private static let checkboxDoneRegex = regex(
     #"^(\s*[-*]\s+)\[[xX]\]\s+"#, options: [.anchorsMatchLines])
   private static let emptyCheckboxLineRegex = regex(#"^\s*(?:[-*+]\s*)?\[[ xX]?\]\s*$"#)
-  private static let recordedMinutesRegex = regex(
-    #"recorded\s+(\d+)\s+minute"#, options: [.caseInsensitive])
-  private static let invitedMoreRegex = regex(
-    #"^(?:and\s+)?\d+\s+(?:more|people)$"#, options: [.caseInsensitive])
+  private static let emptyNegativeSectionBodyRegex = regex(
+    #"^(?:[-*]\s*(?:\[[ xX]\]\s*)?)?(?:no\s+(?:firm|final|explicit|concrete|new|open|unresolved)?\s*(?:decisions?|votes?|agreements?|action\s+items?|tasks?|follow[- ]ups?|questions?)\b.*|none(?:\s+(?:recorded|noted|mentioned|identified|agreed|assigned|found))?\.?|n/?a\.?)$"#,
+    options: [.caseInsensitive])
+  private static let leadingOverviewNoDecisionRegex = regex(
+    #"^No\s+(?:firm|final|explicit)\s+decisions?\s+(?:exists?|were\s+(?:made|recorded)|appear)[^.\n]*\.\s+"#,
+    options: [.caseInsensitive])
+  private static let inlineCheckboxPrefixRegex = regex(
+    #"^(\s*[-*]\s+)\[[ xX]\]\s+"#, options: [.anchorsMatchLines])
   private static let numTokenRegex = regex(#"\d+(?:[.,\s]\d{3})*(?:[.,]\d+)?"#)
   private static let listNumPrefixRegex = regex(#"^\d+\.\s+"#)
   private static let notePrefixRegex = regex(#"^\[N\d+\]\s*(?:[-*]\s*(?:\[[ xX]\]\s*)?)?"#)
@@ -160,7 +156,6 @@ public enum EGMSummaryRecipe {
   private static let leadingZeroDigitsRegex = regex(#"^0\d+$"#)
   private static let digitsOnlyRegex = regex(#"^\d+$"#)
   private static let noteNumberAnchorRegex = regex(#"\d+(?:[.,/:-]\d+)*"#)
-  private static let nonWordSplitRegex = regex(#"[\s,.;:/()_-]+"#)
 
   private static func matches(_ re: NSRegularExpression, _ text: String) -> Bool {
     let range = NSRange(text.startIndex..<text.endIndex, in: text)
@@ -418,62 +413,16 @@ public enum EGMSummaryRecipe {
     return nil
   }
 
-  // MARK: - Grounded calendar facts block
-
-  private static func parseInvitedEntries(_ invitedRaw: String) -> [Attendee] {
-    var items: [String] = []
-    var cur: [String] = []
-    var depth = 0
-    for part in invitedRaw.split(separator: ",", omittingEmptySubsequences: false) {
-      let tok = part.trimmingCharacters(in: .whitespacesAndNewlines)
-      if tok.isEmpty { continue }
-      cur.append(tok)
-      depth += tok.filter { $0 == "(" }.count - tok.filter { $0 == ")" }.count
-      if depth <= 0 {
-        items.append(cur.joined(separator: ", "))
-        cur.removeAll()
-        depth = 0
-      }
-    }
-    if !cur.isEmpty { items.append(cur.joined(separator: ", ")) }
-
-    var attendees: [Attendee] = []
-    for entry in items {
-      let s = entry.trimmingCharacters(in: .whitespacesAndNewlines)
-      if s.isEmpty || matches(invitedMoreRegex, s) { continue }
-      if s.lowercased().hasPrefix("you, the user") {
-        let declined = s.lowercased().contains("(declined)")
-        attendees.append(
-          Attendee(
-            name: "", isSelf: true, isOrganizer: false, status: declined ? "declined" : "accepted"))
-        continue
-      }
-      var name = s
-      var marksLower = ""
-      if s.hasSuffix(")"), let openIdx = s.lastIndex(of: "(") {
-        name = String(s[..<openIdx]).trimmingCharacters(in: .whitespacesAndNewlines)
-        let afterOpen = s.index(after: openIdx)
-        let beforeClose = s.index(before: s.endIndex)
-        if afterOpen <= beforeClose {
-          marksLower = String(s[afterOpen..<beforeClose]).lowercased()
-        }
-      }
-      attendees.append(
-        Attendee(
-          name: name, isSelf: false, isOrganizer: marksLower.contains("organizer"),
-          status: marksLower.contains("declined") ? "declined" : "accepted"))
-    }
-    return attendees
-  }
+  // MARK: - Grounded calendar facts & speaker metadata block
 
   private static func parseSwiftFactsBlock(_ rawFacts: String) -> ParsedFacts {
     var parsed = ParsedFacts()
     for line in rawFacts.components(separatedBy: .newlines) {
       let s = line.trimmingCharacters(in: .whitespacesAndNewlines)
       if s.hasPrefix("Started:") {
-        if let m = firstMatch(recordedMinutesRegex, in: s), let mins = Int(m[1]) {
-          parsed.recordedDurationMs = mins * 60_000
-        }
+        let rest = String(s.dropFirst("Started:".count)).trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        parsed.startedLine = formatStartedWithWeekday(rest)
       } else if s.hasPrefix("Call app:") {
         let app = String(s.dropFirst("Call app:".count)).trimmingCharacters(
           in: .whitespacesAndNewlines)
@@ -482,52 +431,57 @@ public enum EGMSummaryRecipe {
         let title = String(s.dropFirst("Calendar event:".count))
           .trimmingCharacters(in: .whitespacesAndNewlines)
         if !title.isEmpty { parsed.calendarTitle = title }
+      } else if s.hasPrefix("About you:") {
+        let about = String(s.dropFirst("About you:".count))
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !about.isEmpty { parsed.aboutYou = about }
       } else if s.hasPrefix("Invited:") {
         let invited = String(s.dropFirst("Invited:".count))
           .trimmingCharacters(in: .whitespacesAndNewlines)
-        if !invited.isEmpty { parsed.attendees = parseInvitedEntries(invited) }
+        if !invited.isEmpty { parsed.rawInvited = invited }
       }
     }
     return parsed
   }
 
-  private static func attendeeGrounded(_ name: String, hayLower: String) -> Bool {
-    var clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if clean.isEmpty || clean.contains("@") {
-      let local =
-        clean.split(separator: "@", maxSplits: 1).first
-        .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
-      if local.count < 3 { return false }
-      clean = local
-    }
-    if hayLower.contains(clean.lowercased()) { return true }
-    for rawTok in split(nonWordSplitRegex, clean) {
-      let tok = rawTok.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-      if tok.isEmpty || honorifics.contains(tok) { continue }
-      let isAscii = tok.unicodeScalars.allSatisfy { $0.value < 128 }
-      if (isAscii && tok.count >= 3) || (!isAscii && tok.count >= 2) {
-        if isAscii {
-          let wordRe = regex(#"\b"# + NSRegularExpression.escapedPattern(for: tok) + #"\b"#)
-          if matches(wordRe, hayLower) { return true }
-        } else if hayLower.contains(tok) {
-          return true
-        }
+  private static func formatStartedWithWeekday(_ startedBody: String) -> String {
+    guard startedBody.count >= 16 else { return startedBody }
+    let prefix16 = String(startedBody.prefix(16))
+    let parser = DateFormatter()
+    parser.locale = Locale(identifier: "en_US_POSIX")
+    parser.dateFormat = "yyyy-MM-dd HH:mm"
+    guard let date = parser.date(from: prefix16) else { return startedBody }
+    let weekdayFmt = DateFormatter()
+    weekdayFmt.locale = Locale(identifier: "en_US_POSIX")
+    weekdayFmt.dateFormat = "EEEE"
+    return "\(weekdayFmt.string(from: date)), \(startedBody)"
+  }
+
+  private static func collectSpeakerLabels(_ cleanTx: String) -> [String] {
+    var seen: Set<String> = []
+    var ordered: [String] = []
+    for raw in cleanTx.components(separatedBy: .newlines) {
+      let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !line.isEmpty, let sm = firstMatch(speakerLineRegex, in: line) else { continue }
+      let label = sm[1].trimmingCharacters(in: .whitespacesAndNewlines)
+      if label.isEmpty || label.count > 48 { continue }
+      let key = label.lowercased()
+      if seen.insert(key).inserted {
+        ordered.append(label)
+        if ordered.count >= 25 { break }
       }
     }
-    return false
+    return ordered
   }
 
   static func renderGroundedFactsBlock(
-    rawFacts: String, cleanTx: String, taggedNotes: String
+    rawFacts: String, cleanTx: String, customVocabularyHint: String = ""
   ) -> String {
     let parsed = parseSwiftFactsBlock(rawFacts)
     var lines = [
-      "Meeting facts (calendar metadata ONLY for spelling/app context; NEVER invent unmentioned people):"
+      "Meeting facts & metadata (use to spell names, companies, roles, and dates accurately, and to identify 'You' vs other speakers; NEVER claim an unmentioned invitee spoke):"
     ]
-    if parsed.recordedDurationMs > 0 {
-      let mins = max(1, (parsed.recordedDurationMs + 30_000) / 60_000)
-      lines.append("Recorded \(mins) minute\(mins == 1 ? "" : "s")")
-    }
+    if !parsed.startedLine.isEmpty { lines.append("Started: \(parsed.startedLine)") }
     if !parsed.callApp.isEmpty { lines.append("Call app: \(parsed.callApp)") }
     if !parsed.calendarTitle.isEmpty {
       let t =
@@ -535,27 +489,36 @@ public enum EGMSummaryRecipe {
         ? String(parsed.calendarTitle.prefix(199)) + "..." : parsed.calendarTitle
       lines.append("Calendar event: \(t)")
     }
-    let hayLower = (cleanTx + "\n" + taggedNotes).lowercased()
-    if !parsed.attendees.isEmpty {
-      var people: [String] = []
-      for a in parsed.attendees {
-        if a.isSelf {
-          people.append("you, the user")
-          continue
-        }
-        let cleanName = String(a.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-        if cleanName.isEmpty || !attendeeGrounded(cleanName, hayLower: hayLower) { continue }
-        var marks: [String] = []
-        if a.isOrganizer { marks.append("organizer") }
-        if a.status == "declined" { marks.append("declined") }
-        people.append(marks.isEmpty ? cleanName : "\(cleanName) (\(marks.joined(separator: ", ")))")
+    if !parsed.aboutYou.isEmpty {
+      lines.append("About you ('You' in transcript & personal notes): \(parsed.aboutYou)")
+    }
+    if !parsed.rawInvited.isEmpty {
+      lines.append("Calendar invitees: \(parsed.rawInvited)")
+    }
+    let speakers = collectSpeakerLabels(cleanTx)
+    if !speakers.isEmpty {
+      let hasYou = speakers.contains { $0.caseInsensitiveCompare("You") == .orderedSame }
+      let others = speakers.filter { $0.caseInsensitiveCompare("You") != .orderedSame }
+      var mapParts: [String] = []
+      if hasYou {
+        mapParts.append(
+          "'You' = the user reading this summary (address as 'You', never 'the interviewer' or 'the host')"
+        )
       }
-      if !people.isEmpty {
-        lines.append(
-          "Mentioned participants from calendar: " + people.prefix(25).joined(separator: ", "))
+      if !others.isEmpty {
+        mapParts.append("Other speaker(s) on call: \(others.joined(separator: ", "))")
+      }
+      if !mapParts.isEmpty {
+        lines.append("Transcript speaker map: " + mapParts.joined(separator: "; "))
       }
     }
-    return String(lines.joined(separator: "\n").prefix(1200))
+    let vocab = customVocabularyHint.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !vocab.isEmpty {
+      lines.append(
+        "Preferred spellings from user's dictionary (apply ONLY if those terms were spoken in the call): \(vocab)"
+      )
+    }
+    return String(lines.joined(separator: "\n").prefix(2_400))
   }
 
   // MARK: - Prompts (v5.2m)
@@ -581,22 +544,21 @@ public enum EGMSummaryRecipe {
     let langName = languageName(for: langCode)
     let notesClause =
       hasNotes
-      ? "USER NOTES PROTECTION: Preserve EVERY [N#] note item, exact status ('[ ]' open vs '[x]' done, NEVER emit '[x]' unless '[x]' appears in [N#]), and gating conditions (e.g., 'finance ok', 'no commit'). Never treat 'TODO: NA' or 'no commit' as an action item."
+      ? "USER NOTES PROTECTION & CLASSIFICATION: 'User's personal notes' were typed by You in first person ('I', 'me', 'my', or short subjectless lines). Preserve EVERY substantive note item accurately, keeping exact numbers, status ('[ ]' open vs '[x]' done, NEVER emit '[x]' unless '[x]' appears in [N#]), and gating conditions (e.g., 'finance ok', 'no commit'). Put a note under `## Action items` ONLY if it is a concrete FUTURE follow-up task (or explicitly marked `[ ]` to-do). Past-tense events, personal impressions, or logistics remarks (such as 'Joined early', 'Was told I am a tough one', 'Finished generic questions') are NEVER action items: weave substantive personal facts into `## Key points` attributed to 'You' (NEVER attribute them to the other speaker) and drop trivial logistics remarks."
       : "This meeting has no user-typed notes."
     return
       "You summarize meeting transcripts strictly accurately in \(langName). "
       + "CORE PRIORITY: Accuracy strictly overrides completeness. Omitting an uncertain detail is GOOD; "
       + "stating ANY unverified decision, unconfirmed owner, unmentioned person, wrong number/qualifier, or superseded option is a critical failure.\n"
-      + "1. DECISIONS GATE: Under ## Decisions, list ONLY explicitly finalized, unreversed, unconditional group agreements OR an explicitly chair-announced passing vote on that exact proposal/bill. "
-      + "If only individual articles were voted on or a speaker gives a voting-intention/praise speech without an explicit presiding-chair announcement of final bill passage, explicitly state that no final vote appears in the transcript and do NOT claim final passage. "
-      + "Tentative proposals, favorable speaker opinions, unresolved articles without final bill passage, and conditional/prep-only approvals MUST go under ## Key points or ## Open questions, NOT ## Decisions. If no firm decision exists, state that in sentence 1 of ## Overview and OMIT ## Decisions.\n"
+      + "1. OVERVIEW & DECISIONS GATE: Start `## Overview` with 2-3 natural, direct sentences explaining what the meeting was about, who was involved (addressing the user as 'You'), and the main takeaway or next step; NEVER begin with 'No firm decision exists' or negative boilerplate. "
+      + "Under `## Decisions`, list ONLY explicitly finalized, unreversed, unconditional agreements or decisions reached on the call (or announced chair votes). Proposals, opinions, and pending items belong in `## Key points` or `## Open questions`, NOT `## Decisions`. If no decisions were finalized (such as interviews, 1:1s, or status updates), OMIT `## Decisions` completely.\n"
       + "2. CHRONOLOGICAL REVERSAL GATE: Inspect the FINAL section of the transcript first. When an option, tolerance, design, price, or date is later revised or rejected, report ONLY the final settled outcome and OMIT the superseded proposal.\n"
-      + "3. OWNER & SPEAKER GATE: NEVER assign an action owner ('You', a speaker label, or a name) unless that exact person explicitly accepted the task aloud (or in [N#] notes); otherwise list the task with NO owner. "
-      + "NEVER list speculative funding/policy ideas as someone's action item unless committed. NEVER promote an unmentioned calendar invitee.\n"
-      + "4. NUMBER & QUALIFIER GATE: Include a number, date, percentage, or currency ONLY if BOTH its exact digits AND exact qualifier are verified (e.g., 'target 96%', 'currency conversion £16-17', 'Cabinet deliberation deadline 20 Oct', 'exception 30 min'). "
+      + "3. OWNER & SPEAKER GATE: NEVER assign an action owner ('You', a speaker label, or a name) unless that exact person explicitly accepted a FUTURE task aloud (or in [N#] notes); otherwise list the task with NO owner. "
+      + "NEVER list past events, observations, or speculative ideas as action items. NEVER promote an unmentioned calendar invitee.\n"
+      + "4. NUMBER & QUALIFIER GATE: Include a number, date, percentage, or currency ONLY if BOTH its exact digits AND exact qualifier are verified (e.g., 'target 96%', 'currency conversion £16-17', 'deadline 20 Oct', 'exception 30 min'). "
       + "If speakers cite conflicting dates or numbers (e.g., 15 vs 20 Oct) without resolving which is final, state the conflict explicitly or omit the figure; NEVER guess one as settled. Omit any uncertain figure.\n"
       + "5. \(notesClause)\n"
-      + "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), omitting empty sections (NEVER add `## User Notes`). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
+      + "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
       + miniExtraRules
   }
 
@@ -609,11 +571,9 @@ public enum EGMSummaryRecipe {
     let endingBlock =
       ending.isEmpty
       ? ""
-      : "\n\n=== FINAL SECTION OF TRANSCRIPT (CHECK THIS FIRST FOR LATE REVERSALS, FINAL VOTES, AND ENDING STATE) ===\n\(ending)"
+      : "\n\n=== FINAL SECTION OF TRANSCRIPT (CHECK THIS FIRST FOR LATE REVERSALS AND ENDING STATE) ===\n\(ending)"
     let cbHint =
-      hasNotes
-      ? "use '- [ ]' ONLY for open [N#] tasks; NEVER output '- [x]' unless '[x]' is in User's notes"
-      : "do NOT add markdown checkboxes"
+      "use '- [ ]' ONLY on concrete FUTURE tasks under `## Action items`; NEVER output '- [x]' unless '[x]' is in User's personal notes"
     let wordGuide: String
     if txToks < 3500 {
       wordGuide = "~160-230 words total"
@@ -626,20 +586,22 @@ public enum EGMSummaryRecipe {
     }
     let notesReq =
       hasNotes
-      ? " Integrate EVERY [N#] user-note item cleanly into the 5 canonical sections without dropping any number, condition, or status."
+      ? " Classify every [N#] personal note accurately: put real FUTURE follow-ups under `## Action items`, substantive observations/context (by You) under `## Key points` or `## Overview`, and omit trivial call-logistics remarks."
       : ""
     var parts = [
-      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (\(wordGuide)) using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions`.\n"
-        + "Verify carefully: (a) omit tentative proposals/pending bills from `## Decisions`, (b) check late-meeting reversals and discard superseded options, "
-        + "(c) leave uncertain action owners unassigned (zero guessed `'You'` or names), (d) double-check every digit and qualifier verbatim against the transcript."
+      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (\(wordGuide)) using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section—never output filler like 'No decisions recorded').\n"
+        + "Verify carefully: (a) open `## Overview` naturally without 'No firm decision' boilerplate and omit `## Decisions` if none were finalized, (b) check late-meeting reversals and discard superseded options, "
+        + "(c) address the user directly as 'You' (never 'the interviewer' or 'the host') and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
         + notesReq
     ]
     if !factsBlock.isEmpty { parts.append(factsBlock) }
-    if !taggedNotes.isEmpty { parts.append("User's own notes:\n\(taggedNotes)") }
+    if !taggedNotes.isEmpty {
+      parts.append("User's personal notes (written by You during the call):\n\(taggedNotes)")
+    }
     parts.append("Transcript:\n\(cleanTx)\(endingBlock)")
     if !taggedNotes.isEmpty {
       parts.append(
-        "Checklist of [N#] user notes (reflect every item accurately without printing [N#] tags):\n"
+        "Reminder of User's personal notes above (preserve substantive facts/conditions without printing [N#] tags, and NEVER turn past events or remarks into Action items):\n"
           + taggedNotes)
     }
     parts.append("Write ONLY the verified summary starting with 'Title: '.")
@@ -652,23 +614,27 @@ public enum EGMSummaryRecipe {
     let langName = languageName(for: langCode)
     let hasNotes = !taggedNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     let cbHint =
-      hasNotes
-      ? "use '- [ ]' ONLY for open [N#] tasks; NEVER output '- [x]' unless '[x]' is in User's notes"
-      : "do NOT add markdown checkboxes"
+      "use '- [ ]' ONLY on concrete FUTURE tasks under `## Action items`; NEVER output '- [x]' unless '[x]' is in User's personal notes"
     let notesReq =
       hasNotes
-      ? " Preserve EVERY [N#] user note item and condition accurately without creating a `## User Notes` heading."
+      ? " Classify every [N#] personal note accurately (FUTURE follow-ups -> `## Action items`, substantive remarks -> `## Key points` attributed to You, never add `## User Notes`)."
       : ""
     var parts = [
-      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (~280-390 words) using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions`.\n"
-        + "Accuracy strictly overrides completeness: whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
-        + "omit unvoted/conditional proposals from `## Decisions`; omit unconfirmed action owners; and preserve exact qualifiers on all digits."
+      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (~280-390 words) using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section).\n"
+        + "Accuracy strictly overrides completeness: open `## Overview` naturally; whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
+        + "omit unfinalized proposals from `## Decisions`; address the user directly as 'You' (never 'the interviewer'); omit unconfirmed action owners; and preserve exact qualifiers on all digits."
         + notesReq
     ]
     if !factsBlock.isEmpty { parts.append(factsBlock) }
-    if !taggedNotes.isEmpty { parts.append("User's own notes:\n\(taggedNotes)") }
+    if !taggedNotes.isEmpty {
+      parts.append("User's personal notes (written by You during the call):\n\(taggedNotes)")
+    }
     parts.append("Chronological Evidence:\n\(joinedExtracts)")
-    if !taggedNotes.isEmpty { parts.append("Checklist of [N#] user notes:\n\(taggedNotes)") }
+    if !taggedNotes.isEmpty {
+      parts.append(
+        "Reminder of User's personal notes above (preserve substantive facts/conditions without printing [N#] tags, and NEVER turn past events or remarks into Action items):\n"
+          + taggedNotes)
+    }
     parts.append("Write ONLY the verified summary starting with 'Title: '.")
     return parts.joined(separator: "\n\n")
   }
@@ -683,7 +649,7 @@ public enum EGMSummaryRecipe {
     let endingBlock =
       ending.isEmpty
       ? ""
-      : "\n\n=== FINAL SECTION OF TRANSCRIPT (CHECK THIS FIRST FOR LATE REVERSALS, FINAL VOTES, AND ENDING STATE) ===\n\(ending)"
+      : "\n\n=== FINAL SECTION OF TRANSCRIPT (CHECK THIS FIRST FOR LATE REVERSALS AND ENDING STATE) ===\n\(ending)"
 
     var alerts: [String] = []
     if !flaggedNumbers.isEmpty {
@@ -697,7 +663,7 @@ public enum EGMSummaryRecipe {
       alerts.append(
         "- MISSING USER-NOTE ALERT: These user note item(s)/condition(s) appear missing or distorted in the draft: "
           + missingNotes.joined(separator: " | ")
-          + ". Restore each item and gating condition faithfully inside the 5 standard English sections (never add a ## User Notes heading)."
+          + ". Place future tasks in `## Action items` and factual remarks (attributed to You) in `## Key points` without adding a `## User Notes` heading."
       )
     }
     let alertsBlock =
@@ -705,31 +671,33 @@ public enum EGMSummaryRecipe {
 
     let auditorSys =
       "You are an adversarial, zero-hallucination fact-checker auditing a junior analyst's \(langName) meeting summary "
-      + "against the source transcript and user notes. "
+      + "against the source transcript, metadata, and user's personal notes. "
       + "Accuracy STRICTLY overrides completeness: deleting or softening an unverified claim is ALWAYS right; "
       + "letting a factual mistake survive is a failure. "
       + "Output ONLY the corrected clean summary starting with 'Title: ' in pure \(langName) native script, "
-      + "using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions` (zero commentary, zero `[T#]`/`[N#]` tags)."
+      + "using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions` (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags)."
       + miniExtraRules
 
     let notesReq =
       hasNotes
-      ? "5. USER NOTES `[N#]`: Verify EVERY `[N#]` item and gating condition one by one so zero pending/open items (such as pending finance approval or tentative Q3 deferral) are omitted or promoted to settled/secured. Restore missing items/conditions cleanly into the 5 English sections; NEVER emit `- [x]` unless `[x]` appears in User's notes; NEVER add `## User Notes`.\n"
-      : "5. NO CHECKBOXES: Ensure zero markdown `- [ ]`/`- [x]` checkboxes appear.\n"
+      ? "5. USER NOTES `[N#]` & ACTION ITEMS: Personal notes were written by 'You'. Remove any past-tense events or personal observations wrongly placed in `## Action items` (move substantive ones to `## Key points` attributed to 'You'). Verify every genuine future task and condition is kept cleanly without emitting `- [x]` unless `[x]` was in User's notes.\n"
+      : "5. REAL ACTION ITEMS ONLY: Ensure `## Action items` contains only genuine future follow-up tasks (remove any past-tense events, observations, or empty checkboxes).\n"
 
     var userParts = [
-      "AUDIT TASK: Verify EVERY claim in the DRAFT SUMMARY below against the source transcript and user notes, then output the corrected final summary.\n"
+      "AUDIT TASK: Verify EVERY claim in the DRAFT SUMMARY below against the source transcript and metadata, then output the corrected final summary.\n"
         + "Check all 5 points strictly:\n"
-        + "1. SUPERSEDED / REVERSED OPTIONS: Compare the draft against the final section of the transcript. DELETE any earlier design, button/control count, log/auth/pilot term, price, or proposal that was later changed or rejected.\n"
-        + "2. DECISIONS & VOTES: Verify EVERY bullet in `## Decisions` was explicitly finalized unconditionally or passed by an announced chair vote. If only individual articles passed or a speaker gave a voting speech without a final passage vote, note that no final vote appears and remove final passage from `## Decisions`.\n"
-        + "3. SPEAKERS, PARTIES & OWNERS: Verify every named person, political party, company, or `'You'` actually took that stance or accepted that task aloud; remove or fix unconfirmed attributions.\n"
-        + "4. NUMBERS & QUALIFIERS: Verify every number, price, percentage, and date + exact time/metric qualifier verbatim (e.g., '7 days late' vs '7 days total', '96% target' vs 'current 96%', 'percentage-point' vs '%', 'without network call' vs 'uptime'). If conflicting dates/figures appear (e.g. 15 vs 20 Oct), state the conflict or omit; NEVER guess.\n"
+        + "1. SUPERSEDED / REVERSED OPTIONS & OVERVIEW: Remove negative 'No firm decision' boilerplate from `## Overview` and omit empty sections (`## Decisions`, `## Action items`, `## Open questions`). Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
+        + "2. DECISIONS: Verify EVERY bullet in `## Decisions` was explicitly finalized unconditionally; move tentative items to `## Key points` or `## Open questions`.\n"
+        + "3. SELF-IDENTITY & SPEAKERS: Ensure the user is always addressed as 'You' (NEVER 'the interviewer', 'the host', or merged with another speaker). Verify every named person/company actually took that stance or task.\n"
+        + "4. NUMBERS & QUALIFIERS: Verify every number, price, percentage, and date + qualifier verbatim against the transcript/notes.\n"
         + notesReq
         + "Output ONLY the corrected summary in pure \(langName) starting with `Title: `.\(alertsBlock)",
       "DRAFT SUMMARY TO AUDIT:\n\(draft)",
     ]
     if !factsBlock.isEmpty { userParts.append(factsBlock) }
-    if !taggedNotes.isEmpty { userParts.append("User's own notes:\n\(taggedNotes)") }
+    if !taggedNotes.isEmpty {
+      userParts.append("User's personal notes (written by You during the call):\n\(taggedNotes)")
+    }
     userParts.append("Source Transcript:\n\(cleanTx)\(endingBlock)")
     return [
       Message(role: "system", content: auditorSys),
@@ -962,6 +930,81 @@ public enum EGMSummaryRecipe {
       .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
+  static func scrubEmptyPlaceholderSections(_ text: String) -> String {
+    let lines = text.components(separatedBy: .newlines)
+    var sections: [(heading: String?, body: [String])] = []
+    var currentHeading: String? = nil
+    var currentBody: [String] = []
+    for line in lines {
+      let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+      if trimmed.hasPrefix("## ") {
+        if currentHeading != nil || !currentBody.isEmpty {
+          sections.append((currentHeading, currentBody))
+        }
+        currentHeading = trimmed
+        currentBody = []
+      } else {
+        currentBody.append(line)
+      }
+    }
+    if currentHeading != nil || !currentBody.isEmpty {
+      sections.append((currentHeading, currentBody))
+    }
+
+    var keptBlocks: [String] = []
+    for (heading, bodyLines) in sections {
+      var trimmedBody = bodyLines
+      while let first = trimmedBody.first,
+        first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      {
+        trimmedBody.removeFirst()
+      }
+      while let last = trimmedBody.last,
+        last.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      {
+        trimmedBody.removeLast()
+      }
+      if let heading {
+        let lowerHeading = heading.lowercased()
+        let isOptionalSection =
+          lowerHeading == "## decisions" || lowerHeading == "## action items"
+          || lowerHeading == "## open questions"
+        let nonEmpty = trimmedBody.filter {
+          !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if isOptionalSection {
+          if nonEmpty.isEmpty { continue }
+          if nonEmpty.allSatisfy({
+            matches(
+              emptyNegativeSectionBodyRegex, $0.trimmingCharacters(in: .whitespacesAndNewlines))
+          }) {
+            continue
+          }
+        }
+        if lowerHeading == "## overview", !nonEmpty.isEmpty {
+          var bodyText = trimmedBody.joined(separator: "\n")
+          let stripped = replace(leadingOverviewNoDecisionRegex, in: bodyText, with: "")
+          if !stripped.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            bodyText = stripped
+          }
+          keptBlocks.append("\(heading)\n\(bodyText)")
+          continue
+        }
+        if lowerHeading != "## action items" {
+          let normalized = trimmedBody.map {
+            replace(inlineCheckboxPrefixRegex, in: $0, with: "$1")
+          }
+          keptBlocks.append("\(heading)\n\(normalized.joined(separator: "\n"))")
+          continue
+        }
+        keptBlocks.append("\(heading)\n\(trimmedBody.joined(separator: "\n"))")
+      } else if !trimmedBody.isEmpty {
+        keptBlocks.append(trimmedBody.joined(separator: "\n"))
+      }
+    }
+    return keptBlocks.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
   // MARK: - Orchestration
 
   static func write(
@@ -974,7 +1017,7 @@ public enum EGMSummaryRecipe {
     let cleanTx = stripTPrefixes(taggedTx)
     let lang = detectLanguageCode(transcript: cleanTx)
     let factsBlock = renderGroundedFactsBlock(
-      rawFacts: facts, cleanTx: cleanTx, taggedNotes: taggedNotes)
+      rawFacts: facts, cleanTx: cleanTx, customVocabularyHint: window.customVocabularyHint)
     let hasNotes = !taggedNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     let system = buildV52mSystemPrompt(langCode: lang, hasNotes: hasNotes)
 
@@ -1032,7 +1075,7 @@ public enum EGMSummaryRecipe {
     {
       let flaggedNums = findUngroundedNumbers(draft, cleanTx: cleanTx, taggedNotes: taggedNotes)
       let missingNotes = findMissingNotes(draft, taggedNotes: taggedNotes)
-      let shouldAudit = (txToks >= 8000) || !flaggedNums.isEmpty || !missingNotes.isEmpty
+      let shouldAudit = !flaggedNums.isEmpty || !missingNotes.isEmpty
       var finalOut = draft
       var auditRan = false
       if shouldAudit {
@@ -1055,7 +1098,8 @@ public enum EGMSummaryRecipe {
         }
       }
       let sanitized = sanitizeCheckboxes(finalOut, taggedNotes: taggedNotes)
-      let scrubbed = scrubEmptyCheckboxes(sanitized)
+      let scrubbedEmpty = scrubEmptyCheckboxes(sanitized)
+      let scrubbed = scrubEmptyPlaceholderSections(scrubbedEmpty)
       return (scrubbed, auditRan)
     }
 
@@ -1076,14 +1120,16 @@ public enum EGMSummaryRecipe {
           .replacingOccurrences(of: "{lang_name}", with: langName)
         var mpParts = [hdr]
         if !factsBlock.isEmpty { mpParts.append(factsBlock) }
-        if !taggedNotes.isEmpty { mpParts.append("User's own notes:\n\(taggedNotes)") }
+        if !taggedNotes.isEmpty {
+          mpParts.append("User's personal notes (written by You):\n\(taggedNotes)")
+        }
         mpParts.append("Transcript part \(partIndex) of \(totalParts):\n\(cleanChunk)")
         let mp = mpParts.joined(separator: "\n\n")
         do {
           return [
             try await invoke(
               [Message(role: "system", content: system), Message(role: "user", content: mp)],
-              stage: "map")
+              stage: "map:\(partIndex)/\(totalParts)")
           ]
         } catch {
           if error is CancellationError { throw error }

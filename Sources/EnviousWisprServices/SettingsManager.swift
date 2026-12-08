@@ -43,6 +43,9 @@ public final class SettingsManager {
     case meetingOnboardingComplete
     /// #4017: "Name meetings from my calendar".
     case meetingUseCalendarForNames
+    /// Optional user identity & role/company context for meeting summaries.
+    case meetingSummaryUserName
+    case meetingSummaryUserContext
     /// #4012 D1: when a call starts: ask, start by itself, or off.
     case meetingCallDetection
     /// #4012 D5: the call apps switched off in "Ask in these apps".
@@ -183,7 +186,8 @@ public final class SettingsManager {
     "automaticDictationPasteEnabled",
     "autoCopyToClipboard", "meetingCaptureCallSound", "meetingCallSoundExplained",
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
-    "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingCallDetection",
+    "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
+    "meetingSummaryUserContext", "meetingCallDetection",
     "meetingCallAppsOff", "meetingCallNoCounts", "meetingCallFirstTipShown", "meetingLanguageMode",
     "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage",
     "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
@@ -995,11 +999,42 @@ public final class SettingsManager {
 
   /// #4017 R5: name a meeting after the calendar event at its start time. Read when a meeting
   /// starts; it has an effect only while macOS allows full calendar access.
+  /// #4017: "Name meetings from my calendar".
   public var meetingUseCalendarForNames: Bool {
     didSet {
       defaults.set(meetingUseCalendarForNames, forKey: "meetingUseCalendarForNames")
       onChange?(.meetingUseCalendarForNames)
     }
+  }
+
+  /// Optional display name used in meeting summaries when a calendar invite lacks one.
+  public var meetingSummaryUserName: String {
+    didSet {
+      defaults.set(meetingSummaryUserName, forKey: "meetingSummaryUserName")
+      onChange?(.meetingSummaryUserName)
+    }
+  }
+
+  /// Optional role or company context for meeting summaries; calendar domain context takes priority.
+  public var meetingSummaryUserContext: String {
+    didSet {
+      defaults.set(meetingSummaryUserContext, forKey: "meetingSummaryUserContext")
+      onChange?(.meetingSummaryUserContext)
+    }
+  }
+
+  /// Returns macOS full user name only when it looks like a real person's name (contains a space,
+  /// letters, and no usernames/symbols/digits such as `m4pro_sv`).
+  public nonisolated static func autoDetectedUserFullName(_ candidate: String = NSFullUserName())
+    -> String?
+  {
+    let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed.contains(" "),
+      !trimmed.contains("_"), !trimmed.contains("@"), !trimmed.contains("/"),
+      trimmed.unicodeScalars.contains(where: { CharacterSet.letters.contains($0) }),
+      !trimmed.unicodeScalars.contains(where: { CharacterSet.decimalDigits.contains($0) })
+    else { return nil }
+    return String(trimmed.prefix(80))
   }
 
   /// #4012 D1: what EnviousMeet does when a call starts, a `CallDetectionPolicy.Mode` raw value
@@ -2311,6 +2346,12 @@ public final class SettingsManager {
     meetingUseCalendarForNames =
       defaults.object(forKey: "meetingUseCalendarForNames") as? Bool
       ?? SettingsDefaultValues.meetingUseCalendarForNames
+    meetingSummaryUserName =
+      defaults.string(forKey: "meetingSummaryUserName")
+      ?? SettingsDefaultValues.meetingSummaryUserName
+    meetingSummaryUserContext =
+      defaults.string(forKey: "meetingSummaryUserContext")
+      ?? SettingsDefaultValues.meetingSummaryUserContext
     meetingCallDetection =
       defaults.string(forKey: "meetingCallDetection") ?? SettingsDefaultValues.meetingCallDetection
     meetingCallAppsOff =

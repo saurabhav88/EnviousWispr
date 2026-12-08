@@ -489,11 +489,24 @@ enum MeetingWiring {
         },
         promptFacts: { [weak coordinator] meetingID in
           // #4286: the durable record's start, recorded length and call app, and the facts the
-          // documents owner holds; never the current settings or an AI title.
+          // documents owner holds, plus optional self-identity context.
           guard let coordinator, let record = coordinator.record(id: meetingID) else { return nil }
-          return MeetingPromptFacts(
+          var facts = MeetingPromptFacts(
             startedAt: record.createdAt, recordedDurationMs: record.recordedDurationMs,
             callApp: record.callApp, context: coordinator.documents.context(meetingID))
+          let configuredName = settings.meetingSummaryUserName.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+          if !configuredName.isEmpty {
+            facts.userName = String(configuredName.prefix(80))
+          } else if facts.userName?.isEmpty != false {
+            facts.userName = SettingsManager.autoDetectedUserFullName()
+          }
+          let configuredContext = settings.meetingSummaryUserContext.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+          if !configuredContext.isEmpty {
+            facts.userContext = String(configuredContext.prefix(160))
+          }
+          return facts
         },
         isLocalTurn: { [weak coordinator, importPin = inputs.importPinnedLocalProvider] provider in
           // #4319: an EG-1 summary borrows the bundled server, so it also waits while a file

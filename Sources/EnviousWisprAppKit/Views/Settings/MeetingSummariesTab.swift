@@ -44,6 +44,8 @@ struct MeetingSummariesTab: View {
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @State private var setupModel = ProviderSetupModel()
   @State private var choicesOpen: Bool?
+  @FocusState private var nameFieldFocused: Bool
+  @FocusState private var contextFieldFocused: Bool
 
   private var provider: LLMProvider { settings.effectiveMeetingSummaryLLMProvider }
 
@@ -78,6 +80,7 @@ struct MeetingSummariesTab: View {
         if provider != .none, MeetingSummaryEngineChoices.isSelectable(provider) {
           ProviderSetupSection(model: setupModel, surface: .meetingSummary)
         }
+        aboutYouSection
       }
     }
     .modifier(ProviderSetupLifecycle(model: setupModel, surface: .meetingSummary))
@@ -169,6 +172,82 @@ struct MeetingSummariesTab: View {
     EngineSummaryContent(
       icon: "sparkles", name: String(localized: MeetingsCopy.summaryEngineNone),
       short: String(localized: MeetingsCopy.summaryEngineNoneShort))
+  }
+
+  private var aboutYouSection: some View {
+    @Bindable var bindableSettings = settings
+    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
+      Text(
+        String(
+          localized: "About you",
+          comment: "EnviousMeet Summaries: optional user identity section heading."
+        ).uppercased()
+      )
+      .font(.stSectionHeader)
+      .tracking(0.6)
+      .foregroundStyle(.stAccent)
+      .accessibilityAddTraits(.isHeader)
+      .padding(.leading, 4)
+
+      BrandedSection {
+        BrandedRow {
+          SettingsRow(
+            notInSettingsMap: .statusLine,
+            icon: "person",
+            title: LocalizedStringResource(
+              "Your name",
+              comment: "EnviousMeet Summaries: optional user name row title."),
+            short: LocalizedStringResource(
+              "Optional. Learned automatically from your calendar invite when available.",
+              comment: "EnviousMeet Summaries: optional user name row subtitle."),
+            help: LocalizedStringResource(
+              "Helps meeting summaries recognize who you are on the call and when reading your own notes.",
+              comment: "EnviousMeet Summaries: help for optional user name field.")
+          ) {
+            TextField(
+              SettingsManager.autoDetectedUserFullName()
+                ?? String(
+                  localized: "Optional",
+                  comment: "EnviousMeet Summaries: placeholder when no name is set."),
+              text: $bindableSettings.meetingSummaryUserName
+            )
+            .textFieldStyle(.plain)
+            .font(.stBody)
+            .settingsFieldChrome(focused: $nameFieldFocused)
+            .frame(minWidth: 180, maxWidth: 260)
+            .accessibilityIdentifier("meetings.summaries.userName")
+          }
+        }
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            notInSettingsMap: .statusLine,
+            icon: "briefcase",
+            title: LocalizedStringResource(
+              "Role or company",
+              comment: "EnviousMeet Summaries: optional user role or company row title."),
+            short: LocalizedStringResource(
+              "Optional background for summaries. A meeting's calendar invite takes priority.",
+              comment: "EnviousMeet Summaries: optional user role or company row subtitle."),
+            help: LocalizedStringResource(
+              "Gives local and cloud summary models helpful context for impromptu calls without a calendar invite.",
+              comment: "EnviousMeet Summaries: help for optional user role or company field.")
+          ) {
+            TextField(
+              String(
+                localized: "Optional, e.g. Product Lead at Acme",
+                comment: "EnviousMeet Summaries: placeholder for role or company field."),
+              text: $bindableSettings.meetingSummaryUserContext
+            )
+            .textFieldStyle(.plain)
+            .font(.stBody)
+            .settingsFieldChrome(focused: $contextFieldFocused)
+            .frame(minWidth: 180, maxWidth: 260)
+            .accessibilityIdentifier("meetings.summaries.userContext")
+          }
+        }
+      }
+    }
+    .settingsMapExemptScope(.meetingSummarySetup, when: true)
   }
 
   private var engineCards: some View {

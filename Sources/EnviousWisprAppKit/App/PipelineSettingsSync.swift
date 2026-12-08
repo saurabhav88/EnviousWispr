@@ -451,7 +451,8 @@ final class PipelineSettingsSync {
     case .warmEnginePolicy:
       audioCapture.warmEnginePolicy = settings.warmEnginePolicy
     case .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
-      .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingCallDetection,
+      .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
+      .meetingSummaryUserContext, .meetingCallDetection,
       .meetingCallAppsOff, .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
       .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage:
       // #3972, #4017, #3973: read by EnviousMeet when a meeting starts or ends; not by the

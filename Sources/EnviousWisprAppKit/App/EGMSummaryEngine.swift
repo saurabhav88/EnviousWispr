@@ -15,11 +15,30 @@ import os
 final class EGMSummaryEngine {
   static let versionLabel = "EG-M V1.0"
   static let downloadSizeLabel = "6.0 GB"
-  static let artifactRevision = "egm-1.0-g4-12b-biz-v2-s045-v52m"
+  static let artifactRevision = "egm-1.1-g4-12b-biz-v2-s045-v53"
   static let contextTokens = 49_152
   static let outputReserveTokens = 2_304
   static let loraScale = 0.45
   static let callTimeoutSeconds: Double = 900
+
+  static func formatVocabularyHint(_ words: [CustomWord]) -> String {
+    let preferredCategories: Set<WordCategory> = [.brand, .person, .acronym, .domain]
+    var seen: Set<String> = []
+    var picked: [String] = []
+    var charCount = 0
+    for word in words {
+      guard preferredCategories.contains(word.category) || word.source == .user else { continue }
+      let canonical = word.canonical.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard canonical.count >= 2 else { continue }
+      let key = canonical.lowercased()
+      guard seen.insert(key).inserted else { continue }
+      let added = picked.isEmpty ? canonical.count : canonical.count + 2
+      if charCount + added > 280 || picked.count >= 35 { break }
+      picked.append(canonical)
+      charCount += added
+    }
+    return picked.joined(separator: ", ")
+  }
 
   nonisolated static var modelDirectory: URL {
     FileManager.default.homeDirectoryForCurrentUser
@@ -66,9 +85,14 @@ final class EGMSummaryEngine {
   private(set) var isTerminating = false
   private let ownedChild = OSAllocatedUnfairLock<OwnedChild?>(initialState: nil)
   private let send: LocalPolishHelperExchange.Perform
+  private let customVocabulary: @MainActor () -> String
 
-  init(send: @escaping LocalPolishHelperExchange.Perform = LocalPolishHelperExchange.perform) {
+  init(
+    send: @escaping LocalPolishHelperExchange.Perform = LocalPolishHelperExchange.perform,
+    customVocabulary: @escaping @MainActor () -> String = { "" }
+  ) {
     self.send = send
+    self.customVocabulary = customVocabulary
   }
 
   func beginTermination() {
@@ -98,13 +122,15 @@ final class EGMSummaryEngine {
           contextTokens: Self.contextTokens,
           outputReserveTokens: Self.outputReserveTokens,
           recovery: .highlights,
-          usesEGMRecipe: true),
+          usesEGMRecipe: true,
+          customVocabularyHint: customVocabulary()),
         complete: { stage, messagesJSON in
           try await attempt.complete(stage: stage, messagesJSON: messagesJSON)
         },
         finish: { await attempt.finish() },
         borrow: { try await attempt.borrow() },
-        artifactRevision: Self.artifactRevision))
+        artifactRevision: Self.artifactRevision,
+        registerProgress: { sink in attempt.setProgressSink(sink) }))
   }
 
   private func clearOwnedChild(matching process: Process? = nil) -> OwnedChild? {
@@ -122,9 +148,20 @@ final class EGMSummaryEngine {
     private var endpoint: LocalPolishEndpoint?
     private var activeChild: OwnedChild?
     private var finished = false
+    private let progressSink = OSAllocatedUnfairLock<(@Sendable (SummaryWriteProgress) -> Void)?>(
+      initialState: nil)
 
     init(engine: EGMSummaryEngine) {
       self.engine = engine
+    }
+
+    nonisolated func setProgressSink(_ sink: @escaping @Sendable (SummaryWriteProgress) -> Void) {
+      progressSink.withLock { $0 = sink }
+    }
+
+    nonisolated func emitProgress(_ progress: SummaryWriteProgress) {
+      let sink = progressSink.withLock { $0 }
+      sink?(progress)
     }
 
     func borrow() async throws -> MeetingSummaryProviders.BorrowOutcome {
@@ -132,6 +169,7 @@ final class EGMSummaryEngine {
       if let existing = activeChild, existing.process.isRunning, endpoint != nil {
         return .ready
       }
+      emitProgress(SummaryWriteProgress(stage: .startingEngine, fraction: 0.08))
       await teardownActiveChild()
 
       guard let bundled = EGMSummaryEngine.bundledLlamaServerURL else {
@@ -191,6 +229,9 @@ final class EGMSummaryEngine {
         try await verifyLoRAAdapter(endpoint: ep, send: engine.send)
         guard !engine.isTerminating, !finished else { throw CancellationError() }
         endpoint = ep
+        emitProgress(
+          SummaryWriteProgress(
+            stage: .readingTranscript(part: nil, totalParts: nil), fraction: 0.18))
         return .ready
       } catch {
         await teardownActiveChild()
@@ -208,9 +249,20 @@ final class EGMSummaryEngine {
         throw MeetingSummary.Failure.providerFailed
       }
 
+      let band = Self.progressBand(for: stage)
+      let isAudit = stage == "pass2_audit"
+      let initialStage: SummaryWriteProgress.Stage =
+        isAudit
+        ? .checkingDetails
+        : (stage == "pass1_reduce"
+          ? .writingSummary(part: nil, totalParts: nil)
+          : .readingTranscript(part: band.part, totalParts: band.totalParts))
+      emitProgress(SummaryWriteProgress(stage: initialStage, fraction: band.start))
+
       for attemptThink in [true, false] {
         try Task.checkCancellation()
-        let maxTokens = stage == "map" ? 1792 : (attemptThink ? 3584 : 2304)
+        let isMap = stage.hasPrefix("map")
+        let maxTokens = isMap ? 1792 : (attemptThink ? 3072 : 2304)
         let payload: [String: Any] = [
           "messages": messages,
           "max_tokens": maxTokens,
@@ -224,6 +276,49 @@ final class EGMSummaryEngine {
           path: "/v1/chat/completions",
           body: body,
           timeout: .seconds(EGMSummaryEngine.callTimeoutSeconds + 10))
+
+        let pollSend = engine.send
+        let pollEndpoint = endpoint
+        let pollSink = progressSink.withLock { $0 }
+        let pollTask = Task.detached(priority: .utility) {
+          var pollTicks = 0
+          while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(450))
+            if Task.isCancelled { break }
+            let slotReq = LocalPolishHelperRequest(
+              method: .get, path: "/slots", timeout: .seconds(2))
+            guard let slotResp = try? await pollSend(slotReq, pollEndpoint),
+              slotResp.status == 200,
+              let rows = try? JSONSerialization.jsonObject(with: slotResp.body) as? [[String: Any]],
+              let first = rows.first
+            else { continue }
+            let processing = (first["is_processing"] as? Bool) ?? false
+            let next = (first["next_token"] as? [[String: Any]])?.first
+            let nDecoded = (next?["n_decoded"] as? Int) ?? 0
+            pollTicks += 1
+            let span = band.end - band.start
+            if nDecoded > 0 {
+              let genCurve = 1.0 - exp(-Double(nDecoded) / 360.0)
+              let frac = band.start + span * (0.22 + 0.78 * genCurve)
+              let activeStage: SummaryWriteProgress.Stage =
+                isAudit
+                ? .checkingDetails
+                : .writingSummary(part: band.part, totalParts: band.totalParts)
+              pollSink?(SummaryWriteProgress(stage: activeStage, fraction: frac))
+            } else if processing {
+              let prefillCurve = 1.0 - exp(-Double(pollTicks) / 8.0)
+              let frac = band.start + span * (0.20 * prefillCurve)
+              let prefillStage: SummaryWriteProgress.Stage =
+                isAudit
+                ? .checkingDetails
+                : (stage == "pass1_reduce"
+                  ? .writingSummary(part: nil, totalParts: nil)
+                  : .readingTranscript(part: band.part, totalParts: band.totalParts))
+              pollSink?(SummaryWriteProgress(stage: prefillStage, fraction: frac))
+            }
+          }
+        }
+        defer { pollTask.cancel() }
 
         let response: LocalPolishHelperResponse
         do {
@@ -338,10 +433,37 @@ final class EGMSummaryEngine {
         "--dry-penalty-last-n", "256",
         "--reasoning", "on",
         "--reasoning-format", "deepseek",
-        "--reasoning-budget", "512",
+        "--reasoning-budget", "256",
         "--lora-scaled", "\(loraPath):\(String(format: "%.4f", EGMSummaryEngine.loraScale))",
         "--sleep-idle-seconds", "120",
       ]
+    }
+
+    private struct ProgressBand: Sendable {
+      let start: Double
+      let end: Double
+      let part: Int?
+      let totalParts: Int?
+    }
+
+    private nonisolated static func progressBand(for stage: String) -> ProgressBand {
+      if stage.hasPrefix("map:") {
+        let parts = stage.dropFirst(4).split(separator: "/")
+        if parts.count == 2, let idx = Int(parts[0]), let total = Int(parts[1]), total > 0 {
+          let clamped = min(total, max(1, idx))
+          let lo = 0.18 + 0.50 * Double(clamped - 1) / Double(total)
+          let hi = 0.18 + 0.50 * Double(clamped) / Double(total)
+          return ProgressBand(start: lo, end: hi, part: clamped, totalParts: total)
+        }
+        return ProgressBand(start: 0.20, end: 0.68, part: nil, totalParts: nil)
+      }
+      if stage == "pass1_reduce" {
+        return ProgressBand(start: 0.70, end: 0.90, part: nil, totalParts: nil)
+      }
+      if stage == "pass2_audit" {
+        return ProgressBand(start: 0.90, end: 0.97, part: nil, totalParts: nil)
+      }
+      return ProgressBand(start: 0.20, end: 0.90, part: nil, totalParts: nil)
     }
 
     private func waitForHealthy(

@@ -167,6 +167,8 @@ final class MeetingSummaryOwner {
 
   private(set) var activity: [UUID: Activity] = [:]
   private(set) var previews: [UUID: Preview] = [:]
+  private(set) var writeProgress: [UUID: SummaryWriteProgress] = [:]
+  private var activeProgressAttempt: [UUID: UUID] = [:]
 
   private let deps: Dependencies
   private let documents: MeetingDocumentsOwner
@@ -223,6 +225,21 @@ final class MeetingSummaryOwner {
 
   /// A summary is being written for the meeting (waiting, calling or saving).
   func isWriting(_ meetingID: UUID) -> Bool { currentAttempt[meetingID] != nil }
+
+  private func updateWriteProgress(
+    _ meetingID: UUID, attempt: UUID, _ progress: SummaryWriteProgress
+  ) {
+    guard activeProgressAttempt[meetingID] == attempt else { return }
+    let floor = writeProgress[meetingID]?.fraction ?? 0
+    writeProgress[meetingID] = SummaryWriteProgress(
+      stage: progress.stage, fraction: max(floor, progress.fraction))
+  }
+
+  private func clearWriteProgress(_ meetingID: UUID, attempt: UUID) {
+    guard activeProgressAttempt[meetingID] == attempt else { return }
+    activeProgressAttempt[meetingID] = nil
+    writeProgress[meetingID] = nil
+  }
 
   func writingProvider(for meetingID: UUID) -> LLMProvider? {
     guard activity[meetingID] == .writing, let attempt = currentAttempt[meetingID] else {
@@ -830,6 +847,17 @@ final class MeetingSummaryOwner {
     let notesText =
       inputs.sources.flatMap { $0.notes.isEmpty ? nil : $0.taggedNotes } ?? inputs.notes
     let answer: MeetingSummary.Written
+    activeProgressAttempt[meetingID] = attempt
+    writeProgress[meetingID] = nil
+    defer { clearWriteProgress(meetingID, attempt: attempt) }
+    let emitProgress: @Sendable (SummaryWriteProgress) -> Void = { [weak self] progress in
+      Task { @MainActor [weak self] in
+        self?.updateWriteProgress(meetingID, attempt: attempt, progress)
+      }
+    }
+    prepared.registerProgress?(emitProgress)
+    var window = prepared.window
+    window.onProgress = emitProgress
     do {
       let callTimeout =
         local
@@ -838,7 +866,7 @@ final class MeetingSummaryOwner {
           : deps.localCallTimeoutSeconds)
         : deps.hostedCallTimeoutSeconds
       answer = try await deps.write(
-        transcriptText, notesText, inputs.factsBlock, prepared.window,
+        transcriptText, notesText, inputs.factsBlock, window,
         callTimeout, references, admit,
         complete)
     } catch let failure as MeetingSummary.Failure {

@@ -36,13 +36,18 @@ public enum MeetingSummaryProviders {
     /// size too), captured with the attempt. The attempt's saved configuration identity uses
     /// this, not a later reading of Settings. nil for a provider with no local artifact.
     public let artifactRevision: String?
+    /// Optional hook allowing `MeetingSummaryOwner` to attach a progress callback per attempt.
+    public let registerProgress:
+      (@Sendable (@escaping @Sendable (SummaryWriteProgress) -> Void) -> Void)?
 
     public init(
       execution: MeetingSummary.Execution, window: MeetingSummary.Window,
       complete: @escaping MeetingSummary.Complete,
       finish: @escaping @Sendable () async -> Void = {},
       borrow: (@Sendable () async throws -> BorrowOutcome)? = nil,
-      artifactRevision: String? = nil
+      artifactRevision: String? = nil,
+      registerProgress: (@Sendable (@escaping @Sendable (SummaryWriteProgress) -> Void) -> Void)? =
+        nil
     ) {
       self.artifactRevision = artifactRevision
       self.execution = execution
@@ -50,6 +55,7 @@ public enum MeetingSummaryProviders {
       self.complete = complete
       self.finish = finish
       self.borrow = borrow
+      self.registerProgress = registerProgress
     }
   }
 
