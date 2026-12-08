@@ -1733,6 +1733,27 @@ struct ObservedCorrectionWatcherTests {
     #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
   }
 
+  @Test("a witness removed while the save waits is dropped even when the text also moved")
+  func witnessGoneAndTextMovedDrops() async throws {
+    await memory.recordUndo(Self.firstGarble)
+    await memory.recordUndo(Self.firstGarble)
+    let hold = QueueHold()
+    library.holdNextAction = hold.wait
+    let watcher = makeWatcher()
+    defer {
+      hold.open()
+      withExtendedLifetime(watcher) {}
+    }
+    await lookAlikePaste(watcher, starts: 1)
+    observer.fire(.settled(region: Self.lookAlikeFixed, evidence: .strong))
+    try #require(await waitUntil { hold.isWaiting })
+    _ = await memory.removeBlocked(Self.firstGarble)
+    observer.fire(.changed(region: "Ask  WisprEyes today"))
+    hold.open()
+    #expect(await savedNothing(watcher))
+    #expect(watcher.keptForNextSettle == 0, "dropped, never held again")
+  }
+
   @Test("an unverified read while the save waits keeps the look-alike for the next settle")
   func unverifiedReadKeepsTheHold() async throws {
     await memory.recordJudgeRefusal(Self.firstGarble)
@@ -1904,8 +1925,16 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask  WisprEyes today", evidence: .strong))
     observer.fire(.ended(.focusChanged))
     try #require(await waitUntil { endedRows == 1 }, "both settles were handled")
-    if removeWitness { _ = await memory.removeBlocked(Self.firstGarble) }
+    // The first save is kept (its text moved); the end replay's save is parked next, and the
+    // witness is removed only then.
+    let replayHold = QueueHold()
+    library.holdNextAction = replayHold.wait
+    defer { replayHold.open() }
     hold.open()
+    try #require(await waitUntil { replayHold.isWaiting }, "the replay's save started")
+    #expect(watcher.keptForNextSettle == 1)
+    if removeWitness { _ = await memory.removeBlocked(Self.firstGarble) }
+    replayHold.open()
     if removeWitness {
       #expect(await savedNothing(watcher, saves: 2), "the replay ran and dropped it")
     } else {

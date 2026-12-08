@@ -746,8 +746,20 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // before this paste, to the same word (the exact pair keeps precedence).
     var judged: [CorrectionCandidateFilter.Filtered] = []
     for f in eligible {
-      guard case .candidate(let expectedTarget) = f.disposition,
-        deps.memory.isVerified,
+      guard case .candidate(let expectedTarget) = f.disposition, deps.memory.isVerified else {
+        judged.append(f)
+        continue
+      }
+      let isRepeat = deps.memory.isRepeat(f.pairKey)
+      // A strong settle whose text moved is skipped below; it must not spend the allowance the
+      // current settle needs (a weak hold is kept and rechecked at release, so it may).
+      let staleStrong = evidence == .strong && watch?.revision != revision
+      let allowanceLeft =
+        (watch?.lookAlikeLookups ?? Self.maxLookAlikeLookupsPerPaste) < Self.maxLookAlikeLookupsPerPaste
+      let lookAlikeBaseline = !isRepeat && !staleStrong && allowanceLeft ? witnessBaseline : nil
+      // The shape scan reads the paste from its start, so only a fix that can take a shortcut
+      // pays for it, and a fix that fails it spends no look-alike check.
+      guard isRepeat || lookAlikeBaseline != nil,
         RepeatShapeGuard.passes(
           corrected: f.run.coreReplacement, startToken: f.run.originalRange.lowerBound,
           pasted: target.pastedText)
@@ -757,13 +769,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
       var lookAlike: LookAlikeEvidence?
-      let isRepeat = deps.memory.isRepeat(f.pairKey)
-      // A strong settle whose text moved is skipped below; it must not spend the allowance the
-      // current settle needs (a weak hold is kept and rechecked at release, so it may).
-      let staleStrong = evidence == .strong && watch?.revision != revision
-      if !isRepeat, !staleStrong, let baseline = witnessBaseline,
-        let spent = watch?.lookAlikeLookups, spent < Self.maxLookAlikeLookupsPerPaste
-      {
+      if let baseline = lookAlikeBaseline, let spent = watch?.lookAlikeLookups {
         watch?.lookAlikeLookups = spent + 1
         let evidence = LookAlikeEvidence(baseline: baseline, settleEpoch: forgetEpoch)
         if hasWitness(evidence, original: f.run.coreOriginal, corrected: f.run.coreReplacement) {
@@ -1050,23 +1056,25 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         stillWanted: { [weak self] in
           // Asked again after the learn's final read of the memory: a repeat is learned without
           // a judge only while that read still says the judge refused it.
-          guard let self, stillWanted(generation: gen, revision: revision),
+          guard let self else { return false }
+          // #5281 plan §3.5: a Forget, a replaced store or a verified memory without the witness
+          // is terminal, so it is classified before a moved text puts the save back on hold. An
+          // unverified read is retryable.
+          if via == .repeatLookAlike, deps.memory.isVerified {
+            guard let lookAlike, hasWitness(lookAlike, original: original, corrected: corrected)
+            else {
+              lookAlikeGone.value = true
+              return false
+            }
+          }
+          guard stillWanted(generation: gen, revision: revision),
             !afterEnd || endReleaseSnapshot(generation: gen) != nil
           else { return false }
           switch via {
           case .judge: return true
           case .repeat:
             return deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
-          case .repeatLookAlike:
-            // An unverified read is retryable; a Forget, a replaced store or a verified memory
-            // without the witness is terminal (#5281 plan §3.5).
-            guard deps.memory.isVerified else { return false }
-            guard let lookAlike, hasWitness(lookAlike, original: original, corrected: corrected)
-            else {
-              lookAlikeGone.value = true
-              return false
-            }
-            return true
+          case .repeatLookAlike: return deps.memory.isVerified
           }
         })
       let pairKey = CorrectionPairKey.make(original: original, corrected: corrected)
