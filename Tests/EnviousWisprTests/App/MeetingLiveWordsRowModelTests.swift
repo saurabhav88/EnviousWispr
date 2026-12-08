@@ -659,6 +659,20 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
   }
 
+  @Test("#5282: a bridge press after an engine switch whose refresh has not landed writes nothing")
+  func bridgeAfterEngineSwitchWritesNothing() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    // The engine changes elsewhere; the row has not re-read yet.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal, "the switch is not undone")
+    #expect(rig.settings.meetingLiveWordsLanguage == "en")
+  }
+
   @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")
   func pickWithNoEngineSaved() async throws {
     let rig = Rig(dictation: .locked("de"))

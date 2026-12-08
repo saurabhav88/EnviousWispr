@@ -360,7 +360,7 @@ enum MeetingSetupHowToCopy {
         "Watch the live transcript in History",
         comment: "EnviousMeet setup: how-it-works card 5 title."),
       line: LocalizedStringResource(
-        "First turn on Live Preview in EnviousMeet settings under Models. Then open History and choose Meetings: the meeting you are recording shows its words as people talk.",
+        "First turn on Live Preview in EnviousMeet settings under Transcription. Then open History and choose Meetings: the meeting you are recording shows its words as people talk.",
         comment: "EnviousMeet setup: how-it-works card 5 line. Meetings is the name of History's meetings tab."),
       illustration: LocalizedStringResource(
         "Example: History's Meetings tab with a recording in progress and its words appearing.",

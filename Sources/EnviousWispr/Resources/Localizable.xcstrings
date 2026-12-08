@@ -15478,25 +15478,25 @@
         }
       }
     },
-    "Choose it now; it downloads after the meeting." : {
+    "Choose it now; download it after the meeting." : {
       "comment" : "EnviousMeet Live Preview language window (Apple), during a meeting: the line under a language that needs a download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jetzt auswählen; der Download startet nach dem Meeting."
+            "value" : "Jetzt auswählen und nach dem Meeting laden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez-la maintenant ; elle sera téléchargée après la réunion."
+            "value" : "Choisissez-la maintenant ; téléchargez-la après la réunion."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elígelo ahora; se descargará después de la reunión."
+            "value" : "Elígelo ahora; descárgalo después de la reunión."
           }
         }
       }
@@ -26570,25 +26570,25 @@
         }
       }
     },
-    "First turn on Live Preview in EnviousMeet settings under Models. Then open History and choose Meetings: the meeting you are recording shows its words as people talk." : {
+    "First turn on Live Preview in EnviousMeet settings under Transcription. Then open History and choose Meetings: the meeting you are recording shows its words as people talk." : {
       "comment" : "EnviousMeet setup: how-it-works card 5 line. Meetings is the name of History's meetings tab.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktiviere zuerst die Live-Vorschau in den EnviousMeet-Einstellungen unter „Modelle“. Öffne dann den Verlauf und wähle „Meetings“: Beim laufenden Meeting erscheint das Gesagte, während die Teilnehmenden sprechen."
+            "value" : "Aktiviere zuerst die Live-Vorschau in den EnviousMeet-Einstellungen unter „Transkription“. Öffne dann den Verlauf und wähle „Meetings“: Beim laufenden Meeting erscheint das Gesagte, während die Teilnehmenden sprechen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez d’abord l’Aperçu en direct dans les réglages d’EnviousMeet, sous Modèles. Ouvrez ensuite l’Historique et choisissez « Réunions » : la réunion que vous enregistrez affiche les paroles au fil des échanges."
+            "value" : "Activez d’abord l’Aperçu en direct dans les réglages d’EnviousMeet, sous Transcription. Ouvrez ensuite l’Historique et choisissez « Réunions » : vous verrez le texte de la réunion en cours d’enregistrement s’afficher au fil des échanges."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Primero activa “Vista previa en tiempo real” en Ajustes de EnviousMeet > Modelos. Después abre el Historial y selecciona “Reuniones”. Verás el texto de la reunión que estás grabando a medida que los participantes hablen."
+            "value" : "Primero activa “Vista previa en tiempo real” en Ajustes de EnviousMeet > Transcripción. Después abre el Historial y selecciona “Reuniones”. Verás el texto de la reunión que estás grabando a medida que los participantes hablen."
           }
         }
       }
@@ -33931,25 +33931,25 @@
         }
       }
     },
-    "Live Preview is not set up. Choose an engine in EnviousMeet settings, Models, Live Preview." : {
+    "Live Preview is not set up. Choose an engine in EnviousMeet settings, Transcription, Live Preview." : {
       "comment" : "History, a recording meeting: no Live Preview engine and language are chosen yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Live-Vorschau ist nicht eingerichtet. Wähle in den EnviousMeet-Einstellungen unter „Modelle“ im Bereich „Live-Vorschau“ eine Engine."
+            "value" : "Die Live-Vorschau ist nicht eingerichtet. Wähle in den EnviousMeet-Einstellungen unter „Transkription“ im Bereich „Live-Vorschau“ eine Engine."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Aperçu en direct n’est pas configuré. Choisissez un moteur dans les réglages d’EnviousMeet, sous Modèles > Aperçu en direct."
+            "value" : "L’Aperçu en direct n’est pas configuré. Choisissez un moteur dans les réglages d’EnviousMeet, sous Transcription > Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real no está configurada. Elige un motor en los ajustes de EnviousMeet, en Modelos > Vista previa en tiempo real."
+            "value" : "La Vista previa en tiempo real no está configurada. Elige un motor en los ajustes de EnviousMeet, en Transcripción > Vista previa en tiempo real."
           }
         }
       }
@@ -34069,48 +34069,48 @@
         }
       }
     },
-    "Live Preview needs Apple's %@ model. Download it in EnviousMeet settings, Models, Live Preview." : {
+    "Live Preview needs Apple's %@ model. Download it in EnviousMeet settings, Transcription, Live Preview." : {
       "comment" : "History, a recording meeting: Apple's meeting speech model for the chosen language is not downloaded. The placeholder is a language name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für die Live-Vorschau wird Apples Modell für %@ benötigt. Lade es in den EnviousMeet-Einstellungen unter „Modelle“ im Bereich „Live-Vorschau“ herunter."
+            "value" : "Für die Live-Vorschau wird Apples Modell für %@ benötigt. Lade es in den EnviousMeet-Einstellungen unter „Transkription“ im Bereich „Live-Vorschau“ herunter."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Aperçu en direct nécessite le modèle %@ d’Apple. Téléchargez-le dans les réglages d’EnviousMeet, sous Modèles > Aperçu en direct."
+            "value" : "L’Aperçu en direct nécessite le modèle d’Apple pour la langue %@. Téléchargez-le dans les réglages d’EnviousMeet, sous Transcription > Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real necesita el modelo de Apple para %@. Descárgalo en los ajustes de EnviousMeet, en Modelos > Vista previa en tiempo real."
+            "value" : "La Vista previa en tiempo real necesita el modelo de Apple para %@. Descárgalo en los ajustes de EnviousMeet, en Transcripción > Vista previa en tiempo real."
           }
         }
       }
     },
-    "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Models, Live Preview." : {
+    "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview." : {
       "comment" : "History, a recording meeting: the Universal engine chosen for Live Preview is not downloaded.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für die Live-Vorschau wird die Engine „Universal“ benötigt. Lade sie in den EnviousMeet-Einstellungen unter „Modelle“ im Bereich „Live-Vorschau“ herunter."
+            "value" : "Für die Live-Vorschau wird die Engine „Universal“ benötigt. Lade sie in den EnviousMeet-Einstellungen unter „Transkription“ im Bereich „Live-Vorschau“ herunter."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Aperçu en direct nécessite le moteur « Universal ». Téléchargez-le dans les réglages d’EnviousMeet, sous Modèles > Aperçu en direct."
+            "value" : "L’Aperçu en direct nécessite le moteur « Universal ». Téléchargez-le dans les réglages d’EnviousMeet, sous Transcription > Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real necesita el motor Universal. Descárgalo en los ajustes de EnviousMeet, en Modelos > Vista previa en tiempo real."
+            "value" : "La Vista previa en tiempo real necesita el motor Universal. Descárgalo en los ajustes de EnviousMeet, en Transcripción > Vista previa en tiempo real."
           }
         }
       }

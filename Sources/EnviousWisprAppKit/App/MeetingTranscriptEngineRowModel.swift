@@ -59,7 +59,10 @@ final class MeetingTranscriptEngineRowModel {
   func lockOnWhisper(_ code: String) -> Bool {
     environment.settings.meetingLanguageMode = .locked(code)
     environment.settings.meetingTranscriptEngine = .whisper
+    // The shared setup row's gates: no download while a meeting runs or Whisper's files are
+    // being removed (a removal cancels the transfer and deletes its files).
     guard environment.whisperSetup.setupState == .notDownloaded,
+      !environment.whisperSetup.isRemoving,
       MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive())
     else { return false }
     environment.whisperSetup.downloadModel()

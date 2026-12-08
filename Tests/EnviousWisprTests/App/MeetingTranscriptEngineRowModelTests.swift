@@ -52,6 +52,36 @@ struct MeetingTranscriptEngineRowModelTests {
     }
   }
 
+  /// #5282 review: a Needs Whisper pick saves the engine and language but never starts setup
+  /// while Whisper's leftover files are being removed.
+  @Test("#5282: a Whisper language pick during a Whisper removal saves but starts no download")
+  func whisperPickDuringRemoval() async throws {
+    final class Park { var removal: CheckedContinuation<WhisperRemoveNotice?, Never>? }
+    let park = Park()
+    let parked = FastAdmissionReadSignals()
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    let setup = WhisperSetupService(
+      engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded },
+      removeModelAction: {
+        await withCheckedContinuation { continuation in
+          park.removal = continuation
+          parked.record(nil)
+        }
+      })
+    setup.isDictationInFlight = { false }
+    setup.isMeetingActive = { false }
+    await setup.detectState()
+    let model = MeetingTranscriptEngineRowModel(
+      environment: .init(settings: settings, whisperSetup: setup))
+    setup.removeModel()
+    try #require(setup.isRemoving)
+    try #require(await parked.wait(after: 0), "the removal never started")
+    #expect(model.lockOnWhisper("de") == false, "no setup while the files are removed")
+    #expect(settings.meetingTranscriptEngine == .whisper)
+    #expect(settings.meetingLanguageMode == .locked("de"))
+    park.removal?.resume(returning: nil)
+  }
+
   @Test("the two-engines warning shows exactly when meetings and dictation use different engines")
   func mismatchWarning() async {
     let rig = Rig(whisper: .ready)

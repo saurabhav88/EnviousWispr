@@ -57,8 +57,16 @@ enum MeetingLiveWordsChoice {
   /// languages and the transcript's are catalogue codes; Apple matches its own tags by base code.
   static func catalogueCode(_ tag: String) -> String {
     // #5282: Apple's Hong Kong Chinese is Cantonese, the catalogue's `yue`, never Mandarin `zh`.
-    if ApplePreviewEngineResolver.isCantonese(tag) { return "yue" }
+    if isSpokenCantonese(tag) { return "yue" }
     return LanguageLockOptions.catalogueCode(forPackTag: tag) ?? baseCode(tag)
+  }
+
+  /// #5282: whether `tag` names spoken Cantonese. Apple's pack tags `zh-HK` and `zh-Hant-HK`
+  /// and `yue` do; a Simplified Hong Kong locale (`zh-Hans-HK`, a system locale guess) is
+  /// Mandarin, as Apple's own resolver reads it (`zh-CN`).
+  static func isSpokenCantonese(_ tag: String) -> Bool {
+    guard ApplePreviewEngineResolver.isCantonese(tag) else { return false }
+    return Locale.Language.Components(identifier: tag).script?.identifier != "Hans"
   }
 
   /// #5282: the region a bare code downloads in when this Mac's region is not one Apple offers
@@ -199,8 +207,10 @@ enum MeetingLiveWordsChoice {
       let chinese = ["zh", "yue"].contains(requested.languageCode?.identifier ?? "")
       let cantonese = ApplePreviewEngineResolver.isCantonese(fullMatch ?? code)
       let inScript: (String) -> Bool = { tag in
-        guard let script else { return true }
+        // #5282: the spoken language holds for a bare code too (`zh` never takes `zh-HK`, `yue`
+        // never takes `zh-CN`); only the script check is skipped without a region or script.
         if chinese, ApplePreviewEngineResolver.isCantonese(tag) != cantonese { return false }
+        guard let script else { return true }
         let maximal = Locale.Language(identifier: tag).maximalIdentifier
         return Locale.Language.Components(identifier: maximal).script == script
       }
@@ -235,7 +245,7 @@ enum MeetingLiveWordsChoice {
   ) async -> String? {
     guard let current else { return nil }
     // #5282: Cantonese stays Cantonese across a switch (its base code alone reads as Mandarin).
-    let from = ApplePreviewEngineResolver.isCantonese(current) ? "yue" : baseCode(current)
+    let from = isSpokenCantonese(current) ? "yue" : baseCode(current)
     return await language(
       for: engine, from: from, inventory: inventory, appleEquivalent: appleEquivalent)
   }

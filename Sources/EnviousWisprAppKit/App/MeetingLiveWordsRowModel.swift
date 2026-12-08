@@ -443,9 +443,23 @@ final class MeetingLiveWordsRowModel {
   func applyBridge(_ shown: Bridge) async {
     guard bridge == shown, case .locked(let code) = transcriptLanguage, code == shown.transcript
     else { return }
+    // The offer must still follow from the SAVED choice: an engine switch whose refresh has not
+    // landed yet leaves `bridge` and `selectedEngine` describing the old engine.
+    let settings = environment.settings
+    let engine = settings.meetingLiveWordsEngine
+    let live = settings.meetingLiveWordsLanguage
+    let transcript = settings.meetingLanguageMode
+    guard let inventory,
+      await Self.bridge(
+        engine: engine, live: live, transcript: transcript, inventory: inventory,
+        appleEquivalent: environment.choice.appleEquivalent) == shown,
+      // Nothing moved while the offer was re-read.
+      settings.meetingLiveWordsEngine == engine, settings.meetingLiveWordsLanguage == live,
+      settings.meetingLanguageMode == transcript
+    else { return }
     switch shown {
     case .useSame(_, let tag):
-      guard let engine = selectedEngine else { return }
+      guard let engine else { return }
       selectionGeneration += 1
       environment.settings.commitMeetingLiveWordsChoice(engine: engine, language: tag)
       await refresh()

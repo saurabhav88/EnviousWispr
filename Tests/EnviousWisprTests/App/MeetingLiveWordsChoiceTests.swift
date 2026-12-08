@@ -248,6 +248,26 @@ struct MeetingLiveWordsChoiceTests {
       "a switch back keeps Cantonese, never Mandarin")
   }
 
+  /// #5282 review: the spoken language holds for a bare code too, and a Simplified Hong Kong
+  /// locale guess is Mandarin.
+  @Test("Mandarin and Cantonese never stand in for each other, even from a bare code")
+  func mandarinAndCantoneseApart() async {
+    #expect(Choice.catalogueCode("zh-Hans-HK") == "zh", "Apple reads it as Mandarin zh-CN")
+    #expect(Choice.catalogueCode("zh-Hant-HK") == "yue")
+    var inventory = Self.inventory
+    inventory.appleSupportedTags = ["zh-CN", "zh-HK"]
+    inventory.appleInstalledTags = []
+    inventory.macRegion = "HK"
+    let apple: @Sendable (String) async -> String? = { ["zh": "zh-CN", "yue": "zh-HK"][$0] }
+    #expect(
+      await Choice.language(for: .apple, from: "zh", inventory: inventory, appleEquivalent: apple)
+        == "zh-CN", "a Hong Kong Mac's Mandarin is never the Cantonese pack")
+    inventory.appleInstalledTags = ["zh-CN"]
+    #expect(
+      await Choice.language(for: .apple, from: "yue", inventory: inventory, appleEquivalent: apple)
+        == "zh-HK", "Cantonese never reuses the installed Mandarin pack")
+  }
+
   @Test("Partial choices keep what the user stored")
   func partialChoices() async {
     // Engine only (a switch cleared the language): not set up until a language is picked; a
