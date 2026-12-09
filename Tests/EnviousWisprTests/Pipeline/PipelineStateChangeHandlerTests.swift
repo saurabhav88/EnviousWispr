@@ -362,12 +362,38 @@ struct PipelineStateChangeHandlerTests {
     #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
     let notice = try #require(cardTerms.translationNotice)
     #expect(notice.sentence == Self.translationSentence)
-    // If the card does not render, the held warning writes the slot once, with the words the
-    // folded warning would have had.
+    // A card that declines in the completion's own turn shows the held warning at once, once,
+    // with the words the folded warning would have had (Codex whole-diff round 8).
     notice.showFallbackWarning()
     notice.showFallbackWarning()
+    #expect(callbacks.scheduleWarningCount == 0)
+    #expect(
+      overlay.calls == [
+        OverlaySpy.Call(intent: .hidden),
+        OverlaySpy.Call(intent: .warning(reason: .translationFailed(message: fallback))),
+      ])
+
+    // A card that declines after the completion's turn writes the delayed slot instead, which
+    // never replaces a newer take's overlay.
+    let later = try #require(
+      handler.handle(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: .hidden,
+        lastPolishNotice: PolishNotice(
+          leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+        currentTranscript: Self.makeTranscript(pasteTier: pasteTier),
+        historySaved: true,
+        historySaveReason: nil,
+        polishSetupBlocked: true,
+        polishSetupReason: "OpenAI needs an API key",
+        translationLeadSentence: Self.leadSentence
+      ).translationNotice)
+    later.completionTurnEnded()
+    later.showFallbackWarning()
+    later.showFallbackWarning()
     #expect(callbacks.scheduleWarningCount == 1)
     #expect(callbacks.polishWarningReason == .translationFailed(message: fallback))
+    #expect(overlay.calls.count == 3, "a late decline showed nothing now")
   }
 
   @Test("#5005: a setup-blocked translate take that fell back to the clipboard says all of it now")

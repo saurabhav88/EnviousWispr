@@ -41,7 +41,8 @@ enum PipelineStateChangeDispatch {
     // #5005: the setup reason a failed translation's warning carries in the card's place.
     let polishSetupReason =
       driver.lastPolishSetupBlocked
-      ? driver.concludedPolishTake.flatMap { PolishSetupSurfaceCopy.shortReason(for: $0) } : nil
+      ? driver.concludedPolishTake.flatMap { PolishSetupSurfaceCopy.translationSetupReason(for: $0) }
+      : nil
     let cardTerms = handler.handle(
       to: newState,
       pipelineOverlayIntent: driver.overlayIntent,
@@ -75,6 +76,9 @@ enum PipelineStateChangeDispatch {
     driver.deliverPolishTakeOutcome(
       mayOfferCard: clipboardCopy == nil && !cardTerms.withholdsSetupCard,
       translation: cardTerms.translationNotice)
+    // A card that declined above did so in this completion's turn and showed the warning now;
+    // one that declines later uses the delayed slot.
+    cardTerms.translationNotice?.completionTurnEnded()
   }
 
   /// #5005 §3.7: the words the overlay would have shown for the disclosure a failed

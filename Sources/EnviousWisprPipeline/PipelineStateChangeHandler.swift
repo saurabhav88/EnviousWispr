@@ -11,22 +11,36 @@ package typealias PendingTranscriptRefresh = @MainActor (
 /// #5005 §3.7, §9: a setup-blocked Record and translate take's translation disclosure, handed
 /// to the AI polish setup card. The card shows `sentence`; if the card does not render and stay
 /// valid (declined, refused, withdrawn, cancelled while pending), its owner calls
-/// `showFallbackWarning()`, which writes the take's single warning slot with the warning the
-/// completion held back. One-shot: only the first call writes; later calls do nothing.
+/// `showFallbackWarning()`. One-shot: only the first call writes; later calls do nothing.
+/// A decline in the completion's own turn (before `completionTurnEnded()`) shows the warning at
+/// once (`immediate`), so a dictation started right after cannot cancel it (Codex whole-diff
+/// round 8). A later one (a card withdrawn or cancelled after the completion) writes the take's
+/// delayed warning slot (`fallback`), which shows only while that take is still the completed
+/// one, so it never replaces a newer take's overlay.
 @MainActor
 public final class SetupCardTranslationNotice {
   /// The translation sentence the card adds to its body (`PolishNotice.translationFailureText`).
   public let sentence: String
+  private var immediate: (@MainActor () -> Void)?
   private var fallback: (@MainActor () -> Void)?
 
-  public init(sentence: String, fallback: @escaping @MainActor () -> Void) {
+  public init(
+    sentence: String, immediate: (@MainActor () -> Void)? = nil,
+    fallback: @escaping @MainActor () -> Void
+  ) {
     self.sentence = sentence
+    self.immediate = immediate
     self.fallback = fallback
   }
 
+  /// The completion that made this notice has finished handing it on; a later decline uses the
+  /// delayed slot.
+  public func completionTurnEnded() { immediate = nil }
+
   /// Writes the held warning once. Nothing after the first call.
   public func showFallbackWarning() {
-    let pending = fallback
+    let pending = immediate ?? fallback
+    immediate = nil
     fallback = nil
     pending?()
   }
@@ -237,7 +251,10 @@ public final class PipelineStateChangeHandler {
         let lead = primary.flatMap { translationLeadSentence($0) }
         let message = Self.translationDisclosure(lead: lead, setupReason: setupReason)
         translationNotice = SetupCardTranslationNotice(
-          sentence: PolishNotice.translationFailureText
+          sentence: PolishNotice.translationFailureText,
+          immediate: { [showOverlay] in
+            showOverlay(.warning(reason: .translationFailed(message: message)))
+          }
         ) { [schedulePolishFailedWarning] in
           schedulePolishFailedWarning(.translationFailed(message: message))
         }
