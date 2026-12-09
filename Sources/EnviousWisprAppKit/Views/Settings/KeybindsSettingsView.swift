@@ -304,7 +304,9 @@ private struct KeybindSettingsRow: View {
         Text(Self.notActiveMessage(taker: taker, bindings: armedBindings))
           .font(.stRowHelper).foregroundStyle(.stAccent)
           .fixedSize(horizontal: false, vertical: true)
-      } else if dictationRuntime.isCurrentBindingConflicted(role),
+      } else if KeybindRowAvailability.showsExternalConflict(
+        role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible,
+        isCurrentBindingConflicted: dictationRuntime.isCurrentBindingConflicted(role)),
         case .keyboard(let code, let modifiers) = binding.wrappedValue
       {
         // Internal displacement cannot see Carbon's refusal of the saved chord.
@@ -338,6 +340,17 @@ enum KeybindRowAvailability {
   /// Whether the Record and translate row shows its "choose a cloud model" note.
   static func showsTranslateUnavailableNote(recordTranslatedEligible: Bool) -> Bool {
     !captureEnabled(role: .recordTranslated, recordTranslatedEligible: recordTranslatedEligible)
+  }
+
+  /// Whether the row says macOS refused its saved chord ("taken by another app, choose another").
+  /// Never while the field is greyed: an ineligible Record and translate key is not registered, so
+  /// a refusal remembered from before is stale advice about a key that is not trying to work.
+  /// Registration checks the chord again when the key comes back, and the row follows that answer.
+  static func showsExternalConflict(
+    role: ShortcutRole, recordTranslatedEligible: Bool, isCurrentBindingConflicted: Bool
+  ) -> Bool {
+    isCurrentBindingConflicted
+      && captureEnabled(role: role, recordTranslatedEligible: recordTranslatedEligible)
   }
 }
 

@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 import SwiftParser
-import SwiftUI
 import SwiftSyntax
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
@@ -117,7 +117,8 @@ struct KeybindRowDefaultsTests {
     #expect(service.cancelBinding == ShortcutRole.cancel.defaultBinding)
     #expect(service.recordUnpolishedBinding == .unbound)
     #expect(service.recordTranslatedBinding == .unbound)
-    #expect(service.recordTranslatedEligible == false, "greyed until the model is known to translate")
+    #expect(
+      service.recordTranslatedEligible == false, "greyed until the model is known to translate")
     #expect(service.quickAddBinding == ShortcutRole.quickAdd.defaultBinding)
     #expect(service.binding(for: .pasteLast) == ShortcutRole.pasteLast.defaultBinding)
     #expect(service.binding(for: .copyLast) == ShortcutRole.copyLast.defaultBinding)
@@ -198,7 +199,8 @@ struct KeybindRowDefaultsTests {
 
   // MARK: - Record and translate (#5005)
 
-  @Test("The Keybinds page lists Record and translate after Record without AI Polish, with its map id")
+  @Test(
+    "The Keybinds page lists Record and translate after Record without AI Polish, with its map id")
   func recordTranslatedRowIsListed() throws {
     let block = try Self.rowBlock(role: "recordTranslated")
     #expect(block.contains("map: .id(.recordTranslatedKeybind)"), "\(block)")
@@ -213,8 +215,10 @@ struct KeybindRowDefaultsTests {
         .as(MemberAccessExprSyntax.self)?.declName.baseName.text
     }
     #expect(
-      order == ["record", "recordUnpolished", "recordTranslated", "cancel", "quickAdd", "pasteLast",
-        "copyLast"], "\(order)")
+      order == [
+        "record", "recordUnpolished", "recordTranslated", "cancel", "quickAdd", "pasteLast",
+        "copyLast",
+      ], "\(order)")
     // The node a search lands on: always present, on Keybinds, its own arrival target.
     let node = SettingsMap.node(.recordTranslatedKeybind)
     #expect(node.destination == .keybinds && node.visibility == .always)
@@ -251,6 +255,48 @@ struct KeybindRowDefaultsTests {
     }
     #expect(KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: false))
     #expect(!KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: true))
+  }
+
+  /// When this fails, a greyed Record and translate row tells the person another app took its keys
+  /// and to choose another, about a key that is not even trying to work, or a live row hides a real
+  /// refusal.
+  @Test(
+    "A greyed Record and translate row hides the taken-by-another-app status; live rows show it")
+  func externalConflictFollowsEligibility() throws {
+    for role in ShortcutRole.allCases {
+      for eligible in [false, true] {
+        // Nothing refused: no row ever shows it.
+        #expect(
+          !KeybindRowAvailability.showsExternalConflict(
+            role: role, recordTranslatedEligible: eligible, isCurrentBindingConflicted: false),
+          "\(role) eligible=\(eligible)")
+        // Refused: shown, except on the greyed Record and translate row.
+        let shown = KeybindRowAvailability.showsExternalConflict(
+          role: role, recordTranslatedEligible: eligible, isCurrentBindingConflicted: true)
+        #expect(shown == (role != .recordTranslated || eligible), "\(role) eligible=\(eligible)")
+      }
+    }
+    // The row's status asks the service through this helper and nowhere else.
+    let source = try Self.executableSource()
+    let reads =
+      source.components(separatedBy: "dictationRuntime.isCurrentBindingConflicted(")
+      .count - 1
+    #expect(reads == 1, "the row reads the refusal once, inside the helper call")
+    let tree = CachedSwiftParser.parse(source: source)
+    let row = try #require(
+      tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        .first { $0.name.text == "KeybindSettingsRow" })
+    let calls = CallCollector(viewMode: .sourceAccurate)
+    calls.walk(row)
+    let helper = calls.calls.filter { $0.memberName == "showsExternalConflict" }
+    #expect(helper.count == 1, "\(helper.map(\.description))")
+    #expect(helper.first?.argument("role") == "role")
+    #expect(
+      helper.first?.argument("recordTranslatedEligible")
+        == "dictationRuntime.recordTranslatedEligible")
+    #expect(
+      helper.first?.argument("isCurrentBindingConflicted")
+        == "dictationRuntime.isCurrentBindingConflicted(role)")
   }
 
   @Test("The key field and Change have distinct VoiceOver names, and a greyed Change says why")
@@ -308,7 +354,8 @@ struct KeybindRowDefaultsTests {
   /// The accessory's controls, read structurally: which value enables Change and what each button's
   /// action calls. A press cannot be driven offscreen (SwiftUI builds its accessibility tree lazily,
   /// `RenderedPillHarness`), so the wiring is pinned here and the press itself is a Live UAT row.
-  @Test("The row reads the eligibility the hotkey service uses and binds every control to the model")
+  @Test(
+    "The row reads the eligibility the hotkey service uses and binds every control to the model")
   func rowReadsThePublishedEligibility() throws {
     let source = try Self.executableSource()
     // The one published value (`DictationRuntime.recordTranslatedEligible`) feeds the row, the
@@ -338,29 +385,48 @@ struct KeybindRowDefaultsTests {
     let notices = calls.calls.filter { $0.calleeName == "InsetNotice" }
     #expect(notices.count == 1, "\(notices.map(\.description))")
     #expect(notices.first?.argument("linkedMarkdown") == "model.reasonMarkdown")
-    #expect(notices.first?.trailingClosureBody == "TranslateKeyAccessoryModel.openAIPolish(navigation)")
-    #expect(calls.calls.contains { $0.memberName == "accessibilityHint" && $0.description.contains("model.changeAccessibilityHint") })
-    #expect(calls.calls.contains { $0.memberName == "accessibilityLabel" && $0.description.contains("model.changeAccessibilityLabel") })
-    #expect(calls.calls.contains { $0.memberName == "sheet" && $0.argument("onDismiss") == "returnFocusToChange" })
+    #expect(
+      notices.first?.trailingClosureBody == "TranslateKeyAccessoryModel.openAIPolish(navigation)")
+    #expect(
+      calls.calls.contains {
+        $0.memberName == "accessibilityHint"
+          && $0.description.contains("model.changeAccessibilityHint")
+      })
+    #expect(
+      calls.calls.contains {
+        $0.memberName == "accessibilityLabel"
+          && $0.description.contains("model.changeAccessibilityLabel")
+      })
+    #expect(
+      calls.calls.contains {
+        $0.memberName == "sheet" && $0.argument("onDismiss") == "returnFocusToChange"
+      })
     // The key field: disabled by the same helper, reason handed in from the same helper.
     let rowCalls = CallCollector(viewMode: .sourceAccurate)
     rowCalls.walk(row)
-    #expect(rowCalls.calls.contains { $0.memberName == "disabled" && $0.firstArgument == "!captureEnabled" })
+    #expect(
+      rowCalls.calls.contains {
+        $0.memberName == "disabled" && $0.firstArgument == "!captureEnabled"
+      })
     let recorder = try #require(rowCalls.calls.first { $0.calleeName == "HotkeyRecorderView" })
-    #expect(recorder.argument("unavailableReason")?.hasPrefix("KeybindRowAvailability.unavailableReason(") == true)
+    #expect(
+      recorder.argument("unavailableReason")?.hasPrefix("KeybindRowAvailability.unavailableReason(")
+        == true)
   }
 
   @Test("The old AI Polish translation picker and its map node are gone")
   func oldPickerIsGone() throws {
     #expect(SettingsMapID(rawValue: "dictationOutputLanguage") == nil)
     #expect(SettingsMap.nodes.allSatisfy { $0.id.rawValue != "dictationOutputLanguage" })
-    let url = RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Settings/AIPolishSettingsView.swift")
+    let url = RepoRoot.sourceURL(
+      "Sources/EnviousWisprAppKit/Views/Settings/AIPolishSettingsView.swift")
     let parsed = CachedSwiftParser.parse(source: try String(contentsOf: url, encoding: .utf8))
     let code = CommentStripper().rewrite(parsed).description
     #expect(code.contains("struct AIPolishSettingsView"), "positive control: the page was read")
-    for gone in ["dictationOutputLanguage", "translateKeyTarget", "translationLabel", "canTranslate",
-      "translationLanguageRows"]
-    {
+    for gone in [
+      "dictationOutputLanguage", "translateKeyTarget", "translationLabel", "canTranslate",
+      "translationLanguageRows",
+    ] {
       #expect(!code.contains(gone), "AI Polish still has \(gone)")
     }
   }
@@ -414,9 +480,13 @@ private final class CallCollector: SyntaxVisitor {
     let node: FunctionCallExprSyntax
     var description: String { node.trimmedDescription }
     /// `.name(...)` or `base.name(...)`.
-    var memberName: String? { node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text }
+    var memberName: String? {
+      node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+    }
     /// `Name(...)`.
-    var calleeName: String? { node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text }
+    var calleeName: String? {
+      node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+    }
     func argument(_ label: String) -> String? {
       node.arguments.first { $0.label?.text == label }?.expression.trimmedDescription
     }
