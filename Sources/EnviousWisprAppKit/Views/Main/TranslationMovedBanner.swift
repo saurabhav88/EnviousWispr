@@ -23,8 +23,10 @@ struct TranslationMovedBanner: View {
             .foregroundStyle(.stTextPrimary)
           Text(
             verbatim: TranslationMovedCopy.body(
-              language: LanguageCatalog.entry(for: settings.translateKeyTarget.rawValue)
-                .displayName)
+              language: TranslationMovedCopy.sentenceLanguageName(
+                code: settings.translateKeyTarget.rawValue,
+                listName: LanguageCatalog.entry(for: settings.translateKeyTarget.rawValue)
+                  .displayName))
           )
           .font(.stBody)
           .foregroundStyle(.stTextPrimary)
@@ -74,6 +76,26 @@ enum TranslationMovedCopy {
       comment:
         "History: the one-time translation notice. Record and translate is the name of a keybind; Keybinds is a Settings page. %@ is a language, such as Spanish."
     )
+  }
+
+  /// The language's name as it reads inside the notice sentence. The language list capitalizes
+  /// every name, but French, Spanish and many other languages write a language name in lower
+  /// case mid-sentence ("Votre langue, anglais, ..."). macOS's own name for `code` in the app's
+  /// language has the right letter case, so it replaces `listName` when the two differ only by
+  /// letter case; any other difference keeps the translated `listName`. German keeps "Englisch".
+  static func sentenceLanguageName(
+    code: String, listName: String,
+    appLanguage: String? = Bundle.main.preferredLocalizations.first
+  ) -> String {
+    guard let appLanguage else { return listName }
+    let locale = Locale(identifier: appLanguage)
+    // Whisper's `jw` is Javanese, whose ISO code is `jv` (as `DictationTranslationTarget`).
+    guard
+      let systemName = locale.localizedString(forLanguageCode: code == "jw" ? "jv" : code),
+      systemName.compare(listName, options: .caseInsensitive, range: nil, locale: locale)
+        == .orderedSame
+    else { return listName }
+    return systemName
   }
 
   static var openKeybindsTitle: String {
