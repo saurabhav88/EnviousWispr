@@ -3409,7 +3409,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur ce Mac : %1$lld sur %2$lld"
+            "value" : "Sur ce Mac : %1$lld sur %2$lld"
           }
         },
         "es" : {
