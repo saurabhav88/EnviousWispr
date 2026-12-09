@@ -60,6 +60,9 @@ package final class KeyboardListenerIngress: Sendable {
     package let installation: UInt64
     /// The listener configuration generation the press was classified under.
     package let generation: UInt64
+    /// The Record and translate eligibility revision the press was classified under (#5005 §3.9
+    /// R3-3): a Translate press is stale once eligibility has changed, even if it is back on.
+    package var translateEligibilityRevision: UInt64 = 0
   }
 
   /// A decision already committed on the listener's side that field health reports (#3544 P6).
@@ -103,7 +106,8 @@ package final class KeyboardListenerIngress: Sendable {
     case engine(
       role: ShortcutRole, keyCode: UInt16, isPress: Bool, input: RecordGesture.InputTime,
       generation: UInt64, recovery: RecordGestureEngine.ListenerPressRecovery = .notReadable,
-      onlyAttempt: UInt64? = nil, ordinaryKeyHeld: Bool = false)
+      onlyAttempt: UInt64? = nil, ordinaryKeyHeld: Bool = false,
+      translateEligibilityRevision: UInt64? = nil)
     case cancel(keyCode: UInt16, generation: UInt64)
     case main(MainEdge)
     /// A fresh ordinary key press, for the engine's other-key dismissal (#3544 P4, D2). Carries
@@ -190,7 +194,7 @@ package final class KeyboardListenerIngress: Sendable {
   package var pendingRecordEdgesForTesting: [Bool] {
     state.withLock { s in
       s.pending.compactMap { action in
-        if case .engine(_, _, let press, _, _, _, _, _) = action { return press }
+        if case .engine(_, _, let press, _, _, _, _, _, _) = action { return press }
         return nil
       }
     }
@@ -572,11 +576,14 @@ package final class KeyboardListenerIngress: Sendable {
             role: role, keyCode: edge.keyCode, isPress: true, input: input, generation: generation,
             recovery: recovery,
             ordinaryKeyHeld: s.tracker.isOrdinaryKeyHeld(
-              occurred: edge.occurred, handled: edge.handled)))
+              occurred: edge.occurred, handled: edge.handled),
+            translateEligibilityRevision: classification.translateEligibilityRevision))
       case .cancel?:
         actions.append(.cancel(keyCode: edge.keyCode, generation: generation))
       case .main(let role)?:
-        actions.append(.main(mainEdge(role, edge.keyCode, isPress: true, generation)))
+        var main = mainEdge(role, edge.keyCode, isPress: true, generation)
+        main.translateEligibilityRevision = classification.translateEligibilityRevision
+        actions.append(.main(main))
       case nil:
         break
       }
@@ -640,11 +647,11 @@ package final class KeyboardListenerIngress: Sendable {
     switch action {
     case .engine(
       let role, let keyCode, let isPress, let input, let generation, let recovery, let onlyAttempt,
-      let ordinaryKeyHeld):
+      let ordinaryKeyHeld, let translateEligibilityRevision):
       let refusal = engine.ingestFromListener(
         role: role, keyCode: keyCode, isPress: isPress, input: input, generation: generation,
         installation: installation, recovery: recovery, onlyAttempt: onlyAttempt,
-        ordinaryKeyHeld: ordinaryKeyHeld)
+        ordinaryKeyHeld: ordinaryKeyHeld, translateEligibilityRevision: translateEligibilityRevision)
       if isPress, refusal == .ordinaryKeyHeld {
         observe(.startRefusedKeyHeld(role: role, keyCode: keyCode))
       }

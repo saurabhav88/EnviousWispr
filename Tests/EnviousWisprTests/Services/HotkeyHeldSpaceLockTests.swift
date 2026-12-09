@@ -389,6 +389,11 @@ struct HotkeyHeldSpaceLockTests {
     let rig = Rig()
     let rightCmd = ModifierKeyCodes.rightCommand
     let stopped = HotkeyGlobeKeyTests.CallbackWaiter()
+    var ownedStops: [String] = []
+    rig.service.onStopOwnedRecording = { sessionID in
+      ownedStops.append(sessionID)
+      stopped.note()
+    }
     rig.service.onStopRecording = {
       rig.stops += 1
       stopped.note()
@@ -397,17 +402,21 @@ struct HotkeyHeldSpaceLockTests {
     rig.service.recordTranslatedEligible = true
     rig.service.reapplyAppShortcutBinding(.recordTranslated)
 
-    // Held push-to-talk Translate take: loss settles it once, as a normal stop, never a cancel.
+    // Held push-to-talk Translate take: loss stops that session once, as a normal stop, never a
+    // cancel.
     rig.clock.now = 500
     await rig.keyboard.press(rightCmd, at: 500)
     await rig.driver.resolve(.recording("T1"))
     rig.service.recordTranslatedEligible = false
     await stopped.wait(until: 1)
-    #expect(rig.stops == 1)
+    #expect(ownedStops == ["T1"])
+    #expect(rig.stops == 0)
     #expect(rig.cancels == 0)
     rig.clock.now = 501
     await rig.keyboard.release(rightCmd, at: 501)
-    #expect(rig.stops == 1, "the later release must not stop a second time")
+    await rig.service.awaitInFlightStartForTesting()
+    #expect(ownedStops == ["T1"], "the later release must not stop a second time")
+    #expect(rig.stops == 0, "the later release must not stop a second time")
 
     // Toggle: the running take is not the engine's to stop, so loss leaves it recording.
     rig.service.recordingMode = .toggle
@@ -422,9 +431,121 @@ struct HotkeyHeldSpaceLockTests {
     await settled.wait(until: 1)
     #expect(toggles == [.translate])
     rig.service.recordTranslatedEligible = false
-    await Task.yield()
-    #expect(rig.stops == 1)
+    await rig.service.awaitInFlightStartForTesting()
+    #expect(ownedStops == ["T1"])
+    #expect(rig.stops == 0)
     #expect(rig.cancels == 0)
     #expect(toggles == [.translate])
+  }
+
+  /// A Translate press that JOINED a running take, then lost eligibility: the take keeps recording
+  /// and the press's later release stops nothing (#5005 §3.9 R3-4).
+  private func expectJoinedTakeSurvivesEligibilityLoss(
+    _ rig: Rig, joinCall: Int, sessionID: String, at t: TimeInterval
+  ) async {
+    let rightCmd = ModifierKeyCodes.rightCommand
+    var ownedStops: [String] = []
+    rig.service.onStopOwnedRecording = { ownedStops.append($0) }
+    let handler = rig.driver.handler
+    var joins = 0
+    rig.service.onJoinRecording = {
+      joins += 1
+      return await handler(.configured)
+    }
+    rig.clock.now = 500 + t
+    await rig.keyboard.press(rightCmd, at: 500 + t)
+    await rig.driver.resolve(call: joinCall, .recording(sessionID))
+    #expect(joins == 1, "the Translate press must have joined the running take")
+    rig.service.recordTranslatedEligible = false
+    // Any stop main decided would run as the service's recording task: wait for it.
+    await rig.service.awaitInFlightStartForTesting()
+    #expect(rig.stops == 0, "eligibility loss stopped a take the Translate press did not start")
+    #expect(ownedStops.isEmpty)
+    #expect(rig.cancels == 0)
+    rig.clock.now = 501 + t
+    await rig.keyboard.release(rightCmd, at: 501 + t)
+    await rig.service.awaitInFlightStartForTesting()
+    #expect(rig.stops == 0, "the joined press's release stopped the take after eligibility loss")
+    #expect(ownedStops.isEmpty)
+    #expect(rig.cancels == 0)
+  }
+
+  @Test(
+    "A menu-started take joined by Translate keeps recording when Translate loses eligibility (#5005)"
+  )
+  func menuStartedTakeJoinedByTranslateKeepsRecordingOnEligibilityLoss() async {
+    let rig = Rig()
+    rig.service.recordTranslatedBinding = .keyboard(
+      keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+    rig.service.recordTranslatedEligible = true
+    rig.service.reapplyAppShortcutBinding(.recordTranslated)
+    // The menu started a take: the pipeline reports it running; no key started it.
+    rig.service.setRecordingActive(true)
+    await expectJoinedTakeSurvivesEligibilityLoss(rig, joinCall: 1, sessionID: "M1", at: 0)
+  }
+
+  @Test(
+    "A Record-key take joined by Translate keeps recording when Translate loses eligibility (#5005)"
+  )
+  func recordKeyTakeJoinedByTranslateKeepsRecordingOnEligibilityLoss() async {
+    let rig = Rig()
+    rig.service.recordTranslatedBinding = .keyboard(
+      keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+    rig.service.recordTranslatedEligible = true
+    rig.service.reapplyAppShortcutBinding(.recordTranslated)
+    // The Record key starts a hands-free take: held, locked with Space, released.
+    await rig.press(0)
+    await rig.driver.resolve(.recording("R1"))
+    rig.service.setRecordingActive(true)
+    #expect(await rig.space(1.5) == .consume)
+    _ = await rig.space(1.6, .keyUp)
+    await rig.release(2)
+    #expect(rig.service.isRecordingLocked)
+    // The shortcut editor opens and closes mid-take: the Record key's attempt is reset while its
+    // take keeps recording, so a Translate press now joins that take rather than being blocked.
+    rig.service.suspend()
+    rig.service.resume()
+    #expect(!rig.service.isRecordingLocked)
+    await expectJoinedTakeSurvivesEligibilityLoss(rig, joinCall: 2, sessionID: "R1", at: 3)
+  }
+
+  @Test(
+    "Translate losing eligibility while its own start resolves stops that take once when it starts (#5005)"
+  )
+  func eligibilityLossDuringOwnStartStopsTheTakeOnceItStarts() async {
+    let rig = Rig()
+    let rightCmd = ModifierKeyCodes.rightCommand
+    let stopped = HotkeyGlobeKeyTests.CallbackWaiter()
+    var ownedStops: [String] = []
+    rig.service.onStopOwnedRecording = {
+      ownedStops.append($0)
+      stopped.note()
+    }
+    rig.service.recordTranslatedBinding = .keyboard(keyCode: rightCmd, modifiers: [])
+    rig.service.recordTranslatedEligible = true
+    rig.service.reapplyAppShortcutBinding(.recordTranslated)
+    let entered = HotkeyGlobeKeyTests.CallbackWaiter()
+    let handler = rig.driver.handler
+    rig.service.onStartRecording = { intent in
+      entered.note()
+      return await handler(intent)
+    }
+    rig.clock.now = 500
+    await rig.keyboard.press(rightCmd, at: 500)
+    // Lost after the start was entered but before it produced the take.
+    await entered.wait(until: 1)
+    rig.service.recordTranslatedEligible = false
+    #expect(ownedStops.isEmpty, "nothing to stop before the start produced a take")
+    await rig.driver.resolve(.recording("T2"))
+    await stopped.wait(until: 1)
+    #expect(ownedStops == ["T2"])
+    #expect(rig.stops == 0)
+    #expect(rig.cancels == 0)
+    #expect(rig.published.isEmpty)
+    rig.clock.now = 501
+    await rig.keyboard.release(rightCmd, at: 501)
+    await rig.service.awaitInFlightStartForTesting()
+    #expect(ownedStops == ["T2"])
+    #expect(rig.stops == 0)
   }
 }

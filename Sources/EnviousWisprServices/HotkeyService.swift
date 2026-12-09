@@ -194,6 +194,10 @@ public final class HotkeyService {
   /// attempt once a newer start replaces it, so a late join of a still-executing older start is
   /// recorded here as well.
   private var executingJoinedAttemptID: UInt64?
+  /// #5005 §3.9 R3-4: the executing Translate attempt that lost eligibility while its start was
+  /// still resolving. If that start produces its own take, `resolveStart` stops it; a join or a
+  /// refusal is simply dropped.
+  private var translateStopOnAcceptance: UInt64?
 
   /// True when recording is locked into hands-free mode.
   /// When locked, key releases are suppressed and recording continues
@@ -231,6 +235,11 @@ public final class HotkeyService {
   /// such a press; nil refuses it.
   package var onJoinRecording: (@MainActor () async -> RecordingStartOutcome)?
   public var onStopRecording: (@MainActor () async -> Void)?
+  /// #5005 §3.9 R3-4: the normal stop (audio kept) for ONE session, the take a Record and translate
+  /// press itself started, when Translate stopped being armed during it. Does nothing unless that
+  /// session is still the one running and was not joined, so it can never end a take the menu or
+  /// another key started.
+  package var onStopOwnedRecording: (@MainActor (String) async -> Void)?
   public var onCancelRecording: (@MainActor () async -> Void)?
 
   /// #1631 — asks the app to publish the hands-free lock for a SPECIFIC session,
@@ -358,9 +367,12 @@ public final class HotkeyService {
   /// §3.9). Pushed by the app-lifetime eligibility owner before the first registration and on
   /// every change; unknown is false. Never looked up on a keypress.
   ///
-  /// On loss: the engine settles a push-to-talk Translate attempt already started once, through
-  /// the normal stop (audio kept), then the reconciler releases its Carbon chord, so the keystroke
-  /// reaches the front app; queued Translate starts are refused where they are about to run; a
+  /// On loss: the engine retires a live push-to-talk Translate attempt, and main stops, once and
+  /// through the normal stop (audio kept), only a take that attempt's own start produced; a take it
+  /// joined (menu, another key) keeps recording (`executeTranslateEligibilityLost`). Then the
+  /// reconciler releases its Carbon chord, so the keystroke reaches the front app. Queued Translate
+  /// work is refused where it is about to run, by eligibility now and by the eligibility revision
+  /// it was queued under, so off-then-on does not revive it; other keys ignore the revision. A
   /// running Toggle take keeps recording. The saved binding is untouched. On gain the chord is
   /// registered again.
   package var recordTranslatedEligible = false {
@@ -896,6 +908,7 @@ public final class HotkeyService {
     lockIntentAttemptID = nil
     heldLockIntentAttemptID = nil
     executingJoinedAttemptID = nil
+    translateStopOnAcceptance = nil
   }
 
   /// Refuse one attempt (#1631 `.noRecording`, publication rejected, processing): its queued
@@ -963,6 +976,17 @@ public final class HotkeyService {
       dismissedSessions[pressID] = sessionID
     }
     guard pressID == executingAttemptID else { return }
+    if translateStopOnAcceptance == pressID {
+      // #5005 §3.9 R3-4: Translate stopped being armed while this start resolved. Its own take
+      // gets the normal stop; a joined take, or no take, is left alone.
+      translateStopOnAcceptance = nil
+      if case .recording(let sessionID) = outcome, executingJoinedAttemptID != pressID {
+        stopOwnedTranslateTake(attemptID: pressID, sessionID: sessionID)
+      } else {
+        refuseAttempt(pressID)
+      }
+      return
+    }
     switch outcome {
     case .recording(let sessionID):
       acceptedStartPressID = pressID
@@ -1082,6 +1106,7 @@ public final class HotkeyService {
       case .cancel(let cancel): executeListenerCancel(cancel)
       case .dismiss(let dismiss): executeListenerDismiss(dismiss)
       case .lockHeld(let lock): executeLockHeld(lock, attemptID: batch.attemptID)
+      case .translateEligibilityLost: executeTranslateEligibilityLost(attemptID: batch.attemptID)
       case .loneTapResolved: break
       }
     }
@@ -1223,7 +1248,12 @@ public final class HotkeyService {
         }
         // #5005 §3.9: a Record and translate start queued before its model stopped being able to
         // translate starts nothing (eligibility is re-read here, never looked up on the keypress).
-        guard self.armedRoles.contains(press.role) else {
+        // The press must also have been admitted under the current eligibility revision, so one
+        // made before eligibility went off and back on starts nothing either (R3-3).
+        guard self.armedRoles.contains(press.role),
+          self.engine.translateWorkIsCurrent(
+            role: press.role, revision: press.translateEligibilityRevision)
+        else {
           self.resolveStart(pressID: pressID, outcome: .noRecording)
           return
         }
@@ -1249,6 +1279,8 @@ public final class HotkeyService {
         if press.joinsRecording, press.mayStartIfJoinFails, outcome == .noRecording,
           !Task.isCancelled, self.executingAttemptID == pressID,
           self.armedRoles.contains(press.role),
+          self.engine.translateWorkIsCurrent(
+            role: press.role, revision: press.translateEligibilityRevision),
           let start = self.onStartRecording
         {
           self.engine.unmarkJoined(attempt: pressID)
@@ -1337,6 +1369,36 @@ public final class HotkeyService {
       }
       emitHotkeyPressed(.lateAfterWindow, trigger: .ptt, decidedUnder: press)
     }
+  }
+
+  /// Record and translate stopped being armed during this Translate attempt (#5005 §3.9 R3-4).
+  /// The engine already retired the attempt without ending anything. Main ends the recording only
+  /// when this attempt's own start produced it, through the normal stop for that one session; a
+  /// start that joined a running take (menu, another key) leaves it recording; a start still
+  /// resolving is decided when it resolves; a start that never ran is refused where it would run.
+  private func executeTranslateEligibilityLost(attemptID: UInt64) {
+    guard executingAttemptID == attemptID else { return }
+    if executingJoinedAttemptID == attemptID {
+      refuseAttempt(attemptID)
+    } else if acceptedStartPressID == attemptID, let sessionID = acceptedSessionID {
+      stopOwnedTranslateTake(attemptID: attemptID, sessionID: sessionID)
+    } else {
+      translateStopOnAcceptance = attemptID
+    }
+  }
+
+  /// The normal stop (audio kept) for the take a Translate press started (#5005 §3.9 R3-4), once.
+  private func stopOwnedTranslateTake(attemptID: UInt64, sessionID: String) {
+    clearExecutionState()
+    engine.reset(attempt: attemptID)
+    engine.noteEndingRequested(forAttempt: attemptID)
+    Task {
+      await AppLogger.shared.log(
+        "Record and translate no longer available — stopping the take it started",
+        level: .info, category: "HotkeyService"
+      )
+    }
+    recordingTask = Task { [weak self] in await self?.onStopOwnedRecording?(sessionID) }
   }
 
   /// Normal PTT release (held > 500ms) → stop immediately.
@@ -2225,7 +2287,8 @@ public final class HotkeyService {
           case .keyboard(let keyCode, _) = binding(for: role)
         else { return }
         queueToggleRecording(
-          role: role, listenerInstallation: nil, carbonRegistration: (role, id))
+          role: role, listenerInstallation: nil, carbonRegistration: (role, id),
+          translateEligibilityRevision: engine.translateEligibilityRevision)
         emitHotkeyPressed(.toggle, trigger: .toggle, role: role, frozen: (keyCode, .toggle))
       } else {
         if !isRelease {
@@ -2305,6 +2368,11 @@ public final class HotkeyService {
     case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
+      // #5005 §3.9 R3-3: a Translate press classified before an eligibility change is stale.
+      guard
+        engine.translateWorkIsCurrent(
+          role: edge.role, revision: edge.translateEligibilityRevision)
+      else { return }
       Task {
         await AppLogger.shared.log(
           "Modifier-only toggle: role=\(edge.role.rawValue) keyCode=\(edge.keyCode)",
@@ -2313,7 +2381,8 @@ public final class HotkeyService {
       }
       queueToggleRecording(
         role: edge.role, listenerInstallation: edge.installation,
-        listenerConfigurationGeneration: edge.generation, carbonRegistration: nil)
+        listenerConfigurationGeneration: edge.generation, carbonRegistration: nil,
+        translateEligibilityRevision: edge.translateEligibilityRevision)
       emitHotkeyPressed(
         .toggle, trigger: .toggle, role: edge.role, frozen: (edge.keyCode, .toggle))
 
@@ -2328,17 +2397,21 @@ public final class HotkeyService {
   /// stopping or ignoring it. Checks lifecycle, mode, listener installation, configuration
   /// generation, and Carbon registration identity immediately before dispatch in BOTH branches (#5109).
   /// The acting role must still be armed then too (#5005 §3.9): a Record and translate press queued
-  /// before its model stopped being able to translate starts nothing. The role's own intent travels
-  /// with it, so the take is configured, unpolished or translated by the key that started it.
+  /// before its model stopped being able to translate starts nothing, and neither does one queued
+  /// before eligibility went off and came back (`translateEligibilityRevision`, R3-3; other roles
+  /// ignore it). The role's own intent travels with it, so the take is configured, unpolished or
+  /// translated by the key that started it.
   private func queueToggleRecording(
     role: ShortcutRole, listenerInstallation: UInt64?,
     listenerConfigurationGeneration: UInt64? = nil,
-    carbonRegistration: (role: ShortcutRole, id: UInt32)?
+    carbonRegistration: (role: ShortcutRole, id: UInt32)?,
+    translateEligibilityRevision: UInt64 = 0
   ) {
     let intent = role.polishIntent
     let isStillCurrent: @MainActor (HotkeyService) -> Bool = { service in
       guard service.isEnabled, !service.isSuspended, service.recordingMode == .toggle,
-        service.armedRoles.contains(role)
+        service.armedRoles.contains(role),
+        service.engine.translateWorkIsCurrent(role: role, revision: translateEligibilityRevision)
       else {
         return false
       }

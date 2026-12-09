@@ -98,6 +98,12 @@ package final class RecordGestureEngine: Sendable {
     /// A Space press locked the take while its record key was held (#3517). The engine already
     /// locked the gesture; main records the intent and publishes it like a double-tap lock.
     case lockHeld(LockHeld)
+    /// Record and translate stopped being armed while this batch's Translate attempt was live
+    /// (#5005 §3.9 R3-4). The engine already retired the attempt (gesture, hold, lone-tap wait)
+    /// without deciding the recording's ending, because only main knows whether the press STARTED
+    /// a take or joined one. Main stops the take, through the normal stop, only when this attempt's
+    /// own start produced it; a joined or refused attempt is dropped and its recording keeps going.
+    case translateEligibilityLost
     /// One scheduled lone-tap wait finished, on any path (stopped, stale, locked, cancelled).
     /// A completion signal for tests; always applied, even in an invalidated batch.
     case loneTapResolved
@@ -120,6 +126,10 @@ package final class RecordGestureEngine: Sendable {
     /// by the time main runs it. True only when no ordinary key was held at the press, so typing
     /// protection (which a joining press skips) would not have refused it either.
     package var mayStartIfJoinFails = false
+    /// The Record and translate eligibility revision this press was admitted under (#5005 §3.9
+    /// R3-3): a Translate start runs only while that revision is still current and eligible, so a
+    /// press made before eligibility went off and back on starts nothing.
+    package var translateEligibilityRevision: UInt64 = 0
   }
 
   package struct Cancel: Sendable {
@@ -177,6 +187,10 @@ package final class RecordGestureEngine: Sendable {
     package let configuration: KeyStateTracker.Configuration
     package let mode: RecordingMode
     package let generation: UInt64
+    /// The Record and translate eligibility revision this classification was read under (#5005
+    /// §3.9 R3-3). Kept apart from `generation`: an eligibility change invalidates only Translate
+    /// input, never an unrelated key's.
+    package let translateEligibilityRevision: UInt64
   }
 
   /// Why the engine refused a listener input. A refused input changes no state.
@@ -277,6 +291,9 @@ package final class RecordGestureEngine: Sendable {
     /// Whether the selected AI Polish model can translate, so Record and translate is armed
     /// (#5005 §3.9). Starts false: unknown is ineligible until the service is told otherwise.
     var recordTranslatedEligible = false
+    /// Bumped on every actual change of `recordTranslatedEligible` (#5005 §3.9 R3-3). Translate
+    /// work queued under an older revision is stale even if eligibility has come back since.
+    var translateEligibilityRevision: UInt64 = 0
     /// Whether the active pipeline is running a session now (`PipelineState.isActive`, the same
     /// test `RecordingStarter.start()` uses to join one), as the dictation lifecycle reports it.
     /// Not cleared by suspend, resume, restart or reset: it is the pipeline's, not the shortcuts'.
@@ -399,7 +416,8 @@ package final class RecordGestureEngine: Sendable {
       ListenerClassification(
         configuration: KeyStateTracker.Configuration(
           bindings: s.bindings, armed: Self.armedRoles(s)),
-        mode: s.mode, generation: s.listenerConfigurationGeneration)
+        mode: s.mode, generation: s.listenerConfigurationGeneration,
+        translateEligibilityRevision: s.translateEligibilityRevision)
     }
   }
 
@@ -431,22 +449,79 @@ package final class RecordGestureEngine: Sendable {
   /// Whether Record and translate is armed (#5005 §3.9), published under the engine lock so the
   /// listener's classification, press admission and the hold-and-Space check read one snapshot.
   /// Not part of the listener generation: an eligibility change is not a binding change, so a
-  /// queued press of another role is never refused for it. Losing eligibility settles a
-  /// push-to-talk Translate attempt already started (held, locked or waiting for its lone-tap
-  /// stop) once, through the normal stop, so its audio is kept; nothing else is touched.
+  /// queued press of another role is never refused for it. Every actual change bumps the Translate
+  /// eligibility revision instead, which invalidates only queued Translate work (R3-3).
+  ///
+  /// Losing eligibility retires a live push-to-talk Translate attempt (held, locked or waiting
+  /// for its lone-tap stop) and any hold it left, refuses its queued decisions, and hands main
+  /// one `.translateEligibilityLost` (R3-4). The engine does not decide the recording's ending:
+  /// a Translate press may have joined a take the menu or another key started, and only main
+  /// knows whether its start produced the take.
   @MainActor
   package func setRecordTranslatedEligible(_ eligible: Bool) {
     let work = state.withLock { s -> TimerWork in
-      let lost = s.recordTranslatedEligible && !eligible
+      guard s.recordTranslatedEligible != eligible else { return TimerWork() }
       s.recordTranslatedEligible = eligible
+      s.translateEligibilityRevision &+= 1
       var work = TimerWork()
-      if lost {
-        Self.settleRemovedAttempt(&s, role: .recordTranslated, includeBareBinding: true, into: &work)
-      }
+      if !eligible { Self.retireTranslateAttempt(&s, into: &work) }
       return work
     }
     perform(work)
     drainOnMain()
+  }
+
+  /// The current Record and translate eligibility revision (#5005 §3.9 R3-3), for Translate work
+  /// main queues itself (Carbon toggle presses).
+  package var translateEligibilityRevision: UInt64 {
+    state.withLock { $0.translateEligibilityRevision }
+  }
+
+  /// Whether work queued for `role` under `revision` may still act (#5005 §3.9 R3-3). Only Record
+  /// and translate is gated: it needs eligibility now AND no eligibility change since it was
+  /// queued. Every other role is unaffected by eligibility.
+  package func translateWorkIsCurrent(role: ShortcutRole, revision: UInt64) -> Bool {
+    guard role == .recordTranslated else { return true }
+    return state.withLock { s in
+      s.recordTranslatedEligible && s.translateEligibilityRevision == revision
+    }
+  }
+
+  /// Retire the live Translate attempt on eligibility loss (#5005 §3.9 R3-4), and any physical
+  /// Translate hold, without ending the recording: no `.holdStop`, no ending requested (a joined
+  /// take keeps running and the next record press still joins it). The attempt is refused so a
+  /// queued start of it never runs; the loss itself travels unscoped, so main still learns of it.
+  private static func retireTranslateAttempt(_ s: inout State, into work: inout TimerWork) {
+    let role = ShortcutRole.recordTranslated
+    if s.activeRole == role {
+      let attempt = s.gesture.attemptID
+      var effects: [Effect] = []
+      Self.cleanupAttempt(&s)
+      if s.owned?.role == role {
+        s.gesture.forgetHeld()
+        s.owned = nil
+      }
+      Self.cancelTimer(&s, into: &work, effects: &effects)
+      s.refused.insert(attempt)
+      effects.append(.translateEligibilityLost)
+      var batch = Batch(epoch: s.epoch, attemptID: attempt, effects: effects)
+      batch.attemptScoped = false
+      s.outbox.append(batch)
+    } else if s.owned?.role == role {
+      // A hold whose attempt already ended (cancelled, dismissed): retire the physical press only.
+      s.gesture.forgetHeld()
+      s.owned = nil
+    }
+  }
+
+  /// Main is stopping the take `attempt` started (#5005 §3.9 R3-4): the next record press is a
+  /// fresh take, not a join of the ending one, as after a hold stop. Ignored once a newer attempt
+  /// is live, which already made its own join decision.
+  package func noteEndingRequested(forAttempt attempt: UInt64) {
+    state.withLock { s in
+      guard s.gesture.start == nil || s.gesture.attemptID == attempt else { return }
+      s.endingRequested = true
+    }
   }
 
   /// The roles a press may trigger now, from the engine's own snapshot.
@@ -618,12 +693,15 @@ package final class RecordGestureEngine: Sendable {
   package func ingestFromListener(
     role: ShortcutRole = .record, keyCode: UInt16, isPress: Bool, input: RecordGesture.InputTime,
     generation: UInt64, installation: UInt64, recovery: ListenerPressRecovery = .notReadable,
-    onlyAttempt: UInt64? = nil, ordinaryKeyHeld: Bool = false
+    onlyAttempt: UInt64? = nil, ordinaryKeyHeld: Bool = false,
+    translateEligibilityRevision: UInt64? = nil
   ) -> ListenerRefusal? {
     let (refusal, work, submit) = state.withLock { s -> (ListenerRefusal?, TimerWork, Bool) in
       if let refusal = Self.refusal(
         &s, role: role, keyCode: keyCode, isPress: isPress,
         generation: generation, installation: installation)
+        ?? Self.staleTranslatePress(
+          s, role: role, isPress: isPress, revision: translateEligibilityRevision)
         ?? Self.staleAttempt(s, onlyAttempt)
       {
         s.refusals[refusal, default: 0] += 1
@@ -904,6 +982,17 @@ package final class RecordGestureEngine: Sendable {
     s.recordingActive && !s.endingRequested
   }
 
+  /// A Translate press classified under an older eligibility revision (#5005 §3.9 R3-3): stale
+  /// even if eligibility is back on now, as a press classified under an older generation is.
+  private static func staleTranslatePress(
+    _ s: State, role: ShortcutRole, isPress: Bool, revision: UInt64?
+  ) -> ListenerRefusal? {
+    guard isPress, role == .recordTranslated, let revision,
+      revision != s.translateEligibilityRevision
+    else { return nil }
+    return .staleGeneration
+  }
+
   /// A release decided from a reading about `onlyAttempt`, arriving after a newer attempt took the
   /// key: refused, so a stale reading can never end the newer press.
   private static func staleAttempt(_ s: State, _ onlyAttempt: UInt64?) -> ListenerRefusal? {
@@ -1069,7 +1158,8 @@ package final class RecordGestureEngine: Sendable {
           Press(
             inputSequence: sequence, role: role, mode: s.mode, keyCode: keyCode, input: input,
             afterStopTimerMs: afterStopTimerMs, decision: decision,
-            joinsRecording: joinsRecording, mayStartIfJoinFails: !ordinaryKeyHeld)))
+            joinsRecording: joinsRecording, mayStartIfJoinFails: !ordinaryKeyHeld,
+            translateEligibilityRevision: s.translateEligibilityRevision)))
     } else {
       let releaseRole = s.owned?.role ?? role
       let releaseBinding = s.owned?.binding ?? s.bindings[releaseRole]

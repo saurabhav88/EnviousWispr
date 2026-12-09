@@ -134,6 +134,19 @@ final class HotkeyController {
       }
       await finalizer.userStop()
     }
+    // #5005 §3.9 R3-4: Translate stopped being armed during a take its own press started. The same
+    // normal stop, but only while THAT session is still the running one and was not joined, so a
+    // take started from the menu or by another key is never ended by it.
+    hotkeyService.onStopOwnedRecording = { [weak self, weak starter, weak finalizer] sessionID in
+      guard let starter, let finalizer else {
+        Self.reportNilCollaborator(callback: "onStopOwnedRecording")
+        return
+      }
+      guard starter.activeDriver.continuingSessionID == sessionID,
+        self?.joinedSessionID != sessionID
+      else { return }
+      await finalizer.userStop()
+    }
     // #2087 weak `hotkeyService`: this closure is stored on it. Disarm-on-
     // abandonment rationale: `CancelAffordancePolicy.isAbandonment`.
     hotkeyService.onCancelRecording = { [weak finalizer, weak hotkeyService] in

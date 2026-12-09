@@ -61,6 +61,7 @@ struct KeyboardListenerIngressTests {
           case .cancel: self?.effects.append("cancel")
           case .dismiss: self?.effects.append("dismiss")
           case .lockHeld: self?.effects.append("lockHeld")
+          case .translateEligibilityLost: self?.effects.append("translateEligibilityLost")
           case .loneTapResolved: break
           }
         }

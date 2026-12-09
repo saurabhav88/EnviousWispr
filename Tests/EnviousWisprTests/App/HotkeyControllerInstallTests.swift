@@ -144,6 +144,15 @@ import Testing
     #expect(fx.hotkeyService.onLockRequested != nil)
   }
 
+  /// #5005 §3.9 R3-4: install wires the session-scoped stop a Translate take uses when it loses
+  /// eligibility (the guard that it ends only its own running session is service-tested).
+  @Test func installWiresTheOwnedTranslateStop() {
+    let fx = Self.makeFixture()
+    #expect(fx.hotkeyService.onStopOwnedRecording == nil)
+    fx.controller.install()
+    #expect(fx.hotkeyService.onStopOwnedRecording != nil)
+  }
+
   /// #3973 C1: while a press waits for a meeting's engine turn, the INSTALLED callbacks reach
   /// the one request owner: the cancel shortcut is armed for the wait, and stop, cancel and a
   /// second toggle each end it and disarm cancel again.

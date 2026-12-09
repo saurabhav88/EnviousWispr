@@ -431,6 +431,72 @@ struct HotkeyExternalConflictTests {
     await settled.wait(until: 4)
     #expect(toggles == [.skipPolish, .translate, .skipPolish, .translate])
   }
+
+  @Test(
+    "A bare Translate press queued across eligibility off then on does nothing; a Record press queued across the same change still acts (#5005)"
+  )
+  func queuedTranslatePressDoesNotSurviveEligibilityOffThenOn() async {
+    let (service, effects) = makeHotkeyService()
+    let cancelKey = ModifierKeyCodes.rightCommand
+    let translateKey = ModifierKeyCodes.rightShift
+    let recordKey = ModifierKeyCodes.rightOption  // the shipped bare Record key
+    service.recordingMode = .toggle
+    service.cancelKeyCode = cancelKey
+    service.cancelModifiers = []
+    service.recordTranslatedBinding = .keyboard(keyCode: translateKey, modifiers: [])
+    service.recordTranslatedEligible = true
+    service.start()
+    let keys = ListenerKeyboard(effects)
+
+    var toggles: [DictationPolishIntent] = []
+    let settled = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onToggleRecording = { toggles.append($0) }
+    service.onQueuedToggleSettledForTesting = { settled.note() }
+    // A bare Cancel parks `listenerCancellationTask`, so the next record press is queued behind it.
+    var cancelGate: CheckedContinuation<Void, Never>?
+    let cancelEntered = HotkeyGlobeKeyTests.CallbackWaiter()
+    let waitEntered = HotkeyGlobeKeyTests.CallbackWaiter()
+    service.onCancelRecording = {
+      cancelEntered.note()
+      await withCheckedContinuation { cancelGate = $0 }
+    }
+    service.onListenerCancellationWaitForTesting = { waitEntered.note() }
+
+    // Translate pressed while eligible, queued; eligibility goes off and back on before it runs.
+    service.registerCancelHotkey()
+    await keys.press(cancelKey)
+    await cancelEntered.wait(until: 1)
+    await keys.press(translateKey)
+    await waitEntered.wait(until: 1)
+    service.recordTranslatedEligible = false
+    service.recordTranslatedEligible = true
+    cancelGate?.resume()
+    await keys.release(translateKey)
+    await keys.release(cancelKey)
+    await settled.wait(until: 1)
+    #expect(toggles.isEmpty, "a Translate press queued before off-then-on must not act")
+
+    // Control: the Record key queued across the same eligibility change still acts.
+    cancelGate = nil
+    service.registerCancelHotkey()
+    await keys.press(cancelKey)
+    await cancelEntered.wait(until: 2)
+    await keys.press(recordKey)
+    await waitEntered.wait(until: 2)
+    service.recordTranslatedEligible = false
+    service.recordTranslatedEligible = true
+    cancelGate?.resume()
+    await keys.release(recordKey)
+    await keys.release(cancelKey)
+    await settled.wait(until: 2)
+    #expect(toggles == [.configured], "an eligibility change must not refuse an unrelated key")
+
+    // A Translate press made after eligibility came back acts as usual.
+    await keys.press(translateKey)
+    await keys.release(translateKey)
+    await settled.wait(until: 3)
+    #expect(toggles == [.configured, .translate])
+  }
 }
 
 /// Count of admitted presses, written by the telemetry spy on the main actor.
