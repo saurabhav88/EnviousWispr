@@ -1,0 +1,14 @@
+{
+  "language": "hr",
+  "title": "snimi i prevedi",
+  "words": [
+    "prijevod diktata",
+    "jezik prijevoda",
+    "izlazni jezik"
+  ],
+  "phrases": [
+    "prečac za diktiranje s prijevodom",
+    "prevedi samo ovaj diktat",
+    "želim da diktirani tekst bude na drugom jeziku"
+  ]
+}

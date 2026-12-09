@@ -1,0 +1,14 @@
+{
+  "language": "lv",
+  "title": "ierakstīt un tulkot",
+  "words": [
+    "diktētā teksta tulkošana",
+    "tulkošanas valoda",
+    "izvades valoda"
+  ],
+  "phrases": [
+    "īsinājumtaustiņš diktēšanai ar tulkojumu citā valodā",
+    "gribu diktēto tekstu citā valodā",
+    "iztulkot tikai vienu diktējumu"
+  ]
+}

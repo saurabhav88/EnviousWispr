@@ -1,0 +1,356 @@
+{
+ "id": "recordTranslatedKeybind",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "التسجيل والترجمة",
+   "words": [
+    "اختصار الترجمة",
+    "ترجمة الإملاء"
+   ],
+   "phrases": [
+    "اختصار لترجمة ما أمليه",
+    "ترجمة إملاء واحد للغة أختارها"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "запис и превод",
+   "words": [
+    "превод на диктовка"
+   ],
+   "phrases": [
+    "клавишна комбинация за диктовка с превод",
+    "превод само на една диктовка"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "nahrát a přeložit",
+   "words": [
+    "překlad diktátu"
+   ],
+   "phrases": [
+    "klávesová zkratka pro diktování s překladem",
+    "jak přeložit jen jeden diktát"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "optag og oversæt",
+   "words": [
+    "oversættelse af diktat"
+   ],
+   "phrases": [
+    "genvej til diktering med oversættelse",
+    "oversæt kun én diktering"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Diktatübersetzung"
+   ],
+   "phrases": [
+    "Tastenkürzel für Diktat mit Übersetzung",
+    "übersetze nur dieses Diktat"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "εγγραφή και μετάφραση",
+   "words": [
+    "μετάφραση υπαγόρευσης"
+   ],
+   "phrases": [
+    "συντόμευση για υπαγόρευση με μετάφραση",
+    "πώς να μεταφράσω μόνο μία υπαγόρευση"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "translation hotkey",
+    "dictation translation"
+   ],
+   "phrases": [
+    "shortcut for dictating in translation",
+    "translate just this dictation"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "traducción de dictados"
+   ],
+   "phrases": [
+    "atajo para dictar con traducción",
+    "traduce solo este dictado"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "salvesta ja tõlgi",
+   "words": [
+    "dikteerimise tõlge"
+   ],
+   "phrases": [
+    "klahvikombinatsioon tõlkega dikteerimiseks",
+    "tõlgi ainult see dikteeritud tekst"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "tallenna ja käännä",
+   "words": [
+    "sanelun käännös"
+   ],
+   "phrases": [
+    "pikanäppäin sanelun kääntämiseen",
+    "käännä vain tämä sanelu"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "traduction de dictée"
+   ],
+   "phrases": [
+    "raccourci pour dicter avec traduction",
+    "traduisez seulement cette dictée"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "रिकॉर्ड करें और अनुवाद करें",
+   "words": [
+    "डिक्टेशन का अनुवाद",
+    "ट्रांसलेशन शॉर्टकट"
+   ],
+   "phrases": [
+    "बोलकर अनुवाद करने का शॉर्टकट",
+    "सिर्फ़ इस डिक्टेशन का अनुवाद कैसे करें"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "snimi i prevedi",
+   "words": [
+    "prijevod diktata"
+   ],
+   "phrases": [
+    "tipkovni prečac za diktiranje s prijevodom",
+    "prevedi samo ovaj diktat"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "rögzítés és fordítás",
+   "words": [
+    "diktálás fordítással"
+   ],
+   "phrases": [
+    "gyorsbillentyű a diktált szöveg fordításához",
+    "csak ezt a diktálást fordítsd le"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "registra e traduci",
+   "words": [
+    "traduzione della dettatura"
+   ],
+   "phrases": [
+    "scorciatoia per dettare con traduzione",
+    "traduci solo questa dettatura"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "録音して翻訳",
+   "words": [
+    "音声入力の翻訳"
+   ],
+   "phrases": [
+    "音声入力して翻訳するショートカット",
+    "今回の音声入力だけ翻訳したい"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "녹음 및 번역",
+   "words": [
+    "받아쓰기 번역"
+   ],
+   "phrases": [
+    "받아쓰기 번역 단축키",
+    "이번에 받아쓴 내용만 번역하기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "įrašyti ir išversti",
+   "words": [
+    "diktavimo vertimas"
+   ],
+   "phrases": [
+    "spartieji klavišai diktavimui su vertimu",
+    "išversti tik šį padiktuotą tekstą"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "ierakstīt un tulkot",
+   "words": [
+    "diktētā teksta tulkošana"
+   ],
+   "phrases": [
+    "īsinājumtaustiņš diktēšanai ar tulkojumu",
+    "iztulkot tikai šo diktēto tekstu"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "irrekordja u ttraduċi",
+   "words": [
+    "traduzzjoni tad-dettatura"
+   ],
+   "phrases": [
+    "shortcut biex tiddetta bit-traduzzjoni",
+    "ittraduċi biss din id-dettatura"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "opnemen en vertalen",
+   "words": [
+    "dictaat vertalen"
+   ],
+   "phrases": [
+    "sneltoets voor dicteren met vertaling",
+    "alleen dit dictaat vertalen"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "nagraj i przetłumacz",
+   "words": [
+    "tłumaczenie dyktowanego tekstu"
+   ],
+   "phrases": [
+    "skrót do dyktowania z tłumaczeniem",
+    "jak przetłumaczyć tylko to, co teraz podyktuję"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "gravar e traduzir",
+   "words": [
+    "tradução do ditado"
+   ],
+   "phrases": [
+    "atalho para ditar com tradução",
+    "traduzir só este ditado"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "înregistrează și traduce",
+   "words": [
+    "traducere dictare"
+   ],
+   "phrases": [
+    "scurtătură pentru dictare cu traducere",
+    "cum traduc doar ce dictez acum"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "записать и перевести",
+   "words": [
+    "перевод надиктованного текста"
+   ],
+   "phrases": [
+    "горячая клавиша для диктовки с переводом",
+    "как перевести только то, что я сейчас надиктую"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "nahrať a preložiť",
+   "words": [
+    "preklad nadiktovaného textu"
+   ],
+   "phrases": [
+    "klávesová skratka na diktovanie s prekladom",
+    "ako preložiť len to, čo teraz nadiktujem"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "posnemi in prevedi",
+   "words": [
+    "prevod narekovanega besedila"
+   ],
+   "phrases": [
+    "bližnjica za narekovanje s prevodom",
+    "kako prevesti samo to, kar zdaj narekujem"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "spela in och översätt",
+   "words": [
+    "översättning av diktat"
+   ],
+   "phrases": [
+    "kortkommando för diktering med översättning",
+    "översätt bara det här diktatet"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "kaydet ve çevir",
+   "words": [
+    "dikte çevirisi"
+   ],
+   "phrases": [
+    "çevirerek yazdırma kısayolu",
+    "sadece bu dikteyi başka dile çevir"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "записати й перекласти",
+   "words": [
+    "переклад надиктованого тексту"
+   ],
+   "phrases": [
+    "комбінація клавіш для диктування з перекладом",
+    "як перекласти лише те, що я зараз надиктую"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "ghi âm và dịch",
+   "words": [
+    "dịch lời đọc"
+   ],
+   "phrases": [
+    "phím tắt để đọc chính tả kèm bản dịch",
+    "chỉ dịch lần đọc này sang ngôn ngữ mình chọn"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "录音并翻译",
+   "words": [
+    "语音输入翻译"
+   ],
+   "phrases": [
+    "听写并翻译的快捷键",
+    "只把这次听写翻译成指定语言"
+   ]
+  }
+ ]
+}

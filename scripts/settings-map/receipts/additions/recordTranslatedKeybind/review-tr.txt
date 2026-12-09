@@ -1,0 +1,14 @@
+{
+  "language": "tr",
+  "title": "kaydet ve çevir",
+  "words": [
+    "dikte çevirisi",
+    "hedef dil",
+    "çeviri dili"
+  ],
+  "phrases": [
+    "dikteyi başka dile çevirme kısayolu",
+    "sadece bu dikteyi başka dile çevir",
+    "bu kısayolla dikte ettiğim metin başka dilde yazılsın"
+  ]
+}

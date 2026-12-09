@@ -1,0 +1,14 @@
+{
+  "language": "nl",
+  "title": "opnemen en vertalen",
+  "words": [
+    "dictatie vertalen",
+    "doeltaal",
+    "uitvoertaal"
+  ],
+  "phrases": [
+    "sneltoets voor dicteren met vertaling",
+    "ik wil mijn gedicteerde tekst in een andere taal",
+    "taal voor de vertaling kiezen"
+  ]
+}

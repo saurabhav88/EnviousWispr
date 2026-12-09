@@ -1,0 +1,14 @@
+{
+  "language": "mt",
+  "title": "irrekordja u ittraduċi",
+  "words": [
+    "traduzzjoni tad-dettatura",
+    "lingwa tat-traduzzjoni",
+    "lingwa tal-output"
+  ],
+  "phrases": [
+    "shortcut biex tiddetta u tittraduċi għal lingwa oħra",
+    "irrid it-test li ddettajt b’lingwa oħra",
+    "ittraduċi biss din id-dettatura"
+  ]
+}

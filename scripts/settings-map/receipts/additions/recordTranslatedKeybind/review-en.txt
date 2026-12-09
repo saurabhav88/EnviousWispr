@@ -1,0 +1,15 @@
+{
+  "language": "en",
+  "words": [
+    "translation hotkey",
+    "dictation translation",
+    "target language",
+    "output language",
+    "translate key"
+  ],
+  "phrases": [
+    "shortcut to dictate and translate into another language",
+    "get my dictation in another language",
+    "translate just this dictation"
+  ]
+}

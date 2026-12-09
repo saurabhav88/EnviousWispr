@@ -1,0 +1,13 @@
+{
+  "language": "sk",
+  "title": "nahrať a preložiť",
+  "words": [
+    "preklad nadiktovaného textu",
+    "jazyk prekladu",
+    "výstupný jazyk"
+  ],
+  "phrases": [
+    "klávesová skratka na diktovanie s prekladom do iného jazyka",
+    "chcem mať nadiktovaný text v inom jazyku"
+  ]
+}

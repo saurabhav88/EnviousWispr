@@ -1,0 +1,13 @@
+{
+  "language": "sv",
+  "title": "spela in och översätt",
+  "words": [
+    "målspråk",
+    "utmatningsspråk",
+    "översätta diktering"
+  ],
+  "phrases": [
+    "kortkommando för att diktera och översätta till ett annat språk",
+    "jag vill få den dikterade texten på ett annat språk"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "language": "ro",
+  "title": "înregistrează și tradu",
+  "words": [
+    "dictare cu traducere",
+    "limba țintă",
+    "limba de ieșire"
+  ],
+  "phrases": [
+    "scurtătură de tastatură pentru dictare cu traducere în altă limbă",
+    "cum fac să apară în altă limbă doar textul pe care îl dictez acum"
+  ]
+}

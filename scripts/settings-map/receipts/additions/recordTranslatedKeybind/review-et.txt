@@ -1,0 +1,14 @@
+{
+  "language": "et",
+  "title": "salvesta ja tõlgi",
+  "words": [
+    "tõlkekeel",
+    "väljundkeel",
+    "dikteeritud teksti tõlge"
+  ],
+  "phrases": [
+    "kiirklahv dikteerimiseks ja teise keelde tõlkimiseks",
+    "tahan dikteeritud teksti teises keeles",
+    "vali keel, millesse dikteeritud tekst tõlgitakse"
+  ]
+}

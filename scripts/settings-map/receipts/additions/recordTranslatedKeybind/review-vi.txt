@@ -1,0 +1,14 @@
+{
+  "language": "vi",
+  "title": "ghi âm và dịch",
+  "words": [
+    "dịch lời nói",
+    "ngôn ngữ dịch",
+    "ngôn ngữ đầu ra"
+  ],
+  "phrases": [
+    "phím tắt để nhập bằng giọng nói rồi dịch sang ngôn ngữ khác",
+    "muốn nói một thứ tiếng mà máy gõ ra tiếng khác",
+    "chỉ dịch lần nhập giọng nói này sang ngôn ngữ mình chọn"
+  ]
+}

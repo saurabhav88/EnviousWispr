@@ -1,0 +1,14 @@
+{
+  "language": "sl",
+  "title": "posnemi in prevedi",
+  "words": [
+    "prevod narekovanega besedila",
+    "jezik prevoda",
+    "izhodni jezik"
+  ],
+  "phrases": [
+    "bližnjica za narekovanje s prevodom v drug jezik",
+    "želim narekovano besedilo v drugem jeziku",
+    "kako prevesti samo to, kar zdaj narekujem"
+  ]
+}

@@ -160,9 +160,9 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 ## page-keybinds
 **Keybinds.** Sets the recording mode and the keyboard shortcuts.
 - **Top to bottom:** RECORDING, SHORTCUTS.
-- **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Record without AI Polish ("Not set"), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Escape Recovery: switch (on).
-- **Buttons:** Change (quiet, inside each assigned shortcut field), Set (quiet, inside unset optional shortcut field).
-- **Parts:** SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle.
+- **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Record without AI Polish ("Not set"), Record and translate ("Not set", greyed: no cloud model is chosen in AI Polish), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Under Record and translate: "Translate into English" with its Change button, then an info notice "To turn this on, choose a cloud model in AI Polish." whose "AI Polish" is an inline link to the AI Polish page. Escape Recovery: switch (on).
+- **Buttons:** Change (quiet, inside each assigned shortcut field), Set (quiet, inside unset optional shortcut field; greyed on Record and translate), Change (quiet, after "Translate into English" on Record and translate; greyed).
+- **Parts:** SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
 
 ## page-meetings-callApps
 **EnviousMeet > Call Apps.** Chooses which call apps EnviousMeet watches for calls.
