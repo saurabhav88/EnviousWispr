@@ -75,8 +75,10 @@ enum EscapeRecoveryWiring {
               text: text, payload: payload, takeID: takeID, settings: settings,
               revealPatience: revealPatience,
               onRetained: { takeID, changeCount, reportShown in
+                // #5005: a checked miss after Undo pasted an untranslated take says both facts.
                 EscapeRecoveryNotice.show(
-                  identity: takeID, receipt: changeCount, reason: nil, host: overlay,
+                  identity: takeID, receipt: changeCount, reason: nil,
+                  untranslated: payload.translationFailed, host: overlay,
                   reportShown: reportShown)
               })
           },

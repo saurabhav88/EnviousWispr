@@ -79,7 +79,8 @@ enum OverlayEvent: Equatable {
   /// button; a feature route, admitted like the pill.
   case correctionLearnedSaveError(LearnedCorrectionSaveError)
   /// #3106 PR B: the late clipboard-fallback notice for a take whose paste went nowhere. Admitted
-  /// ONLY on an idle pipeline with an EMPTY slot; it never replaces anything.
+  /// ONLY on an idle pipeline with an EMPTY slot, except that it replaces a failed translation's
+  /// warning for the same take with its untranslated words (#5005).
   /// #5005: `untranslated` picks the notice's untranslated words (an Escape Recovery Undo of a
   /// take whose translation failed).
   case retainedClipboardFallback(
@@ -962,12 +963,20 @@ struct OverlayReducer {
   /// admission and changes only the words: the standard notice is the untranslated clipboard
   /// notice; a remote or Screen Sharing notice is the combined warning the completion shows for
   /// such a take, its copied sentence first.
+  ///
+  /// #5005 (Codex whole-diff round 11): a failed translation's warning is shown at completion, so
+  /// a checked paste miss reported after it finds the slot taken by that warning. The late notice
+  /// then replaces it with the untranslated clipboard words, which say both facts: the warning on
+  /// screen is the completion's own (`pipelineIntent`), or this take's own late notice. A newer
+  /// take's recording or processing pill is never replaced: it changes `pipelineIntent`, and the
+  /// requester's own check (latest take, board unchanged) runs again at first render.
   private mutating func reduceRetainedClipboardFallback(
     takeID: String, reason: ClipboardFallbackReason, untranslated: Bool
   ) -> OverlayPlan {
-    guard reason != .suppressedByNewerWrite, retainedNoticeSlotIsAvailable else {
-      return .noChange
-    }
+    guard reason != .suppressedByNewerWrite else { return .noChange }
+    let replacesTranslationWarning = shownTranslationNoticeIsReplaceable(byTake: takeID)
+    guard retainedNoticeSlotIsAvailable || replacesTranslationWarning else { return .noChange }
+    let untranslated = untranslated || replacesTranslationWarning
     let catalogRequest: PillCatalogRequest
     let untranslatedLead: String
     switch reason {
@@ -1030,6 +1039,17 @@ struct OverlayReducer {
     state.pipelineIntent == .hidden && state.current == nil
   }
 
+  /// #5005: the slot shows a failed translation's warning that a late clipboard notice for
+  /// `takeID` may replace: the completion's own warning, or this take's own late notice.
+  private func shownTranslationNoticeIsReplaceable(byTake takeID: String) -> Bool {
+    guard let current = state.current else { return false }
+    if case .warning(reason: .translationFailed) = state.pipelineIntent { return true }
+    guard state.pipelineIntent == .hidden,
+      case .retainedClipboardFallback(_, let shownTake) = current.content
+    else { return false }
+    return shownTake == takeID
+  }
+
   /// Wraps a catalog notice in the late-notice content, which asks its owner before a deferred
   /// first render, and admits it. Look, width, dwell and sentence stay the catalog's.
   private mutating func admitRetainedNotice(
@@ -1043,7 +1063,12 @@ struct OverlayReducer {
       id: base.id, content: .retainedClipboardFallback(notice, takeID: takeID),
       expiry: base.expiry, requestedWidth: base.requestedWidth,
       reservesFixedHeight: base.reservesFixedHeight)
-    return admit(definition, announcement: entry.announcement)
+    // Admitted on an idle pipeline, or in place of the completion's translation warning, which
+    // it now carries: either way the pipeline has nothing left on screen.
+    state.set(current: definition, pipelineIntent: .hidden, isHovered: false)
+    return OverlayPlan(
+      presentation: definition, didChange: true, expiryCommand: Self.command(for: definition),
+      announcement: entry.announcement)
   }
 
   // **`announcement(forFeature:)` was DELETED with `OverlayRequest`** (#2292 C5c).

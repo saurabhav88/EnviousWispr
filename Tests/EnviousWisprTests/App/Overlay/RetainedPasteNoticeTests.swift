@@ -109,6 +109,46 @@ struct RetainedPasteNoticeReducerTests {
     #expect(idle.reduce(event).presentation != nil, "control: an idle, empty slot admits it")
   }
 
+  /// #5005 (Codex whole-diff round 11): a failed translation's warning shows at completion, so a
+  /// checked paste miss reported after it must replace that warning with words that say both
+  /// facts, or the user is never told the words are on the clipboard. Another take's late notice
+  /// is still never replaced.
+  @Test("A late clipboard notice replaces the same take's translation warning with both facts")
+  func lateNoticeReplacesTheTranslationWarning() throws {
+    let both = DictationNarrator.clipboardFallbackUntranslatedText
+    func text(_ plan: OverlayPlan) -> String? {
+      guard case .retainedClipboardFallback(let notice, _)? = plan.presentation?.content else {
+        return nil
+      }
+      return notice.text
+    }
+    // The completion's own warning (a paste that later missed).
+    var completion = OverlayReducer()
+    _ = completion.reduce(
+      .pipeline(
+        .warning(reason: .translationFailed(message: PolishNotice.translationFailureText))))
+    #expect(text(completion.reduce(.retainedClipboardFallback(takeID: "take-1"))) == both)
+    #expect(completion.state.pipelineIntent == .hidden, "the pipeline has nothing left on screen")
+
+    // Undo's own translation warning, then its checked miss.
+    var undo = OverlayReducer()
+    _ = undo.reduce(.retainedTranslationWarning(takeID: "take-1"))
+    #expect(
+      text(undo.reduce(.retainedClipboardFallback(takeID: "take-1", untranslated: true))) == both)
+
+    // Control: another take's late notice stays.
+    var other = OverlayReducer()
+    _ = other.reduce(.retainedTranslationWarning(takeID: "take-1"))
+    let shown = other.state.current
+    #expect(other.reduce(.retainedClipboardFallback(takeID: "take-2", untranslated: true)) == .noChange)
+    #expect(other.state.current == shown)
+
+    // Control: an ordinary warning is not replaced.
+    var ordinary = OverlayReducer()
+    _ = ordinary.reduce(.pipeline(.warning(reason: .polishFailed)))
+    #expect(ordinary.reduce(.retainedClipboardFallback(takeID: "take-1")) == .noChange)
+  }
+
   @Test("Undo's translation warning on an idle slot is the completion's own translation warning")
   func translationWarningIsTheCompletionWarning() throws {
     let id = PresentationID()
