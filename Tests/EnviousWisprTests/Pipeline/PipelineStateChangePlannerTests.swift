@@ -820,9 +820,12 @@ struct PipelineStateChangePlannerTests {
     var testDescription: String { rawValue }
   }
 
-  @Test("A failed translation schedules one warning that leads with the real delivery result",
-        arguments: TranslationDelivery.allCases, [PolishFailureReason.LeadIn.failed, .skipped])
-  func translationWarningKeepsDeliveryResult(delivery: TranslationDelivery, tone: PolishFailureReason.LeadIn) {
+  @Test(
+    "A failed translation schedules one warning that leads with the real delivery result",
+    arguments: TranslationDelivery.allCases, [PolishFailureReason.LeadIn.failed, .skipped])
+  func translationWarningKeepsDeliveryResult(
+    delivery: TranslationDelivery, tone: PolishFailureReason.LeadIn
+  ) {
     let notice = PolishNotice(leadIn: tone, text: "Provider detail.", isTranslationFailure: true)
     let reason: ClipboardFallbackReason =
       switch delivery {
@@ -859,7 +862,9 @@ struct PipelineStateChangePlannerTests {
       case .accessibility: .accessibilityToast
       }
     #expect(
-      Self.slotEffects(plan) == [.scheduleTranslationWarning(primary: expectedPrimary, setupReason: nil)])
+      Self.slotEffects(plan) == [
+        .scheduleTranslationWarning(primary: expectedPrimary, setupReason: nil)
+      ])
     // The delivery notice is carried by the warning, so the overlay never shows it a second time
     // and nothing claims a copy that was not confirmed.
     let overlays = plan.effects.compactMap { effect -> OverlayIntent? in
@@ -876,8 +881,9 @@ struct PipelineStateChangePlannerTests {
     var testDescription: String { rawValue }
   }
 
-  @Test("A higher-priority disclosure stays primary and carries the translation fact",
-        arguments: TranslationOutranked.allCases, [false, true])
+  @Test(
+    "A higher-priority disclosure stays primary and carries the translation fact",
+    arguments: TranslationOutranked.allCases, [false, true])
   func higherPriorityDisclosureCarriesTranslation(winner: TranslationOutranked, clipboard: Bool) {
     let plan = PipelineStateChangePlanner.plan(
       to: PipelineState.complete,
@@ -899,7 +905,8 @@ struct PipelineStateChangePlannerTests {
       case .historySaveFailed: .historySaveFailed(reason: "disk full")
       case .interrupted: .interruptedTail(disclosure: .deviceRemoved, alsoTrimmedLead: false)
       case .salvagedLead: .salvagedBeginning
-      case .interruptedAndSalvaged: .interruptedTail(disclosure: .deviceRemoved, alsoTrimmedLead: true)
+      case .interruptedAndSalvaged:
+        .interruptedTail(disclosure: .deviceRemoved, alsoTrimmedLead: true)
       }
     // One warning; the data-loss sentence leads; the setup reason waits with the card.
     #expect(
@@ -911,8 +918,9 @@ struct PipelineStateChangePlannerTests {
     #expect(plan.schedulesDataLossDisclosure, "the setup card still stands aside")
   }
 
-  @Test("A setup-blocked translate take warns once with the setup reason in the card's place",
-        arguments: [false, true])
+  @Test(
+    "A setup-blocked translate take warns once with the setup reason in the card's place",
+    arguments: [false, true])
   func setupBlockedTranslationCarriesSetupReason(copied: Bool) {
     let plan = PipelineStateChangePlanner.plan(
       to: PipelineState.complete,
@@ -952,6 +960,41 @@ struct PipelineStateChangePlannerTests {
       let warns = tone == .failed && !blocked
       #expect(Self.slotEffects(plan) == (warns ? [.schedulePolishFailedWarning] : []))
       #expect(plan.schedulesTranslationWarning == false)
+    }
+  }
+
+  @Test(
+    "An Escape Recovery completion gets no added translation pill over its offer",
+    arguments: [PolishFailureReason.LeadIn.failed, .skipped])
+  func escapeRecoveryKeepsItsOffer(tone: PolishFailureReason.LeadIn) {
+    func plan(_ notice: PolishNotice) -> PipelineStateChangePlan {
+      PipelineStateChangePlanner.plan(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: Self.hiddenIntent,
+        isClipboardFallback: false,
+        isAccessibilityToast: false,
+        lastPolishNotice: notice,
+        hasCurrentTranscript: true,
+        historySaved: true,
+        historySaveReason: nil,
+        escapeRecoveryOutcome: .saved)
+    }
+    let translate = plan(
+      PolishNotice(leadIn: tone, text: "Provider detail.", isTranslationFailure: true))
+    let ordinary = plan(PolishNotice(leadIn: tone, text: "Provider detail."))
+
+    #expect(translate.effects.contains(.refreshPendingTranscript))
+    switch tone {
+    case .skipped:
+      // Nothing held the slot, so nothing is added: the plan is the ordinary one.
+      #expect(translate == ordinary)
+      #expect(Self.slotEffects(translate).isEmpty)
+    default:
+      // The warning the plan already held carries the translation fact instead: still one.
+      #expect(Self.slotEffects(ordinary) == [.schedulePolishFailedWarning])
+      #expect(
+        Self.slotEffects(translate) == [.scheduleTranslationWarning(primary: nil, setupReason: nil)]
+      )
     }
   }
 

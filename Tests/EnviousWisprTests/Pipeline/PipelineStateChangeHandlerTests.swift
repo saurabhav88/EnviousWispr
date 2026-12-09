@@ -290,6 +290,41 @@ struct PipelineStateChangeHandlerTests {
     #expect(withholdsCard, "the setup card never shows beside the translation warning")
   }
 
+  @Test("#5005: a copy by preference keeps its real copy result in the one warning's words",
+        arguments: [(true, true), (false, true), (true, false), (false, false)])
+  func intentionalCopyTranslationWarningText(copied: Bool, isTranslationFailure: Bool) {
+    let overlay = OverlaySpy()
+    let callbacks = CallbackRecorder()
+    let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
+    let reason = "The model did not answer."
+    var transcript = Self.makeTranscript()
+    transcript.metrics = ExecutionMetrics(deliveryOutcome: "automatic_paste_disabled")
+
+    handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .failed, text: reason, isTranslationFailure: isTranslationFailure),
+      currentTranscript: transcript,
+      historySaved: true,
+      historySaveReason: nil,
+      clipboardCopy: copied,
+      clipboardPolishReason: reason,
+      translationLeadSentence: Self.leadSentence)
+
+    #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
+    #expect(callbacks.scheduleWarningCount == 1)
+    let expected: RecordingWarningReason =
+      switch (isTranslationFailure, copied) {
+      // A confirmed copy says Copied; a copy that was not confirmed claims nothing.
+      case (true, true): .translationFailed(message: "Copied. " + Self.translationSentence)
+      case (true, false): .translationFailed(message: Self.translationSentence)
+      // Ordinary takes keep exactly today's warning.
+      case (false, _): .clipboardPolishFailed(copied: copied, reason: reason)
+      }
+    #expect(callbacks.polishWarningReason == expected)
+  }
+
   @Test("#5005: without the narrator the translation sentence still shows alone")
   func translationWarningWithoutLeadSentence() {
     let callbacks = CallbackRecorder()

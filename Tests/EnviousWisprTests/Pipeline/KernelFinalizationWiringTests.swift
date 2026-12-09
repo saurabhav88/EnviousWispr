@@ -860,7 +860,15 @@ import os
   enum UntranslatedEnd: String, CaseIterable, CustomTestStringConvertible {
     case polishOff, appleSpokenLanguage, appleFrameworkUnavailable, hostedOllamaTimeoutBeforeAdmission
     case missingCredentials, noCloudModelSkip, rejectedReply
+    case localOllama, validatorEcho, snippetLoss
     var testDescription: String { rawValue }
+  }
+
+  /// The dictation each end speaks; `snippetLoss` says a snippet trigger the reply then drops.
+  private static func untranslatedInput(_ end: UntranslatedEnd) -> String {
+    end == .snippetLoss
+      ? "the code is two zero three and you can email it to backslash my email address today"
+      : "hello world this is a test"
   }
 
   private func runUntranslatedTake(
@@ -870,6 +878,7 @@ import os
     context.config = .testDefault(languageMode: .locked("en"), translationTarget: .german)
     let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
     var runner: TextProcessingRunner?
+    let steps = makeSteps(polish: polish)
     switch end {
     case .polishOff:
       break
@@ -902,11 +911,36 @@ import os
           ? ErrorPolisher(error: LLMError.classified(.apiKeyMissing)) as any TranscriptPolisher
           : CannedPolisher(output: "")
       }
+    case .localOllama:
+      // Admitted with German frozen, then dropped at the step: a local model cannot translate.
+      polish.setPolish(provider: .ollama)
+      polish.llmModel = "llama3.2:3b"
+      polish.ollamaReadinessProbe = { _ in
+        .ready(facts: OllamaModelFacts(isRemote: false, thinks: false))
+      }
+      polish.makePolisher = { _, _, _, _ in CannedPolisher(output: "Hello world, this is a test.") }
+    case .validatorEcho:
+      // The model returns the source unchanged: the validator's `translation_echo` guard.
+      polish.setPolish(provider: .claude)
+      polish.llmModel = "claude-haiku-4-5"
+      polish.makePolisher = { _, _, _, _ in CannedPolisher(output: "hello world this is a test") }
+    case .snippetLoss:
+      // A German reply that drops the snippet's sentinel: `SnippetFinalizer` restores the source.
+      context.config = .testDefault(
+        autoPasteToActiveApp: true, languageMode: .locked("en"), llmProvider: .claude,
+        llmModel: "claude-haiku-4-5", translationTarget: .german)
+      polish.setPolish(provider: .claude)
+      polish.llmModel = "claude-haiku-4-5"
+      polish.makePolisher = { _, _, _, _ in
+        CannedPolisher(output: "Der Code lautet 203, und du kannst ihn heute per E-Mail schicken.")
+      }
+      steps.snippetExpansion.snippetVocabulary = SnippetVocabulary(
+        snippets: [Snippet(trigger: "my email address", expansion: "sam@example.com")],
+        keyword: SnippetVocabulary.defaultKeyword, generation: 1)
     }
     let wiring = makeWiring(
-      outcome: outcome, context: context, steps: makeSteps(polish: polish),
-      textProcessingRunner: runner)
-    return try await wiring.processText("hello world this is a test") {}
+      outcome: outcome, context: context, steps: steps, textProcessingRunner: runner)
+    return try await wiring.processText(Self.untranslatedInput(end)) {}
   }
 
   @Test("A translate take that ends untranslated warns once and keeps provider details",
@@ -920,11 +954,22 @@ import os
     let notice = try #require(outcome.polishNotice)
     #expect(notice.isTranslationFailure)
     switch end {
-    case .polishOff, .appleFrameworkUnavailable, .rejectedReply:
+    case .polishOff, .appleFrameworkUnavailable, .rejectedReply, .validatorEcho:
       // No provider sentence to keep: the translation sentence is the notice.
       #expect(notice.leadIn == .failed)
       #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
       #expect(text == "hello world this is a test", "the original-language text is delivered")
+      if end == .validatorEcho { #expect(outcome.polishValidatorGuard == "translation_echo") }
+    case .snippetLoss:
+      #expect(outcome.polishFallbackReason == SnippetFinalizer.sentinelLossReason)
+      #expect(notice.leadIn == .failed)
+      #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
+      #expect(
+        text == "the code is 203 and you can email it to sam@example.com today",
+        "the prepared source, snippet expanded, is delivered")
+    case .localOllama:
+      #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
+      #expect(text == "Hello world, this is a test.", "ordinary polish in the spoken language")
     case .appleSpokenLanguage:
       #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
       #expect(text == "Hello world, this is a test.", "ordinary polish in the spoken language")

@@ -40,7 +40,8 @@ public final class PipelineStateChangeHandler {
   private let schedulePolishFailedWarning: @MainActor (RecordingWarningReason) -> Void
   /// #4930 phase 2: refresh the delivered row's metrics for this take's live publication and
   /// run the durable-save spool cleanup. Inserts nothing; the History commit already did.
-  private let refreshCompletedTranscript: @MainActor (Transcript, FinishedTakePublication?) -> Void
+  private let refreshCompletedTranscript:
+    @MainActor (Transcript, FinishedTakePublication?) -> Void
   private let reportDictationCompleted: @MainActor (Transcript) -> Void
   private let reportPipelineFailed: @MainActor (String) -> Void
   /// #1167: schedule the transient "Couldn't save to history: <reason>" pill.
@@ -166,8 +167,7 @@ public final class PipelineStateChangeHandler {
       pipelineOverlayIntent: pipelineOverlayIntent,
       isClipboardFallback: currentTranscript?.metrics?.pasteTier == "clipboard_only"
         || currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied"
-        || currentTranscript?.metrics?.deliveryOutcome
-          == ExecutionMetrics.automaticPasteDisabledDelivery,
+        || currentTranscript?.metrics?.deliveryOutcome == ExecutionMetrics.automaticPasteDisabledDelivery,
       clipboardFallbackReason: currentTranscript?.metrics?.clipboardFallbackReason
         .flatMap(ClipboardFallbackReason.init(rawValue:)) ?? .standard,
       isAccessibilityToast: currentTranscript?.metrics?.pasteTier == "clipboard_only_ax_denied",

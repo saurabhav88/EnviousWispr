@@ -1239,13 +1239,11 @@ struct KernelFinalizationWiring {
         // #2465: auto-copy never enters `PasteCascadeExecutor`, so it reaches the board without
         // passing any of the claim sites there. Same ownership failure as Tier 3, one layer up.
         ClipboardCleanup.deliveryClaimsBoard()
-        let hideCopy =
-          copyOnlyByPreference && config?.restoreClipboardAfterPaste == true
+        let hideCopy = copyOnlyByPreference && config?.restoreClipboardAfterPaste == true
           && config?.keepDictationsOutOfClipboardHistory == true
         let copied = copyToClipboard(text, hideCopy ? .keptHidden : .kept)
         outcome.practiceCopiedToClipboard = copied
-        deliveryOutcome =
-          copyOnlyByPreference ? .intentionalClipboard(copied: copied) : .clipboardOnly
+        deliveryOutcome = copyOnlyByPreference ? .intentionalClipboard(copied: copied) : .clipboardOnly
       } else {
         deliveryOutcome = .clipboardOnly
       }
