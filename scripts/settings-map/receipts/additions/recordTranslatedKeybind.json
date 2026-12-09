@@ -59,12 +59,13 @@
         "Diktatübersetzung",
         "Diktat übersetzen",
         "Zielsprache",
-        "Ausgabesprache"
+        "Ausgabesprache",
+        "Übersetzungssprache"
       ],
       "phrases": [
         "Tastenkürzel zum Diktieren mit Übersetzung",
         "übersetze nur dieses Diktat",
-        "wähle die Ausgabesprache für übersetzte Diktate"
+        "wähle die Zielsprache für dieses Tastenkürzel"
       ]
     },
     "el": {

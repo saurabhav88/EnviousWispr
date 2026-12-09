@@ -335,7 +335,7 @@
     {
       "id": "recordTranslatedKeybind",
       "review": "additions/recordTranslatedKeybind.json",
-      "reviewSHA256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+      "reviewSHA256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
     },
     {
       "id": "dictionary.tab.selfLearning",
@@ -372,8 +372,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "0d7c99759a0f467d05a38bc277d8b765ea8af9877a428644d1e0eb979b5921c0",
-    "bytes": 1999811
+    "sha256": "6ac0c68b155cd1a6f6431efb837c13ade133ca086f195d99db6d959e19aa2eb3",
+    "bytes": 1999832
   },
   "sources": [
     {
@@ -2002,7 +2002,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ar.txt.",
           "review": {
@@ -3399,7 +3399,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-bg.txt.",
           "review": {
@@ -4796,7 +4796,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-cs.txt.",
           "review": {
@@ -6193,7 +6193,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-da.txt.",
           "review": {
@@ -6254,7 +6254,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "bc2d50df74927d234190631eabaeb4873a328f0bf4fb935a49dd807527470cd4",
+      "contentSHA256": "388002542630ab640c461fd20016927fc8bd64557095f10514a5af51900721be",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7891,7 +7891,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-de.txt.",
           "review": {
@@ -7966,6 +7966,18 @@
           "date": "2026-12-06",
           "method": "Founder-approved names checked for idiom by GPT and Gemini; old and new names retained as search terms.",
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
+        },
+        {
+          "kind": "addition-council-de",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-09",
+          "method": "GPT + Gemini council checked German search vocabulary (session ew-5005-record-translate-vocab-de-2026-12-09).",
+          "output": {
+            "path": "additions/recordTranslatedKeybind/council-de-digest.md",
+            "sha256": "af94d4c373b5adc7ff6863540c9d331ff427442cf7971a2e1941c8490adc496c"
+          },
+          "disposition": "Adopted GPT's phrase and added Übersetzungssprache; kept Ausgabesprache, the reviewed term of the removed output-language picker, as the digest explains."
         }
       ],
       "phraseExemptions": []
@@ -9317,7 +9329,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-el.txt.",
           "review": {
@@ -10748,7 +10760,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-en.txt.",
           "review": {
@@ -12179,7 +12191,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-es.txt.",
           "review": {
@@ -13584,7 +13596,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-et.txt.",
           "review": {
@@ -14981,7 +14993,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-fi.txt.",
           "review": {
@@ -16403,7 +16415,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-fr.txt.",
           "review": {
@@ -17808,7 +17820,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hi.txt.",
           "review": {
@@ -19205,7 +19217,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hr.txt.",
           "review": {
@@ -20602,7 +20614,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hu.txt.",
           "review": {
@@ -22008,7 +22020,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-it.txt.",
           "review": {
@@ -23405,7 +23417,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ja.txt.",
           "review": {
@@ -24802,7 +24814,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ko.txt.",
           "review": {
@@ -26208,7 +26220,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-lt.txt.",
           "review": {
@@ -27605,7 +27617,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-lv.txt.",
           "review": {
@@ -29011,7 +29023,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-mt.txt.",
           "review": {
@@ -30408,7 +30420,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-nl.txt.",
           "review": {
@@ -31805,7 +31817,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-pl.txt.",
           "review": {
@@ -33210,7 +33222,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-pt.txt.",
           "review": {
@@ -34607,7 +34619,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ro.txt.",
           "review": {
@@ -36004,7 +36016,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ru.txt.",
           "review": {
@@ -37401,7 +37413,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sk.txt.",
           "review": {
@@ -38807,7 +38819,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sl.txt.",
           "review": {
@@ -40204,7 +40216,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sv.txt.",
           "review": {
@@ -41601,7 +41613,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-tr.txt.",
           "review": {
@@ -43007,7 +43019,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-uk.txt.",
           "review": {
@@ -44404,7 +44416,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-vi.txt.",
           "review": {
@@ -45801,7 +45813,7 @@
           "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-zh.txt.",
           "review": {

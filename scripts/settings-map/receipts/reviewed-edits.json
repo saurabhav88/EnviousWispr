@@ -27846,12 +27846,13 @@
             "Diktatübersetzung",
             "Diktat übersetzen",
             "Zielsprache",
-            "Ausgabesprache"
+            "Ausgabesprache",
+            "Übersetzungssprache"
           ],
           "phrases": [
             "Tastenkürzel zum Diktieren mit Übersetzung",
             "übersetze nur dieses Diktat",
-            "wähle die Ausgabesprache für übersetzte Diktate"
+            "wähle die Zielsprache für dieses Tastenkürzel"
           ]
         },
         "el": {
@@ -28207,7 +28208,7 @@
         }
       },
       "review": "additions/recordTranslatedKeybind.json",
-      "reviewSHA256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
+      "reviewSHA256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
     },
     "dictionary.tab.selfLearning": {
       "blocks": {
