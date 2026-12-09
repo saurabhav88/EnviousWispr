@@ -84,7 +84,8 @@ enum OverlayEvent: Equatable {
   /// #5005: `untranslated` picks the notice's untranslated words (an Escape Recovery Undo of a
   /// take whose translation failed).
   case retainedClipboardFallback(
-    takeID: String, reason: ClipboardFallbackReason = .standard, untranslated: Bool = false)
+    takeID: String, reason: ClipboardFallbackReason = .standard, untranslated: Bool = false,
+    latestDictationTake: Bool = false)
   /// #5005: the translation warning after an Escape Recovery Undo pasted an untranslated take.
   /// Admitted exactly as `retainedClipboardFallback` is; it never replaces anything.
   case retainedTranslationWarning(takeID: String)
@@ -354,9 +355,9 @@ struct OverlayReducer {
       return reduceCorrectionLearnedClose(pillID: pillID)
     case .correctionLearnedSaveError(let error):
       return reduceCorrectionLearnedSaveError(error)
-    case .retainedClipboardFallback(let takeID, let reason, let untranslated):
+    case .retainedClipboardFallback(let takeID, let reason, let untranslated, let latest):
       return reduceRetainedClipboardFallback(
-        takeID: takeID, reason: reason, untranslated: untranslated)
+        takeID: takeID, reason: reason, untranslated: untranslated, latestDictationTake: latest)
     case .retainedTranslationWarning(let takeID):
       return reduceRetainedTranslationWarning(takeID: takeID)
     }
@@ -969,16 +970,20 @@ struct OverlayReducer {
   /// An `untranslated` late notice (its requester confirmed its take's translation failed) then
   /// replaces that take's warning with words that say both facts and keep the warning's own
   /// detail (a setup reason, a history-save failure). Which warning is that take's: the
-  /// completion's own (`pipelineIntent`; the dictation requester asks only for the latest take,
-  /// which is the completed one while the pipeline is idle), or this take's own late notice. A
+  /// completion's own (`pipelineIntent`), only for the dictation owner's latest take
+  /// (`latestDictationTake`: the completed one while the pipeline is idle; never an Undo or
+  /// Paste Last, round 13), or this take's own late notice. A
   /// newer take's recording or processing pill is never replaced: it changes `pipelineIntent`,
   /// and the requester's own check (latest take, board unchanged) runs again at first render.
   private mutating func reduceRetainedClipboardFallback(
-    takeID: String, reason: ClipboardFallbackReason, untranslated: Bool
+    takeID: String, reason: ClipboardFallbackReason, untranslated: Bool,
+    latestDictationTake: Bool
   ) -> OverlayPlan {
     guard reason != .suppressedByNewerWrite else { return .noChange }
     let replacesTranslationWarning =
-      untranslated && shownTranslationNoticeIsReplaceable(byTake: takeID)
+      untranslated
+      && shownTranslationNoticeIsReplaceable(
+        byTake: takeID, latestDictationTake: latestDictationTake)
     guard retainedNoticeSlotIsAvailable || replacesTranslationWarning else { return .noChange }
     // The replaced completion warning's words before its translation sentence: a setup reason
     // or a data-loss sentence the clipboard words must keep.
@@ -1062,9 +1067,13 @@ struct OverlayReducer {
 
   /// #5005: the slot shows a failed translation's warning that a late clipboard notice for
   /// `takeID` may replace: the completion's own warning, or this take's own late notice.
-  private func shownTranslationNoticeIsReplaceable(byTake takeID: String) -> Bool {
+  private func shownTranslationNoticeIsReplaceable(
+    byTake takeID: String, latestDictationTake: Bool
+  ) -> Bool {
     guard let current = state.current else { return false }
-    if case .warning(reason: .translationFailed) = state.pipelineIntent { return true }
+    if case .warning(reason: .translationFailed) = state.pipelineIntent {
+      return latestDictationTake
+    }
     guard state.pipelineIntent == .hidden,
       case .retainedClipboardFallback(_, let shownTake) = current.content
     else { return false }

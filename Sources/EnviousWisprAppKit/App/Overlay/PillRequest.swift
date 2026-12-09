@@ -277,9 +277,12 @@ enum PillRequest {
   /// it back unrendered and unannounced.
   /// #5005: `untranslated` is an Escape Recovery Undo of a Record and translate take whose
   /// translation failed: the same notice, its words adding the translation sentence.
+  /// `latestDictationTake` (#5005): raised by the dictation owner for the latest accepted take,
+  /// the only requester whose take owns a completion warning on screen; an Undo or Paste Last
+  /// never is.
   case retainedClipboardFallback(
     takeID: String, reason: ClipboardFallbackReason = .standard, untranslated: Bool = false,
-    isStillWanted: () -> Bool)
+    latestDictationTake: Bool = false, isStillWanted: () -> Bool)
   /// #5005: the translation warning after an Escape Recovery Undo pasted a Record and translate
   /// take whose translation failed. The completion kept its Undo offer instead of warning, so the
   /// warning comes when Undo delivers. Admitted exactly as `retainedClipboardFallback` is (idle

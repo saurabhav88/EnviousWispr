@@ -71,6 +71,7 @@ final class RetainedPasteNotice {
     }
     let request = PillRequest.retainedClipboardFallback(
       takeID: takeID, untranslated: isUntranslatedTake?(takeID) ?? false,
+      latestDictationTake: true,
       isStillWanted: { [weak self] in
         guard let self else { return false }
         return self.latestTakeID == takeID && self.boardChangeCount() == changeCount

@@ -128,8 +128,10 @@ struct RetainedPasteNoticeReducerTests {
       .pipeline(
         .warning(reason: .translationFailed(message: PolishNotice.translationFailureText))))
     #expect(
-      text(completion.reduce(.retainedClipboardFallback(takeID: "take-1", untranslated: true)))
-        == both)
+      text(
+        completion.reduce(
+          .retainedClipboardFallback(
+            takeID: "take-1", untranslated: true, latestDictationTake: true))) == both)
     #expect(completion.state.pipelineIntent == .hidden, "the pipeline has nothing left on screen")
 
     // Round 12: the completion warning's setup reason stays in the clipboard words.
@@ -140,9 +142,24 @@ struct RetainedPasteNoticeReducerTests {
           reason: .translationFailed(
             message: "OpenAI needs an API key. " + PolishNotice.translationFailureText))))
     #expect(
-      text(setup.reduce(.retainedClipboardFallback(takeID: "take-1", untranslated: true)))
+      text(
+        setup.reduce(
+          .retainedClipboardFallback(
+            takeID: "take-1", untranslated: true, latestDictationTake: true)))
         == "\(DictationNarrator.clipboardFallbackText). OpenAI needs an API key. "
         + PolishNotice.translationFailureText)
+
+    // Round 13: an Undo's late notice (not the dictation owner's latest take) never replaces a
+    // completion's translation warning, which may belong to a newer take.
+    var undoLate = OverlayReducer()
+    _ = undoLate.reduce(
+      .pipeline(
+        .warning(reason: .translationFailed(message: PolishNotice.translationFailureText))))
+    let newerWarning = undoLate.state.current
+    #expect(
+      undoLate.reduce(.retainedClipboardFallback(takeID: "older-take", untranslated: true))
+        == .noChange)
+    #expect(undoLate.state.current == newerWarning)
 
     // Round 12: a late notice whose requester did not confirm an untranslated take (Paste Last's
     // own copy) never replaces a translation warning or borrows its words.
