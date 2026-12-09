@@ -1120,6 +1120,23 @@ struct OverlayReducerTests {
     }
     #expect(stillToast.text == "Auto-paste needs Accessibility. " + translation)
     #expect(stillToast.action?.action == .grantAccessibility)
+    // An ordinary take's toast, or its fallback, holds the slot the same way, so a setup-blocked
+    // ordinary take whose card is offered meets a refusal there too: the untranslated take's
+    // withheld card shows nothing an ordinary take would have shown.
+    var ordinaryToast = Self.makeReducer()
+    _ = ordinaryToast.reduceAccessibilityNotice(showingToast: { true })
+    for var holder in [ordinaryToast, ordinary] {
+      #expect(holder.state.pipelineIntent == .accessibilityToast)
+      #expect(
+        holder.reduce(.polishSetupCard(PolishSetupCardModel(problem: .cloudKeyMissing(.openAI))))
+          .didChange == false)
+      guard case .notice(let held)? = holder.state.current?.content else {
+        Issue.record("the setup card replaced an ordinary take's notice")
+        return
+      }
+      #expect(
+        held.text == "Auto-paste needs Accessibility" || held.text == "Copied. Press \u{2318}V to paste")
+    }
     // A duplicate push of the same notice costs nothing.
     var ask = 0
     #expect(

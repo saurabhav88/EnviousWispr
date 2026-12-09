@@ -161,6 +161,26 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
       #expect(expected.hasSuffix(translation))
       if let lead = item.lead { #expect(expected.hasPrefix(lead), "\(item)") }
     }
+    // The Accessibility fallback is not a disclosure the warning replaces: the toast keeps its
+    // Grant button and says the translation fact itself, so the dispatch maps it to no lead and
+    // a factory-built handler schedules no warning for it.
+    #expect(PipelineStateChangeDispatch.translationLeadSentence(for: .accessibilityToast) == nil)
+    let axBox = WarningBox()
+    let terms = makeHandler(recording: axBox).handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Transcript(
+        text: "hello", backendType: .parakeet,
+        metrics: ExecutionMetrics(pasteTier: "clipboard_only_ax_denied")),
+      historySaved: true,
+      historySaveReason: nil,
+      interruptionDisclosure: nil,
+      translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+    #expect(axBox.reasons.isEmpty)
+    #expect(terms.withholdsSetupCard)
+    #expect(terms.translationNotice == nil)
   }
 
   // MARK: - #1714: the terminal stamps, driven through the PRODUCTION owners

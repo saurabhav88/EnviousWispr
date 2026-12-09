@@ -425,6 +425,16 @@ struct PolishTakeOutcomeCarryTests {
     driver.deliverPolishTakeOutcome()
     #expect(log.ingested.isEmpty)
     #expect(driver.lastPolishSetupBlocked == false)
+    // #5005: an outcome that is not deliverable because no take of this driver has concluded
+    // has no card owner, so a held translation warning is written at once, and only once.
+    let inFlight = SetupCardTranslationNotice(sentence: "in flight") {
+      log.writtenWarnings.append("in flight")
+    }
+    driver.deliverPolishTakeOutcome(translation: inFlight)
+    inFlight.showFallbackWarning()
+    #expect(log.ingested.isEmpty)
+    #expect(log.writtenWarnings == ["in flight"])
+    log.writtenWarnings.removeAll()
 
     await wrapper.apply(.stop)
     await wrapper.drainUntilConcluded()
@@ -464,7 +474,15 @@ struct PolishTakeOutcomeCarryTests {
     await wrapper.drainUntilConcluded()
     #expect(driver.lastTakeID == takeB)
     #expect(driver.lastPolishSetupBlocked == false, "B was judged by A's outcome")
-    driver.deliverPolishTakeOutcome()
+    log.writtenWarnings.removeAll()
+    // #5005: B's slot holds A's outcome, so the concluded take (B) has none of its own and
+    // nothing will offer a card for it: a held translation warning is written now, unlike the
+    // repeat for A above, which was dropped.
+    let mismatched = SetupCardTranslationNotice(sentence: "mismatched") {
+      log.writtenWarnings.append("mismatched")
+    }
+    driver.deliverPolishTakeOutcome(translation: mismatched)
     #expect(log.ingested.map(\.takeID) == [takeA])
+    #expect(log.writtenWarnings == ["mismatched"])
   }
 }

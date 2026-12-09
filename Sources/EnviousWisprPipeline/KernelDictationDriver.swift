@@ -1214,8 +1214,9 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// outcome is still taken in, but its card is not offered for this take.
   /// #5005 §9: `translation` is the translation warning a setup-blocked Record and translate
   /// take held for its card; it travels with the outcome to the card's owner. When nothing can
-  /// receive it (no hooks), its warning is written now. A repeated notification for a take
-  /// already handed on drops it: the first hand-off owns that take's disclosure.
+  /// receive it (no hooks, or no concluded take of this driver's own), its warning is written
+  /// now. A repeated notification for a take already handed on drops it: the first hand-off
+  /// owns that take's disclosure.
   public func deliverPolishTakeOutcome(
     mayOfferCard: Bool = true, translation: SetupCardTranslationNotice? = nil
   ) {
@@ -1228,10 +1229,10 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         outcome.polishTakeOutcome, concludedTakeID: lastTakeID,
         alreadyDelivered: deliveredPolishTakeID)
     else {
-      let concluded = concludedPolishTake
-      if concluded == nil || concluded?.takeID != deliveredPolishTakeID {
-        translation?.showFallbackWarning()
-      }
+      // Not deliverable means either no concluded take of this driver's own (nothing will
+      // offer a card for it, so the warning is written now) or the concluded take was already
+      // handed on (a repeat: that hand-off owns the disclosure, so this copy is dropped).
+      if concludedPolishTake == nil { translation?.showFallbackWarning() }
       return
     }
     deliveredPolishTakeID = polish.takeID

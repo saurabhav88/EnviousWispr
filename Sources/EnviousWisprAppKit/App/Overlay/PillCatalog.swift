@@ -244,6 +244,7 @@ enum PillCatalog {
         width: .measured)
 
     case .clipboardFallback:
+      // Shown at that site via transitionToPolishingNow; geometry and dwell live in the helper.
       return clipboardFallback(id: id, text: DictationNarrator.clipboardFallbackText)
 
     case .remoteClipboardFallback:
@@ -562,16 +563,6 @@ enum PillCatalog {
   /// leaf hugs its content inside it. Founder-approved design, 2026-10-17.
   static let messageWidth: CGFloat = 320
 
-  /// `fixedHeight` is the shipped `showPanel(height:)` for this notice, and
-  /// omitting it means CONTENT-SIZED, which is what `fitToContent: true` does at
-  /// the shipped site.
-  ///
-  /// **It defaults to nil and that default is a trap worth naming.** Every
-  /// notice in the first port took it, so eight pills that reserve a fixed box
-  /// became content-sized — a geometry change with no compiler error, no test
-  /// failure and no mention in any diff. `noticeGeometryIsPinned` sweeps the
-  /// closed set against the shipped call sites so a new row cannot inherit the
-  /// default silently.
   /// #5005 §3.7: the clipboard-fallback pill drawn in the place of an Accessibility toast that
   /// is not shown this session, for a Record and translate take that ended untranslated. The
   /// SAME pill (look, width rule, dwell) as `.clipboardFallback`; only its words add the
@@ -583,14 +574,23 @@ enum PillCatalog {
 
   /// The clipboard-fallback pill, one owner for both wordings.
   private static func clipboardFallback(id: PresentationID, text: String) -> PillDefinition {
-    // that site via transitionToPolishingNow, dwell from
-    // `scheduleAutoDismiss`'s own default.
+    // `PolishingOverlayView` pins no width, so the pill is measured from its text; the 2.5 s
+    // dwell is `scheduleAutoDismiss`'s own default at the shipped site.
     notice(
-      // Routes through the same `PolishingOverlayView` path, so also measured.
       id: id, kind: .processing, text: text, width: .measured,
       expiry: .after(seconds: 2.5))
   }
 
+  /// `fixedHeight` is the shipped `showPanel(height:)` for this notice, and
+  /// omitting it means CONTENT-SIZED, which is what `fitToContent: true` does at
+  /// the shipped site.
+  ///
+  /// **It defaults to nil and that default is a trap worth naming.** Every
+  /// notice in the first port took it, so eight pills that reserve a fixed box
+  /// became content-sized — a geometry change with no compiler error, no test
+  /// failure and no mention in any diff. `noticeGeometryIsPinned` sweeps the
+  /// closed set against the shipped call sites so a new row cannot inherit the
+  /// default silently.
   private static func notice(
     id: PresentationID, kind: NoticeModel.Kind, text: String, secondary: String? = nil,
     accessibilityLabel: String? = nil,

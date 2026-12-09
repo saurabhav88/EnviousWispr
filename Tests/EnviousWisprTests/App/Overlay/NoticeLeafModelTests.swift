@@ -274,4 +274,25 @@ struct NoticeLeafModelTests {
     #expect(spoken == DictationNarrator.recoveryAccessibilityLabel)
     #expect(notice.text == DictationNarrator.recoveryTitle)
   }
+
+  /// #5005 §3.7: the clipboard-fallback pill drawn in place of an Accessibility toast that is not
+  /// shown, for a Record and translate take that ended untranslated, keeps the ordinary pill's
+  /// single line and measured width. This measures that the whole two-sentence label is drawn
+  /// (the pill is wider than the translation sentence alone), stays one line (same height as
+  /// the ordinary pill), and fits a 1024-point-wide display, the narrowest scaled 13-inch
+  /// MacBook setting. It does not judge whether its 2.5 s dwell is long enough to read.
+  @Test("#5005: the untranslated clipboard-fallback pill draws its whole label on one line")
+  func untranslatedClipboardFallbackDrawsItsWholeLabel() throws {
+    let ordinary = RenderedPillHarness.rootSize(for: .clipboardFallback)
+    let untranslated = RenderedPillHarness.rootSize(
+      for: PillCatalog.untranslatedClipboardFallback(id: RenderedPillHarness.id()))
+    let translationOnly = Self.size(
+      NoticeModel(kind: .processing, text: "Couldn’t translate. Your original-language text was kept."))
+    try #require(ordinary.width > 0 && untranslated.width > 0 && translationOnly.width > 0)
+    #expect(
+      untranslated.width > translationOnly.width && untranslated.width > ordinary.width,
+      "measured \(untranslated.width)pt against \(translationOnly.width)pt and \(ordinary.width)pt")
+    #expect(untranslated.height == ordinary.height, "the label wrapped: \(untranslated)")
+    #expect(untranslated.width <= 1024, "too wide for a scaled 13-inch display: \(untranslated)")
+  }
 }

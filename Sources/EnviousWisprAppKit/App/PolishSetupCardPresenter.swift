@@ -316,8 +316,12 @@ final class PolishSetupCardPresenter {
   }
 
   /// App teardown or a new recording: no result or button may act after this. #5005: a card
-  /// still pending never rendered, so its held translation warning is written; a shown card was
-  /// the take's disclosure.
+  /// still pending never rendered, so its held translation warning is handed to the warning
+  /// slot; a shown card was the take's disclosure. Known limit: when a new recording is what
+  /// stops the card, that slot's writer (`DictationLifecycleCoordinator.
+  /// schedulePostCompletionWarning`) shows nothing, because no driver is still `.complete`
+  /// after its 400 ms wait. That is the same rule that drops any post-completion warning when
+  /// the next take starts quickly; this call does not make the warning visible in that case.
   func stop() {
     attempts &+= 1
     let waiting = pending
