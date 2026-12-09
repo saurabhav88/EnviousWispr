@@ -35,6 +35,8 @@ enum PillCatalogRequest: Equatable, Sendable {
   case remoteClipboardFallback
   case screenSharingClipboardNotice(verifiedOff: Bool)
   case accessibilityToast
+  /// #5005 §3.7: the toast for a Record and translate take that ended untranslated.
+  case accessibilityToastUntranslated
   case warning(reason: RecordingWarningReason)
   case error(reason: TerminalNoticeReason)
   /// #2664: `hint` is a presentation-only fact `OverlayIntent` never carries.
@@ -204,7 +206,7 @@ enum PillCatalog {
     let text = DictationNarrator.announcement(for: intent)
     switch intent {
     case .recording, .clipboardFallback, .remoteClipboardFallback, .screenSharingClipboardNotice,
-      .accessibilityToast, .error,
+      .accessibilityToast, .accessibilityToastUntranslated, .error,
       .advisory, .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
       return .high(text)
     case .hidden, .processing, .warning, .passiveChip, .cachingModel, .escapeRecovery:
@@ -263,9 +265,14 @@ enum PillCatalog {
         width: .fixed(messageWidth), expiry: .after(seconds: 4.0),
         severity: .advisory, isMultiline: true)
 
-    case .accessibilityToast:
+    case .accessibilityToast, .accessibilityToastUntranslated:
+      // #5005: the untranslated toast is the same toast; only its words add the translation
+      // sentence, so the pill grows taller and keeps its Grant button.
       return notice(
-        id: id, kind: .accessibilityToast, text: DictationNarrator.accessibilityToastText,
+        id: id, kind: .accessibilityToast,
+        text: request == .accessibilityToast
+          ? DictationNarrator.accessibilityToastText
+          : DictationNarrator.accessibilityToastUntranslatedText,
         // #3912: keeps its 300 width (the Grant button) and takes its height from the text.
         width: .fixed(300),  // was 300 x 56 (:859, :1118)
         expiry: .after(seconds: 6), isMultiline: true,
@@ -607,6 +614,7 @@ extension PillCatalogRequest {
     case .screenSharingClipboardNotice(let verifiedOff):
       return .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: return .accessibilityToast
+    case .accessibilityToastUntranslated: return .accessibilityToastUntranslated
     case .warning(let reason): return .warning(reason: reason)
     case .error(let reason): return .error(reason: reason)
     // #2664: the hint is dropped here by design — `OverlayIntent` is reason-only.
@@ -646,6 +654,7 @@ extension PillCatalogRequest {
     case .screenSharingClipboardNotice(let verifiedOff):
       self = .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: self = .accessibilityToast
+    case .accessibilityToastUntranslated: self = .accessibilityToastUntranslated
     case .warning(let reason): self = .warning(reason: reason)
     case .error(let reason): self = .error(reason: reason)
     case .advisory(let reason): self = .advisory(reason: reason)

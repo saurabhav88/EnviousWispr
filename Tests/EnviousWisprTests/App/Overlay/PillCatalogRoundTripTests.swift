@@ -33,6 +33,7 @@ struct PillCatalogRoundTripTests {
     .processing(phase: .transcribing),
     .clipboardFallback,
     .accessibilityToast,
+    .accessibilityToastUntranslated,
     .warning(reason: .polishFailed),
     .error(reason: .asrFailed),
     .advisory(reason: .zeroSignal),

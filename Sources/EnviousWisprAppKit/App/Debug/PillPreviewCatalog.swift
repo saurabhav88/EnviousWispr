@@ -92,7 +92,7 @@
       case .engineReady: return .engineReady
       case .recoverySucceeded: return .recoverySucceeded
       case .importStatus: return .importStatus
-      case .accessibilityNotice: return .accessibilityNotice
+      case .accessibilityNotice, .accessibilityNoticeUntranslated: return .accessibilityNotice
       case .recoveryNotice: return .recoveryNotice
       case .languageChip: return .languageChip
       case .bluetoothAwareness: return .bluetoothAwareness

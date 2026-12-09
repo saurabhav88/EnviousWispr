@@ -26,6 +26,9 @@ struct PolishTakeOutcomeCarryTests {
     var answer: PolishSetupProblemTag?
     var recorded: [(String, PolishSetupProblemTag)] = []
     var ingested: [PolishTakeOutcome] = []
+    /// #5005: the held translation warning handed on with each outcome.
+    var translations: [SetupCardTranslationNotice?] = []
+    var writtenWarnings: [String] = []
 
     var hooks: PolishSetupTakeHooks {
       PolishSetupTakeHooks(
@@ -38,7 +41,10 @@ struct PolishTakeOutcomeCarryTests {
           return self.answer
         },
         recordTerminalProblem: { self.recorded.append(($0, $1)) },
-        ingest: { outcome, _ in self.ingested.append(outcome) })
+        ingest: { outcome, _, translation in
+          self.ingested.append(outcome)
+          self.translations.append(translation)
+        })
     }
   }
 
@@ -425,10 +431,28 @@ struct PolishTakeOutcomeCarryTests {
     #expect(driver.lastTakeID == takeA)
     // A's confirmed setup problem is what the completion planner reads for A.
     #expect(driver.lastPolishSetupBlocked)
-    // Repeated state notifications: once.
-    driver.deliverPolishTakeOutcome()
-    driver.deliverPolishTakeOutcome()
+    // Repeated state notifications: once. #5005: the held translation warning travels with
+    // the one hand-off; a repeat's copy is dropped, since the first hand-off owns that take's
+    // disclosure.
+    let first = SetupCardTranslationNotice(sentence: "first") {
+      log.writtenWarnings.append("first")
+    }
+    let repeated = SetupCardTranslationNotice(sentence: "repeat") {
+      log.writtenWarnings.append("repeat")
+    }
+    driver.deliverPolishTakeOutcome(translation: first)
+    driver.deliverPolishTakeOutcome(translation: repeated)
     #expect(log.ingested.map(\.takeID) == [takeA])
+    #expect(log.translations.map { $0 === first } == [true])
+    #expect(log.writtenWarnings.isEmpty, "the driver wrote a warning the card owner now owns")
+    // With no hooks wired, nothing can offer a card: the held warning is written at once.
+    driver.polishSetupHooks = nil
+    let orphan = SetupCardTranslationNotice(sentence: "unowned") {
+      log.writtenWarnings.append("unowned")
+    }
+    driver.deliverPolishTakeOutcome(translation: orphan)
+    #expect(log.writtenWarnings == ["unowned"])
+    driver.polishSetupHooks = log.hooks
 
     // Take B concludes with A's outcome still in the slot: B gets nothing of A's.
     await wrapper.apply(.start)

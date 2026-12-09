@@ -806,11 +806,15 @@ final class OverlayDirector {
   /// `overlay?.dismissSilently()`. Requesting and leaving the notice on screen
   /// is a pill the user already answered; dismissing first would race the
   /// system prompt against the pill's own teardown.
-  private func presentAccessibilityNotice(relay: PresentationRelay? = nil) {
+  private func presentAccessibilityNotice(
+    untranslated: Bool = false, relay: PresentationRelay? = nil
+  ) {
     apply(
-      reducer.reduceAccessibilityNotice(showingToast: { [accessibilityEligibility] in
-        accessibilityEligibility.claim()
-      }),
+      reducer.reduceAccessibilityNotice(
+        untranslated: untranslated,
+        showingToast: { [accessibilityEligibility] in
+          accessibilityEligibility.claim()
+        }),
       binding: .install(
         deliver: { [weak self] action in
           guard let self else { return }
@@ -1724,6 +1728,8 @@ extension OverlayDirector: OverlayPresenting {
 
     case .accessibilityNotice:
       presentAccessibilityNotice(relay: relay)
+    case .accessibilityNoticeUntranslated:
+      presentAccessibilityNotice(untranslated: true, relay: relay)
     // **Discard, THEN dismiss, and the order is the shipped one.** The router this
     // replaces ran `recovery?.discardActiveRecovery()` followed by
     // `overlay?.dismissSilently()`; calling the owner and leaving the notice on

@@ -223,7 +223,6 @@ struct PipelineStateChangeHandlerTests {
     switch intent {
     case .clipboardFallback: "Copied"
     case .remoteClipboardFallback: "Copied. Paste it yourself."
-    case .accessibilityToast: "Auto-paste needs Accessibility. Copied"
     case .warning(.historySaveFailed(let reason)): reason
     case .warning(.salvagedBeginning): "Beginning was skipped"
     case .warning(.interruptedTail): "Recording interrupted. Text may be cut short."
@@ -237,18 +236,12 @@ struct PipelineStateChangeHandlerTests {
         arguments: [
           ("direct", false, false, false, nil, "Couldn’t translate. Your original-language text was kept."),
           ("clipboard_only", false, false, false, nil, "Copied. Couldn’t translate. Your original-language text was kept."),
-          ("clipboard_only_ax_denied", false, false, false, nil,
-           "Auto-paste needs Accessibility. Copied. Couldn’t translate. Your original-language text was kept."),
           ("direct", true, false, false, nil,
            "Couldn’t save to history. Couldn’t translate. Your original-language text was kept."),
           ("clipboard_only", false, true, false, nil,
            "Beginning was skipped. Couldn’t translate. Your original-language text was kept."),
           ("direct", false, false, true, nil,
            "Recording interrupted. Text may be cut short. Couldn’t translate. Your original-language text was kept."),
-          ("direct", false, false, false, "OpenAI needs an API key",
-           "OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
-          ("clipboard_only", false, false, false, "OpenAI needs an API key",
-           "Copied. OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
           ("direct", true, false, false, "OpenAI needs an API key",
            "Couldn’t save to history. Couldn’t translate. Your original-language text was kept."),
         ] as [(String, Bool, Bool, Bool, String?, String)])
@@ -260,7 +253,7 @@ struct PipelineStateChangeHandlerTests {
     let callbacks = CallbackRecorder()
     let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
 
-    let withholdsCard = handler.handle(
+    let cardTerms = handler.handle(
       to: PipelineState.complete,
       pipelineOverlayIntent: .hidden,
       // A skipped-tone provider notice: the translation fact must survive it.
@@ -287,7 +280,75 @@ struct PipelineStateChangeHandlerTests {
       historyFailed || salvaged || interrupted
       ? (pasteTier == "clipboard_only" ? .clipboardFallback : .hidden) : .hidden
     #expect(overlay.calls == [OverlaySpy.Call(intent: expectedOverlay)])
-    #expect(withholdsCard, "the setup card never shows beside the translation warning")
+    #expect(
+      cardTerms.withholdsSetupCard, "the setup card never shows beside the translation warning")
+    #expect(cardTerms.translationNotice == nil)
+  }
+
+  @Test("#5005: a setup-blocked translate take hands the card its sentence and one held warning",
+        arguments: [
+          ("direct", "OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
+          ("clipboard_only",
+           "Copied. OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
+        ])
+  func setupBlockedTranslationHandsTheCardItsSentence(pasteTier: String, fallback: String) throws {
+    let overlay = OverlaySpy()
+    let callbacks = CallbackRecorder()
+    let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
+
+    let cardTerms = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Self.makeTranscript(pasteTier: pasteTier),
+      historySaved: true,
+      historySaveReason: nil,
+      polishSetupBlocked: true,
+      polishSetupReason: "OpenAI needs an API key",
+      translationLeadSentence: Self.leadSentence)
+
+    // The card may be offered and is the disclosure: nothing is scheduled yet, and the overlay is
+    // the ordinary setup-blocked take's.
+    #expect(cardTerms.withholdsSetupCard == false)
+    #expect(callbacks.scheduleWarningCount == 0)
+    #expect(
+      overlay.calls
+        == [OverlaySpy.Call(intent: pasteTier == "clipboard_only" ? .clipboardFallback : .hidden)])
+    let notice = try #require(cardTerms.translationNotice)
+    #expect(notice.sentence == Self.translationSentence)
+    // If the card does not render, the held warning writes the slot once, with the words the
+    // folded warning would have had.
+    notice.showFallbackWarning()
+    notice.showFallbackWarning()
+    #expect(callbacks.scheduleWarningCount == 1)
+    #expect(callbacks.polishWarningReason == .translationFailed(message: fallback))
+  }
+
+  @Test("#5005: the Accessibility fallback keeps its toast, which says the translation fact",
+        arguments: [false, true])
+  func accessibilityFallbackKeepsTheToast(setupBlocked: Bool) {
+    let overlay = OverlaySpy()
+    let callbacks = CallbackRecorder()
+    let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
+
+    let cardTerms = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .failed, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Self.makeTranscript(pasteTier: "clipboard_only_ax_denied"),
+      historySaved: true,
+      historySaveReason: nil,
+      polishSetupBlocked: setupBlocked,
+      polishSetupReason: setupBlocked ? "OpenAI needs an API key" : nil,
+      translationLeadSentence: Self.leadSentence)
+
+    // One pill, the actionable toast; no warning arrives 400 ms later to replace it.
+    #expect(overlay.calls == [OverlaySpy.Call(intent: .accessibilityToastUntranslated)])
+    #expect(callbacks.scheduleWarningCount == 0)
+    #expect(cardTerms.translationNotice == nil)
+    #expect(cardTerms.withholdsSetupCard == false)
   }
 
   @Test("#5005: a copy by preference keeps its real copy result in the one warning's words",

@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprPipeline
 import Foundation
 
@@ -445,11 +446,10 @@ enum DictationNarrator {
     case .screenSharingClipboardNotice(let verifiedOff):
       return screenSharingClipboardNoticeText(verifiedOff: verifiedOff)
     case .accessibilityToast:
-      return String(
-        localized: "Accessibility permission needed for auto-paste",
-        comment:
-          "VoiceOver announcement from the recording overlay: macOS Accessibility permission is needed to paste."
-      )
+      return accessibilityToastAnnouncement
+    case .accessibilityToastUntranslated:
+      // #5005: what the toast shows also says the translation fact; VoiceOver says it too.
+      return sentences(accessibilityToastAnnouncement, PolishNotice.translationFailureText)
     case .warning(let reason):
       return String(
         localized: "Warning: \(copy(for: reason))",
@@ -631,6 +631,28 @@ enum DictationNarrator {
   static let accessibilityToastText = String(
     localized: "Auto-paste needs Accessibility",
     comment: "Pill: macOS Accessibility permission is needed to paste.")
+  private static var accessibilityToastAnnouncement: String {
+    String(
+      localized: "Accessibility permission needed for auto-paste",
+      comment:
+        "VoiceOver announcement from the recording overlay: macOS Accessibility permission is needed to paste."
+    )
+  }
+  /// #5005 §3.7: the Accessibility toast for a Record and translate take that ended
+  /// untranslated: the toast's sentence, then the existing translation sentence.
+  static var accessibilityToastUntranslatedText: String {
+    sentences(accessibilityToastText, PolishNotice.translationFailureText)
+  }
+  /// #5005 §3.7: the copied notice drawn in that toast's place when the toast is not shown this
+  /// session: the copied sentence, then the existing translation sentence.
+  static var clipboardFallbackUntranslatedText: String {
+    sentences(clipboardFallbackText, PolishNotice.translationFailureText)
+  }
+  /// Joins two sentences, ending the first with a full stop when it has no closing mark.
+  private static func sentences(_ first: String, _ second: String) -> String {
+    guard let last = first.last, !".!?。！？".contains(last) else { return "\(first) \(second)" }
+    return "\(first). \(second)"
+  }
   static let discardRecoveringRecordingLabel = String(
     localized: "Discard recovering recording",
     comment: "VoiceOver label of the Discard button on the recovery pill.")

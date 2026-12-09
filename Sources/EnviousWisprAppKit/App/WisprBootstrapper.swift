@@ -4013,10 +4013,16 @@ package final class WisprBootstrapper {
         TelemetryService.shared.recordPolishSetupProblem(takeID: takeID, tag: tag)
       },
       // One ingestion authority: the card is offered only for a take the monitor took in.
-      ingest: { [weak polishSetupMonitor, weak polishSetupCard] outcome, mayOfferCard in
-        guard polishSetupMonitor?.ingest(outcome) == true else { return }
-        polishSetupCard?.offer(
-          after: outcome, dataLossDisclosureScheduled: mayOfferCard == false)
+      // #5005: a held translation warning is written now whenever no card can be offered.
+      ingest: {
+        [weak polishSetupMonitor, weak polishSetupCard] outcome, mayOfferCard, translation in
+        guard polishSetupMonitor?.ingest(outcome) == true, let polishSetupCard else {
+          translation?.showFallbackWarning()
+          return
+        }
+        polishSetupCard.offer(
+          after: outcome, dataLossDisclosureScheduled: mayOfferCard == false,
+          translation: translation)
       })
     kernelDriver.polishSetupHooks = polishSetupTakeHooks
     whisperKernelDriver.polishSetupHooks = polishSetupTakeHooks

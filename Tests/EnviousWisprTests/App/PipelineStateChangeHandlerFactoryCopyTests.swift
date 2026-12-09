@@ -134,10 +134,6 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
         ("direct", false, nil, nil),
         ("clipboard_only", false, nil, DictationNarrator.clipboardFallbackText),
         (
-          "clipboard_only_ax_denied", false, nil,
-          "\(DictationNarrator.accessibilityToastText). \(DictationNarrator.clipboardFallbackText)"
-        ),
-        (
           "direct", false, .deviceRemoved,
           DictationNarrator.copy(
             for: .interruptedTail(disclosure: .deviceRemoved, alsoTrimmedLead: false))

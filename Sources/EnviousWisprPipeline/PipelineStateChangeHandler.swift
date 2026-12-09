@@ -8,6 +8,39 @@ package typealias PendingTranscriptRefresh = @MainActor (
   Transcript, FinishedTakePublication?, (@MainActor () -> Void)?
 ) -> Void
 
+/// #5005 §3.7, §9: a setup-blocked Record and translate take's translation disclosure, handed
+/// to the AI polish setup card. The card shows `sentence`; if the card does not render and stay
+/// valid (declined, refused, withdrawn, cancelled while pending), its owner calls
+/// `showFallbackWarning()`, which writes the take's single warning slot with the warning the
+/// completion held back. One-shot: only the first call writes; later calls do nothing.
+@MainActor
+public final class SetupCardTranslationNotice {
+  /// The translation sentence the card adds to its body (`PolishNotice.translationFailureText`).
+  public let sentence: String
+  private var fallback: (@MainActor () -> Void)?
+
+  public init(sentence: String, fallback: @escaping @MainActor () -> Void) {
+    self.sentence = sentence
+    self.fallback = fallback
+  }
+
+  /// Writes the held warning once. Nothing after the first call.
+  public func showFallbackWarning() {
+    let pending = fallback
+    fallback = nil
+    pending?()
+  }
+}
+
+/// #5005: what one completion tells the AI polish setup card.
+package struct PipelineCompletionCardTerms {
+  /// #3438: a data-loss disclosure (or #5005 a scheduled translation warning) replaces the card
+  /// for this take.
+  package let withholdsSetupCard: Bool
+  /// #5005: set only when the completion held its translation warning for the card.
+  package let translationNotice: SetupCardTranslationNotice?
+}
+
 /// Executes the side-effect plan produced by `PipelineStateChangePlanner`.
 ///
 /// One instance per pipeline (Parakeet / Whisper). The handler holds no
@@ -123,8 +156,8 @@ public final class PipelineStateChangeHandler {
   ///
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
-  /// #5005: also true when it scheduled the translation warning, which carries the setup
-  /// reason in the card's place.
+  /// #5005: also withheld when it scheduled the translation warning. A setup-blocked translate
+  /// take whose card can show instead returns the held warning as `translationNotice`.
   @discardableResult
   package func handle(
     to newState: any PipelineStateProtocol,
@@ -161,7 +194,7 @@ public final class PipelineStateChangeHandler {
     // #5073: non-nil when this take copied only because a third-party remote desktop app was
     // targeted while `remoteDesktopPasteMode == .off`.
     remoteDesktopDiscoveryAppName: String? = nil
-  ) -> Bool {
+  ) -> PipelineCompletionCardTerms {
     let plan = PipelineStateChangePlanner.plan(
       to: newState,
       pipelineOverlayIntent: pipelineOverlayIntent,
@@ -183,6 +216,7 @@ public final class PipelineStateChangeHandler {
       clipboardPolishReason: clipboardPolishReason,
       polishSetupReason: polishSetupReason
     )
+    var translationNotice: SetupCardTranslationNotice?
     for effect in plan.effects {
       switch effect {
       case .cancelPendingWarning:
@@ -195,6 +229,16 @@ public final class PipelineStateChangeHandler {
         schedulePolishFailedWarning(
           .translationFailed(
             message: Self.translationDisclosure(lead: lead, setupReason: setupReason)))
+      case .deferTranslationWarning(let primary, let setupReason):
+        // #5005 §9: the same words, written once by the card's owner only if the card does not
+        // render and stay valid.
+        let lead = primary.flatMap { translationLeadSentence($0) }
+        let message = Self.translationDisclosure(lead: lead, setupReason: setupReason)
+        translationNotice = SetupCardTranslationNotice(
+          sentence: PolishNotice.translationFailureText
+        ) { [schedulePolishFailedWarning] in
+          schedulePolishFailedWarning(.translationFailed(message: message))
+        }
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):
@@ -233,9 +277,11 @@ public final class PipelineStateChangeHandler {
         reportEscapeRecoveryCompleted(outcome, currentTranscript)
       }
     }
-    // #5005: a translation warning replaces this take's setup card too, so the caller withholds
-    // the card exactly as it does for a data-loss disclosure.
-    return plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning
+    // #5005: a scheduled translation warning replaces this take's setup card too, so the caller
+    // withholds the card exactly as it does for a data-loss disclosure.
+    return PipelineCompletionCardTerms(
+      withholdsSetupCard: plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning,
+      translationNotice: translationNotice)
   }
 
   /// #5005 §3.7: the translation warning's words: the disclosure it replaces, then the setup

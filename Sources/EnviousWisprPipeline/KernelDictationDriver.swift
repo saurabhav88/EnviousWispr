@@ -1212,14 +1212,30 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// it twice. Called from `PipelineStateChangeDispatch.run` for both backends.
   /// `mayOfferCard` is false when this completion schedules a data-loss disclosure: the
   /// outcome is still taken in, but its card is not offered for this take.
-  public func deliverPolishTakeOutcome(mayOfferCard: Bool = true) {
-    guard let hooks = polishSetupHooks,
+  /// #5005 §9: `translation` is the translation warning a setup-blocked Record and translate
+  /// take held for its card; it travels with the outcome to the card's owner. When nothing can
+  /// receive it (no hooks), its warning is written now. A repeated notification for a take
+  /// already handed on drops it: the first hand-off owns that take's disclosure.
+  public func deliverPolishTakeOutcome(
+    mayOfferCard: Bool = true, translation: SetupCardTranslationNotice? = nil
+  ) {
+    guard let hooks = polishSetupHooks else {
+      translation?.showFallbackWarning()
+      return
+    }
+    guard
       let polish = Self.deliverablePolishOutcome(
         outcome.polishTakeOutcome, concludedTakeID: lastTakeID,
         alreadyDelivered: deliveredPolishTakeID)
-    else { return }
+    else {
+      let concluded = concludedPolishTake
+      if concluded == nil || concluded?.takeID != deliveredPolishTakeID {
+        translation?.showFallbackWarning()
+      }
+      return
+    }
     deliveredPolishTakeID = polish.takeID
-    hooks.ingest(polish, mayOfferCard)
+    hooks.ingest(polish, mayOfferCard, translation)
   }
 
   /// #3438: whether the CONCLUDED take's polish was skipped by a confirmed unfinished setup.
@@ -2238,8 +2254,11 @@ public struct PolishSetupTakeHooks {
   public let classify:
     @MainActor (PolishSetupEvidence, PolishSetupTakeContext) -> PolishSetupProblemTag?
   public let recordTerminalProblem: @MainActor (String, PolishSetupProblemTag) -> Void
-  /// The concluded take's outcome, and whether its card may be offered now.
-  public let ingest: @MainActor (PolishTakeOutcome, Bool) -> Void
+  /// The concluded take's outcome, whether its card may be offered now, and (#5005) the
+  /// translation warning a setup-blocked Record and translate take held for that card. The
+  /// receiver owns that notice: it calls `showFallbackWarning()` once unless the card renders
+  /// and stays valid.
+  public let ingest: @MainActor (PolishTakeOutcome, Bool, SetupCardTranslationNotice?) -> Void
   public let now: @MainActor () -> ContinuousClock.Instant
 
   public init(
@@ -2248,7 +2267,7 @@ public struct PolishSetupTakeHooks {
       @escaping @MainActor (PolishSetupEvidence, PolishSetupTakeContext) ->
       PolishSetupProblemTag?,
     recordTerminalProblem: @escaping @MainActor (String, PolishSetupProblemTag) -> Void,
-    ingest: @escaping @MainActor (PolishTakeOutcome, Bool) -> Void,
+    ingest: @escaping @MainActor (PolishTakeOutcome, Bool, SetupCardTranslationNotice?) -> Void,
     now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
   ) {
     self.freeze = freeze

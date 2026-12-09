@@ -155,6 +155,11 @@ public enum OverlayIntent: Equatable, Sendable {
   /// to clipboard because Accessibility permission is denied. Includes an
   /// inline Grant button. Auto-dismissed after about 6 seconds.
   case accessibilityToast
+  /// #5005 §3.7: the same toast, Grant button and showing policy, for a Record and translate
+  /// take that ended with untranslated text: its sentence also says the translation fact, so no
+  /// second pill replaces the toast. When the toast is not shown this session, the overlay draws
+  /// the copied notice carrying that fact in its place.
+  case accessibilityToastUntranslated
   /// Transient warning notice for degraded-but-delivered results (e.g. polish failed).
   /// #1567 (heartpath E3): carries a TYPED `RecordingWarningReason`;
   /// `DictationNarrator` in AppKit authors the sentence. Orange icon,

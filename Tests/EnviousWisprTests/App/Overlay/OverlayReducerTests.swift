@@ -1066,6 +1066,41 @@ struct OverlayReducerTests {
   /// Moved here from `OverlayDirectorTests` (#2292 C6) for the same reason as the
   /// case above. The director suite keeps the half a user meets: the drawn pill
   /// is the clipboard hint and the sentence spoken is still the accessibility one.
+  /// #5005 §3.7: the untranslated notice follows the same rule, as ONE transition: the toast
+  /// keeps its Grant button and the translation sentence; suppressed, one pill says the copy and
+  /// the translation fact, and the intent stays the untranslated toast's.
+  @Test("#5005: the untranslated accessibility notice is one pill, toast or fallback")
+  func untranslatedAccessibilityNotice() {
+    let translation = "Couldn’t translate. Your original-language text was kept."
+    var shown = Self.makeReducer()
+    _ = shown.reduceAccessibilityNotice(untranslated: true, showingToast: { true })
+    guard case .notice(let toast)? = shown.state.current?.content else {
+      Issue.record("expected the toast")
+      return
+    }
+    #expect(toast.kind == .accessibilityToast)
+    #expect(toast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(toast.action?.action == .grantAccessibility)
+    #expect(shown.state.pipelineIntent == .accessibilityToastUntranslated)
+
+    var suppressed = Self.makeReducer()
+    let plan = suppressed.reduceAccessibilityNotice(untranslated: true, showingToast: { false })
+    guard case .notice(let fallback)? = suppressed.state.current?.content else {
+      Issue.record("expected the fallback")
+      return
+    }
+    #expect(fallback.text == "Copied. Press \u{2318}V to paste. " + translation)
+    #expect(fallback.action == nil)
+    #expect(plan.announcement?.text == fallback.text)
+    #expect(suppressed.state.pipelineIntent == .accessibilityToastUntranslated)
+    // A duplicate push of the same notice costs nothing.
+    var ask = 0
+    #expect(
+      suppressed.reduceAccessibilityNotice(
+        untranslated: true, showingToast: { ask += 1; return true }).didChange == false)
+    #expect(ask == 0)
+  }
+
   @Test("a suppressed accessibility toast still commits the toast intent")
   func suppressedToastCommitsTheToastIntent() {
     var r = Self.makeReducer()

@@ -42,7 +42,7 @@ enum PipelineStateChangeDispatch {
     let polishSetupReason =
       driver.lastPolishSetupBlocked
       ? driver.concludedPolishTake.flatMap { PolishSetupSurfaceCopy.shortReason(for: $0) } : nil
-    let withholdsSetupCard = handler.handle(
+    let cardTerms = handler.handle(
       to: newState,
       pipelineOverlayIntent: driver.overlayIntent,
       lastPolishNotice: driver.lastPolishNotice,
@@ -69,14 +69,17 @@ enum PipelineStateChangeDispatch {
       remoteDesktopDiscoveryAppName: driver.lastRemoteDesktopDiscoveryAppName)
     // #3438: after the completion is planned, the concluded take's polish outcome goes to the
     // AI polish setup warnings, once per take, from whichever backend ran it.
-    // #5005: a failed translation's warning withholds the card as a data-loss disclosure does.
+    // #5005: a scheduled translation warning withholds the card as a data-loss disclosure does.
+    // A setup-blocked translate take whose card can show sends the held warning with it.
     driver.deliverPolishTakeOutcome(
-      mayOfferCard: clipboardCopy == nil && !withholdsSetupCard)
+      mayOfferCard: clipboardCopy == nil && !cardTerms.withholdsSetupCard,
+      translation: cardTerms.translationNotice)
   }
 
   /// #5005 §3.7: the words the overlay would have shown for the disclosure a failed
   /// translation's warning replaces, from the narrator and pill sentences that own them, so the
-  /// one warning repeats them exactly. Nil for anything that is not such a disclosure.
+  /// one warning repeats them exactly. Nil for anything that is not such a disclosure. The
+  /// Accessibility toast is not one: it keeps its own pill and carries the translation sentence.
   static func translationLeadSentence(for intent: OverlayIntent) -> String? {
     switch intent {
     case .clipboardFallback:
@@ -85,9 +88,6 @@ enum PipelineStateChangeDispatch {
       return DictationNarrator.remoteCopiedText
     case .screenSharingClipboardNotice(let verifiedOff):
       return DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: verifiedOff)
-    case .accessibilityToast:
-      // The toast's own sentence, then the delivery it reports: the text was copied.
-      return "\(DictationNarrator.accessibilityToastText). \(DictationNarrator.clipboardFallbackText)"
     case .warning(let reason):
       return DictationNarrator.copy(for: reason)
     default:

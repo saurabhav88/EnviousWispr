@@ -211,6 +211,9 @@ enum PillRequest {
     onChooseEngine: @MainActor () -> Void
   )
   case accessibilityNotice
+  /// #5005 §3.7: the same notice for a Record and translate take that ended untranslated: the
+  /// toast (or its copied fallback) also says the translation fact.
+  case accessibilityNoticeUntranslated
   case recoveryNotice(RecoveryDiscardControl)
   case languageChip(
     payload: LanguageChipPayload,

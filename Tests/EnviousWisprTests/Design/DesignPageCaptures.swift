@@ -350,7 +350,8 @@ enum DesignPageCaptures {
     case .clipboardFallback, .remoteClipboardFallback: "clipboard-fallback"
     // #1070: uses the shared multiline advisory NotificationOverlayView chrome; Live UAT captures Screen Sharing copy.
     case .screenSharingClipboardNotice: "advisory-zero-signal"
-    case .accessibilityToast: "accessibility-toast"
+    // #5005: the untranslated toast is the same look with longer words.
+    case .accessibilityToast, .accessibilityToastUntranslated: "accessibility-toast"
     case .warning: "warning-polish-failed"
     case .error: "error-capture"
     // #5043: the AI Polish picture shows the shared card chrome; Live UAT captures the meeting copy.

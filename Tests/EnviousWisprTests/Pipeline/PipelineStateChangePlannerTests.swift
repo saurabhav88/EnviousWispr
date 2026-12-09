@@ -853,13 +853,26 @@ struct PipelineStateChangePlannerTests {
       clipboardCopy: clipboardCopy,
       clipboardPolishReason: clipboardCopy == nil ? nil : notice.text)
 
+    let overlays = plan.effects.compactMap { effect -> OverlayIntent? in
+      if case .showOverlay(let intent) = effect { return intent }
+      return nil
+    }
+    #expect(plan.schedulesDataLossDisclosure == false)
+    guard delivery != .accessibility else {
+      // The Accessibility fallback keeps its actionable toast, which says the translation fact:
+      // no warning, so no second pill replaces the toast and its Grant button.
+      #expect(Self.slotEffects(plan).isEmpty)
+      #expect(overlays == [.accessibilityToastUntranslated])
+      #expect(plan.schedulesTranslationWarning == false)
+      return
+    }
     let expectedPrimary: OverlayIntent? =
       switch delivery {
       case .pasted, .suppressedByNewerWrite, .copyNotConfirmed: nil
       case .clipboardFallback, .copiedByPreference: .clipboardFallback
       case .remoteCopied: .remoteClipboardFallback
       case .screenSharingOff: .screenSharingClipboardNotice(verifiedOff: true)
-      case .accessibility: .accessibilityToast
+      case .accessibility: nil
       }
     #expect(
       Self.slotEffects(plan) == [
@@ -867,13 +880,8 @@ struct PipelineStateChangePlannerTests {
       ])
     // The delivery notice is carried by the warning, so the overlay never shows it a second time
     // and nothing claims a copy that was not confirmed.
-    let overlays = plan.effects.compactMap { effect -> OverlayIntent? in
-      if case .showOverlay(let intent) = effect { return intent }
-      return nil
-    }
     #expect(overlays == [.hidden])
     #expect(plan.schedulesTranslationWarning)
-    #expect(plan.schedulesDataLossDisclosure == false)
   }
 
   enum TranslationOutranked: String, CaseIterable, CustomTestStringConvertible {
@@ -919,14 +927,49 @@ struct PipelineStateChangePlannerTests {
   }
 
   @Test(
-    "A setup-blocked translate take warns once with the setup reason in the card's place",
+    "A setup-blocked translate take holds its warning for the setup card and keeps today's overlay",
     arguments: [false, true])
-  func setupBlockedTranslationCarriesSetupReason(copied: Bool) {
+  func setupBlockedTranslationDefersToTheCard(copied: Bool) {
+    func plan(_ notice: PolishNotice) -> PipelineStateChangePlan {
+      PipelineStateChangePlanner.plan(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: Self.hiddenIntent,
+        isClipboardFallback: copied,
+        isAccessibilityToast: false,
+        lastPolishNotice: notice,
+        hasCurrentTranscript: true,
+        historySaved: true,
+        historySaveReason: nil,
+        polishSetupBlocked: true,
+        polishSetupReason: "OpenAI needs an API key")
+    }
+    let translate = plan(
+      PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key.", isTranslationFailure: true))
+    let ordinary = plan(PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key."))
+
+    // Nothing writes the warning slot now: the card can carry the translation sentence.
+    #expect(Self.slotEffects(translate).isEmpty)
+    #expect(translate.schedulesTranslationWarning == false, "the card may be offered")
+    // The held warning keeps the words the folded warning had: delivery lead and setup reason.
+    #expect(
+      translate.effects.contains(
+        .deferTranslationWarning(
+          primary: copied ? .clipboardFallback : nil, setupReason: "OpenAI needs an API key")))
+    // Otherwise the plan is exactly the ordinary setup-blocked take's.
+    #expect(
+      translate.effects.filter {
+        if case .deferTranslationWarning = $0 { return false }
+        return true
+      } == ordinary.effects)
+  }
+
+  @Test("A setup-blocked translate take on the Accessibility fallback keeps the toast, not a hold")
+  func setupBlockedAccessibilityKeepsTheToast() {
     let plan = PipelineStateChangePlanner.plan(
       to: PipelineState.complete,
       pipelineOverlayIntent: Self.hiddenIntent,
-      isClipboardFallback: copied,
-      isAccessibilityToast: false,
+      isClipboardFallback: true,
+      isAccessibilityToast: true,
       lastPolishNotice: PolishNotice(
         leadIn: .skipped, text: "OpenAI needs an API key.", isTranslationFailure: true),
       hasCurrentTranscript: true,
@@ -934,13 +977,36 @@ struct PipelineStateChangePlannerTests {
       historySaveReason: nil,
       polishSetupBlocked: true,
       polishSetupReason: "OpenAI needs an API key")
+    #expect(Self.slotEffects(plan).isEmpty)
+    #expect(plan.effects.contains(.showOverlay(.accessibilityToastUntranslated)))
+    #expect(
+      plan.effects.contains {
+        if case .deferTranslationWarning = $0 { return true }
+        return false
+      } == false)
+  }
 
+  @Test("A copy by preference on a setup-blocked translate take keeps the one folded warning")
+  func setupBlockedIntentionalCopyKeepsTheWarning() {
+    let plan = PipelineStateChangePlanner.plan(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: Self.hiddenIntent,
+      isClipboardFallback: true,
+      isAccessibilityToast: false,
+      lastPolishNotice: Self.translationNotice,
+      hasCurrentTranscript: true,
+      historySaved: true,
+      historySaveReason: nil,
+      polishSetupBlocked: true,
+      clipboardCopy: true,
+      clipboardPolishReason: "OpenAI needs an API key",
+      polishSetupReason: "OpenAI needs an API key")
     #expect(
       Self.slotEffects(plan) == [
         .scheduleTranslationWarning(
-          primary: copied ? .clipboardFallback : nil, setupReason: "OpenAI needs an API key")
+          primary: .clipboardFallback, setupReason: "OpenAI needs an API key")
       ])
-    #expect(plan.schedulesTranslationWarning, "the handler withholds the card for this take")
+    #expect(plan.schedulesTranslationWarning)
   }
 
   @Test("Ordinary takes keep exactly today's warnings", arguments: [false, true])

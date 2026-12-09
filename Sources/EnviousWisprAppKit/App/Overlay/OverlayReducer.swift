@@ -638,15 +638,28 @@ struct OverlayReducer {
   /// the session's one showing on a push this method then drops — and the next
   /// genuine ask is refused, so the user is never told. My own guard caught that,
   /// which is the argument for the guard rather than for the parameter.
-  mutating func reduceAccessibilityNotice(showingToast: () -> Bool) -> OverlayPlan {
-    guard state.pipelineIntent != .accessibilityToast else { return .noChange }
+  ///
+  /// #5005 §3.7: `untranslated` is a Record and translate take that ended untranslated. The
+  /// toast keeps its Grant button and its words add the translation sentence; its fallback is
+  /// the warning pill the translation warning already uses, saying the copy and the translation
+  /// fact together. One transition and one pill, as for an ordinary take.
+  mutating func reduceAccessibilityNotice(
+    untranslated: Bool = false, showingToast: () -> Bool
+  ) -> OverlayPlan {
+    let intent: OverlayIntent = untranslated ? .accessibilityToastUntranslated : .accessibilityToast
+    guard state.pipelineIntent != intent else { return .noChange }
 
     let showToast = showingToast()
-    let toast = reducePipeline(.accessibilityToast)
+    let toast = reducePipeline(intent)
+    let fallbackRequest: PillCatalogRequest =
+      untranslated
+      ? .warning(
+        reason: .translationFailed(message: DictationNarrator.clipboardFallbackUntranslatedText))
+      : .clipboardFallback
     guard !showToast, let shown = toast.presentation,
       // The SECOND catalog request of this transition, with the SAME id. Neither
       // request carries or resolves a recording design.
-      let fallback = PillCatalog.entry(for: .clipboardFallback, id: shown.id).definition
+      let fallback = PillCatalog.entry(for: fallbackRequest, id: shown.id).definition
     else {
       return toast
     }
@@ -664,7 +677,10 @@ struct OverlayReducer {
       deliverAction: toast.deliverAction, effects: toast.effects,
       announcement: toast.announcement.map {
         OverlayAnnouncement(
-          text: DictationNarrator.clipboardFallbackText, isHighPriority: $0.isHighPriority)
+          text: untranslated
+            ? DictationNarrator.clipboardFallbackUntranslatedText
+            : DictationNarrator.clipboardFallbackText,
+          isHighPriority: $0.isHighPriority)
       })
   }
 
@@ -1255,9 +1271,9 @@ struct OverlayReducer {
     switch intent {
     case .hidden, .processing, .clipboardFallback, .remoteClipboardFallback,
       .screenSharingClipboardNotice,
-      .accessibilityToast, .warning, .error, .advisory, .interruption, .passiveChip, .cachingModel,
-      .engineReady, .recoverySucceeded, .bluetoothAwareness,
-      .escapeRecovery:
+      .accessibilityToast, .accessibilityToastUntranslated, .warning, .error, .advisory,
+      .interruption, .passiveChip, .cachingModel, .engineReady, .recoverySucceeded,
+      .bluetoothAwareness, .escapeRecovery:
       guard var request = PillCatalogRequest(nonRecording: intent) else {
         // Unreachable: the initialiser refuses `.recording` only, and that arm
         // returns above without reaching here.

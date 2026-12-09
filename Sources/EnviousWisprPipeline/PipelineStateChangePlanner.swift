@@ -109,6 +109,15 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   /// disclosure leads, because this warning replaces that take's setup card. The handler
   /// writes the sentence: primary first, then setup, then the translation sentence.
   case scheduleTranslationWarning(primary: OverlayIntent?, setupReason: String?)
+
+  /// #5005 §3.7, §9: the translation warning a setup-blocked Record and translate take would
+  /// schedule, HELD rather than scheduled, because that take's AI polish setup card can still
+  /// show and carry the translation sentence itself. Not a warning-slot write: the overlay is
+  /// the ordinary setup-blocked take's, and the handler hands this to the card presenter, which
+  /// writes the slot once (same words as `scheduleTranslationWarning`) only if the card does
+  /// not render and stay valid. Never emitted beside a data-loss disclosure or an intentional
+  /// copy; those keep the one folded warning.
+  case deferTranslationWarning(primary: OverlayIntent?, setupReason: String?)
 }
 
 struct PipelineStateChangePlan: Equatable, Sendable {
@@ -132,9 +141,10 @@ struct PipelineStateChangePlan: Equatable, Sendable {
     }
   }
 
-  /// #5005: this completion schedules the translation warning. It replaces the AI polish setup
-  /// card for this take (the warning carries the setup reason instead), so the card is not
-  /// offered and its allowance waits for a later take.
+  /// #5005: this completion schedules the translation warning. A take that schedules it either
+  /// has a data-loss disclosure or an intentional copy (no card offered), or no confirmed setup
+  /// problem (no card to offer), so the handler withholds the card. A setup-blocked take whose
+  /// card can show holds the warning instead (`deferTranslationWarning`).
   var schedulesTranslationWarning: Bool {
     effects.contains { effect in
       if case .scheduleTranslationWarning = effect { return true }
@@ -379,6 +389,7 @@ enum PipelineStateChangePlanner {
     if case .complete = newState.activity, lastPolishNotice?.isTranslationFailure == true {
       effects = foldTranslationWarning(
         into: effects,
+        setupBlocked: polishSetupBlocked,
         setupReason: polishSetupBlocked ? polishSetupReason : nil,
         addsWhenAbsent: escapeRecoveryOutcome == nil)
     }
@@ -403,7 +414,8 @@ enum PipelineStateChangePlanner {
       .scheduleTranslationWarning:
       return true
     case .cancelPendingWarning, .showOverlay, .refreshCompletedTranscript, .reportDictationCompleted,
-      .refreshPendingTranscript, .reportEscapeRecoveryCompleted, .reportPipelineFailed:
+      .refreshPendingTranscript, .reportEscapeRecoveryCompleted, .reportPipelineFailed,
+      .deferTranslationWarning:
       return false
     }
   }
@@ -419,20 +431,27 @@ enum PipelineStateChangePlanner {
     }
   }
 
-  /// #5005 §3.7: replaces every warning-slot effect with one translation warning.
+  /// #5005 §3.7: replaces every warning-slot effect with one translation disclosure.
   ///
   /// - A data-loss disclosure (history save failed, interrupted tail, salvaged lead) stays
   ///   primary; the delivery overlay before it is left as today.
-  /// - Otherwise a delivery notice (clipboard, Screen Sharing or Accessibility fallback) or an
-  ///   intentional copy becomes the warning's primary sentence, and the overlay shows nothing in
-  ///   its place, as the intentional copy's own polish warning already does. A copy route that
-  ///   confirmed no write claims nothing.
+  /// - An intentional copy becomes the warning's primary sentence, and the overlay shows nothing
+  ///   in its place, as its own polish warning already does. A copy route that confirmed no
+  ///   write claims nothing.
+  /// - The Accessibility fallback keeps its actionable toast (its Grant button) and the toast
+  ///   carries the translation sentence (`.accessibilityToastUntranslated`): no warning, so no
+  ///   second pill replaces it.
+  /// - A confirmed unfinished setup (`setupBlocked`) keeps the ordinary setup-blocked overlay
+  ///   and holds the would-be warning for the setup card (`deferTranslationWarning`).
+  /// - Otherwise a delivery notice (clipboard or Screen Sharing fallback) becomes the warning's
+  ///   primary sentence, and the overlay shows nothing in its place.
   /// - The provider's own sentence is not repeated in the pill: "without AI polish" is false
   ///   for a take that polished in the spoken language. It stays on the notice the take keeps.
   /// - `addsWhenAbsent` false (an Escape Recovery completion): a plan with no warning-slot
   ///   effect is returned unchanged.
   private static func foldTranslationWarning(
-    into effects: [PipelineStateSideEffect], setupReason: String?, addsWhenAbsent: Bool
+    into effects: [PipelineStateSideEffect], setupBlocked: Bool, setupReason: String?,
+    addsWhenAbsent: Bool
   ) -> [PipelineStateSideEffect] {
     guard addsWhenAbsent || effects.contains(where: isWarningSlotEffect) else { return effects }
     var dataLoss: RecordingWarningReason?
@@ -465,25 +484,35 @@ enum PipelineStateChangePlanner {
         kept.append(effect)
       }
     }
-    let primary: OverlayIntent?
-    if let dataLoss {
-      primary = .warning(reason: dataLoss)
-    } else if let copiedByPreference {
-      primary = copiedByPreference ? .clipboardFallback : nil
-    } else if let index = kept.firstIndex(where: {
+    let deliveryIndex = kept.firstIndex(where: {
       if case .showOverlay(let intent) = $0 { return isDeliveryNotice(intent) }
       return false
-    }), case .showOverlay(let intent) = kept[index] {
-      primary = intent
-      kept[index] = .showOverlay(.hidden)
-    } else {
-      primary = nil
+    })
+    var deliveryNotice: OverlayIntent?
+    if let deliveryIndex, case .showOverlay(let intent) = kept[deliveryIndex] {
+      deliveryNotice = intent
     }
-    let warning = PipelineStateSideEffect.scheduleTranslationWarning(
-      primary: primary, setupReason: dataLoss == nil ? setupReason : nil)
+    let disclosure: PipelineStateSideEffect
+    if let dataLoss {
+      disclosure = .scheduleTranslationWarning(
+        primary: .warning(reason: dataLoss), setupReason: nil)
+    } else if let copiedByPreference {
+      disclosure = .scheduleTranslationWarning(
+        primary: copiedByPreference ? .clipboardFallback : nil, setupReason: setupReason)
+    } else if let deliveryIndex, deliveryNotice == .accessibilityToast {
+      // The toast keeps its Grant button and says the translation fact itself.
+      kept[deliveryIndex] = .showOverlay(.accessibilityToastUntranslated)
+      return kept
+    } else if setupBlocked {
+      // The card can carry the fact; the overlay stays the ordinary setup-blocked take's.
+      disclosure = .deferTranslationWarning(primary: deliveryNotice, setupReason: setupReason)
+    } else {
+      if let deliveryIndex { kept[deliveryIndex] = .showOverlay(.hidden) }
+      disclosure = .scheduleTranslationWarning(primary: deliveryNotice, setupReason: setupReason)
+    }
     // Position decides nothing (the slot is last-writer-wins and holds this one warning); it
     // keeps the effect where the replaced one sat, so existing order expectations read the same.
-    kept.insert(warning, at: slotIndex ?? kept.firstIndex(where: {
+    kept.insert(disclosure, at: slotIndex ?? kept.firstIndex(where: {
       if case .showOverlay = $0 { return true }
       return false
     }) ?? kept.count)

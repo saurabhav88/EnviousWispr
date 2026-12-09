@@ -130,6 +130,24 @@ struct PolishSetupCardModel: Hashable, Sendable {
       comment: "Pill: AI polish failed, so the unpolished text was pasted.")
   }
 
+  /// #5005 §9: this card for a Record and translate take that ended untranslated: the
+  /// translation sentence follows the line, so the card is the take's one disclosure. Nil or
+  /// empty returns the card unchanged.
+  func addingTranslationSentence(_ sentence: String?) -> PolishSetupCardModel {
+    guard let sentence, !sentence.isEmpty else { return self }
+    let base = line.trimmingCharacters(in: .whitespacesAndNewlines)
+    let joined: String
+    if let last = base.last {
+      joined = ".!?。！？".contains(last) ? "\(base) \(sentence)" : "\(base). \(sentence)"
+    } else {
+      joined = sentence
+    }
+    return PolishSetupCardModel(
+      title: title, line: joined,
+      primaryLabel: primaryLabel, dismissLabel: dismissLabel, variant: variant,
+      secondaryLabel: secondaryLabel)
+  }
+
   /// What VoiceOver reads when the card appears: the same title and line it shows.
   var announcement: String { "\(title). \(line)" }
 }
