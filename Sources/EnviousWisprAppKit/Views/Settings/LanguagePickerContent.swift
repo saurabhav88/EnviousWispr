@@ -50,8 +50,7 @@ extension LanguagePickerContent {
   static let hindiCode = "hi"
   static let hindiNeedsWhisper = String(
     localized: "Hindi needs the Whisper engine.",
-    comment:
-      "Dictation language picker and Settings notice: Hindi needs Whisper instead of Parakeet.")
+    comment: "Dictation language picker and Settings notice: Hindi needs Whisper instead of Parakeet.")
 
   /// The dictation language window. `LanguageLockOptions.pickerRows` owns filtering and search.
   /// Supported choices use `select` (nil is Auto). The Engine tab can also offer Hindi as an
@@ -72,8 +71,7 @@ extension LanguagePickerContent {
       if case .auto = mode { return true }
       return false
     }()
-    let offersHindi =
-      offerHindiOnWhisper != nil
+    let offersHindi = offerHindiOnWhisper != nil
       && !LanguageLockOptions.isLockHonoured(hindiCode, in: lockableCodes)
     func row(_ entry: LanguageCatalog.Entry) -> LanguagePickerRow {
       if offersHindi, entry.lockCode == hindiCode, let offerHindiOnWhisper {

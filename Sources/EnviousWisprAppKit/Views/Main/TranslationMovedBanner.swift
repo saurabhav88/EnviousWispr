@@ -40,7 +40,7 @@ struct TranslationMovedBanner: View {
         }
         Spacer(minLength: 0)
         Button {
-          settings.acknowledgeTranslationMovedNotice()
+          TranslationMovedCopy.acknowledge(settings)
         } label: {
           EnviousCloseGlyph()
         }
@@ -83,15 +83,18 @@ enum TranslationMovedCopy {
         "History: button on the translation notice that opens the Record and translate keybind.")
   }
 
-  static var dismiss: String {
-    String(
-      localized: "Dismiss",
-      comment: "History: closes the one-time translation notice for good.")
-  }
+  /// The app's shared "Dismiss" string; its catalog entry and comment stay as they are.
+  static var dismiss: String { String(localized: "Dismiss") }
 
   /// One reveal of the Record and translate row; it does not dismiss the notice.
   @MainActor
   static func openKeybinds(_ navigation: NavigationCoordinator) {
     navigation.requestExternalReveal(.recordTranslatedKeybind)
+  }
+
+  /// The close glyph's action: acknowledge the notice for good.
+  @MainActor
+  static func acknowledge(_ settings: SettingsManager) {
+    settings.acknowledgeTranslationMovedNotice()
   }
 }

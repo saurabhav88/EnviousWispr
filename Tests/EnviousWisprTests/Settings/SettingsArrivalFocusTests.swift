@@ -548,4 +548,42 @@ struct SettingsArrivalFocusTests {
     #expect(TranslationMovedCopy.title == "Translation moved to Keybinds")
     #expect(TranslationMovedCopy.openKeybindsTitle == "Open Keybinds")
   }
+
+  /// The banner's two buttons, read structurally: a press cannot be driven offscreen (SwiftUI builds
+  /// its accessibility tree lazily, `RenderedPillHarness`), so the wiring is pinned here, each
+  /// helper's effect is checked on real objects, and the press itself is a Live UAT row.
+  @Test("Open Keybinds and the close glyph call the reveal and the acknowledgement")
+  func translationBannerButtonsAreWired() throws {
+    let url = RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Main/TranslationMovedBanner.swift")
+    let tree = CachedSwiftParser.parse(source: try String(contentsOf: url, encoding: .utf8))
+    final class Buttons: SyntaxVisitor {
+      var actions: [String] = []
+      override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Button" {
+          actions.append(node.trailingClosure?.statements.trimmedDescription ?? "")
+        }
+        return .visitChildren
+      }
+    }
+    let banner = try #require(
+      tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        .first { $0.name.text == "TranslationMovedBanner" })
+    let buttons = Buttons(viewMode: .sourceAccurate)
+    buttons.walk(banner)
+    #expect(
+      buttons.actions
+        == ["TranslationMovedCopy.openKeybinds(navigation)", "TranslationMovedCopy.acknowledge(settings)"],
+      "\(buttons.actions)")
+
+    // The close glyph's helper dismisses for good.
+    let name = "ew.translationBannerClose." + UUID().uuidString
+    let defaults = try #require(TestDefaults.suite(name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set("es", forKey: SettingsManager.translateKeyTargetKey)
+    let settings = SettingsManager(defaults: defaults)
+    #expect(settings.showsTranslationMovedNotice, "positive control: the cohort sees it")
+    TranslationMovedCopy.acknowledge(settings)
+    #expect(!settings.showsTranslationMovedNotice)
+    #expect(Self.bannerHeight(settings) == 0)
+  }
 }

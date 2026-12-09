@@ -21810,7 +21810,7 @@
       }
     },
     "Dismiss" : {
-      "comment" : "Accessibility warning banner: hides the banner.\nEnviousMeet: closes a notice about the last recording.\nHistory meeting: hides the failed new summary message.\nHistory, a meeting: hides the out-of-date summary notice until the meeting changes again.\nHistory: closes the one-time recording notice for good.\nHistory: closes the one-time translation notice for good.\nHistory: hides the failed polish message.",
+      "comment" : "Accessibility warning banner: hides the banner.\nEnviousMeet: closes a notice about the last recording.\nHistory meeting: hides the failed new summary message.\nHistory, a meeting: hides the out-of-date summary notice until the meeting changes again.\nHistory: closes the one-time recording notice for good.\nHistory: hides the failed polish message.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

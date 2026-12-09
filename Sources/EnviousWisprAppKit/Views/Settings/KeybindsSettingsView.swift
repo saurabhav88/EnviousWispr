@@ -260,8 +260,8 @@ private struct KeybindSettingsRow: View {
       },
       keyboardFocus: $recordingKeybindFocused,
       accessibilityFocus: $guidanceReturnFocus,
-      unavailableReason: captureEnabled
-        ? nil : String(localized: KeybindsSettingsCopy.translateUnavailable)
+      unavailableReason: KeybindRowAvailability.unavailableReason(
+        role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible)
     )
     .frame(width: HotkeyRecorderView.Style.prominent.fieldWidth)
     .disabled(!captureEnabled)
@@ -316,15 +316,62 @@ private struct KeybindSettingsRow: View {
 
 /// Which key fields can capture now (#5005 §3.9). Every row can, except Record and translate while
 /// the published eligibility (`DictationRuntime.recordTranslatedEligible`, the value the hotkey
-/// service arms on) is false. The view never recomputes eligibility from settings.
+/// service arms on) is false. The view never recomputes eligibility from settings. The key field,
+/// its spoken reason, Change and the reason note all read their state from here.
 enum KeybindRowAvailability {
   static func captureEnabled(role: ShortcutRole, recordTranslatedEligible: Bool) -> Bool {
     role != .recordTranslated || recordTranslatedEligible
   }
 
+  /// What VoiceOver hears as the key field's hint while it cannot capture; nil while it can.
+  static func unavailableReason(role: ShortcutRole, recordTranslatedEligible: Bool) -> String? {
+    captureEnabled(role: role, recordTranslatedEligible: recordTranslatedEligible)
+      ? nil : String(localized: KeybindsSettingsCopy.translateUnavailable)
+  }
+
   /// Whether the Record and translate row shows its "choose a cloud model" note.
   static func showsTranslateUnavailableNote(recordTranslatedEligible: Bool) -> Bool {
-    !recordTranslatedEligible
+    !captureEnabled(role: .recordTranslated, recordTranslatedEligible: recordTranslatedEligible)
+  }
+}
+
+/// Everything the Record and translate language line shows and does, decided in one place so the
+/// view only binds to it (#5005 §3.5 E1-E2). Change is enabled by the same helper as the key field.
+struct TranslateKeyAccessoryModel {
+  /// The published eligibility, handed down by the page (never recomputed).
+  let isEligible: Bool
+  /// The key's saved language, such as Spanish.
+  let languageName: String
+
+  var changeEnabled: Bool {
+    KeybindRowAvailability.captureEnabled(
+      role: .recordTranslated, recordTranslatedEligible: isEligible)
+  }
+
+  var showsReason: Bool {
+    KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: isEligible)
+  }
+
+  var reason: String { String(localized: KeybindsSettingsCopy.translateUnavailable) }
+
+  /// Change's VoiceOver name: distinct from the key field's "Record and translate keybind".
+  var changeAccessibilityLabel: String {
+    KeybindsSettingsCopy.changeTranslateLanguage(languageName)
+  }
+
+  /// Change's VoiceOver hint: the reason while it is disabled, nothing otherwise.
+  var changeAccessibilityHint: String {
+    changeEnabled ? "" : reason
+  }
+
+  /// Focus returns to Change when the language window closes, unless Change was greyed meanwhile
+  /// (focus never goes to a disabled control).
+  var returnsFocusToChange: Bool { changeEnabled }
+
+  /// The reason note's link: open the AI Polish page.
+  @MainActor
+  static func openAIPolish(_ navigation: NavigationCoordinator?) {
+    navigation?.request(.aiPolish)
   }
 }
 
@@ -342,45 +389,48 @@ struct TranslateKeyLanguageAccessory: View {
   @FocusState private var changeFocused: Bool
   @AccessibilityFocusState private var changeVoiceOverFocused: Bool
 
-  private var languageName: String {
-    LanguageCatalog.entry(for: settings.translateKeyTarget.rawValue).displayName
+  private var model: TranslateKeyAccessoryModel {
+    TranslateKeyAccessoryModel(
+      isEligible: isEligible,
+      languageName: LanguageCatalog.entry(for: settings.translateKeyTarget.rawValue).displayName)
   }
-
-  private var reason: String { String(localized: KeybindsSettingsCopy.translateUnavailable) }
 
   /// Focus goes back to Change after a choice or a dismissal (§3.5 E1-E2).
   private func returnFocusToChange() {
+    guard model.returnsFocusToChange else { return }
     changeFocused = true
     changeVoiceOverFocused = true
   }
 
   var body: some View {
+    let model = model
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
       HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.lg) {
         Text(KeybindsSettingsCopy.translateIntoLabel)
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
           .accessibilityHidden(true)
-        Text(verbatim: languageName)
+        Text(verbatim: model.languageName)
           .font(.stRowLabel)
-          .foregroundStyle(isEligible ? Color.stTextPrimary : Color.stTextSecondary)
+          .foregroundStyle(model.changeEnabled ? Color.stTextPrimary : Color.stTextSecondary)
           .accessibilityHidden(true)
         Button {
           showsLanguageWindow = true
         } label: {
-          EnviousButtonLabel(KeybindsSettingsCopy.translateIntoChange)
+          EnviousButtonLabel(KeybindsSettingsCopy.translateIntoChange, size: .regular)
         }
-        .settingsButton(.quiet, isEnabled: isEligible)
+        // .regular is the smallest button size (12 pt), the Dictation page's language Change.
+        .settingsButton(.quiet, size: .regular, isEnabled: model.changeEnabled)
         .focused($changeFocused)
         .accessibilityFocused($changeVoiceOverFocused)
-        .accessibilityLabel(Text(verbatim: KeybindsSettingsCopy.changeTranslateLanguage(languageName)))
-        .accessibilityHint(isEligible ? Text(verbatim: "") : Text(verbatim: reason))
+        .accessibilityLabel(Text(verbatim: model.changeAccessibilityLabel))
+        .accessibilityHint(Text(verbatim: model.changeAccessibilityHint))
         .accessibilityIdentifier("keybinds.recordTranslated.changeLanguage")
       }
-      if KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: isEligible) {
-        InsetNotice(verbatim: reason) {
+      if model.showsReason {
+        InsetNotice(verbatim: model.reason) {
           Button {
-            navigation?.request(.aiPolish)
+            TranslateKeyAccessoryModel.openAIPolish(navigation)
           } label: {
             Text(verbatim: SettingsPage.aiPolish.label)
           }
