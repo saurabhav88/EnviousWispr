@@ -22,11 +22,7 @@ struct TranslationMovedBanner: View {
             .font(.stRowTitle)
             .foregroundStyle(.stTextPrimary)
           Text(
-            verbatim: TranslationMovedCopy.body(
-              language: TranslationMovedCopy.sentenceLanguageName(
-                code: settings.translateKeyTarget.rawValue,
-                listName: LanguageCatalog.entry(for: settings.translateKeyTarget.rawValue)
-                  .displayName))
+            verbatim: TranslationMovedCopy.body(target: settings.translateKeyTarget)
           )
           .font(.stBody)
           .foregroundStyle(.stTextPrimary)
@@ -76,6 +72,18 @@ enum TranslationMovedCopy {
       comment:
         "History: the one-time translation notice. Record and translate is the name of a keybind; Keybinds is a Settings page. %@ is a language, such as Spanish."
     )
+  }
+
+  /// The notice sentence for the key's saved language, exactly as the banner shows it: the
+  /// language list's name (`listName`, injectable for tests) in the sentence's letter case.
+  static func body(
+    target: DictationTranslationTarget,
+    appLanguage: String? = Bundle.main.preferredLocalizations.first,
+    listName: (String) -> String = { LanguageCatalog.entry(for: $0).displayName }
+  ) -> String {
+    body(
+      language: sentenceLanguageName(
+        code: target.rawValue, listName: listName(target.rawValue), appLanguage: appLanguage))
   }
 
   /// The language's name as it reads inside the notice sentence. The language list capitalizes

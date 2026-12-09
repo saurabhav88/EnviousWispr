@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 
+import EnviousWisprCore
+
 @testable import EnviousWisprAppKit
 
 /// #5005: the one-time History notice names the user's translation language mid-sentence. The
@@ -43,10 +45,17 @@ struct TranslationMovedNoticeLanguageCaseTests {
         == "Anglais")
   }
 
-  @Test("The notice sentence carries the lower-case name")
-  func bodyUsesTheSentenceName() {
-    let name = TranslationMovedCopy.sentenceLanguageName(
-      code: "en", listName: "Anglais", appLanguage: "fr")
-    #expect(TranslationMovedCopy.body(language: name).contains(", anglais,"))
+  @Test("The banner's sentence carries the lower-case name for a saved French or Spanish target")
+  func bannerSentenceUsesTheSentenceName() {
+    let french = TranslationMovedCopy.body(
+      target: .english, appLanguage: "fr", listName: { _ in "Anglais" })
+    #expect(french.contains(", anglais,"))
+    #expect(!french.contains("Anglais"))
+    let spanish = TranslationMovedCopy.body(
+      target: .german, appLanguage: "es", listName: { _ in "Alemán" })
+    #expect(spanish.contains(", alemán,"))
+    let german = TranslationMovedCopy.body(
+      target: .english, appLanguage: "de", listName: { _ in "Englisch" })
+    #expect(german.contains(", Englisch,"))
   }
 }
