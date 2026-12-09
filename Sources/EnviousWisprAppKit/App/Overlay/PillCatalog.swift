@@ -286,7 +286,10 @@ enum PillCatalog {
         id: id, kind: .notification, text: DictationNarrator.copy(for: reason),
         // #3912: wraps at `messageWidth` and takes its height from the text.
         width: .fixed(messageWidth),
-        expiry: .after(seconds: 2.5), severity: .warning, isMultiline: true)  // NotificationStyle 2.5
+        // NotificationStyle 2.5. #5005: a translation warning says two or three sentences, often
+        // in place of the 4 s Screen Sharing notice, so it keeps that notice's reading time.
+        expiry: .after(seconds: Self.isTranslationWarning(reason) ? 4 : 2.5), severity: .warning,
+        isMultiline: true)
 
     case .meetingSummaryLimit(let provider):
       // #5043 (founder 2026-11-28): the AI Polish card's look and lifetime: persistent until
@@ -587,6 +590,12 @@ enum PillCatalog {
       return "\(trimmed) \(PolishNotice.translationFailureText)"
     }
     return "\(trimmed). \(PolishNotice.translationFailureText)"
+  }
+
+  /// #5005: whether a warning carries the translation fact, which reads longer than one sentence.
+  private static func isTranslationWarning(_ reason: RecordingWarningReason) -> Bool {
+    if case .translationFailed = reason { return true }
+    return false
   }
 
   /// The clipboard-fallback pill, one owner for both wordings.

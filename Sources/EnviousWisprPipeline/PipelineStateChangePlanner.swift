@@ -128,7 +128,12 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   /// notice carried on main, so the take keeps its recovery advice. The handler writes the words
   /// (`primary`'s sentence, `detail`, then the translation sentence) and shows them as the
   /// overlay, exactly as the Accessibility fallback shows `.accessibilityToastUntranslated`.
-  case showUntranslatedDeliveryNotice(primary: OverlayIntent, detail: String?)
+  ///
+  /// Also the take's one disclosure where there is no delivery notice to replace (an ordinary
+  /// paste, a copy route that confirmed nothing): `primary` is nil and the notice takes the
+  /// completion overlay's place, so a dictation started right after the paste cannot cancel the
+  /// only sign the text was not translated (Codex whole-diff round 7).
+  case showUntranslatedDeliveryNotice(primary: OverlayIntent?, detail: String?)
 }
 
 struct PipelineStateChangePlan: Equatable, Sendable {
@@ -550,8 +555,11 @@ enum PipelineStateChangePlanner {
         primary: .clipboardFallback, detail: copyReason ?? setupReason)
       return kept
     } else if copiedByPreference != nil {
-      // A copy route that confirmed no write claims no copy; main's warning said its reason.
-      disclosure = .scheduleTranslationWarning(primary: nil, setupReason: copyReason ?? setupReason)
+      // A copy route that confirmed no write claims no copy; main's warning said its reason. Shown
+      // at completion in the overlay's place.
+      return replacingCompletionOverlay(
+        in: kept, with: .showUntranslatedDeliveryNotice(
+          primary: nil, detail: copyReason ?? setupReason))
     } else if let deliveryIndex, deliveryNotice == .accessibilityToast {
       // The toast keeps its Grant button and says the translation fact itself. This wins over a
       // confirmed unfinished setup too: the handler withholds that take's card
@@ -570,7 +578,10 @@ enum PipelineStateChangePlanner {
       // The card can carry the fact; the overlay stays the ordinary setup-blocked take's.
       disclosure = .deferTranslationWarning(primary: nil, setupReason: setupReason)
     } else {
-      disclosure = .scheduleTranslationWarning(primary: nil, setupReason: setupReason)
+      // An ordinary paste (or a write a newer one replaced): the translation sentence alone, at
+      // completion in the overlay's place.
+      return replacingCompletionOverlay(
+        in: kept, with: .showUntranslatedDeliveryNotice(primary: nil, detail: setupReason))
     }
     // Position decides nothing (the slot is last-writer-wins and holds this one warning); it
     // keeps the effect where the replaced one sat, so existing order expectations read the same.
@@ -579,5 +590,22 @@ enum PipelineStateChangePlanner {
       return false
     }) ?? kept.count)
     return kept
+  }
+
+  /// `effects` with its completion overlay replaced by `notice`, or `notice` appended where the
+  /// plan shows no overlay.
+  private static func replacingCompletionOverlay(
+    in effects: [PipelineStateSideEffect], with notice: PipelineStateSideEffect
+  ) -> [PipelineStateSideEffect] {
+    var effects = effects
+    if let index = effects.firstIndex(where: {
+      if case .showOverlay = $0 { return true }
+      return false
+    }) {
+      effects[index] = notice
+    } else {
+      effects.append(notice)
+    }
+    return effects
   }
 }

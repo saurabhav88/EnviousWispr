@@ -131,9 +131,8 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
         tier: String, historyFailed: Bool, disclosure: CompletionInterruptionDisclosure?,
         lead: String?
       )] = [
-        ("direct", false, nil, nil),
-        // A clipboard fallback with a data-loss disclosure still folds into the one delayed
-        // warning; a plain clipboard fallback is shown at completion (asserted below).
+        // A data-loss disclosure keeps main's delayed warning and carries the translation fact; a
+        // plain paste or clipboard fallback is shown at completion (asserted below).
         ("clipboard_only", true, nil, "Couldn’t save to history"),
         (
           "direct", false, .deviceRemoved,
@@ -183,23 +182,25 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
     #expect(axBox.reasons.isEmpty)
     #expect(terms.withholdsSetupCard)
     #expect(terms.translationNotice == nil)
-    // #5005: a plain clipboard fallback says "Copied" and the translation fact as ONE notice at
-    // completion, so nothing reaches the delayed slot.
-    let copyBox = WarningBox()
-    let copyTerms = makeHandler(recording: copyBox).handle(
-      to: PipelineState.complete,
-      pipelineOverlayIntent: .hidden,
-      lastPolishNotice: PolishNotice(
-        leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
-      currentTranscript: Transcript(
-        text: "hello", backendType: .parakeet,
-        metrics: ExecutionMetrics(pasteTier: "clipboard_only")),
-      historySaved: true,
-      historySaveReason: nil,
-      interruptionDisclosure: nil,
-      translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
-    #expect(copyBox.reasons.isEmpty)
-    #expect(copyTerms.withholdsSetupCard)
+    // #5005: a plain paste, or a clipboard fallback saying "Copied", shows the translation fact
+    // as ONE notice at completion, so nothing reaches the delayed slot.
+    for tier in ["direct", "clipboard_only"] {
+      let copyBox = WarningBox()
+      let copyTerms = makeHandler(recording: copyBox).handle(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: .hidden,
+        lastPolishNotice: PolishNotice(
+          leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+        currentTranscript: Transcript(
+          text: "hello", backendType: .parakeet,
+          metrics: ExecutionMetrics(pasteTier: tier)),
+        historySaved: true,
+        historySaveReason: nil,
+        interruptionDisclosure: nil,
+        translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+      #expect(copyBox.reasons.isEmpty, "\(tier)")
+      #expect(copyTerms.withholdsSetupCard, "\(tier)")
+    }
     #expect(
       PipelineStateChangeHandler.translationDisclosure(
         lead: PipelineStateChangeDispatch.translationLeadSentence(for: .clipboardFallback),

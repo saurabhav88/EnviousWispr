@@ -818,11 +818,15 @@ struct PipelineStateChangePlannerTests {
     case pasted, clipboardFallback, remoteCopied, screenSharingOff, screenSharingUnreadable
     case suppressedByNewerWrite, accessibility, copiedByPreference, copyNotConfirmed
     var testDescription: String { rawValue }
+    /// One case per delivery route, plus the skipped tone on the ordinary paste route, the only
+    /// route where the provider notice's tone changes the initial plan (Codex whole-diff round 7).
+    static let representativeTones: [(TranslationDelivery, PolishFailureReason.LeadIn)] =
+      allCases.map { ($0, .failed) } + [(.pasted, .skipped)]
   }
 
   @Test(
     "A failed translation gets one disclosure that keeps the real delivery result",
-    arguments: TranslationDelivery.allCases, [PolishFailureReason.LeadIn.failed, .skipped])
+    arguments: TranslationDelivery.representativeTones)
   func translationWarningKeepsDeliveryResult(
     delivery: TranslationDelivery, tone: PolishFailureReason.LeadIn
   ) {
@@ -877,17 +881,22 @@ struct PipelineStateChangePlannerTests {
       }
     guard let deliveryNotice else {
       // No delivery notice to keep (an ordinary paste, a write a newer one replaced, or a copy
-      // route that confirmed nothing): the translation sentence takes the one warning slot and
-      // claims no copy.
-      // A copy route that confirmed nothing keeps the reason main's copy warning said.
+      // route that confirmed nothing): the translation sentence shows at completion in the
+      // overlay's place and claims no copy, so a dictation started within 400 ms cannot cancel
+      // it (Codex whole-diff round 7). A copy route that confirmed nothing keeps the reason
+      // main's copy warning said.
+      #expect(Self.slotEffects(plan).isEmpty)
+      #expect(overlays.isEmpty, "the notice replaces the completion overlay")
       #expect(
-        Self.slotEffects(plan) == [
-          .scheduleTranslationWarning(
-            primary: nil, setupReason: delivery == .copyNotConfirmed ? "Provider detail." : nil)
+        plan.effects.filter {
+          if case .showUntranslatedDeliveryNotice = $0 { return true }
+          return false
+        } == [
+          .showUntranslatedDeliveryNotice(
+            primary: nil, detail: delivery == .copyNotConfirmed ? "Provider detail." : nil)
         ])
-      #expect(overlays == [.hidden])
-      #expect(plan.schedulesTranslationWarning)
-      #expect(plan.showsUntranslatedDeliveryNotice == false)
+      #expect(plan.schedulesTranslationWarning == false)
+      #expect(plan.showsUntranslatedDeliveryNotice)
       return
     }
     // #5005 (Codex whole-diff round 2, P2-2): the clipboard result and the translation fact are
@@ -912,7 +921,7 @@ struct PipelineStateChangePlannerTests {
 
   @Test(
     "An ordinary take's clipboard notices stay immediate and unchanged",
-    arguments: TranslationDelivery.allCases, [PolishFailureReason.LeadIn.failed, .skipped])
+    arguments: TranslationDelivery.representativeTones)
   func ordinaryTakeDeliveryNoticesUnchanged(
     delivery: TranslationDelivery, tone: PolishFailureReason.LeadIn
   ) {

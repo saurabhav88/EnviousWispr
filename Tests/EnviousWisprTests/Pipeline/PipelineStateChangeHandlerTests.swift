@@ -147,13 +147,23 @@ struct PipelineStateChangeHandlerTests {
       historySaveReason: nil
     )
 
-    #expect(calls.scheduleWarningCount == 1)
-    let expectedReason: RecordingWarningReason = translation
-      ? .translationFailed(message: "Couldn’t translate. Your original-language text was kept.")
-      : .polishFailed
-    #expect(calls.polishWarningReason == expectedReason)
+    if translation {
+      // #5005 (Codex whole-diff round 7): a failed translation's warning shows at completion in
+      // the overlay's place, so a dictation started right after the paste cannot cancel it.
+      #expect(calls.scheduleWarningCount == 0)
+      #expect(
+        spy.calls == [
+          OverlaySpy.Call(
+            intent: .warning(
+              reason: .translationFailed(
+                message: "Couldn’t translate. Your original-language text was kept.")))
+        ])
+    } else {
+      #expect(calls.scheduleWarningCount == 1)
+      #expect(calls.polishWarningReason == .polishFailed)
+      #expect(spy.calls == [OverlaySpy.Call(intent: .hidden)])
+    }
     #expect(calls.cancelWarningCount == 0)
-    #expect(spy.calls == [OverlaySpy.Call(intent: .hidden)])
     #expect(calls.appendedCalls.count == 1)
     #expect(calls.completedCalls.count == 1)
   }
@@ -301,17 +311,18 @@ struct PipelineStateChangeHandlerTests {
     #expect(callbacks.historySaveWarnings.isEmpty)
     #expect(callbacks.interruptionWarnings.isEmpty)
     let dataLoss = historyFailed || salvaged || interrupted
-    if pasteTier == "clipboard_only", !dataLoss {
-      // A clipboard fallback says its copied fact and the translation fact as ONE notice at
-      // completion; nothing waits in the delayed slot (Codex whole-diff round 2, P2-2).
+    if !dataLoss {
+      // A paste or a clipboard fallback says its delivery fact (if any) and the translation fact
+      // as ONE notice at completion; nothing waits in the delayed slot (Codex whole-diff rounds
+      // 2 and 7).
       #expect(callbacks.scheduleWarningCount == 0)
       #expect(
         overlay.calls == [
           OverlaySpy.Call(intent: .warning(reason: .translationFailed(message: expected)))
         ])
     } else {
-      // Exactly one warning in the last-writer-wins slot, and it is the translation disclosure.
-      // A data-loss disclosure leaves today's delivery overlay before it.
+      // A data-loss disclosure keeps main's delayed slot and carries the translation sentence;
+      // today's delivery overlay stays before it.
       #expect(callbacks.scheduleWarningCount == 1)
       #expect(callbacks.polishWarningReason == .translationFailed(message: expected))
       let expectedOverlay: OverlayIntent =
@@ -460,27 +471,24 @@ struct PipelineStateChangeHandlerTests {
       clipboardPolishReason: reason,
       translationLeadSentence: Self.leadSentence)
 
-    if isTranslationFailure, copied {
-      // A confirmed copy says Copied and the translation fact as one notice at completion.
+    if isTranslationFailure {
+      // One notice at completion: a confirmed copy says Copied first; a copy that was not
+      // confirmed claims nothing and keeps only its reason and the translation fact.
+      let lead = copied ? "Copied. " : ""
       #expect(
         overlay.calls == [
           OverlaySpy.Call(
             intent: .warning(
               reason: .translationFailed(
-                message: "Copied. " + reason + " " + Self.translationSentence)))
+                message: lead + reason + " " + Self.translationSentence)))
         ])
       #expect(callbacks.scheduleWarningCount == 0)
       return
     }
+    // Ordinary takes keep exactly today's warning.
     #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
     #expect(callbacks.scheduleWarningCount == 1)
-    let expected: RecordingWarningReason =
-      isTranslationFailure
-      // A copy that was not confirmed claims nothing: no delivery notice to replace.
-      ? .translationFailed(message: reason + " " + Self.translationSentence)
-      // Ordinary takes keep exactly today's warning.
-      : .clipboardPolishFailed(copied: copied, reason: reason)
-    #expect(callbacks.polishWarningReason == expected)
+    #expect(callbacks.polishWarningReason == .clipboardPolishFailed(copied: copied, reason: reason))
   }
 
   @Test("#5005: without the narrator the translation sentence still shows alone")

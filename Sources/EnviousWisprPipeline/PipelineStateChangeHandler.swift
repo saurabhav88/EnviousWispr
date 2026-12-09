@@ -250,7 +250,7 @@ public final class PipelineStateChangeHandler {
           .warning(
             reason: .translationFailed(
               message: Self.translationDisclosure(
-                lead: translationLeadSentence(primary), setupReason: detail))))
+                lead: primary.flatMap { translationLeadSentence($0) }, setupReason: detail))))
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):
