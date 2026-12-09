@@ -859,7 +859,7 @@ import os
   /// froze German) but the selected route cannot or did not deliver a translation.
   enum UntranslatedEnd: String, CaseIterable, CustomTestStringConvertible {
     case polishOff, appleSpokenLanguage, appleFrameworkUnavailable, hostedOllamaTimeoutBeforeAdmission
-    case missingCredentials, noCloudModelSkip, rejectedReply
+    case missingCredentials, noCloudModelSkip, rejectedReply, whitespaceReply
     case localOllama, validatorEcho, snippetLoss
     var testDescription: String { rawValue }
   }
@@ -903,13 +903,13 @@ import os
         if (15..<16).contains(seconds) { throw TimeoutError(seconds: seconds) }
         return try await operation()
       })
-    case .missingCredentials, .noCloudModelSkip, .rejectedReply:
+    case .missingCredentials, .noCloudModelSkip, .rejectedReply, .whitespaceReply:
       polish.setPolish(provider: .claude)
       polish.llmModel = end == .noCloudModelSkip ? "" : "claude-haiku-4-5"
       polish.makePolisher = { _, _, _, _ in
         end == .missingCredentials
           ? ErrorPolisher(error: LLMError.classified(.apiKeyMissing)) as any TranscriptPolisher
-          : CannedPolisher(output: "")
+          : CannedPolisher(output: end == .whitespaceReply ? "  \n " : "")
       }
     case .localOllama:
       // Admitted with German frozen, then dropped at the step: a local model cannot translate.
@@ -954,12 +954,17 @@ import os
     let notice = try #require(outcome.polishNotice)
     #expect(notice.isTranslationFailure)
     switch end {
-    case .polishOff, .appleFrameworkUnavailable, .rejectedReply, .validatorEcho:
+    case .polishOff, .appleFrameworkUnavailable, .rejectedReply, .whitespaceReply, .validatorEcho:
       // No provider sentence to keep: the translation sentence is the notice.
       #expect(notice.leadIn == .failed)
       #expect(notice.text == "Couldn’t translate. Your original-language text was kept.")
       #expect(text == "hello world this is a test", "the original-language text is delivered")
       if end == .validatorEcho { #expect(outcome.polishValidatorGuard == "translation_echo") }
+      // #5005: exactly the created notice the planner treats as no notice on Escape Recovery
+      // (`EscapeRecoveryPlanRoutingTests.createdTranslationNoticeEqualsNoNoticeOnRecovery`).
+      // `rejectedReply` is empty output, `whitespaceReply` whitespace only, `validatorEcho` the
+      // echoed source.
+      #expect(notice == .untranslatedOnly)
     case .snippetLoss:
       #expect(outcome.polishFallbackReason == SnippetFinalizer.sentinelLossReason)
       #expect(notice.leadIn == .failed)

@@ -256,7 +256,156 @@ struct EscapeRecoveryPlanRoutingTests {
     #expect(heldAWarning > 0)
   }
 
+  /// #5005 (Codex whole-diff round 2, P2-1): finalization now CREATES a notice for a translate
+  /// take whose output was whitespace or an echo of the source, where main left the notice nil.
+  /// An Escape Recovery completion must plan from main's notice, so the created notice gives the
+  /// same plan as no notice at all, over every input the planner reads. Before the fix, Step 1
+  /// scheduled the generic polish warning from it, which could replace the Undo offer.
+  @Test("a notice created only for a failed translation plans like no notice on Escape Recovery")
+  func createdTranslationNoticeEqualsNoNoticeOnRecovery() {
+    enum Delivery: CaseIterable {
+      case pasted, accessibility, copiedByPreference, copyNotConfirmed
+      case standard, remoteCopied, screenSharingOff, screenSharingUnreadable, suppressed
+    }
+    let outcomes: [EscapeRecoveryTerminalOutcome] = [
+      .saved, .empty, .transcriptionFailed, .saveFailed, .abandoned,
+    ]
+    #expect(outcomes.count == EscapeRecoveryTerminalOutcome.allCases.count)
+    let interruptions: [CompletionInterruptionDisclosure?] = [
+      nil, .deviceRemoved, .otherInterruption,
+    ]
+    var compared = 0
+    for outcome in outcomes {
+      for delivery in Delivery.allCases {
+        for historySaved in [true, false] {
+          for salvagedLead in [false, true] {
+            for interruption in interruptions {
+              for blocked in [false, true] {
+                func plan(_ notice: PolishNotice?, recovery: Bool = true)
+                  -> PipelineStateChangePlan
+                {
+                  let fallbackReason: ClipboardFallbackReason? =
+                    switch delivery {
+                    case .standard: .standard
+                    case .remoteCopied: .remoteCopied
+                    case .screenSharingOff: .screenSharingClipboardOff
+                    case .screenSharingUnreadable: .screenSharingClipboardUnreadable
+                    case .suppressed: .suppressedByNewerWrite
+                    default: nil
+                    }
+                  let copy: Bool? =
+                    switch delivery {
+                    case .copiedByPreference: true
+                    case .copyNotConfirmed: false
+                    default: nil
+                    }
+                  return PipelineStateChangePlanner.plan(
+                    to: PipelineState.complete,
+                    pipelineOverlayIntent: .hidden,
+                    isClipboardFallback: fallbackReason != nil,
+                    clipboardFallbackReason: fallbackReason ?? .standard,
+                    isAccessibilityToast: delivery == .accessibility,
+                    lastPolishNotice: notice,
+                    hasCurrentTranscript: true,
+                    historySaved: historySaved,
+                    historySaveReason: historySaved ? nil : "disk full",
+                    salvagedLead: salvagedLead,
+                    interruptionDisclosure: interruption,
+                    escapeRecoveryOutcome: recovery ? outcome : nil,
+                    polishSetupBlocked: blocked,
+                    clipboardCopy: copy,
+                    clipboardPolishReason: copy == nil ? nil : "OpenAI timed out",
+                    polishSetupReason: blocked ? "OpenAI needs an API key" : nil)
+                }
+                // Whitespace output and an echoed source both end in exactly this notice
+                // (pinned in `KernelFinalizationWiringTests.untranslatedTranslateTakeWarns`).
+                let created = plan(.untranslatedOnly)
+                let none = plan(nil)
+                #expect(
+                  created == none,
+                  "\(outcome.rawValue) \(delivery) saved:\(historySaved) lead:\(salvagedLead) interrupted:\(String(describing: interruption)) blocked:\(blocked)"
+                )
+                #expect(!created.effects.contains(.schedulePolishFailedWarning))
+                compared += 1
+              }
+            }
+          }
+        }
+      }
+    }
+    // 5 outcomes x 9 deliveries x 2 saves x 2 leads x 3 interruptions x 2 = 1080.
+    #expect(compared == 1080)
+    // Control: the same created notice DOES change an ordinary (non-recovery) completion, so the
+    // equality above is the recovery rule at work, not an input the planner ignores.
+    let ordinaryCreated = PipelineStateChangePlanner.plan(
+      to: PipelineState.complete, pipelineOverlayIntent: .hidden, isClipboardFallback: false,
+      isAccessibilityToast: false, lastPolishNotice: .untranslatedOnly,
+      hasCurrentTranscript: true, historySaved: true, historySaveReason: nil)
+    let ordinaryNone = PipelineStateChangePlanner.plan(
+      to: PipelineState.complete, pipelineOverlayIntent: .hidden, isClipboardFallback: false,
+      isAccessibilityToast: false, lastPolishNotice: nil,
+      hasCurrentTranscript: true, historySaved: true, historySaveReason: nil)
+    #expect(ordinaryCreated != ordinaryNone)
+  }
+
+  /// The literal shapes the recovery rule maps notices to, from independent expectations.
+  @Test("Escape Recovery plans from the notice without its translation fact")
+  func noticeWithoutTranslationFactLiterals() {
+    #expect(PipelineStateChangePlanner.noticeWithoutTranslationFact(nil) == nil)
+    #expect(PipelineStateChangePlanner.noticeWithoutTranslationFact(.untranslatedOnly) == nil)
+    let provider = PolishNotice(leadIn: .failed, text: "OpenAI timed out.")
+    #expect(PipelineStateChangePlanner.noticeWithoutTranslationFact(provider) == provider)
+    #expect(
+      PipelineStateChangePlanner.noticeWithoutTranslationFact(
+        PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key.", isTranslationFailure: true))
+        == PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key."))
+    // The created notice is the translation sentence with the failed tone, nothing else.
+    #expect(
+      PolishNotice.untranslatedOnly
+        == PolishNotice(
+          leadIn: .failed, text: "Couldn’t translate. Your original-language text was kept.",
+          isTranslationFailure: true))
+  }
+
   // MARK: Handler
+
+  @Test("a saved recovery whose translate take echoed schedules no warning over the Undo offer")
+  func handlerSchedulesNoWarningForCreatedTranslationNotice() {
+    let recorder = Recorder()
+    var warnings: [RecordingWarningReason] = []
+    var overlays: [OverlayIntent] = []
+    let handler = PipelineStateChangeHandler(
+      showOverlay: { overlays.append($0) },
+      cancelPendingWarning: {},
+      schedulePolishFailedWarning: { warnings.append($0) },
+      refreshCompletedTranscript: { t, _ in recorder.completedAppends.append(t) },
+      reportDictationCompleted: { _ in },
+      reportPipelineFailed: { _ in },
+      scheduleHistorySaveFailedWarning: { _ in },
+      refreshPendingTranscript: { t, _, onLive in recorder.pendingAppends.append(t); onLive?() },
+      presentEscapeRecoveryPill: { recorder.pillPayloads.append($0) },
+      reportEscapeRecoveryCompleted: { outcome, _ in recorder.outcomes.append(outcome) })
+    let transcript = Transcript(text: "held, not pasted")
+    let payload = CancelUndoPayload(
+      transcriptID: transcript.id, targetApp: nil, targetElement: nil, targetWindow: nil,
+      takeFacts: .testNone)
+
+    let terms = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: .untranslatedOnly,
+      currentTranscript: transcript,
+      historySaved: true,
+      historySaveReason: nil,
+      escapeRecoveryCompletion: .saved(payload),
+      translationLeadSentence: { _ in "Lead." })
+
+    #expect(warnings.isEmpty, "nothing may replace the Undo offer")
+    #expect(overlays == [.hidden])
+    #expect(recorder.pillPayloads.map(\.transcriptID) == [transcript.id])
+    #expect(terms.withholdsSetupCard == false)
+    #expect(terms.translationNotice == nil)
+  }
 
   @Test("the handler routes a saved completion to the pending append, the pill and the report")
   func handlerRoutesSavedCompletion() {

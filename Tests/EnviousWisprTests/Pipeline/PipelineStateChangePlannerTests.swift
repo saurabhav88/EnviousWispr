@@ -815,13 +815,13 @@ struct PipelineStateChangePlannerTests {
   }
 
   enum TranslationDelivery: String, CaseIterable, CustomTestStringConvertible {
-    case pasted, clipboardFallback, remoteCopied, screenSharingOff, suppressedByNewerWrite
-    case accessibility, copiedByPreference, copyNotConfirmed
+    case pasted, clipboardFallback, remoteCopied, screenSharingOff, screenSharingUnreadable
+    case suppressedByNewerWrite, accessibility, copiedByPreference, copyNotConfirmed
     var testDescription: String { rawValue }
   }
 
   @Test(
-    "A failed translation schedules one warning that leads with the real delivery result",
+    "A failed translation gets one disclosure that keeps the real delivery result",
     arguments: TranslationDelivery.allCases, [PolishFailureReason.LeadIn.failed, .skipped])
   func translationWarningKeepsDeliveryResult(
     delivery: TranslationDelivery, tone: PolishFailureReason.LeadIn
@@ -831,6 +831,7 @@ struct PipelineStateChangePlannerTests {
       switch delivery {
       case .remoteCopied: .remoteCopied
       case .screenSharingOff: .screenSharingClipboardOff
+      case .screenSharingUnreadable: .screenSharingClipboardUnreadable
       case .suppressedByNewerWrite: .suppressedByNewerWrite
       default: .standard
       }
@@ -866,22 +867,106 @@ struct PipelineStateChangePlannerTests {
       #expect(plan.schedulesTranslationWarning == false)
       return
     }
-    let expectedPrimary: OverlayIntent? =
+    let deliveryNotice: OverlayIntent? =
       switch delivery {
-      case .pasted, .suppressedByNewerWrite, .copyNotConfirmed: nil
+      case .pasted, .suppressedByNewerWrite, .copyNotConfirmed, .accessibility: nil
       case .clipboardFallback, .copiedByPreference: .clipboardFallback
       case .remoteCopied: .remoteClipboardFallback
       case .screenSharingOff: .screenSharingClipboardNotice(verifiedOff: true)
-      case .accessibility: nil
+      case .screenSharingUnreadable: .screenSharingClipboardNotice(verifiedOff: false)
       }
+    guard let deliveryNotice else {
+      // No delivery notice to keep (an ordinary paste, a write a newer one replaced, or a copy
+      // route that confirmed nothing): the translation sentence takes the one warning slot and
+      // claims no copy.
+      #expect(
+        Self.slotEffects(plan) == [.scheduleTranslationWarning(primary: nil, setupReason: nil)])
+      #expect(overlays == [.hidden])
+      #expect(plan.schedulesTranslationWarning)
+      #expect(plan.showsUntranslatedDeliveryNotice == false)
+      return
+    }
+    // #5005 (Codex whole-diff round 2, P2-2): the clipboard result and the translation fact are
+    // ONE notice shown at completion, in the delivery notice's place. Nothing waits in the
+    // delayed slot, so a dictation started within 400 ms cannot cancel either fact.
+    #expect(Self.slotEffects(plan).isEmpty)
+    #expect(overlays.isEmpty, "the combined notice replaces the plain delivery notice")
     #expect(
-      Self.slotEffects(plan) == [
-        .scheduleTranslationWarning(primary: expectedPrimary, setupReason: nil)
-      ])
-    // The delivery notice is carried by the warning, so the overlay never shows it a second time
-    // and nothing claims a copy that was not confirmed.
-    #expect(overlays == [.hidden])
-    #expect(plan.schedulesTranslationWarning)
+      plan.effects.filter {
+        if case .showUntranslatedDeliveryNotice = $0 { return true }
+        return false
+      } == [.showUntranslatedDeliveryNotice(primary: deliveryNotice)])
+    #expect(plan.showsUntranslatedDeliveryNotice)
+    #expect(plan.schedulesTranslationWarning == false)
+  }
+
+  @Test(
+    "An ordinary take's clipboard notices stay immediate and unchanged",
+    arguments: TranslationDelivery.allCases, [PolishFailureReason.LeadIn.failed, .skipped])
+  func ordinaryTakeDeliveryNoticesUnchanged(
+    delivery: TranslationDelivery, tone: PolishFailureReason.LeadIn
+  ) {
+    let reason: ClipboardFallbackReason =
+      switch delivery {
+      case .remoteCopied: .remoteCopied
+      case .screenSharingOff: .screenSharingClipboardOff
+      case .screenSharingUnreadable: .screenSharingClipboardUnreadable
+      case .suppressedByNewerWrite: .suppressedByNewerWrite
+      default: .standard
+      }
+    let clipboardCopy: Bool? =
+      switch delivery {
+      case .copiedByPreference: true
+      case .copyNotConfirmed: false
+      default: nil
+      }
+    for notice in [nil, PolishNotice(leadIn: tone, text: "Provider detail.")] {
+      let plan = PipelineStateChangePlanner.plan(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: Self.hiddenIntent,
+        isClipboardFallback: ![.pasted, .copyNotConfirmed].contains(delivery),
+        clipboardFallbackReason: reason,
+        isAccessibilityToast: delivery == .accessibility,
+        lastPolishNotice: notice,
+        hasCurrentTranscript: true,
+        historySaved: true,
+        historySaveReason: nil,
+        clipboardCopy: clipboardCopy,
+        clipboardPolishReason: clipboardCopy == nil ? nil : notice?.text)
+      let overlays = plan.effects.compactMap { effect -> OverlayIntent? in
+        if case .showOverlay(let intent) = effect { return intent }
+        return nil
+      }
+      // Main's table, written out literally: the delivery notice shows at completion; a polish
+      // failure adds main's own warning; a copy by preference with a reason keeps main's copy
+      // warning in place of the overlay.
+      let copyWarns = clipboardCopy != nil && notice != nil
+      let expectedOverlay: OverlayIntent =
+        switch delivery {
+        case .pasted, .suppressedByNewerWrite, .copyNotConfirmed: .hidden
+        case .clipboardFallback: .clipboardFallback
+        case .copiedByPreference: copyWarns ? .hidden : .clipboardFallback
+        case .remoteCopied: .remoteClipboardFallback
+        case .screenSharingOff: .screenSharingClipboardNotice(verifiedOff: true)
+        case .screenSharingUnreadable: .screenSharingClipboardNotice(verifiedOff: false)
+        case .accessibility: .accessibilityToast
+        }
+      #expect(overlays == [expectedOverlay])
+      let expectedSlot: [PipelineStateSideEffect] =
+        if copyWarns {
+          [.scheduleClipboardPolishWarning(copied: clipboardCopy!, reason: "Provider detail.")]
+        } else if notice != nil, tone == .failed,
+          [.pasted, .copyNotConfirmed].contains(delivery)
+        {
+          [.schedulePolishFailedWarning]
+        } else {
+          []
+        }
+      #expect(Self.slotEffects(plan) == expectedSlot)
+      #expect(plan.showsUntranslatedDeliveryNotice == false)
+      #expect(plan.showsUntranslatedAccessibilityToast == false)
+      #expect(plan.schedulesTranslationWarning == false)
+    }
   }
 
   enum TranslationOutranked: String, CaseIterable, CustomTestStringConvertible {

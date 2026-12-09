@@ -35,7 +35,8 @@ public final class SetupCardTranslationNotice {
 /// #5005: what one completion tells the AI polish setup card.
 package struct PipelineCompletionCardTerms {
   /// #3438: a data-loss disclosure (or #5005 a scheduled translation warning, or the
-  /// Accessibility toast carrying the translation fact) replaces the card for this take.
+  /// Accessibility toast or combined clipboard notice carrying the translation fact) replaces the
+  /// card for this take.
   package let withholdsSetupCard: Bool
   /// #5005: set only when the completion held its translation warning for the card.
   package let translationNotice: SetupCardTranslationNotice?
@@ -156,8 +157,8 @@ public final class PipelineStateChangeHandler {
   ///
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
-  /// #5005: also withheld when it scheduled the translation warning or showed the Accessibility
-  /// toast carrying the translation fact. A setup-blocked translate take whose card can show
+  /// #5005: also withheld when it scheduled the translation warning, or showed the Accessibility
+  /// toast or the combined clipboard notice carrying the translation fact. A setup-blocked translate take whose card can show
   /// instead returns the held warning as `translationNotice`.
   @discardableResult
   package func handle(
@@ -240,6 +241,16 @@ public final class PipelineStateChangeHandler {
         ) { [schedulePolishFailedWarning] in
           schedulePolishFailedWarning(.translationFailed(message: message))
         }
+      case .showUntranslatedDeliveryNotice(let primary):
+        // #5005 §3.7: the delivery fact and the translation sentence, shown now as one notice,
+        // never through the delayed slot. A remote clipboard fallback does not offer the remote
+        // desktop discovery card on this take: the card cannot carry either fact, and it is
+        // offered again on the next such take, while the facts belong to this one.
+        showOverlay(
+          .warning(
+            reason: .translationFailed(
+              message: Self.translationDisclosure(
+                lead: translationLeadSentence(primary), setupReason: nil))))
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):
@@ -278,12 +289,12 @@ public final class PipelineStateChangeHandler {
         reportEscapeRecoveryCompleted(outcome, currentTranscript)
       }
     }
-    // #5005: a scheduled translation warning, or the Accessibility toast carrying the translation
-    // fact, replaces this take's setup card too, so the caller withholds the card exactly as it
-    // does for a data-loss disclosure.
+    // #5005: a scheduled translation warning, the Accessibility toast carrying the translation
+    // fact, or the combined clipboard notice replaces this take's setup card too, so the caller
+    // withholds the card exactly as it does for a data-loss disclosure.
     return PipelineCompletionCardTerms(
       withholdsSetupCard: plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning
-        || plan.showsUntranslatedAccessibilityToast,
+        || plan.showsUntranslatedAccessibilityToast || plan.showsUntranslatedDeliveryNotice,
       translationNotice: translationNotice)
   }
 

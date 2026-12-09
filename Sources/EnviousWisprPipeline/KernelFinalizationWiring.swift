@@ -791,8 +791,7 @@ struct KernelFinalizationWiring {
           outcome.polishNotice = PolishNotice(
             leadIn: notice.leadIn, text: notice.text, isTranslationFailure: true)
         } else {
-          outcome.polishNotice = PolishNotice(
-            leadIn: .failed, text: PolishNotice.translationFailureText, isTranslationFailure: true)
+          outcome.polishNotice = .untranslatedOnly
         }
       }
       outcome.polishTakeOutcome = result.polishTakeOutcome
@@ -2093,5 +2092,19 @@ struct KernelFinalizationWiring {
     Task {
       await AppLogger.shared.log(message, level: .info, category: "KernelFinalizationWiring")
     }
+  }
+}
+
+extension PolishNotice {
+  /// #5005 §3.7: the notice finalization creates for a Record and translate take that ended
+  /// untranslated with no notice of its own (empty or echoed output, AI Polish Off, a provider
+  /// that cannot translate, and the other rejections `translationUndelivered` covers). One owner,
+  /// because the completion planner treats exactly this value as "no notice" on an Escape
+  /// Recovery completion (`PipelineStateChangePlanner.noticeWithoutTranslationFact`): main
+  /// creates no notice there, so the recovery offer must not gain a warning from it. No
+  /// provider produces `translationFailureText`, so a flagged provider notice never equals it.
+  static var untranslatedOnly: PolishNotice {
+    PolishNotice(
+      leadIn: .failed, text: PolishNotice.translationFailureText, isTranslationFailure: true)
   }
 }

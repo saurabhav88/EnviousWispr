@@ -70,6 +70,25 @@ struct PipelineStateChangeHandlerTests {
     )
   }
 
+  /// `makeHandler` plus the remote desktop discovery seam (#5073).
+  private static func makeDiscoveryHandler(
+    overlay: OverlaySpy, callbacks: CallbackRecorder,
+    presentRemoteDesktopDiscovery: @escaping @MainActor (String) -> Bool
+  ) -> PipelineStateChangeHandler {
+    PipelineStateChangeHandler(
+      showOverlay: { intent in overlay.record(intent) },
+      cancelPendingWarning: { callbacks.cancelWarningCount += 1 },
+      schedulePolishFailedWarning: { reason in
+        callbacks.scheduleWarningCount += 1
+        callbacks.polishWarningReason = reason
+      },
+      refreshCompletedTranscript: { t, _ in callbacks.appendedCalls.append(t) },
+      reportDictationCompleted: { callbacks.completedCalls.append($0) },
+      reportPipelineFailed: { callbacks.failedCalls.append($0) },
+      scheduleHistorySaveFailedWarning: { callbacks.historySaveWarnings.append($0) },
+      presentRemoteDesktopDiscovery: presentRemoteDesktopDiscovery)
+  }
+
   private static func makeTranscript(pasteTier: String? = nil) -> Transcript {
     Transcript(
       text: "hello world",
@@ -204,16 +223,24 @@ struct PipelineStateChangeHandlerTests {
       clipboardPolishReason: reason,
       translationLeadSentence: Self.leadSentence)
 
-    #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
-    #expect(callbacks.scheduleWarningCount == 1)
     // #5005: a failed translation keeps the real delivery result (copied) and says it was not
-    // translated, without claiming the polish failed (it may have polished in the spoken language).
-    #expect(
-      callbacks.polishWarningReason
-        == (isTranslationFailure
-          ? .translationFailed(
-            message: "Copied. Couldn’t translate. Your original-language text was kept.")
-          : .clipboardPolishFailed(copied: true, reason: reason)))
+    // translated, without claiming the polish failed (it may have polished in the spoken
+    // language). That one notice shows at completion, never through the delayed slot, so a
+    // dictation started within 400 ms cannot cancel the copied fact.
+    if isTranslationFailure {
+      #expect(
+        overlay.calls == [
+          OverlaySpy.Call(
+            intent: .warning(
+              reason: .translationFailed(
+                message: "Copied. Couldn’t translate. Your original-language text was kept.")))
+        ])
+      #expect(callbacks.scheduleWarningCount == 0)
+    } else {
+      #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
+      #expect(callbacks.scheduleWarningCount == 1)
+      #expect(callbacks.polishWarningReason == .clipboardPolishFailed(copied: true, reason: reason))
+    }
     #expect(callbacks.completedCalls.count == 1)
   }
 
@@ -232,7 +259,7 @@ struct PipelineStateChangeHandlerTests {
 
   private static let translationSentence = "Couldn’t translate. Your original-language text was kept."
 
-  @Test("#5005: each completion branch shows ONE warning carrying the translation sentence",
+  @Test("#5005: each completion branch shows ONE disclosure carrying the translation sentence",
         arguments: [
           ("direct", false, false, false, nil, "Couldn’t translate. Your original-language text was kept."),
           ("clipboard_only", false, false, false, nil, "Copied. Couldn’t translate. Your original-language text was kept."),
@@ -269,17 +296,26 @@ struct PipelineStateChangeHandlerTests {
       polishSetupReason: setupReason,
       translationLeadSentence: Self.leadSentence)
 
-    // Exactly one warning in the last-writer-wins slot, and it is the translation disclosure.
-    #expect(callbacks.scheduleWarningCount == 1)
     #expect(callbacks.historySaveWarnings.isEmpty)
     #expect(callbacks.interruptionWarnings.isEmpty)
-    #expect(callbacks.polishWarningReason == .translationFailed(message: expected))
-    // A delivery notice is said once, inside the warning; a data-loss disclosure leaves today's
-    // delivery overlay before it.
-    let expectedOverlay: OverlayIntent =
-      historyFailed || salvaged || interrupted
-      ? (pasteTier == "clipboard_only" ? .clipboardFallback : .hidden) : .hidden
-    #expect(overlay.calls == [OverlaySpy.Call(intent: expectedOverlay)])
+    let dataLoss = historyFailed || salvaged || interrupted
+    if pasteTier == "clipboard_only", !dataLoss {
+      // A clipboard fallback says its copied fact and the translation fact as ONE notice at
+      // completion; nothing waits in the delayed slot (Codex whole-diff round 2, P2-2).
+      #expect(callbacks.scheduleWarningCount == 0)
+      #expect(
+        overlay.calls == [
+          OverlaySpy.Call(intent: .warning(reason: .translationFailed(message: expected)))
+        ])
+    } else {
+      // Exactly one warning in the last-writer-wins slot, and it is the translation disclosure.
+      // A data-loss disclosure leaves today's delivery overlay before it.
+      #expect(callbacks.scheduleWarningCount == 1)
+      #expect(callbacks.polishWarningReason == .translationFailed(message: expected))
+      let expectedOverlay: OverlayIntent =
+        dataLoss && pasteTier == "clipboard_only" ? .clipboardFallback : .hidden
+      #expect(overlay.calls == [OverlaySpy.Call(intent: expectedOverlay)])
+    }
     #expect(
       cardTerms.withholdsSetupCard, "the setup card never shows beside the translation warning")
     #expect(cardTerms.translationNotice == nil)
@@ -396,23 +432,33 @@ struct PipelineStateChangeHandlerTests {
       clipboardPolishReason: reason,
       translationLeadSentence: Self.leadSentence)
 
+    if isTranslationFailure, copied {
+      // A confirmed copy says Copied and the translation fact as one notice at completion.
+      #expect(
+        overlay.calls == [
+          OverlaySpy.Call(
+            intent: .warning(
+              reason: .translationFailed(message: "Copied. " + Self.translationSentence)))
+        ])
+      #expect(callbacks.scheduleWarningCount == 0)
+      return
+    }
     #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
     #expect(callbacks.scheduleWarningCount == 1)
     let expected: RecordingWarningReason =
-      switch (isTranslationFailure, copied) {
-      // A confirmed copy says Copied; a copy that was not confirmed claims nothing.
-      case (true, true): .translationFailed(message: "Copied. " + Self.translationSentence)
-      case (true, false): .translationFailed(message: Self.translationSentence)
+      isTranslationFailure
+      // A copy that was not confirmed claims nothing: no delivery notice to replace.
+      ? .translationFailed(message: Self.translationSentence)
       // Ordinary takes keep exactly today's warning.
-      case (false, _): .clipboardPolishFailed(copied: copied, reason: reason)
-      }
+      : .clipboardPolishFailed(copied: copied, reason: reason)
     #expect(callbacks.polishWarningReason == expected)
   }
 
   @Test("#5005: without the narrator the translation sentence still shows alone")
   func translationWarningWithoutLeadSentence() {
+    let overlay = OverlaySpy()
     let callbacks = CallbackRecorder()
-    let handler = Self.makeHandler(overlay: OverlaySpy(), callbacks: callbacks)
+    let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
 
     handler.handle(
       to: PipelineState.complete,
@@ -423,7 +469,93 @@ struct PipelineStateChangeHandlerTests {
       historySaved: true,
       historySaveReason: nil)
 
-    #expect(callbacks.polishWarningReason == .translationFailed(message: Self.translationSentence))
+    #expect(
+      overlay.calls == [
+        OverlaySpy.Call(
+          intent: .warning(reason: .translationFailed(message: Self.translationSentence)))
+      ])
+    #expect(callbacks.scheduleWarningCount == 0)
+  }
+
+  /// #5005 (Codex whole-diff round 2, P2-2): every clipboard-style delivery of a failed
+  /// translation shows its delivery sentence and the translation sentence as one notice at
+  /// completion. Remote clipboard and Screen Sharing included; the remote desktop discovery card
+  /// is not offered over it on this take.
+  @Test(
+    "#5005: remote clipboard and Screen Sharing fallbacks say both facts at completion",
+    arguments: [
+      (ClipboardFallbackReason.remoteCopied, "Copied. Paste it yourself. Couldn’t translate. Your original-language text was kept."),
+      (.screenSharingClipboardOff, "Screen Sharing is on. Couldn’t translate. Your original-language text was kept."),
+      (.screenSharingClipboardUnreadable, "Screen Sharing may be on. Couldn’t translate. Your original-language text was kept."),
+    ])
+  func clipboardStyleFallbacksSayBothFactsAtCompletion(
+    reason: ClipboardFallbackReason, expected: String
+  ) {
+    let overlay = OverlaySpy()
+    let callbacks = CallbackRecorder()
+    var discoveryOffers: [String] = []
+    let handler = Self.makeDiscoveryHandler(overlay: overlay, callbacks: callbacks) {
+      discoveryOffers.append($0)
+      return true
+    }
+    var transcript = Self.makeTranscript(pasteTier: "clipboard_only")
+    transcript.metrics?.clipboardFallbackReason = reason.rawValue
+
+    let terms = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: .untranslatedOnly,
+      currentTranscript: transcript,
+      historySaved: true,
+      historySaveReason: nil,
+      translationLeadSentence: { intent in
+        switch intent {
+        case .remoteClipboardFallback: "Copied. Paste it yourself."
+        case .screenSharingClipboardNotice(true): "Screen Sharing is on."
+        case .screenSharingClipboardNotice(false): "Screen Sharing may be on."
+        default: nil
+        }
+      },
+      remoteDesktopDiscoveryAppName: "Remote Desktop")
+
+    #expect(
+      overlay.calls == [
+        OverlaySpy.Call(intent: .warning(reason: .translationFailed(message: expected)))
+      ])
+    #expect(callbacks.scheduleWarningCount == 0, "nothing waits in the delayed slot")
+    #expect(discoveryOffers.isEmpty)
+    #expect(terms.withholdsSetupCard)
+    #expect(terms.translationNotice == nil)
+
+    // Control: an ordinary take on the same route keeps today's immediate notice (and its
+    // discovery card on the remote route).
+    let ordinaryOverlay = OverlaySpy()
+    var ordinaryOffers: [String] = []
+    let ordinary = Self.makeDiscoveryHandler(
+      overlay: ordinaryOverlay, callbacks: CallbackRecorder()
+    ) {
+      ordinaryOffers.append($0)
+      return true
+    }
+    let ordinaryTerms = ordinary.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: nil,
+      currentTranscript: transcript,
+      historySaved: true,
+      historySaveReason: nil,
+      remoteDesktopDiscoveryAppName: "Remote Desktop")
+    if reason == .remoteCopied {
+      #expect(ordinaryOffers == ["Remote Desktop"])
+      #expect(ordinaryOverlay.calls.isEmpty)
+    } else {
+      #expect(
+        ordinaryOverlay.calls == [
+          OverlaySpy.Call(
+            intent: .screenSharingClipboardNotice(verifiedOff: reason == .screenSharingClipboardOff))
+        ])
+    }
+    #expect(ordinaryTerms.withholdsSetupCard == false)
   }
 
   @Test("#729: menu_paste tier is a successful delivery, not a clipboard fallback")
