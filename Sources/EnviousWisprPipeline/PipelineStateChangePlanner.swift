@@ -391,15 +391,17 @@ enum PipelineStateChangePlanner {
     // Step 4 — #5005 §3.7: a Record and translate take that ended with untranslated text gets
     // exactly one warning carrying that fact. Applied after every other step so it folds into
     // whichever disclosure already won, rather than restating their priority rules.
-    // An Escape Recovery completion owns its moment (its offer pill): there the translation
-    // fact only rewrites a warning the plan already holds and never adds a second pill that
-    // would replace the offer 400 ms later.
-    if case .complete = newState.activity, lastPolishNotice?.isTranslationFailure == true {
+    // An Escape Recovery completion owns its moment (its Undo offer pill), so this step does
+    // nothing there: the plan is exactly the one the same take gets without the translation
+    // fact, so the translation warning never replaces or cuts short the offer. The pending row
+    // still holds the untranslated text.
+    if case .complete = newState.activity, escapeRecoveryOutcome == nil,
+      lastPolishNotice?.isTranslationFailure == true
+    {
       effects = foldTranslationWarning(
         into: effects,
         setupBlocked: polishSetupBlocked,
-        setupReason: polishSetupBlocked ? polishSetupReason : nil,
-        addsWhenAbsent: escapeRecoveryOutcome == nil)
+        setupReason: polishSetupBlocked ? polishSetupReason : nil)
     }
 
     return PipelineStateChangePlan(effects: effects)
@@ -411,20 +413,6 @@ enum PipelineStateChangePlanner {
     switch reason {
     case .historySaveFailed, .salvagedBeginning, .interruptedTail: return true
     default: return false
-    }
-  }
-
-  /// The effects that write the single post-completion warning slot.
-  private static func isWarningSlotEffect(_ effect: PipelineStateSideEffect) -> Bool {
-    switch effect {
-    case .scheduleHistorySaveFailedWarning, .scheduleInterruptionWarning,
-      .scheduleSalvagedLeadWarning, .scheduleClipboardPolishWarning, .schedulePolishFailedWarning,
-      .scheduleTranslationWarning:
-      return true
-    case .cancelPendingWarning, .showOverlay, .refreshCompletedTranscript, .reportDictationCompleted,
-      .refreshPendingTranscript, .reportEscapeRecoveryCompleted, .reportPipelineFailed,
-      .deferTranslationWarning:
-      return false
     }
   }
 
@@ -455,13 +443,10 @@ enum PipelineStateChangePlanner {
   ///   primary sentence, and the overlay shows nothing in its place.
   /// - The provider's own sentence is not repeated in the pill: "without AI polish" is false
   ///   for a take that polished in the spoken language. It stays on the notice the take keeps.
-  /// - `addsWhenAbsent` false (an Escape Recovery completion): a plan with no warning-slot
-  ///   effect is returned unchanged.
+  /// - Never called for an Escape Recovery completion (the caller's gate).
   private static func foldTranslationWarning(
-    into effects: [PipelineStateSideEffect], setupBlocked: Bool, setupReason: String?,
-    addsWhenAbsent: Bool
+    into effects: [PipelineStateSideEffect], setupBlocked: Bool, setupReason: String?
   ) -> [PipelineStateSideEffect] {
-    guard addsWhenAbsent || effects.contains(where: isWarningSlotEffect) else { return effects }
     var dataLoss: RecordingWarningReason?
     var copiedByPreference: Bool?
     var slotIndex: Int?

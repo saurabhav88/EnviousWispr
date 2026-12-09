@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -151,6 +152,108 @@ struct EscapeRecoveryPlanRoutingTests {
       escapeRecoveryOutcome: .abandoned)
 
     #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: .abandoned)))
+  }
+
+  /// #5005 (Codex whole-diff P2-3): a Record and translate take concluded by Escape Recovery
+  /// whose translation failed (the model echoed the source, say) must plan exactly as the same
+  /// take without the translation fact, so no translation warning replaces or cuts short the
+  /// Undo offer. Enumerated over every warning-slot input the planner reads, because the
+  /// regression was a warning the plan already held being rewritten, not a new one appearing.
+  @Test("a failed translation never changes an Escape Recovery plan")
+  func failedTranslationLeavesRecoveryPlanUnchanged() {
+    enum Delivery: CaseIterable {
+      case pasted, accessibility, copiedByPreference, copyNotConfirmed
+      case standard, remoteCopied, screenSharingOff, screenSharingUnreadable, suppressed
+    }
+    let outcomes: [EscapeRecoveryTerminalOutcome] = [
+      .saved, .empty, .transcriptionFailed, .saveFailed, .abandoned,
+    ]
+    #expect(outcomes.count == EscapeRecoveryTerminalOutcome.allCases.count)
+    let tones: [PolishFailureReason.LeadIn] = [.failed, .skipped]
+    let interruptions: [CompletionInterruptionDisclosure?] = [
+      nil, .deviceRemoved, .otherInterruption,
+    ]
+    var compared = 0
+    var heldAWarning = 0
+    for outcome in outcomes {
+      for tone in tones {
+        for delivery in Delivery.allCases {
+          for historySaved in [true, false] {
+            for salvagedLead in [false, true] {
+              for interruption in interruptions {
+                for blocked in [false, true] {
+                  func plan(_ notice: PolishNotice) -> PipelineStateChangePlan {
+                    let fallbackReason: ClipboardFallbackReason? =
+                      switch delivery {
+                      case .standard: .standard
+                      case .remoteCopied: .remoteCopied
+                      case .screenSharingOff: .screenSharingClipboardOff
+                      case .screenSharingUnreadable: .screenSharingClipboardUnreadable
+                      case .suppressed: .suppressedByNewerWrite
+                      default: nil
+                      }
+                    let copy: Bool? =
+                      switch delivery {
+                      case .copiedByPreference: true
+                      case .copyNotConfirmed: false
+                      default: nil
+                      }
+                    return PipelineStateChangePlanner.plan(
+                      to: PipelineState.complete,
+                      pipelineOverlayIntent: .hidden,
+                      isClipboardFallback: fallbackReason != nil,
+                      clipboardFallbackReason: fallbackReason ?? .standard,
+                      isAccessibilityToast: delivery == .accessibility,
+                      lastPolishNotice: notice,
+                      hasCurrentTranscript: true,
+                      historySaved: historySaved,
+                      historySaveReason: historySaved ? nil : "disk full",
+                      salvagedLead: salvagedLead,
+                      interruptionDisclosure: interruption,
+                      escapeRecoveryOutcome: outcome,
+                      polishSetupBlocked: blocked,
+                      clipboardCopy: copy,
+                      clipboardPolishReason: copy == nil ? nil : "OpenAI timed out",
+                      polishSetupReason: blocked ? "OpenAI needs an API key" : nil)
+                  }
+                  let translate = plan(
+                    PolishNotice(
+                      leadIn: tone, text: "Couldn’t translate.", isTranslationFailure: true))
+                  let ordinary = plan(PolishNotice(leadIn: tone, text: "Couldn’t translate."))
+                  #expect(
+                    translate == ordinary,
+                    "\(outcome.rawValue) \(tone) \(delivery) saved:\(historySaved) lead:\(salvagedLead) interrupted:\(String(describing: interruption)) blocked:\(blocked)"
+                  )
+                  #expect(!translate.schedulesTranslationWarning)
+                  #expect(!translate.showsUntranslatedAccessibilityToast)
+                  #expect(!translate.effects.contains {
+                    if case .deferTranslationWarning = $0 { return true }
+                    return false
+                  })
+                  if ordinary.effects.contains(where: {
+                    switch $0 {
+                    case .schedulePolishFailedWarning, .scheduleClipboardPolishWarning,
+                      .scheduleHistorySaveFailedWarning, .scheduleInterruptionWarning,
+                      .scheduleSalvagedLeadWarning:
+                      true
+                    default: false
+                    }
+                  }) {
+                    heldAWarning += 1
+                  }
+                  compared += 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // 5 outcomes x 2 tones x 9 deliveries x 2 saves x 2 leads x 3 interruptions x 2 = 2160.
+    #expect(compared == 2160)
+    // Control: the enumeration reaches plans that already hold a warning-slot effect, the case
+    // the finding was about, so equality is not passing on warning-free plans only.
+    #expect(heldAWarning > 0)
   }
 
   // MARK: Handler
