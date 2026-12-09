@@ -2,6 +2,75 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "Already used by Record and translate. Choose another." : {
+      "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record and translate is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits für „Aufnehmen und übersetzen“ verwendet. Wähle ein anderes Tastenkürzel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà utilisé par « Enregistrer et traduire ». Choisissez-en un autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo usa “Grabar y traducir”. Elige otro."
+          }
+        }
+      }
+    },
+    "Change translation language, %@" : {
+      "comment" : "Keybinds, Record and translate, VoiceOver: the button that opens the language window. %@ is the chosen language, such as Spanish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetzungssprache ändern, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la langue de traduction, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el idioma de traducción, %@"
+          }
+        }
+      }
+    },
+    "Clashes with Record and translate: one needs a key the other uses on its own." : {
+      "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record and translate is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konflikt mit „Aufnehmen und übersetzen“: Ein Tastenkürzel benötigt eine Taste, die das andere allein verwendet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit avec « Enregistrer et traduire » : l’un nécessite une touche que l’autre utilise seul."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entra en conflicto con “Grabar y traducir”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        }
+      }
+    },
     "Could not replace the existing file. Your original file was kept at %@." : {
       "comment" : "Subtitle export error when replacement failed and original file was restored aside. %@ is the file path.",
       "localizations" : {
@@ -94,6 +163,74 @@
         }
       }
     },
+    "Not active: Record and translate (%@) uses these keys. Choose another." : {
+      "comment" : "Keybinds settings: a conflict warning. Record and translate is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv: „Aufnehmen und übersetzen“ (%@) verwendet diese Tasten. Wähle andere."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactif : « Enregistrer et traduire » (%@) utilise ces touches. Choisissez-en d’autres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está activo: “Grabar y traducir” (%@) usa estas teclas. Elige otras."
+          }
+        }
+      }
+    },
+    "Open Keybinds" : {
+      "comment" : "History: button on the translation notice that opens the Record and translate keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Raccourcis clavier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Optional. Translates one dictation into the language you choose." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Übersetzt ein einzelnes Diktat in die Sprache, die du wählst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Traduit une seule dictée dans la langue de votre choix."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Traduce un solo dictado al idioma que elijas."
+          }
+        }
+      }
+    },
     "Plain text (.txt)…" : {
       "comment" : "Transcribe a File, Save menu: saves the transcript as a plain text file.",
       "localizations" : {
@@ -113,6 +250,73 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texto sin formato (.txt)…"
+          }
+        }
+      }
+    },
+    "Record and translate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnehmen und übersetzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer et traduire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar y traducir"
+          }
+        }
+      }
+    },
+    "Record and translate (%@) isn't working. macOS says this key combination is already taken. Choose another." : {
+      "comment" : "Keybinds settings: an external conflict warning. Record and translate is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tastenkürzel für „Aufnehmen und übersetzen“ (%@) funktioniert nicht. macOS meldet, dass diese Tastenkombination bereits vergeben ist. Wähle eine andere."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le raccourci pour « Enregistrer et traduire » (%@) ne fonctionne pas. macOS indique que cette combinaison de touches est déjà utilisée. Choisissez-en une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo para “Grabar y traducir” (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
+          }
+        }
+      }
+    },
+    "Record and translate keybind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel für „Aufnehmen und übersetzen“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci pour « Enregistrer et traduire »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo para “Grabar y traducir”"
           }
         }
       }
@@ -205,6 +409,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los nombres de los hablantes no caben en una breve superposición. Intenta exportar de nuevo sin marcar «Incluir nombres de hablantes»."
+          }
+        }
+      }
+    },
+    "Starts and stops dictation using your Recording mode above, then translates that dictation into the language you choose. Needs a cloud AI model in AI Polish. The key does nothing until then. Very short dictations stay in the spoken language. Leave unset if you do not need it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet und stoppt das Diktat mit deinem oben gewählten Aufnahmemodus und übersetzt dieses Diktat dann in die Sprache, die du wählst. Dafür brauchst du ein Cloud-KI-Modell in der KI-Nachbearbeitung. Bis dahin bewirkt das Tastenkürzel nichts. Sehr kurze Diktate bleiben in der gesprochenen Sprache. Lass die Einstellung leer, wenn du sie nicht brauchst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance et arrête la dictée selon votre Mode d’enregistrement défini ci-dessus, puis traduit cette dictée dans la langue de votre choix. Nécessite un modèle d’IA dans le cloud dans Retouche IA. D’ici là, le raccourci ne fait rien. Les dictées très courtes restent dans la langue parlée. N’attribuez pas de raccourci si vous n’en avez pas besoin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba y luego traduce ese dictado al idioma que elijas. Necesita un modelo de IA en la nube en Pulido con IA. Hasta entonces, el atajo no hace nada. Los dictados muy cortos se quedan en el idioma hablado. Déjalo sin asignar si no lo necesitas."
           }
         }
       }
@@ -389,6 +615,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay marcas de tiempo disponibles para este texto pulido. Prueba exportar “Original”."
+          }
+        }
+      }
+    },
+    "To turn this on, choose a cloud model in AI Polish." : {
+      "comment" : "Keybinds, Record and translate: why the keybind is greyed out. AI Polish is the name of a Settings page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zum Aktivieren ein Cloud-Modell in der KI-Nachbearbeitung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour l’activer, choisissez un modèle dans le cloud dans Retouche IA."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para activarlo, elige un modelo en la nube en Pulido con IA."
+          }
+        }
+      }
+    },
+    "Translate into" : {
+      "comment" : "Keybinds, Record and translate: the label before the chosen language, and the title of the language window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetzen in"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduire en"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducir a"
+          }
+        }
+      }
+    },
+    "Translation moved to Keybinds" : {
+      "comment" : "History: title of the one-time notice that translation now has its own keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersetzung jetzt unter Tastenkürzel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La traduction se trouve désormais dans Raccourcis clavier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La traducción ahora está en Atajos de teclado"
           }
         }
       }
@@ -20959,28 +21254,6 @@
         }
       }
     },
-    "Dictation output language" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgabesprache für Diktate"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Langue du texte dicté"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Idioma de salida del dictado"
-          }
-        }
-      }
-    },
     "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in about %@ minutes." : {
       "comment" : "Transcribe a File, Review step: warning before starting. %@ is minutes, never 1.",
       "localizations" : {
@@ -21206,28 +21479,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado sigue funcionando. Sin una clave, el texto se pega sin Pulido con IA."
-          }
-        }
-      }
-    },
-    "Dictation translation needs Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Übersetzen von Diktaten muss in der KI-Nachbearbeitung Claude, OpenAI, Gemini oder ein Ollama-Cloud-Modell ausgewählt sein."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La traduction des dictées nécessite Claude, OpenAI, Gemini ou un modèle cloud Ollama dans la Retouche IA."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La traducción del dictado requiere seleccionar Claude, OpenAI, Gemini o un modelo en la nube de Ollama en Pulido con IA."
           }
         }
       }
@@ -50360,28 +50611,6 @@
         }
       }
     },
-    "Same as spoken" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie gesprochen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Langue parlée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Igual que al hablar"
-          }
-        }
-      }
-    },
     "Same pitch both ways, plain." : {
       "comment" : "Chimes settings: describes how a recording chime sounds.",
       "localizations" : {
@@ -66266,28 +66495,6 @@
         }
       }
     },
-    "Very short dictations stay in the language you spoke. After cleanup, that means three words or fewer, or fewer than ten non-space characters for languages the app counts by characters." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sehr kurze Diktate bleiben in der gesprochenen Sprache. Im bereinigten Text gilt: höchstens drei Wörter oder, wenn die App für die Sprache Zeichen statt Wörter zählt, weniger als zehn Zeichen ohne Leerzeichen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les dictées très courtes restent dans la langue parlée. Après la retouche, cela signifie trois mots ou moins, ou moins de dix caractères hors espaces pour les langues que l’app compte en caractères."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los dictados muy cortos se mantienen en el idioma en el que hablaste. Después de limpiar el texto, se consideran muy cortos los dictados de tres palabras o menos o, en los idiomas en los que la app cuenta caracteres, los de menos de diez caracteres sin contar los espacios."
-          }
-        }
-      }
-    },
     "Vietnamese" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -67227,28 +67434,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Novedades y actualizaciones"
-          }
-        }
-      }
-    },
-    "When a cloud AI engine is selected, translate new dictations across apps into the chosen language after recording." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn eine Cloud-KI-Engine ausgewählt ist, werden neue Diktate nach der Aufnahme appübergreifend in die gewählte Sprache übersetzt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si vous sélectionnez un moteur d’IA dans le cloud, vos nouvelles dictées sont traduites après l’enregistrement, dans la langue de votre choix, quelle que soit l’app utilisée."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si eliges un motor de IA en la nube, los nuevos dictados se traducen al idioma elegido después de grabarlos, sea cual sea la app en la que dictes."
           }
         }
       }
@@ -68643,6 +68828,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribiendo tus notas…"
+          }
+        }
+      }
+    },
+    "Your normal record key no longer translates. To translate one dictation, set a key for Record and translate in Keybinds. Your language, %@, is already chosen." : {
+      "comment" : "History: the one-time translation notice. Record and translate is the name of a keybind; Keybinds is a Settings page. %@ is a language, such as Spanish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine normale Aufnahmetaste übersetzt nicht mehr. Um ein einzelnes Diktat zu übersetzen, lege unter Tastenkürzel ein Tastenkürzel für „Aufnehmen und übersetzen“ fest. Deine Sprache, %@, ist bereits ausgewählt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre raccourci d’enregistrement habituel ne traduit plus. Pour traduire une seule dictée, attribuez un raccourci à « Enregistrer et traduire » dans Raccourcis clavier. Votre langue, %@, est déjà choisie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu atajo de grabación habitual ya no traduce. Para traducir un solo dictado, asigna un atajo a “Grabar y traducir” en Atajos de teclado. Tu idioma, %@, ya está elegido."
           }
         }
       }

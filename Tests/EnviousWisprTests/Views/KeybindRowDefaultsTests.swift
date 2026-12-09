@@ -4,6 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 
+@testable import EnviousWisprAppKit
 @testable import EnviousWisprServices
 
 /// #2381 — every keybind row's Reset offers the value a fresh install actually gets.
@@ -174,7 +175,8 @@ struct KeybindRowDefaultsTests {
     // `ShortcutSettings.binding(for:in:)` and `ShortcutSettings.write(_:to:in:)`, which
     // `ShortcutSettingsTests` checks for all five roles. What is left for source text: no row is
     // handed a setting beside its role, which would put a second, unchecked link back.
-    for role in ["record", "recordUnpolished", "cancel", "quickAdd", "pasteLast", "copyLast"] {
+    // Every role, from the enum: a new role cannot be left without its own row (#5005 round 1 H).
+    for role in ShortcutRole.allCases.map({ "\($0)" }) {
       let block = try Self.rowBlock(role: role)
       #expect(block.contains("role: .\(role)"))
       #expect(block.contains("$settings") == false, "\(role): \(block)")
@@ -191,6 +193,143 @@ struct KeybindRowDefaultsTests {
       named: "ShortcutSettings.write", in: tree)
     #expect(writeCalls.count == 1, "\(writeCalls)")
     #expect(writeCalls.allSatisfy { $0.arguments == ["$0", "role", "settings"] }, "\(writeCalls)")
+  }
+
+  // MARK: - Record and translate (#5005)
+
+  @Test("The Keybinds page lists Record and translate after Record without AI Polish, with its map id")
+  func recordTranslatedRowIsListed() throws {
+    let block = try Self.rowBlock(role: "recordTranslated")
+    #expect(block.contains("map: .id(.recordTranslatedKeybind)"), "\(block)")
+    #expect(block.contains("icon: \"character.bubble\""), "\(block)")
+    #expect(block.contains("help: KeybindsSettingsCopy.recordTranslatedHelp"), "\(block)")
+    #expect(block.contains("TranslateKeyLanguageAccessory"), "the language line rides on the row")
+    // Order on the page: the role's severity order, which puts it after Record without AI Polish.
+    let finder = RowFinder(viewMode: .sourceAccurate)
+    finder.walk(CachedSwiftParser.parse(source: try Self.executableSource()))
+    let order = finder.rows.compactMap { call in
+      call.arguments.first { $0.label?.text == "role" }?.expression
+        .as(MemberAccessExprSyntax.self)?.declName.baseName.text
+    }
+    #expect(
+      order == ["record", "recordUnpolished", "recordTranslated", "cancel", "quickAdd", "pasteLast",
+        "copyLast"], "\(order)")
+    // The node a search lands on: always present, on Keybinds, its own arrival target.
+    let node = SettingsMap.node(.recordTranslatedKeybind)
+    #expect(node.destination == .keybinds && node.visibility == .always)
+    #expect(node.target == .recordTranslatedKeybind && node.parent == .sectionKeybindsRecording)
+    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedTitle) == "Record and translate")
+  }
+
+  @Test("Capture and Change are disabled exactly when the published eligibility is false")
+  func captureFollowsPublishedEligibility() {
+    for role in ShortcutRole.allCases {
+      for eligible in [false, true] {
+        let enabled = KeybindRowAvailability.captureEnabled(
+          role: role, recordTranslatedEligible: eligible)
+        #expect(enabled == (role != .recordTranslated || eligible), "\(role) eligible=\(eligible)")
+        // The key field's spoken reason exists exactly when it cannot capture.
+        let reason = KeybindRowAvailability.unavailableReason(
+          role: role, recordTranslatedEligible: eligible)
+        #expect(
+          reason == (enabled ? nil : "To turn this on, choose a cloud model in AI Polish."),
+          "\(role) eligible=\(eligible)")
+      }
+    }
+    // Change, the reason note and focus return take their state from the same helper as the key
+    // field (the accessory binds `model.changeEnabled`, pinned structurally below).
+    for eligible in [false, true] {
+      let model = TranslateKeyAccessoryModel(isEligible: eligible, languageName: "Spanish")
+      #expect(model.changeEnabled == eligible)
+      #expect(
+        model.changeEnabled
+          == KeybindRowAvailability.captureEnabled(
+            role: .recordTranslated, recordTranslatedEligible: eligible))
+      #expect(model.showsReason == !eligible)
+      #expect(model.returnsFocusToChange == eligible, "focus never goes to a greyed Change")
+    }
+    #expect(KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: false))
+    #expect(!KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: true))
+  }
+
+  @Test("The key field and Change have distinct VoiceOver names, and a greyed Change says why")
+  func accessibilityNamesAndReason() {
+    let greyed = TranslateKeyAccessoryModel(isEligible: false, languageName: "Spanish")
+    let live = TranslateKeyAccessoryModel(isEligible: true, languageName: "Spanish")
+    #expect(greyed.changeAccessibilityLabel == "Change translation language, Spanish")
+    #expect(greyed.changeAccessibilityLabel != String(localized: "Record and translate keybind"))
+    #expect(greyed.changeAccessibilityHint == "To turn this on, choose a cloud model in AI Polish.")
+    #expect(live.changeAccessibilityHint.isEmpty)
+    #expect(live.changeAccessibilityLabel == greyed.changeAccessibilityLabel)
+  }
+
+  @Test("The reason note's link opens the AI Polish page")
+  @MainActor
+  func reasonLinkOpensAIPolish() {
+    let navigation = NavigationCoordinator()
+    navigation.request(.history)
+    TranslateKeyAccessoryModel.openAIPolish(navigation)
+    #expect(navigation.pendingDestination == .aiPolish)
+    #expect(navigation.pendingExternalReveal == nil)
+    // No navigation installed (render harness): the link does nothing rather than crash.
+    TranslateKeyAccessoryModel.openAIPolish(nil)
+  }
+
+  /// The accessory's controls, read structurally: which value enables Change and what each button's
+  /// action calls. A press cannot be driven offscreen (SwiftUI builds its accessibility tree lazily,
+  /// `RenderedPillHarness`), so the wiring is pinned here and the press itself is a Live UAT row.
+  @Test("The row reads the eligibility the hotkey service uses and binds every control to the model")
+  func rowReadsThePublishedEligibility() throws {
+    let source = try Self.executableSource()
+    // The one published value (`DictationRuntime.recordTranslatedEligible`) feeds the row, the
+    // help panel and the conflict status; nothing on the page asks the predicate itself.
+    #expect(source.contains("dictationRuntime.recordTranslatedEligible"))
+    #expect(!source.contains("TranslationAvailability"), "the view must not recompute eligibility")
+    #expect(!source.contains("llmProvider") && !source.contains("ollamaModel"))
+
+    let tree = CachedSwiftParser.parse(source: source)
+    let accessory = try #require(
+      tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        .first { $0.name.text == "TranslateKeyLanguageAccessory" })
+    let row = try #require(
+      tree.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        .first { $0.name.text == "KeybindSettingsRow" })
+    let calls = CallCollector(viewMode: .sourceAccurate)
+    calls.walk(accessory)
+    // Change: exactly one settings button, enabled by the model's flag, small (.regular) size.
+    let buttons = calls.calls.filter { $0.memberName == "settingsButton" }
+    #expect(buttons.count == 1, "\(buttons.map(\.description))")
+    #expect(buttons.first?.argument("isEnabled") == "model.changeEnabled")
+    #expect(buttons.first?.argument("size") == ".regular")
+    // The link's action and the Change action, by the Button trailing closures' own statements.
+    let actions = calls.calls.filter { $0.calleeName == "Button" }.map(\.trailingClosureBody)
+    #expect(actions.contains("TranslateKeyAccessoryModel.openAIPolish(navigation)"), "\(actions)")
+    #expect(actions.contains("showsLanguageWindow = true"), "\(actions)")
+    #expect(actions.count == 2, "\(actions)")
+    #expect(calls.calls.contains { $0.memberName == "accessibilityHint" && $0.description.contains("model.changeAccessibilityHint") })
+    #expect(calls.calls.contains { $0.memberName == "accessibilityLabel" && $0.description.contains("model.changeAccessibilityLabel") })
+    #expect(calls.calls.contains { $0.memberName == "sheet" && $0.argument("onDismiss") == "returnFocusToChange" })
+    // The key field: disabled by the same helper, reason handed in from the same helper.
+    let rowCalls = CallCollector(viewMode: .sourceAccurate)
+    rowCalls.walk(row)
+    #expect(rowCalls.calls.contains { $0.memberName == "disabled" && $0.firstArgument == "!captureEnabled" })
+    let recorder = try #require(rowCalls.calls.first { $0.calleeName == "HotkeyRecorderView" })
+    #expect(recorder.argument("unavailableReason")?.hasPrefix("KeybindRowAvailability.unavailableReason(") == true)
+  }
+
+  @Test("The old AI Polish translation picker and its map node are gone")
+  func oldPickerIsGone() throws {
+    #expect(SettingsMapID(rawValue: "dictationOutputLanguage") == nil)
+    #expect(SettingsMap.nodes.allSatisfy { $0.id.rawValue != "dictationOutputLanguage" })
+    let url = RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Settings/AIPolishSettingsView.swift")
+    let parsed = CachedSwiftParser.parse(source: try String(contentsOf: url, encoding: .utf8))
+    let code = CommentStripper().rewrite(parsed).description
+    #expect(code.contains("struct AIPolishSettingsView"), "positive control: the page was read")
+    for gone in ["dictationOutputLanguage", "translateKeyTarget", "translationLabel", "canTranslate",
+      "translationLanguageRows"]
+    {
+      #expect(!code.contains(gone), "AI Polish still has \(gone)")
+    }
   }
 
   @Test("A comment cannot satisfy the row check")
@@ -233,5 +372,29 @@ private final class CommentStripper: SyntaxRewriter {
     token
       .with(\.leadingTrivia, withoutComments(token.leadingTrivia))
       .with(\.trailingTrivia, withoutComments(token.trailingTrivia))
+  }
+}
+
+/// Every call in a subtree, with the bits the #5005 accessory checks read.
+private final class CallCollector: SyntaxVisitor {
+  struct Call {
+    let node: FunctionCallExprSyntax
+    var description: String { node.trimmedDescription }
+    /// `.name(...)` or `base.name(...)`.
+    var memberName: String? { node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text }
+    /// `Name(...)`.
+    var calleeName: String? { node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text }
+    func argument(_ label: String) -> String? {
+      node.arguments.first { $0.label?.text == label }?.expression.trimmedDescription
+    }
+    var firstArgument: String? { node.arguments.first?.expression.trimmedDescription }
+    var trailingClosureBody: String {
+      node.trailingClosure?.statements.trimmedDescription ?? ""
+    }
+  }
+  var calls: [Call] = []
+  override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    calls.append(Call(node: node))
+    return .visitChildren
   }
 }
