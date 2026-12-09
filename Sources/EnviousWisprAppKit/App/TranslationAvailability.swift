@@ -4,6 +4,7 @@ import EnviousWisprLLM
 import EnviousWisprServices
 import Foundation
 import Observation
+import os
 
 /// Whether the selected AI Polish model can translate a Record and translate take (#5005 §3.5).
 ///
@@ -85,9 +86,10 @@ final class TranslateKeyEligibility {
   @ObservationIgnored private var observing = false
   @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
   @ObservationIgnored private var followUp: Task<Void, Never>?
-  @ObservationIgnored private var launchObserver: NSObjectProtocol?
+  @ObservationIgnored private var followUpGeneration = 0
+  @ObservationIgnored private var launchObservation: NSKeyValueObservation?
   /// The Ollama app's bundle identifier; its launch starts a follow-up.
-  static let ollamaAppBundleID = "com.electron.ollama"
+  nonisolated static let ollamaAppBundleID = "com.electron.ollama"
   /// How many times, and how far apart, a follow-up asks the refresh while the selected hosted
   /// model is still unknown: about 30 seconds in all, enough for the server to start.
   static let followUpAttempts = 10
@@ -114,22 +116,33 @@ final class TranslateKeyEligibility {
     guard !observing else { return }
     observing = true
     observeOllamaModels()
-    launchObserver = NSWorkspace.shared.notificationCenter.addObserver(
-      forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
-    ) { [weak self] note in
-      let bundleID =
-        (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
-        .bundleIdentifier
-      MainActor.assumeIsolated {
-        guard bundleID == Self.ollamaAppBundleID else { return }
-        self?.ollamaAppLaunched()
+    // Watches the running list itself, not `didLaunchApplicationNotification`: Ollama.app is
+    // `LSUIElement`, and macOS sends that notification only for apps that appear in the Dock. A
+    // new Ollama pid is a launch.
+    @Sendable func ollamaPIDs() -> Set<pid_t> {
+      Set(
+        NSWorkspace.shared.runningApplications
+          .filter { $0.bundleIdentifier == Self.ollamaAppBundleID }
+          .map(\.processIdentifier))
+    }
+    let seen = OSAllocatedUnfairLock(initialState: ollamaPIDs())
+    launchObservation = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+      let now = ollamaPIDs()
+      let launched = seen.withLock { previous -> Bool in
+        defer { previous = now }
+        return !now.subtracting(previous).isEmpty
       }
+      guard launched else { return }
+      Task { @MainActor [weak self] in self?.ollamaAppLaunched() }
     }
     startFollowUp()
   }
 
-  /// The Ollama app launched: ask about an unresolved hosted model until its server answers.
+  /// The Ollama app launched: ask about an unresolved hosted model until its server answers. A
+  /// launch during a running follow-up renews it, so the full window follows the launch.
   func ollamaAppLaunched() {
+    followUp?.cancel()
+    followUp = nil
     startFollowUp()
   }
 
@@ -138,13 +151,17 @@ final class TranslateKeyEligibility {
   @discardableResult
   func startFollowUp() -> Task<Void, Never>? {
     guard followUp == nil, isUnresolved else { return nil }
+    followUpGeneration += 1
+    let generation = followUpGeneration
     let task = Task { [weak self] in
       for _ in 0..<Self.followUpAttempts {
         guard !Task.isCancelled, let self, self.isUnresolved else { break }
         self.requestOllamaRefresh()
         await self.sleep(Self.followUpInterval)
       }
-      self?.followUp = nil
+      // A renewed follow-up owns the slot now; only the live one clears it.
+      guard let self, self.followUpGeneration == generation else { return }
+      self.followUp = nil
     }
     followUp = task
     return task

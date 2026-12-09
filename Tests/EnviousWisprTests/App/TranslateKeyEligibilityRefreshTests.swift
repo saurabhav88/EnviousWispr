@@ -264,6 +264,26 @@ struct TranslateKeyEligibilityFollowUpTests {
     #expect(eligibility.isEligible == false)
   }
 
+  @Test("an Ollama launch during a running follow-up renews its full window")
+  func launchRenewsTheWindow() async throws {
+    let (eligibility, _, asks) = Self.make(answersOn: nil)
+    let first = try #require(eligibility.startFollowUp())
+    try await Task.sleep(for: .milliseconds(120))
+    let before = asks.count
+    #expect(before >= 1 && before < TranslateKeyEligibility.followUpAttempts)
+    eligibility.ollamaAppLaunched()
+    await first.value
+    #expect(eligibility.startFollowUp() == nil, "the renewed follow-up still holds the slot")
+    // deadline-fallback: a stopped follow-up fails the test instead of hanging it.
+    let deadline = ContinuousClock.now + .seconds(5)
+    while asks.count < before + TranslateKeyEligibility.followUpAttempts,
+      ContinuousClock.now < deadline
+    {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(asks.count >= before + TranslateKeyEligibility.followUpAttempts)
+  }
+
   @Test("no follow-up when Ollama is not the selected AI")
   func noFollowUpOffOllama() {
     let (eligibility, _, asks) = Self.make(answersOn: 1, provider: .openAI)
