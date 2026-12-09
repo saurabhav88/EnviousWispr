@@ -162,6 +162,33 @@ struct EscapeRecoveryCompletionProducerTests {
       #expect(payload.takeFacts == expected)
     }
 
+    /// #5005: the completion keeps its Undo offer and drops the translation fact, so the payload
+    /// carries it to the Undo delivery. Set only by finalization's translation flag: no notice,
+    /// and a provider notice without the flag, leave it false.
+    @Test(
+      "Undo carries the take's failed translation, and only that (#5005)",
+      arguments: zip(
+        [
+          nil,
+          PolishNotice(leadIn: .failed, text: "Provider detail."),
+          PolishNotice(leadIn: .failed, text: "Provider detail.", isTranslationFailure: true),
+          PolishNotice(
+            leadIn: .failed, text: PolishNotice.translationFailureText,
+            isTranslationFailure: true),
+        ] as [PolishNotice?],
+        [false, false, true, true]))
+    func payloadCarriesTheFailedTranslation(notice: PolishNotice?, expected: Bool) async throws {
+      let h = makeDriver()
+      h.outcome.polishNotice = notice
+      let captureFinished = PipelineStateWaiter(h.driver)
+
+      await concludeRecovery(h, outcome: .completed, transcript: row(), historySaved: true)
+      await captureFinished.wait(for: .complete)
+
+      let payload = try #require(h.driver.takeEscapeRecoveryCompletion()?.payload)
+      #expect(payload.translationFailed == expected)
+    }
+
     @Test("a saved row with no language and no recorded window freezes nil, never a fallback (#3437)")
     func payloadKeepsNilLanguageAndWindow() async throws {
       let h = makeDriver()

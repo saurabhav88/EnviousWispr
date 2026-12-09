@@ -40,11 +40,15 @@ public final class CancelUndoPayload {
   /// #3437: the take facts Smart Insertion reads, frozen when the take was held so the Undo
   /// delivery repairs the text exactly as this take's own delivery would have.
   package let takeFacts: InsertionTakeFacts
+  /// #5005: this Record and translate take's translation failed, so the pending row holds the
+  /// original-language text. The completion keeps its Undo offer and says nothing about it; the
+  /// Undo delivery says it instead (`EscapeRecoveryPasteAction`). False for every other take.
+  package let translationFailed: Bool
 
   package init(
     transcriptID: UUID, targetApp: NSRunningApplication?, targetElement: AXUIElement?,
     targetWindow: AXUIElement?, targetFieldWindow: AXUIElement? = nil,
-    takeFacts: InsertionTakeFacts
+    takeFacts: InsertionTakeFacts, translationFailed: Bool = false
   ) {
     self.transcriptID = transcriptID
     self.targetApp = targetApp
@@ -52,6 +56,7 @@ public final class CancelUndoPayload {
     self.targetWindow = targetWindow
     self.targetFieldWindow = targetFieldWindow
     self.takeFacts = takeFacts
+    self.translationFailed = translationFailed
   }
 }
 

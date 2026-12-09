@@ -275,8 +275,17 @@ enum PillRequest {
   /// words the cleanup kept. Admitted only on an idle, EMPTY slot. `isStillWanted` is read
   /// immediately before a deferred first render: false (a newer take, or the user copied) rolls
   /// it back unrendered and unannounced.
+  /// #5005: `untranslated` is an Escape Recovery Undo of a Record and translate take whose
+  /// translation failed: the same notice, its words adding the translation sentence.
   case retainedClipboardFallback(
-    takeID: String, reason: ClipboardFallbackReason = .standard, isStillWanted: () -> Bool)
+    takeID: String, reason: ClipboardFallbackReason = .standard, untranslated: Bool = false,
+    isStillWanted: () -> Bool)
+  /// #5005: the translation warning after an Escape Recovery Undo pasted a Record and translate
+  /// take whose translation failed. The completion kept its Undo offer instead of warning, so the
+  /// warning comes when Undo delivers. Admitted exactly as `retainedClipboardFallback` is (idle
+  /// pipeline, EMPTY slot, `isStillWanted` before a deferred first render), never through
+  /// `.warning`, which would replace a live recording or processing pill.
+  case retainedTranslationWarning(takeID: String, isStillWanted: () -> Bool)
 }
 
 // MARK: - What a caller gets back, and what it may change afterwards

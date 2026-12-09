@@ -22,15 +22,18 @@ struct EscapeRecoveryRestoreTests {
   @MainActor
   private final class Spy {
     var delivered: [(text: String, payload: ObjectIdentifier, takeID: String?)] = []
-    var notices: [(result: HeldTextDeliveryResult, takeID: String?, transcriptID: UUID)] = []
+    var notices:
+      [(result: HeldTextDeliveryResult, takeID: String?, transcriptID: UUID, untranslated: Bool)] =
+        []
+    var translationWarnings: [(takeID: String?, transcriptID: UUID)] = []
     var reports: [(ageMs: Int, result: EscapeRecoveryPasteResult, takeID: String)] = []
     var logs: [(outcome: String, takeID: String?)] = []
   }
 
-  private func payload() -> CancelUndoPayload {
+  private func payload(translationFailed: Bool = false) -> CancelUndoPayload {
     CancelUndoPayload(
       transcriptID: UUID(), targetApp: nil, targetElement: nil, targetWindow: nil,
-      takeFacts: .testNone)
+      takeFacts: .testNone, translationFailed: translationFailed)
   }
 
   private func run(
@@ -47,7 +50,8 @@ struct EscapeRecoveryRestoreTests {
         spy.delivered.append((text, ObjectIdentifier(payload), takeID))
         return result
       },
-      presentNotice: { spy.notices.append(($0, $1, $2)) },
+      presentNotice: { spy.notices.append(($0, $1, $2, $3)) },
+      presentTranslationWarning: { spy.translationWarnings.append(($0, $1)) },
       report: { spy.reports.append((ageMs: $0, result: $1, takeID: $2)) },
       recordLog: { outcome, _, takeID in spy.logs.append((outcome, takeID)) })
   }
@@ -104,6 +108,68 @@ struct EscapeRecoveryRestoreTests {
     #expect(spy.notices.first?.takeID == "take-2")
     #expect(spy.notices.first?.transcriptID == held.transcriptID)
     #expect(spy.reports.map(\.result) == [.clipboardOnly])
+  }
+
+  // MARK: #5005: an Undo of a Record and translate take whose translation failed
+
+  @Test(
+    "Undo of an ordinary take asks for no translation wording on any outcome",
+    arguments: [
+      HeldTextDeliveryOutcome.pasted, .clipboardOnly, .accessibilityDenied, .copyFailed,
+    ])
+  func ordinaryUndoIsUnchanged(outcome: HeldTextDeliveryOutcome) async {
+    let spy = Spy()
+    let result = HeldTextDeliveryResult(outcome: outcome, fallbackClipboardChangeCount: 4)
+    await run(payload: payload(), row: ("kept", Date(), "take-3"), returning: result, spy: spy)
+
+    #expect(spy.translationWarnings.isEmpty)
+    #expect(spy.notices.allSatisfy { !$0.untranslated })
+    #expect(spy.notices.count == (outcome == .clipboardOnly || outcome == .accessibilityDenied ? 1 : 0))
+  }
+
+  @Test("Undo that pastes an untranslated take asks for one translation warning")
+  func untranslatedPasteAsksForOneWarning() async {
+    let spy = Spy()
+    let held = payload(translationFailed: true)
+    await run(payload: held, row: ("kept", Date(), "take-4"), spy: spy)
+
+    #expect(spy.delivered.count == 1, "control: the restore reached its terminal path")
+    #expect(spy.translationWarnings.count == 1)
+    #expect(spy.translationWarnings.first?.takeID == "take-4")
+    #expect(spy.translationWarnings.first?.transcriptID == held.transcriptID)
+    #expect(spy.notices.isEmpty, "a delivered paste raises no Copied notice")
+    #expect(spy.reports.map(\.result) == [.pasted])
+  }
+
+  @Test(
+    "Undo of an untranslated take that ends on the clipboard asks for the untranslated notice only",
+    arguments: [HeldTextDeliveryOutcome.clipboardOnly, .accessibilityDenied])
+  func untranslatedClipboardAsksForUntranslatedNotice(outcome: HeldTextDeliveryOutcome) async {
+    let spy = Spy()
+    let result = HeldTextDeliveryResult(outcome: outcome, fallbackClipboardChangeCount: 9)
+    await run(
+      payload: payload(translationFailed: true), row: ("kept", Date(), "take-5"),
+      returning: result, spy: spy)
+
+    #expect(spy.notices.count == 1)
+    #expect(spy.notices.first?.untranslated == true)
+    #expect(spy.translationWarnings.isEmpty, "one notice carries both facts")
+  }
+
+  @Test("Undo of an untranslated take that could not copy, or whose row lapsed, adds nothing")
+  func untranslatedCopyFailedOrLapsedAddsNothing() async {
+    let failed = Spy()
+    await run(
+      payload: payload(translationFailed: true), row: ("kept", Date(), "take-6"),
+      returning: HeldTextDeliveryResult(outcome: .copyFailed, fallbackClipboardChangeCount: nil),
+      spy: failed)
+    #expect(failed.delivered.count == 1, "control: the delivery ran")
+    #expect(failed.notices.isEmpty && failed.translationWarnings.isEmpty)
+
+    let lapsed = Spy()
+    await run(payload: payload(translationFailed: true), row: nil, spy: lapsed)
+    #expect(lapsed.logs.map(\.outcome) == ["no-row"], "control: the lapsed path ran")
+    #expect(lapsed.notices.isEmpty && lapsed.translationWarnings.isEmpty)
   }
 
   /// #3961: the press hands the held delivery every target the take froze, including the captured

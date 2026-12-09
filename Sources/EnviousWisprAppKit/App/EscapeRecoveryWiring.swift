@@ -80,14 +80,19 @@ enum EscapeRecoveryWiring {
                   reportShown: reportShown)
               })
           },
-          presentNotice: { result, takeID, transcriptID in
+          presentNotice: { result, takeID, transcriptID, untranslated in
             EscapeRecoveryNotice.show(
               identity: takeID ?? transcriptID.uuidString,
               receipt: result.fallbackClipboardChangeCount,
               reason: result.outcome == .accessibilityDenied ? "ax_denied" : nil,
               fallbackReason: result.clipboardFallbackReason,
+              untranslated: untranslated,
               host: overlay,
               reportShown: { _ in })
+          },
+          presentTranslationWarning: { takeID, transcriptID in
+            EscapeRecoveryNotice.showTranslationWarning(
+              identity: takeID ?? transcriptID.uuidString, host: overlay, reportShown: { _ in })
           },
           report: report)
       }
@@ -160,9 +165,12 @@ enum EscapeRecoveryNotice {
   /// Shows the notice only while the board still holds THIS delivery's write (its `receipt`),
   /// checked before admission and again at a deferred first render. `reportShown` is completed
   /// exactly once, on every path, with the director's actual verdict.
+  /// #5005: `untranslated` shows the notice's untranslated words, for a take whose translation
+  /// failed.
   static func show(
     identity: String, receipt: Int?, reason: String?,
     fallbackReason: ClipboardFallbackReason = .standard,
+    untranslated: Bool = false,
     host: (any RetainedPasteNoticeHosting)?,
     reportShown: @escaping @MainActor (Bool) -> Void,
     boardChangeCount: @escaping @MainActor () -> Int = { NSPasteboard.general.changeCount }
@@ -175,7 +183,37 @@ enum EscapeRecoveryNotice {
       return
     }
     let request = PillRequest.retainedClipboardFallback(
-      takeID: identity, reason: fallbackReason, isStillWanted: { boardChangeCount() == receipt })
+      takeID: identity, reason: fallbackReason, untranslated: untranslated,
+      isStillWanted: { boardChangeCount() == receipt })
+    present(request, host: host, reason: reason, reportShown: reportShown)
+  }
+
+  /// #5005: the translation warning after Undo pasted a Record and translate take whose
+  /// translation failed. The completion kept the Undo offer instead of warning, so the warning
+  /// comes now, through the same guarded admission as the Copied notice: it never replaces a
+  /// recording, processing or other pill, and a refusal shows nothing.
+  ///
+  /// Its pre-render question always answers yes: the words already landed untranslated and
+  /// nothing later makes that untrue. The admission guard, not the question, is what keeps it
+  /// off a newer dictation's pill.
+  static func showTranslationWarning(
+    identity: String, host: (any RetainedPasteNoticeHosting)?,
+    reportShown: @escaping @MainActor (Bool) -> Void
+  ) {
+    guard let host else {
+      Self.log(shown: false, why: "stale", reason: "translation")
+      reportShown(false)
+      return
+    }
+    present(
+      .retainedTranslationWarning(takeID: identity, isStillWanted: { true }), host: host,
+      reason: "translation", reportShown: reportShown)
+  }
+
+  private static func present(
+    _ request: PillRequest, host: any RetainedPasteNoticeHosting, reason: String?,
+    reportShown: @escaping @MainActor (Bool) -> Void
+  ) {
     host.present(request) { result in
       switch result {
       case .presented:

@@ -1750,7 +1750,10 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
               ?? context.config?.lockedLanguageCode,
             engineDetectsLanguage: adapter.capabilities.supportsLanguageDetection,
             engineReportedLanguage: transcript.language,
-            protectedSpellings: context.protectedSpellings))))
+            protectedSpellings: context.protectedSpellings),
+          // #5005: the completion keeps the Undo offer and drops the translation fact, so the
+          // fact travels to the Undo delivery here. Only finalization's translation flag sets it.
+          translationFailed: outcome.polishNotice?.isTranslationFailure == true)))
   }
 
   /// Why a recovery ended with nothing to restore.

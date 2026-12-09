@@ -80,7 +80,13 @@ enum OverlayEvent: Equatable {
   case correctionLearnedSaveError(LearnedCorrectionSaveError)
   /// #3106 PR B: the late clipboard-fallback notice for a take whose paste went nowhere. Admitted
   /// ONLY on an idle pipeline with an EMPTY slot; it never replaces anything.
-  case retainedClipboardFallback(takeID: String, reason: ClipboardFallbackReason = .standard)
+  /// #5005: `untranslated` picks the notice's untranslated words (an Escape Recovery Undo of a
+  /// take whose translation failed).
+  case retainedClipboardFallback(
+    takeID: String, reason: ClipboardFallbackReason = .standard, untranslated: Bool = false)
+  /// #5005: the translation warning after an Escape Recovery Undo pasted an untranslated take.
+  /// Admitted exactly as `retainedClipboardFallback` is; it never replaces anything.
+  case retainedTranslationWarning(takeID: String)
 }
 
 /// What the director should do to the single armed expiry.
@@ -347,8 +353,11 @@ struct OverlayReducer {
       return reduceCorrectionLearnedClose(pillID: pillID)
     case .correctionLearnedSaveError(let error):
       return reduceCorrectionLearnedSaveError(error)
-    case .retainedClipboardFallback(let takeID, let reason):
-      return reduceRetainedClipboardFallback(takeID: takeID, reason: reason)
+    case .retainedClipboardFallback(let takeID, let reason, let untranslated):
+      return reduceRetainedClipboardFallback(
+        takeID: takeID, reason: reason, untranslated: untranslated)
+    case .retainedTranslationWarning(let takeID):
+      return reduceRetainedTranslationWarning(takeID: takeID)
     }
   }
 
@@ -948,28 +957,86 @@ struct OverlayReducer {
   /// would let this replace a notice or the Escape Recovery offer, and a notice about an older
   /// paste must never displace anything. The copy, width, dwell and sentence are the catalog's
   /// clipboard-fallback entry, unchanged; only the content case differs.
+  ///
+  /// #5005: `untranslated` (an Escape Recovery Undo of a take whose translation failed) keeps the
+  /// admission and changes only the words: the standard notice is the untranslated clipboard
+  /// notice; a remote or Screen Sharing notice is the combined warning the completion shows for
+  /// such a take, its copied sentence first.
   private mutating func reduceRetainedClipboardFallback(
-    takeID: String, reason: ClipboardFallbackReason
+    takeID: String, reason: ClipboardFallbackReason, untranslated: Bool
   ) -> OverlayPlan {
-    guard reason != .suppressedByNewerWrite,
-      state.pipelineIntent == .hidden, state.current == nil
-    else { return .noChange }
+    guard reason != .suppressedByNewerWrite, retainedNoticeSlotIsAvailable else {
+      return .noChange
+    }
     let catalogRequest: PillCatalogRequest
+    let untranslatedLead: String
     switch reason {
     case .standard:
       catalogRequest = .clipboardFallback
+      untranslatedLead = DictationNarrator.clipboardFallbackText
     case .remoteCopied:
       catalogRequest = .remoteClipboardFallback
+      untranslatedLead = DictationNarrator.remoteCopiedText
     case .screenSharingClipboardOff:
       catalogRequest = .screenSharingClipboardNotice(verifiedOff: true)
+      untranslatedLead = DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: true)
     case .screenSharingClipboardUnreadable:
       catalogRequest = .screenSharingClipboardNotice(verifiedOff: false)
+      untranslatedLead = DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: false)
     case .suppressedByNewerWrite:
       return .noChange
     }
-    let entry = PillCatalog.entry(for: catalogRequest, id: makeID())
+    let id = makeID()
+    guard untranslated else {
+      return admitRetainedNotice(PillCatalog.entry(for: catalogRequest, id: id), takeID: takeID)
+    }
+    if reason == .standard {
+      // The same pill the Accessibility path draws for an untranslated take; VoiceOver says the
+      // words it shows, at the clipboard fallback's priority.
+      let base = PillCatalog.entry(for: .clipboardFallback, id: id)
+      return admitRetainedNotice(
+        PillCatalogEntry(
+          definition: PillCatalog.untranslatedClipboardFallback(id: id),
+          announcement: base.announcement.map {
+            OverlayAnnouncement(
+              text: DictationNarrator.clipboardFallbackUntranslatedText,
+              isHighPriority: $0.isHighPriority)
+          }),
+        takeID: takeID)
+    }
+    return admitRetainedNotice(
+      PillCatalog.entry(
+        for: .warning(
+          reason: .translationFailed(
+            message: PillCatalog.untranslatedDisclosure(lead: untranslatedLead))),
+        id: id),
+      takeID: takeID)
+  }
+
+  /// #5005: the translation warning after an Escape Recovery Undo pasted an untranslated take.
+  /// The completion's own translation warning, admitted like the late clipboard notice.
+  private mutating func reduceRetainedTranslationWarning(takeID: String) -> OverlayPlan {
+    guard retainedNoticeSlotIsAvailable else { return .noChange }
+    return admitRetainedNotice(
+      PillCatalog.entry(
+        for: .warning(
+          reason: .translationFailed(message: PillCatalog.untranslatedDisclosure(lead: nil))),
+        id: makeID()),
+      takeID: takeID)
+  }
+
+  /// The late notices' one admission rule: an idle pipeline and an EMPTY slot.
+  private var retainedNoticeSlotIsAvailable: Bool {
+    state.pipelineIntent == .hidden && state.current == nil
+  }
+
+  /// Wraps a catalog notice in the late-notice content, which asks its owner before a deferred
+  /// first render, and admits it. Look, width, dwell and sentence stay the catalog's.
+  private mutating func admitRetainedNotice(
+    _ entry: PillCatalogEntry, takeID: String
+  ) -> OverlayPlan {
     guard let base = entry.definition, case .notice(let notice) = base.content else {
-      assertionFailure("the clipboard fallback resolved to no notice")
+      assertionFailure("a late notice resolved to no notice")
       return .noChange
     }
     let definition = PillDefinition(
