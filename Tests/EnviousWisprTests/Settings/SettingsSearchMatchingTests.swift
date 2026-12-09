@@ -489,6 +489,32 @@ struct SettingsSearchMatchingTests {
       "en generic query 'ai polish' ranked \(enAIPolish.prefix(5))")
   }
 
+  /// #5005: the output language moved from the AI Polish picker to the Record and translate
+  /// keybind, so translation and output-language searches land on that Keybinds row. The row is
+  /// always mapped and is its own arrival target, so a greyed (ineligible) row is still found.
+  @Test("translate and output-language searches find Record and translate in four languages")
+  func recordTranslatedKeybindMatchesInFourLanguages() throws {
+    let node = SettingsMap.node(.recordTranslatedKeybind)
+    #expect(node.destination == .keybinds)
+    #expect(node.visibility == .always)
+    #expect(node.target == .recordTranslatedKeybind)
+    let cases: [(lang: String, index: Result<SettingsSearchIndex, Error>, queries: [String])] = [
+      ("en", Self.english, ["Record and translate", "translate", "output language", "target language"]),
+      ("de", Self.german, ["Aufnehmen und übersetzen", "übersetzen", "Zielsprache", "Ausgabesprache"]),
+      ("fr", Self.french, ["Enregistrer et traduire", "traduire", "langue de sortie", "langue cible"]),
+      ("es", Self.spanish, ["Grabar y traducir", "traducir", "idioma de salida", "lengua de destino"]),
+    ]
+    for (lang, index, queries) in cases {
+      let resolved = try index.get()
+      for query in queries {
+        let ids = resolved.results(for: query).map(\.entryID)
+        #expect(
+          ids.first == "recordTranslatedKeybind",
+          "\(lang) query '\(query)' ranked \(ids.prefix(5))")
+      }
+    }
+  }
+
   @Test("Chinese, Japanese and Thai searches are split into words; Hindi marks stay in the word")
   func segmentation() {
     #expect(SearchText.words("麦克风设置").count >= 2)

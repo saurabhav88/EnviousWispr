@@ -1,6 +1,5 @@
 [
  "AIPolishProviderPicker.swift | settingsMapRegistration | .aiPolishProvider",
- "AIPolishSettingsView.swift | SettingsRow | map .id(.dictationOutputLanguage)",
  "AIPolishSettingsView.swift | SettingsSectionHeading | map .id(.sectionAiPolishModel)",
  "AIPolishSettingsView.swift | settingsMapRegistration | .enableAIPolish",
  "AppearanceSettingsView.swift | SettingsRow | map .id(.appLanguage)",
@@ -51,6 +50,7 @@
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.pasteLastKeybind)",
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.quickAddKeybind)",
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.recordKeybind)",
+ "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.recordTranslatedKeybind)",
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.recordUnpolishedKeybind)",
  "KeybindsSettingsView.swift | SettingsRow | map .id(.escapeRecovery)",
  "KeybindsSettingsView.swift | SettingsRow | map .id(.recordingMode)",

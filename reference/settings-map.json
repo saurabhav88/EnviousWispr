@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "d68d12468a85104fce1e2afe12e21e3ea6b1941873ddf5d72fced4f04f805dbc",
+    "mapSHA256" : "1cd471434e9af5f085dacd7a0a27bc4a3d7cbc763be80fe9508ced2d77a9a146",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "f75e4773b63a9250d510880fcfe3130eba067a9eb3549b07b498890784e59791"
+    "vocabularySHA256" : "ec6fcb56b7429bd699ab98f0d8dcf225af3475aec355344d5279552d726a3e22"
   },
   "interfaceLanguages" : [
     "en",
@@ -35982,6 +35982,405 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Optional. Übersetzt ein einzelnes Diktat in die Sprache, die du wählst.",
+        "en" : "Optional. Translates one dictation into the language you choose.",
+        "es" : "Opcional. Traduce un solo dictado al idioma que elijas.",
+        "fr" : "Facultatif. Traduit une seule dictée dans la langue de votre choix.",
+        "key" : "Optional. Translates one dictation into the language you choose.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "keybinds"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "recordTranslatedKeybind",
+      "kind" : "setting",
+      "parent" : "section.keybindsRecording",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "recordTranslatedKeybind",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Aufnehmen und übersetzen",
+        "en" : "Record and translate",
+        "es" : "Grabar y traducir",
+        "fr" : "Enregistrer et traduire",
+        "key" : "Record and translate",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "اختصار لإملاء نص وترجمته إلى لغة أخرى",
+            "أريد النص المملى بلغة ثانية"
+          ],
+          "title" : "التسجيل والترجمة",
+          "words" : [
+            "لغة الترجمة",
+            "لغة الإخراج"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "клавишна комбинация за диктовка с превод на друг език",
+            "на какъв език да излиза диктовката"
+          ],
+          "title" : "Запис и превод",
+          "words" : [
+            "целеви език",
+            "превод на диктовка"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "klávesová zkratka pro diktování s překladem do jiného jazyka",
+            "chci mít nadiktovaný text v jiném jazyce"
+          ],
+          "title" : "Nahrávat a přeložit",
+          "words" : [
+            "jazyk překladu",
+            "výstupní jazyk"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "genvej til at diktere og oversætte til et andet sprog",
+            "jeg vil have min dikterede tekst på et andet sprog"
+          ],
+          "title" : "Optag og oversæt",
+          "words" : [
+            "oversættelsessprog",
+            "outputsprog"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Ausgabesprache für Diktate",
+            "Diktate in die gewählte Zielsprache übersetzen",
+            "Tastenkürzel zum Übersetzen eines Diktats"
+          ],
+          "words" : [
+            "Zielsprache",
+            "Diktat übersetzen"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "συντόμευση για υπαγόρευση με μετάφραση σε άλλη γλώσσα",
+            "θέλω το κείμενο της υπαγόρευσης σε άλλη γλώσσα"
+          ],
+          "title" : "Εγγραφή και μετάφραση",
+          "words" : [
+            "γλώσσα μετάφρασης",
+            "γλώσσα εξόδου"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "keyboard shortcut to dictate and translate into another language",
+            "get my dictation in another language",
+            "change the language of my dictated text"
+          ],
+          "words" : [
+            "target language",
+            "output language",
+            "translate key"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "atajo para dictar y traducir a otro idioma",
+            "quiero que el dictado salga en otro idioma",
+            "cambiar el idioma del texto después de dictar"
+          ],
+          "words" : [
+            "idioma de salida",
+            "lengua de destino",
+            "traducir dictado"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kiirklahv dikteerimiseks ja teise keelde tõlkimiseks",
+            "tahan dikteeritud teksti teises keeles"
+          ],
+          "title" : "Salvesta ja tõlgi",
+          "words" : [
+            "tõlkekeel",
+            "väljundkeel"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "pikanäppäin saneluun ja käännökseen toiselle kielelle",
+            "haluan sanellun tekstin toisella kielellä"
+          ],
+          "title" : "Tallenna ja käännä",
+          "words" : [
+            "kohdekieli",
+            "sanelun kääntäminen"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "raccourci pour dicter et traduire dans une autre langue",
+            "je veux le texte de ma dictée dans une autre langue",
+            "changer la langue du texte après la dictée"
+          ],
+          "words" : [
+            "langue de sortie",
+            "langue cible",
+            "traduire la dictée"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "डिक्टेशन को दूसरी भाषा में अनुवाद करने का शॉर्टकट",
+            "डिक्टेशन का टेक्स्ट दूसरी भाषा में चाहिए"
+          ],
+          "title" : "रिकॉर्ड करें और अनुवाद करें",
+          "words" : [
+            "अनुवाद की भाषा",
+            "आउटपुट भाषा"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "tipkovni prečac za diktiranje s prijevodom na drugi jezik",
+            "želim da diktirani tekst bude na drugom jeziku"
+          ],
+          "title" : "Snimi i prevedi",
+          "words" : [
+            "jezik prijevoda",
+            "izlazni jezik"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "billentyűparancs a diktált szöveg más nyelvre fordításához",
+            "más nyelven kérem a lediktált szöveget"
+          ],
+          "title" : "Felvétel és fordítás",
+          "words" : [
+            "célnyelv",
+            "kimeneti nyelv"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "scorciatoia per dettare e tradurre in un’altra lingua",
+            "voglio che il testo dettato esca in un'altra lingua"
+          ],
+          "title" : "Registra e traduci",
+          "words" : [
+            "lingua di destinazione",
+            "lingua di output"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "音声入力を別の言語に翻訳するショートカット",
+            "話した内容を別の言語で出したい"
+          ],
+          "title" : "録音して翻訳",
+          "words" : [
+            "翻訳先の言語",
+            "出力言語"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "받아쓰기를 다른 언어로 번역하는 단축키",
+            "말한 내용을 다른 언어로 출력하고 싶어"
+          ],
+          "title" : "녹음 후 번역",
+          "words" : [
+            "번역 언어",
+            "결과 언어"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "spartusis klavišas diktavimui su vertimu į kitą kalbą",
+            "noriu padiktuoto teksto kita kalba"
+          ],
+          "title" : "Įrašyti ir išversti",
+          "words" : [
+            "vertimo kalba",
+            "išvesties kalba"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "īsinājumtaustiņš diktēšanai ar tulkojumu citā valodā",
+            "gribu diktēto tekstu citā valodā"
+          ],
+          "title" : "Ierakstīt un tulkot",
+          "words" : [
+            "tulkošanas valoda",
+            "izvades valoda"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "shortcut biex tiddetta u tittraduċi għal lingwa oħra",
+            "irrid it-test li ddettajt b’lingwa oħra"
+          ],
+          "title" : "Irrekordja u ittraduċi",
+          "words" : [
+            "lingwa tat-traduzzjoni",
+            "lingwa tal-output"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "sneltoets om te dicteren en naar een andere taal te vertalen",
+            "ik wil mijn gedicteerde tekst in een andere taal"
+          ],
+          "title" : "Opnemen en vertalen",
+          "words" : [
+            "doeltaal",
+            "uitvoertaal"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "skrót klawiszowy do dyktowania z tłumaczeniem na inny język",
+            "chcę mieć podyktowany tekst w innym języku"
+          ],
+          "title" : "Nagrywanie z tłumaczeniem",
+          "words" : [
+            "język docelowy",
+            "język tłumaczenia"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "atalho para ditar e traduzir para outro idioma",
+            "quero que o texto ditado saia em outro idioma"
+          ],
+          "title" : "Gravar e traduzir",
+          "words" : [
+            "idioma de saída",
+            "língua de destino"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "scurtătură de tastatură pentru a dicta și a traduce în altă limbă",
+            "vreau ca textul dictat să apară în altă limbă"
+          ],
+          "title" : "Înregistrează și traduce",
+          "words" : [
+            "limba țintă",
+            "limba de ieșire"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "горячая клавиша для диктовки с переводом на другой язык",
+            "хочу получить продиктованный текст на другом языке"
+          ],
+          "title" : "Запись с переводом",
+          "words" : [
+            "целевой язык",
+            "язык перевода"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "klávesová skratka na diktovanie s prekladom do iného jazyka",
+            "chcem mať nadiktovaný text v inom jazyku"
+          ],
+          "title" : "Nahrávať a preložiť",
+          "words" : [
+            "jazyk prekladu",
+            "výstupný jazyk"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "bližnjica za narekovanje s prevodom v drug jezik",
+            "želim narekovano besedilo v drugem jeziku"
+          ],
+          "title" : "Snemaj in prevedi",
+          "words" : [
+            "jezik prevoda",
+            "izhodni jezik"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "kortkommando för att diktera och översätta till ett annat språk",
+            "jag vill få den dikterade texten på ett annat språk"
+          ],
+          "title" : "Spela in och översätt",
+          "words" : [
+            "målspråk",
+            "utmatningsspråk"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "dikteyi başka bir dile çevirmek için klavye kısayolu",
+            "dikte ettiğim metin başka bir dilde çıksın"
+          ],
+          "title" : "Kaydet ve çevir",
+          "words" : [
+            "hedef dil",
+            "çeviri dili"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "гаряча клавіша для диктування з перекладом іншою мовою",
+            "хочу отримати надиктований текст іншою мовою"
+          ],
+          "title" : "Запис із перекладом",
+          "words" : [
+            "цільова мова",
+            "мова перекладу"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "phím tắt để nhập bằng giọng nói rồi dịch sang ngôn ngữ khác",
+            "muốn nói một thứ tiếng mà máy gõ ra tiếng khác"
+          ],
+          "title" : "Ghi âm và dịch",
+          "words" : [
+            "ngôn ngữ dịch",
+            "ngôn ngữ đầu ra"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "把听写内容翻译成另一种语言的快捷键",
+            "想让听写结果用另一种语言显示"
+          ],
+          "title" : "录音并翻译",
+          "words" : [
+            "翻译语言",
+            "目标语言"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.keybinds",
+        "section.keybindsRecording"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
         "de" : "Bricht die laufende Aufnahme ab.",
         "en" : "Cancels the current recording.",
         "es" : "Cancela la grabación actual.",
@@ -46535,372 +46934,6 @@
             "润色服务",
             "AI提供商",
             "听写润色来源"
-          ]
-        }
-      }
-    },
-    {
-      "context" : [
-        "window.settings",
-        "page.aiPolish"
-      ],
-      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "role" : "composed by the registering row from live state at display time; never sampled",
-        "runtime" : true,
-        "source" : "runtime"
-      },
-      "destination" : {
-        "page" : "aiPolish"
-      },
-      "dictionaryTab" : null,
-      "fallbacks" : [
-
-      ],
-      "id" : "dictationOutputLanguage",
-      "kind" : "setting",
-      "parent" : "page.aiPolish",
-      "searchable" : true,
-      "structure" : "item",
-      "target" : "dictationOutputLanguage",
-      "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Ausgabesprache für Diktate",
-        "en" : "Dictation output language",
-        "es" : "Idioma de salida del dictado",
-        "fr" : "Langue du texte dicté",
-        "key" : "Dictation output language",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "visibility" : "always",
-      "vocabulary" : {
-        "ar" : {
-          "phrases" : [
-            "أريد النص المملى بلغة ثانية",
-            "كيف أغيّر لغة النص بعد الإملاء"
-          ],
-          "title" : "لغة النص الناتج من الإملاء",
-          "words" : [
-            "لغة الإخراج"
-          ]
-        },
-        "bg" : {
-          "phrases" : [
-            "смяна на езика на продиктувания текст",
-            "на какъв език да излиза диктовката"
-          ],
-          "title" : "език на текста след диктовка",
-          "words" : [
-            "целеви език"
-          ]
-        },
-        "cs" : {
-          "phrases" : [
-            "jak změnit jazyk textu po diktování",
-            "chci mít nadiktovaný text v jiném jazyce"
-          ],
-          "title" : "výstupní jazyk diktátu",
-          "words" : [
-            "jazyk výsledného textu"
-          ]
-        },
-        "da" : {
-          "phrases" : [
-            "skift sproget på teksten efter diktering",
-            "jeg vil have min dikterede tekst på et andet sprog"
-          ],
-          "title" : "sprog for dikteret tekst",
-          "words" : [
-            "outputsprog"
-          ]
-        },
-        "de" : {
-          "phrases" : [
-            "Ausgabesprache für Diktate",
-            "Diktate in die gewählte Zielsprache übersetzen"
-          ],
-          "words" : [
-            "Zielsprache"
-          ]
-        },
-        "el" : {
-          "phrases" : [
-            "πώς αλλάζω τη γλώσσα του κειμένου μετά την υπαγόρευση",
-            "θέλω το κείμενο της υπαγόρευσης σε άλλη γλώσσα"
-          ],
-          "title" : "γλώσσα του κειμένου μετά την υπαγόρευση",
-          "words" : [
-            "γλώσσα εξόδου"
-          ]
-        },
-        "en" : {
-          "phrases" : [
-            "change the language of my dictated text",
-            "get my dictation in another language"
-          ],
-          "words" : [
-            "target language",
-            "final text language"
-          ]
-        },
-        "es" : {
-          "phrases" : [
-            "cambiar el idioma del texto después de dictar",
-            "quiero que el dictado salga en otro idioma"
-          ],
-          "words" : [
-            "idioma de salida",
-            "lengua de destino"
-          ]
-        },
-        "et" : {
-          "phrases" : [
-            "kuidas muuta pärast dikteerimist teksti keelt",
-            "tahan dikteeritud teksti teises keeles"
-          ],
-          "title" : "dikteeritud teksti keel",
-          "words" : [
-            "väljundkeel"
-          ]
-        },
-        "fi" : {
-          "phrases" : [
-            "vaihda tekstin kieli sanelun jälkeen",
-            "haluan sanellun tekstin toisella kielellä"
-          ],
-          "title" : "sanellun tekstin kieli",
-          "words" : [
-            "kohdekieli"
-          ]
-        },
-        "fr" : {
-          "phrases" : [
-            "changer la langue du texte après la dictée",
-            "je veux le texte de ma dictée dans une autre langue"
-          ],
-          "words" : [
-            "langue de sortie",
-            "langue cible"
-          ]
-        },
-        "hi" : {
-          "phrases" : [
-            "बोलने के बाद जो टेक्स्ट आता है उसकी भाषा कैसे बदलें",
-            "डिक्टेशन का टेक्स्ट दूसरी भाषा में चाहिए"
-          ],
-          "title" : "डिक्टेशन से बने टेक्स्ट की भाषा",
-          "words" : [
-            "आउटपुट भाषा"
-          ]
-        },
-        "hr" : {
-          "phrases" : [
-            "kako promijeniti jezik teksta nakon diktiranja",
-            "želim da diktirani tekst bude na drugom jeziku"
-          ],
-          "title" : "jezik diktiranog teksta",
-          "words" : [
-            "izlazni jezik"
-          ]
-        },
-        "hu" : {
-          "phrases" : [
-            "hogyan változtathatom meg a diktált szöveg nyelvét",
-            "más nyelven kérem a lediktált szöveget"
-          ],
-          "title" : "a diktált szöveg nyelve",
-          "words" : [
-            "kimeneti nyelv",
-            "célnyelv"
-          ]
-        },
-        "it" : {
-          "phrases" : [
-            "cambiare la lingua del testo dopo la dettatura",
-            "voglio che il testo dettato esca in un'altra lingua"
-          ],
-          "title" : "lingua del testo dettato",
-          "words" : [
-            "lingua di output",
-            "lingua di destinazione"
-          ]
-        },
-        "ja" : {
-          "phrases" : [
-            "音声入力でできた文章の言語を変えたい",
-            "話した内容を別の言語で出したい"
-          ],
-          "title" : "音声入力の出力言語",
-          "words" : [
-            "文章の言語"
-          ]
-        },
-        "ko" : {
-          "phrases" : [
-            "받아쓰기한 글의 언어 바꾸기",
-            "말한 내용을 다른 언어로 출력하고 싶어"
-          ],
-          "title" : "받아쓰기 출력 언어",
-          "words" : [
-            "결과 언어"
-          ]
-        },
-        "lt" : {
-          "phrases" : [
-            "kaip pakeisti teksto kalbą po diktavimo",
-            "noriu padiktuoto teksto kita kalba"
-          ],
-          "title" : "padiktuoto teksto kalba",
-          "words" : [
-            "išvesties kalba"
-          ]
-        },
-        "lv" : {
-          "phrases" : [
-            "kā mainīt teksta valodu pēc diktēšanas",
-            "gribu diktēto tekstu citā valodā"
-          ],
-          "title" : "diktētā teksta valoda",
-          "words" : [
-            "izvades valoda"
-          ]
-        },
-        "mt" : {
-          "phrases" : [
-            "kif nibdel il-lingwa tat-test wara li niddetta",
-            "irrid it-test li ddettajt b’lingwa oħra"
-          ],
-          "title" : "lingwa tat-test iddettat",
-          "words" : [
-            "lingwa tal-output"
-          ]
-        },
-        "nl" : {
-          "phrases" : [
-            "taal van de tekst wijzigen na het dicteren",
-            "ik wil mijn gedicteerde tekst in een andere taal"
-          ],
-          "title" : "taal van gedicteerde tekst",
-          "words" : [
-            "uitvoertaal",
-            "doeltaal"
-          ]
-        },
-        "pl" : {
-          "phrases" : [
-            "jak zmienić język tekstu po dyktowaniu",
-            "chcę mieć podyktowany tekst w innym języku"
-          ],
-          "title" : "język dyktowanego tekstu",
-          "words" : [
-            "język docelowy"
-          ]
-        },
-        "pt" : {
-          "phrases" : [
-            "como mudar o idioma do texto depois de ditar",
-            "quero que o texto ditado saia em outro idioma"
-          ],
-          "title" : "idioma do texto ditado",
-          "words" : [
-            "idioma de saída",
-            "língua de destino"
-          ]
-        },
-        "ro" : {
-          "phrases" : [
-            "cum schimb limba textului după dictare",
-            "vreau ca textul dictat să apară în altă limbă"
-          ],
-          "title" : "limba textului dictat",
-          "words" : [
-            "limba de ieșire",
-            "limba țintă"
-          ]
-        },
-        "ru" : {
-          "phrases" : [
-            "как поменять язык текста после диктовки",
-            "хочу получить продиктованный текст на другом языке"
-          ],
-          "title" : "язык продиктованного текста",
-          "words" : [
-            "язык вывода",
-            "целевой язык"
-          ]
-        },
-        "sk" : {
-          "phrases" : [
-            "ako zmeniť jazyk textu po diktovaní",
-            "chcem mať nadiktovaný text v inom jazyku"
-          ],
-          "title" : "jazyk nadiktovaného textu",
-          "words" : [
-            "výstupný jazyk"
-          ]
-        },
-        "sl" : {
-          "phrases" : [
-            "kako spremenim jezik besedila po narekovanju",
-            "želim narekovano besedilo v drugem jeziku"
-          ],
-          "title" : "jezik narekovanega besedila",
-          "words" : [
-            "izhodni jezik"
-          ]
-        },
-        "sv" : {
-          "phrases" : [
-            "byt språk på texten efter diktering",
-            "jag vill få den dikterade texten på ett annat språk"
-          ],
-          "title" : "språk för dikterad text",
-          "words" : [
-            "utmatningsspråk",
-            "målspråk"
-          ]
-        },
-        "tr" : {
-          "phrases" : [
-            "dikteden sonra metnin dilini nasıl değiştiririm",
-            "dikte ettiğim metin başka bir dilde çıksın"
-          ],
-          "title" : "dikte edilen metnin dili",
-          "words" : [
-            "hedef dil",
-            "çıktı dili"
-          ]
-        },
-        "uk" : {
-          "phrases" : [
-            "як змінити мову тексту після диктування",
-            "хочу отримати надиктований текст іншою мовою"
-          ],
-          "title" : "мова надиктованого тексту",
-          "words" : [
-            "мова виведення",
-            "цільова мова"
-          ]
-        },
-        "vi" : {
-          "phrases" : [
-            "đổi ngôn ngữ văn bản sau khi nhập bằng giọng nói",
-            "muốn nói một thứ tiếng mà máy gõ ra tiếng khác"
-          ],
-          "title" : "ngôn ngữ văn bản sau khi nhập bằng giọng nói",
-          "words" : [
-            "ngôn ngữ đầu ra"
-          ]
-        },
-        "zh" : {
-          "phrases" : [
-            "怎么让听写生成另一种语言的文字",
-            "想让听写结果用另一种语言显示"
-          ],
-          "title" : "听写输出语言",
-          "words" : [
-            "目标语言"
           ]
         }
       }
