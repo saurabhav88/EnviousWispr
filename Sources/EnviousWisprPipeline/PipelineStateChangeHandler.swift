@@ -241,7 +241,7 @@ public final class PipelineStateChangeHandler {
         ) { [schedulePolishFailedWarning] in
           schedulePolishFailedWarning(.translationFailed(message: message))
         }
-      case .showUntranslatedDeliveryNotice(let primary):
+      case .showUntranslatedDeliveryNotice(let primary, let detail):
         // #5005 §3.7: the delivery fact and the translation sentence, shown now as one notice,
         // never through the delayed slot. A remote clipboard fallback does not offer the remote
         // desktop discovery card on this take: the card cannot carry either fact, and it is
@@ -250,7 +250,7 @@ public final class PipelineStateChangeHandler {
           .warning(
             reason: .translationFailed(
               message: Self.translationDisclosure(
-                lead: translationLeadSentence(primary), setupReason: nil))))
+                lead: translationLeadSentence(primary), setupReason: detail))))
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):

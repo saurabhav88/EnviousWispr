@@ -225,7 +225,7 @@ struct PipelineStateChangeHandlerTests {
 
     // #5005: a failed translation keeps the real delivery result (copied) and says it was not
     // translated, without claiming the polish failed (it may have polished in the spoken
-    // language). That one notice shows at completion, never through the delayed slot, so a
+    // language), and keeps the provider's reason. That one notice shows at completion, never through the delayed slot, so a
     // dictation started within 400 ms cannot cancel the copied fact.
     if isTranslationFailure {
       #expect(
@@ -233,7 +233,9 @@ struct PipelineStateChangeHandlerTests {
           OverlaySpy.Call(
             intent: .warning(
               reason: .translationFailed(
-                message: "Copied. Couldn’t translate. Your original-language text was kept.")))
+                message:
+                  "Copied. The model did not answer. Couldn’t translate. Your original-language text was kept."
+              )))
         ])
       #expect(callbacks.scheduleWarningCount == 0)
     } else {
@@ -321,13 +323,11 @@ struct PipelineStateChangeHandlerTests {
     #expect(cardTerms.translationNotice == nil)
   }
 
-  @Test("#5005: a setup-blocked translate take hands the card its sentence and one held warning",
-        arguments: [
-          ("direct", "OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
-          ("clipboard_only",
-           "Copied. OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."),
-        ])
-  func setupBlockedTranslationHandsTheCardItsSentence(pasteTier: String, fallback: String) throws {
+  @Test("#5005: a setup-blocked translate take hands the card its sentence and one held warning")
+  func setupBlockedTranslationHandsTheCardItsSentence() throws {
+    let pasteTier = "direct"
+    let fallback = "OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."
+
     let overlay = OverlaySpy()
     let callbacks = CallbackRecorder()
     let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
@@ -348,9 +348,7 @@ struct PipelineStateChangeHandlerTests {
     // the ordinary setup-blocked take's.
     #expect(cardTerms.withholdsSetupCard == false)
     #expect(callbacks.scheduleWarningCount == 0)
-    #expect(
-      overlay.calls
-        == [OverlaySpy.Call(intent: pasteTier == "clipboard_only" ? .clipboardFallback : .hidden)])
+    #expect(overlay.calls == [OverlaySpy.Call(intent: .hidden)])
     let notice = try #require(cardTerms.translationNotice)
     #expect(notice.sentence == Self.translationSentence)
     // If the card does not render, the held warning writes the slot once, with the words the
@@ -359,6 +357,36 @@ struct PipelineStateChangeHandlerTests {
     notice.showFallbackWarning()
     #expect(callbacks.scheduleWarningCount == 1)
     #expect(callbacks.polishWarningReason == .translationFailed(message: fallback))
+  }
+
+  @Test("#5005: a setup-blocked translate take that fell back to the clipboard says all of it now")
+  func setupBlockedClipboardFallbackSaysEverythingNow() {
+    // Codex whole-diff round 3, P2: the clipboard notice would refuse the card and leave the
+    // translation fact on a timer the next take cancels.
+    let overlay = OverlaySpy()
+    let callbacks = CallbackRecorder()
+    let handler = Self.makeHandler(overlay: overlay, callbacks: callbacks)
+    let cardTerms = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Self.makeTranscript(pasteTier: "clipboard_only"),
+      historySaved: true,
+      historySaveReason: nil,
+      polishSetupBlocked: true,
+      polishSetupReason: "OpenAI needs an API key",
+      translationLeadSentence: Self.leadSentence)
+    #expect(
+      overlay.calls == [
+        OverlaySpy.Call(
+          intent: .warning(
+            reason: .translationFailed(
+              message: "Copied. OpenAI needs an API key. " + Self.translationSentence)))
+      ])
+    #expect(callbacks.scheduleWarningCount == 0)
+    #expect(cardTerms.withholdsSetupCard)
+    #expect(cardTerms.translationNotice == nil)
   }
 
   @Test("#5005: the Accessibility fallback keeps its toast, which says the translation fact",
@@ -438,7 +466,8 @@ struct PipelineStateChangeHandlerTests {
         overlay.calls == [
           OverlaySpy.Call(
             intent: .warning(
-              reason: .translationFailed(message: "Copied. " + Self.translationSentence)))
+              reason: .translationFailed(
+                message: "Copied. " + reason + " " + Self.translationSentence)))
         ])
       #expect(callbacks.scheduleWarningCount == 0)
       return
@@ -448,7 +477,7 @@ struct PipelineStateChangeHandlerTests {
     let expected: RecordingWarningReason =
       isTranslationFailure
       // A copy that was not confirmed claims nothing: no delivery notice to replace.
-      ? .translationFailed(message: Self.translationSentence)
+      ? .translationFailed(message: reason + " " + Self.translationSentence)
       // Ordinary takes keep exactly today's warning.
       : .clipboardPolishFailed(copied: copied, reason: reason)
     #expect(callbacks.polishWarningReason == expected)

@@ -124,10 +124,11 @@ enum PipelineStateSideEffect: Equatable, Sendable {
   /// notice, or a confirmed copy by preference). Shown AT completion in place of the delivery
   /// notice `primary`, never through the delayed warning slot: one notice carrying the delivery
   /// fact and the translation sentence, so a dictation started within the slot's 400 ms cannot
-  /// cancel either fact. The handler writes the words (`primary`'s sentence, then the
-  /// translation sentence) and shows them as the overlay, exactly as the Accessibility fallback
-  /// shows `.accessibilityToastUntranslated`.
-  case showUntranslatedDeliveryNotice(primary: OverlayIntent)
+  /// cancel either fact. `detail` is the setup reason or the provider's reason the delivery's own
+  /// notice carried on main, so the take keeps its recovery advice. The handler writes the words
+  /// (`primary`'s sentence, `detail`, then the translation sentence) and shows them as the
+  /// overlay, exactly as the Accessibility fallback shows `.accessibilityToastUntranslated`.
+  case showUntranslatedDeliveryNotice(primary: OverlayIntent, detail: String?)
 }
 
 struct PipelineStateChangePlan: Equatable, Sendable {
@@ -471,19 +472,19 @@ enum PipelineStateChangePlanner {
   /// - A data-loss disclosure (history save failed, interrupted tail, salvaged lead) stays
   ///   primary; the delivery overlay before it is left as today.
   /// - A confirmed copy by preference shows, at completion, the combined copied and translation
-  ///   notice (`showUntranslatedDeliveryNotice`), with no warning. On a confirmed unfinished
-  ///   setup it keeps the one folded warning carrying the setup reason (the card is never
-  ///   offered beside an intentional copy, and main defers that copy's setup warning too). A copy
-  ///   route that confirmed no write claims nothing: there is no delivery notice to replace, so
-  ///   the translation sentence takes the warning slot.
+  ///   notice (`showUntranslatedDeliveryNotice`) carrying the reason main's copy warning gave,
+  ///   with no warning, setup-blocked or not. A copy route that confirmed no write claims
+  ///   nothing: there is no delivery notice to replace, so its reason and the translation
+  ///   sentence take the warning slot.
   /// - The Accessibility fallback keeps its actionable toast (its Grant button) and the toast
   ///   carries the translation sentence (`.accessibilityToastUntranslated`): no warning, so no
   ///   second pill replaces it.
-  /// - A confirmed unfinished setup (`setupBlocked`) keeps the ordinary setup-blocked overlay
-  ///   and holds the would-be warning for the setup card (`deferTranslationWarning`).
-  /// - Otherwise a delivery notice (clipboard, remote clipboard or Screen Sharing fallback) is
-  ///   replaced AT completion by the combined notice (`showUntranslatedDeliveryNotice`), with no
-  ///   warning, so a dictation started within 400 ms cannot cancel the delivery fact.
+  /// - A delivery notice (clipboard, remote clipboard or Screen Sharing fallback) is replaced AT
+  ///   completion by the combined notice (`showUntranslatedDeliveryNotice`), with the setup
+  ///   reason when setup is unfinished, and no warning, so a dictation started within 400 ms
+  ///   cannot cancel either fact.
+  /// - Otherwise a confirmed unfinished setup (`setupBlocked`) keeps the ordinary setup-blocked
+  ///   overlay and holds the would-be warning for the setup card (`deferTranslationWarning`).
   /// - The provider's own sentence is not repeated in the pill: "without AI polish" is false
   ///   for a take that polished in the spoken language. It stays on the notice the take keeps.
   /// - Never called for an Escape Recovery completion (the caller's gate).
@@ -492,6 +493,7 @@ enum PipelineStateChangePlanner {
   ) -> [PipelineStateSideEffect] {
     var dataLoss: RecordingWarningReason?
     var copiedByPreference: Bool?
+    var copyReason: String?
     var slotIndex: Int?
     var kept: [PipelineStateSideEffect] = []
     for effect in effects {
@@ -506,8 +508,12 @@ enum PipelineStateChangePlanner {
       case .scheduleSalvagedLeadWarning:
         dataLoss = dataLoss ?? .salvagedBeginning
         replaced = true
-      case .scheduleClipboardPolishWarning(let copied, _):
+      case .scheduleClipboardPolishWarning(let copied, let reason):
         copiedByPreference = copied
+        // The provider's or setup's reason main's copy warning carried. The notice finalization
+        // created only to say the translation failed is not a reason: its sentence is already
+        // the disclosure's last sentence.
+        copyReason = reason == PolishNotice.translationFailureText ? nil : reason
         replaced = true
       case .schedulePolishFailedWarning:
         replaced = true
@@ -532,33 +538,37 @@ enum PipelineStateChangePlanner {
     if let dataLoss {
       disclosure = .scheduleTranslationWarning(
         primary: .warning(reason: dataLoss), setupReason: nil)
-    } else if copiedByPreference == true, !setupBlocked,
+    } else if copiedByPreference == true,
       let overlayIndex = kept.firstIndex(where: {
         if case .showOverlay = $0 { return true }
         return false
       })
     {
       // Step 1 hid the overlay for the copy's own polish warning; the combined notice takes its
-      // place at completion instead, and the replaced warning is dropped.
-      kept[overlayIndex] = .showUntranslatedDeliveryNotice(primary: .clipboardFallback)
+      // place at completion instead, carrying that warning's reason, and the warning is dropped.
+      kept[overlayIndex] = .showUntranslatedDeliveryNotice(
+        primary: .clipboardFallback, detail: copyReason ?? setupReason)
       return kept
-    } else if let copiedByPreference {
-      disclosure = .scheduleTranslationWarning(
-        primary: copiedByPreference ? .clipboardFallback : nil, setupReason: setupReason)
+    } else if copiedByPreference != nil {
+      // A copy route that confirmed no write claims no copy; main's warning said its reason.
+      disclosure = .scheduleTranslationWarning(primary: nil, setupReason: copyReason ?? setupReason)
     } else if let deliveryIndex, deliveryNotice == .accessibilityToast {
       // The toast keeps its Grant button and says the translation fact itself. This wins over a
       // confirmed unfinished setup too: the handler withholds that take's card
       // (`showsUntranslatedAccessibilityToast`), so no second pill replaces the toast.
       kept[deliveryIndex] = .showOverlay(.accessibilityToastUntranslated)
       return kept
-    } else if setupBlocked {
-      // The card can carry the fact; the overlay stays the ordinary setup-blocked take's.
-      disclosure = .deferTranslationWarning(primary: deliveryNotice, setupReason: setupReason)
     } else if let deliveryIndex, let deliveryNotice {
       // Clipboard, remote clipboard or Screen Sharing fallback: one combined notice at
-      // completion, in the delivery notice's place. The replaced polish warning is dropped.
-      kept[deliveryIndex] = .showUntranslatedDeliveryNotice(primary: deliveryNotice)
+      // completion, in the delivery notice's place, with the setup reason on a confirmed
+      // unfinished setup. The replaced polish warning is dropped. The delivery notice would
+      // occupy the overlay and refuse the setup card anyway, so the card is not held for it.
+      kept[deliveryIndex] = .showUntranslatedDeliveryNotice(
+        primary: deliveryNotice, detail: setupReason)
       return kept
+    } else if setupBlocked {
+      // The card can carry the fact; the overlay stays the ordinary setup-blocked take's.
+      disclosure = .deferTranslationWarning(primary: nil, setupReason: setupReason)
     } else {
       disclosure = .scheduleTranslationWarning(primary: nil, setupReason: setupReason)
     }

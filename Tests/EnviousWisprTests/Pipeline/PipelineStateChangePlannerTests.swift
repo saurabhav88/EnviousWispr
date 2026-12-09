@@ -879,8 +879,12 @@ struct PipelineStateChangePlannerTests {
       // No delivery notice to keep (an ordinary paste, a write a newer one replaced, or a copy
       // route that confirmed nothing): the translation sentence takes the one warning slot and
       // claims no copy.
+      // A copy route that confirmed nothing keeps the reason main's copy warning said.
       #expect(
-        Self.slotEffects(plan) == [.scheduleTranslationWarning(primary: nil, setupReason: nil)])
+        Self.slotEffects(plan) == [
+          .scheduleTranslationWarning(
+            primary: nil, setupReason: delivery == .copyNotConfirmed ? "Provider detail." : nil)
+        ])
       #expect(overlays == [.hidden])
       #expect(plan.schedulesTranslationWarning)
       #expect(plan.showsUntranslatedDeliveryNotice == false)
@@ -895,7 +899,13 @@ struct PipelineStateChangePlannerTests {
       plan.effects.filter {
         if case .showUntranslatedDeliveryNotice = $0 { return true }
         return false
-      } == [.showUntranslatedDeliveryNotice(primary: deliveryNotice)])
+      } == [
+        .showUntranslatedDeliveryNotice(
+          primary: deliveryNotice,
+          // Codex whole-diff round 3, P3: a copy keeps the provider's reason main's copy
+          // warning gave; a fallback's own notice had none.
+          detail: delivery == .copiedByPreference ? "Provider detail." : nil)
+      ])
     #expect(plan.showsUntranslatedDeliveryNotice)
     #expect(plan.schedulesTranslationWarning == false)
   }
@@ -1012,9 +1022,9 @@ struct PipelineStateChangePlannerTests {
   }
 
   @Test(
-    "A setup-blocked translate take holds its warning for the setup card and keeps today's overlay",
-    arguments: [false, true])
-  func setupBlockedTranslationDefersToTheCard(copied: Bool) {
+    "A setup-blocked translate take holds its warning for the setup card and keeps today's overlay")
+  func setupBlockedTranslationDefersToTheCard() {
+    let copied = false
     func plan(_ notice: PolishNotice) -> PipelineStateChangePlan {
       PipelineStateChangePlanner.plan(
         to: PipelineState.complete,
@@ -1038,8 +1048,7 @@ struct PipelineStateChangePlannerTests {
     // The held warning keeps the words the folded warning had: delivery lead and setup reason.
     #expect(
       translate.effects.contains(
-        .deferTranslationWarning(
-          primary: copied ? .clipboardFallback : nil, setupReason: "OpenAI needs an API key")))
+        .deferTranslationWarning(primary: nil, setupReason: "OpenAI needs an API key")))
     // Otherwise the plan is exactly the ordinary setup-blocked take's.
     #expect(
       translate.effects.filter {
@@ -1073,8 +1082,43 @@ struct PipelineStateChangePlannerTests {
     #expect(plan.showsUntranslatedAccessibilityToast)
   }
 
-  @Test("A copy by preference on a setup-blocked translate take keeps the one folded warning")
-  func setupBlockedIntentionalCopyKeepsTheWarning() {
+  @Test(
+    "A setup-blocked translate take that fell back to the clipboard says both facts at completion")
+  func setupBlockedClipboardFallbackSaysBothNow() {
+    // Codex whole-diff round 3, P2: the clipboard notice would occupy the overlay and refuse the
+    // card, leaving the translation fact on a timer the next take cancels.
+    for notice in [
+      PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key.", isTranslationFailure: true),
+      PolishNotice.untranslatedOnly,
+    ] {
+      let plan = PipelineStateChangePlanner.plan(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: Self.hiddenIntent,
+        isClipboardFallback: true,
+        isAccessibilityToast: false,
+        lastPolishNotice: notice,
+        hasCurrentTranscript: true,
+        historySaved: true,
+        historySaveReason: nil,
+        polishSetupBlocked: true,
+        polishSetupReason: "OpenAI needs an API key")
+      #expect(Self.slotEffects(plan).isEmpty)
+      #expect(
+        plan.effects.contains(
+          .showUntranslatedDeliveryNotice(
+            primary: .clipboardFallback, detail: "OpenAI needs an API key")))
+      #expect(
+        plan.effects.contains {
+          if case .deferTranslationWarning = $0 { return true }
+          if case .showOverlay(.clipboardFallback) = $0 { return true }
+          return false
+        } == false)
+      #expect(plan.showsUntranslatedDeliveryNotice)
+    }
+  }
+
+  @Test("A copy by preference on a setup-blocked translate take says both facts at completion")
+  func setupBlockedIntentionalCopySaysBothNow() {
     let plan = PipelineStateChangePlanner.plan(
       to: PipelineState.complete,
       pipelineOverlayIntent: Self.hiddenIntent,
@@ -1088,12 +1132,13 @@ struct PipelineStateChangePlannerTests {
       clipboardCopy: true,
       clipboardPolishReason: "OpenAI needs an API key",
       polishSetupReason: "OpenAI needs an API key")
+    #expect(Self.slotEffects(plan).isEmpty)
     #expect(
-      Self.slotEffects(plan) == [
-        .scheduleTranslationWarning(
-          primary: .clipboardFallback, setupReason: "OpenAI needs an API key")
-      ])
-    #expect(plan.schedulesTranslationWarning)
+      plan.effects.contains(
+        .showUntranslatedDeliveryNotice(
+          primary: .clipboardFallback, detail: "OpenAI needs an API key")))
+    #expect(plan.showsUntranslatedDeliveryNotice)
+    #expect(plan.schedulesTranslationWarning == false)
   }
 
   @Test("Ordinary takes keep exactly today's warnings", arguments: [false, true])
