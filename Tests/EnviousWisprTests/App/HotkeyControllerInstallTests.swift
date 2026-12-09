@@ -294,6 +294,64 @@ import Testing
     }
   }
 
+  /// #5005 §3.9 (Codex whole-diff round 5): a Record and translate press waiting for the meeting
+  /// ends the moment its key's eligibility changes, so Escape is not left captured for a
+  /// recording that can never start. Control: an ordinary waiting press survives the change.
+  @Test(arguments: [
+    (DictationPolishIntent.translate, false), (.translate, true),
+    (.configured, false), (.configured, true),
+  ])
+  func eligibilityLossEndsOnlyAWaitingTranslatePress(
+    _ scenario: (intent: DictationPolishIntent, useToggle: Bool)
+  ) async {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held")
+      return
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let start = fx.hotkeyService.onStartRecording
+    let press = Task { @MainActor in
+      if scenario.useToggle { await toggle?(scenario.intent) } else { _ = await start?(scenario.intent) }
+    }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the press never parked")
+      fx.engineLease.release(meeting)
+      await press.value
+      return
+    }
+    #expect(fx.hotkeyService.isCancelArmed)
+    controller.setRecordTranslatedEligible(false)
+    if scenario.intent == .translate {
+      // Ended before the meeting gives anything back. The bounded wait is on the request owner's
+      // own outcome line; a wait that survived fails here instead of hanging on the press.
+      guard await fx.turnLog.waitFor(containing: "outcome=", after: 0) else {
+        Issue.record("the waiting Translate press was not ended when its key changed")
+        fx.engineLease.release(meeting)
+        await press.value
+        return
+      }
+      await press.value
+      #expect(fx.turnLog.outcomes.first?.hasPrefix("cancelled") == true)
+      #expect(!fx.hotkeyService.isCancelArmed, "Escape stayed captured for a dead wait")
+      #expect(fx.engineLease.release(meeting))
+      #expect(fx.kernelDriver.state == .idle)
+    } else {
+      #expect(fx.turnLog.outcomes.isEmpty, "an ordinary wait was ended")
+      #expect(fx.hotkeyService.isCancelArmed)
+      #expect(fx.engineLease.release(meeting))
+      await press.value
+      #expect(fx.kernelDriver.state.isActive)
+    }
+  }
+
   /// #3973 C1: while a press waits for a meeting's engine turn, the INSTALLED callbacks reach
   /// the one request owner: the cancel shortcut is armed for the wait, and stop, cancel and a
   /// second toggle each end it and disarm cancel again.

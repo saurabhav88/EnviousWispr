@@ -691,7 +691,9 @@
       #expect(written == .written(forced: false))
       #expect(settings.translateKeyTarget.rawValue == "ja")
       #expect(fired == [.translateKeyTarget])
-      for bad in [#""xx""#, #""""#, "null", "3"] {
+      // The empty JSON string is spelled with escapes: scripts/validate-mutation-recipe.py reads a
+      // raw string holding two quote marks as the start of a multi-line string.
+      for bad in [#""xx""#, "\"\"", "null", "3"] {
         fired.removeAll()
         let refused = DevControlSettings.write(
           key, value: try Self.wire(bad), force: false, context: Self.context(), to: settings)

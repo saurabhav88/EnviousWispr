@@ -517,11 +517,12 @@ final class RecordingStarter {
     return await pendingRequests.waitForTurn()
   }
 
-  /// #5005 §3.9 (Codex whole-diff round 4): a Translate press still waiting for a meeting after
-  /// its key stopped being armed is no longer the user's live request. It is ended here, so the
-  /// next toggle press queues its own take instead of being read as "stop that wait". A live
-  /// Translate wait, and every other wait, is left to the toggle's ordinary rule.
-  private func endStaleWaitingTranslateStart() {
+  /// #5005 §3.9 (Codex whole-diff rounds 4 and 5): a Translate press still waiting for a meeting
+  /// after its key's eligibility changed is no longer the user's live request. It is ended here,
+  /// when the eligibility changes (`HotkeyController.setRecordTranslatedEligible`) and again at
+  /// the next toggle, so the wait neither keeps the Cancel shortcut armed nor swallows the next
+  /// toggle as "stop that wait". A live Translate wait, and every other wait, is left alone.
+  func endStaleWaitingTranslateStart() {
     guard let waiting = waitingTranslateRevision, !isTranslateStartCurrent(waiting.revision)
     else { return }
     waitingTranslateRevision = nil

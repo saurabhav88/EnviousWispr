@@ -72,8 +72,13 @@ final class HotkeyController {
   /// #5005 §3.9: the selected model's translation eligibility changed; the hotkey service arms or
   /// disarms Record and translate on it.
   func setRecordTranslatedEligible(_ eligible: Bool) {
-    if hotkeyService.recordTranslatedEligible != eligible { translateEligibilityRevision &+= 1 }
+    let changed = hotkeyService.recordTranslatedEligible != eligible
+    if changed { translateEligibilityRevision &+= 1 }
     hotkeyService.recordTranslatedEligible = eligible
+    // A Translate press still waiting for a meeting's engine turn is no longer the user's request
+    // once its key changed: end it now, so the wait does not keep the Cancel shortcut (Escape)
+    // armed for a recording that can never start. Other waits and running takes are untouched.
+    if changed { starter.endStaleWaitingTranslateStart() }
   }
 
   /// #5005 §3.9: a Translate start admitted under `revision` may still create its take only while
