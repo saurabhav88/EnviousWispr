@@ -3363,7 +3363,7 @@
       }
     },
     "%lld of %lld installed on this Mac" : {
-      "comment" : "AI Polish, Ollama: pill on the Download more models card. The numbers count the models that run on this Mac.\nLive Preview: actual installed and total language counts from the loaded macOS inventory.",
+      "comment" : "AI Polish, Ollama: pill on the Download more models card. The numbers count the models that run on this Mac.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3387,6 +3387,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld instalados en este Mac"
+          }
+        }
+      }
+    },
+    "%lld of %lld on this Mac" : {
+      "comment" : "Live Preview Languages row: languages installed on this Mac out of all the languages macOS offers. Not \"installed\", so it does not read as the Installed list in the Languages window (#5282).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld on this Mac"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld auf diesem Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur ce Mac : %1$lld sur %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld en este Mac"
           }
         }
       }
