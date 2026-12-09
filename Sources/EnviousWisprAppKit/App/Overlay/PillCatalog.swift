@@ -574,8 +574,8 @@ enum PillCatalog {
 
   /// The clipboard-fallback pill, one owner for both wordings.
   private static func clipboardFallback(id: PresentationID, text: String) -> PillDefinition {
-    // `PolishingOverlayView` pins no width, so the pill is measured from its text; the 2.5 s
-    // dwell is `scheduleAutoDismiss`'s own default at the shipped site.
+    // `PolishingOverlayView` pins no width, so the pill is measured from its text; it keeps the
+    // 2.5 s dwell the clipboard-fallback pill has always had.
     notice(
       id: id, kind: .processing, text: text, width: .measured,
       expiry: .after(seconds: 2.5))
