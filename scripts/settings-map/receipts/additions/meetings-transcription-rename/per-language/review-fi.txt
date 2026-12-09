@@ -1,0 +1,22 @@
+{
+  "meetings.tab.models": {
+    "language": "fi",
+    "title": "litterointi",
+    "words": [],
+    "phrases": [
+      "EnviousMeetin litterointiasetukset",
+      "kokouksen esikatselun ja litteroinnin asetukset",
+      "kuka sanoi mitä kokouksessa"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "fi",
+    "title": "litterointimalli",
+    "words": [],
+    "phrases": [
+      "vaihda kokouksen jälkeen käytettävää litterointimallia",
+      "mikä malli litteroi koko kokouksen",
+      "Parakeet vai Whisper kokouksen litterointiin"
+    ]
+  }
+}

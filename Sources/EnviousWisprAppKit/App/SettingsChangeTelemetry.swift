@@ -188,6 +188,8 @@ enum SettingsProjection {
     case .meetingOnboardingComplete: return []
     // #4017: no settings delta yet; the calendar permission answer rides on `meeting.setup`.
     case .meetingUseCalendarForNames: return []
+    // Never emit personal user name or company profile text to telemetry.
+    case .meetingSummaryUserName, .meetingSummaryUserContext: return []
     // #4012: `meeting.call_prompt` carries the mode with every answer; the counters are state.
     case .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
       .meetingCallFirstTipShown:
@@ -413,7 +415,8 @@ enum SettingsProjection {
   /// logical EXCEPT the three already emitted as dedicated typed snapshot fields
   /// (`recording_mode`, `llm_provider`, `filler_removal`), so keys never collide.
   @MainActor
-  static func snapshotConfig(_ settings: SettingsManager, list: CloudModelList?) -> [String: String] {
+  static func snapshotConfig(_ settings: SettingsManager, list: CloudModelList?) -> [String: String]
+  {
     let typed: Set<Logical> = [.recordingMode, .llmProvider, .fillerRemoval]
     var out: [String: String] = [:]
     for logical in Logical.allCases where !typed.contains(logical) {
@@ -454,6 +457,7 @@ enum SettingsProjection {
     // manifest contract (`effectiveLLMModel` returns `eg-1`), never user
     // input, so verbatim is safe by construction.
     case .egOne: return LLMProvider.egOneModelName
+    case .egM: return LLMProvider.egMModelName
     case .s1Mini: return LLMProvider.s1MiniModelName
     case .none: return "none"
     case .ollama:
@@ -542,8 +546,9 @@ final class SettingsChangeTelemetry {
   /// `from` is re-projected from this under the flush's list, never taken from a string
   /// projected under an older list: a list refresh alone must not read as a model change.
   private var committedModelInput: [SettingsProjection.Logical: SettingsProjection.ModelInput] = [:]
-  private var pendingOriginalModelInput: [SettingsProjection.Logical: SettingsProjection.ModelInput] =
-    [:]
+  private var pendingOriginalModelInput:
+    [SettingsProjection.Logical: SettingsProjection.ModelInput] =
+      [:]
   /// Burst source per logical: last-writer-wins, the source of the most recent write in the
   /// window (see `enqueue`).
   private var pendingSource: [SettingsProjection.Logical: Source] = [:]
@@ -641,7 +646,8 @@ final class SettingsChangeTelemetry {
     // Read now, while the writer's scope is open; the flags are restored before `flush`.
     #if DEBUG
       let source: Source =
-        settings.isDevControlWrite ? .devControl : (settings.isApplyingSystemWrite ? .system : .user)
+        settings.isDevControlWrite
+        ? .devControl : (settings.isApplyingSystemWrite ? .system : .user)
     #else
       let source: Source = settings.isApplyingSystemWrite ? .system : .user
     #endif
@@ -702,7 +708,8 @@ final class SettingsChangeTelemetry {
     // #4353 D6: ONE list for the whole comparison, `from` and `to` alike.
     let list = cloudModelList()
     for (logical, stored) in pending {
-      let original = pendingInputs[logical].map { SettingsProjection.project($0, list: list) } ?? stored
+      let original =
+        pendingInputs[logical].map { SettingsProjection.project($0, list: list) } ?? stored
       let latest = SettingsProjection.value(for: logical, settings: settings, list: list)
       committedModelInput[logical] = SettingsProjection.modelInput(for: logical, settings: settings)
       guard latest != original else {

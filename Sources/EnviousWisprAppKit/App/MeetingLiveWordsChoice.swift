@@ -56,8 +56,33 @@ enum MeetingLiveWordsChoice {
   /// applied, so a Mac in Norwegian Bokmål (`nb-NO`) reads as the catalogue's `no`. Universal's
   /// languages and the transcript's are catalogue codes; Apple matches its own tags by base code.
   static func catalogueCode(_ tag: String) -> String {
-    LanguageLockOptions.catalogueCode(forPackTag: tag) ?? baseCode(tag)
+    // #5282: Apple's Hong Kong Chinese is Cantonese, the catalogue's `yue`, never Mandarin `zh`.
+    if isSpokenCantonese(tag) { return "yue" }
+    return LanguageLockOptions.catalogueCode(forPackTag: tag) ?? baseCode(tag)
   }
+
+  /// #5282: the languages Universal's preview model can decode: the catalogue without Cantonese.
+  /// Its Whisper Small model rejects `yue` (`TRANSCRIBE_ERR_UNSUPPORTED_LANGUAGE`, measured in the
+  /// #5282 Codex review run r7); only Large v3 has it. So a switch from Apple's Cantonese clears
+  /// the language and asks for a choice, never a silent Mandarin.
+  static let universalLanguageCodes: Set<String> = Set(LanguageCatalog.all.map(\.code))
+    .subtracting(["yue"])
+
+  /// #5282: whether `tag` names spoken Cantonese. Apple's pack tags `zh-HK` and `zh-Hant-HK`
+  /// and `yue` do; a Simplified Hong Kong locale (`zh-Hans-HK`, a system locale guess) is
+  /// Mandarin, as Apple's own resolver reads it (`zh-CN`).
+  static func isSpokenCantonese(_ tag: String) -> Bool {
+    guard ApplePreviewEngineResolver.isCantonese(tag) else { return false }
+    return Locale.Language.Components(identifier: tag).script?.identifier != "Hans"
+  }
+
+  /// #5282: the region a bare code downloads in when this Mac's region is not one Apple offers
+  /// for that language. Apple's own equivalent for a bare code can be a minority region
+  /// (measured on macOS 27: `fr` gives `fr-CH`, `it` gives `it-CH`, `en` gives `en-IN`).
+  static let primaryAppleRegion: [String: String] = [
+    "en": "en-US", "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "it": "it-IT", "pt": "pt-BR",
+    "zh": "zh-CN", "yue": "zh-HK", "ja": "ja-JP", "ko": "ko-KR", "nl": "nl-NL",
+  ]
 
   // MARK: - Resolution
 
@@ -105,6 +130,15 @@ enum MeetingLiveWordsChoice {
         : .notDownloaded(engine: .apple, language: language)
     case .universal:
       let code = catalogueCode(language)
+      // #5282: Cantonese saved with Universal before Universal lost it (its model cannot decode
+      // `yue`). `Initializer.run` moves it to Apple's Cantonese on the first read; until then it
+      // keeps the #4325 Apple stand-in while the model is not downloaded, as before. With the
+      // model installed, or no Apple engine, it cannot run, so it reads as not set up. New
+      // choices never offer Universal Cantonese.
+      if code == "yue", !inventory.universalCodes.contains(code) {
+        return inventory.universalInstalled || !inventory.appleAvailable
+          ? .notSetUp(suggestion: nil) : .notDownloaded(engine: .universal, language: code)
+      }
       guard inventory.universalCodes.contains(code) else { return .notSetUp(suggestion: nil) }
       return inventory.universalInstalled
         ? .ready(engine: .universal, language: code)
@@ -189,8 +223,10 @@ enum MeetingLiveWordsChoice {
       let chinese = ["zh", "yue"].contains(requested.languageCode?.identifier ?? "")
       let cantonese = ApplePreviewEngineResolver.isCantonese(fullMatch ?? code)
       let inScript: (String) -> Bool = { tag in
-        guard let script else { return true }
+        // #5282: the spoken language holds for a bare code too (`zh` never takes `zh-HK`, `yue`
+        // never takes `zh-CN`); only the script check is skipped without a region or script.
         if chinese, ApplePreviewEngineResolver.isCantonese(tag) != cantonese { return false }
+        guard let script else { return true }
         let maximal = Locale.Language(identifier: tag).maximalIdentifier
         return Locale.Language.Components(identifier: maximal).script == script
       }
@@ -204,10 +240,23 @@ enum MeetingLiveWordsChoice {
       {
         return installed
       }
-      guard let resolved, inventory.appleSupportedTags.contains(resolved), inScript(resolved) else {
-        return nil
+      // #5282: Apple writes Cantonese two ways (`zh-HK`, `yue-CN`), with different base codes,
+      // so the match above misses an installed pack spelled the other way. A Cantonese request
+      // takes any installed Cantonese pack in its script before it asks for a download.
+      if cantonese,
+        let tag = inventory.appleInstalledTags.filter({
+          ApplePreviewEngineResolver.isCantonese($0) && inScript($0)
+        }).sorted().first
+      {
+        return tag
       }
-      return resolved
+      // #5282: the download target. A full-tag match stays Apple's own; a bare code prefers this
+      // Mac's region, then the language's main region, then Apple's equivalent.
+      let targets: [String?] =
+        fullMatch != nil ? [fullMatch] : [regional, primaryAppleRegion[base], resolved]
+      return targets.compactMap { $0 }.first {
+        inventory.appleSupportedTags.contains($0) && inScript($0)
+      }
     case .universal:
       let catalogue = catalogueCode(code)
       return inventory.universalCodes.contains(catalogue) ? catalogue : nil
@@ -221,8 +270,10 @@ enum MeetingLiveWordsChoice {
     appleEquivalent: @Sendable (String) async -> String?
   ) async -> String? {
     guard let current else { return nil }
+    // #5282: Cantonese stays Cantonese across a switch (its base code alone reads as Mandarin).
+    let from = isSpokenCantonese(current) ? "yue" : baseCode(current)
     return await language(
-      for: engine, from: baseCode(current), inventory: inventory, appleEquivalent: appleEquivalent)
+      for: engine, from: from, inventory: inventory, appleEquivalent: appleEquivalent)
   }
 
   /// The first engine, Apple then Universal, that can run `code` now; else the first that has it
@@ -276,7 +327,7 @@ enum MeetingLiveWordsChoice {
     return Inventory(
       appleAvailable: apple.available, appleSupportedTags: apple.supported,
       appleInstalledTags: apple.installed, universalInstalled: await universalAdmitted(),
-      universalCodes: Set(LanguageCatalog.all.map(\.code)),
+      universalCodes: universalLanguageCodes,
       macRegion: Locale.current.region?.identifier)
   }
 
@@ -353,6 +404,9 @@ extension MeetingLiveWordsChoice {
       let settings = environment.settings
       let generation = settings.meetingLiveWordsChoiceGeneration
       let inventory = await environment.inventory()
+      if let moved = await moveSavedUniversalCantonese(generation: generation, inventory: inventory) {
+        return moved
+      }
       let resolution = await MeetingLiveWordsChoice.resolve(
         engine: settings.meetingLiveWordsEngine, language: settings.meetingLiveWordsLanguage,
         guess: settings.languageMode, inventory: inventory,
@@ -368,6 +422,31 @@ extension MeetingLiveWordsChoice {
         settings.commitMeetingLiveWordsChoice(engine: engine, language: language)
       }
       return resolution
+    }
+
+    /// #5282: Universal's preview model cannot decode Cantonese, so a Universal Cantonese saved
+    /// before this change could never run on Universal, and a Universal download would not help.
+    /// Apple's Cantonese is what its #4325 stand-in already ran, so the choice moves there once,
+    /// the same language an engine switch would keep. Nil, writing nothing, for any other
+    /// choice, when Apple has no Cantonese here, or when the user changed the choice meanwhile.
+    private func moveSavedUniversalCantonese(generation: UInt64, inventory: Inventory) async
+      -> Resolution?
+    {
+      let settings = environment.settings
+      guard settings.meetingLiveWordsEngine == .universal,
+        let saved = settings.meetingLiveWordsLanguage,
+        MeetingLiveWordsChoice.catalogueCode(saved) == "yue",
+        !inventory.universalCodes.contains("yue"),
+        let tag = await MeetingLiveWordsChoice.language(
+          for: .apple, from: "yue", inventory: inventory,
+          appleEquivalent: environment.appleEquivalent)
+      else { return nil }
+      // No suspension from here to the commit.
+      guard settings.meetingLiveWordsChoiceGeneration == generation,
+        settings.meetingLiveWordsEngine == .universal, settings.meetingLiveWordsLanguage == saved
+      else { return nil }
+      settings.commitMeetingLiveWordsChoice(engine: .apple, language: tag)
+      return MeetingLiveWordsChoice.explicit(engine: .apple, language: tag, inventory: inventory)
     }
 
     /// This Mac's inventory and Apple's equivalence lookup, the same ones Start resolves with, so

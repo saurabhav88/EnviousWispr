@@ -87,7 +87,7 @@ enum CloudModelRoutine {
     case .openAI: return KeychainManager.openAIKeyID
     case .claude: return KeychainManager.claudeKeyID
     case .gemini: return KeychainManager.geminiKeyID
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
     }
   }
 
@@ -210,7 +210,7 @@ enum CloudModelRoutine {
         keychainManager: keychain, cloudModelList: list, requestExecutor: executor)
     case .gemini:
       return GeminiConnector(keychainManager: keychain, requestExecutor: executor)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return nil
     }
   }
@@ -245,7 +245,7 @@ enum CloudModelRoutine {
       }
     case .claude:
       return .claude(shape: capabilities.claudeRequestShape)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return nil
     }
   }

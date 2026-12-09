@@ -178,6 +178,7 @@ package final class WisprBootstrapper {
   /// #3438: the AI polish setup warnings as ONE slot (the `learnFromEdits` shape): which cloud
   /// keys are saved, and which warnings may show.
   let polishSetup: PolishSetupWiring
+  let egmSummaryEngine: EGMSummaryEngine
   /// #5073: once-per-launch discovery card when dictating into a remote desktop app while
   /// `remoteDesktopPasteMode == .off`.
   let remoteDesktopDiscovery: RemoteDesktopDiscoveryPresenter
@@ -528,8 +529,10 @@ package final class WisprBootstrapper {
       // #3147: the one dictation recording archive.
       recordingArchive: recordingArchive)
     transcriptCoordinator.catalogSession = HistoryCatalogSession(
-      changes: historySourceChanges, sources: transcriptStore.historyCatalogSources(meetings: meetingStore),
-      directory: AppConstants.appSupportURL.appendingPathComponent("HistoryCatalog", isDirectory: true))
+      changes: historySourceChanges,
+      sources: transcriptStore.historyCatalogSources(meetings: meetingStore),
+      directory: AppConstants.appSupportURL.appendingPathComponent(
+        "HistoryCatalog", isDirectory: true))
     // #3147 §3.3: History opens on the tab the user left it on.
     transcriptCoordinator.browser.restoreHistoryTab(settings.lastHistoryTab)
     transcriptCoordinator.browser.onHistoryTabSelected = { [weak settings] tab in
@@ -585,7 +588,8 @@ package final class WisprBootstrapper {
       modelDelivery: modelDelivery, settings: settings, engineMutationScope: engineMutationScope,
       removeModel: SpeechModelLibrary.whisperRemoveAction(speechModels))
     speechModels.attachWhisper(
-      .init(setupService: whisper.setupService, migration: whisper.migration, removal: whisper.removal))
+      .init(
+        setupService: whisper.setupService, migration: whisper.migration, removal: whisper.removal))
     // The first Parakeet installation read (joins the launch migration started just above).
     speechModels.refreshParakeet()
     // #4578: whether an interrupted removal left Parakeet bytes behind.
@@ -681,7 +685,9 @@ package final class WisprBootstrapper {
       let adapter: EGOneDeliveryAdapter?
       let runtime: LocalPolishRuntime
     }
-    func makeEGOne(_ size: EGOneSize, facts factsResource: String, delivery deliveryResource: String)
+    func makeEGOne(
+      _ size: EGOneSize, facts factsResource: String, delivery deliveryResource: String
+    )
       -> EGOneSizeWiring
     {
       let facts = try? EGOneManifest.loadBundled(resourceName: factsResource)
@@ -736,11 +742,6 @@ package final class WisprBootstrapper {
     let egOneOtherSizes: [(size: EGOneSize, wiring: EGOneSizeWiring)] = [
       (.mini, egOneMini), (.micro, egOneMicro),
     ]
-    let egOneManifests: [LocalPolishModelID: EGOneManifest] = [
-      LocalPolishModelID.egOne(.full): egOneFull.facts,
-      LocalPolishModelID.egOne(.mini): egOneMini.facts,
-      LocalPolishModelID.egOne(.micro): egOneMicro.facts,
-    ].compactMapValues { $0 }
     let egOneRuntime = egOneFull.runtime
 
     // The upgrade coordinator belongs to the FULL size, whatever size the user prefers: it
@@ -1360,7 +1361,9 @@ package final class WisprBootstrapper {
             devices: audioDeviceList.availableInputDevices,
             // #4021 / #4934: presentation-only socket hint stays aligned with the Settings picker's
             // display facts (`snapshotState.snapshot`), without relaxing `.current` routing checks.
-            resolvedAutoInputDeviceID: { audioDeviceList.snapshotState.snapshot?.resolvedAutoDeviceID }))
+            resolvedAutoInputDeviceID: {
+              audioDeviceList.snapshotState.snapshot?.resolvedAutoDeviceID
+            }))
       },
       // **THE SEAM PHASE 3 LEFT, NOW SPENT** (#2376 Phase 4, C6). It is a closure
       // so that it can be: the director lives for the app's lifetime, so a stored
@@ -1418,7 +1421,8 @@ package final class WisprBootstrapper {
       inputs: .init(
         sources: { [localPolishRuntimes] in localPolishRuntimes.all },
         setupComplete: { [settings] in settings.onboardingState == .completed },
-        summaryHoldsServer: { [localPolishRuntimes] in localPolishRuntimes.summaryHeldModel != nil },
+        summaryHoldsServer: { [localPolishRuntimes] in localPolishRuntimes.summaryHeldModel != nil
+        },
         modelName: { model in
           if let size = model.size { return EGOneSizeCardCopy.title(size) }
           return model.provider.displayName
@@ -1649,6 +1653,14 @@ package final class WisprBootstrapper {
       if key == .meetingFollowsCallMute {
         meetingBox.coordinator?.muteFollowingChanged()
       }
+      if key == .meetingOnboardingComplete || key == .meetingSummaryLLMProvider {
+        modelDelivery.refreshEGMAutoDownload()
+      }
+      if key == .meetingSummaryLLMProvider, settings.effectiveMeetingSummaryLLMProvider != .egM {
+        Task { @MainActor in
+          await meetingBox.coordinator?.summaries?.resumeAfterModelDownload()
+        }
+      }
       // #5034: call-detection setting changes arm or park the demand-driven presentation clock.
       if key == .meetingOnboardingComplete || key == .meetingCallDetection
         || key == .meetingCallAppsOff || key == .meetingCallNoCounts
@@ -1856,12 +1868,14 @@ package final class WisprBootstrapper {
       // #3289: start loading the word check behind the recovered recording's transcription when
       // its frozen polish engine uses it (the model is no longer loaded at launch).
       // #3853: and the output classifier counts the replay as a consumer, by the same provider.
-      onReplayWillTranscribe: { [weak checkerEligibility, weak settingsSync, settings] provider, allowsLearnedFixes in
+      onReplayWillTranscribe: {
+        [weak checkerEligibility, weak settingsSync, settings] provider, allowsLearnedFixes in
         checkerEligibility?.wordCheck?.recoveryStarted(
           needsWordCheck: allowsLearnedFixes && !LearnedWordCheckerEngine.hasOwnChecker(provider))
         settingsSync?.outputClassifierRecoveryStarted(provider: provider, settings: settings)
       },
-      onReplayFinished: { [weak checkerEligibility, weak settingsSync, settings] provider, allowsLearnedFixes in
+      onReplayFinished: {
+        [weak checkerEligibility, weak settingsSync, settings] provider, allowsLearnedFixes in
         checkerEligibility?.wordCheck?.recoveryFinished(
           needsWordCheck: allowsLearnedFixes && !LearnedWordCheckerEngine.hasOwnChecker(provider))
         settingsSync?.outputClassifierRecoveryFinished(provider: provider, settings: settings)
@@ -2069,7 +2083,8 @@ package final class WisprBootstrapper {
     }
     // #1171 — after a recovery scan finishes (engine free again), poke the
     // coordinator so an engine switch deferred while recovery held the engine applies.
-    recoveryCoordinator.onDiscardOfferEnded = { [weak recordingOverlay, menuBarControllerHolder] offer in
+    recoveryCoordinator.onDiscardOfferEnded = {
+      [weak recordingOverlay, menuBarControllerHolder] offer in
       recordingOverlay?.dismissRecoveryNotice(for: offer)
       menuBarControllerHolder.controller?.removeRecoveryDiscard(offer)
     }
@@ -2667,26 +2682,31 @@ package final class WisprBootstrapper {
     // returned, so a warm that fails still refuses.
     let ensureSelectedEngineReady:
       @MainActor (ASRBackendType?) async -> FileImportCoordinator.EngineReadiness = {
-      [weak engineCoordinator, activeEngine, settings, asrManager] fileBackend in
-      guard let engineCoordinator else { return .notReady }
-      switch await engineCoordinator.ensureSelectedReadyForPress() {
-      case .ready: return .ready
-      case .notInstalled: return .notInstalled
-      case .notReady:
-        if let fileBackend {
-          let needsRetry = await engineCoordinator.confirmSelectedEngineRequiresRetry(fileBackend)
-          // Convergence can give up while a different engine is still busy.
-          guard settings.selectedBackend == fileBackend, asrManager.activeBackendType == fileBackend
-          else { return .notReady }
-          if needsRetry { return .requiresExplicitRetry }
+        [weak engineCoordinator, activeEngine, settings, asrManager] fileBackend in
+        guard let engineCoordinator else { return .notReady }
+        switch await engineCoordinator.ensureSelectedReadyForPress() {
+        case .ready: return .ready
+        case .notInstalled: return .notInstalled
+        case .notReady:
+          if let fileBackend {
+            let needsRetry = await engineCoordinator.confirmSelectedEngineRequiresRetry(fileBackend)
+            // Convergence can give up while a different engine is still busy.
+            guard settings.selectedBackend == fileBackend,
+              asrManager.activeBackendType == fileBackend
+            else { return .notReady }
+            if needsRetry { return .requiresExplicitRetry }
+          }
+          if (try? await activeEngine.load()) != nil, await activeEngine.isLoaded() {
+            return .ready
+          }
+          if let fileBackend,
+            await engineCoordinator.confirmSelectedEngineRequiresRetry(fileBackend)
+          {
+            return .requiresExplicitRetry
+          }
+          return .notReady
         }
-        if (try? await activeEngine.load()) != nil, await activeEngine.isLoaded() { return .ready }
-        if let fileBackend, await engineCoordinator.confirmSelectedEngineRequiresRetry(fileBackend) {
-          return .requiresExplicitRetry
-        }
-        return .notReady
       }
-    }
     // **The disarm/re-arm pair, handed over as a pair.** A dictation minutes
     // earlier arms a timer under the user's model-unload setting, and its
     // mutation gate does not consult `EngineLease`, so it could fire mid-import
@@ -2890,8 +2910,10 @@ package final class WisprBootstrapper {
         // check now for a run whose FROZEN engine has no checker of its own, so the first part finds
         // it loading or ready. Opening the page or a refused claim never reaches this line.
         checkerEligibility.wordCheck?.fileImportStarted(
-          needsWordCheck: snapshot.allowsLearnedFixes && !LearnedWordCheckerEngine.hasOwnChecker(
-            LLMProvider(rawValue: snapshot.llmProvider) ?? .none))
+          needsWordCheck: snapshot.allowsLearnedFixes
+            && !LearnedWordCheckerEngine.hasOwnChecker(
+              LLMProvider(rawValue: snapshot.llmProvider) ?? .none)
+        )
         var configuration = FileImportSettingsFreeze.configuration(
           for: snapshot,
           ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
@@ -3059,7 +3081,8 @@ package final class WisprBootstrapper {
           }
           return FileImportPolishGate.readiness(
             provider: provider,
-            savedKey: FileImportPolishGate.savedKey(for: provider, keychain: keychainManager, presence: savedKeyPresence),
+            savedKey: FileImportPolishGate.savedKey(
+              for: provider, keychain: keychainManager, presence: savedKeyPresence),
             hasUnsavedKeyDraft: false,
             importOllamaModel: settings.fileImportLLMProvider == nil
               ? settings.ollamaModel : settings.fileImportOllamaModel,
@@ -3165,6 +3188,12 @@ package final class WisprBootstrapper {
             },
             s1MiniState: { [localPolishRuntimes] in
               localPolishRuntimes.runtime(for: .singleModel(for: .s1Mini))?.installState
+            },
+            egmDownload: { [modelDelivery] in modelDelivery.startEGMDownload() },
+            egmCancel: { [modelDelivery] in modelDelivery.cancelEGMDownload() },
+            egmRemove: { [modelDelivery] in modelDelivery.removeEGMModel() },
+            egmState: { [modelDelivery] in
+              modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState
             }),
           dictation: devControlDictation,
           credentials: CredentialWriter(
@@ -3318,7 +3347,8 @@ package final class WisprBootstrapper {
       offlineModeAdmission: concreteASRManager,
       meetingSelection: { [parakeetUpgrade] in await parakeetUpgrade.meetingSelection() },
       parakeet: MeetingWiring.ParakeetInstallation(
-        installed: { [weak speechModels] in await speechModels?.freshInstalled(.parakeet) ?? false },
+        installed: { [weak speechModels] in await speechModels?.freshInstalled(.parakeet) ?? false
+        },
         installedNow: { [weak speechModels] in speechModels?.installedSnapshot(.parakeet) == true }),
       modelUseGate: modelDelivery.controller.meetingModelUseGate,
       isDeliveryEnabled: { [modelDelivery] in modelDelivery.parakeetHandle?.isEnabled() ?? false },
@@ -3361,7 +3391,8 @@ package final class WisprBootstrapper {
             case .offline: finished = true
             case .low: finished = false
             }
-            let segments = try await modelDelivery.withSpeakerModelUse(finished: finished) { directory in
+            let segments = try await modelDelivery.withSpeakerModelUse(finished: finished) {
+              directory in
               try await MeetingNeuralSpeakerAnalyzer.analyze(
                 audio, directory: directory, preset: request.preset,
                 canContinue: {
@@ -3374,32 +3405,35 @@ package final class WisprBootstrapper {
           }
         })
     }
-    // #4319: an EG-1 summary waits while a file import holds a bundled server.
-    meetingInputs.importPinnedLocalProvider = {
-      fileImportCoordinatorForGates?.pinnedLocalPolishProvider
-        ?? transcriptRetranscriptionForGates?.heldRun?.configuration.localPolishModel?.provider
-        ?? historyRepolishForGates?.heldRun?.configuration.localPolishModel?.provider
-    }
-    // #4319: EG-1 summaries borrow the bundled server and give it back to dictation's engine
-    // through the same forced reconcile a file import uses.
-    meetingInputs.egOneSummaryEngine = EGOneSummaryEngine(
-      runtimes: localPolishRuntimes,
-      // #4473: a summary freezes its model like every other piece of work.
-      model: { [settings] in settings.polishModelID(for: .egOne) },
-      // Each published size's own runtime facts; a size with none is not ready.
-      manifest: { egOneManifests[$0] },
-      restoreSelection: { [weak settingsSync, settings] in
-        settingsSync?.retryDeferredEGOneDeactivation(settings: settings, forceReconciliation: true)
+    let egmSummaryEngine = EGMSummaryEngine(
+      customVocabulary: { [weak customWordsCoordinator] in
+        guard let words = customWordsCoordinator?.customWords else { return "" }
+        return EGMSummaryEngine.formatVocabularyHint(words)
+      },
+      modelDirectory: { [weak modelDelivery] in
+        modelDelivery?.egmDirectory ?? EGMSummaryEngine.defaultModelDirectory
+      },
+      isAdmitted: { [weak modelDelivery] in
+        guard let modelDelivery else { return false }
+        return !modelDelivery.isRemovingEGM && modelDelivery.egmHandle != nil
+          && modelDelivery.egmState == .admitted
       })
+    self.egmSummaryEngine = egmSummaryEngine
+    meetingInputs.egmSummaryEngine = egmSummaryEngine
+    meetingInputs.isEGMWaitingForDownload = { [weak modelDelivery] in
+      modelDelivery?.isEGMWaitingForDownload ?? false
+    }
     meetingInputs.presentSummaryLimit = {
-      [weak recordingOverlay, weak navigationCoordinator, weak appWindowCoordinator] failure, isCurrent in
-      recordingOverlay?.present(.meetingSummaryLimit(
-        provider: failure.provider, isStillWanted: isCurrent,
-        onChooseEngine: {
-          guard let navigationCoordinator, let appWindowCoordinator else { return }
-          MeetingSummarySettingsLink.highlightChoice(navigationCoordinator)
-          appWindowCoordinator.showWindow()
-        }))
+      [weak recordingOverlay, weak navigationCoordinator, weak appWindowCoordinator]
+      failure, isCurrent in
+      recordingOverlay?.present(
+        .meetingSummaryLimit(
+          provider: failure.provider, isStillWanted: isCurrent,
+          onChooseEngine: {
+            guard let navigationCoordinator, let appWindowCoordinator else { return }
+            MeetingSummarySettingsLink.highlightChoice(navigationCoordinator)
+            appWindowCoordinator.showWindow()
+          }))
     }
     let refreshRules: @Sendable () -> Void = {
       Task.detached(priority: .utility) {
@@ -3419,9 +3453,10 @@ package final class WisprBootstrapper {
     }
     // #4013 13B: one owner of the microphone watcher for call prompts and speaker capture.
     let callSources = CallSourceDiscovery(
-      dependencies: .init(snapshot: { rule, pid, retained in
-        await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, retained: retained)
-      }, now: callDetectionNow))
+      dependencies: .init(
+        snapshot: { rule, pid, retained in
+          await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, retained: retained)
+        }, now: callDetectionNow))
     meetingInputs.callSources = callSources
     meetingInputs.liveVocabulary = { [weak livePreview] in
       livePreview?.vocabularySnapshot()
@@ -3436,7 +3471,8 @@ package final class WisprBootstrapper {
       transcribeShared: { [whisperBackend] samples, language in
         try await whisperBackend.transcribeForMeeting(audioSamples: samples, language: language)
       },
-      ownLoad: { [meetingWhisperEngine] path in try await meetingWhisperEngine.load(modelPath: path) },
+      ownLoad: { [meetingWhisperEngine] path in try await meetingWhisperEngine.load(modelPath: path)
+      },
       ownTranscribe: { [meetingWhisperEngine] samples, language in
         try await meetingWhisperEngine.transcribe(samples: samples, language: language)
       },
@@ -3465,7 +3501,8 @@ package final class WisprBootstrapper {
     }
     // #3147 PR3: the original files, read through the same arbiter the line above stops, so a
     // relink this owner writes is recognised as its own (`ImportedSources.afterSourceWrite`).
-    let importedSources = ImportedSources(coordinator: transcriptCoordinator, arbiter: playbackArbiter)
+    let importedSources = ImportedSources(
+      coordinator: transcriptCoordinator, arbiter: playbackArbiter)
     let importedModelCatalog = ImportedModelCatalog(
       parakeetSelections: { [parakeetUpgrade] in await parakeetUpgrade.importSelections() },
       whisperModelPath: whisper.admittedModelPath,
@@ -3476,23 +3513,27 @@ package final class WisprBootstrapper {
     // #3147 PR3: Transcribe again with. Same `.fileImport` lease and the same cleanup runner and
     // polisher hold as Transcribe a File (the lease keeps the two from overlapping), the chosen
     // model on its own copy, and the wizard's release retries afterwards.
-    let freezeHistoryCleanup: @MainActor (ASRBackendType, HistoryPolishChoice?, Bool) -> ImportedFileTranscriber.FrozenRun = {
-      backend, choice, appliesDictionaryCleanup in
-      let snapshot = FileImportSettingsFreeze.snapshot(
-        settings: settings, backend: backend, polishOverride: choice,
-        appliesDictionaryCleanup: appliesDictionaryCleanup)
-      fileImportRunner.freeze(
-        settings: snapshot, vocabulary: customWordsPropagator.corrector,
-        cloudModelList: cloudModelList.snapshot?.list)
-      checkerEligibility.wordCheck?.fileImportStarted(
-        needsWordCheck: snapshot.allowsLearnedFixes && !LearnedWordCheckerEngine.hasOwnChecker(
-          LLMProvider(rawValue: snapshot.llmProvider) ?? .none))
-      let configuration = FileImportSettingsFreeze.configuration(
-        for: snapshot,
-        ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
-          ? ollamaRemoteness(snapshot.llmModel) : false)
-      return ImportedFileTranscriber.FrozenRun(settings: snapshot, configuration: configuration)
-    }
+    let freezeHistoryCleanup:
+      @MainActor (ASRBackendType, HistoryPolishChoice?, Bool) -> ImportedFileTranscriber.FrozenRun =
+        {
+          backend, choice, appliesDictionaryCleanup in
+          let snapshot = FileImportSettingsFreeze.snapshot(
+            settings: settings, backend: backend, polishOverride: choice,
+            appliesDictionaryCleanup: appliesDictionaryCleanup)
+          fileImportRunner.freeze(
+            settings: snapshot, vocabulary: customWordsPropagator.corrector,
+            cloudModelList: cloudModelList.snapshot?.list)
+          checkerEligibility.wordCheck?.fileImportStarted(
+            needsWordCheck: snapshot.allowsLearnedFixes
+              && !LearnedWordCheckerEngine.hasOwnChecker(
+                LLMProvider(rawValue: snapshot.llmProvider) ?? .none)
+          )
+          let configuration = FileImportSettingsFreeze.configuration(
+            for: snapshot,
+            ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
+              ? ollamaRemoteness(snapshot.llmModel) : false)
+          return ImportedFileTranscriber.FrozenRun(settings: snapshot, configuration: configuration)
+        }
     let historyCleanup = ImportedFileTranscriber.Cleanup(
       freeze: { freezeHistoryCleanup($0, nil, true) },
       prepareLocalPolish: { [localPolishRuntimes] configuration in
@@ -3568,7 +3609,9 @@ package final class WisprBootstrapper {
     let historyChoices = HistoryPolishChoices(
       settings: settings, monitor: polishSetupMonitorHolder, runtime: localPolishRuntimes,
       availability: aiAvailability, setup: setup, discovery: llmDiscovery,
-      savedKeys: savedKeyPresence, ollamaRemoteness: { ollamaRemoteness($0) })
+      savedKeys: savedKeyPresence, ollamaRemoteness: { ollamaRemoteness($0) },
+      egmState: { [modelDelivery] in modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState }
+    )
     let historyRepolish = HistoryRepolishRunner(
       choices: historyChoices.available(for:),
       refreshAvailability: {
@@ -3709,9 +3752,27 @@ package final class WisprBootstrapper {
     // #4936: after the meeting activity and its end are bound.
     modelDelivery.startMissingFinalSpeakerModel(
       isSetUp: { [settings] in settings.meetingOnboardingComplete })
+    modelDelivery.onEGMAdmitted = { [weak meetingCoordinator] in
+      Task { @MainActor in
+        await meetingCoordinator?.summaries?.resumeAfterModelDownload()
+      }
+    }
+    modelDelivery.onEGMStateChanged = { [polishSetupMonitorHolder] in
+      polishSetupMonitorHolder.summaryMonitor?.configurationOrEligibilityChanged()
+    }
+    modelDelivery.drainEGMHoldersBeforeRemoval = {
+      [weak meetingCoordinator, weak egmSummaryEngine] in
+      await meetingCoordinator?.summaries?.cancelEGMAttemptsForRemoval()
+      return await egmSummaryEngine?.stopForRemoval() ?? true
+    }
+    modelDelivery.startEGMAutoDownload(
+      isSetUp: { [settings] in settings.meetingOnboardingComplete },
+      isSummaryProviderEGM: { [settings] in settings.effectiveMeetingSummaryLLMProvider == .egM })
+    Task { await egmSummaryEngine.reapOrphansIfIdle() }
     self.meetingTranscriptEngineRow = MeetingTranscriptEngineRowModel(
       environment: .init(
-        settings: settings, whisperSetup: whisper.setupService))
+        settings: settings, whisperSetup: whisper.setupService,
+        isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false }))
     let meetingStartFlow = MeetingStartFlow(
       dependencies: .init(
         isSetUp: { [settings] in settings.meetingOnboardingComplete },
@@ -3750,7 +3811,8 @@ package final class WisprBootstrapper {
             installed: installed
           ).engine != nil
         },
-        showNoTranscriptionEngine: { [weak meetingBox, navigationCoordinator, appWindowCoordinator] in
+        showNoTranscriptionEngine: {
+          [weak meetingBox, navigationCoordinator, appWindowCoordinator] in
           if meetingBox?.callDetection?.showNoTranscriptionEngine() == true { return }
           navigationCoordinator.request(.meetings(.models))
           appWindowCoordinator.showWindow()
@@ -3761,7 +3823,8 @@ package final class WisprBootstrapper {
         promptMicrophone: { [permissions] in
           await permissions.requestMicrophoneAccess()
         },
-        startChecked: { [weak meetingCoordinator] entryPoint, captureCallSound, callApp, micOutcome in
+        startChecked: {
+          [weak meetingCoordinator] entryPoint, captureCallSound, callApp, micOutcome in
           guard let meetingCoordinator else { return .notIdle }
           return await meetingCoordinator.start(
             from: entryPoint, captureCallSound: captureCallSound, callApp: callApp,
@@ -3864,7 +3927,8 @@ package final class WisprBootstrapper {
         checkSwitchMicrophone: { [permissions] in
           await permissions.refreshMicrophoneStatusAsync(deadline: .now + .seconds(2))
         },
-        switchStartIsBlockedIgnoringMicrophone: { [weak meetingStartFlow, weak meetingCoordinator] in
+        switchStartIsBlockedIgnoringMicrophone: {
+          [weak meetingStartFlow, weak meetingCoordinator] in
           (meetingStartFlow?.detectedStartIsBlocked(includingMicrophone: false) ?? true)
             || (meetingCoordinator?.startWouldBeRefused(includingMicrophone: false) ?? true)
         },
@@ -3878,7 +3942,8 @@ package final class WisprBootstrapper {
     #if DEBUG
       self.callPopupPreviewController = CallPopupPreviewController(
         presenter: CallPromptPanel(
-          anchor: { [menuBarControllerHolder] in menuBarControllerHolder.controller?.statusItemFrame },
+          anchor: { [menuBarControllerHolder] in menuBarControllerHolder.controller?.statusItemFrame
+          },
           makePanel: overlayEffects.makePanel, capturable: true),
         realPopupIsShowing: { [callDetection] in callDetection.isPromptShowing },
         // The real prompt's uptime clock: changing the Mac's clock never moves a card's lifetime.
@@ -3970,11 +4035,15 @@ package final class WisprBootstrapper {
     // activation, since its warnings now show outside Settings; the refresh is single-flight.
     let summarySetupMonitor = PolishSetupMonitor(
       readInputs: {
-        [settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence] in
+        [
+          settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence,
+          modelDelivery
+        ] in
         PolishSetupInputs.live(
           settings: settings, localPolishRuntimes: localPolishRuntimes,
           aiAvailability: aiAvailability, setup: setup, llmDiscovery: llmDiscovery,
-          savedKeyPresence: savedKeyPresence, scope: .meetingSummary)
+          savedKeyPresence: savedKeyPresence, scope: .meetingSummary,
+          egmState: modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState)
       },
       ollamaRefresh: OllamaOffPageRefresh(
         requestOnce: { [weak setup] in setup?.requestOffPageOllamaRefresh() },
@@ -4126,9 +4195,11 @@ package final class WisprBootstrapper {
     // switch, and an active meeting (its final pass may still need Parakeet, own copy or
     // shared). With those refused, the dictation engine is the only resident copy left.
     speechModels.parakeetRemoval.refusal = {
-      [weak kernelDriver, weak whisperKernelDriver, weak engineCoordinator, weak engineLease,
-       liveRecordingState, weak recoveryCoordinator, weak diagnosticsCoordinator,
-       meetingIsActive] in
+      [
+        weak kernelDriver, weak whisperKernelDriver, weak engineCoordinator, weak engineLease,
+        liveRecordingState, weak recoveryCoordinator, weak diagnosticsCoordinator,
+        meetingIsActive
+      ] in
       let busy =
         kernelDriver?.currentSessionConfig != nil
         || whisperKernelDriver?.currentSessionConfig != nil
@@ -4412,12 +4483,14 @@ package final class WisprBootstrapper {
     afterHistory: @escaping @MainActor (@escaping @MainActor (Bool) -> Void) -> Bool
   ) -> Bool {
     liveCommitQuitWait.request(
-      observeFinish: { [transcriptCoordinator] in transcriptCoordinator.observeLiveCommitFinish($0) },
+      observeFinish: { [transcriptCoordinator] in transcriptCoordinator.observeLiveCommitFinish($0)
+      },
       observeMemory: { [customWordsCoordinator] in
         customWordsCoordinator.learnMemory.observeAcceptedTail($0)
       },
       observeSnippets: { [snippetsCoordinator] in snippetsCoordinator.observeAcceptedTail($0) },
-      closeAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] deadline, now in
+      closeAdmission: {
+        [dictationRuntime, customWordsCoordinator, snippetsCoordinator] deadline, now in
         dictationRuntime.closeDictationRequests()
         customWordsCoordinator.closeForQuit()
         customWordsCoordinator.learnMemory.closeAdmission(deadline: deadline, now: now)
@@ -4549,6 +4622,7 @@ package final class WisprBootstrapper {
     // parent exit (Codex r1 proved empirically); crash orphans are reaped by
     // the stale-sweep in LocalPolishProcessManager.start on next launch.
     localPolishRuntimes.egOne.terminateServerForAppQuit()
+    egmSummaryEngine.beginTermination()
     // #3853: children first, then native runtimes. Drop the word check's MLX model without
     // waiting (its cleanup runs off this thread), before the lifecycle flush and the
     // transcribe.cpp release below.
@@ -4687,82 +4761,82 @@ private struct AppHomesEnvironment: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-        .environment(b.navigationCoordinator)
-        .environment(b.diagnosticsCoordinator)
-        #if DEBUG
-          .environment(b.pillPreviewController)
-          .environment(b.callPopupPreviewController)
-        #endif
-        .environment(b.languageSuggestionPresenter)
-        .environment(b.updateCoordinatorHolder)
-        .environment(\.settingsKeyMonitor, b.settingsKeyMonitor)
-        .environment(\.pasteCompletionRegistry, b.pasteCompletionRegistry)
-        .environment(\.historyScrollMonitor, b.historyScrollMonitor)
-        .environment(\.historyClickMonitor, b.historyClickMonitor)
-        .environment(b.transcriptCoordinator)
-        .environment(b.fileImportCoordinator)
-        .environment(b.historyRepolish)
-        .environment(b.meetingCoordinator)
-        // #3147: Recordings settings and History's storage warning.
-        .environment(b.recordingRetention)
-        .environment(b.recordingUsage)
-        .environment(b.meetingStartFlow)
-        .environment(b.meetingOnboardingModel)
-        .environment(b.meetingLiveWordsRow)
-        .environment(b.meetingSpeakerLabels)
-        .environment(b.meetingTranscriptEngineRow)
-        .environment(b.liveRecordingState)
-        .environment(b.lastRecordingResult)
-        .environment(b.backendMetadata)
-        .environment(b.engineCoordinator)
-        .environment(b.modelDelivery)
-        // #4578: the speech-model owner the Settings engine rows read and command.
-        .environment(b.speechModels)
-        .environment(b.checkerEligibility)
-        .environment(b.dictationRuntime)
-        .environment(b.appWindowCoordinator)
-        .environment(b.previousApplicationTracker)
-        .environment(b.historyPaste)
-        .environment(b.historyMenu)
-        .environment(b.historyAudioExport)
-        // The nine view-facing homes (epic #763).
-        .environment(b.settings)
-        .environment(b.pillAppearance)
-        .environment(b.permissions)
-        .environment(b.customWordsCoordinator)
-        .environment(b.snippetsCoordinator)
-        .environment(b.contactsImportCoordinator)
-        .environment(b.setup)
-        .environment(\.egOneSizeCatalog, b.polishSetup.egOneSizeCatalog)
-        // #2649: both engines are `LocalPolishRuntime`, and `@Environment` keys by TYPE,
-        // so injecting the second directly would silently replace the first. The
-        // set names them instead.
-        .environment(b.localPolishRuntimes)
-        .environment(b.audioDeviceList)
-        // Only the microphone status view invokes this reader and observes capture changes.
-        // No second state owner or capture command; the diagnostic UID survives stop.
-        .environment(
-          \.microphoneCapturePresentation,
-          {
-            MicrophoneCapturePresentation(
-              isCapturing: b.liveRecordingState.audioCapture.isCapturing,
-              boundDeviceUID:
-                b.liveRecordingState.audioCapture.zeroSignalDiscriminatorDevice?.deviceUID)
-          }
-        )
-        .environment(b.aiAvailability)
-        .environment(b.llmDiscovery)
-        // #4353 D6: the cloud model list the model menus and labels read.
-        .environment(b.cloudModelList)
-        .environment(b.polishSetup.savedKeyPresence)
-        .environment(b.polishSetup.monitor)
-        .environment(b.polishSetup.summary)
-        .environment(b.vocabularyPackManager)
-        // #996: the Learning row's enabled state (auto-learn, 2026-09-21 plan).
-        .environment(b.learnFromEdits.availability)
-        .environment(\.asrManager, b.asrManager)
-        .environment(\.activeEngine, b.activeEngine)
-        .environment(\.keychainManager, b.keychainManager)
+      .environment(b.navigationCoordinator)
+      .environment(b.diagnosticsCoordinator)
+      #if DEBUG
+        .environment(b.pillPreviewController)
+        .environment(b.callPopupPreviewController)
+      #endif
+      .environment(b.languageSuggestionPresenter)
+      .environment(b.updateCoordinatorHolder)
+      .environment(\.settingsKeyMonitor, b.settingsKeyMonitor)
+      .environment(\.pasteCompletionRegistry, b.pasteCompletionRegistry)
+      .environment(\.historyScrollMonitor, b.historyScrollMonitor)
+      .environment(\.historyClickMonitor, b.historyClickMonitor)
+      .environment(b.transcriptCoordinator)
+      .environment(b.fileImportCoordinator)
+      .environment(b.historyRepolish)
+      .environment(b.meetingCoordinator)
+      // #3147: Recordings settings and History's storage warning.
+      .environment(b.recordingRetention)
+      .environment(b.recordingUsage)
+      .environment(b.meetingStartFlow)
+      .environment(b.meetingOnboardingModel)
+      .environment(b.meetingLiveWordsRow)
+      .environment(b.meetingSpeakerLabels)
+      .environment(b.meetingTranscriptEngineRow)
+      .environment(b.liveRecordingState)
+      .environment(b.lastRecordingResult)
+      .environment(b.backendMetadata)
+      .environment(b.engineCoordinator)
+      .environment(b.modelDelivery)
+      // #4578: the speech-model owner the Settings engine rows read and command.
+      .environment(b.speechModels)
+      .environment(b.checkerEligibility)
+      .environment(b.dictationRuntime)
+      .environment(b.appWindowCoordinator)
+      .environment(b.previousApplicationTracker)
+      .environment(b.historyPaste)
+      .environment(b.historyMenu)
+      .environment(b.historyAudioExport)
+      // The nine view-facing homes (epic #763).
+      .environment(b.settings)
+      .environment(b.pillAppearance)
+      .environment(b.permissions)
+      .environment(b.customWordsCoordinator)
+      .environment(b.snippetsCoordinator)
+      .environment(b.contactsImportCoordinator)
+      .environment(b.setup)
+      .environment(\.egOneSizeCatalog, b.polishSetup.egOneSizeCatalog)
+      // #2649: both engines are `LocalPolishRuntime`, and `@Environment` keys by TYPE,
+      // so injecting the second directly would silently replace the first. The
+      // set names them instead.
+      .environment(b.localPolishRuntimes)
+      .environment(b.audioDeviceList)
+      // Only the microphone status view invokes this reader and observes capture changes.
+      // No second state owner or capture command; the diagnostic UID survives stop.
+      .environment(
+        \.microphoneCapturePresentation,
+        {
+          MicrophoneCapturePresentation(
+            isCapturing: b.liveRecordingState.audioCapture.isCapturing,
+            boundDeviceUID:
+              b.liveRecordingState.audioCapture.zeroSignalDiscriminatorDevice?.deviceUID)
+        }
+      )
+      .environment(b.aiAvailability)
+      .environment(b.llmDiscovery)
+      // #4353 D6: the cloud model list the model menus and labels read.
+      .environment(b.cloudModelList)
+      .environment(b.polishSetup.savedKeyPresence)
+      .environment(b.polishSetup.monitor)
+      .environment(b.polishSetup.summary)
+      .environment(b.vocabularyPackManager)
+      // #996: the Learning row's enabled state (auto-learn, 2026-09-21 plan).
+      .environment(b.learnFromEdits.availability)
+      .environment(\.asrManager, b.asrManager)
+      .environment(\.activeEngine, b.activeEngine)
+      .environment(\.keychainManager, b.keychainManager)
       // #3147 PR3: the transcript owners.
       .environment(b.importedSources)
       .environment(b.transcriptRetranscription)
@@ -4786,7 +4860,8 @@ private struct MainWindowRoot: View {
       // 242) + the History split floors inside the detail card (230+8+260=498),
       // so the window can never crush the History split (#1024; #1296 frame).
       .frame(
-        minWidth: MainWindowLayout.minimum.width, minHeight: MainWindowLayout.minimum.height)
+        minWidth: MainWindowLayout.minimum.width, minHeight: MainWindowLayout.minimum.height
+      )
       .appHomes(b)
   }
 }

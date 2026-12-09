@@ -1,10 +1,10 @@
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 import os
 
 @testable import EnviousWisprCore
 @testable import EnviousWisprLLM
-import EnviousWisprAppKitTestSupport
 
 #if canImport(FoundationModels)
   import FoundationModels
@@ -121,9 +121,13 @@ struct MeetingSummaryTests {
     let gap = "[Could not transcribe 1:00 to 1:30]\nYou: Yes, ship it."
     #expect(MeetingSummaryHighlights.select(from: gap) == ["You: Yes, ship it."])
     #expect(MeetingSummaryHighlights.select(from: "[Could not transcribe 0:00 to 0:50]").isEmpty)
-    #expect(MeetingSummaryHighlights.select(from: "[Konnte 1:00 bis 1:30 nicht transkribieren]").isEmpty)
+    #expect(
+      MeetingSummaryHighlights.select(from: "[Konnte 1:00 bis 1:30 nicht transkribieren]").isEmpty)
     #expect(MeetingSummaryHighlights.select(from: "Call: [Could not transcribe from 2:00]").isEmpty)
-    #expect(MeetingSummaryHighlights.select(from: "Here is what we agreed:") == ["Here is what we agreed:"])
+    #expect(
+      MeetingSummaryHighlights.select(from: "Here is what we agreed:") == [
+        "Here is what we agreed:"
+      ])
     #expect(
       MeetingSummaryHighlights.select(
         from: "Jamie  Lee [Legal]: We will send the signed agreement today."
@@ -167,10 +171,14 @@ struct MeetingSummaryTests {
   func capabilityMatrix() {
     let hosted = MeetingSummary.Capability.supported(.hosted)
     let local = MeetingSummary.Capability.supported(.local)
-    func of(_ provider: LLMProvider, _ model: String = "m", remote: Bool? = nil)
+    func of(
+      _ provider: LLMProvider, _ model: String = "m", remote: Bool? = nil,
+      mem: UInt64 = 16 * (1 << 30)
+    )
       -> MeetingSummary.Capability
     {
-      MeetingSummary.capability(provider, model: model, ollamaModelIsRemote: remote)
+      MeetingSummary.capability(
+        provider, model: model, ollamaModelIsRemote: remote, physicalMemoryBytes: mem)
     }
     #expect(of(.openAI) == hosted)
     #expect(of(.gemini) == hosted)
@@ -181,8 +189,9 @@ struct MeetingSummaryTests {
       of(.ollama, "llama3.2", remote: nil) == local,
       "an Ollama model of unknown location waits for dictation like a local one")
     #expect(of(.appleIntelligence) == local)
-    // #4319: native EG-1 writes summaries on the bundled server the app lends to the attempt.
-    #expect(of(.egOne) == local)
+    #expect(of(.egOne) == .notForSummaries)
+    #expect(of(.egM, mem: 16 * (1 << 30)) == local)
+    #expect(of(.egM, mem: 8 * (1 << 30)) == .notForSummaries)
     #expect(of(.s1Mini) == .notForSummaries)
     #expect(of(.none) == .noProvider)
     // The cleanup models picked through Ollama, with any tag or case.
@@ -255,13 +264,14 @@ struct MeetingSummaryTests {
     #expect(parts.allSatisfy { MeetingSummary.estimatedTokens($0) <= budget })
     #expect(parts.joined(separator: "\n") == transcript, "no words lost or added by the cut")
     #expect(long.prompts.count == parts.count + 1, "one call per part and one join")
-    #expect(long.prompts.first == """
-      This is part 1 of \(parts.count) of a meeting transcript. List its key points, decisions \
-      and action items (with owners when stated) as short bullets, at most 366 words.
+    #expect(
+      long.prompts.first == """
+        This is part 1 of \(parts.count) of a meeting transcript. List its key points, decisions \
+        and action items (with owners when stated) as short bullets, at most 366 words.
 
-      Part:
-      \(parts[0])
-      """)
+        Part:
+        \(parts[0])
+        """)
     #expect(long.prompts.last?.contains("Join them into one summary") == true)
     #expect(long.prompts.allSatisfy { Self.fitsInEstimate($0, Self.small) })
     #expect(long.admissions == long.prompts.count, "admitted before every attempt")
@@ -386,17 +396,22 @@ struct MeetingSummaryTests {
   func longPartAnswerIsShortened() async throws {
     let meeting = try Self.longMeeting()
     let calls = Calls()
-    calls.answers = [.success(meeting.oversized), .success("- ACTION: Maria sends the screenshots")]
+    calls.answers = [
+      .success(meeting.oversized), .success("- ACTION: Maria sends the screenshots"),
+    ]
     _ = try await Self.write(calls, transcript: meeting.transcript, window: Self.small)
     #expect(calls.prompts[1].hasPrefix("Shorten these bullets"), "asked to shorten, once")
     #expect(calls.prompts[1].contains("ACTION: Maria sends the screenshots"))
     let join = try #require(calls.prompts.last)
-    #expect(join.contains("Part 1:\n- ACTION: Maria sends the screenshots"), "the shortened answer is used")
+    #expect(
+      join.contains("Part 1:\n- ACTION: Maria sends the screenshots"),
+      "the shortened answer is used")
     #expect(!join.contains("- point "), "no clipped copy of the long answer reaches the join")
     #expect(calls.prompts.allSatisfy { Self.fitsInEstimate($0, Self.small) })
   }
 
-  @Test("#5041: a part answer over the quarter target but within the accepted limit is kept as written")
+  @Test(
+    "#5041: a part answer over the quarter target but within the accepted limit is kept as written")
   func answerWithinAcceptedLimitIsKept() async throws {
     let meeting = try Self.longMeeting()
     // Apple Intelligence wrote answers like this and returned them unchanged when asked to
@@ -462,7 +477,9 @@ struct MeetingSummaryTests {
     #expect(calls.prompts.dropFirst(2).allSatisfy { Self.fitsInBytes($0, Self.small) })
   }
 
-  @Test("on the byte plan, an answer within the word limit but over the byte share is shortened by share")
+  @Test(
+    "on the byte plan, an answer within the word limit but over the byte share is shortened by share"
+  )
   func bytePlanShortensByShare() async throws {
     let meeting = try Self.longMeeting()
     let bytes = try MeetingSummary.plan(
@@ -484,7 +501,8 @@ struct MeetingSummaryTests {
     let percent = cap * 80 / answer.utf8.count
     #expect(request.hasPrefix("Shorten these bullets to at most \(percent)% of their length"))
     #expect(percent < 100, "the target is smaller than the answer as written")
-    #expect(calls.prompts.contains { $0.contains("Part 1:\n- short") }, "the shortened answer is used")
+    #expect(
+      calls.prompts.contains { $0.contains("Part 1:\n- short") }, "the shortened answer is used")
   }
 
   @Test("an answer still too long after shortening fails the summary as truncated")
@@ -691,7 +709,8 @@ struct MeetingSummaryTests {
     #expect(ended.prompts == ["cancelled"], "the call ended before the writer returned")
   }
 
-  @Test("an Apple summary call that ignores cancellation fails at its deadline without waiting (#5027)")
+  @Test(
+    "an Apple summary call that ignores cancellation fails at its deadline without waiting (#5027)")
   func stubbornAppleCallIsAbandonedAtDeadline() async throws {
     let entered = AsyncStream<Void>.makeStream()
     let deadline = AsyncStream<Void>.makeStream()
@@ -737,7 +756,8 @@ struct MeetingSummaryTests {
     #expect(calls.withLock { $0 } == 1)
   }
 
-  @Test("an Apple summary call cancelled early wakes immediately without waiting for timeout (#5027)")
+  @Test(
+    "an Apple summary call cancelled early wakes immediately without waiting for timeout (#5027)")
   func appleCallWakesImmediatelyOnCancellation() async throws {
     let entered = AsyncStream<Void>.makeStream()
     let release = AsyncStream<Void>.makeStream()
@@ -772,7 +792,9 @@ struct MeetingSummaryTests {
     #expect(outcome == .cancelled)
   }
 
-  @Test("Apple context lookup routes positive and dropped-IPC 0 reads through usableContextWindow (#5027)")
+  @Test(
+    "Apple context lookup routes positive and dropped-IPC 0 reads through usableContextWindow (#5027)"
+  )
   func appleContextTokensRoutesThroughFloor() {
     #expect(
       MeetingSummaryProviders.appleContextTokens(isAvailable: true, reportedContextSize: { 0 })
@@ -811,8 +833,9 @@ struct MeetingSummaryTests {
         == MeetingSummary.configurationFingerprint(
           provider: .egOne, model: "eg-1", artifactRevision: "eg1-1.2-c003"))
     #expect(
-      a == MeetingSummary.configurationFingerprint(
-        provider: .openAI, model: "gpt-4o-mini", artifactRevision: nil))
+      a
+        == MeetingSummary.configurationFingerprint(
+          provider: .openAI, model: "gpt-4o-mini", artifactRevision: nil))
     #expect(a.count == 64)
   }
 
@@ -897,7 +920,8 @@ struct MeetingSummaryTests {
       ollamaExecutor: { try await ollama.execute($0) })
   }
 
-  @Test("cleanup models, native EG-1 here and no provider are refused before Ollama is asked or called")
+  @Test(
+    "cleanup models, native EG-1 here and no provider are refused before Ollama is asked or called")
   func refusedProviders() async {
     let cases: [(LLMProvider, String)] = [
       (.egOne, ""), (.s1Mini, ""), (.none, ""), (.ollama, "eg-1:q4"),
@@ -929,7 +953,8 @@ struct MeetingSummaryTests {
     local.replies = Array(repeating: .fail(URLError(.timedOut)), count: 20)
     await #expect(throws: MeetingSummary.Failure.providerFailed) {
       _ = try await MeetingSummary.write(
-        transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60, admit: {},
+        transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60,
+        admit: {},
         complete: prepared.complete)
     }
     #expect(local.requests.count == 3, "the connector tries once; the summary owns the retries")
@@ -937,12 +962,14 @@ struct MeetingSummaryTests {
     #expect(options["num_ctx"] as? Int == MeetingSummaryProviders.ollamaContextTokens)
     #expect(options["num_predict"] as? Int == prepared.window.outputReserveTokens)
     #expect(local.requests.first?["think"] as? String == "low", "the same thinking rule as polish")
-    #expect(local.requests.first?["truncate"] as? Bool == false, "the daemon must not cut the prompt")
+    #expect(
+      local.requests.first?["truncate"] as? Bool == false, "the daemon must not cut the prompt")
     #expect(local.requests.first?["shift"] as? Bool == false, "nor drop text while answering")
 
     local.replies = []
     let summary = try await MeetingSummary.write(
-      transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60, admit: {},
+      transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60,
+      admit: {},
       complete: prepared.complete)
     #expect(summary.text == "summary")
 
@@ -960,7 +987,8 @@ struct MeetingSummaryTests {
     local.replies = [.chat("## Overview\nThe team agreed to", "length")]
     await #expect(throws: MeetingSummary.Failure.truncated) {
       _ = try await MeetingSummary.write(
-        transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60, admit: {},
+        transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60,
+        admit: {},
         complete: prepared.complete)
     }
     #expect(local.requests.count == 1, "a cut answer is not retried")
@@ -999,12 +1027,17 @@ struct MeetingSummaryTests {
           keychain: Self.keychain()
         )
         .successValue)
-      let config = MeetingSummaryProviders.hostedConfig(provider, model: model, keyID: "k", list: CloudModelListSeed.current)
+      let config = MeetingSummaryProviders.hostedConfig(
+        provider, model: model, keyID: "k", list: CloudModelListSeed.current)
       #expect(config.outputTokens == .capped(prepared.window.outputReserveTokens), "\(model)")
       #expect(config.maxRetries == 0)
     }
-    #expect(MeetingSummaryProviders.hostedOutputTokens(.openAI, model: "o3", list: CloudModelListSeed.current) == 9_500)
-    #expect(MeetingSummaryProviders.hostedOutputTokens(.openAI, model: "gpt-4o-mini", list: CloudModelListSeed.current) == 1_500)
+    #expect(
+      MeetingSummaryProviders.hostedOutputTokens(
+        .openAI, model: "o3", list: CloudModelListSeed.current) == 9_500)
+    #expect(
+      MeetingSummaryProviders.hostedOutputTokens(
+        .openAI, model: "gpt-4o-mini", list: CloudModelListSeed.current) == 1_500)
 
     // An unknown model that may think does not fit the small planning window: refused before
     // any call. An unknown model that does not think fits it.
@@ -1019,7 +1052,8 @@ struct MeetingSummaryTests {
     #expect(calls.prompts.isEmpty)
     let gpt4 = MeetingSummary.Window(
       contextTokens: window(.openAI, "gpt-4"),
-      outputReserveTokens: MeetingSummaryProviders.hostedOutputTokens(.openAI, model: "gpt-4", list: CloudModelListSeed.current))
+      outputReserveTokens: MeetingSummaryProviders.hostedOutputTokens(
+        .openAI, model: "gpt-4", list: CloudModelListSeed.current))
     #expect(try await Self.write(Calls(), transcript: "t", window: gpt4) == "summary 1")
   }
 
@@ -1083,7 +1117,8 @@ struct MeetingSummaryTests {
     let prepared = try #require(await Self.prepare(.ollama, "llama3.2", once).successValue)
     once.replies = [.http(400, error)]
     let summary = try await MeetingSummary.write(
-      transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60, admit: {},
+      transcript: "t", notes: "", facts: "", window: prepared.window, callTimeoutSeconds: 60,
+      admit: {},
       complete: prepared.complete)
     #expect(summary.text == "summary")
     #expect(once.requests.count == 2, "the overflow is not retried; the byte plan runs once")
@@ -1095,7 +1130,8 @@ struct MeetingSummaryTests {
     always.replies = [.http(400, error), .http(400, error), .chat("late", "stop")]
     await #expect(throws: MeetingSummary.Failure.tooLong) {
       _ = try await MeetingSummary.write(
-        transcript: "t", notes: "", facts: "", window: again.window, callTimeoutSeconds: 60, admit: {},
+        transcript: "t", notes: "", facts: "", window: again.window, callTimeoutSeconds: 60,
+        admit: {},
         complete: again.complete)
     }
     #expect(always.requests.count == 2)
@@ -1109,8 +1145,10 @@ struct MeetingSummaryTests {
         == .inputTooLong)
     #expect(
       OllamaConnector.classify(
-        statusCode: 413, bodyString: "the request exceeds the available context size") == .inputTooLong)
-    #expect(OllamaConnector.classify(statusCode: 400, bodyString: #"{"error":"invalid"}"#) == .badRequest)
+        statusCode: 413, bodyString: "the request exceeds the available context size")
+        == .inputTooLong)
+    #expect(
+      OllamaConnector.classify(statusCode: 400, bodyString: #"{"error":"invalid"}"#) == .badRequest)
     #expect(OllamaConnector.classify(statusCode: 413, bodyString: "too big") == .badRequest)
     #expect(OllamaConnector.classify(statusCode: 404, bodyString: "") == .modelUnavailable)
   }
@@ -1173,20 +1211,31 @@ struct MeetingSummaryTests {
   static func openAI(_ script: Script, model: String = "gpt-4o-mini") -> MeetingSummary.Complete {
     MeetingSummaryProviders.envelope(
       OpenAIConnector(
-        keychainManager: KeychainManager(backend: .legacyFiles, legacyStore: TestKey()), cloudModelList: CloudModelListSeed.current,
+        keychainManager: KeychainManager(backend: .legacyFiles, legacyStore: TestKey()),
+        cloudModelList: CloudModelListSeed.current,
         requestExecutor: script.executor()),
       MeetingSummaryProviders.hostedConfig(
-        .openAI, model: model, keyID: KeychainManager.openAIKeyID, list: CloudModelListSeed.current))
+        .openAI, model: model, keyID: KeychainManager.openAIKeyID, list: CloudModelListSeed.current)
+    )
   }
 
   @Test("shared summary connector cleanup stays at the source-owning adapter")
   func summaryChatterCompatibility() async throws {
-    let response = (200, #"{"choices":[{"message":{"content":"Sure, I can do that tomorrow."},"finish_reason":"stop"}]}"#)
+    let response = (
+      200,
+      #"{"choices":[{"message":{"content":"Sure, I can do that tomorrow."},"finish_reason":"stop"}]}"#
+    )
     let added = try await Self.openAI(Script([response]))("instructions", "I can do that tomorrow")
     #expect(added == "I can do that tomorrow.")
-    let kept = try await Self.openAI(Script([response]))("instructions", "sure I can do that tomorrow")
+    let kept = try await Self.openAI(Script([response]))(
+      "instructions", "sure I can do that tomorrow")
     #expect(kept == "Sure, I can do that tomorrow.")
-    let wrapper = Script([(200, #"{"choices":[{"message":{"content":"Here is the cleaned text:"},"finish_reason":"stop"}]}"#)])
+    let wrapper = Script([
+      (
+        200,
+        #"{"choices":[{"message":{"content":"Here is the cleaned text:"},"finish_reason":"stop"}]}"#
+      )
+    ])
     await #expect(throws: MeetingSummary.Failure.empty) {
       _ = try await MeetingSummary.write(
         transcript: "the review is tomorrow", notes: "", facts: "", window: Self.large,
@@ -1212,7 +1261,8 @@ struct MeetingSummaryTests {
       let script = Script([failFast, Self.ok])
       await #expect(throws: MeetingSummary.Failure.providerFailed) {
         _ = try await MeetingSummary.write(
-          transcript: "t", notes: "", facts: "", window: Self.large, callTimeoutSeconds: 60, admit: {},
+          transcript: "t", notes: "", facts: "", window: Self.large, callTimeoutSeconds: 60,
+          admit: {},
           complete: Self.openAI(script))
       }
       #expect(script.requests == 1, "HTTP \(failFast.0) is not retried")
@@ -1221,7 +1271,8 @@ struct MeetingSummaryTests {
     let cut = Script([Self.cut])
     await #expect(throws: MeetingSummary.Failure.truncated) {
       _ = try await MeetingSummary.write(
-        transcript: "t", notes: "", facts: "", window: Self.large, callTimeoutSeconds: 60, admit: {},
+        transcript: "t", notes: "", facts: "", window: Self.large, callTimeoutSeconds: 60,
+        admit: {},
         complete: Self.openAI(cut))
     }
     #expect(cut.requests == 1)

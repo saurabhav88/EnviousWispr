@@ -1,0 +1,20 @@
+{
+  "meetings.tab.models": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "Tab Transkription in EnviousMeet öffnen",
+      "Einstellungen für die Transkription von Meetings",
+      "Livevorschau und Sprecherzuordnung in EnviousMeet"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "de",
+    "words": ["Transkriptionsmodell"],
+    "phrases": [
+      "Transkriptionsmodell für Meetings ändern",
+      "Parakeet oder Whisper fürs Meetingtranskript auswählen",
+      "welches Modell erstellt das Transkript nach dem Meeting"
+    ]
+  }
+}

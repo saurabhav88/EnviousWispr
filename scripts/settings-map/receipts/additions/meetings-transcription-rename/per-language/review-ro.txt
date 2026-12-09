@@ -1,0 +1,22 @@
+{
+  "meetings.tab.models": {
+    "language": "ro",
+    "title": "transcriere",
+    "words": [],
+    "phrases": [
+      "fila de transcriere din EnviousMeet",
+      "previzualizare și transcriere pentru întâlniri",
+      "transcrierea întâlnirilor cu etichete pentru vorbitori"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "ro",
+    "title": "model de transcriere",
+    "words": [],
+    "phrases": [
+      "schimbă modelul de transcriere din EnviousMeet",
+      "ce model scrie transcrierea completă după întâlnire",
+      "Parakeet sau Whisper pentru transcrierea întâlnirilor"
+    ]
+  }
+}

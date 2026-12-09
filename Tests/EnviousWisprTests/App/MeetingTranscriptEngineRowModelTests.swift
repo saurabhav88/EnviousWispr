@@ -52,6 +52,82 @@ struct MeetingTranscriptEngineRowModelTests {
     }
   }
 
+  @Test("#5282: a refused setup puts the previous model back, never over a newer choice")
+  func setupUndoKeepsNewerChoice() async throws {
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    settings.meetingTranscriptEngine = .parakeet
+    let setup = WhisperSetupService(
+      engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded })
+    let model = MeetingTranscriptEngineRowModel(
+      environment: .init(settings: settings, whisperSetup: setup))
+    let undo = model.selectForSetup(.whisper)
+    #expect(settings.meetingTranscriptEngine == .whisper, "the press picks it at once")
+    undo()
+    #expect(settings.meetingTranscriptEngine == .parakeet, "refused: the previous choice is back")
+
+    let later = model.selectForSetup(.whisper)
+    model.select(.whisper)  // a newer pick of the same model is the user's own
+    later()
+    #expect(settings.meetingTranscriptEngine == .whisper, "a newer pick of Whisper survives")
+    let again = model.selectForSetup(.parakeet)
+    model.select(.whisper)
+    again()
+    #expect(settings.meetingTranscriptEngine == .whisper, "a newer other model survives")
+    let beforeLock = model.selectForSetup(.whisper)
+    settings.meetingLanguageMode = .locked("cy")  // a language chosen since may need Whisper
+    beforeLock()
+    #expect(settings.meetingTranscriptEngine == .whisper, "a newer language keeps the model")
+  }
+
+  @Test("#5282: Switch to Whisper is offered during a meeting only when Whisper is ready")
+  func switchToWhisperGate() async throws {
+    final class Activity { var active = false }
+    let activity = Activity()
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    let setup = WhisperSetupService(
+      engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded })
+    setup.isDictationInFlight = { false }
+    setup.isMeetingActive = { activity.active }
+    await setup.detectState()
+    let model = MeetingTranscriptEngineRowModel(
+      environment: .init(
+        settings: settings, whisperSetup: setup, isMeetingActive: { activity.active }))
+    try #require(!model.whisperReady)
+    #expect(model.canSwitchToWhisper, "idle: the press can start setup")
+    activity.active = true
+    #expect(!model.canSwitchToWhisper, "a meeting runs and Whisper is not here")
+  }
+
+  /// #5282 review: a Needs Whisper pick saves the engine and language but never starts setup
+  /// while Whisper's leftover files are being removed.
+  @Test("#5282: a Whisper language pick during a Whisper removal saves but starts no download")
+  func whisperPickDuringRemoval() async throws {
+    final class Park { var removal: CheckedContinuation<WhisperRemoveNotice?, Never>? }
+    let park = Park()
+    let parked = FastAdmissionReadSignals()
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    let setup = WhisperSetupService(
+      engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded },
+      removeModelAction: {
+        await withCheckedContinuation { continuation in
+          park.removal = continuation
+          parked.record(nil)
+        }
+      })
+    setup.isDictationInFlight = { false }
+    setup.isMeetingActive = { false }
+    await setup.detectState()
+    let model = MeetingTranscriptEngineRowModel(
+      environment: .init(settings: settings, whisperSetup: setup))
+    setup.removeModel()
+    try #require(setup.isRemoving)
+    try #require(await parked.wait(after: 0), "the removal never started")
+    #expect(model.lockOnWhisper("de") == false, "no setup while the files are removed")
+    #expect(settings.meetingTranscriptEngine == .whisper)
+    #expect(settings.meetingLanguageMode == .locked("de"))
+    park.removal?.resume(returning: nil)
+  }
+
   @Test("the two-engines warning shows exactly when meetings and dictation use different engines")
   func mismatchWarning() async {
     let rig = Rig(whisper: .ready)

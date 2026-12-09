@@ -1,0 +1,121 @@
+You are reviewing the search vocabulary blocks for two places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). It also has EnviousMeet, a meeting recorder on its own page. The language you review is "vi".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: both places were RENAMED in the app. Their current blocks still describe the old names. Update them to the new names.
+
+The places (English titles and descriptions are the source of truth):
+- meetings.tab.models: old name English "Models" (German "Modelle", French "Modèles", Spanish "Modelos"); NEW name English "Transcription" (German "Transkription", French "Transcription", Spanish "Transcripción"). What it really is: A tab on the EnviousMeet (meeting recorder) page. It holds two parts: 'During the call' (Live Preview: the engine, Apple or Universal, and the language of the rough words shown on screen while a meeting records) and 'After the call' (the transcription model, Parakeet or Whisper, that writes the full transcript after the meeting, and the transcript language), plus Speaker labels ('Who said what'). It was renamed because the Summaries tab also has models. It does NOT hold the summary model (Summaries tab) and is NOT dictation's speech engine tab.
+- meetingTranscriptEngine: old name English "Transcript engine" (German "Transkript-Engine"); description "Chooses the engine that writes the full transcript after a meeting."; NEW name English "Transcription model" (German "Transkriptionsmodell", French "Modèle de transcription", Spanish "Modelo de transcripción"); description "The model that writes the full transcript after a meeting.". What it really is: A row in the 'After the call' part of the Transcription tab of the EnviousMeet page. It shows which speech model (Parakeet or Whisper) writes the full meeting transcript after the meeting, with a Change button that opens a window with the model choices. It does NOT choose the live words engine (Live Preview), the summary model, the transcript language, or dictation's speech engine.
+
+Review and update each block for language "vi":
+1. Accuracy: the title (where the language has one) must name the place by its NEW name, the way an app in "vi" would label it, and the phrases must fit what the place does now. Remove anything the place does not do.
+2. Old name: people may still search for the old name. You may keep ONE short old-name term in "words" (for example "models" for the tab) when it still points only to this place; never in the title.
+3. Collisions: a block must not fit a sibling place equally well. Each block must make clear it is about meetings/EnviousMeet, not dictation. The siblings' current blocks in this language are listed below.
+4. Naturalness: wording a native speaker of "vi" would really type or see in an app's settings. Keep product names (EnviousMeet, EnviousWispr, Apple, Universal, Parakeet, Whisper, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one, each at most 8 words. No dashes. For en, de, fr and es there is no title (the interface supplies it); for de use du-form, fr vous-form, es tú-form.
+
+Current blocks (id -> block):
+{
+ "meetings.tab.models": {
+  "language": "vi",
+  "title": "mô hình",
+  "words": [],
+  "phrases": [
+   "mô hình cho cuộc họp"
+  ]
+ },
+ "meetingTranscriptEngine": {
+  "language": "vi",
+  "title": "công cụ chép lời cuộc họp",
+  "words": [],
+  "phrases": [
+   "chọn công cụ tạo bản chép lời đầy đủ sau cuộc họp",
+   "đổi mô hình chép lời cho cuộc họp mới"
+  ]
+ }
+}
+
+Sibling blocks in "vi" (id -> block):
+{
+ "meetings.tab.summaries": {
+  "language": "vi",
+  "title": "tóm tắt",
+  "words": [],
+  "phrases": [
+   "cài đặt tóm tắt trong EnviousMeet",
+   "tab tóm tắt cuộc họp"
+  ]
+ },
+ "meetings.tab.general": {
+  "language": "vi",
+  "title": "chung",
+  "words": [],
+  "phrases": [
+   "cài đặt chung của EnviousMeet"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "vi",
+  "title": "hiện chữ khi đang nói trong EnviousMeet",
+  "words": [
+   "chép lời trực tiếp cuộc họp"
+  ],
+  "phrases": [
+   "cài đặt hiện chữ khi đang ghi âm cuộc họp",
+   "công cụ và ngôn ngữ hiện chữ khi đang nói trong EnviousMeet"
+  ]
+ },
+ "meetingLiveWordsLanguage": {
+  "language": "vi",
+  "title": "ngôn ngữ bản xem trước trực tiếp",
+  "words": [],
+  "phrases": [
+   "đổi ngôn ngữ cho bản xem trước trực tiếp của cuộc họp",
+   "chọn ngôn ngữ văn bản hiển thị khi đang ghi âm cuộc họp"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "vi",
+  "title": "ngôn ngữ bản chép lời",
+  "words": [],
+  "phrases": [
+   "đổi ngôn ngữ bản chép lời cuộc họp",
+   "ngôn ngữ bản chép lời đầy đủ sau cuộc họp"
+  ]
+ },
+ "meetingSummaryEngine": {
+  "language": "vi",
+  "title": "công cụ tóm tắt cuộc họp",
+  "words": [
+   "mô hình tóm tắt cuộc họp"
+  ],
+  "phrases": [
+   "công cụ nào viết tóm tắt cuộc họp của tôi",
+   "cài đặt công cụ tóm tắt cuộc họp"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "vi",
+  "title": "Mô hình nhận dạng giọng nói",
+  "words": [
+   "model nhận dạng",
+   "mô hình nhận dạng"
+  ],
+  "phrases": [
+   "chọn mô hình chuyển lời nói thành văn bản sau khi ghi âm xong"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "vi",
+  "title": "Cài đặt nhận dạng giọng nói",
+  "words": [
+   "tab nhận dạng",
+   "trang nhận dạng"
+  ],
+  "phrases": [
+   "mở trang cài đặt nhận dạng giọng nói"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: {"meetings.tab.models": <block>, "meetingTranscriptEngine": <block>}, each block in exactly the current shape {"language": "vi", "title": "...", "words": [...], "phrases": [...]} (omit "title" where the current block has none). After the JSON add nothing.

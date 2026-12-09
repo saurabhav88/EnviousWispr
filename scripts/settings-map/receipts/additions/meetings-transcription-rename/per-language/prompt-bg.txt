@@ -1,0 +1,121 @@
+You are reviewing the search vocabulary blocks for two places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). It also has EnviousMeet, a meeting recorder on its own page. The language you review is "bg".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: both places were RENAMED in the app. Their current blocks still describe the old names. Update them to the new names.
+
+The places (English titles and descriptions are the source of truth):
+- meetings.tab.models: old name English "Models" (German "Modelle", French "Modèles", Spanish "Modelos"); NEW name English "Transcription" (German "Transkription", French "Transcription", Spanish "Transcripción"). What it really is: A tab on the EnviousMeet (meeting recorder) page. It holds two parts: 'During the call' (Live Preview: the engine, Apple or Universal, and the language of the rough words shown on screen while a meeting records) and 'After the call' (the transcription model, Parakeet or Whisper, that writes the full transcript after the meeting, and the transcript language), plus Speaker labels ('Who said what'). It was renamed because the Summaries tab also has models. It does NOT hold the summary model (Summaries tab) and is NOT dictation's speech engine tab.
+- meetingTranscriptEngine: old name English "Transcript engine" (German "Transkript-Engine"); description "Chooses the engine that writes the full transcript after a meeting."; NEW name English "Transcription model" (German "Transkriptionsmodell", French "Modèle de transcription", Spanish "Modelo de transcripción"); description "The model that writes the full transcript after a meeting.". What it really is: A row in the 'After the call' part of the Transcription tab of the EnviousMeet page. It shows which speech model (Parakeet or Whisper) writes the full meeting transcript after the meeting, with a Change button that opens a window with the model choices. It does NOT choose the live words engine (Live Preview), the summary model, the transcript language, or dictation's speech engine.
+
+Review and update each block for language "bg":
+1. Accuracy: the title (where the language has one) must name the place by its NEW name, the way an app in "bg" would label it, and the phrases must fit what the place does now. Remove anything the place does not do.
+2. Old name: people may still search for the old name. You may keep ONE short old-name term in "words" (for example "models" for the tab) when it still points only to this place; never in the title.
+3. Collisions: a block must not fit a sibling place equally well. Each block must make clear it is about meetings/EnviousMeet, not dictation. The siblings' current blocks in this language are listed below.
+4. Naturalness: wording a native speaker of "bg" would really type or see in an app's settings. Keep product names (EnviousMeet, EnviousWispr, Apple, Universal, Parakeet, Whisper, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one, each at most 8 words. No dashes. For en, de, fr and es there is no title (the interface supplies it); for de use du-form, fr vous-form, es tú-form.
+
+Current blocks (id -> block):
+{
+ "meetings.tab.models": {
+  "language": "bg",
+  "title": "модели",
+  "words": [],
+  "phrases": [
+   "модели за срещи"
+  ]
+ },
+ "meetingTranscriptEngine": {
+  "language": "bg",
+  "title": "модел за транскрипция на срещи",
+  "words": [],
+  "phrases": [
+   "избор на модел за пълната транскрипция след срещата",
+   "смяна на модела за транскрипция на срещи"
+  ]
+ }
+}
+
+Sibling blocks in "bg" (id -> block):
+{
+ "meetings.tab.summaries": {
+  "language": "bg",
+  "title": "обобщения",
+  "words": [],
+  "phrases": [
+   "настройки за обобщения на срещи",
+   "раздел за обобщения в EnviousMeet"
+  ]
+ },
+ "meetings.tab.general": {
+  "language": "bg",
+  "title": "общи",
+  "words": [],
+  "phrases": [
+   "общи настройки на EnviousMeet"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "bg",
+  "title": "„показване на думите, докато говорите“ в EnviousMeet",
+  "words": [],
+  "phrases": [
+   "настройки за показване на текста по време на запис на среща",
+   "модел и език за текста на живо в EnviousMeet"
+  ]
+ },
+ "meetingLiveWordsLanguage": {
+  "language": "bg",
+  "title": "език на прегледа на живо",
+  "words": [],
+  "phrases": [
+   "смяна на езика на прегледа на живо в EnviousMeet",
+   "смяна на езика на текста на живо по време на среща"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "bg",
+  "title": "език на транскрипцията",
+  "words": [
+   "стенограма"
+  ],
+  "phrases": [
+   "смяна на езика на транскрипцията от срещата",
+   "език на пълния текст след срещата"
+  ]
+ },
+ "meetingSummaryEngine": {
+  "language": "bg",
+  "title": "модул за обобщаване",
+  "words": [
+   "модул за обобщения"
+  ],
+  "phrases": [
+   "кой изкуствен интелект обобщава срещите ми",
+   "настройки на модула за обобщаване на срещи"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "bg",
+  "title": "Модел за разпознаване на диктовката",
+  "words": [
+   "модел диктовка",
+   "разпознаване диктовка"
+  ],
+  "phrases": [
+   "къде избирам модела, който превръща диктовката ми в готов текст"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "bg",
+  "title": "Модели за диктовка",
+  "words": [
+   "раздел модели",
+   "настройки модели"
+  ],
+  "phrases": [
+   "отвори раздела с настройките на моделите за диктовка"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: {"meetings.tab.models": <block>, "meetingTranscriptEngine": <block>}, each block in exactly the current shape {"language": "bg", "title": "...", "words": [...], "phrases": [...]} (omit "title" where the current block has none). After the JSON add nothing.

@@ -39,6 +39,18 @@ struct MeetingLiveWordsRowModelTests {
     /// Held: the inventory read waits here until opened (for stale-lookup tests).
     var inventoryGate: BoundedWait.Signal?
     let inventoryEntered = BoundedWait.Signal()
+    /// Held: Apple's equivalent of a code waits here until opened (for stale-bridge tests).
+    var equivalentGate: BoundedWait.Signal?
+    let equivalentEntered = BoundedWait.Signal()
+
+    func equivalent(_ code: String) async -> String? {
+      let gate = lock.withLock { equivalentGate }
+      if let gate {
+        equivalentEntered.fire()
+        try? await BoundedWait.until(gate)
+      }
+      return ["de": "de-DE", "en": "en-US", "fr": "fr-FR"][Choice.baseCode(code)]
+    }
 
     func inventory() async -> Choice.Inventory {
       let gate = lock.withLock { inventoryGate }
@@ -129,9 +141,7 @@ struct MeetingLiveWordsRowModelTests {
       choice = Choice.Initializer(
         environment: .init(
           settings: settings, inventory: { await mac.inventory() },
-          appleEquivalent: { code in
-            ["de": "de-DE", "en": "en-US", "fr": "fr-FR"][Choice.baseCode(code)]
-          }))
+          appleEquivalent: { await mac.equivalent($0) }))
       catalog = ApplePackCatalog(
         dependencies: .init(
           supportedTags: { mac.lock.withLock { mac.supported } },
@@ -374,6 +384,50 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.model.visibleAppleNotice == nil)
   }
 
+  /// #5282 review: Universal cannot decode Cantonese, so a saved Universal Cantonese moves to
+  /// Apple's Cantonese once, never offering a Universal download that cannot help.
+  @Test("a saved Universal Cantonese moves to Apple's Cantonese on first read")
+  func savedUniversalCantoneseMovesToApple() async throws {
+    let rig = Rig()
+    rig.mac.lock.withLock {
+      rig.mac.supported = ["zh-CN", "zh-HK", "yue-CN"]
+      rig.mac.installed = ["yue-CN"]
+    }
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "yue")
+    let resolution = await rig.choice.materializeIfUnset()
+    #expect(resolution == .ready(engine: .apple, language: "yue-CN"))
+    #expect(rig.settings.meetingLiveWordsEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "yue-CN")
+    #expect(rig.universal.starts == 0, "no Universal download")
+    // Any other Universal choice is left alone.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "de")
+    _ = await rig.choice.materializeIfUnset()
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == "de")
+  }
+
+  /// #5282 review: one Apple download runs at a time across the app. One started elsewhere (the
+  /// Dictation sheet) refuses this one, and the sentence never says THIS language is downloading.
+  @Test("an Apple download running elsewhere makes this one wait, with an honest sentence")
+  func downloadElsewhereSaysWait() async throws {
+    let rig = Rig()
+    let gate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.installGate = gate }
+    let elsewhere = Task { [catalog = rig.catalog] in try? await catalog.install(tag: "fr-FR") }
+    try await BoundedWait.until(rig.mac.installEntered)
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "de-DE")
+    await rig.model.refresh()
+    #expect(rig.model.download() == .started)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(
+      rig.model.visibleAppleNotice
+        == String(localized: MeetingTranscriptionCopy.downloadSlotBusy))
+    #expect(rig.model.visibleAppleNotice != LivePreviewSettingsCopy.packDownloadInProgress)
+    #expect(rig.mac.installCalls == ["fr-FR"], "German never started")
+    gate.fire()
+    _ = await elsewhere.value
+  }
+
   @Test("the kept-limit sentence clears once a language is removed elsewhere")
   func limitRefusalClearsWhenRoomIsMade() async throws {
     let rig = Rig(claimsMaximum: 2)  // limit 1
@@ -491,6 +545,18 @@ struct MeetingLiveWordsRowModelTests {
     #expect(rig.settings.meetingLiveWordsLanguage == "ja")
   }
 
+  /// #5282 review: the language window lists the suggestion's engine through its download.
+  @Test("#5282: with nothing saved, the window keeps Universal's list while its suggested download runs")
+  func windowKeepsSuggestedEngineDuringDownload() async throws {
+    let rig = Rig(dictation: .locked("ja"))
+    await rig.model.appear()
+    try #require(rig.settings.meetingLiveWordsEngine == nil)
+    #expect(rig.model.effectiveEngine == .universal)
+    #expect(rig.model.download() == .started)
+    rig.universal.state = .downloading(fractionCompleted: 0.5, bytesWritten: 5, totalBytes: 10)
+    #expect(rig.model.effectiveEngine == .universal, "not Apple's list while Universal downloads")
+  }
+
   @Test("a ready Universal choice reads not downloaded once the engine is removed")
   func removedUniversalIsNotReady() async throws {
     let rig = Rig()
@@ -569,11 +635,16 @@ struct MeetingLiveWordsRowModelTests {
 
   @Test("Apple fills in for a Universal language only where an installed Apple tag has it")
   func appleStandInAvailability() async throws {
+    // #5282: the stand-in is read for the saved Universal language, the only one the card shows.
     let rig = Rig(dictation: .locked("de"))
     rig.mac.lock.withLock { rig.mac.installed = ["en-US"] }
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
     await rig.model.appear()
     #expect(rig.model.appleCanStandIn(forUniversal: "en") == (rig.model.isAppleAvailable))
-    #expect(rig.model.appleCanStandIn(forUniversal: "de") == false)
+    #expect(rig.model.appleCanStandIn(forUniversal: "de") == false, "not the saved language")
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "de")
+    await rig.model.refresh()
+    #expect(rig.model.appleCanStandIn(forUniversal: "de") == false, "no German Apple tag installed")
   }
 
   @Test("Universal Download and Cancel go to the existing delivery commands")
@@ -616,18 +687,404 @@ struct MeetingLiveWordsRowModelTests {
 
   // MARK: - Transcript language
 
-  @Test("the transcript language note never changes live words")
-  func transcriptLanguage() async throws {
+  @Test(
+    "#5282: the bridge offers the transcript language for Live Preview only when they differ, and only a press writes it"
+  )
+  func transcriptLanguageAndBridge() async throws {
     let rig = Rig()
     rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
     await rig.model.refresh()
     #expect(rig.model.transcriptLanguage == .auto)
-    #expect(rig.model.languagesDiffer == false, "Auto never shows the note")
-    rig.model.transcriptLanguage = .locked("de")
-    #expect(rig.model.languagesDiffer)
-    #expect(rig.settings.meetingLiveWordsLanguage == "en-US", "live words unchanged")
-    rig.model.transcriptLanguage = .locked("en")
-    #expect(rig.model.languagesDiffer == false, "en-US and en are the same language")
+    #expect(rig.model.bridge == nil, "Auto never shows the bridge")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    #expect(rig.model.bridge == .useSame(transcript: "de", tag: "de-DE"))
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US", "live words unchanged until pressed")
+    rig.settings.meetingLanguageMode = .locked("en")
+    await rig.model.refresh()
+    #expect(rig.model.bridge == nil, "en-US and en are the same language")
+    rig.settings.meetingLanguageMode = .locked("ja")
+    await rig.model.refresh()
+    let universal = try #require(rig.model.bridge)
+    #expect(universal == .useUniversal(transcript: "ja", code: "ja"), "Apple has no Japanese")
+    await rig.model.applyBridge(universal)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == "ja")
+    #expect(rig.universal.starts == 1, "Universal's download is asked for with the switch")
+  }
+
+  @Test("#5282: a bridge to an Apple language not on this Mac says it downloads, and downloads")
+  func bridgeToMissingAppleLanguageDownloads() async throws {
+    let activity = Activity()
+    let rig = Rig(meetingActive: { activity.active })
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    #expect(rig.model.bridgeDownloads(shown))
+    #expect(
+      MeetingTranscriptLanguageRow.bridgeTitle(shown, downloads: true)
+        == MeetingTranscriptionCopy.useForLiveAndDownload(LanguageCatalog.entry(for: "de").displayName))
+    // During a meeting the download cannot start: the working choice stays.
+    activity.active = true
+    #expect(!rig.model.bridgeCanStart(shown))
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
+    activity.active = false
+    #expect(rig.model.bridgeCanStart(shown))
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsLanguage == "de-DE")
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.mac.installCalls == ["de-DE"], "the press downloaded it")
+  }
+
+  @Test("#5282: a bridge download refused by a download elsewhere keeps the working language")
+  func refusedBridgeKeepsWorkingLanguage() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    // Dictation holds the app-wide download slot.
+    let gate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.installGate = gate }
+    let elsewhere = Task { [catalog = rig.catalog] in try? await catalog.install(tag: "fr-FR") }
+    try await BoundedWait.until(rig.mac.installEntered)
+    await rig.model.applyBridge(shown)
+    _ = try await BoundedWait.result(of: try #require(rig.model.appleDownloadTask)).get()
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US", "the working choice is back")
+    #expect(
+      rig.model.visibleAppleNotice == String(localized: MeetingTranscriptionCopy.downloadSlotBusy))
+    gate.fire()
+    _ = await elsewhere.value
+  }
+
+  @Test("#5282: Cantonese's Universal footer asks for a language instead of promising a download")
+  func cantoneseFooterAsksForLanguage() async throws {
+    let rig = Rig()
+    rig.mac.lock.withLock {
+      rig.mac.supported.append("zh-HK")
+      rig.mac.installed.append("zh-HK")
+    }
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "zh-HK")
+    await rig.model.refresh()
+    let offer = try #require(LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.footerOffer)
+    #expect(offer.button.title == String(localized: MeetingTranscriptionCopy.chooseUniversalLanguage))
+    rig.model.chooseUniversalLanguage()
+    #expect(rig.model.windowEngine == .universal, "the window lists Universal's languages")
+    #expect(rig.settings.meetingLiveWordsEngine == .apple, "nothing saved before a pick")
+    #expect(rig.settings.meetingLiveWordsLanguage == "zh-HK")
+    #expect(rig.universal.starts == 0, "nothing downloaded before a pick")
+    #expect(rig.model.languagePickStartsUniversalDownload, "the pick then says it downloads")
+    rig.model.endBrowsing()  // Cancel
+    #expect(rig.model.windowEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "zh-HK", "closing keeps the working choice")
+    rig.model.chooseUniversalLanguage()
+    await rig.model.selectLanguage("de", listedFor: .universal)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == "de")
+    #expect(rig.universal.starts == 1)
+    #expect(!rig.model.browsingUniversal)
+    // A refused Universal download puts the working Apple choice back and says why.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "zh-HK")
+    await rig.model.refresh()
+    rig.universal.scheduled = false
+    await rig.model.useUniversal(for: "ja")
+    #expect(rig.settings.meetingLiveWordsEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "zh-HK")
+    #expect(
+      rig.model.visibleAppleNotice
+        == String(localized: MeetingTranscriptionCopy.universalSwitchRefused))
+    // The footer's Use Universal (an engine switch that keeps the language) does the same.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    await rig.model.selectEngine(.universal)
+    #expect(rig.settings.meetingLiveWordsEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    let english = try #require(LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.footerOffer)
+    #expect(english.button.title == String(localized: MeetingTranscriptionCopy.useUniversalAndDownload))
+  }
+
+  @Test("#5282: a switch to Universal for a language Apple lacks waits for the meeting to end")
+  func universalBridgeWaitsForMeeting() async throws {
+    let activity = Activity()
+    let rig = Rig(meetingActive: { activity.active })
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("ja")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    activity.active = true
+    #expect(!rig.model.bridgeCanStart(shown))
+    // The Apple window's Universal list says the pick waits, instead of a pick that does nothing.
+    rig.model.chooseUniversalLanguage()
+    let german = try #require(
+      LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.rows.first { $0.code == "de" })
+    #expect(german.subtitle == MeetingDownloadAdmission.refusal)
+    rig.model.endBrowsing()
+    // Universal removed elsewhere: the live delivery state says so before the next inventory read.
+    rig.universal.state = .notReady
+    #expect(rig.model.universalNeedsDownload)
+    activity.active = false
+    #expect(rig.model.bridgeCanStart(shown))
+  }
+
+  @Test("#5282: the languages-differ line shows even when no one-click switch exists")
+  func differsWithoutBridge() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
+    rig.settings.meetingLanguageMode = .locked("yue")
+    await rig.model.refresh()
+    #expect(rig.model.bridge == nil, "Universal has no Cantonese")
+    #expect(rig.model.liveDiffersFromTranscript)
+    rig.settings.meetingLanguageMode = .locked("en")
+    #expect(!rig.model.liveDiffersFromTranscript)
+  }
+
+  @Test("#5282: a bridge press after the transcript language changed writes nothing")
+  func staleBridgeWritesNothing() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    rig.settings.meetingLanguageMode = .locked("fr")
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
+  }
+
+  @Test("#5282: a bridge press after an engine switch whose refresh has not landed writes nothing")
+  func bridgeAfterEngineSwitchWritesNothing() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    // The engine changes elsewhere; the row has not re-read yet.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
+    await rig.model.applyBridge(shown)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal, "the switch is not undone")
+    #expect(rig.settings.meetingLiveWordsLanguage == "en")
+  }
+
+  @Test("#5282: an engine picked while a bridge press is still looking up its language wins")
+  func enginePickDuringBridgeLookupWins() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    rig.settings.meetingLanguageMode = .locked("de")
+    await rig.model.refresh()
+    let shown = try #require(rig.model.bridge)
+    let model = rig.model
+    let equivalentGate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.equivalentGate = equivalentGate }
+    let bridging = Task { await model.applyBridge(shown) }
+    try await BoundedWait.until(rig.mac.equivalentEntered)
+    // The engine pick starts while the bridge press waits, and is still reading when it ends.
+    let inventoryGate = BoundedWait.Signal()
+    rig.mac.lock.withLock {
+      rig.mac.equivalentGate = nil
+      rig.mac.inventoryGate = inventoryGate
+    }
+    let switching = Task { await model.selectEngine(.universal) }
+    try await BoundedWait.until(rig.mac.inventoryEntered)
+    rig.mac.lock.withLock { rig.mac.inventoryGate = nil }
+    equivalentGate.fire()
+    _ = try await BoundedWait.result(of: bridging).get()
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US", "the older bridge press writes nothing")
+    inventoryGate.fire()
+    _ = try await BoundedWait.result(of: switching).get()
+    #expect(rig.settings.meetingLiveWordsEngine == .universal, "the newer engine pick is kept")
+  }
+
+  @Test("#5282: a second Remove keeps watching the first language until macOS deletes it")
+  func secondRemoveKeepsFirstWatch() async throws {
+    let rig = Rig()
+    rig.model.removalRecheck = (.milliseconds(1), 2_000)
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    for tag in ["fr-FR", "de-DE"] {
+      #expect(rig.model.selectAndDownloadApple(tag) == .started)
+      await rig.model.appleDownloadTask?.value
+    }
+    await rig.model.refresh()
+    rig.model.removeApplePack("fr-FR")
+    await rig.model.appleRemoveTask?.value
+    rig.model.removeApplePack("de-DE")
+    await rig.model.appleRemoveTask?.value
+    #expect(rig.model.appleInstalled("fr-FR"), "control: macOS still lists it right after")
+    // macOS deletes the first language now; the second stays listed.
+    rig.mac.lock.withLock { rig.mac.installed.removeAll { $0 == "fr-FR" } }
+    let watch = try #require(rig.model.removalWatches["fr-FR"])
+    _ = try await BoundedWait.result(of: watch).get()
+    #expect(!rig.model.appleInstalled("fr-FR"), "the first removal is seen, not left Ready")
+  }
+
+  @Test("#5282: where macOS keeps no languages, the window says so instead of asking for a Remove")
+  func zeroCapacityWindowSaysSo() async throws {
+    let rig = Rig(claimsMaximum: 1)  // limit 0
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    try #require(rig.model.appleKeepLimit == 0)
+    let content = LanguagePickerContent.meetingLive(model: rig.model, query: "") {}
+    let german = try #require(content.extraSections.flatMap(\.rows).first { $0.code == "de-DE" })
+    #expect(german.subtitle == LivePreviewSettingsCopy.keptZeroCapacity)
+    #expect(content.managedSection == nil, "no kept list and nothing to explain")
+    _ = rig.model.selectAndDownloadApple("de-DE")
+    for _ in 0..<50 where rig.model.selectedLanguage != "de-DE" { await rig.model.refresh() }
+    #expect(
+      rig.model.downloadRefusal == LivePreviewSettingsCopy.keptZeroCapacity,
+      "the row never asks for a Remove that cannot exist")
+  }
+
+  /// #5282 review: a pick that will start the Universal download says so before the click.
+  @Test("#5282: Universal language rows say a pick downloads the model, only when it will")
+  func universalPickSaysItDownloads() async throws {
+    let rig = Rig()
+    rig.settings.meetingLiveWordsEngine = .universal
+    rig.settings.meetingLiveWordsLanguage = nil
+    await rig.model.refresh()
+    let line = String(localized: MeetingTranscriptionCopy.downloadsUniversalWhenChosen)
+    #expect(rig.model.languagePickStartsUniversalDownload)
+    let german = try #require(
+      LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.rows.first { $0.code == "de" })
+    #expect(german.subtitle == line)
+    await rig.model.selectLanguage("de", listedFor: .universal)
+    #expect(rig.universal.starts == 1, "the line was true")
+    #expect(!rig.model.languagePickStartsUniversalDownload, "a later change downloads nothing")
+    let french = try #require(
+      LanguagePickerContent.meetingLive(model: rig.model, query: "") {}.rows.first { $0.code == "fr" })
+    #expect(french.subtitle != line)
+  }
+
+  @Test("#5282: an Apple row built before a switch to Universal landed never saves Apple again")
+  func staleAppleRowsWriteNothing() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    // The switch saved Universal; the window's rows were built for Apple before it landed.
+    rig.settings.commitMeetingLiveWordsChoice(engine: .universal, language: "en")
+    #expect(rig.model.selectAndDownloadApple("de-DE") == .notNeeded)
+    await rig.model.selectLanguage("fr-FR", listedFor: .apple)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en")
+    #expect(rig.mac.installCalls.isEmpty)
+  }
+
+  @Test("#5282: a switch to Universal that clears the language downloads nothing until a pick")
+  func clearedSwitchWaitsForLanguage() async throws {
+    let rig = Rig()
+    rig.mac.supported.append("zh-HK")
+    rig.mac.installed.append("zh-HK")
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "zh-HK")
+    await rig.model.refresh()
+    await rig.model.selectEngine(.universal)
+    #expect(rig.settings.meetingLiveWordsEngine == .universal)
+    #expect(rig.settings.meetingLiveWordsLanguage == nil, "Universal has no Cantonese")
+    #expect(rig.universal.starts == 0, "no transfer hidden behind the missing language")
+    await rig.model.selectLanguage("en", listedFor: .universal)
+    #expect(rig.universal.starts == 1, "the pick that completes the choice asks for the download")
+    await rig.model.selectLanguage("fr", listedFor: .universal)
+    #expect(rig.universal.starts == 1, "a later language change asks nothing more")
+  }
+
+  @Test("#5282: a second Apple language waits for the running download, and the row says so")
+  func secondAppleLanguageWaits() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    let gate = BoundedWait.Signal()
+    rig.mac.lock.withLock { rig.mac.installGate = gate }
+    #expect(rig.model.selectAndDownloadApple("fr-FR") == .started)
+    try await BoundedWait.until(rig.mac.installEntered)
+    _ = rig.model.selectAndDownloadApple("de-DE")
+    #expect(rig.settings.meetingLiveWordsLanguage == "de-DE")
+    // The pick's own refresh runs on the main actor; a newer read publishes once it settles.
+    for _ in 0..<50 where rig.model.selectedLanguage != "de-DE" { await rig.model.refresh() }
+    try #require(rig.model.status == .notDownloaded(engine: .apple, language: "de-DE"))
+    #expect(
+      rig.model.downloadRefusal
+        == String(localized: MeetingTranscriptionCopy.waitsForCurrentDownload),
+      "no Download that does nothing")
+    rig.mac.lock.withLock { rig.mac.installGate = nil }
+    gate.fire()
+    await rig.model.appleDownloadTask?.value
+    await rig.model.refresh()
+    #expect(rig.model.downloadRefusal == nil, "Download works once the first one ends")
+    #expect(rig.mac.installCalls == ["fr-FR"])
+  }
+
+  @Test("#5282: with no engine saved, the window lists the row's engine and a pick saves both")
+  func pickWithNoEngineSaved() async throws {
+    let rig = Rig(dictation: .locked("de"))
+    await rig.model.appear()
+    try #require(rig.settings.meetingLiveWordsEngine == nil, "a guess that needs a download")
+    #expect(rig.model.effectiveEngine == .apple)
+    #expect(!rig.model.languages(for: .apple).isEmpty)
+    await rig.model.selectLanguage("en-US")
+    #expect(rig.settings.meetingLiveWordsEngine == .apple)
+    #expect(rig.settings.meetingLiveWordsLanguage == "en-US")
+
+    let old = Rig(dictation: .locked("de"))
+    old.mac.appleAvailable = false
+    await old.model.appear()
+    #expect(old.settings.meetingLiveWordsEngine == nil)
+    #expect(old.model.effectiveEngine == .universal, "no Apple: Universal's languages")
+    await old.model.selectLanguage("de")
+    #expect(old.settings.meetingLiveWordsEngine == .universal)
+    #expect(old.universal.starts == 1, "the first pick that saves Universal asks for its download")
+    await old.model.selectLanguage("fr")
+    #expect(old.universal.starts == 1, "a later language pick asks nothing more")
+  }
+
+  @Test("#5282: an Apple language that needs a download is saved and that exact tag downloads")
+  func selectAndDownloadApple() async throws {
+    let rig = Rig()
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    #expect(rig.model.selectAndDownloadApple("fr-FR") == .started)
+    #expect(rig.settings.meetingLiveWordsLanguage == "fr-FR")
+    await rig.model.appleDownloadTask?.value
+    #expect(rig.mac.installCalls == ["fr-FR"])
+
+    let activity = Activity()
+    activity.active = true
+    let busy = Rig(meetingActive: { activity.active })
+    busy.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await busy.model.refresh()
+    #expect(busy.model.selectAndDownloadApple("de-DE") == .refusedDuringMeeting)
+    #expect(busy.settings.meetingLiveWordsLanguage == "de-DE", "the choice is still saved")
+    #expect(busy.mac.installCalls.isEmpty, "nothing downloads during a meeting")
+  }
+
+  @Test("#5282: a full kept list blocks only a new language, and Remove from meetings frees it")
+  func keptListAndRemove() async throws {
+    let rig = Rig(claimsMaximum: 2)  // limit 1
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "en-US")
+    await rig.model.refresh()
+    #expect(rig.model.selectAndDownloadApple("fr-FR") == .started)
+    await rig.model.appleDownloadTask?.value
+    await rig.model.refresh()
+    #expect(rig.model.appleKept.map(\.tag) == ["fr-FR"])
+    #expect(rig.model.appleKeepLimit == 1)
+    #expect(rig.model.appleKeptListBlocks("de-DE"), "a new language waits for room")
+    #expect(!rig.model.appleKeptListBlocks("fr-FR"), "a kept language is never blocked")
+    #expect(rig.model.selectAndDownloadApple("de-DE") == .notNeeded)
+    #expect(rig.mac.installCalls == ["fr-FR"], "no download refused by the limit was started")
+    for _ in 0..<50 where rig.model.selectedLanguage != "de-DE" { await rig.model.refresh() }
+    #expect(
+      rig.model.downloadRefusal == LivePreviewSettingsCopy.meetingKeptFull,
+      "the row says why instead of offering a Download that is refused")
+    rig.settings.commitMeetingLiveWordsChoice(engine: .apple, language: "fr-FR")
+    await rig.model.refresh()
+
+    rig.model.askToRemoveApplePack("fr-FR")
+    #expect(rig.model.appleRemoveConfirming == "fr-FR", "Remove asks first")
+    rig.model.removeApplePack("fr-FR")
+    await rig.model.appleRemoveTask?.value
+    #expect(rig.model.appleKept.isEmpty)
+    #expect(!rig.model.appleKeptListBlocks("de-DE"))
+    #expect(rig.model.appleRemoveNotice == nil)
   }
 
   // MARK: - The shown card follows a choice saved elsewhere
@@ -635,7 +1092,7 @@ struct MeetingLiveWordsRowModelTests {
   @Test("an open Live words card shows the choice a meeting Start saves while Settings stays open")
   func openRowFollowsAChoiceStartSaves() async throws {
     let rig = Rig(dictation: .locked("de"))  // German is not ready yet: nothing is saved
-    let host = NSHostingView(rootView: MeetingLiveWordsCard().environment(rig.model))
+    let host = NSHostingView(rootView: MeetingLiveWordsCard().environment(rig.model).environment(rig.settings))
     host.frame = CGRect(x: 0, y: 0, width: 700, height: 200)
     let window = NSWindow(
       contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)

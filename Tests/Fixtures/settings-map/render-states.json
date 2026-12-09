@@ -1019,11 +1019,9 @@
   "exempt": {},
   "mapped": [
    "meetingLiveWords",
-   "meetingLiveWords.apple",
-   "meetingLiveWords.keepCurrent",
-   "meetingLiveWords.universal",
+   "meetingLiveWords.change",
+   "meetingLiveWordsLanguage",
    "meetingSpeakerLabels",
-   "meetingTranscriptAutoDetect",
    "meetingTranscriptEngine",
    "meetingTranscriptEngine.change",
    "meetingTranscriptLanguage",
@@ -1041,7 +1039,6 @@
    "meetingLiveWords.change",
    "meetingLiveWordsLanguage",
    "meetingSpeakerLabels",
-   "meetingTranscriptAutoDetect",
    "meetingTranscriptEngine",
    "meetingTranscriptEngine.change",
    "meetingTranscriptLanguage",
@@ -1065,12 +1062,14 @@
   ]
  },
  "meetings.summaries": {
-  "exempt": {},
+  "exempt": {
+   "meetingSummarySetup": 2
+  },
   "mapped": [
    "meetingSummaryEngine",
    "meetingSummaryEngine.appleIntelligence",
    "meetingSummaryEngine.claude",
-   "meetingSummaryEngine.egOne",
+   "meetingSummaryEngine.egM",
    "meetingSummaryEngine.gemini",
    "meetingSummaryEngine.keepCurrent",
    "meetingSummaryEngine.ollama",
@@ -1083,7 +1082,7 @@
    "meetings.tab.summaries"
   ]
  },
- "meetings.summaries.egOne": {
+ "meetings.summaries.egM": {
   "exempt": {
    "meetingSummarySetup": 4
   },
@@ -1098,7 +1097,7 @@
    "meetings.tab.summaries"
   ]
  },
- "meetings.summaries.egOne.installed": {
+ "meetings.summaries.egM.installed": {
   "exempt": {
    "meetingSummarySetup": 4
   },
@@ -1115,7 +1114,7 @@
  },
  "meetings.summaries.openAI": {
   "exempt": {
-   "meetingSummarySetup": 6
+   "meetingSummarySetup": 8
   },
   "mapped": [
    "meetingSummaryEngine",

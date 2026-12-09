@@ -454,7 +454,8 @@ final class PipelineSettingsSync {
     case .warmEnginePolicy:
       audioCapture.warmEnginePolicy = settings.warmEnginePolicy
     case .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
-      .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingCallDetection,
+      .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
+      .meetingSummaryUserContext, .meetingCallDetection,
       .meetingCallAppsOff, .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
       .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage:
       // #3972, #4017, #3973: read by EnviousMeet when a meeting starts or ends; not by the
@@ -469,7 +470,8 @@ final class PipelineSettingsSync {
       break  // #4248: EnviousMeet is told directly (`WisprBootstrapper`'s settings change route).
     case .autoCopyToClipboard, .automaticDictationPasteEnabled, .vadAutoStop, .silentMicWarnings,
       .vadSilenceTimeout,
-      .vadSensitivity, .vadEnergyGate, .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory,
+      .vadSensitivity, .vadEnergyGate, .restoreClipboardAfterPaste,
+      .keepDictationsOutOfClipboardHistory,
       .remoteDesktopPasteMode, .smartInsertion, .languageMode, .englishSpelling, .useStreamingASR:
       break  // Frozen per recording; see `DictationSessionConfig`.
     case .translateKeyTarget:
@@ -744,7 +746,7 @@ final class PipelineSettingsSync {
       // server load-bearing for a take that is still running", so a NEW
       // bundled engine on a `default:` arm would report NOT pinned, and a
       // provider switch would tear its server down under a live recording.
-      case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: continue
+      case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none: continue
       }
     }
     return nil
@@ -802,7 +804,8 @@ final class PipelineSettingsSync {
     // keeps a model wanted: only summary work does (`summaryOllamaDemand`: each attempt from
     // start to end, plus the selected summary model while a final pass runs).
     let demand = Set(summaryOllamaDemand().map(Self.canonical))
-    let stillWanted = Set([dictation, fileImport].compactMap { $0 }.map(Self.canonical)).union(demand)
+    let stillWanted = Set([dictation, fileImport].compactMap { $0 }.map(Self.canonical)).union(
+      demand)
     var scheduledThisPass = Set<String>()
     reconcileEvictableModel(
       \.lastEvictableOllamaModel, new: dictation, stillWanted: stillWanted,

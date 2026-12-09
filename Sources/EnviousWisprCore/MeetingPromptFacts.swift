@@ -10,16 +10,28 @@ public struct MeetingPromptFacts: Sendable, Equatable {
   public var callAppName: String?
   public var calendarTitle: String?
   public var participants: [MeetingParticipant]
+  public var scheduledDurationMinutes: Int?
+  public var userName: String?
+  public var userContext: String?
+  public var selfEmailDomain: String?
+  public var selfIsOrganizer: Bool
 
   public init(
     startedAt: Date, recordedDurationMs: Int, callAppName: String?, calendarTitle: String?,
-    participants: [MeetingParticipant]
+    participants: [MeetingParticipant], scheduledDurationMinutes: Int? = nil,
+    userName: String? = nil, userContext: String? = nil, selfEmailDomain: String? = nil,
+    selfIsOrganizer: Bool = false
   ) {
     self.startedAt = startedAt
     self.recordedDurationMs = recordedDurationMs
     self.callAppName = callAppName
     self.calendarTitle = calendarTitle
     self.participants = participants
+    self.scheduledDurationMinutes = scheduledDurationMinutes
+    self.userName = userName
+    self.userContext = userContext
+    self.selfEmailDomain = selfEmailDomain
+    self.selfIsOrganizer = selfIsOrganizer
   }
 
   /// The facts of a meeting from its record's values and its saved context. The calendar title
@@ -27,9 +39,21 @@ public struct MeetingPromptFacts: Sendable, Equatable {
   public init(
     startedAt: Date, recordedDurationMs: Int, callApp: CallAppFamily?, context: MeetingContext?
   ) {
+    let firstEvent = context?.calendarEvents.first
+    let scheduledMins: Int?
+    if let firstEvent, firstEvent.end > firstEvent.start {
+      scheduledMins = max(
+        1, Int((firstEvent.end.timeIntervalSince(firstEvent.start) / 60.0).rounded()))
+    } else {
+      scheduledMins = nil
+    }
+    let resolved = MeetingParticipants.resolve(attendees: context?.attendees ?? [])
+    let selfEntry = resolved.first(where: \.isSelf)
     self.init(
       startedAt: startedAt, recordedDurationMs: recordedDurationMs,
-      callAppName: callApp?.displayName, calendarTitle: context?.calendarEvents.first?.title,
-      participants: MeetingParticipants.resolve(attendees: context?.attendees ?? []))
+      callAppName: callApp?.displayName, calendarTitle: firstEvent?.title,
+      participants: resolved, scheduledDurationMinutes: scheduledMins,
+      userName: selfEntry?.name, userContext: nil, selfEmailDomain: selfEntry?.emailDomain,
+      selfIsOrganizer: selfEntry?.isOrganizer ?? false)
   }
 }

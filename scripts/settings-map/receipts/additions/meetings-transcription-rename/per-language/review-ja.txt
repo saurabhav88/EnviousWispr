@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "ja",
+    "title": "文字起こし",
+    "words": ["会議の文字起こし設定", "話者ラベル"],
+    "phrases": [
+      "EnviousMeetの文字起こしタブを開く",
+      "会議中と会議後の文字起こし設定",
+      "会議の文字起こしで話者を区別する"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "ja",
+    "title": "文字起こしモデル",
+    "words": ["会議の全文文字起こしエンジン"],
+    "phrases": [
+      "会議後の文字起こしモデルを変更",
+      "会議の全文文字起こしに使うモデルを確認"
+    ]
+  }
+}

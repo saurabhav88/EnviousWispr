@@ -2513,7 +2513,7 @@
    "seedParent": null
   },
   {
-   "id": "meetingSummaryEngine.egOne",
+   "id": "meetingSummaryEngine.egM",
    "kind": "choice",
    "destination": {
     "page": "meetings",
@@ -2651,20 +2651,6 @@
    "seedParent": "meetingLiveWords"
   },
   {
-   "id": "meetingLiveWords.keepCurrent",
-   "kind": "action",
-   "destination": {
-    "page": "meetings",
-    "tab": "models"
-   },
-   "disposition": "mapped",
-   "parent": "meetingLiveWords",
-   "target": "meetingLiveWords",
-   "fallbacks": [],
-   "dynamicTitle": false,
-   "seedParent": "meetingLiveWords"
-  },
-  {
    "id": "meetingLiveWordsLanguage",
    "kind": "setting",
    "destination": {
@@ -2727,25 +2713,11 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Chooses the engine that writes the full transcript after a meeting."
+    "english": "The model that writes the full transcript after a meeting."
    }
   },
   {
    "id": "meetingTranscriptEngine.change",
-   "kind": "action",
-   "destination": {
-    "page": "meetings",
-    "tab": "models"
-   },
-   "disposition": "mapped",
-   "parent": "meetingTranscriptEngine",
-   "target": "meetingTranscriptEngine",
-   "fallbacks": [],
-   "dynamicTitle": false,
-   "seedParent": "meetingTranscriptEngine"
-  },
-  {
-   "id": "meetingTranscriptEngine.keepCurrent",
    "kind": "action",
    "destination": {
     "page": "meetings",
@@ -2799,25 +2771,6 @@
    "fallbacks": [],
    "dynamicTitle": false,
    "seedParent": null
-  },
-  {
-   "id": "meetingTranscriptAutoDetect",
-   "kind": "setting",
-   "destination": {
-    "page": "meetings",
-    "tab": "models"
-   },
-   "disposition": "mapped",
-   "parent": "meetings.tab.models",
-   "target": "meetingTranscriptAutoDetect",
-   "fallbacks": [
-    "meetingTranscriptLanguage"
-   ],
-   "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "runtime"
-   }
   },
   {
    "id": "meetingTranscriptLanguage",

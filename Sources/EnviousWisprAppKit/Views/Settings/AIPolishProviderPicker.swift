@@ -20,6 +20,7 @@ struct AIPolishProviderPicker: View {
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var isOpen = false
 
   static let menuWidth: CGFloat = 380
@@ -39,7 +40,8 @@ struct AIPolishProviderPicker: View {
       cloudVerdicts: llmDiscovery.cloudVerdicts,
       ollamaModel: settings.ollamaModel,
       // #4353: the status chip reads the key; the model warning is the monitor's.
-      selectedCloudModel: nil, cloudModelEvidence: [:])
+      selectedCloudModel: nil, cloudModelEvidence: [:],
+      egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
   }
 
   private func status(for provider: LLMProvider) -> ProviderStatus? {
@@ -105,8 +107,9 @@ struct AIPolishProviderPicker: View {
           LocalizedStringResource(
             "Change", comment: "AI Polish: cue on the provider card that opens the provider list."),
           size: .medium,
-          trailingSystemImage: "chevron.up.chevron.down")
-          .modifier(EnviousButtonFace(emphasis: .outlined, size: .medium, paintsEnabled: true))
+          trailingSystemImage: "chevron.up.chevron.down"
+        )
+        .modifier(EnviousButtonFace(emphasis: .outlined, size: .medium, paintsEnabled: true))
         .fixedSize()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -137,7 +140,9 @@ struct AIPolishProviderPicker: View {
     .accessibilityLabel(
       String(
         localized: "AI polish model",
-        comment: "VoiceOver: the AI Polish provider card under the Model heading; it opens the provider list.")
+        comment:
+          "VoiceOver: the AI Polish provider card under the Model heading; it opens the provider list."
+      )
     )
     .accessibilityValue(
       [

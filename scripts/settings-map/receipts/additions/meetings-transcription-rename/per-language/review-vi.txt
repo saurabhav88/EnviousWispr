@@ -1,0 +1,22 @@
+{
+  "meetings.tab.models": {
+    "language": "vi",
+    "title": "chép lời",
+    "words": [],
+    "phrases": [
+      "tab chép lời cuộc họp",
+      "cài đặt chép lời trong EnviousMeet",
+      "tab chép lời và nhãn người nói"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "vi",
+    "title": "mô hình chép lời cuộc họp",
+    "words": [],
+    "phrases": [
+      "đổi mô hình chép lời cuộc họp",
+      "chọn Parakeet để chép lời cuộc họp",
+      "dùng Whisper chép lời sau cuộc họp"
+    ]
+  }
+}

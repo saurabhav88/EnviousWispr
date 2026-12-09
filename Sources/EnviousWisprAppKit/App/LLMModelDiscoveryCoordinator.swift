@@ -158,11 +158,14 @@ final class LLMModelDiscoveryCoordinator {
       selectionRevision: settings.map { surface.selectionRevision(in: $0) })
   }
 
-  private func admissionIsCurrent(_ admission: CredentialAdmission, settings: SettingsManager?) -> Bool {
+  private func admissionIsCurrent(_ admission: CredentialAdmission, settings: SettingsManager?)
+    -> Bool
+  {
     guard discoveryGeneration == admission.generation else { return false }
     guard admission.tracksSelection else { return true }
     guard let settings,
-      admission.surface.selectionRevision(in: settings) == admission.selectionRevision else { return false }
+      admission.surface.selectionRevision(in: settings) == admission.selectionRevision
+    else { return false }
     switch admission.surface {
     case .dictation: return settings.llmProvider == admission.selectedProvider
     case .fileImport:
@@ -182,8 +185,9 @@ final class LLMModelDiscoveryCoordinator {
     pendingVerdicts[admission.provider] = nil
     completedVerdicts[admission.provider] = nil
     if admissionIsCurrent(admission, settings: settings) {
-      if cleared { reset() }
-      else {
+      if cleared {
+        reset()
+      } else {
         invalidateInFlightDiscovery()
         if stateProvider == admission.provider { keyValidationState = .idle }
       }
@@ -214,7 +218,9 @@ final class LLMModelDiscoveryCoordinator {
   private let keychainManager: KeychainManager
   private let credentialAccess: CredentialAccessLane
   /// Isolated fixture injection; production retains the existing telemetry call below.
-  typealias ValidationEmitter = @MainActor (LLMProvider, String, ApiKeyValidationSource, Int?, String?) -> Void
+  typealias ValidationEmitter = @MainActor (
+    LLMProvider, String, ApiKeyValidationSource, Int?, String?
+  ) -> Void
   private let validationEmitter: ValidationEmitter?
 
   /// Where the per-provider model cache lives.
@@ -259,7 +265,7 @@ final class LLMModelDiscoveryCoordinator {
   private func credentialRevision(for provider: LLMProvider) -> UInt64? {
     switch provider {
     case .openAI, .gemini, .claude: return savedKeyPresence?.revision(for: provider)
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
     }
   }
 
@@ -325,8 +331,11 @@ final class LLMModelDiscoveryCoordinator {
     // user pressed "Use dictation's polish settings" while it was in flight, even though the
     // provider still matches. Found by Codex.
     let importOverrideAtStart: LLMProvider?
-    if let savedCredential { importOverrideAtStart = savedCredential.admission.importOverride }
-    else { importOverrideAtStart = settings.fileImportLLMProvider }
+    if let savedCredential {
+      importOverrideAtStart = savedCredential.admission.importOverride
+    } else {
+      importOverrideAtStart = settings.fileImportLLMProvider
+    }
     // Owner first. Until this request publishes, the previous provider's catalog must not
     // be sitting under this provider's name — and the synchronous missing-key return below
     // would have left it there permanently. `didSet` clears it on a real owner change and
@@ -396,7 +405,7 @@ final class LLMModelDiscoveryCoordinator {
       // missing key that is correctly absent. A NEW key-carrying provider
       // reaching a `default:` here would have got `""` and reported "No API
       // key found" forever, with no compiler complaint.
-      case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: keychainId = ""
+      case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: keychainId = ""
       }
       let readTurn = credentialAccess.reserve()
       let read = await credentialAccess.run(turn: readTurn) {
@@ -405,7 +414,8 @@ final class LLMModelDiscoveryCoordinator {
         // not the earlier revision present when the refresh request was admitted.
         revisionAtStart = credentialRevision(for: provider)
         pendingVerdicts[provider] = revisionAtStart.map {
-          PolishCloudVerdict(provider: provider, credentialRevision: $0, result: .checking,
+          PolishCloudVerdict(
+            provider: provider, credentialRevision: $0, result: .checking,
             definitive: lastDefinitive(provider, revision: $0))
         }
         return await CredentialIO.perform(.read(keychainId), using: keychainManager)
@@ -521,8 +531,7 @@ final class LLMModelDiscoveryCoordinator {
   /// clear moved it, the request publishes nothing about the old key: not its models, legacy
   /// verdict, typed verdict or model repair. The pending markers are cleared because this
   /// request was their only author; the save path starts the next check itself.
-  private func credentialStillCurrent(_ provider: LLMProvider, _ revisionAtStart: UInt64?) -> Bool
-  {
+  private func credentialStillCurrent(_ provider: LLMProvider, _ revisionAtStart: UInt64?) -> Bool {
     guard credentialRevision(for: provider) != revisionAtStart else { return true }
     isDiscoveringModels = false
     if keyValidationState == .validating { keyValidationState = .idle }
@@ -560,7 +569,8 @@ final class LLMModelDiscoveryCoordinator {
   ) {
     guard PolishSetupMonitor.usesCloudKey(provider), credentialRevision(for: provider) == revision
     else { return }
-    mergeDefinitive(rejected: rejected, provider: provider, revision: revision, decidedAt: observedAt)
+    mergeDefinitive(
+      rejected: rejected, provider: provider, revision: revision, decidedAt: observedAt)
   }
 
   // MARK: - Launch key check ownership (#4721)
@@ -790,7 +800,7 @@ final class LLMModelDiscoveryCoordinator {
     switch provider {
     case .openAI, .gemini, .claude:
       pruned = models.filter { !LLMModelDiscovery.isExcludedModelID($0.id) }
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       pruned = models
     }
     discoveredModels = pruned

@@ -1,0 +1,121 @@
+You are reviewing the search vocabulary blocks for two places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). It also has EnviousMeet, a meeting recorder on its own page. The language you review is "sl".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: both places were RENAMED in the app. Their current blocks still describe the old names. Update them to the new names.
+
+The places (English titles and descriptions are the source of truth):
+- meetings.tab.models: old name English "Models" (German "Modelle", French "Modèles", Spanish "Modelos"); NEW name English "Transcription" (German "Transkription", French "Transcription", Spanish "Transcripción"). What it really is: A tab on the EnviousMeet (meeting recorder) page. It holds two parts: 'During the call' (Live Preview: the engine, Apple or Universal, and the language of the rough words shown on screen while a meeting records) and 'After the call' (the transcription model, Parakeet or Whisper, that writes the full transcript after the meeting, and the transcript language), plus Speaker labels ('Who said what'). It was renamed because the Summaries tab also has models. It does NOT hold the summary model (Summaries tab) and is NOT dictation's speech engine tab.
+- meetingTranscriptEngine: old name English "Transcript engine" (German "Transkript-Engine"); description "Chooses the engine that writes the full transcript after a meeting."; NEW name English "Transcription model" (German "Transkriptionsmodell", French "Modèle de transcription", Spanish "Modelo de transcripción"); description "The model that writes the full transcript after a meeting.". What it really is: A row in the 'After the call' part of the Transcription tab of the EnviousMeet page. It shows which speech model (Parakeet or Whisper) writes the full meeting transcript after the meeting, with a Change button that opens a window with the model choices. It does NOT choose the live words engine (Live Preview), the summary model, the transcript language, or dictation's speech engine.
+
+Review and update each block for language "sl":
+1. Accuracy: the title (where the language has one) must name the place by its NEW name, the way an app in "sl" would label it, and the phrases must fit what the place does now. Remove anything the place does not do.
+2. Old name: people may still search for the old name. You may keep ONE short old-name term in "words" (for example "models" for the tab) when it still points only to this place; never in the title.
+3. Collisions: a block must not fit a sibling place equally well. Each block must make clear it is about meetings/EnviousMeet, not dictation. The siblings' current blocks in this language are listed below.
+4. Naturalness: wording a native speaker of "sl" would really type or see in an app's settings. Keep product names (EnviousMeet, EnviousWispr, Apple, Universal, Parakeet, Whisper, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one, each at most 8 words. No dashes. For en, de, fr and es there is no title (the interface supplies it); for de use du-form, fr vous-form, es tú-form.
+
+Current blocks (id -> block):
+{
+ "meetings.tab.models": {
+  "language": "sl",
+  "title": "modeli",
+  "words": [],
+  "phrases": [
+   "modeli za sestanke"
+  ]
+ },
+ "meetingTranscriptEngine": {
+  "language": "sl",
+  "title": "pogon za celotni prepis sestanka",
+  "words": [],
+  "phrases": [
+   "izberi model za celoten prepis sestanka",
+   "zamenjaj pogon za prepis po sestanku"
+  ]
+ }
+}
+
+Sibling blocks in "sl" (id -> block):
+{
+ "meetings.tab.summaries": {
+  "language": "sl",
+  "title": "povzetki",
+  "words": [],
+  "phrases": [
+   "nastavitve povzetkov v EnviousMeet",
+   "zavihek s povzetki sestankov"
+  ]
+ },
+ "meetings.tab.general": {
+  "language": "sl",
+  "title": "splošno",
+  "words": [],
+  "phrases": [
+   "splošne nastavitve EnviousMeet"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "sl",
+  "title": "sprotni predogled v EnviousMeet",
+  "words": [
+   "prepis sestanka v živo"
+  ],
+  "phrases": [
+   "izberi pogon za sprotni predogled sestanka",
+   "nastavitve sprotnega predogleda v EnviousMeet"
+  ]
+ },
+ "meetingLiveWordsLanguage": {
+  "language": "sl",
+  "title": "jezik predogleda v živo",
+  "words": [],
+  "phrases": [
+   "spremeni jezik predogleda v živo v EnviousMeet",
+   "jezik besedila v predogledu med snemanjem sestanka"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "sl",
+  "title": "jezik prepisa",
+  "words": [],
+  "phrases": [
+   "spremeni jezik celotnega prepisa po sestanku",
+   "jezik celotnega prepisa po sestanku"
+  ]
+ },
+ "meetingSummaryEngine": {
+  "language": "sl",
+  "title": "pogon za povzetke",
+  "words": [
+   "model za povzetke sestankov"
+  ],
+  "phrases": [
+   "katera umetna inteligenca piše povzetke mojih sestankov",
+   "nastavitve pogona za povzetke sestankov"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "sl",
+  "title": "Pogon za prepis narekovanja",
+  "words": [
+   "model narekovanja",
+   "prepisovalnik narekovanja"
+  ],
+  "phrases": [
+   "kje izberem model za pretvorbo narekovanja v končno besedilo"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "sl",
+  "title": "Pogon za narekovanje",
+  "words": [
+   "zavihek pogona",
+   "nastavitve pogona"
+  ],
+  "phrases": [
+   "odpri zavihek z nastavitvami pogona za narekovanje"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: {"meetings.tab.models": <block>, "meetingTranscriptEngine": <block>}, each block in exactly the current shape {"language": "sl", "title": "...", "words": [...], "phrases": [...]} (omit "title" where the current block has none). After the JSON add nothing.

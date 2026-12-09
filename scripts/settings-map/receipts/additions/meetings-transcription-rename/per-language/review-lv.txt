@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "lv",
+    "title": "transkripcija",
+    "words": [],
+    "phrases": [
+      "EnviousMeet transkripcijas cilne",
+      "sapulču transkripcijas iestatījumi",
+      "runātāju atzīmēšana sapulces transkripcijā"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "lv",
+    "title": "sapulces transkripcijas modelis",
+    "words": [],
+    "phrases": [
+      "mainīt modeli pilnam sapulces atšifrējumam",
+      "izvēlēties Parakeet vai Whisper sapulces transkripcijai"
+    ]
+  }
+}

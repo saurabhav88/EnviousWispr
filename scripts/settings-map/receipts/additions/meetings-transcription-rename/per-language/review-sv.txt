@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "sv",
+    "title": "transkribering",
+    "words": ["transkriberingsfliken"],
+    "phrases": [
+      "fliken transkribering i EnviousMeet",
+      "inställningar för mötestranskribering i EnviousMeet",
+      "transkribering under och efter möten"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "sv",
+    "title": "modell för transkribering",
+    "words": ["modell för mötestranskript"],
+    "phrases": [
+      "byt modell för transkribering efter mötet",
+      "välj Parakeet eller Whisper för mötestranskriptet"
+    ]
+  }
+}

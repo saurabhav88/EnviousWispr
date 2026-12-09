@@ -1,6 +1,8 @@
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
+import EnviousWisprServices
 import Security
 
 // MARK: - The setup facts every polish policy reads (#3438)
@@ -49,7 +51,7 @@ enum SavedKeyState: Equatable {
     case .openAI: id = KeychainManager.openAIKeyID
     case .gemini: id = KeychainManager.geminiKeyID
     case .claude: id = KeychainManager.claudeKeyID
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return .absent
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return .absent
     }
     do {
       return try keychain.retrieve(key: id).isEmpty ? .absent : .present
@@ -88,7 +90,10 @@ enum OllamaModelFact: Equatable {
   static func from(model: String, models: [OllamaDownloadedModel]) -> OllamaModelFact {
     guard !model.isEmpty else { return .notChosen }
     let target = OllamaSetupService.canonicalModelName(model)
-    guard let row = models.first(where: { OllamaSetupService.canonicalModelName($0.exactName) == target })
+    guard
+      let row = models.first(where: {
+        OllamaSetupService.canonicalModelName($0.exactName) == target
+      })
     else { return .notInstalled }
     return row.facts.isGenerationChoice ? .installed : .cannotGenerate
   }
@@ -209,6 +214,7 @@ struct PolishSetupFacts {
   var selectedCloudModel: String? = nil
   /// #4353: the newest definitive answer per cloud provider and model.
   var cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]] = [:]
+  var egMInstall: EGOneInstallState = .notInstalled
 
   /// #3988: whether `provider`'s restart after an outside stop failed. A failure keeps its
   /// own red status and copy; it is never the informational stopped-outside notice.
@@ -217,6 +223,7 @@ struct PolishSetupFacts {
     switch provider {
     case .egOne: health = egOneHealth
     case .s1Mini: health = s1MiniHealth
+    case .egM: return false
     case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return false
     }
     if case .red = health { return true }
@@ -228,7 +235,7 @@ struct PolishSetupFacts {
     case .openAI: return openAIKeySaved
     case .gemini: return geminiKeySaved
     case .claude: return claudeKeySaved
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
     }
   }
 
@@ -237,7 +244,7 @@ struct PolishSetupFacts {
   func savedKeyState(for provider: LLMProvider) -> SavedKeyState {
     switch provider {
     case .openAI, .gemini, .claude: return .from(savedKey(for: provider))
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return .absent
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return .absent
     }
   }
 
@@ -265,7 +272,8 @@ extension PolishSetupFacts {
     cloudVerdicts: [LLMProvider: PolishCloudVerdict],
     ollamaModel: String,
     selectedCloudModel: String?,
-    cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]]
+    cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]],
+    egmState: DeliveryState? = nil
   ) -> PolishSetupFacts {
     // #4473: EG-1's facts are the PREFERRED size's (plan §3.1.1 S3). Another size being
     // installed never answers for it, and a size with no runtime reads as not installed.
@@ -287,7 +295,34 @@ extension PolishSetupFacts {
       claudeKeySaved: claudeKeySaved,
       ollamaSetup: setup.ollamaSetup.setupState,
       ollamaModel: .from(model: ollamaModel, models: setup.ollamaSetup.downloadedModels),
-      selectedCloudModel: selectedCloudModel, cloudModelEvidence: cloudModelEvidence)
+      selectedCloudModel: selectedCloudModel, cloudModelEvidence: cloudModelEvidence,
+      egMInstall: egmInstallState(from: egmState))
+  }
+
+  static func egmInstallState(from deliveryState: DeliveryState?) -> EGOneInstallState {
+    guard let deliveryState else { return EGMSummaryEngine.installState }
+    switch deliveryState {
+    case .notReady:
+      return .notInstalled
+    case .preparing(let validating):
+      return validating ? .verifying : .downloading(fractionCompleted: 0, upgrade: nil)
+    case .downloading(let fraction, _, _):
+      return .downloading(fractionCompleted: fraction, upgrade: nil)
+    case .verifying:
+      return .verifying
+    case .admitted:
+      return .installed(version: "1.0")
+    case .cancelled(let resumable):
+      return resumable ? .paused : .notInstalled
+    case .failed(let failure):
+      switch failure.reason {
+      case .sourceUnreachable, .sourceTimeout: return .failed(.network)
+      case .source4xx, .source5xx, .permissionDenied, .unknown: return .failed(.http)
+      case .integrityMismatch, .cacheRepairFailed: return .failed(.checksum)
+      case .insufficientDisk: return .failed(.disk)
+      case .cancelled: return .failed(.cancelled)
+      }
+    }
   }
 }
 
@@ -380,6 +415,8 @@ enum PolishSetupReadiness: Equatable {
       return .noProblem
     case .egOne:
       return local(.egOne, install: facts.egOneInstall, facts: facts)
+    case .egM:
+      return local(.egM, install: facts.egMInstall, facts: facts)
     case .s1Mini:
       return local(.s1Mini, install: facts.s1MiniInstall, facts: facts)
     case .appleIntelligence:

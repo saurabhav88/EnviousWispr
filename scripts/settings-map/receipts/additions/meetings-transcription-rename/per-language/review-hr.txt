@@ -1,0 +1,23 @@
+{
+  "meetings.tab.models": {
+    "language": "hr",
+    "title": "transkripcija",
+    "words": [],
+    "phrases": [
+      "kartica za transkripciju u EnviousMeet",
+      "postavke transkripcije sastanaka",
+      "postavke oznaka govornika na sastanku"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "hr",
+    "title": "model za transkripciju",
+    "words": [
+      "model za prijepis sastanka"
+    ],
+    "phrases": [
+      "promijeni model za prijepis nakon sastanka",
+      "koji model izrađuje cijeli prijepis sastanka"
+    ]
+  }
+}

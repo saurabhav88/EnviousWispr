@@ -205,9 +205,10 @@ let testReleaseSettings: SettingsDictionary = [
 // modules in .derivedData/Dev (scripts/xcode-test.sh). Dev's dwarf-with-dsym is for the app;
 // a test bundle needs no dSYM, and making one for the 128k-line main bundle costs every run.
 let testDevSettings: SettingsDictionary = [
-  "DEBUG_INFORMATION_FORMAT": "dwarf",
+  "DEBUG_INFORMATION_FORMAT": "dwarf"
 ]
-let testTargetSettings = targetSettings(devExtra: testDevSettings, releaseExtra: testReleaseSettings)
+let testTargetSettings = targetSettings(
+  devExtra: testDevSettings, releaseExtra: testReleaseSettings)
 
 // #4243: the ONLY tests the cloud PR check runs (scheme `EnviousWispr-Critical`).
 // Each file also stays in `EnviousWisprTests`, so local and full runs are unchanged.
@@ -249,8 +250,12 @@ let criticalTestSources: SourceFilesList = [
 // the source-scanning test bundle; first-party Debug modules remain -Onone (#3925).
 let sourceAnalysisTestSettings = targetSettings(
   baseExtra: [
-    "SWIFT_INCLUDE_PATHS": .array(["$(inherited)", "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host"]),
-    "LIBRARY_SEARCH_PATHS": .array(["$(inherited)", "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host"]),
+    "SWIFT_INCLUDE_PATHS": .array([
+      "$(inherited)", "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host",
+    ]),
+    "LIBRARY_SEARCH_PATHS": .array([
+      "$(inherited)", "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host",
+    ]),
     "OTHER_LDFLAGS": .array([
       "$(inherited)", "-lSwiftParser", "-lSwiftSyntax",
       "-Wl,-rpath,$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host",
@@ -859,6 +864,8 @@ let project = Project(
         "Sources/EnviousWispr/Resources/speaker-live-delivery-manifest.json",
         // #4424: the independent finished-call speaker model shares the explicit download.
         "Sources/EnviousWispr/Resources/speaker-final-delivery-manifest.json",
+        // #4443: EG-M meeting summary model (24-shard Gemma 4 12B IQ4_XS + DPO LoRA).
+        "Sources/EnviousWispr/Resources/egm-delivery-manifest.json",
         // #4353 D6: the bundled cloud model list, the offline fallback (Bundle.main).
         "Sources/EnviousWispr/Resources/cloud-models.json",
         "Sources/EnviousWispr/Resources/S1-MINI-LICENSE.txt",

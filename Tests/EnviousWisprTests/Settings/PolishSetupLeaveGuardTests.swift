@@ -23,6 +23,7 @@ struct PolishSetupLeaveGuardTests {
     var provider: LLMProvider = .openAI { didSet { onTransition?() } }
     var openAIKeySaved: Bool? = false
     var egOneInstall: EGOneInstallState = .installed(version: "1.2")
+    var egMInstall: EGOneInstallState = .installed(version: "1.0")
     @ObservationIgnored var onTransition: (() -> Void)?
 
     var inputs: PolishSetupInputs {
@@ -38,7 +39,8 @@ struct PolishSetupLeaveGuardTests {
           validationProvider: nil, cloudValidation: .idle,
           credentialRevisions: [.openAI: 1], cloudVerdicts: [:],
           openAIKeySaved: openAIKeySaved, geminiKeySaved: true, claudeKeySaved: true,
-          ollamaSetup: .ready, ollamaModel: .installed),
+          ollamaSetup: .ready, ollamaModel: .installed,
+          egMInstall: egMInstall),
         ollamaLastCommitAt: nil)
     }
   }

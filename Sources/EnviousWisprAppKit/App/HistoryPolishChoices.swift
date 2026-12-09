@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 
 @MainActor
@@ -13,6 +14,7 @@ struct HistoryPolishChoices {
   let discovery: LLMModelDiscoveryCoordinator
   let savedKeys: SavedKeyPresence
   let ollamaRemoteness: @MainActor (String) -> Bool?
+  var egmState: @MainActor () -> DeliveryState? = { nil }
 
   /// #2884: History offers only models the daemon says can generate; the inventory
   /// (Manage Models, Browse) keeps every installed model.
@@ -30,7 +32,8 @@ struct HistoryPolishChoices {
       active = settings.llmProvider
       currentModel = settings.effectiveLLMModel
     case .transcript:
-      memory = settings.fileImportLLMProvider == nil
+      memory =
+        settings.fileImportLLMProvider == nil
         ? settings.dictationCloudModelMemory : settings.fileImportCloudModelMemory
       active = settings.effectiveFileImportLLMProvider
       currentModel = settings.effectiveFileImportLLMModel
@@ -43,6 +46,7 @@ struct HistoryPolishChoices {
     return LLMProvider.allCases.flatMap { provider -> [HistoryPolishChoice] in
       guard provider != .none else { return [] }
       if provider == .egOne {
+        guard surface != .summary else { return [] }
         let model = LLMProvider.egOneModelName
         return EGOneSize.allCases.compactMap { candidate in
           guard isReady(provider, model: model, surface: surface, size: candidate)
@@ -50,20 +54,33 @@ struct HistoryPolishChoices {
           return HistoryPolishChoice(provider: provider, model: model, egOneSize: candidate)
         }
       }
+      if provider == .egM {
+        guard surface == .summary,
+          LLMProvider.isEGMSupported(physicalMemoryBytes: settings.physicalMemoryBytes),
+          isReady(.egM, model: LLMProvider.egMModelName, surface: .summary, size: size)
+        else { return [] }
+        return [HistoryPolishChoice(provider: .egM, model: LLMProvider.egMModelName)]
+      }
       let models: [String]
       if provider == .ollama {
         models = Self.ollamaChoiceNames(from: setup.ollamaSetup.downloadedModels)
       } else {
-        let model = provider == active ? currentModel
-          : LLMProvider.localModel(for: provider, ollamaModel: "") ?? memory.model(for: provider) ?? ""
+        let model =
+          provider == active
+          ? currentModel
+          : LLMProvider.localModel(for: provider, ollamaModel: "") ?? memory.model(for: provider)
+            ?? ""
         models = model.isEmpty ? [] : [model]
       }
       return models.compactMap { model in
         let remote = provider == .ollama ? ollamaRemoteness(model) : nil
         if surface == .summary,
           case .notForSummaries = MeetingSummary.capability(
-            provider, model: model, ollamaModelIsRemote: remote)
-        { return nil }
+            provider, model: model, ollamaModelIsRemote: remote,
+            physicalMemoryBytes: settings.physicalMemoryBytes)
+        {
+          return nil
+        }
         guard isReady(provider, model: model, surface: surface, size: size) else { return nil }
         return HistoryPolishChoice(
           provider: provider, model: model,
@@ -85,12 +102,14 @@ struct HistoryPolishChoices {
       savedKeyPresence: savedKeys, cloudVerdicts: discovery.cloudVerdicts,
       ollamaModel: provider == .ollama ? model : "",
       selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? model : nil,
-      cloudModelEvidence: discovery.cloudModelObservations)
+      cloudModelEvidence: discovery.cloudModelObservations,
+      egmState: egmState())
     let gate = FileImportPolishGate.readiness(
       provider: provider, facts: facts, hasUnsavedKeyDraft: false)
     if surface == .transcript {
-      return gate.isReady && (!PolishSetupMonitor.usesCloudKey(provider)
-        || PolishSetupReadiness.cloudModelReadiness(provider, facts: facts) == .noProblem)
+      return gate.isReady
+        && (!PolishSetupMonitor.usesCloudKey(provider)
+          || PolishSetupReadiness.cloudModelReadiness(provider, facts: facts) == .noProblem)
     }
     // Ollama can offer every installed model; the monitor's readiness only has the default.
     if provider == .ollama { return gate.isReady }

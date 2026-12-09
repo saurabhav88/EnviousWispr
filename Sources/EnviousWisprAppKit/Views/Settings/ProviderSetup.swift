@@ -1,10 +1,11 @@
 import AppKit
+import CryptoKit
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLocalPolish
+import EnviousWisprModelDelivery
 import EnviousWisprServices
 import OSLog
-import CryptoKit
 import SwiftUI
 
 /// #2772 chunk 1 — the provider SETUP editor, lifted out of `AIPolishSettingsView`
@@ -35,7 +36,6 @@ import SwiftUI
 /// `AIAvailabilityCoordinator` and `KeychainManager` stay authoritative. Nothing here
 /// caches a catalog or owns a lifetime they already own.
 
-
 // MARK: - Which screen is hosting
 
 /// #4287: the setup card's lines that say what a SUMMARY uses and sends, shown on EnviousMeet's
@@ -62,7 +62,7 @@ enum ProviderSetupSummaryCopy {
       return String(
         localized: "Sends the meeting transcript, your notes and meeting details to Anthropic.",
         comment: "EnviousMeet Summaries tab: the line under the Claude API key's name.")
-    case .appleIntelligence, .egOne, .s1Mini, .ollama, .none: return nil
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .ollama, .none: return nil
     }
   }
 
@@ -74,13 +74,14 @@ enum ProviderSetupSummaryCopy {
         localized:
           "A summary sends the meeting transcript, your notes and meeting details such as the start time, call app, calendar event title and who was invited, never audio. EnviousWispr also sends store: false so the provider is asked not to retain the request or response.",
         comment:
-          "EnviousMeet Summaries tab: what OpenAI or Gemini receives for a summary. Keep \"store: false\" as written; it is a request field.")
+          "EnviousMeet Summaries tab: what OpenAI or Gemini receives for a summary. Keep \"store: false\" as written; it is a request field."
+      )
     case .claude:
       return String(
         localized:
           "A summary sends the meeting transcript, your notes and meeting details such as the start time, call app, calendar event title and who was invited, never audio. Anthropic's own retention policy for your API account governs how long the request is kept.",
         comment: "EnviousMeet Summaries tab: what Claude receives for a summary.")
-    case .appleIntelligence, .egOne, .s1Mini, .ollama, .none: return nil
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .ollama, .none: return nil
     }
   }
 
@@ -92,7 +93,7 @@ enum ProviderSetupSummaryCopy {
         localized:
           "Local models stay on this Mac; hosted models send the transcript, your notes and meeting details to Ollama's servers.",
         comment: "EnviousMeet Summaries tab, Ollama: the line under the Model row's title.")
-    case .openAI, .gemini, .claude, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .openAI, .gemini, .claude, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return String(
         localized: "Choose the model that writes your summaries.",
         comment: "EnviousMeet Summaries tab, cloud engine: the line under the Model row's title.")
@@ -119,18 +120,12 @@ enum ProviderSetupSurface: CaseIterable {
   case meetingSummary
 
   /// Whether EG-1's card on `surface` may start or probe its server (the health line and its
-  /// test button). There is ONE local inference slot (#2772): dictation's page always may; the
-  /// Summaries tab may only when dictation's own engine is EG-1 (#4328), because the slot then
-  /// holds or starts dictation's engine and never evicts another; a held engine is still refused
-  /// by the runtime. The import page never may: it would evict dictation's runtime.
-  static func mayActivateEGOne(_ surface: ProviderSetupSurface, dictationProvider: LLMProvider)
+  /// test button). There is ONE local inference slot (#2772): dictation's page always may;
+  /// Transcribe a File and EnviousMeet summaries never may.
+  static func mayActivateEGOne(_ surface: ProviderSetupSurface, dictationProvider _: LLMProvider)
     -> Bool
   {
-    switch surface {
-    case .dictation: return true
-    case .meetingSummary: return dictationProvider == .egOne
-    case .fileImport: return false
-    }
+    surface == .dictation
   }
 
   @MainActor
@@ -284,7 +279,9 @@ enum ProviderSetupKeyActions {
   static func save(
     _ key: String, provider: LLMProvider, model: ProviderSetupModel, owners: Owners
   ) -> Task<Void, Never>? {
-    guard let credential = CredentialProvider(provider), model.hasPendingKeyMutation == false else { return nil }
+    guard let credential = CredentialProvider(provider), model.hasPendingKeyMutation == false else {
+      return nil
+    }
     let operation = model.beginKeyMutation(for: provider)
     let selection = selectedProvider(owners)
     let selectionRevision = owners.surface.selectionRevision(in: owners.settings)
@@ -293,22 +290,31 @@ enum ProviderSetupKeyActions {
     let admission = writer.admit(credential, settings: owners.settings, surface: owners.surface)
     return Task {
       let outcome = await writer.save(
-        key, for: credential, settings: owners.settings, surface: owners.surface, admission: admission)
+        key, for: credential, settings: owners.settings, surface: owners.surface,
+        admission: admission)
       model.endKeyMutation(operation)
       switch outcome {
       case .failed(let error, let revision):
         if owners.presence.revision(for: provider) == revision,
-          current(operation, model: model, owners: owners, selection: selection, importOverride: importOverride, selectionRevision: selectionRevision) {
-          model.keyStoreStatus = .failed(AIPolishKeychainFailureMessage.text(for: error, action: .save))
+          current(
+            operation, model: model, owners: owners, selection: selection,
+            importOverride: importOverride, selectionRevision: selectionRevision)
+        {
+          model.keyStoreStatus = .failed(
+            AIPolishKeychainFailureMessage.text(for: error, action: .save))
         }
       case .stored(let validation, let revision):
         if owners.presence.revision(for: provider) == revision {
           model.setKeySaved(!key.isEmpty, for: provider, persistedValue: key)
-          if current(operation, model: model, owners: owners, selection: selection, importOverride: importOverride, selectionRevision: selectionRevision) {
+          if current(
+            operation, model: model, owners: owners, selection: selection,
+            importOverride: importOverride, selectionRevision: selectionRevision)
+          {
             model.showSavedBadge()
           }
         } else {
-          ProviderSetupKeys.load(into: model, using: owners.keychainManager,
+          ProviderSetupKeys.load(
+            into: model, using: owners.keychainManager,
             presence: owners.presence, access: owners.access, preserveDrafts: true)
         }
         await validation.value
@@ -333,24 +339,32 @@ enum ProviderSetupKeyActions {
     let writer = writer(owners)
     let admission = writer.admit(credential, settings: owners.settings, surface: owners.surface)
     return Task {
-      let outcome = await writer.clear(credential, settings: owners.settings,
+      let outcome = await writer.clear(
+        credential, settings: owners.settings,
         surface: owners.surface, admission: admission)
       model.endKeyMutation(operation)
       switch outcome {
       case .failed(let error, let revision):
         if owners.presence.revision(for: provider) == revision,
-          current(operation, model: model, owners: owners, selection: selection, importOverride: importOverride, selectionRevision: selectionRevision) {
-          model.keyStoreStatus = .failed(AIPolishKeychainFailureMessage.text(for: error, action: .clear))
+          current(
+            operation, model: model, owners: owners, selection: selection,
+            importOverride: importOverride, selectionRevision: selectionRevision)
+        {
+          model.keyStoreStatus = .failed(
+            AIPolishKeychainFailureMessage.text(for: error, action: .clear))
         }
         return false
       case .cleared(let revision):
         guard owners.presence.revision(for: provider) == revision else {
-          ProviderSetupKeys.load(into: model, using: owners.keychainManager,
+          ProviderSetupKeys.load(
+            into: model, using: owners.keychainManager,
             presence: owners.presence, access: owners.access, preserveDrafts: true)
           return false
         }
-        let visible = current(operation, model: model, owners: owners,
-          selection: selection, importOverride: importOverride, selectionRevision: selectionRevision)
+        let visible = current(
+          operation, model: model, owners: owners,
+          selection: selection, importOverride: importOverride, selectionRevision: selectionRevision
+        )
         if visible {
           model.keyStoreStatus = .none
           model.clearDraft(for: provider)
@@ -375,7 +389,8 @@ enum ProviderSetupKeyActions {
     selection: LLMProvider, importOverride: LLMProvider?, selectionRevision: UInt64
   ) -> Bool {
     guard model.keyResultIsVisible(operation), selectedProvider(owners) == selection,
-      owners.surface.selectionRevision(in: owners.settings) == selectionRevision else { return false }
+      owners.surface.selectionRevision(in: owners.settings) == selectionRevision
+    else { return false }
     if case .fileImport = owners.surface {
       return owners.settings.fileImportLLMProvider == importOverride
     }
@@ -430,7 +445,8 @@ final class ProviderSetupModel {
     if case .failed = keyStoreStatus { keyStoreStatus = .none }
   }
   func beginKeyMutation(for provider: LLMProvider) -> KeyOperation {
-    let operation = KeyOperation(id: UUID(), provider: provider,
+    let operation = KeyOperation(
+      id: UUID(), provider: provider,
       edit: keyEditRevision(provider), presentation: keyPresentation)
     pendingKeyMutations[operation.id] = provider
     latestKeyMutation = operation.id
@@ -446,7 +462,7 @@ final class ProviderSetupModel {
     case .openAI: openAIKey = value
     case .gemini: geminiKey = value
     case .claude: claudeKey = value
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: break
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: break
     }
   }
   func keyResultIsVisible(_ operation: KeyOperation) -> Bool {
@@ -502,7 +518,7 @@ final class ProviderSetupModel {
     // set for these. A NEW cloud provider on a `default:` arm would save its
     // key and never record that it had, so the missing-key notice would stay
     // on screen after a successful save.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: break
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: break
     }
   }
 
@@ -512,7 +528,7 @@ final class ProviderSetupModel {
     case .openAI: openAIKey = ""
     case .gemini: geminiKey = ""
     case .claude: claudeKey = ""
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: break
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: break
     }
   }
 
@@ -670,11 +686,17 @@ enum ProviderSetupKeys {
     let readID = UUID()
     model.keyReadID = readID
     model.hasCompletedKeyRead = false
-    let inputs = Dictionary(uniqueKeysWithValues: CredentialProvider.allCases.map {
-      let provider = $0.llmProvider
-      return (provider, (edit: model.keyEditRevision(provider),
-        pending: model.hasPendingKeyMutation(for: provider)))
-    })
+    let inputs = Dictionary(
+      uniqueKeysWithValues: CredentialProvider.allCases.map {
+        let provider = $0.llmProvider
+        return (
+          provider,
+          (
+            edit: model.keyEditRevision(provider),
+            pending: model.hasPendingKeyMutation(for: provider)
+          )
+        )
+      })
     let turn = access.reserve()
     let task = Task {
       await access.run(turn: turn) {
@@ -689,7 +711,8 @@ enum ProviderSetupKeys {
           let flag = state.asSavedFlag
           presence.recordRead(state, for: provider, readAt: readAt)
           guard model.keyReadID == readID else { continue }
-          let mayReplaceDraft = preserveDrafts == false
+          let mayReplaceDraft =
+            preserveDrafts == false
             && inputs[provider]?.pending == false
             && model.hasPendingKeyMutation(for: provider) == false
             && model.keyEditRevision(provider) == inputs[provider]?.edit
@@ -706,7 +729,7 @@ enum ProviderSetupKeys {
             if mayReplaceDraft { model.setHydratedKey(value, for: provider) }
             model.claudeKeySaved = flag
             model.claudeKeyPersistedDigest = ProviderSetupModel.digest(value)
-          case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: break
+          case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: break
           }
         }
         if model.keyReadID == readID {
@@ -739,6 +762,7 @@ struct ProviderSetupSection: View {
   @Environment(CloudModelListHolder.self) private var cloudModelListHolder: CloudModelListHolder?
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.egOneSizeCatalog) private var egOneSizeCatalog
   @Environment(\.keychainManager) private var keychainManagerEnv
   /// #4353 D4: carries "open this screen's model menu" from the card's button. Optional: the
@@ -866,9 +890,10 @@ struct ProviderSetupSection: View {
         let sampler = MacMemorySampler(
           readModel: { runtimes.egOne.serverCoordinator.modelFootprint() },
           readActivity: {
-            Dictionary(uniqueKeysWithValues: EGOneSize.allCases.compactMap { size in
-              runtimes.runtime(for: .egOne(size)).map { (size, $0.serverActivity) }
-            })
+            Dictionary(
+              uniqueKeysWithValues: EGOneSize.allCases.compactMap { size in
+                runtimes.runtime(for: .egOne(size)).map { (size, $0.serverActivity) }
+              })
           },
           isVisible: { host.isVisible })
         memorySampler = sampler
@@ -904,475 +929,719 @@ struct ProviderSetupSection: View {
     }
   }
 
+  // MARK: - Status (#3385)
 
-// MARK: - Status (#3385)
-
-/// #4473: the EG-1 size cards. The presenter decides what each card shows; this only gathers
-/// its inputs and forwards a press to the size's own owner. Download, Resume and Try Again are
-/// one action (`LocalPolishRuntime.startDownload` continues what exists); Remove follows plan
-/// §3.1.1 S9 through `EGOneSizeActions`.
-@ViewBuilder
-private var egOneSizeCards: some View {
-  let actions = EGOneSizeActions(runtimes: localPolishRuntimes)
-  let recommendation = SetupAdvice.recommendedEGOneSize(languageMode: settings.languageMode)
-  let memory = ProcessInfo.processInfo.physicalMemory
-  EGOneSizeCards(
-    cards: EGOneSizeCardPresenter.cards(
-      .init(
-        preferred: settings.preferredEGOneSize, surfaceUsesEGOne: true,
-        allowsRuntimeActivation: ProviderSetupSurface.mayActivateEGOne(
-          surface, dictationProvider: settings.llmProvider),
-        recommendation: recommendation,
-        installStates: Dictionary(
-          uniqueKeysWithValues: EGOneSize.allCases.compactMap { size in
-            actions.installState(size).map { (size, $0) }
-          }),
-        displayVersions: egOneSizeCatalog.displayVersions,
-        downloadBytes: egOneSizeCatalog.downloadBytes,
-        facts: egOneSizeCatalog.facts, physicalMemoryBytes: memory,
-        systemUsedBytes: memorySampler?.usedBytes,
-        modelFootprint: memorySampler?.modelFootprint,
-        activity: memorySampler?.activity ?? [:])),
-    measuredOn: egOneSizeCatalog.facts.measuredOn
-  ) { action, size in
-    switch action {
-    case .download, .resume, .resumeUpgrade, .finishUpgrade, .tryAgain: actions.download(size)
-    case .cancel: actions.cancel(size)
-    case .use: settings.selectEGOneSize(size)
-    case .testLive: localPolishRuntimes.runtime(for: .egOne(size))?.activateAndProbe()
-    case .remove: actions.remove(size, settings: settings, recommendation: recommendation)
-    }
-  }
-}
-
-/// The setup facts for this surface (#3438: shared with the import gate and the setup
-/// warnings). The validation verdict counts only when it is about THIS surface's provider
-/// (`stateIsAboutThisSurface`).
-private var statusFacts: PolishSetupFacts {
-  .live(
-    localPolishRuntimes: localPolishRuntimes,
-    egOneSize: settings.preferredEGOneSize,
-    aiAvailability: aiAvailability, setup: setup,
-    validationProvider: stateIsAboutThisSurface ? llmDiscovery.stateProvider : nil,
-    cloudValidation: surfaceValidation,
-    openAIKeySaved: model.openAIKeySaved, geminiKeySaved: model.geminiKeySaved,
-    claudeKeySaved: model.claudeKeySaved,
-    savedKeyPresence: savedKeyPresence,
-    cloudVerdicts: llmDiscovery.cloudVerdicts,
-    ollamaModel: surfaceOllamaModel,
-    // #4353: the status chip reads the key; the model warning is the monitor's.
-    selectedCloudModel: nil, cloudModelEvidence: [:])
-}
-
-/// The chosen provider's status, as the card on the AI Polish page shows it. Health only
-/// where this card may start the engine (dictation).
-private var currentProviderStatus: ProviderStatus? {
-  ProviderStatusMapping.status(
-    for: provider,
-    context: ProviderStatusContext(selected: true, healthApplies: surface == .dictation),
-    facts: statusFacts)
-}
-
-/// Whether the CONFIRMED-persisted key for the current provider read back
-/// empty (as opposed to `nil` unknown or `true` present) — the sole trigger
-/// for the missing-key notice in `cloudRows`. Extracted to a plain computed
-/// property (not inlined as a `switch` inside the `@ViewBuilder` body)
-/// because a `@ViewBuilder` context requires every statement to produce a
-/// `View`; a bare value-assigning `switch` does not.
-/// Explicit `== false` (not `!x`): `nil` (unknown) and `true` (confirmed
-/// present) must both suppress the notice, only a confirmed-empty read
-/// shows it.
-/// The THIRD state: a read that failed, so we do not know whether a key is stored.
-///
-/// #2772 chunk 3. `savedKeyIsEmptyForCurrentProvider` below deliberately treats `nil` as
-/// "say nothing", which is right for the missing-key nudge and leaves this case with no
-/// surface at all. It needs one, because the import's Continue gate blocks on it and a
-/// user staring at a disabled button deserves both the reason and a way to ask again.
-private var savedKeyIsUnknownForCurrentProvider: Bool { currentSavedKey == .unknown }
-
-private var savedKeyIsEmptyForCurrentProvider: Bool { currentSavedKey == .absent }
-
-private var savedKeyIsPresentForCurrentProvider: Bool { currentSavedKey == .present }
-
-/// The current provider's saved-key fact, read from the shared facts; nil for a provider
-/// that stores no key.
-private var currentSavedKey: SavedKeyState? {
-  switch provider {
-  case .openAI, .gemini, .claude: return .from(statusFacts.savedKey(for: provider))
-  // #2651: enumerated rather than `default:`. No key is stored for these, so
-  // the missing-key notice must stay suppressed. A NEW cloud provider on a
-  // `default:` arm would never show that notice, which is the direction that
-  // hides a real problem from the user.
-  case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
-  }
-}
-
-/// Whether the key on screen differs from the stored one, by the persisted digest the import
-/// gate also compares (never "the field is non-empty", which is true for every saved key).
-private var keyDraftIsEdited: Bool {
-  switch provider {
-  case .openAI: return model.openAIKeyEdited
-  case .gemini: return model.geminiKeyEdited
-  case .claude: return model.claudeKeyEdited
-  case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return false
-  }
-}
-
-// MARK: - The card's rows (#3385)
-
-/// The setup rows for the chosen provider. Behaviour, setters and side effects are the
-/// ones the stacked cards had; only the layout changed.
-@ViewBuilder
-private var providerRows: some View {
-  switch provider {
-  case .openAI, .gemini, .claude:
-    cloudRows
-  case .ollama:
-    ollamaSetupContent
-  case .appleIntelligence:
-    appleIntelligenceStatus
-  // Both bundled engines render the SAME card (#2649). Written as two explicit branches
-  // rather than one derived runtime because the pairing of runtime to descriptor is what
-  // must not slip: handing EG-1's runtime an S1-mini descriptor would offer a 484 MB
-  // download for a 2.9 GB model, and nothing downstream would notice.
-  case .egOne:
-    // #4473: EG-1 is three sizes, each a card (founder's design, 2026-11). S1-mini keeps the
-    // single card below.
-    egOneSizeCards
-    localPolishUnloadRow
-  case .s1Mini:
-    LocalEngineStatusCard(
-      runtime: localPolishRuntimes.s1Mini, engine: .s1Mini,
-      allowsRuntimeActivation: surface == .dictation
-    ) {
-      localPolishRuntimes.s1Mini.removeModel()
-      // #4328: S1-mini is not offered for summaries, but a stored value can still hold it (older
-      // builds, forced writes), so the removal moves that surface too.
-      BundledEngineRemoval.moveSurfaces(off: .s1Mini, in: settings)
-    } middle: {
-      // #2649: S1-mini is one model with three dials. They are text at the top of every
-      // request, not model variants, so they are rows of their own rather than a model
-      // picker (which this engine does not show). Shown before installation too, so the
-      // style can be set up front.
-      if S1ControlCardVisibility.shows(provider: provider, effectiveModel: surfaceEffectiveModel) {
-        PolishRowDivider()
-        s1ControlRows
+  /// #4473: the EG-1 size cards. The presenter decides what each card shows; this only gathers
+  /// its inputs and forwards a press to the size's own owner. Download, Resume and Try Again are
+  /// one action (`LocalPolishRuntime.startDownload` continues what exists); Remove follows plan
+  /// §3.1.1 S9 through `EGOneSizeActions`.
+  @ViewBuilder
+  private var egOneSizeCards: some View {
+    let actions = EGOneSizeActions(runtimes: localPolishRuntimes)
+    let recommendation = SetupAdvice.recommendedEGOneSize(languageMode: settings.languageMode)
+    let memory = ProcessInfo.processInfo.physicalMemory
+    EGOneSizeCards(
+      cards: EGOneSizeCardPresenter.cards(
+        .init(
+          preferred: settings.preferredEGOneSize, surfaceUsesEGOne: true,
+          allowsRuntimeActivation: ProviderSetupSurface.mayActivateEGOne(
+            surface, dictationProvider: settings.llmProvider),
+          recommendation: recommendation,
+          installStates: Dictionary(
+            uniqueKeysWithValues: EGOneSize.allCases.compactMap { size in
+              actions.installState(size).map { (size, $0) }
+            }),
+          displayVersions: egOneSizeCatalog.displayVersions,
+          downloadBytes: egOneSizeCatalog.downloadBytes,
+          facts: egOneSizeCatalog.facts, physicalMemoryBytes: memory,
+          systemUsedBytes: memorySampler?.usedBytes,
+          modelFootprint: memorySampler?.modelFootprint,
+          activity: memorySampler?.activity ?? [:])),
+      measuredOn: egOneSizeCatalog.facts.measuredOn
+    ) { action, size in
+      switch action {
+      case .download, .resume, .resumeUpgrade, .finishUpgrade, .tryAgain: actions.download(size)
+      case .cancel: actions.cancel(size)
+      case .use: settings.selectEGOneSize(size)
+      case .testLive: localPolishRuntimes.runtime(for: .egOne(size))?.activateAndProbe()
+      case .remove: actions.remove(size, settings: settings, recommendation: recommendation)
       }
     }
-    localPolishUnloadRow
-  case .none:
-    EmptyView()
   }
-}
 
-/// #3853: how long the bundled polish model may sit unused before it frees its memory. Same
-/// choices and the same shape as the speech model's "Unload model after" row, for the two
-/// bundled engines (EG-1 and S1-mini) on the dictation surface only: Transcribe a File and
-/// summaries use the same running model but are not where this is chosen.
-@ViewBuilder
-private var localPolishUnloadRow: some View {
-  if surface == .dictation {
-    @Bindable var settings = settings
-    PolishRowDivider()
-    SettingsRow(
-      map: .id(.unloadPolishModelAfter), icon: "memorychip", help: LocalPolishUnloadCopy.help
-    ) {
-      SettingsMenuPicker(
-        title: String(localized: LocalPolishUnloadCopy.title),
-        selection: $settings.localPolishUnloadPolicy,
-        valueLabel: settings.localPolishUnloadPolicy.displayName
+  /// The setup facts for this surface (#3438: shared with the import gate and the setup
+  /// warnings). The validation verdict counts only when it is about THIS surface's provider
+  /// (`stateIsAboutThisSurface`).
+  private var statusFacts: PolishSetupFacts {
+    .live(
+      localPolishRuntimes: localPolishRuntimes,
+      egOneSize: settings.preferredEGOneSize,
+      aiAvailability: aiAvailability, setup: setup,
+      validationProvider: stateIsAboutThisSurface ? llmDiscovery.stateProvider : nil,
+      cloudValidation: surfaceValidation,
+      openAIKeySaved: model.openAIKeySaved, geminiKeySaved: model.geminiKeySaved,
+      claudeKeySaved: model.claudeKeySaved,
+      savedKeyPresence: savedKeyPresence,
+      cloudVerdicts: llmDiscovery.cloudVerdicts,
+      ollamaModel: surfaceOllamaModel,
+      // #4353: the status chip reads the key; the model warning is the monitor's.
+      selectedCloudModel: nil, cloudModelEvidence: [:],
+      egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
+  }
+
+  /// The chosen provider's status, as the card on the AI Polish page shows it. Health only
+  /// where this card may start the engine (dictation).
+  private var currentProviderStatus: ProviderStatus? {
+    ProviderStatusMapping.status(
+      for: provider,
+      context: ProviderStatusContext(selected: true, healthApplies: surface == .dictation),
+      facts: statusFacts)
+  }
+
+  /// Whether the CONFIRMED-persisted key for the current provider read back
+  /// empty (as opposed to `nil` unknown or `true` present) — the sole trigger
+  /// for the missing-key notice in `cloudRows`. Extracted to a plain computed
+  /// property (not inlined as a `switch` inside the `@ViewBuilder` body)
+  /// because a `@ViewBuilder` context requires every statement to produce a
+  /// `View`; a bare value-assigning `switch` does not.
+  /// Explicit `== false` (not `!x`): `nil` (unknown) and `true` (confirmed
+  /// present) must both suppress the notice, only a confirmed-empty read
+  /// shows it.
+  /// The THIRD state: a read that failed, so we do not know whether a key is stored.
+  ///
+  /// #2772 chunk 3. `savedKeyIsEmptyForCurrentProvider` below deliberately treats `nil` as
+  /// "say nothing", which is right for the missing-key nudge and leaves this case with no
+  /// surface at all. It needs one, because the import's Continue gate blocks on it and a
+  /// user staring at a disabled button deserves both the reason and a way to ask again.
+  private var savedKeyIsUnknownForCurrentProvider: Bool { currentSavedKey == .unknown }
+
+  private var savedKeyIsEmptyForCurrentProvider: Bool { currentSavedKey == .absent }
+
+  private var savedKeyIsPresentForCurrentProvider: Bool { currentSavedKey == .present }
+
+  /// The current provider's saved-key fact, read from the shared facts; nil for a provider
+  /// that stores no key.
+  private var currentSavedKey: SavedKeyState? {
+    switch provider {
+    case .openAI, .gemini, .claude: return .from(statusFacts.savedKey(for: provider))
+    // #2651: enumerated rather than `default:`. No key is stored for these, so
+    // the missing-key notice must stay suppressed. A NEW cloud provider on a
+    // `default:` arm would never show that notice, which is the direction that
+    // hides a real problem from the user.
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
+    }
+  }
+
+  /// Whether the key on screen differs from the stored one, by the persisted digest the import
+  /// gate also compares (never "the field is non-empty", which is true for every saved key).
+  private var keyDraftIsEdited: Bool {
+    switch provider {
+    case .openAI: return model.openAIKeyEdited
+    case .gemini: return model.geminiKeyEdited
+    case .claude: return model.claudeKeyEdited
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
+    }
+  }
+
+  // MARK: - The card's rows (#3385)
+
+  /// The setup rows for the chosen provider. Behaviour, setters and side effects are the
+  /// ones the stacked cards had; only the layout changed.
+  @ViewBuilder
+  private var providerRows: some View {
+    switch provider {
+    case .openAI, .gemini, .claude:
+      cloudRows
+    case .ollama:
+      ollamaSetupContent
+    case .appleIntelligence:
+      appleIntelligenceStatus
+    // Both bundled engines render the SAME card (#2649). Written as two explicit branches
+    // rather than one derived runtime because the pairing of runtime to descriptor is what
+    // must not slip: handing EG-1's runtime an S1-mini descriptor would offer a 484 MB
+    // download for a 2.9 GB model, and nothing downstream would notice.
+    case .egOne:
+      // #4473: EG-1 is three sizes, each a card (founder's design, 2026-11). S1-mini keeps the
+      // single card below.
+      egOneSizeCards
+      localPolishUnloadRow
+    case .egM:
+      egmSummaryRows
+    case .s1Mini:
+      LocalEngineStatusCard(
+        runtime: localPolishRuntimes.s1Mini, engine: .s1Mini,
+        allowsRuntimeActivation: surface == .dictation
       ) {
-        ForEach(ModelUnloadPolicy.allCases, id: \.self) { policy in
-          Text(policy.displayName).tag(policy)
+        localPolishRuntimes.s1Mini.removeModel()
+        // #4328: S1-mini is not offered for summaries, but a stored value can still hold it (older
+        // builds, forced writes), so the removal moves that surface too.
+        BundledEngineRemoval.moveSurfaces(off: .s1Mini, in: settings)
+      } middle: {
+        // #2649: S1-mini is one model with three dials. They are text at the top of every
+        // request, not model variants, so they are rows of their own rather than a model
+        // picker (which this engine does not show). Shown before installation too, so the
+        // style can be set up front.
+        if S1ControlCardVisibility.shows(provider: provider, effectiveModel: surfaceEffectiveModel)
+        {
+          PolishRowDivider()
+          s1ControlRows
         }
       }
-      .settingsArrivalFocusControl()
-      .accessibilityLabel(Text(LocalPolishUnloadCopy.title))
-    }
-    .padding(.horizontal, PolishSectionLayout.rowPaddingH)
-    .padding(.vertical, PolishSectionLayout.rowPaddingV)
-    if settings.localPolishUnloadPolicy == .immediately {
-      PolishIndented {
-        InsetNotice(
-          text: LocalPolishUnloadCopy.immediatelyWarning,
-          systemImage: "exclamationmark.triangle", tint: .stWarning)
-      }
+      localPolishUnloadRow
+    case .none:
+      EmptyView()
     }
   }
-}
 
-/// A cloud provider: the missing-key band, the API key row and what the provider receives,
-/// then the model row.
-@ViewBuilder
-private var cloudRows: some View {
-  // #1455: proactive nudge, not reactive, scoped narrowly to the one
-  // unambiguous case: nothing is actually SAVED yet. Deliberately NOT
-  // keyed off the provider status tone (Codex r1 + r2 findings):
-  // `.needsSetup` also covers mid-validation and `.error` also covers a
-  // transient network/provider failure while checking a perfectly good
-  // saved key — this banner's flat "without a key" wording would be false
-  // in both. Also deliberately NOT keyed off the live `model.openAIKey`/
-  // `model.geminiKey` text (Codex r3 finding): those track what's TYPED, not
-  // what's PERSISTED, and polish reads only from Keychain — a user who
-  // types but never clicks Save, or whose save fails, would wrongly lose
-  // the warning before cleanup is actually usable. Also deliberately NOT a
-  // live Keychain re-read inside the body (Codex r4 finding): `retrieve()`
-  // does side-effecting legacy-key migration + file I/O + telemetry, so
-  // running it on every render (every keystroke) redoes that work and can
-  // re-report a failed legacy cleanup repeatedly; a locked/unavailable
-  // Keychain would also read as a false "definitely no key" rather than
-  // "couldn't check." `model.openAIKeySaved`/`model.geminiKeySaved` cache a CONFIRMED
-  // read, updated only at the 3 real mutation points.
-  if savedKeyIsEmptyForCurrentProvider {
-    if surface == .meetingSummary {
-      PolishBand(
-        text: ProviderSetupSummaryCopy.missingKey, systemImage: "exclamationmark.triangle")
+  private var effectiveEGMDeliveryState: DeliveryState {
+    if let modelDelivery {
+      if modelDelivery.egmHandle != nil {
+        return modelDelivery.egmState
+      }
+      return EGMSummaryEngine.isInstalled ? .admitted : .notReady
+    }
+    return EGMSummaryEngine.isInstalled ? .admitted : .notReady
+  }
+
+  @ViewBuilder
+  private var egmSummaryRows: some View {
+    if modelDelivery?.isRemovingEGM == true {
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "trash",
+        showsSpinner: true,
+        title: String(
+          localized: "Removing EG-M…",
+          comment: "EnviousMeet Summaries, EG-M: deleting the model files.")
+      ) {
+        EmptyView()
+      }
     } else {
-      PolishBand(
-        text:
-          "Dictation still works. Without a key, text is pasted without AI polish.",
-        systemImage: "exclamationmark.triangle")
-    }
-  }
-  // #2772 chunk 3, plan §7: the Keychain would not answer. Saying "you have no key"
-  // here would be a false accusation against a user whose key is fine, so this states
-  // the real situation and offers the same read again. Both surfaces get it, because
-  // the Keychain is shared and so is the failure.
-  if savedKeyIsUnknownForCurrentProvider && model.hasCompletedKeyRead {
-    PolishRow(
-      notInSettingsMap: .savedKeyRetry,
-      icon: "questionmark.circle", iconTint: .stWarning,
-      title: String(
-        localized: "We could not check your saved key on this Mac.",
-        comment: "AI Polish: the saved API key could not be read from the Keychain.")
-    ) {
-      Button {
-        ProviderSetupKeys.load(into: model, using: keychainManager, presence: savedKeyPresence)
-      } label: {
-        EnviousButtonLabel(
-          LocalizedStringResource(
-            "Check again", comment: "AI Polish: reads the saved API key again."),
-          size: .medium)
+      switch effectiveEGMDeliveryState {
+      case .notReady:
+        if modelDelivery != nil, modelDelivery?.egmHandle == nil {
+          PolishRow(
+            notInSettingsMap: .statusLine,
+            icon: "exclamationmark.circle",
+            title: EGMSummaryEngine.versionLabel,
+            subtitle: String(
+              localized: "EG-M is unavailable in this build.",
+              comment:
+                "EnviousMeet Summaries, EG-M: bundled delivery manifest is missing in this build.")
+          ) {
+            EmptyView()
+          }
+        } else {
+          PolishRow(
+            notInSettingsMap: .statusLine,
+            icon: "arrow.down.circle",
+            title: EGMSummaryEngine.versionLabel,
+            subtitle: String(
+              localized: "\(EGMSummaryEngine.downloadSizeLabel) download · stays on this Mac",
+              comment:
+                "EnviousMeet Summaries, EG-M: what downloading the model takes. %@ is the download size."
+            )
+          ) {
+            Button {
+              modelDelivery?.startEGMDownload()
+            } label: {
+              EnviousButtonLabel(SettingsItemCopy.AIPolish.localModelDownload, size: .medium)
+            }
+            .settingsButton(.filled, size: .medium, isEnabled: true)
+          }
+          if modelDelivery?.egmDownloadRefused == true {
+            PolishIndented {
+              InsetNotice(
+                text: LocalizedStringResource(
+                  "EG-M downloads are currently disabled.",
+                  comment:
+                    "EnviousMeet Summaries, EG-M: shown when a manual download request is refused."
+                ))
+            }
+          }
+        }
+      case .preparing:
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "arrow.down.circle",
+          showsSpinner: true,
+          title: String(
+            localized: "Preparing EG-M download…",
+            comment: "EnviousMeet Summaries, EG-M: preparing to download the model.")
+        ) {
+          PolishTextAction(title: String(localized: SettingsItemCopy.AIPolish.ollamaCancel)) {
+            modelDelivery?.cancelEGMDownload()
+          }
+        }
+      case .downloading(let fraction, _, _):
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "arrow.down.circle",
+          title: String(
+            localized:
+              "Downloading \(EGMSummaryEngine.versionLabel) (\(EGMSummaryEngine.downloadSizeLabel))",
+            comment:
+              "EnviousMeet Summaries, EG-M: downloading the model. First %@ is version, second is size."
+          ),
+          subtitle: settings.meetingWriteSummary
+            ? String(
+              localized: "Summaries will be written automatically once ready.",
+              comment: "EnviousMeet Summaries, EG-M: while the model downloads.")
+            : nil,
+          detail: {
+            PolishProgressBar(fraction: fraction)
+              .padding(.top, 6)
+          },
+          trailing: {
+            HStack(spacing: 10) {
+              Text("\(Int((max(0, min(1, fraction)) * 100).rounded()))%")
+                .font(.stHelper)
+                .monospacedDigit()
+                .foregroundStyle(Color.stTextSecondary)
+              PolishTextAction(title: String(localized: SettingsItemCopy.AIPolish.ollamaCancel)) {
+                modelDelivery?.cancelEGMDownload()
+              }
+            }
+          })
+      case .verifying:
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "checkmark.shield",
+          showsSpinner: true,
+          title: String(
+            localized: "Verifying download integrity",
+            comment: "AI Polish, local model: checking the downloaded file."),
+          subtitle: String(
+            localized: "Checking the file against its manifest before it is used.",
+            comment: "AI Polish, local model: what verifying does.")
+        ) {
+          EmptyView()
+        }
+      case .cancelled(let resumable):
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "pause.circle",
+          title: resumable
+            ? String(
+              localized: "Download paused. Resume anytime.",
+              comment: "EnviousMeet Summaries, EG-M: download was paused with resumable progress.")
+            : String(
+              localized: "Download canceled.",
+              comment: "EnviousMeet Summaries, EG-M: download was canceled.")
+        ) {
+          Button {
+            modelDelivery?.startEGMDownload()
+          } label: {
+            EnviousButtonLabel(
+              resumable
+                ? LocalizedStringResource(
+                  "Resume", comment: "EnviousMeet Summaries, EG-M: resume paused download.")
+                : SettingsItemCopy.AIPolish.localModelDownload,
+              size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: true)
+        }
+      case .failed(let failure):
+        let isRemovalFailure =
+          modelDelivery?.egmRemovalFailed == true || failure.detail?.hasPrefix("remove") == true
+        let message =
+          isRemovalFailure
+          ? String(
+            localized: "Couldn’t remove. Try again.",
+            comment: "Blocked words window: Remove could not save.")
+          : failure.reason == .insufficientDisk
+            ? String(
+              localized: "Not enough free disk space to install EG-M. Free up space and try again.",
+              comment: "EnviousMeet Summaries, EG-M: download failed because disk space is low.")
+            : ModelDeliveryCopy.message(reason: failure.reason, detail: failure.detail)
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "xmark.octagon",
+          iconTint: .stError,
+          title: message,
+          adaptsTrailing: true
+        ) {
+          Button {
+            if isRemovalFailure {
+              modelDelivery?.removeEGMModel()
+            } else {
+              modelDelivery?.startEGMDownload()
+            }
+          } label: {
+            EnviousButtonLabel(
+              isRemovalFailure
+                ? LocalizedStringResource(
+                  "Remove Model", comment: "AI Polish, local model: deletes the model.")
+                : SettingsItemCopy.AIPolish.ollamaTryAgain,
+              size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: true)
+        }
+      case .admitted:
+        PolishRow(
+          notInSettingsMap: .statusLine,
+          icon: "checkmark.circle",
+          title: EGMSummaryEngine.versionLabel,
+          subtitle: String(
+            localized: "\(EGMSummaryEngine.downloadSizeLabel) · Runs offline on this Mac",
+            comment:
+              "EnviousMeet Summaries, EG-M: installed model size and offline indicator. %@ is the size, such as 6.5 GB."
+          )
+        ) {
+          Text(
+            String(
+              localized: "Ready for meeting summaries",
+              comment: "EnviousMeet Summaries, EG-M: the model is downloaded and ready.")
+          )
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+        }
+        if modelDelivery?.egmHandle != nil {
+          PolishRowDivider()
+          HStack(spacing: 12) {
+            let removalFailed = modelDelivery?.egmRemovalFailed == true
+            Text(
+              removalFailed
+                ? String(
+                  localized: "Couldn’t remove. Try again.",
+                  comment: "Blocked words window: Remove could not save."
+                )
+                : String(
+                  localized:
+                    "Removing frees \(EGMSummaryEngine.downloadSizeLabel). You can download it again anytime.",
+                  comment:
+                    "EnviousMeet Summaries, EG-M: what Remove Model does. %@ is the download size, such as 6.5 GB."
+                )
+            )
+            .font(.stRowHelper)
+            .foregroundStyle(removalFailed ? Color.stError : Color.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            PolishTextAction(
+              title: String(
+                localized: "Remove Model", comment: "AI Polish, local model: deletes the model.")
+            ) {
+              modelDelivery?.removeEGMModel()
+            }
+          }
+          .padding(.leading, PolishSectionLayout.textIndent)
+          .padding(.trailing, PolishSectionLayout.rowPaddingH)
+          .padding(.vertical, PolishSectionLayout.rowPaddingV)
+        }
       }
-      .settingsButton(.quiet, size: .medium, isEnabled: true)
     }
-    PolishRowDivider()
   }
-  apiKeyRow
-  PolishIndented {
-    Text(
-      surface == .meetingSummary
-        ? ProviderSetupSummaryCopy.privacy(provider) ?? activeKeyDescriptor.privacySentence
-        : activeKeyDescriptor.privacySentence)
-      .font(.stRowHelper)
-      .foregroundStyle(Color.stTextSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-  }
-  PolishRowDivider()
-  modelSelectorRow
-  cloudModelNotice
-}
 
-/// #4353 D4: one line under a cloud model row. A model live discovery confirmed unavailable for
-/// the key saved now gets a warning; with models to choose from and none chosen, the first
-/// choice gets guidance. Icon and words carry the meaning, never colour alone. Nothing here
-/// selects or writes a model.
-@ViewBuilder
-private var cloudModelNotice: some View {
-  if let line = cloudModelNoticeLine {
-    PolishIndented {
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Image(systemName: line.warning ? "exclamationmark.triangle" : "arrow.up.circle")
-          .accessibilityHidden(true)
-        Text(line.text)
-          .fixedSize(horizontal: false, vertical: true)
+  /// #3853: how long the bundled polish model may sit unused before it frees its memory. Same
+  /// choices and the same shape as the speech model's "Unload model after" row, for the two
+  /// bundled engines (EG-1 and S1-mini) on the dictation surface only: Transcribe a File and
+  /// summaries use the same running model but are not where this is chosen.
+  @ViewBuilder
+  private var localPolishUnloadRow: some View {
+    if surface == .dictation {
+      @Bindable var settings = settings
+      PolishRowDivider()
+      SettingsRow(
+        map: .id(.unloadPolishModelAfter), icon: "memorychip", help: LocalPolishUnloadCopy.help
+      ) {
+        SettingsMenuPicker(
+          title: String(localized: LocalPolishUnloadCopy.title),
+          selection: $settings.localPolishUnloadPolicy,
+          valueLabel: settings.localPolishUnloadPolicy.displayName
+        ) {
+          ForEach(ModelUnloadPolicy.allCases, id: \.self) { policy in
+            Text(policy.displayName).tag(policy)
+          }
+        }
+        .settingsArrivalFocusControl()
+        .accessibilityLabel(Text(LocalPolishUnloadCopy.title))
       }
-      .font(.stRowHelper)
-      .foregroundStyle(line.warning ? Color.stWarning : Color.stAccent)
-      .padding(.vertical, 6)
-      .padding(.horizontal, 8)
-      .background(
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-          .fill((line.warning ? Color.stWarning : Color.stAccent).opacity(0.10)))
-      .accessibilityElement(children: .combine)
+      .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+      .padding(.vertical, PolishSectionLayout.rowPaddingV)
+      if settings.localPolishUnloadPolicy == .immediately {
+        PolishIndented {
+          InsetNotice(
+            text: LocalPolishUnloadCopy.immediatelyWarning,
+            systemImage: "exclamationmark.triangle", tint: .stWarning)
+        }
+      }
     }
   }
-}
 
-private var cloudModelNoticeLine: (text: String, warning: Bool)? {
-  guard PolishSetupMonitor.usesCloudKey(provider) else { return nil }
-  let chosen = surfaceCloudModel
-  if !chosen.isEmpty {
-    guard
-      CloudModelObservation.confirmsUnavailable(
-        llmDiscovery.cloudModelObservations, provider: provider, model: chosen,
-        credentialRevision: savedKeyPresence.revision(for: provider))
-    else { return nil }
-    return (PolishSetupSurfaceCopy.modelUnavailableWithKey(chosen), true)
-  }
-  guard !surfaceDiscoveredModels.isEmpty else { return nil }
-  return (PolishSetupSurfaceCopy.chooseModelGuidance(on: surface), false)
-}
-
-/// #4353 D4: opens this card's model menu for a pending request addressed to this surface.
-/// Waits, without consuming, while the menu cannot open yet (no models loaded).
-private func openRequestedModelMenu() {
-  guard let navigation,
-    let request = ModelMenuRequest.toOpen(
-      pending: navigation.pendingModelMenu, surface: surface,
-      providerIsCloud: PolishSetupMonitor.usesCloudKey(provider),
-      modelsLoaded: !surfaceDiscoveredModels.isEmpty)
-  else { return }
-  navigation.consumeModelMenu(request)
-  modelMenuOpen = true
-}
-
-/// The three S1-mini control-line pickers (#2649). Each writes its own stored
-/// setting so one change emits one delta. Every option label maps to exactly
-/// one trained value; the enum is what keeps an untrained token off the wire.
-@ViewBuilder
-private var s1ControlRows: some View {
-  @Bindable var settings = settings
-  // The dials are ONE shared setting; on Transcribe a File a change reaches the next file
-  // and the next dictation, and the page says so (#2772).
-  // An S1-mini pulled into Ollama has no S1-mini card or WHY block above its dials, so the
-  // licence's credit ("S1-mini" by "Superwhisper") is given here.
-  if surface == .dictation, provider == .ollama {
+  /// A cloud provider: the missing-key band, the API key row and what the provider receives,
+  /// then the model row.
+  @ViewBuilder
+  private var cloudRows: some View {
+    // #1455: proactive nudge, not reactive, scoped narrowly to the one
+    // unambiguous case: nothing is actually SAVED yet. Deliberately NOT
+    // keyed off the provider status tone (Codex r1 + r2 findings):
+    // `.needsSetup` also covers mid-validation and `.error` also covers a
+    // transient network/provider failure while checking a perfectly good
+    // saved key — this banner's flat "without a key" wording would be false
+    // in both. Also deliberately NOT keyed off the live `model.openAIKey`/
+    // `model.geminiKey` text (Codex r3 finding): those track what's TYPED, not
+    // what's PERSISTED, and polish reads only from Keychain — a user who
+    // types but never clicks Save, or whose save fails, would wrongly lose
+    // the warning before cleanup is actually usable. Also deliberately NOT a
+    // live Keychain re-read inside the body (Codex r4 finding): `retrieve()`
+    // does side-effecting legacy-key migration + file I/O + telemetry, so
+    // running it on every render (every keystroke) redoes that work and can
+    // re-report a failed legacy cleanup repeatedly; a locked/unavailable
+    // Keychain would also read as a false "definitely no key" rather than
+    // "couldn't check." `model.openAIKeySaved`/`model.geminiKeySaved` cache a CONFIRMED
+    // read, updated only at the 3 real mutation points.
+    if savedKeyIsEmptyForCurrentProvider {
+      if surface == .meetingSummary {
+        PolishBand(
+          text: ProviderSetupSummaryCopy.missingKey, systemImage: "exclamationmark.triangle")
+      } else {
+        PolishBand(
+          text:
+            "Dictation still works. Without a key, text is pasted without AI polish.",
+          systemImage: "exclamationmark.triangle")
+      }
+    }
+    // #2772 chunk 3, plan §7: the Keychain would not answer. Saying "you have no key"
+    // here would be a false accusation against a user whose key is fine, so this states
+    // the real situation and offers the same read again. Both surfaces get it, because
+    // the Keychain is shared and so is the failure.
+    if savedKeyIsUnknownForCurrentProvider && model.hasCompletedKeyRead {
+      PolishRow(
+        notInSettingsMap: .savedKeyRetry,
+        icon: "questionmark.circle", iconTint: .stWarning,
+        title: String(
+          localized: "We could not check your saved key on this Mac.",
+          comment: "AI Polish: the saved API key could not be read from the Keychain.")
+      ) {
+        Button {
+          ProviderSetupKeys.load(into: model, using: keychainManager, presence: savedKeyPresence)
+        } label: {
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Check again", comment: "AI Polish: reads the saved API key again."),
+            size: .medium)
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: true)
+      }
+      PolishRowDivider()
+    }
+    apiKeyRow
     PolishIndented {
       Text(
-        String(
-          localized: "\(LLMProvider.s1Mini.displayName) by Superwhisper",
-          comment:
-            "AI Polish, Ollama: credit above the writing-style dials when the Ollama model is S1-mini. %@ is S1-mini. Keep Superwhisper as written."
-        )
+        surface == .meetingSummary
+          ? ProviderSetupSummaryCopy.privacy(provider) ?? activeKeyDescriptor.privacySentence
+          : activeKeyDescriptor.privacySentence
       )
       .font(.stRowHelper)
       .foregroundStyle(Color.stTextSecondary)
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    PolishRowDivider()
+    modelSelectorRow
+    cloudModelNotice
+  }
+
+  /// #4353 D4: one line under a cloud model row. A model live discovery confirmed unavailable for
+  /// the key saved now gets a warning; with models to choose from and none chosen, the first
+  /// choice gets guidance. Icon and words carry the meaning, never colour alone. Nothing here
+  /// selects or writes a model.
+  @ViewBuilder
+  private var cloudModelNotice: some View {
+    if let line = cloudModelNoticeLine {
+      PolishIndented {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Image(systemName: line.warning ? "exclamationmark.triangle" : "arrow.up.circle")
+            .accessibilityHidden(true)
+          Text(line.text)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.stRowHelper)
+        .foregroundStyle(line.warning ? Color.stWarning : Color.stAccent)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .background(
+          RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill((line.warning ? Color.stWarning : Color.stAccent).opacity(0.10))
+        )
+        .accessibilityElement(children: .combine)
+      }
     }
   }
-  if surface == .fileImport {
-    PolishIndented {
-      Text(S1ControlCopy.fileImportIntro)
+
+  private var cloudModelNoticeLine: (text: String, warning: Bool)? {
+    guard PolishSetupMonitor.usesCloudKey(provider) else { return nil }
+    let chosen = surfaceCloudModel
+    if !chosen.isEmpty {
+      guard
+        CloudModelObservation.confirmsUnavailable(
+          llmDiscovery.cloudModelObservations, provider: provider, model: chosen,
+          credentialRevision: savedKeyPresence.revision(for: provider))
+      else { return nil }
+      return (PolishSetupSurfaceCopy.modelUnavailableWithKey(chosen), true)
+    }
+    guard !surfaceDiscoveredModels.isEmpty else { return nil }
+    return (PolishSetupSurfaceCopy.chooseModelGuidance(on: surface), false)
+  }
+
+  /// #4353 D4: opens this card's model menu for a pending request addressed to this surface.
+  /// Waits, without consuming, while the menu cannot open yet (no models loaded).
+  private func openRequestedModelMenu() {
+    guard let navigation,
+      let request = ModelMenuRequest.toOpen(
+        pending: navigation.pendingModelMenu, surface: surface,
+        providerIsCloud: PolishSetupMonitor.usesCloudKey(provider),
+        modelsLoaded: !surfaceDiscoveredModels.isEmpty)
+    else { return }
+    navigation.consumeModelMenu(request)
+    modelMenuOpen = true
+  }
+
+  /// The three S1-mini control-line pickers (#2649). Each writes its own stored
+  /// setting so one change emits one delta. Every option label maps to exactly
+  /// one trained value; the enum is what keeps an untrained token off the wire.
+  @ViewBuilder
+  private var s1ControlRows: some View {
+    @Bindable var settings = settings
+    // The dials are ONE shared setting; on Transcribe a File a change reaches the next file
+    // and the next dictation, and the page says so (#2772).
+    // An S1-mini pulled into Ollama has no S1-mini card or WHY block above its dials, so the
+    // licence's credit ("S1-mini" by "Superwhisper") is given here.
+    if surface == .dictation, provider == .ollama {
+      PolishIndented {
+        Text(
+          String(
+            localized: "\(LLMProvider.s1Mini.displayName) by Superwhisper",
+            comment:
+              "AI Polish, Ollama: credit above the writing-style dials when the Ollama model is S1-mini. %@ is S1-mini. Keep Superwhisper as written."
+          )
+        )
         .font(.stRowHelper)
         .foregroundStyle(Color.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    if surface == .fileImport {
+      PolishIndented {
+        Text(S1ControlCopy.fileImportIntro)
+          .font(.stRowHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    PolishRow(
+      map: .id(.s1Tone),
+      icon: "textformat",
+      adaptsTrailing: true
+    ) {
+      BrandedSegmentedPicker(
+        options: S1Styling.allCases.map { (S1ControlCopy.label(for: $0), nil, $0) },
+        selection: $settings.s1MiniStyling
+      )
+      .frame(maxWidth: PolishSectionLayout.dialWidth)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text(S1ControlCopy.stylingLabel))
+    }
+    PolishRowDivider()
+    PolishRow(
+      map: .id(.s1Structure),
+      icon: "list.bullet", adaptsTrailing: true
+    ) {
+      BrandedSegmentedPicker(
+        options: S1Structure.allCases.map { (S1ControlCopy.label(for: $0), nil, $0) },
+        selection: $settings.s1MiniStructure
+      )
+      .frame(maxWidth: PolishSectionLayout.dialWidth)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text(S1ControlCopy.structureLabel))
+    }
+    PolishRowDivider()
+    PolishRow(
+      map: .id(.s1Context),
+      icon: "envelope",
+      adaptsTrailing: true
+    ) {
+      BrandedSegmentedPicker(
+        options: S1Context.allCases.map { (S1ControlCopy.label(for: $0), nil, $0) },
+        selection: $settings.s1MiniContext
+      )
+      .frame(maxWidth: PolishSectionLayout.dialWidth)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text(S1ControlCopy.contextLabel))
     }
   }
-  PolishRow(
-    map: .id(.s1Tone),
-    icon: "textformat",
-    adaptsTrailing: true
-  ) {
-    BrandedSegmentedPicker(
-      options: S1Styling.allCases.map { (S1ControlCopy.label(for: $0), nil, $0) },
-      selection: $settings.s1MiniStyling
-    )
-    .frame(maxWidth: PolishSectionLayout.dialWidth)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text(S1ControlCopy.stylingLabel))
-  }
-  PolishRowDivider()
-  PolishRow(
-    map: .id(.s1Structure),
-    icon: "list.bullet", adaptsTrailing: true
-  ) {
-    BrandedSegmentedPicker(
-      options: S1Structure.allCases.map { (S1ControlCopy.label(for: $0), nil, $0) },
-      selection: $settings.s1MiniStructure
-    )
-    .frame(maxWidth: PolishSectionLayout.dialWidth)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text(S1ControlCopy.structureLabel))
-  }
-  PolishRowDivider()
-  PolishRow(
-    map: .id(.s1Context),
-    icon: "envelope",
-    adaptsTrailing: true
-  ) {
-    BrandedSegmentedPicker(
-      options: S1Context.allCases.map { (S1ControlCopy.label(for: $0), nil, $0) },
-      selection: $settings.s1MiniContext
-    )
-    .frame(maxWidth: PolishSectionLayout.dialWidth)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text(S1ControlCopy.contextLabel))
-  }
-}
-/// The model row (cloud and Ollama): a field-style dropdown of the discovered models and,
-/// beside it, Refresh, or Prepare for a local Ollama model on the dictation surface.
-@ViewBuilder
-private var modelSelectorRow: some View {
-  PolishRow(
-    map: .id(.polishModel),
-    icon: "cpu",
-    runtimeSubtitle: modelRowSubtitle, adaptsTrailing: true
-  ) {
-    HStack(spacing: 8) {
-      SettingsDropdownField(
-        value: modelFieldLabel, isOpen: modelMenuOpen,
-        width: PolishSectionLayout.controlColumn,
-        spokenTitle: String(localized: SettingsItemCopy.AIPolish.model),
-        isEnabled: !surfaceDiscoveredModels.isEmpty
-      ) {
-        modelMenuOpen.toggle()
-      }
-      .settingsDropdown(
-        isPresented: $modelMenuOpen, width: PolishSectionLayout.controlColumn, maxHeight: 320
-      ) {
-        modelPickerSections
-      }
-
-      // #1914: warm-up is a LOCAL-memory operation, so for a hosted model the
-      // whole control is meaningless — its button would issue no request and its
-      // states can never be reached. Hiding it is honest; leaving a dead
-      // "Prepare Model" affordance on screen is the kind of control that teaches
-      // users the app is unreliable.
-      // #2772: DICTATION only, same rule as the bundled-engine probe. Warm-up loads a model
-      // into the daemon's memory and cancels any other model's pending warm-up, so an import
-      // page browsing Ollama models would evict the one dictation is about to use. The
-      // import's run loads its own model when it starts.
-      if surface == .dictation, provider == .ollama, !selectedOllamaModelIsRemote {
-        ollamaWarmupIndicator
-      } else {
-        PolishIconButton(
-          systemName: "arrow.clockwise",
-          help: String(localized: SettingsItemCopy.AIPolish.refreshModels),
-          isSpinning: surfaceIsDiscovering
+  /// The model row (cloud and Ollama): a field-style dropdown of the discovered models and,
+  /// beside it, Refresh, or Prepare for a local Ollama model on the dictation surface.
+  @ViewBuilder
+  private var modelSelectorRow: some View {
+    PolishRow(
+      map: .id(.polishModel),
+      icon: "cpu",
+      runtimeSubtitle: modelRowSubtitle, adaptsTrailing: true
+    ) {
+      HStack(spacing: 8) {
+        SettingsDropdownField(
+          value: modelFieldLabel, isOpen: modelMenuOpen,
+          width: PolishSectionLayout.controlColumn,
+          spokenTitle: String(localized: SettingsItemCopy.AIPolish.model),
+          isEnabled: !surfaceDiscoveredModels.isEmpty
         ) {
-          Task {
-            await llmDiscovery.validateKeyAndDiscoverModels(
-              provider: provider, settings: settings, surface: surface)
-          }
+          modelMenuOpen.toggle()
         }
-        .settingsMapRegistration(.polishModelRefresh)
+        .settingsDropdown(
+          isPresented: $modelMenuOpen, width: PolishSectionLayout.controlColumn, maxHeight: 320
+        ) {
+          modelPickerSections
+        }
+
+        // #1914: warm-up is a LOCAL-memory operation, so for a hosted model the
+        // whole control is meaningless — its button would issue no request and its
+        // states can never be reached. Hiding it is honest; leaving a dead
+        // "Prepare Model" affordance on screen is the kind of control that teaches
+        // users the app is unreliable.
+        // #2772: DICTATION only, same rule as the bundled-engine probe. Warm-up loads a model
+        // into the daemon's memory and cancels any other model's pending warm-up, so an import
+        // page browsing Ollama models would evict the one dictation is about to use. The
+        // import's run loads its own model when it starts.
+        if surface == .dictation, provider == .ollama, !selectedOllamaModelIsRemote {
+          ollamaWarmupIndicator
+        } else {
+          PolishIconButton(
+            systemName: "arrow.clockwise",
+            help: String(localized: SettingsItemCopy.AIPolish.refreshModels),
+            isSpinning: surfaceIsDiscovering
+          ) {
+            Task {
+              await llmDiscovery.validateKeyAndDiscoverModels(
+                provider: provider, settings: settings, surface: surface)
+            }
+          }
+          .settingsMapRegistration(.polishModelRefresh)
+        }
       }
     }
   }
-}
 
-private var modelRowSubtitle: String {
-  if surface == .meetingSummary { return ProviderSetupSummaryCopy.modelLine(provider) }
-  switch provider {
-  case .ollama:
-    return String(
-      localized:
-        "Local models stay on this Mac; hosted models send text to Ollama's servers. Prepare loads a local model into memory ahead of your next dictation.",
-      comment: "AI Polish, Ollama: the line under the Model row's title.")
-  default:
-    return String(
-      localized: "Choose the model used to polish your text.",
-      comment: "AI Polish, cloud provider: the line under the Model row's title.")
+  private var modelRowSubtitle: String {
+    if surface == .meetingSummary { return ProviderSetupSummaryCopy.modelLine(provider) }
+    switch provider {
+    case .ollama:
+      return String(
+        localized:
+          "Local models stay on this Mac; hosted models send text to Ollama's servers. Prepare loads a local model into memory ahead of your next dictation.",
+        comment: "AI Polish, Ollama: the line under the Model row's title.")
+    default:
+      return String(
+        localized: "Choose the model used to polish your text.",
+        comment: "AI Polish, cloud provider: the line under the Model row's title.")
+    }
   }
-}
 
-/// What the closed dropdown says: the chosen model, "No model selected" when models exist
-/// and none is armed (#1914: a blank field reads as broken), or why there are none yet.
-private var modelFieldLabel: String {
-  ModelFieldLabel.text(
-    provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
-    isDiscovering: surfaceIsDiscovering, list: cloudModelListHolder?.snapshot?.list)
-}
+  /// What the closed dropdown says: the chosen model, "No model selected" when models exist
+  /// and none is armed (#1914: a blank field reads as broken), or why there are none yet.
+  private var modelFieldLabel: String {
+    ModelFieldLabel.text(
+      provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
+      isDiscovering: surfaceIsDiscovering, list: cloudModelListHolder?.snapshot?.list)
+  }
   // MARK: - API Key Row
 
   /// Per-provider label, placeholder, Keychain id, and privacy sentence for
@@ -1411,7 +1680,8 @@ private var modelFieldLabel: String {
         ),
         keyLink: (
           SettingsMapRef.dynamic(.apiKeyGetKeyLink, .provider(.openAI)).title,
-          URL(string: "https://platform.openai.com/api-keys")!)
+          URL(string: "https://platform.openai.com/api-keys")!
+        )
       )
     case .gemini:
       return APIKeyDescriptor(
@@ -1426,7 +1696,8 @@ private var modelFieldLabel: String {
         ),
         keyLink: (
           SettingsMapRef.dynamic(.apiKeyGetKeyLink, .provider(.gemini)).title,
-          URL(string: "https://aistudio.google.com/apikey")!)
+          URL(string: "https://aistudio.google.com/apikey")!
+        )
       )
     case .claude:
       // Claude's privacy sentence does not reuse OpenAI/Gemini's "store:
@@ -1448,14 +1719,15 @@ private var modelFieldLabel: String {
           comment: "AI Polish: what a cloud provider receives, shown under its API key field."),
         keyLink: (
           SettingsMapRef.dynamic(.apiKeyGetKeyLink, .provider(.claude)).title,
-          URL(string: "https://platform.claude.com/settings/keys")!)
+          URL(string: "https://platform.claude.com/settings/keys")!
+        )
       )
     // #2651: enumerated rather than `default:`. The empty descriptor is only
     // safe because `apiKeyRow` renders for cloud providers alone, and that
     // claim stops being true the moment a cloud provider is added without its
     // own arm — the row would render with a blank label and no privacy
     // sentence. Naming the non-cloud set makes the compiler ask.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return APIKeyDescriptor(
         mapID: nil, placeholder: "", keychainId: "", accessibilityLabel: "", privacySentence: "")
     }
@@ -1470,815 +1742,830 @@ private var modelFieldLabel: String {
     // discards every keystroke, which is the right answer only where no key
     // field is shown. A NEW cloud provider on a `default:` arm would render a
     // field the user could type into and nothing would be saved.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return .constant("")
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return .constant("")
     }
   }
 
-/// The API key row: the key's name, what it sends, where to get one; then the field (with a
-/// show/hide eye), Save and Clear, and the badge under them. At narrow widths the controls drop
-/// under the text so the field keeps a usable width (founder-feedback item 24).
-@ViewBuilder
-private var apiKeyRow: some View {
-  let descriptor = activeKeyDescriptor
-  if let mapID = descriptor.mapID {
-  PolishRow(
-      map: .id(mapID),
-      icon: "key",
-      surfaceSubtitle: surface == .meetingSummary ? ProviderSetupSummaryCopy.keyShort(provider) : nil,
-      detail: {
-        if let link = descriptor.keyLink {
-          Link(link.title, destination: link.url)
-            .font(.stHelper).tint(Color.stAccent)
-            .padding(.top, 2)
-            .settingsArrivalFocusControl()
-            .settingsMapRegistration(.apiKeyGetKeyLink)
-        }
-      },
-      trailing: {
-        VStack(alignment: .leading, spacing: 6) {
-          HStack(spacing: 8) {
-            keyField(descriptor)
-            Button {
-              ProviderSetupKeyActions.save(
-                activeKeyBinding.wrappedValue, provider: provider, model: model,
-                owners: keyActionOwners)
-            } label: {
-              EnviousButtonLabel(SettingsItemCopy.AIPolish.keySave, size: .medium)
-            }
-            .settingsButton(
-              .filled, size: .medium,
-              isEnabled: !activeKeyBinding.wrappedValue.isEmpty && keyDraftIsEdited && model.hasPendingKeyMutation == false)
-            .settingsMapRegistration(.apiKeySave)
-            // Clear destroys a stored key, so it is offered only when one is stored, and in
-            // the destructive style so it never reads like an inert button.
-            if savedKeyIsPresentForCurrentProvider {
-              Button(role: .destructive) {
-                ProviderSetupKeyActions.clear(
-                  provider: provider, model: model, owners: keyActionOwners,
-                  onCleared: { revealsKey = false })
-              } label: {
-                EnviousButtonLabel(SettingsItemCopy.AIPolish.keyClear, size: .medium)
-              }
-              .settingsButton(size: .medium, isEnabled: model.hasPendingKeyMutation == false)
-              .settingsMapRegistration(.apiKeyClear)
-            }
+  /// The API key row: the key's name, what it sends, where to get one; then the field (with a
+  /// show/hide eye), Save and Clear, and the badge under them. At narrow widths the controls drop
+  /// under the text so the field keeps a usable width (founder-feedback item 24).
+  @ViewBuilder
+  private var apiKeyRow: some View {
+    let descriptor = activeKeyDescriptor
+    if let mapID = descriptor.mapID {
+      PolishRow(
+        map: .id(mapID),
+        icon: "key",
+        surfaceSubtitle: surface == .meetingSummary
+          ? ProviderSetupSummaryCopy.keyShort(provider) : nil,
+        detail: {
+          if let link = descriptor.keyLink {
+            Link(link.title, destination: link.url)
+              .font(.stHelper).tint(Color.stAccent)
+              .padding(.top, 2)
+              .settingsArrivalFocusControl()
+              .settingsMapRegistration(.apiKeyGetKeyLink)
           }
-          validationBadge
+        },
+        trailing: {
+          VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+              keyField(descriptor)
+              Button {
+                ProviderSetupKeyActions.save(
+                  activeKeyBinding.wrappedValue, provider: provider, model: model,
+                  owners: keyActionOwners)
+              } label: {
+                EnviousButtonLabel(SettingsItemCopy.AIPolish.keySave, size: .medium)
+              }
+              .settingsButton(
+                .filled, size: .medium,
+                isEnabled: !activeKeyBinding.wrappedValue.isEmpty && keyDraftIsEdited
+                  && model.hasPendingKeyMutation == false
+              )
+              .settingsMapRegistration(.apiKeySave)
+              // Clear destroys a stored key, so it is offered only when one is stored, and in
+              // the destructive style so it never reads like an inert button.
+              if savedKeyIsPresentForCurrentProvider {
+                Button(role: .destructive) {
+                  ProviderSetupKeyActions.clear(
+                    provider: provider, model: model, owners: keyActionOwners,
+                    onCleared: { revealsKey = false })
+                } label: {
+                  EnviousButtonLabel(SettingsItemCopy.AIPolish.keyClear, size: .medium)
+                }
+                .settingsButton(size: .medium, isEnabled: model.hasPendingKeyMutation == false)
+                .settingsMapRegistration(.apiKeyClear)
+              }
+            }
+            validationBadge
+          }
+        },
+        adaptsTrailing: true)
+    }
+  }
+
+  /// The key field: secure by default, plain text while the eye is on. Both are the same
+  /// binding, so switching never moves or loses the draft, and the field keeps focus.
+  private func keyField(_ descriptor: APIKeyDescriptor) -> some View {
+    HStack(spacing: 6) {
+      Group {
+        if revealsKey {
+          TextField(descriptor.placeholder, text: activeKeyBinding)
+        } else {
+          SecureField(descriptor.placeholder, text: activeKeyBinding)
         }
-      },
-      adaptsTrailing: true)
+      }
+      .textFieldStyle(.plain)
+      .font(.system(size: 14, design: .monospaced))
+      .focused($keyFieldFocused)
+      .settingsArrivalFocusControl(textEntry: true) { keyFieldFocused = true }
+      .accessibilityLabel(descriptor.accessibilityLabel)
+      .onChange(of: activeKeyBinding.wrappedValue) { _, _ in
+        dismissStaleFailureStatus()
+      }
+      if !activeKeyBinding.wrappedValue.isEmpty {
+        Button {
+          revealsKey.toggle()
+        } label: {
+          Image(systemName: revealsKey ? "eye.slash" : "eye")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Color.stTextSecondary)
+            .settingsHoverQuiet()
+            .minimumHitRegion()
+        }
+        .buttonStyle(.plain)
+        .help(revealKeyTitle)
+        .accessibilityLabel(revealKeyTitle)
+        .settingsArrivalFocusControl()
+        .settingsMapRegistration(.apiKeyReveal)
+      }
+    }
+    .settingsFieldChrome(focused: $keyFieldFocused)
+    .frame(minWidth: 180, maxWidth: 260)
   }
-}
 
-/// The key field: secure by default, plain text while the eye is on. Both are the same
-/// binding, so switching never moves or loses the draft, and the field keeps focus.
-private func keyField(_ descriptor: APIKeyDescriptor) -> some View {
-  HStack(spacing: 6) {
-    Group {
-      if revealsKey {
-        TextField(descriptor.placeholder, text: activeKeyBinding)
-      } else {
-        SecureField(descriptor.placeholder, text: activeKeyBinding)
-      }
-    }
-    .textFieldStyle(.plain)
-    .font(.system(size: 14, design: .monospaced))
-    .focused($keyFieldFocused)
-    .settingsArrivalFocusControl(textEntry: true) { keyFieldFocused = true }
-    .accessibilityLabel(descriptor.accessibilityLabel)
-    .onChange(of: activeKeyBinding.wrappedValue) { _, _ in
-      dismissStaleFailureStatus()
-    }
-    if !activeKeyBinding.wrappedValue.isEmpty {
-      Button {
-        revealsKey.toggle()
-      } label: {
-        Image(systemName: revealsKey ? "eye.slash" : "eye")
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(Color.stTextSecondary)
-          .settingsHoverQuiet()
-          .minimumHitRegion()
-      }
-      .buttonStyle(.plain)
-      .help(revealKeyTitle)
-      .accessibilityLabel(revealKeyTitle)
-      .settingsArrivalFocusControl()
-      .settingsMapRegistration(.apiKeyReveal)
-    }
+  private var revealKeyTitle: String {
+    SettingsMapRef.dynamic(.apiKeyReveal, .apiKeyReveal(revealed: revealsKey)).title
   }
-  .settingsFieldChrome(focused: $keyFieldFocused)
-  .frame(minWidth: 180, maxWidth: 260)
-}
 
-private var revealKeyTitle: String {
-  SettingsMapRef.dynamic(.apiKeyReveal, .apiKeyReveal(revealed: revealsKey)).title
-}
+  // MARK: - Validation Badge
 
-// MARK: - Validation Badge
-
-/// What happened to the SAVED key, or that the draft is not saved yet. A storage failure
-/// keeps its real sentence; a failed check keeps the coordinator's reason, which covers a
-/// network or provider failure as well as a refused key, so it is never reworded as "rejected".
-@ViewBuilder
-private var validationBadge: some View {
-  if case .failed(let message) = model.keyStoreStatus {
-    keyBadge(message, tone: .stError)
-  } else if keyDraftIsEdited {
-    keyBadge(
-      String(
-        localized: "Not saved yet",
-        comment: "AI Polish: the API key in the field differs from the saved one."),
-      tone: .stTextSecondary)
-  } else {
-    switch surfaceValidation {
-    case .idle:
-      if model.keyStoreStatus == .saved {
-        keyBadge(
-          String(localized: "Saved!", comment: "Settings > AI Polish: the API key was saved."),
-          tone: .stSuccess)
-      }
-    case .validating:
-      HStack(spacing: 6) {
-        ProgressView().controlSize(.mini)
-        Text("Validating…")
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
-      }
-    case .valid:
+  /// What happened to the SAVED key, or that the draft is not saved yet. A storage failure
+  /// keeps its real sentence; a failed check keeps the coordinator's reason, which covers a
+  /// network or provider failure as well as a refused key, so it is never reworded as "rejected".
+  @ViewBuilder
+  private var validationBadge: some View {
+    if case .failed(let message) = model.keyStoreStatus {
+      keyBadge(message, tone: .stError)
+    } else if keyDraftIsEdited {
       keyBadge(
         String(
-          localized: "Key valid · saved in your Keychain",
-          comment: "AI Polish: the saved API key was checked and works."),
-        tone: .stSuccess)
-    case .invalid(let message):
-      // With no saved key the band across the card already says so; the coordinator's
-      // "no key" verdict under the field was the same warning twice.
-      if !savedKeyIsEmptyForCurrentProvider {
-        keyBadge(message, tone: .stError)
+          localized: "Not saved yet",
+          comment: "AI Polish: the API key in the field differs from the saved one."),
+        tone: .stTextSecondary)
+    } else {
+      switch surfaceValidation {
+      case .idle:
+        if model.keyStoreStatus == .saved {
+          keyBadge(
+            String(localized: "Saved!", comment: "Settings > AI Polish: the API key was saved."),
+            tone: .stSuccess)
+        }
+      case .validating:
+        HStack(spacing: 6) {
+          ProgressView().controlSize(.mini)
+          Text("Validating…")
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+        }
+      case .valid:
+        keyBadge(
+          String(
+            localized: "Key valid · saved in your Keychain",
+            comment: "AI Polish: the saved API key was checked and works."),
+          tone: .stSuccess)
+      case .invalid(let message):
+        // With no saved key the band across the card already says so; the coordinator's
+        // "no key" verdict under the field was the same warning twice.
+        if !savedKeyIsEmptyForCurrentProvider {
+          keyBadge(message, tone: .stError)
+        }
       }
     }
   }
-}
 
-private func keyBadge(_ text: String, tone: Color) -> some View {
-  HStack(alignment: .firstTextBaseline, spacing: 6) {
-    Circle().fill(tone).frame(width: 7, height: 7)
-    Text(text)
-      .font(.stHelper)
-      .foregroundStyle(tone)
-      .fixedSize(horizontal: false, vertical: true)
+  private func keyBadge(_ text: String, tone: Color) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Circle().fill(tone).frame(width: 7, height: 7)
+      Text(text)
+        .font(.stHelper)
+        .foregroundStyle(tone)
+        .fixedSize(horizontal: false, vertical: true)
+    }
   }
-}
-// MARK: - Model menu (#617, #1914, #3385)
+  // MARK: - Model menu (#617, #1914, #3385)
 
-/// The model menu's groups. Empty groups are suppressed; locked rows are shown but cannot be
-/// chosen, so nobody picks something the API will reject.
-///
-/// Ollama (#3385 design): ON THIS MAC with each model's measured verdict, then the hosted
-/// models under their dated tier headings. Cloud (#4353 D5): one sequence, newest first, with
-/// dated copies hidden unless chosen here; the models the cloud model list recommends (or,
-/// unlisted, our classifier recognises as the fast tier) carry "Recommended" as a note only
-/// (#4353 D6, founder 2026-11-04: "Fast tier" could overclaim for a listed row); others carry
-/// no note, because "not recommended" says nothing about size, speed or cost.
-@ViewBuilder
-private var modelPickerSections: some View {
-  let list = cloudModelListHolder?.snapshot?.list
-  let groups = OllamaModelPickerPresentation.groups(
-    from: surfaceDiscoveredModels, provider: provider, chosenModel: surfaceCloudModel, list: list)
+  /// The model menu's groups. Empty groups are suppressed; locked rows are shown but cannot be
+  /// chosen, so nobody picks something the API will reject.
+  ///
+  /// Ollama (#3385 design): ON THIS MAC with each model's measured verdict, then the hosted
+  /// models under their dated tier headings. Cloud (#4353 D5): one sequence, newest first, with
+  /// dated copies hidden unless chosen here; the models the cloud model list recommends (or,
+  /// unlisted, our classifier recognises as the fast tier) carry "Recommended" as a note only
+  /// (#4353 D6, founder 2026-11-04: "Fast tier" could overclaim for a listed row); others carry
+  /// no note, because "not recommended" says nothing about size, speed or cost.
+  @ViewBuilder
+  private var modelPickerSections: some View {
+    let list = cloudModelListHolder?.snapshot?.list
+    let groups = OllamaModelPickerPresentation.groups(
+      from: surfaceDiscoveredModels, provider: provider, chosenModel: surfaceCloudModel, list: list)
 
-  if provider == .ollama {
-    let local = groups.recommended + groups.other
-    if !local.isEmpty {
+    if provider == .ollama {
+      let local = groups.recommended + groups.other
+      if !local.isEmpty {
+        SettingsDropdownHeading(
+          title: String(
+            localized: "On this Mac",
+            comment: "AI Polish, Ollama model menu: heading for models that run on this Mac."))
+        ForEach(local) { modelRow($0, list: list) }
+      }
+      // #1914: hosted models stay fully selectable. The group states where they run so the
+      // choice is visible while scanning; it is not a warning and not a gate.
+      // #1956: split into the same free and paid buckets as the Models list, from the same
+      // snapshot, and the DATE travels with the tier claim; an expired snapshot falls back
+      // to one neutral heading with no tier claim.
+      if !groups.hosted.isEmpty {
+        if let tiers = OllamaModelPickerPresentation.hostedTiers(groups.hosted) {
+          if !tiers.free.isEmpty {
+            SettingsDropdownHeading(
+              title: OllamaModelPickerPresentation.tierSectionTitle(
+                OllamaModelPickerPresentation.freeVerifiedGroupTitle, checkedAt: tiers.checkedAt),
+              showsDivider: !local.isEmpty)
+            ForEach(tiers.free) { modelRow($0, list: list) }
+          }
+          if !tiers.mayNeedPaid.isEmpty {
+            SettingsDropdownHeading(
+              title: OllamaModelPickerPresentation.tierSectionTitle(
+                OllamaModelPickerPresentation.mayNeedPaidGroupTitle, checkedAt: tiers.checkedAt),
+              showsDivider: !local.isEmpty || !tiers.free.isEmpty)
+            ForEach(tiers.mayNeedPaid) { modelRow($0, list: list) }
+          }
+        } else {
+          SettingsDropdownHeading(
+            title: OllamaModelPickerPresentation.hostedGroupTitle, showsDivider: !local.isEmpty)
+          ForEach(groups.hosted) { modelRow($0, list: list) }
+        }
+      }
+    } else {
+      ForEach(groups.selectable) { modelRow($0, list: list) }
+    }
+    if !groups.locked.isEmpty {
       SettingsDropdownHeading(
         title: String(
-          localized: "On this Mac",
-          comment: "AI Polish, Ollama model menu: heading for models that run on this Mac."))
-      ForEach(local) { modelRow($0, list: list) }
+          localized: "Not available with your API key",
+          comment: "AI Polish model menu: heading for models the user's API key cannot use."),
+        showsDivider: true)
+      ForEach(groups.locked) { modelRow($0, list: list, isEnabled: false) }
     }
-    // #1914: hosted models stay fully selectable. The group states where they run so the
-    // choice is visible while scanning; it is not a warning and not a gate.
-    // #1956: split into the same free and paid buckets as the Models list, from the same
-    // snapshot, and the DATE travels with the tier claim; an expired snapshot falls back
-    // to one neutral heading with no tier claim.
-    if !groups.hosted.isEmpty {
-      if let tiers = OllamaModelPickerPresentation.hostedTiers(groups.hosted) {
-        if !tiers.free.isEmpty {
-          SettingsDropdownHeading(
-            title: OllamaModelPickerPresentation.tierSectionTitle(
-              OllamaModelPickerPresentation.freeVerifiedGroupTitle, checkedAt: tiers.checkedAt),
-            showsDivider: !local.isEmpty)
-          ForEach(tiers.free) { modelRow($0, list: list) }
-        }
-        if !tiers.mayNeedPaid.isEmpty {
-          SettingsDropdownHeading(
-            title: OllamaModelPickerPresentation.tierSectionTitle(
-              OllamaModelPickerPresentation.mayNeedPaidGroupTitle, checkedAt: tiers.checkedAt),
-            showsDivider: !local.isEmpty || !tiers.free.isEmpty)
-          ForEach(tiers.mayNeedPaid) { modelRow($0, list: list) }
-        }
-      } else {
-        SettingsDropdownHeading(
-          title: OllamaModelPickerPresentation.hostedGroupTitle, showsDivider: !local.isEmpty)
-        ForEach(groups.hosted) { modelRow($0, list: list) }
-      }
-    }
-  } else {
-    ForEach(groups.selectable) { modelRow($0, list: list) }
   }
-  if !groups.locked.isEmpty {
-    SettingsDropdownHeading(
-      title: String(
-        localized: "Not available with your API key",
-        comment: "AI Polish model menu: heading for models the user's API key cannot use."),
-      showsDivider: true)
-    ForEach(groups.locked) { modelRow($0, list: list, isEnabled: false) }
-  }
-}
 
-private func modelRow(
-  _ info: LLMModelInfo, list: CloudModelList?, isEnabled: Bool = true
-) -> some View {
-  let isChosen = info.id == surfaceCloudModel
-  let note = modelNote(info, list: list)
-  let verdict: OllamaModelVerdict? =
-    provider == .ollama && !info.isRemote ? OllamaModelVerdicts.verdict(for: info.id) : nil
-  return SettingsDropdownRow(
-    isChosen: isChosen,
-    spokenTitle: [info.localizedDisplayName, verdict?.label, note]
-      .compactMap { $0 }.joined(separator: ", "),
-    isEnabled: isEnabled,
-    action: {
-      setCloudModel(info.id)
-      modelMenuOpen = false
-    },
-    leading: {
-      if !isEnabled {
-        Image(systemName: "lock.fill")
-          .font(.system(size: 11))
-          .foregroundStyle(Color.stTextSecondary)
-      }
-    },
-    title: info.localizedDisplayName, titleIsCode: true,
-    subtitle: {
-      if let note {
-        Text(note).font(.stHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
-      }
-    },
-    trailing: {
-      if let verdict {
-        OllamaVerdictChip(verdict: verdict)
-      }
-    })
-}
-
-/// The line under a model in the menu. Hosted Ollama models say where they run; a cloud
-/// model the list recommends (or, unlisted, our classifier recognises as the fast tier) says
-/// so; nothing else is claimed.
-private func modelNote(_ info: LLMModelInfo, list: CloudModelList?) -> String? {
-  if provider == .ollama {
-    return info.isRemote
-      ? String(
-        localized: "Hosted by Ollama · text is sent to Ollama's servers",
-        comment: "AI Polish, Ollama model menu: the line under a hosted model.")
-      : nil
-  }
-  return CloudModelPresentation.isRecommended(info.id, provider: info.provider, list: list)
-    ? String(
-      localized: "Recommended",
-      comment: "AI Polish, cloud model menu: the line under a model the cloud model list recommends.")
-    : nil
-}
-// MARK: - WHY USE block (#1286, #3385)
-
-/// The "WHY USE <X>" block that closes every provider's card. The founder's 2026-10-03
-/// design wording, minus every claim our own measurements do not support (plan decision 12):
-/// no prices, no blanket speed claims, no hardware-ranked quality claims, no promise of heavy
-/// rewriting (polish is cleanup, `llm-contract.md`), and local-privacy sentences scoped to
-/// that provider's polish. No em or en dashes in any of these strings.
-@ViewBuilder
-private var whyBlock: some View {
-  switch provider {
-  case .egOne:
-    PolishWhyBlock(
-      map: .aiPolishWhyUseEgOne,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "EG-1 is our own model, built for cleaning up dictation. Its polish runs on this Mac and works offline, with no API key and no per-use cost.",
-            comment: "AI Polish, Why use EG-1: first paragraph.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "When to pick something else.",
-            comment: "AI Polish, Why use EG-1: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "For the smallest download and mostly short English dictation, S1-mini is lighter. For long recordings or code, a cloud model is a step up.",
-            comment: "AI Polish, Why use EG-1: when another engine fits better.")),
-        // #4473: no "How long?" line here. The sizes hold different lengths (Micro runs half
-        // the context of the full size), and one number for all three was a false promise for
-        // Micro. A per-size line belongs with the size cards, from the size's own context.
-      ])
-  case .s1Mini:
-    // The licence carries an ADDITIONAL TERM requiring the exact string "S1-mini" by
-    // "Superwhisper" wherever the model is identified, so the name comes from `displayName`
-    // and the maker is credited in the first sentence.
-    //
-    // And it must not oversell. The model is a NORMALIZER: measured English-only in practice
-    // (it never translates, but it resolves a spoken self-correction in only 6 of the 25
-    // languages our transcription supports), so the copy says English rather than implying
-    // parity.
-    PolishWhyBlock(
-      map: .aiPolishWhyUseS1Mini,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "\(LLMProvider.s1Mini.displayName) by Superwhisper is a small cleanup model that runs on this Mac and works offline, with no API key to manage.",
-            comment:
-              "AI Polish, Why use S1-mini: first paragraph. %@ is the model name, S1-mini. Keep Superwhisper as written."
-          )),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "Short dictation in English. Tone, structure, and context let you steer how formal the result reads. Best for dictations up to about \(LocalEngineDescriptor.s1Mini.dictationMinutes) minutes.",
-            comment:
-              "AI Polish, Why use S1-mini: what it is best at. %lld is a number of minutes.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Other languages?",
-            comment: "AI Polish, Why use S1-mini: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "It cleans up other languages without translating them, but it will not always catch a correction you make mid-sentence.",
-            comment: "AI Polish, Why use S1-mini: how it handles other languages.")),
-      ])
-  case .appleIntelligence:
-    PolishWhyBlock(
-      map: .aiPolishWhyUseAppleIntelligence,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "Apple Intelligence polish uses Apple's on-device model, built into macOS. It needs no API key, and your text stays on this Mac for this step.",
-            comment: "AI Polish, Why use Apple Intelligence: first paragraph.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "Short dictation: punctuation, capitalization, and filler words. For longer recordings, lists, or code, EG-1 or a cloud model does better. Handles dictations up to about 8 minutes.",
-            comment: "AI Polish, Why use Apple Intelligence: what it is best at.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Not available?",
-            comment: "AI Polish, Why use Apple Intelligence: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "Apple Intelligence needs macOS 26 or later and a supported Mac. The on-device model must be available; the status above says what this Mac reported at the last check.",
-            comment: "AI Polish, Why use Apple Intelligence: when it is not available.")),
-      ],
-      link: (map: .aiPolishLinkAboutAppleIntelligence, url: URL(string: "https://support.apple.com/en-us/121115")!))
-  case .ollama:
-    // #1914: Ollama can run models on its own servers, so the local claim is scoped to local
-    // polish. Stating which is which is accuracy, not a warning: per the 2026-08-01 doctrine
-    // correction there is no discouragement of the hosted path.
-    PolishWhyBlock(
-      map: .aiPolishWhyUseOllama,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "Ollama runs open models you choose. Local polish runs on this Mac; hosted polish sends text to Ollama's servers.",
-            comment: "AI Polish, Why use Ollama: first paragraph.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Picking the right model.",
-            comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "qwen2.5:3b did best in our cleanup tests, but may follow dictated instructions. \(OllamaModelVerdicts.nonEnglishCaveat) How long a dictation it handles depends on the model you choose.",
-            comment:
-              "AI Polish, Why use Ollama: which model to pick. Keep qwen2.5:3b as written. %@ is a sentence about other languages."
-          )),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Model missing?",
-            comment: "AI Polish, Why use Ollama: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "EnviousWispr only lists models Ollama already has. Use Browse models, or run ollama pull in Terminal.",
-            comment:
-              "AI Polish, Why use Ollama: where to get another model. Keep ollama pull as written.")
-        ),
-      ],
-      link: (map: .aiPolishLinkOllamaLibrary, url: URL(string: "https://ollama.com/library")!))
-  case .openAI:
-    PolishWhyBlock(
-      map: .aiPolishWhyUseOpenAI,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "Apple Intelligence cleans up short dictation well. OpenAI is a step up for longer recordings, lists, and code. You bring your own API key and pay OpenAI for what you use.",
-            comment: "AI Polish, Why use OpenAI: first paragraph.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Picking the right model.",
-            comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "For dictation cleanup, look for mini in the name. Those are tuned for fast, light tasks.",
-            comment: "AI Polish, Why use OpenAI: which model to pick. Keep mini as written.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Missing models?",
-            comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "Your key lists the models your OpenAI account can use, and EnviousWispr leaves out kinds of model it cannot use for cleanup. Some models need a verified organization or a higher usage tier.",
-            comment: "AI Polish, Why use OpenAI: why a model may be missing.")),
-      ],
-      link: (map: .aiPolishLinkOpenAIRateLimits, url: URL(string: "https://platform.openai.com/docs/guides/rate-limits")!))
-  case .gemini:
-    PolishWhyBlock(
-      map: .aiPolishWhyUseGemini,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "Apple Intelligence cleans up short dictation well. Gemini is a step up for longer recordings, lists, and code. You bring your own API key, and the free tier is generous for personal use.",
-            comment: "AI Polish, Why use Gemini: first paragraph.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Picking the right model.",
-            comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "For dictation cleanup, look for Flash in the name. Those are tuned for fast, light tasks.",
-            comment: "AI Polish, Why use Gemini: which model to pick. Keep Flash as written.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Locked models?",
-            comment: "AI Polish, Why use Gemini: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "Those aren't blocked by EnviousWispr. Your Gemini API key doesn't currently have access to them. Some Gemini models are gated by region, billing tier, or preview status.",
-            comment: "AI Polish, Why use Gemini: why a model may be locked.")),
-      ],
-      link: (map: .aiPolishLinkGeminiRateLimits, url: URL(string: "https://ai.google.dev/gemini-api/docs/rate-limits")!))
-  case .claude:
-    PolishWhyBlock(
-      map: .aiPolishWhyUseClaude,
-      paragraphs: [
-        PolishWhyParagraph(
-          lead: nil,
-          body: String(
-            localized:
-              "Apple Intelligence cleans up short dictation well. Claude is a step up for longer recordings, lists, and code. You bring your own API key and pay per use.",
-            comment: "AI Polish, Why use Claude: first paragraph.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Picking the right model.",
-            comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized: "Haiku is the recommended starting point for dictation cleanup.",
-            comment: "AI Polish, Why use Claude: which model to pick. Keep Haiku as written.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "API access.", comment: "AI Polish, Why use Claude: bold lead-in."),
-          body: String(
-            localized:
-              "A Claude Pro, Max, Team, or Enterprise chat subscription does not include API access. Create a separate API key in Claude Platform and add prepaid credits before using it here; Anthropic bills API usage separately from a chat subscription.",
-            comment: "AI Polish, Why use Claude: chat plans do not include API access.")),
-        PolishWhyParagraph(
-          lead: String(
-            localized: "Missing models?",
-            comment: "AI Polish, Why use: bold lead-in of a paragraph."),
-          body: String(
-            localized:
-              "Those aren't blocked by EnviousWispr. Model access and limits depend on your Anthropic account's usage tier.",
-            comment: "AI Polish, Why use Claude: why a model may be missing.")),
-      ],
-      link: (map: .aiPolishLinkClaudeRateLimits, url: URL(string: "https://docs.anthropic.com/en/api/rate-limits")!))
-  case .none:
-    EmptyView()
-  }
-}
-// MARK: - Ollama Setup
-
-/// Ollama's rows (#3385): the Install / Start / Model steps, one row for the current setup
-/// state, and once running the Server and Model rows. Every state the service can report
-/// keeps a row, including the two the design did not draw (checking, error).
-@ViewBuilder
-private var ollamaSetupContent: some View {
-  let state = setup.ollamaSetup.setupState
-  if let step = Self.ollamaStepIndex(state, models: setup.ollamaSetup.downloadedModels) {
-    OllamaStepper(current: step)
-  }
-  switch state {
-  case .detecting:
-    PolishRow(
-      notInSettingsMap: .statusLine,
-      icon: "magnifyingglass", showsSpinner: true,
-      title: String(
-        localized: "Checking Ollama installation...",
-        comment: "AI Polish, Ollama: the app is checking whether Ollama is installed.")
-    ) {
-      EmptyView()
-    }
-
-  case .notInstalled:
-    PolishRow(
-      notInSettingsMap: .statusLine,
-      icon: "arrow.down.circle",
-      title: String(
-        localized: "Install Ollama", comment: "AI Polish, Ollama setup: the current step."),
-      // #1914: "No cloud" was unconditional and is no longer true for every model Ollama
-      // can run. This is the not-installed step, where the only thing on offer IS a local
-      // download, so the accurate claim is about what installing gets you.
-      subtitle: String(
-        localized:
-          "Ollama runs AI models on your Mac. No API keys, completely free. After installing, come back and click refresh.",
-        comment: "AI Polish, Ollama setup: what installing Ollama gets you."),
-      adaptsTrailing: true
-    ) {
-      HStack(spacing: 8) {
-        Button {
-          if let url = URL(string: "https://ollama.com/download") {
-            NSWorkspace.shared.open(url)
-          }
-        } label: {
-          EnviousButtonLabel(SettingsItemCopy.AIPolish.downloadOllama, size: .medium)
+  private func modelRow(
+    _ info: LLMModelInfo, list: CloudModelList?, isEnabled: Bool = true
+  ) -> some View {
+    let isChosen = info.id == surfaceCloudModel
+    let note = modelNote(info, list: list)
+    let verdict: OllamaModelVerdict? =
+      provider == .ollama && !info.isRemote ? OllamaModelVerdicts.verdict(for: info.id) : nil
+    return SettingsDropdownRow(
+      isChosen: isChosen,
+      spokenTitle: [info.localizedDisplayName, verdict?.label, note]
+        .compactMap { $0 }.joined(separator: ", "),
+      isEnabled: isEnabled,
+      action: {
+        setCloudModel(info.id)
+        modelMenuOpen = false
+      },
+      leading: {
+        if !isEnabled {
+          Image(systemName: "lock.fill")
+            .font(.system(size: 11))
+            .foregroundStyle(Color.stTextSecondary)
         }
-        .settingsButton(.filled, size: .medium, isEnabled: true)
-        .settingsMapRegistration(.ollamaDownloadOllama)
-        ollamaRefreshButton()
-      }
-    }
-
-  case .installedNotRunning:
-    PolishRow(
-      notInSettingsMap: .statusLine,
-      icon: "play.circle",
-      title: String(localized: SettingsItemCopy.AIPolish.startOllama),
-      subtitle: String(
-        localized: "Ollama is installed but isn't running yet. Or run `ollama serve` in Terminal.",
-        comment:
-          "AI Polish, Ollama setup: Ollama is installed and stopped. Keep ollama serve as written."
-      ),
-      adaptsTrailing: true
-    ) {
-      HStack(spacing: 8) {
-        Button {
-          setup.ollamaSetup.startServer()
-        } label: {
-          EnviousButtonLabel(SettingsItemCopy.AIPolish.startOllama, size: .medium)
+      },
+      title: info.localizedDisplayName, titleIsCode: true,
+      subtitle: {
+        if let note {
+          Text(note).font(.stHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
         }
-        .settingsButton(.filled, size: .medium, isEnabled: true)
-        .settingsMapRegistration(.ollamaStart)
-        ollamaRefreshButton()
-      }
-    }
-
-  case .runningNoModels:
-    PolishRow(
-      notInSettingsMap: .statusLine,
-      icon: "arrow.down.circle",
-      title: String(
-        localized: "Download a model", comment: "AI Polish, Ollama setup: the current step."),
-      subtitle: noModelSubtitle, adaptsTrailing: true
-    ) {
-      HStack(spacing: 8) {
-        // #1956: the SECOND control that can reach `pullModel`. The service has one pull
-        // slot, so if this is pressed while a hosted Add is still probing, the resolution's
-        // own pull arrives second and cancels this download. Both pull entry points read
-        // the same signal.
-        Button {
-          // #1950: through the funnel, not straight to `pullModel`. The shipped default is a
-          // recommended model so this normally downloads immediately, but a user who has
-          // changed the setting to something that failed every test gets asked first.
-          ProviderSetupDownloads.request(
-            surface.guidedDownloadModel(remembered: surfaceOllamaModel), model: model, setup: setup)
-        } label: {
-          EnviousButtonLabel(
-            verbatim: SettingsMapRef.dynamic(
-              .ollamaDownloadModel,
-              .ollamaModel(name: surface.guidedDownloadModel(remembered: surfaceOllamaModel))
-              ).title,
-            size: .medium)
-        }
-        .settingsButton(.filled, size: .medium, isEnabled: !hostedAddIsResolving)
-        .settingsMapRegistration(.ollamaDownloadModel)
-        ollamaRefreshButton()
-      }
-    }
-    PolishRowDivider()
-    ollamaBrowseModelsCard
-
-  case .pullingModel(let progress, let status):
-    PolishRow(
-      notInSettingsMap: .statusLine,
-      icon: "arrow.down.circle",
-      // #1956: reads the service rather than hard-coding, so a hosted Add is not announced
-      // as a download.
-      title: setup.ollamaSetup.pullStepLabel,
-      subtitle: status,
-      detail: {
-        PolishProgressBar(fraction: progress)
-          .padding(.top, 6)
       },
       trailing: {
-        HStack(spacing: 10) {
-          if progress > 0 {
-            Text("\(Int(progress * 100))%")
-              .font(.stHelper)
-              .monospacedDigit()
-              .foregroundStyle(Color.stTextSecondary)
-          }
-          PolishTextAction(title: String(localized: SettingsItemCopy.AIPolish.ollamaCancel)) {
-            setup.ollamaSetup.cancelPull()
-          }
-          .settingsMapRegistration(.ollamaCancelPull)
+        if let verdict {
+          OllamaVerdictChip(verdict: verdict)
         }
       })
-    PolishRowDivider()
-    ollamaBrowseModelsCard
+  }
 
-  case .ready:
-    PolishRow(
-      map: .id(.ollamaServer),
-      icon: "server.rack",
-      runtimeSubtitle: OllamaSetupService.serverAddress
-    ) {
-      HStack(spacing: 10) {
-        ProviderStatusChip(
-          status: ProviderStatus(
-            label: String(
-              localized: "Running", comment: "AI Polish, Ollama: the server is running."),
-            tone: .ready))
-        ollamaRefreshButton()
-      }
+  /// The line under a model in the menu. Hosted Ollama models say where they run; a cloud
+  /// model the list recommends (or, unlisted, our classifier recognises as the fast tier) says
+  /// so; nothing else is claimed.
+  private func modelNote(_ info: LLMModelInfo, list: CloudModelList?) -> String? {
+    if provider == .ollama {
+      return info.isRemote
+        ? String(
+          localized: "Hosted by Ollama · text is sent to Ollama's servers",
+          comment: "AI Polish, Ollama model menu: the line under a hosted model.")
+        : nil
     }
-    PolishRowDivider()
-    modelSelectorRow
-    // #2649: an S1-mini the user pulled into Ollama gets the same control line from the same
-    // persisted picks (`DefaultPromptPlanner.family`), so its dials show here too.
-    if S1ControlCardVisibility.shows(provider: provider, effectiveModel: surfaceEffectiveModel) {
-      PolishRowDivider()
-      s1ControlRows
-    }
-    PolishRowDivider()
-    ollamaBrowseModelsCard
+    return CloudModelPresentation.isRecommended(info.id, provider: info.provider, list: list)
+      ? String(
+        localized: "Recommended",
+        comment:
+          "AI Polish, cloud model menu: the line under a model the cloud model list recommends.")
+      : nil
+  }
+  // MARK: - WHY USE block (#1286, #3385)
 
-  case .error(let message):
-    PolishRow(
-      notInSettingsMap: .statusLine,
-      icon: "exclamationmark.triangle", iconTint: .stWarning,
-      title: String(
-        localized: "Something went wrong", comment: "AI Polish, Ollama: an unexpected error."),
-      subtitle: message
-    ) {
-      Button {
-        Task {
-          await setup.ollamaSetup.detectState(trigger: "try_again")
-          if case .ready = setup.ollamaSetup.setupState {
-            await llmDiscovery.validateKeyAndDiscoverModels(
-              provider: .ollama, settings: settings, surface: surface)
-          }
-        }
-      } label: {
-        EnviousButtonLabel(SettingsItemCopy.AIPolish.ollamaTryAgain, size: .medium)
-      }
-      .settingsButton(.quiet, size: .medium, isEnabled: true)
-      .settingsMapRegistration(.ollamaTryAgain)
+  /// The "WHY USE <X>" block that closes every provider's card. The founder's 2026-10-03
+  /// design wording, minus every claim our own measurements do not support (plan decision 12):
+  /// no prices, no blanket speed claims, no hardware-ranked quality claims, no promise of heavy
+  /// rewriting (polish is cleanup, `llm-contract.md`), and local-privacy sentences scoped to
+  /// that provider's polish. No em or en dashes in any of these strings.
+  @ViewBuilder
+  private var whyBlock: some View {
+    switch provider {
+    case .egOne:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseEgOne,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "EG-1 is our own model, built for cleaning up dictation. Its polish runs on this Mac and works offline, with no API key and no per-use cost.",
+              comment: "AI Polish, Why use EG-1: first paragraph.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "When to pick something else.",
+              comment: "AI Polish, Why use EG-1: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "For the smallest download and mostly short English dictation, S1-mini is lighter. For long recordings or code, a cloud model is a step up.",
+              comment: "AI Polish, Why use EG-1: when another engine fits better.")),
+          // #4473: no "How long?" line here. The sizes hold different lengths (Micro runs half
+          // the context of the full size), and one number for all three was a false promise for
+          // Micro. A per-size line belongs with the size cards, from the size's own context.
+        ])
+    case .s1Mini:
+      // The licence carries an ADDITIONAL TERM requiring the exact string "S1-mini" by
+      // "Superwhisper" wherever the model is identified, so the name comes from `displayName`
+      // and the maker is credited in the first sentence.
+      //
+      // And it must not oversell. The model is a NORMALIZER: measured English-only in practice
+      // (it never translates, but it resolves a spoken self-correction in only 6 of the 25
+      // languages our transcription supports), so the copy says English rather than implying
+      // parity.
+      PolishWhyBlock(
+        map: .aiPolishWhyUseS1Mini,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "\(LLMProvider.s1Mini.displayName) by Superwhisper is a small cleanup model that runs on this Mac and works offline, with no API key to manage.",
+              comment:
+                "AI Polish, Why use S1-mini: first paragraph. %@ is the model name, S1-mini. Keep Superwhisper as written."
+            )),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "Short dictation in English. Tone, structure, and context let you steer how formal the result reads. Best for dictations up to about \(LocalEngineDescriptor.s1Mini.dictationMinutes) minutes.",
+              comment:
+                "AI Polish, Why use S1-mini: what it is best at. %lld is a number of minutes.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Other languages?",
+              comment: "AI Polish, Why use S1-mini: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "It cleans up other languages without translating them, but it will not always catch a correction you make mid-sentence.",
+              comment: "AI Polish, Why use S1-mini: how it handles other languages.")),
+        ])
+    case .appleIntelligence:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseAppleIntelligence,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "Apple Intelligence polish uses Apple's on-device model, built into macOS. It needs no API key, and your text stays on this Mac for this step.",
+              comment: "AI Polish, Why use Apple Intelligence: first paragraph.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "Short dictation: punctuation, capitalization, and filler words. For longer recordings, lists, or code, EG-1 or a cloud model does better. Handles dictations up to about 8 minutes.",
+              comment: "AI Polish, Why use Apple Intelligence: what it is best at.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Not available?",
+              comment: "AI Polish, Why use Apple Intelligence: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "Apple Intelligence needs macOS 26 or later and a supported Mac. The on-device model must be available; the status above says what this Mac reported at the last check.",
+              comment: "AI Polish, Why use Apple Intelligence: when it is not available.")),
+        ],
+        link: (
+          map: .aiPolishLinkAboutAppleIntelligence,
+          url: URL(string: "https://support.apple.com/en-us/121115")!
+        ))
+    case .ollama:
+      // #1914: Ollama can run models on its own servers, so the local claim is scoped to local
+      // polish. Stating which is which is accuracy, not a warning: per the 2026-08-01 doctrine
+      // correction there is no discouragement of the hosted path.
+      PolishWhyBlock(
+        map: .aiPolishWhyUseOllama,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "Ollama runs open models you choose. Local polish runs on this Mac; hosted polish sends text to Ollama's servers.",
+              comment: "AI Polish, Why use Ollama: first paragraph.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Picking the right model.",
+              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "qwen2.5:3b did best in our cleanup tests, but may follow dictated instructions. \(OllamaModelVerdicts.nonEnglishCaveat) How long a dictation it handles depends on the model you choose.",
+              comment:
+                "AI Polish, Why use Ollama: which model to pick. Keep qwen2.5:3b as written. %@ is a sentence about other languages."
+            )),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Model missing?",
+              comment: "AI Polish, Why use Ollama: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "EnviousWispr only lists models Ollama already has. Use Browse models, or run ollama pull in Terminal.",
+              comment:
+                "AI Polish, Why use Ollama: where to get another model. Keep ollama pull as written."
+            )
+          ),
+        ],
+        link: (map: .aiPolishLinkOllamaLibrary, url: URL(string: "https://ollama.com/library")!))
+    case .openAI:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseOpenAI,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "Apple Intelligence cleans up short dictation well. OpenAI is a step up for longer recordings, lists, and code. You bring your own API key and pay OpenAI for what you use.",
+              comment: "AI Polish, Why use OpenAI: first paragraph.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Picking the right model.",
+              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "For dictation cleanup, look for mini in the name. Those are tuned for fast, light tasks.",
+              comment: "AI Polish, Why use OpenAI: which model to pick. Keep mini as written.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Missing models?",
+              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "Your key lists the models your OpenAI account can use, and EnviousWispr leaves out kinds of model it cannot use for cleanup. Some models need a verified organization or a higher usage tier.",
+              comment: "AI Polish, Why use OpenAI: why a model may be missing.")),
+        ],
+        link: (
+          map: .aiPolishLinkOpenAIRateLimits,
+          url: URL(string: "https://platform.openai.com/docs/guides/rate-limits")!
+        ))
+    case .gemini:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseGemini,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "Apple Intelligence cleans up short dictation well. Gemini is a step up for longer recordings, lists, and code. You bring your own API key, and the free tier is generous for personal use.",
+              comment: "AI Polish, Why use Gemini: first paragraph.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Picking the right model.",
+              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "For dictation cleanup, look for Flash in the name. Those are tuned for fast, light tasks.",
+              comment: "AI Polish, Why use Gemini: which model to pick. Keep Flash as written.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Locked models?",
+              comment: "AI Polish, Why use Gemini: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "Those aren't blocked by EnviousWispr. Your Gemini API key doesn't currently have access to them. Some Gemini models are gated by region, billing tier, or preview status.",
+              comment: "AI Polish, Why use Gemini: why a model may be locked.")),
+        ],
+        link: (
+          map: .aiPolishLinkGeminiRateLimits,
+          url: URL(string: "https://ai.google.dev/gemini-api/docs/rate-limits")!
+        ))
+    case .claude:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseClaude,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: nil,
+            body: String(
+              localized:
+                "Apple Intelligence cleans up short dictation well. Claude is a step up for longer recordings, lists, and code. You bring your own API key and pay per use.",
+              comment: "AI Polish, Why use Claude: first paragraph.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Picking the right model.",
+              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized: "Haiku is the recommended starting point for dictation cleanup.",
+              comment: "AI Polish, Why use Claude: which model to pick. Keep Haiku as written.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "API access.", comment: "AI Polish, Why use Claude: bold lead-in."),
+            body: String(
+              localized:
+                "A Claude Pro, Max, Team, or Enterprise chat subscription does not include API access. Create a separate API key in Claude Platform and add prepaid credits before using it here; Anthropic bills API usage separately from a chat subscription.",
+              comment: "AI Polish, Why use Claude: chat plans do not include API access.")),
+          PolishWhyParagraph(
+            lead: String(
+              localized: "Missing models?",
+              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+            body: String(
+              localized:
+                "Those aren't blocked by EnviousWispr. Model access and limits depend on your Anthropic account's usage tier.",
+              comment: "AI Polish, Why use Claude: why a model may be missing.")),
+        ],
+        link: (
+          map: .aiPolishLinkClaudeRateLimits,
+          url: URL(string: "https://docs.anthropic.com/en/api/rate-limits")!
+        ))
+    case .egM, .none:
+      EmptyView()
     }
   }
-}
+  // MARK: - Ollama Setup
 
-/// Which of the three steps is current: Install, Start, Model; 4 when all are done. nil
-/// where no step applies yet (still checking) or the state is an error.
-static func ollamaStepIndex(
-  _ state: OllamaSetupState, models: [OllamaDownloadedModel] = []
-) -> Int? {
-  switch state {
-  case .notInstalled: return 1
-  case .installedNotRunning: return 2
-  case .runningNoModels, .pullingModel: return 3
-  // #2884: Model is done only when a model the picker offers is installed.
-  case .ready: return models.isEmpty || models.contains(where: \.facts.isGenerationChoice) ? 4 : 3
-  case .detecting, .error: return nil
-  }
-}
+  /// Ollama's rows (#3385): the Install / Start / Model steps, one row for the current setup
+  /// state, and once running the Server and Model rows. Every state the service can report
+  /// keeps a row, including the two the design did not draw (checking, error).
+  @ViewBuilder
+  private var ollamaSetupContent: some View {
+    let state = setup.ollamaSetup.setupState
+    if let step = Self.ollamaStepIndex(state, models: setup.ollamaSetup.downloadedModels) {
+      OllamaStepper(current: step)
+    }
+    switch state {
+    case .detecting:
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "magnifyingglass", showsSpinner: true,
+        title: String(
+          localized: "Checking Ollama installation...",
+          comment: "AI Polish, Ollama: the app is checking whether Ollama is installed.")
+      ) {
+        EmptyView()
+      }
 
-/// The no-model step names the size of the model it offers, read from the catalog rather
-/// than a literal: the old "About 2 GB" was a guess for whatever the default happened to be.
-private var noModelSubtitle: String {
-  let intro = String(
-    localized: "Ollama needs a language model to polish your text.",
-    comment: "AI Polish, Ollama setup: no model is installed yet.")
-  let canonical = OllamaSetupService.canonicalModelName(surfaceOllamaModel)
-  guard
-    let entry = setup.ollamaSetup.dynamicCatalog.first(where: {
-      OllamaSetupService.canonicalModelName($0.name) == canonical
-    }), !entry.isRemote
-  else { return intro }
-  return intro + " "
-    + String(
-      localized: "\(entry.downloadSize) download. Runs entirely on your Mac.",
-      comment:
-        "AI Polish, Ollama setup: the size of the model offered. %@ is a size such as ~1.9 GB."
-    )
-}
-
-/// "Download more models": opens the Models sheet. Offered wherever the old inline list
-/// was (no model yet, downloading, running), so a fresh user keeps the way to every model.
-private var ollamaBrowseModelsCard: some View {
-  let counts = OllamaCatalogPresentation.installedCount(from: setup.ollamaSetup.dynamicCatalog)
-  return Button {
-    model.modelsSheetOpen = true
-  } label: {
-    HStack(spacing: 12) {
-      Image(systemName: "arrow.down.to.line")
-        .font(.system(size: 15, weight: .semibold))
-        .foregroundStyle(Color.stAccent)
-        .frame(width: 32, height: 32)
-        .background(Color.stAccentLight, in: RoundedRectangle(cornerRadius: 8))
-      VStack(alignment: .leading, spacing: 3) {
+    case .notInstalled:
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "arrow.down.circle",
+        title: String(
+          localized: "Install Ollama", comment: "AI Polish, Ollama setup: the current step."),
+        // #1914: "No cloud" was unconditional and is no longer true for every model Ollama
+        // can run. This is the not-installed step, where the only thing on offer IS a local
+        // download, so the accurate claim is about what installing gets you.
+        subtitle: String(
+          localized:
+            "Ollama runs AI models on your Mac. No API keys, completely free. After installing, come back and click refresh.",
+          comment: "AI Polish, Ollama setup: what installing Ollama gets you."),
+        adaptsTrailing: true
+      ) {
         HStack(spacing: 8) {
-          Text(SettingsItemCopy.AIPolish.ollamaBrowseModels)
-          .font(.stRowLabel)
-          .foregroundStyle(Color.stTextPrimary)
-          Text(
-            OllamaCatalogPresentation.installedCountText(
-              installed: counts.installed, total: counts.total)
-          )
-          .font(.system(size: 14, weight: .semibold))
-          .foregroundStyle(Color.stAccent)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 1)
-          .background(Capsule().fill(Color.stAccentLight))
+          Button {
+            if let url = URL(string: "https://ollama.com/download") {
+              NSWorkspace.shared.open(url)
+            }
+          } label: {
+            EnviousButtonLabel(SettingsItemCopy.AIPolish.downloadOllama, size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: true)
+          .settingsMapRegistration(.ollamaDownloadOllama)
+          ollamaRefreshButton()
         }
-        Text(
-          String(
-            localized: "Pull a local model from Ollama. Nothing downloads on its own.",
-            comment: "AI Polish, Ollama: the line under Download more models.")
-        )
-        .font(.stRowHelper)
-        .foregroundStyle(Color.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      HStack(spacing: 4) {
-        Text(
-          String(
-            localized: "Browse models", comment: "AI Polish, Ollama: opens the model list."))
-        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+
+    case .installedNotRunning:
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "play.circle",
+        title: String(localized: SettingsItemCopy.AIPolish.startOllama),
+        subtitle: String(
+          localized:
+            "Ollama is installed but isn't running yet. Or run `ollama serve` in Terminal.",
+          comment:
+            "AI Polish, Ollama setup: Ollama is installed and stopped. Keep ollama serve as written."
+        ),
+        adaptsTrailing: true
+      ) {
+        HStack(spacing: 8) {
+          Button {
+            setup.ollamaSetup.startServer()
+          } label: {
+            EnviousButtonLabel(SettingsItemCopy.AIPolish.startOllama, size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: true)
+          .settingsMapRegistration(.ollamaStart)
+          ollamaRefreshButton()
+        }
       }
-      .font(.system(size: 14, weight: .semibold))
-      .foregroundStyle(Color.white)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 6)
-      .background(Color.stAccentSolid, in: EnviousButtonFace.roundedRectangle)
+
+    case .runningNoModels:
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "arrow.down.circle",
+        title: String(
+          localized: "Download a model", comment: "AI Polish, Ollama setup: the current step."),
+        subtitle: noModelSubtitle, adaptsTrailing: true
+      ) {
+        HStack(spacing: 8) {
+          // #1956: the SECOND control that can reach `pullModel`. The service has one pull
+          // slot, so if this is pressed while a hosted Add is still probing, the resolution's
+          // own pull arrives second and cancels this download. Both pull entry points read
+          // the same signal.
+          Button {
+            // #1950: through the funnel, not straight to `pullModel`. The shipped default is a
+            // recommended model so this normally downloads immediately, but a user who has
+            // changed the setting to something that failed every test gets asked first.
+            ProviderSetupDownloads.request(
+              surface.guidedDownloadModel(remembered: surfaceOllamaModel), model: model,
+              setup: setup)
+          } label: {
+            EnviousButtonLabel(
+              verbatim: SettingsMapRef.dynamic(
+                .ollamaDownloadModel,
+                .ollamaModel(name: surface.guidedDownloadModel(remembered: surfaceOllamaModel))
+              ).title,
+              size: .medium)
+          }
+          .settingsButton(.filled, size: .medium, isEnabled: !hostedAddIsResolving)
+          .settingsMapRegistration(.ollamaDownloadModel)
+          ollamaRefreshButton()
+        }
+      }
+      PolishRowDivider()
+      ollamaBrowseModelsCard
+
+    case .pullingModel(let progress, let status):
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "arrow.down.circle",
+        // #1956: reads the service rather than hard-coding, so a hosted Add is not announced
+        // as a download.
+        title: setup.ollamaSetup.pullStepLabel,
+        subtitle: status,
+        detail: {
+          PolishProgressBar(fraction: progress)
+            .padding(.top, 6)
+        },
+        trailing: {
+          HStack(spacing: 10) {
+            if progress > 0 {
+              Text("\(Int(progress * 100))%")
+                .font(.stHelper)
+                .monospacedDigit()
+                .foregroundStyle(Color.stTextSecondary)
+            }
+            PolishTextAction(title: String(localized: SettingsItemCopy.AIPolish.ollamaCancel)) {
+              setup.ollamaSetup.cancelPull()
+            }
+            .settingsMapRegistration(.ollamaCancelPull)
+          }
+        })
+      PolishRowDivider()
+      ollamaBrowseModelsCard
+
+    case .ready:
+      PolishRow(
+        map: .id(.ollamaServer),
+        icon: "server.rack",
+        runtimeSubtitle: OllamaSetupService.serverAddress
+      ) {
+        HStack(spacing: 10) {
+          ProviderStatusChip(
+            status: ProviderStatus(
+              label: String(
+                localized: "Running", comment: "AI Polish, Ollama: the server is running."),
+              tone: .ready))
+          ollamaRefreshButton()
+        }
+      }
+      PolishRowDivider()
+      modelSelectorRow
+      // #2649: an S1-mini the user pulled into Ollama gets the same control line from the same
+      // persisted picks (`DefaultPromptPlanner.family`), so its dials show here too.
+      if S1ControlCardVisibility.shows(provider: provider, effectiveModel: surfaceEffectiveModel) {
+        PolishRowDivider()
+        s1ControlRows
+      }
+      PolishRowDivider()
+      ollamaBrowseModelsCard
+
+    case .error(let message):
+      PolishRow(
+        notInSettingsMap: .statusLine,
+        icon: "exclamationmark.triangle", iconTint: .stWarning,
+        title: String(
+          localized: "Something went wrong", comment: "AI Polish, Ollama: an unexpected error."),
+        subtitle: message
+      ) {
+        Button {
+          Task {
+            await setup.ollamaSetup.detectState(trigger: "try_again")
+            if case .ready = setup.ollamaSetup.setupState {
+              await llmDiscovery.validateKeyAndDiscoverModels(
+                provider: .ollama, settings: settings, surface: surface)
+            }
+          }
+        } label: {
+          EnviousButtonLabel(SettingsItemCopy.AIPolish.ollamaTryAgain, size: .medium)
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: true)
+        .settingsMapRegistration(.ollamaTryAgain)
+      }
     }
-  .settingsArrivalFocusControl()
-  .settingsMapRegistration(.ollamaBrowseModels)
-    .padding(12)
-    .background(
-      RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.stAccent.opacity(0.06))
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: 11, style: .continuous)
-        .strokeBorder(Color.stAccent.opacity(0.28), lineWidth: 1)
-        .allowsHitTesting(false)
-    )
-    .settingsHoverRow(cornerRadius: 11)
-    .contentShape(Rectangle())
   }
-  .buttonStyle(.plain)
-  .padding(.horizontal, PolishSectionLayout.rowPaddingH)
-  .padding(.vertical, PolishSectionLayout.rowPaddingV)
-  .accessibilityLabel(
-    String(
-      localized: "Browse models", comment: "AI Polish, Ollama: opens the model list.")
-  )
-  .accessibilityValue(
-    OllamaCatalogPresentation.installedCountText(
-      installed: counts.installed, total: counts.total))
-}
+
+  /// Which of the three steps is current: Install, Start, Model; 4 when all are done. nil
+  /// where no step applies yet (still checking) or the state is an error.
+  static func ollamaStepIndex(
+    _ state: OllamaSetupState, models: [OllamaDownloadedModel] = []
+  ) -> Int? {
+    switch state {
+    case .notInstalled: return 1
+    case .installedNotRunning: return 2
+    case .runningNoModels, .pullingModel: return 3
+    // #2884: Model is done only when a model the picker offers is installed.
+    case .ready: return models.isEmpty || models.contains(where: \.facts.isGenerationChoice) ? 4 : 3
+    case .detecting, .error: return nil
+    }
+  }
+
+  /// The no-model step names the size of the model it offers, read from the catalog rather
+  /// than a literal: the old "About 2 GB" was a guess for whatever the default happened to be.
+  private var noModelSubtitle: String {
+    let intro = String(
+      localized: "Ollama needs a language model to polish your text.",
+      comment: "AI Polish, Ollama setup: no model is installed yet.")
+    let canonical = OllamaSetupService.canonicalModelName(surfaceOllamaModel)
+    guard
+      let entry = setup.ollamaSetup.dynamicCatalog.first(where: {
+        OllamaSetupService.canonicalModelName($0.name) == canonical
+      }), !entry.isRemote
+    else { return intro }
+    return intro + " "
+      + String(
+        localized: "\(entry.downloadSize) download. Runs entirely on your Mac.",
+        comment:
+          "AI Polish, Ollama setup: the size of the model offered. %@ is a size such as ~1.9 GB."
+      )
+  }
+
+  /// "Download more models": opens the Models sheet. Offered wherever the old inline list
+  /// was (no model yet, downloading, running), so a fresh user keeps the way to every model.
+  private var ollamaBrowseModelsCard: some View {
+    let counts = OllamaCatalogPresentation.installedCount(from: setup.ollamaSetup.dynamicCatalog)
+    return Button {
+      model.modelsSheetOpen = true
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: "arrow.down.to.line")
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundStyle(Color.stAccent)
+          .frame(width: 32, height: 32)
+          .background(Color.stAccentLight, in: RoundedRectangle(cornerRadius: 8))
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(spacing: 8) {
+            Text(SettingsItemCopy.AIPolish.ollamaBrowseModels)
+              .font(.stRowLabel)
+              .foregroundStyle(Color.stTextPrimary)
+            Text(
+              OllamaCatalogPresentation.installedCountText(
+                installed: counts.installed, total: counts.total)
+            )
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Color.stAccent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Color.stAccentLight))
+          }
+          Text(
+            String(
+              localized: "Pull a local model from Ollama. Nothing downloads on its own.",
+              comment: "AI Polish, Ollama: the line under Download more models.")
+          )
+          .font(.stRowHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 4) {
+          Text(
+            String(
+              localized: "Browse models", comment: "AI Polish, Ollama: opens the model list."))
+          Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+        }
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(Color.stAccentSolid, in: EnviousButtonFace.roundedRectangle)
+      }
+      .settingsArrivalFocusControl()
+      .settingsMapRegistration(.ollamaBrowseModels)
+      .padding(12)
+      .background(
+        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.stAccent.opacity(0.06))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 11, style: .continuous)
+          .strokeBorder(Color.stAccent.opacity(0.28), lineWidth: 1)
+          .allowsHitTesting(false)
+      )
+      .settingsHoverRow(cornerRadius: 11)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+    .padding(.vertical, PolishSectionLayout.rowPaddingV)
+    .accessibilityLabel(
+      String(
+        localized: "Browse models", comment: "AI Polish, Ollama: opens the model list.")
+    )
+    .accessibilityValue(
+      OllamaCatalogPresentation.installedCountText(
+        installed: counts.installed, total: counts.total))
+  }
   // MARK: - EG-1 native model (#1271)
-
-
-
-
 
   // MARK: - Apple Intelligence Status
 
@@ -2424,10 +2711,12 @@ private var ollamaBrowseModelsCard: some View {
   private var modelsSheet: some View {
     VStack(spacing: 0) {
       HStack {
-        Text(String(localized: "Models", comment: "AI Polish, Ollama: the model list sheet's title."))
-          .font(.stRowTitle)
-          .foregroundStyle(Color.stTextPrimary)
-          .accessibilityAddTraits(.isHeader)
+        Text(
+          String(localized: "Models", comment: "AI Polish, Ollama: the model list sheet's title.")
+        )
+        .font(.stRowTitle)
+        .foregroundStyle(Color.stTextPrimary)
+        .accessibilityAddTraits(.isHeader)
         Spacer()
         Button {
           model.modelsSheetOpen = false
@@ -2435,7 +2724,8 @@ private var ollamaBrowseModelsCard: some View {
           EnviousCloseGlyph()
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(String(
+        .accessibilityLabel(
+          String(
             localized: "Close Models", comment: "AI Polish, Ollama: closes the model list sheet."))
       }
       .padding(.horizontal, 18)
@@ -2543,7 +2833,8 @@ private var ollamaBrowseModelsCard: some View {
           localized:
             "If no models match, type an exact unlisted local model name to download it. Names containing / or cloud, S1-mini names, and case variants of latest are unsupported. Partial matches can hide the offer.",
           comment:
-            "AI Polish, Ollama Models sheet: help below the search field. A model name typed exactly can be downloaded even if it is not listed; some names are not supported.")
+            "AI Polish, Ollama Models sheet: help below the search field. A model name typed exactly can be downloaded even if it is not listed; some names are not supported."
+        )
       )
       .font(.stHelper)
       .foregroundStyle(Color.stTextSecondary)
@@ -2845,9 +3136,13 @@ private var ollamaBrowseModelsCard: some View {
               }
             }
           } label: {
-            Text(String(localized: "Remove", comment: "AI Polish, Ollama model list: removes a downloaded model from this Mac."))
-              .foregroundStyle(.stError)
-              .settingsHoverQuiet(tint: .stError)
+            Text(
+              String(
+                localized: "Remove",
+                comment: "AI Polish, Ollama model list: removes a downloaded model from this Mac.")
+            )
+            .foregroundStyle(.stError)
+            .settingsHoverQuiet(tint: .stError)
           }
           .controlSize(.small)
           .buttonStyle(.borderless)
@@ -3028,7 +3323,9 @@ struct OllamaDownloadConfirmation: ViewModifier {
       ),
       titleVisibility: .visible
     ) {
-      Button("Download anyway") { ProviderSetupDownloads.confirmPending(model: model, setup: setup) }
+      Button("Download anyway") {
+        ProviderSetupDownloads.confirmPending(model: model, setup: setup)
+      }
       // Empty action deliberately, matching `CustomWordEditSheet`.
       // SwiftUI sets `isPresented` false on dismissal, which invokes the setter above and clears
       // the id. Clearing it here too would mean two paths doing one job.
@@ -3049,7 +3346,8 @@ struct OllamaModelSearchField: View {
         .foregroundStyle(Color.stTextSecondary)
         .accessibilityHidden(true)
       TextField(
-        String(localized: "Search models", comment: "AI Polish, Ollama: the model list's search field."),
+        String(
+          localized: "Search models", comment: "AI Polish, Ollama: the model list's search field."),
         text: $text
       )
       .textFieldStyle(.plain)
@@ -3112,11 +3410,16 @@ struct OllamaStepper: View {
         .accessibilityLabel(
           String(
             localized: "Step \(number), \(label)",
-            comment: "VoiceOver: an Ollama setup step. %lld is its number, %@ its name."))
+            comment: "VoiceOver: an Ollama setup step. %lld is its number, %@ its name.")
+        )
         .accessibilityValue(
           done
-            ? String(localized: "Done", comment: "VoiceOver: an Ollama setup step that is finished.")
-            : (isCurrent ? String(localized: "Current step", comment: "VoiceOver: the Ollama setup step to do now.") : ""))
+            ? String(
+              localized: "Done", comment: "VoiceOver: an Ollama setup step that is finished.")
+            : (isCurrent
+              ? String(
+                localized: "Current step", comment: "VoiceOver: the Ollama setup step to do now.")
+              : ""))
         if number < Self.labels.count {
           Rectangle()
             .fill(Color.stDivider)
@@ -3171,187 +3474,189 @@ struct ProviderSetupLifecycle: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-    // #1950: ONE confirmation for both local download entry points, mounted on the shared
-    // container rather than per button, because two dialogs bound to the same state is how the
-    // two buttons would come to behave differently. While the Models sheet is open the sheet
-    // presents it instead, because a dialog on the page cannot appear above a sheet (#3385).
-    .modifier(
-      OllamaDownloadConfirmation(model: model, setup: setup, isActive: !model.modelsSheetOpen))
-    .onAppear {
-      ProviderSetupKeys.load(into: model, using: keychainManager, presence: savedKeyPresence)
-      if provider == .ollama {
-        llmDiscovery.loadCachedModels(for: .ollama)
-        setup.startOllamaStatusWatch()
-        Task {
-          await FileImportPolishGate.armImport(
-            .ollama, trigger: "settings_open", setup: setup, availability: aiAvailability)
-          if case .ready = setup.ollamaSetup.setupState {
+      // #1950: ONE confirmation for both local download entry points, mounted on the shared
+      // container rather than per button, because two dialogs bound to the same state is how the
+      // two buttons would come to behave differently. While the Models sheet is open the sheet
+      // presents it instead, because a dialog on the page cannot appear above a sheet (#3385).
+      .modifier(
+        OllamaDownloadConfirmation(model: model, setup: setup, isActive: !model.modelsSheetOpen)
+      )
+      .onAppear {
+        ProviderSetupKeys.load(into: model, using: keychainManager, presence: savedKeyPresence)
+        if provider == .ollama {
+          llmDiscovery.loadCachedModels(for: .ollama)
+          setup.startOllamaStatusWatch()
+          Task {
+            await FileImportPolishGate.armImport(
+              .ollama, trigger: "settings_open", setup: setup, availability: aiAvailability)
+            if case .ready = setup.ollamaSetup.setupState {
+              await llmDiscovery.validateKeyAndDiscoverModels(
+                provider: .ollama, settings: settings, surface: surface)
+            }
+          }
+          // #1956: a SEPARATE task, deliberately not chained behind detection or
+          // discovery. This one talks to ollama.com rather than the local daemon,
+          // so putting it in the sequence above would let a slow public network
+          // delay the daemon check the rest of this pane depends on. The service's
+          // single-flight and 15-minute reuse rules absorb any overlap with the
+          // readiness-transition refresh below.
+          Task { await setup.ollamaSetup.refreshCloudCatalog() }
+          // #2778: the published library feed rides the same three triggers; its own
+          // single-flight and 15-minute reuse absorb the overlap, and a failure adds no rows.
+          Task { await setup.ollamaSetup.refreshLibraryFeed() }
+        } else if provider == .appleIntelligence {
+          Task {
+            await FileImportPolishGate.armImport(
+              .appleIntelligence, trigger: "settings_open", setup: setup,
+              availability: aiAvailability)
+          }
+        } else if provider == .egOne {
+          // #1271: settings-open is one of the two probe moments (the other is
+          // provider activation via PipelineSettingsSync). No background polling.
+          // #2772: DICTATION only, same reason as the provider-change arm below — an import
+          // page that probes on appearance evicts dictation's runtime just by being opened.
+          // #4328: the Summaries tab probes too when dictation's own engine is EG-1: the slot then
+          // holds or starts dictation's engine, never evicting another.
+          if ProviderSetupSurface.mayActivateEGOne(surface, dictationProvider: settings.llmProvider)
+          {
+            // #4473: the preferred size's runtime, never another size's.
+            localPolishRuntimes.runtime(for: settings.polishModelID(for: .egOne))?
+              .activateAndProbe()
+          }
+        } else if provider == .s1Mini {
+          // #2649: same two probe moments for the second bundled engine. Found by
+          // the class sweep "code that names EG-1 where it means any bundled
+          // engine"; without this arm S1-mini fell through to model discovery.
+          if surface == .dictation { localPolishRuntimes.s1Mini.activateAndProbe() }
+        } else if provider != .none {
+          llmDiscovery.loadCachedModels(for: provider)
+        }
+      }
+      .onDisappear {
+        model.invalidateKeyPresentation(discardRead: true)
+        setup.stopOllamaStatusWatch()
+      }
+      .onChange(of: surface.selectionRevision(in: settings)) { _, _ in
+        model.invalidateKeyPresentation()
+      }
+      .onChange(of: provider) { _, newProvider in
+        // No `llmDiscovery.reset()` here (#2772). The coordinator is shared, and resetting it
+        // on THIS surface's provider change threw away the other surface's discovered list and
+        // key verdict; `stateIsAboutThisSurface` already keeps a verdict earned for another
+        // provider off this screen, and the cached load below replaces ownership. The reset
+        // stays on Clear, where the credential itself is gone.
+        // Model canonicalization handled by SettingsManager.llmProvider didSet.
+        // Discovery will refine the model async if needed.
+
+        // Clean up Ollama state when switching away
+        if newProvider != .ollama {
+          // This page's daemon watch is this page's, whatever the other surface selected.
+          setup.stopOllamaStatusWatch()
+          // The download, the resolving name and the warm-up are SHARED, and only go when no
+          // surface is still on Ollama. See `SharedOllamaCleanup`.
+          if SharedOllamaCleanup.mayCancel(
+            leaving: surface, dictation: settings.llmProvider,
+            importEffective: settings.effectiveFileImportLLMProvider,
+            summary: settings.effectiveMeetingSummaryLLMProvider)
+          {
+            setup.ollamaSetup.cancelPull()
+            // #1956: `cancelPull()` cannot reach a hosted Add that is still probing
+            // for its registrable name — there is no `pullTask` yet, so both of its
+            // branches are false and it correctly does nothing. Without this the
+            // resolution would finish and start a pull for the provider the user
+            // just left, and that late pull cancels whatever pull is current.
+            setup.ollamaSetup.cancelHostedResolution()
+            setup.ollamaSetup.resetWarmup()
+          }
+        }
+
+        switch newProvider {
+        case .none:
+          break
+        case .ollama:
+          setup.startOllamaStatusWatch()
+          // detectState() will set setupState, which triggers the onChange handler
+          // for discovery + warm-up. Don't duplicate that work here.
+          Task { await setup.ollamaSetup.detectState(trigger: "provider_switch") }
+          // #1956: the hosted catalog does not depend on the daemon at all, so it
+          // must load on SELECTION rather than on readiness. A daemon running with
+          // zero models settles in `.runningNoModels`, where the Models sheet is still
+          // offered — so gating the fetch on `.ready` alone left the hosted list
+          // permanently unloaded with no Retry on exactly the fresh-install path
+          // this issue exists to fix. Single-flight and the 15-minute window
+          // absorb the overlap with the other two triggers.
+          Task { await setup.ollamaSetup.refreshCloudCatalog() }
+          // #2778: the published library feed rides the same three triggers; its own
+          // single-flight and 15-minute reuse absorb the overlap, and a failure adds no rows.
+          Task { await setup.ollamaSetup.refreshLibraryFeed() }
+        case .appleIntelligence:
+          Task { await aiAvailability.checkAvailability(trigger: "provider_switch") }
+        case .egOne, .egM, .s1Mini:
+          // Fixed local model — no API key, no model discovery. Routing it into the default
+          // key-provider path would hand the discovery coordinator an empty model list and let
+          // it overwrite `llmModel` (#1271 Codex r7). #2649: S1-mini is the same shape.
+          //
+          // **Dictation activation belongs to `PipelineSettingsSync`. Import activation belongs
+          // to the claimed run's `prepareLocalPolish`.**
+          //
+          // #2772 chunk 3 added an import-side probe here, because the Continue gate then
+          // required green health. That premise is GONE: Live UAT found the gate blocking
+          // forever for exactly this reason, so `FileImportPolishGate` now admits an INSTALLED
+          // bundled engine whatever its server is doing. What the probe still did was claim the
+          // one shared inference slot outside any run, evicting dictation's runtime and leaving
+          // it evicted if the user closed the wizard without starting anything. Deleted rather
+          // than paired with a restore: browsing import settings must not commandeer
+          // dictation's server. Found by the cloud review of PR #2786.
+          break
+        // #2651: enumerated rather than `default:`. This arm is the key-provider
+        // path, and the `.egOne, .s1Mini` comment above records what it costs to
+        // reach it by accident: the discovery coordinator gets an empty model
+        // list and overwrites `llmModel`. That is the defect #1271 fixed for
+        // EG-1 and #2649 fixed again for S1-mini, both after a fixed-model
+        // engine fell into a `default:`. Twice is the argument for the compiler
+        // asking instead.
+        case .openAI, .gemini, .claude:
+          llmDiscovery.loadCachedModels(for: newProvider)
+          Task {
+            await llmDiscovery.validateKeyAndDiscoverModels(
+              provider: newProvider, settings: settings, surface: surface)
+          }
+        }
+      }
+      .onChange(of: setup.ollamaSetup.setupState) { _, newState in
+        if case .ready = newState, provider == .ollama {
+          Task {
             await llmDiscovery.validateKeyAndDiscoverModels(
               provider: .ollama, settings: settings, surface: surface)
           }
-        }
-        // #1956: a SEPARATE task, deliberately not chained behind detection or
-        // discovery. This one talks to ollama.com rather than the local daemon,
-        // so putting it in the sequence above would let a slow public network
-        // delay the daemon check the rest of this pane depends on. The service's
-        // single-flight and 15-minute reuse rules absorb any overlap with the
-        // readiness-transition refresh below.
-        Task { await setup.ollamaSetup.refreshCloudCatalog() }
-        // #2778: the published library feed rides the same three triggers; its own
-        // single-flight and 15-minute reuse absorb the overlap, and a failure adds no rows.
-        Task { await setup.ollamaSetup.refreshLibraryFeed() }
-      } else if provider == .appleIntelligence {
-        Task {
-          await FileImportPolishGate.armImport(
-            .appleIntelligence, trigger: "settings_open", setup: setup,
-            availability: aiAvailability)
-        }
-      } else if provider == .egOne {
-        // #1271: settings-open is one of the two probe moments (the other is
-        // provider activation via PipelineSettingsSync). No background polling.
-        // #2772: DICTATION only, same reason as the provider-change arm below — an import
-        // page that probes on appearance evicts dictation's runtime just by being opened.
-        // #4328: the Summaries tab probes too when dictation's own engine is EG-1: the slot then
-        // holds or starts dictation's engine, never evicting another.
-        if ProviderSetupSurface.mayActivateEGOne(surface, dictationProvider: settings.llmProvider) {
-          // #4473: the preferred size's runtime, never another size's.
-          localPolishRuntimes.runtime(for: settings.polishModelID(for: .egOne))?
-            .activateAndProbe()
-        }
-      } else if provider == .s1Mini {
-        // #2649: same two probe moments for the second bundled engine. Found by
-        // the class sweep "code that names EG-1 where it means any bundled
-        // engine"; without this arm S1-mini fell through to model discovery.
-        if surface == .dictation { localPolishRuntimes.s1Mini.activateAndProbe() }
-      } else if provider != .none {
-        llmDiscovery.loadCachedModels(for: provider)
-      }
-    }
-    .onDisappear {
-      model.invalidateKeyPresentation(discardRead: true)
-      setup.stopOllamaStatusWatch()
-    }
-    .onChange(of: surface.selectionRevision(in: settings)) { _, _ in
-      model.invalidateKeyPresentation()
-    }
-    .onChange(of: provider) { _, newProvider in
-      // No `llmDiscovery.reset()` here (#2772). The coordinator is shared, and resetting it
-      // on THIS surface's provider change threw away the other surface's discovered list and
-      // key verdict; `stateIsAboutThisSurface` already keeps a verdict earned for another
-      // provider off this screen, and the cached load below replaces ownership. The reset
-      // stays on Clear, where the credential itself is gone.
-      // Model canonicalization handled by SettingsManager.llmProvider didSet.
-      // Discovery will refine the model async if needed.
-
-      // Clean up Ollama state when switching away
-      if newProvider != .ollama {
-        // This page's daemon watch is this page's, whatever the other surface selected.
-        setup.stopOllamaStatusWatch()
-        // The download, the resolving name and the warm-up are SHARED, and only go when no
-        // surface is still on Ollama. See `SharedOllamaCleanup`.
-        if SharedOllamaCleanup.mayCancel(
-          leaving: surface, dictation: settings.llmProvider,
-          importEffective: settings.effectiveFileImportLLMProvider,
-          summary: settings.effectiveMeetingSummaryLLMProvider)
-        {
-          setup.ollamaSetup.cancelPull()
-          // #1956: `cancelPull()` cannot reach a hosted Add that is still probing
-          // for its registrable name — there is no `pullTask` yet, so both of its
-          // branches are false and it correctly does nothing. Without this the
-          // resolution would finish and start a pull for the provider the user
-          // just left, and that late pull cancels whatever pull is current.
-          setup.ollamaSetup.cancelHostedResolution()
+          // #1956: the hosted catalog does not depend on the daemon being ready,
+          // but this is the moment a user who just started Ollama reaches the list,
+          // so it is the second and last automatic trigger. Separate task for the
+          // same reason as the appearance one.
+          Task { await setup.ollamaSetup.refreshCloudCatalog() }
+          // #2778: the published library feed rides the same three triggers; its own
+          // single-flight and 15-minute reuse absorb the overlap, and a failure adds no rows.
+          Task { await setup.ollamaSetup.refreshLibraryFeed() }
+          // Warm up the selected model when Ollama becomes ready. Dictation only (#2772): see
+          // the indicator above for why the import surface may not touch the shared warm-up.
+          if surface == .dictation, !surfaceCloudModel.isEmpty {
+            setup.ollamaSetup.warmUpModel(surfaceCloudModel)
+          }
+        } else if surface == .dictation, provider == .ollama {
+          // Reset warmup when Ollama leaves .ready (server died, etc.)
           setup.ollamaSetup.resetWarmup()
         }
       }
-
-      switch newProvider {
-      case .none:
-        break
-      case .ollama:
-        setup.startOllamaStatusWatch()
-        // detectState() will set setupState, which triggers the onChange handler
-        // for discovery + warm-up. Don't duplicate that work here.
-        Task { await setup.ollamaSetup.detectState(trigger: "provider_switch") }
-        // #1956: the hosted catalog does not depend on the daemon at all, so it
-        // must load on SELECTION rather than on readiness. A daemon running with
-        // zero models settles in `.runningNoModels`, where the Models sheet is still
-        // offered — so gating the fetch on `.ready` alone left the hosted list
-        // permanently unloaded with no Retry on exactly the fresh-install path
-        // this issue exists to fix. Single-flight and the 15-minute window
-        // absorb the overlap with the other two triggers.
-        Task { await setup.ollamaSetup.refreshCloudCatalog() }
-        // #2778: the published library feed rides the same three triggers; its own
-        // single-flight and 15-minute reuse absorb the overlap, and a failure adds no rows.
-        Task { await setup.ollamaSetup.refreshLibraryFeed() }
-      case .appleIntelligence:
-        Task { await aiAvailability.checkAvailability(trigger: "provider_switch") }
-      case .egOne, .s1Mini:
-        // Fixed local model — no API key, no model discovery. Routing it into the default
-        // key-provider path would hand the discovery coordinator an empty model list and let
-        // it overwrite `llmModel` (#1271 Codex r7). #2649: S1-mini is the same shape.
-        //
-        // **Dictation activation belongs to `PipelineSettingsSync`. Import activation belongs
-        // to the claimed run's `prepareLocalPolish`.**
-        //
-        // #2772 chunk 3 added an import-side probe here, because the Continue gate then
-        // required green health. That premise is GONE: Live UAT found the gate blocking
-        // forever for exactly this reason, so `FileImportPolishGate` now admits an INSTALLED
-        // bundled engine whatever its server is doing. What the probe still did was claim the
-        // one shared inference slot outside any run, evicting dictation's runtime and leaving
-        // it evicted if the user closed the wizard without starting anything. Deleted rather
-        // than paired with a restore: browsing import settings must not commandeer
-        // dictation's server. Found by the cloud review of PR #2786.
-        break
-      // #2651: enumerated rather than `default:`. This arm is the key-provider
-      // path, and the `.egOne, .s1Mini` comment above records what it costs to
-      // reach it by accident: the discovery coordinator gets an empty model
-      // list and overwrites `llmModel`. That is the defect #1271 fixed for
-      // EG-1 and #2649 fixed again for S1-mini, both after a fixed-model
-      // engine fell into a `default:`. Twice is the argument for the compiler
-      // asking instead.
-      case .openAI, .gemini, .claude:
-        llmDiscovery.loadCachedModels(for: newProvider)
-        Task {
-          await llmDiscovery.validateKeyAndDiscoverModels(
-            provider: newProvider, settings: settings, surface: surface)
+      .onChange(of: surfaceCloudModel) { _, newModel in
+        // Warm up when user switches Ollama model. Dictation only (#2772).
+        if surface == .dictation,
+          provider == .ollama,
+          case .ready = setup.ollamaSetup.setupState,
+          !newModel.isEmpty
+        {
+          setup.ollamaSetup.warmUpModel(newModel)
         }
       }
-    }
-    .onChange(of: setup.ollamaSetup.setupState) { _, newState in
-      if case .ready = newState, provider == .ollama {
-        Task {
-          await llmDiscovery.validateKeyAndDiscoverModels(
-            provider: .ollama, settings: settings, surface: surface)
-        }
-        // #1956: the hosted catalog does not depend on the daemon being ready,
-        // but this is the moment a user who just started Ollama reaches the list,
-        // so it is the second and last automatic trigger. Separate task for the
-        // same reason as the appearance one.
-        Task { await setup.ollamaSetup.refreshCloudCatalog() }
-        // #2778: the published library feed rides the same three triggers; its own
-        // single-flight and 15-minute reuse absorb the overlap, and a failure adds no rows.
-        Task { await setup.ollamaSetup.refreshLibraryFeed() }
-        // Warm up the selected model when Ollama becomes ready. Dictation only (#2772): see
-        // the indicator above for why the import surface may not touch the shared warm-up.
-        if surface == .dictation, !surfaceCloudModel.isEmpty {
-          setup.ollamaSetup.warmUpModel(surfaceCloudModel)
-        }
-      } else if surface == .dictation, provider == .ollama {
-        // Reset warmup when Ollama leaves .ready (server died, etc.)
-        setup.ollamaSetup.resetWarmup()
-      }
-    }
-    .onChange(of: surfaceCloudModel) { _, newModel in
-      // Warm up when user switches Ollama model. Dictation only (#2772).
-      if surface == .dictation,
-        provider == .ollama,
-        case .ready = setup.ollamaSetup.setupState,
-        !newModel.isEmpty
-      {
-        setup.ollamaSetup.warmUpModel(newModel)
-      }
-    }
   }
 }
 

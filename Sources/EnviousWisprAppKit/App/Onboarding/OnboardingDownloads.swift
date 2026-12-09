@@ -112,7 +112,7 @@ struct OnboardingDownloads {
     guard let model = SetupRules.registeredPolish[id] else { return nil }
     switch model.provider {
     case .egOne, .s1Mini: return model
-    case .appleIntelligence, .openAI, .gemini, .claude, .ollama, .none: return nil
+    case .appleIntelligence, .openAI, .gemini, .claude, .ollama, .egM, .none: return nil
     }
   }
 
@@ -338,7 +338,8 @@ extension OnboardingDownloadOwners {
         localPolish.runtime(for: model)?.activateAndProbe()
       },
       polishResumable: { model in
-        guard case .updatePaused(resumable: false, _)? = localPolish.runtime(for: model)?.installState
+        guard
+          case .updatePaused(resumable: false, _)? = localPolish.runtime(for: model)?.installState
         else { return true }
         return false
       },

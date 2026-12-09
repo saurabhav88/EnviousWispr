@@ -51,7 +51,7 @@ public final class LLMNetworkSession: Sendable {
     case .openAI, .claude: return .whenCold
     // Local providers never had a warm-up: `warmupKeychainId(for:)` returns nil
     // for them, so this arm is belt-and-braces rather than a behaviour change.
-    case .ollama, .egOne, .s1Mini, .appleIntelligence, .none: return .never
+    case .ollama, .egOne, .egM, .s1Mini, .appleIntelligence, .none: return .never
     }
   }
 
@@ -318,7 +318,7 @@ public final class LLMNetworkSession: Sendable {
     case .openAI: return KeychainManager.openAIKeyID
     case .gemini: return KeychainManager.geminiKeyID
     case .claude: return KeychainManager.claudeKeyID
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
     }
   }
 
@@ -465,7 +465,7 @@ public final class LLMNetworkSession: Sendable {
     // warm-up request to send. A NEW cloud provider on a `default:` arm would
     // silently lose its warm-up, which costs latency on the first polish and
     // shows up as nothing at all.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none:
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return nil
     }
   }

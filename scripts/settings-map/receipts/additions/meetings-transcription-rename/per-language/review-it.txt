@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "it",
+    "title": "trascrizione",
+    "words": [],
+    "phrases": [
+      "scheda trascrizione di EnviousMeet",
+      "anteprima e trascrizione completa delle riunioni"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "it",
+    "title": "modello di trascrizione",
+    "words": [],
+    "phrases": [
+      "cambiare modello per trascrivere le riunioni",
+      "modello per la trascrizione dopo la riunione",
+      "Parakeet o Whisper per trascrivere le riunioni"
+    ]
+  }
+}

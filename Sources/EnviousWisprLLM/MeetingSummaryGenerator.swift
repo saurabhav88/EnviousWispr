@@ -2,6 +2,24 @@ import CryptoKit
 import EnviousWisprCore
 import Foundation
 
+/// Live progress reported while writing a meeting summary.
+public struct SummaryWriteProgress: Sendable, Equatable {
+  public enum Stage: Sendable, Equatable {
+    case startingEngine
+    case readingTranscript(part: Int?, totalParts: Int?)
+    case writingSummary(part: Int?, totalParts: Int?)
+    case checkingDetails
+  }
+
+  public let stage: Stage
+  public let fraction: Double
+
+  public init(stage: Stage, fraction: Double) {
+    self.stage = stage
+    self.fraction = min(0.98, max(0.02, fraction))
+  }
+}
+
 /// Writes a meeting summary with the user's own AI Polish provider (#3972 R39, R44). A task of
 /// its own, never the dictation polish pipeline: its prompt, budgets and validators are for a
 /// summary, and nothing here changes how dictation is polished. Text goes only to the provider
@@ -47,13 +65,11 @@ public enum MeetingSummary {
   /// runs elsewhere). Unknown counts as LOCAL here, the opposite of Transcribe a File's privacy
   /// default, because the mistakes differ: treating a hosted model as local only makes the
   /// summary wait for dictation, while treating a local model as hosted would run it beside
-  /// dictation. S1-mini is refused under any provider, and EG-1 through Ollama (a tagged Ollama
-  /// reference), by the same identity helpers the connector routes on. Native EG-1 writes
-  /// summaries on the bundled server (#4319), which the app lends to one summary attempt at a
-  /// time (`EGOneSummaryEngine`); `MeetingSummaryProviders.prepare` cannot reach that server and
-  /// still refuses it.
+  /// dictation. S1-mini, EG-1 (retired from summaries in favor of EG-M), and EG-1/S1-mini through
+  /// Ollama are refused.
   public static func capability(
-    _ provider: LLMProvider, model: String, ollamaModelIsRemote: Bool?
+    _ provider: LLMProvider, model: String, ollamaModelIsRemote: Bool?,
+    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   ) -> Capability {
     switch provider {
     case .openAI, .gemini, .claude: return .supported(.hosted)
@@ -62,8 +78,11 @@ public enum MeetingSummary {
         return .notForSummaries
       }
       return .supported(ollamaModelIsRemote == true ? .hosted : .local)
-    case .appleIntelligence, .egOne: return .supported(.local)
-    case .s1Mini: return .notForSummaries
+    case .appleIntelligence: return .supported(.local)
+    case .egM:
+      return LLMProvider.isEGMSupported(physicalMemoryBytes: physicalMemoryBytes)
+        ? .supported(.local) : .notForSummaries
+    case .egOne, .s1Mini: return .notForSummaries
     case .none: return .noProvider
     }
   }
@@ -98,11 +117,16 @@ public enum MeetingSummary {
     /// #5027: when true (Apple Intelligence), a call hitting its timeout or cancelled by the
     /// caller returns immediately without awaiting a stubborn child that ignores `Task.cancel()`.
     public let abandonsTimedOutCall: Bool
+    public let usesEGMRecipe: Bool
+    public var customVocabularyHint: String
+    public var onProgress: (@Sendable (SummaryWriteProgress) -> Void)?
 
     public init(
       contextTokens: Int, outputReserveTokens: Int, listTarget: ListTarget = .words,
       endReminder: Bool = false, recovery: Recovery = .none,
-      abandonsTimedOutCall: Bool = false
+      abandonsTimedOutCall: Bool = false, usesEGMRecipe: Bool = false,
+      customVocabularyHint: String = "",
+      onProgress: (@Sendable (SummaryWriteProgress) -> Void)? = nil
     ) {
       self.contextTokens = contextTokens
       self.outputReserveTokens = outputReserveTokens
@@ -110,6 +134,20 @@ public enum MeetingSummary {
       self.endReminder = endReminder
       self.recovery = recovery
       self.abandonsTimedOutCall = abandonsTimedOutCall
+      self.usesEGMRecipe = usesEGMRecipe
+      self.customVocabularyHint = customVocabularyHint
+      self.onProgress = onProgress
+    }
+
+    public static func == (lhs: Window, rhs: Window) -> Bool {
+      lhs.contextTokens == rhs.contextTokens
+        && lhs.outputReserveTokens == rhs.outputReserveTokens
+        && lhs.listTarget == rhs.listTarget
+        && lhs.endReminder == rhs.endReminder
+        && lhs.recovery == rhs.recovery
+        && lhs.abandonsTimedOutCall == rhs.abandonsTimedOutCall
+        && lhs.usesEGMRecipe == rhs.usesEGMRecipe
+        && lhs.customVocabularyHint == rhs.customVocabularyHint
     }
   }
 
@@ -223,7 +261,9 @@ public enum MeetingSummary {
       title = String(title.dropFirst(2)).trimmingCharacters(in: .whitespaces)
     }
     // A wrapper only when it wraps the whole title: a pair of quotes or of bold marks.
-    for (open, close) in [("\"", "\""), ("“", "”"), ("„", "“"), ("«", "»"), ("'", "'"), ("**", "**")] {
+    for (open, close) in [
+      ("\"", "\""), ("“", "”"), ("„", "“"), ("«", "»"), ("'", "'"), ("**", "**"),
+    ] {
       if title.count > open.count + close.count, title.hasPrefix(open), title.hasSuffix(close) {
         title = String(title.dropFirst(open.count).dropLast(close.count))
           .trimmingCharacters(in: .whitespaces)
@@ -563,7 +603,8 @@ public enum MeetingSummary {
         plan(
           transcript: transcript, notes: notes, facts: block, window: window, counting: counting,
           referencing: referencing),
-        transcript: transcript, facts: block, referencing: referencing, listTarget: window.listTarget,
+        transcript: transcript, facts: block, referencing: referencing,
+        listTarget: window.listTarget,
         endReminder: window.endReminder, timeoutSeconds: callTimeoutSeconds,
         abandonsTimedOutCall: window.abandonsTimedOutCall, waitForDeadline: waitForDeadline,
         attempts: attempts, admit: admit, complete: complete)
@@ -571,6 +612,11 @@ public enum MeetingSummary {
       return withReferences(written, references)
     }
     func runWithReplan() async throws -> Written {
+      if window.usesEGMRecipe {
+        return try await EGMSummaryRecipe.write(
+          transcript: transcript, notes: notes, facts: block, window: window,
+          callTimeoutSeconds: callTimeoutSeconds, admit: admit, complete: complete)
+      }
       do { return try await run(.estimate) } catch is ContextExceeded {}
       do { return try await run(.bytes) } catch is ContextExceeded { throw Failure.tooLong }
     }
@@ -769,10 +815,36 @@ public enum MeetingSummary {
       let minutes = max(1, (facts.recordedDurationMs + 30_000) / 60_000)
       started += ", recorded \(minutes) minute\(minutes == 1 ? "" : "s")"
     }
+    if let scheduled = facts.scheduledDurationMinutes, scheduled > 0 {
+      started += ", scheduled \(scheduled) minute\(scheduled == 1 ? "" : "s")"
+    }
     head.append(started)
     if let app = facts.callAppName { head.append("Call app: \(app)") }
     if let title = facts.calendarTitle {
       head.append("Calendar event: \(clip(title, 200))")
+    }
+    if facts.userName != nil || facts.userContext != nil || facts.selfEmailDomain != nil {
+      var selfMarks: [String] = []
+      if let domain = facts.selfEmailDomain, !domain.isEmpty { selfMarks.append(domain) }
+      if facts.selfIsOrganizer { selfMarks.append("organizer") }
+      let nameBase =
+        facts.userName.flatMap {
+          let t = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+          return t.isEmpty ? nil : clip(t, 80)
+        } ?? "you, the user"
+      let identity =
+        selfMarks.isEmpty ? nameBase : "\(nameBase) (\(selfMarks.joined(separator: ", ")))"
+      let contextSuffix: String
+      if let ctx = facts.userContext.flatMap({
+        let t = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : clip(t, 160)
+      }) {
+        contextSuffix =
+          " — \(ctx) (background profile; follow this meeting's calendar invite if domains differ)"
+      } else {
+        contextSuffix = ""
+      }
+      head.append("About you: \(identity)\(contextSuffix)")
     }
     let people = facts.participants.map(personText)
     func render(named count: Int) -> String {

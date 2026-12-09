@@ -51,19 +51,24 @@ public struct DeliveryFlags: Sendable {
 
   /// #5266 (D5 §1): the cap on whole-file jobs one eligible attempt runs at
   /// once, from `modelDelivery.<family>.maxConcurrentFiles`. Missing or not an
-  /// integer means the default 4 (a boolean, string or fraction is not an
-  /// integer); integers clamp to 1...8. Read once per ACCEPTED fetch, not in
-  /// `snapshot`, because `snapshot` runs before the cache-hit fast path and on
-  /// no-fetch probes, where a cap has no effect to report.
+  /// integer means the family default (`8` for `eg_m`, `4` otherwise); integers
+  /// clamp to 1...8. Read once per ACCEPTED fetch, not in `snapshot`, because
+  /// `snapshot` runs before the cache-hit fast path and on no-fetch probes,
+  /// where a cap has no effect to report.
   static let defaultMaxConcurrentFiles = 4
 
+  static func defaultMaxConcurrentFiles(for family: ModelFamily) -> Int {
+    family == .egM ? 8 : defaultMaxConcurrentFiles
+  }
+
   static func maxConcurrentFiles(family: ModelFamily, defaults: UserDefaults) -> Int {
+    let fallback = defaultMaxConcurrentFiles(for: family)
     guard
       let number = defaults.object(forKey: key("maxConcurrentFiles", family: family)) as? NSNumber,
       CFGetTypeID(number) != CFBooleanGetTypeID()
-    else { return defaultMaxConcurrentFiles }
+    else { return fallback }
     let value = number.doubleValue
-    guard value.isFinite, value.rounded() == value else { return defaultMaxConcurrentFiles }
+    guard value.isFinite, value.rounded() == value else { return fallback }
     return Int(min(8, max(1, value)))
   }
 
@@ -966,65 +971,65 @@ public actor ModelDeliveryController {
       // #3972 R26: the gate is released with an await before returning, in order.
       var gateKey: String?
       let result: DeliveryOutcome = await { () async -> DeliveryOutcome in
-      do {
-        gateKey = try await beginInstallMutation(registration)
-      } catch {
-        return .cancelled(resumable: true)
-      }
-      // The gate wait is a new await: a cancel or a newer attempt that arrived during it wins.
-      guard entries[identity]?.generation == generation, !Task.isCancelled else {
-        return .cancelled(resumable: true)
-      }
-      do {
-        try admission.promoteAndAdmit(
-          stagedComponents: [], stagingDirectory: stagingDirectory(for: registration),
-          untouchedComponents: validation.verifiedComponents)
-      } catch let failure as DeliveryFailure {
-        // #2691: pass CacheAdmission's own failure through, exactly as the
-        // post-fetch promote below already does. This arm used to replace every
-        // throw with the fixed detail "admit_in_place", discarding the two
-        // details that say WHICH half failed — `orphan_cleanup` and
-        // `post_promote_stamp:<component>`. #2690's reporter could therefore
-        // only ever see one generic word for a failure that had a specific
-        // cause, and neither he nor the telemetry could tell an unremovable
-        // entry from a bad post-promote stamp.
-        return await finishFailed(identity, failure, generation: generation)
-      } catch {
-        // Everything else is a Cocoa error from one of the FIVE untyped `try`
-        // sites this call can actually reach, and until #2691's follow-up they all
-        // arrived as the bare word `admit_in_place`: removing the marker, creating
-        // the install directory, reading attributes for the stamp, creating the
-        // METADATA directory, and writing the marker.
-        //
-        // Five, not seven: this arm passes `stagedComponents: []`, so the
-        // component loop at `CacheAdmission.swift:245-252` never iterates and its
-        // remove/move throws belong to the post-fetch call alone. Counted by
-        // reading what THIS call site reaches rather than what the function
-        // contains, which is the distinction a first draft of this comment got
-        // wrong. #2690's reporter throws at the metadata directory — his
-        // `Application Support` is root-owned, so it cannot be created — and the
-        // typed pass-through above does not reach him, because `FileManager` does
-        // not mint `DeliveryFailure`.
-        //
-        // So carry the underlying error's identity. Domain and code ONLY: they
-        // name EACCES in one word without putting a path, a home directory or a
-        // user name into telemetry or a log line, and they are a closed set, so
-        // this cannot become unbounded cardinality.
-        let underlying = error as NSError
-        let failure = DeliveryFailure(
-          reason: .cacheRepairFailed,
-          detail: "admit_in_place:\(underlying.domain):\(underlying.code)")
-        return await finishFailed(identity, failure, generation: generation)
-      }
-      // No fetch happened (existing file adopted in place — the #1363 EG-1
-      // migration path). Emit the deduped availability signal so this success
-      // is not invisible; it is distinct from `attemptCompleted` (Decision E).
-      // Emit BEFORE `.admitted` (grounded r3 P2) so a migration adoption is
-      // captured with first_run=true — the app-layer observer flips the
-      // baseline false on `.admitted`.
-      emitAdmittedWithoutFetch(identity, reason: .adoptedInPlace)
-      setState(identity, .admitted, ifGeneration: generation)
-      return .admitted
+        do {
+          gateKey = try await beginInstallMutation(registration)
+        } catch {
+          return .cancelled(resumable: true)
+        }
+        // The gate wait is a new await: a cancel or a newer attempt that arrived during it wins.
+        guard entries[identity]?.generation == generation, !Task.isCancelled else {
+          return .cancelled(resumable: true)
+        }
+        do {
+          try admission.promoteAndAdmit(
+            stagedComponents: [], stagingDirectory: stagingDirectory(for: registration),
+            untouchedComponents: validation.verifiedComponents)
+        } catch let failure as DeliveryFailure {
+          // #2691: pass CacheAdmission's own failure through, exactly as the
+          // post-fetch promote below already does. This arm used to replace every
+          // throw with the fixed detail "admit_in_place", discarding the two
+          // details that say WHICH half failed — `orphan_cleanup` and
+          // `post_promote_stamp:<component>`. #2690's reporter could therefore
+          // only ever see one generic word for a failure that had a specific
+          // cause, and neither he nor the telemetry could tell an unremovable
+          // entry from a bad post-promote stamp.
+          return await finishFailed(identity, failure, generation: generation)
+        } catch {
+          // Everything else is a Cocoa error from one of the FIVE untyped `try`
+          // sites this call can actually reach, and until #2691's follow-up they all
+          // arrived as the bare word `admit_in_place`: removing the marker, creating
+          // the install directory, reading attributes for the stamp, creating the
+          // METADATA directory, and writing the marker.
+          //
+          // Five, not seven: this arm passes `stagedComponents: []`, so the
+          // component loop at `CacheAdmission.swift:245-252` never iterates and its
+          // remove/move throws belong to the post-fetch call alone. Counted by
+          // reading what THIS call site reaches rather than what the function
+          // contains, which is the distinction a first draft of this comment got
+          // wrong. #2690's reporter throws at the metadata directory — his
+          // `Application Support` is root-owned, so it cannot be created — and the
+          // typed pass-through above does not reach him, because `FileManager` does
+          // not mint `DeliveryFailure`.
+          //
+          // So carry the underlying error's identity. Domain and code ONLY: they
+          // name EACCES in one word without putting a path, a home directory or a
+          // user name into telemetry or a log line, and they are a closed set, so
+          // this cannot become unbounded cardinality.
+          let underlying = error as NSError
+          let failure = DeliveryFailure(
+            reason: .cacheRepairFailed,
+            detail: "admit_in_place:\(underlying.domain):\(underlying.code)")
+          return await finishFailed(identity, failure, generation: generation)
+        }
+        // No fetch happened (existing file adopted in place — the #1363 EG-1
+        // migration path). Emit the deduped availability signal so this success
+        // is not invisible; it is distinct from `attemptCompleted` (Decision E).
+        // Emit BEFORE `.admitted` (grounded r3 P2) so a migration adoption is
+        // captured with first_run=true — the app-layer observer flips the
+        // baseline false on `.admitted`.
+        emitAdmittedWithoutFetch(identity, reason: .adoptedInPlace)
+        setState(identity, .admitted, ifGeneration: generation)
+        return .admitted
       }()
       await endInstallMutation(gateKey)
       return result
@@ -1230,10 +1235,10 @@ public actor ModelDeliveryController {
     let resumed = stagedBytes > 0 || donorStagedFiles > 0
     emit(identity, .attemptStarted(resumed: resumed))
     // #5266: the file-job cap is read once here, at the accepted fetch, and
-    // reported only when it differs from the default (D5 §1).
+    // reported only when it differs from the family default (D5 §1).
     let maxConcurrentFiles = DeliveryFlags.maxConcurrentFiles(
       family: identity.family, defaults: defaults)
-    if maxConcurrentFiles != DeliveryFlags.defaultMaxConcurrentFiles {
+    if maxConcurrentFiles != DeliveryFlags.defaultMaxConcurrentFiles(for: identity.family) {
       emit(identity, .flagActive(flag: "maxConcurrentFiles", value: String(maxConcurrentFiles)))
     }
     let startedAt = ContinuousClock.now
@@ -1279,61 +1284,61 @@ public actor ModelDeliveryController {
     // order, on every exit (a cancelled gate wait is caught as `CancellationError` below).
     var gateKey: String?
     let result: DeliveryOutcome = await { () async -> DeliveryOutcome in
-    do {
-      let outcome = try await fetchTask.run()
-      // #3972 R26: the meeting gate is taken BEFORE the terminal-winner check, so the check and
-      // the promote below remain one synchronous slice after the only new await.
-      gateKey = try await beginInstallMutation(registration)
-      // Terminal-winner gate (exhaustive r7 P1): from here through the
-      // completed emit there is NO await, so this is one synchronous actor
-      // slice — a racing cancel() either bumped the generation BEFORE this
-      // check (cancellation wins; no promote, no completed event) or runs
-      // AFTER the slice (completion won; cancel() sees .admitted and emits
-      // nothing). completed + cancel can never both fire for one attempt.
-      guard entries[identity]?.generation == generation, !Task.isCancelled else {
-        return finishCancelled(identity, generation: generation)
-      }
-      setState(identity, .verifying)
-      try admission.promoteAndAdmit(
-        stagedComponents: componentsToFetch, stagingDirectory: staging,
-        untouchedComponents: validation.verifiedComponents)
-      // Repair visibility (one event per validation pass, D3): only when an
-      // EXISTING cache lost components — a cold first install repairs nothing.
-      if repairedCount > 0 {
+      do {
+        let outcome = try await fetchTask.run()
+        // #3972 R26: the meeting gate is taken BEFORE the terminal-winner check, so the check and
+        // the promote below remain one synchronous slice after the only new await.
+        gateKey = try await beginInstallMutation(registration)
+        // Terminal-winner gate (exhaustive r7 P1): from here through the
+        // completed emit there is NO await, so this is one synchronous actor
+        // slice — a racing cancel() either bumped the generation BEFORE this
+        // check (cancellation wins; no promote, no completed event) or runs
+        // AFTER the slice (completion won; cancel() sees .admitted and emits
+        // nothing). completed + cancel can never both fire for one attempt.
+        guard entries[identity]?.generation == generation, !Task.isCancelled else {
+          return finishCancelled(identity, generation: generation)
+        }
+        setState(identity, .verifying)
+        try admission.promoteAndAdmit(
+          stagedComponents: componentsToFetch, stagingDirectory: staging,
+          untouchedComponents: validation.verifiedComponents)
+        // Repair visibility (one event per validation pass, D3): only when an
+        // EXISTING cache lost components — a cold first install repairs nothing.
+        if repairedCount > 0 {
+          emit(
+            identity,
+            .validationRepair(componentsCount: repairedCount, trigger: trigger ?? .markerMismatch))
+        }
         emit(
           identity,
-          .validationRepair(componentsCount: repairedCount, trigger: trigger ?? .markerMismatch))
+          .attemptCompleted(
+            durationBucket: Self.durationBucket(since: startedAt),
+            bytesDownloadedBucket: Self.bytesBucket(outcome.bytesDownloaded),
+            sourcesUsed: outcome.sourcesUsed, finalSourceID: outcome.finalSourceID,
+            repairedComponentsCount: repairedCount,
+            speed: Self.attemptSpeed(
+              outcome.transfer, parallelFiles: maxConcurrentFiles, resumed: resumed)))
+        setState(identity, .admitted)
+        try? FileManager.default.removeItem(at: staging)
+        // Post-admission reclamation (#2119). The bootstrap call catches staging
+        // abandoned before this launch; this one catches anything superseded by
+        // the admission that just happened.
+        sweepSupersededStaging(registration)
+        // The local line is written by the `.attemptCompleted` arm of
+        // `deliveryLogLine` (#2135). An ad-hoc call here as well would print TWO
+        // lines for one admission, and a doubled line invites reading one
+        // occurrence as two — the misreading this issue exists to prevent.
+        return .admitted
+      } catch let failure as DeliveryFailure where failure.reason == .cancelled {
+        return finishCancelled(identity, generation: generation)
+      } catch is CancellationError {
+        return finishCancelled(identity, generation: generation)
+      } catch let failure as DeliveryFailure {
+        return await finishFailed(identity, failure, generation: generation)
+      } catch {
+        let failure = ManifestFetchTask.classifyTransportError(error, sourceID: nil)
+        return await finishFailed(identity, failure, generation: generation)
       }
-      emit(
-        identity,
-        .attemptCompleted(
-          durationBucket: Self.durationBucket(since: startedAt),
-          bytesDownloadedBucket: Self.bytesBucket(outcome.bytesDownloaded),
-          sourcesUsed: outcome.sourcesUsed, finalSourceID: outcome.finalSourceID,
-          repairedComponentsCount: repairedCount,
-          speed: Self.attemptSpeed(
-            outcome.transfer, parallelFiles: maxConcurrentFiles, resumed: resumed)))
-      setState(identity, .admitted)
-      try? FileManager.default.removeItem(at: staging)
-      // Post-admission reclamation (#2119). The bootstrap call catches staging
-      // abandoned before this launch; this one catches anything superseded by
-      // the admission that just happened.
-      sweepSupersededStaging(registration)
-      // The local line is written by the `.attemptCompleted` arm of
-      // `deliveryLogLine` (#2135). An ad-hoc call here as well would print TWO
-      // lines for one admission, and a doubled line invites reading one
-      // occurrence as two — the misreading this issue exists to prevent.
-      return .admitted
-    } catch let failure as DeliveryFailure where failure.reason == .cancelled {
-      return finishCancelled(identity, generation: generation)
-    } catch is CancellationError {
-      return finishCancelled(identity, generation: generation)
-    } catch let failure as DeliveryFailure {
-      return await finishFailed(identity, failure, generation: generation)
-    } catch {
-      let failure = ManifestFetchTask.classifyTransportError(error, sourceID: nil)
-      return await finishFailed(identity, failure, generation: generation)
-    }
     }()
     await endInstallMutation(gateKey)
     return result

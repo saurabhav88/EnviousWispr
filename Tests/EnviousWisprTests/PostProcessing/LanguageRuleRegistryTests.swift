@@ -102,7 +102,7 @@ struct LanguageRuleRegistryTests {
   func translationEligibilityPerProvider() {
     let expected: [LLMProvider: Bool] = [
       .claude: true, .openAI: true, .gemini: true, .ollama: true,
-      .appleIntelligence: false, .egOne: false, .s1Mini: false, .none: false,
+      .appleIntelligence: false, .egOne: false, .egM: false, .s1Mini: false, .none: false,
     ]
     #expect(Set(expected.keys) == Set(LLMProvider.allCases), "a new engine needs a decision here")
     for provider in LLMProvider.allCases {

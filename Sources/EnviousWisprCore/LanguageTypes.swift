@@ -107,7 +107,7 @@ extension LLMProvider {
   package var supportsDictationTranslation: Bool {
     switch self {
     case .claude, .openAI, .gemini, .ollama: return true
-    case .appleIntelligence, .egOne, .s1Mini, .none: return false
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false
     }
   }
 }

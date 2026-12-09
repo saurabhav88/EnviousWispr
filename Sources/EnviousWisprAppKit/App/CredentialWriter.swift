@@ -17,7 +17,7 @@ enum CredentialProvider: CaseIterable, Sendable {
     case .gemini: self = .gemini
     case .claude: self = .claude
     // Enumerated, not `default:`: a new provider has to decide here whether it stores a key.
-    case .ollama, .appleIntelligence, .egOne, .s1Mini, .none: return nil
+    case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return nil
     }
   }
 
@@ -109,7 +109,8 @@ struct CredentialWriter {
       switch result {
       case .failure(let error):
         credentialWriterLog.error(
-          "Save key failed action=save keyID=\(provider.keyID, privacy: .public) error=\(String(describing: error), privacy: .public)")
+          "Save key failed action=save keyID=\(provider.keyID, privacy: .public) error=\(String(describing: error), privacy: .public)"
+        )
         emit(provider.llmProvider.rawValue, "save", "failure")
         // A failed store may have changed storage. Keep uncertainty, never an old verdict.
         presence.recordUncertain(provider.llmProvider)
@@ -143,7 +144,8 @@ struct CredentialWriter {
       switch result {
       case .failure(let error):
         credentialWriterLog.error(
-          "Clear key failed action=clear keyID=\(provider.keyID, privacy: .public) error=\(String(describing: error), privacy: .public)")
+          "Clear key failed action=clear keyID=\(provider.keyID, privacy: .public) error=\(String(describing: error), privacy: .public)"
+        )
         emit(provider.llmProvider.rawValue, "remove", "failure")
         presence.recordUncertain(provider.llmProvider)
         discovery.finishCredentialMutation(admitted.discovery, cleared: false, settings: settings)
@@ -208,7 +210,10 @@ final class CredentialAccessLane {
   }
 
   private func release() {
-    guard waiters.isEmpty == false else { held = false; return }
+    guard waiters.isEmpty == false else {
+      held = false
+      return
+    }
     let next = waiters.removeFirst()
     next.ready = true
     next.continuation?.resume()
@@ -224,15 +229,22 @@ enum CredentialIO {
     case delete(String)
     case read(String)
   }
-  private static let queue = DispatchQueue(label: "com.enviouswispr.credentials.io", qos: .userInitiated)
+  private static let queue = DispatchQueue(
+    label: "com.enviouswispr.credentials.io", qos: .userInitiated)
 
-  static func perform(_ operation: Operation, using manager: KeychainManager) async -> Result<String?, any Error> {
+  static func perform(_ operation: Operation, using manager: KeychainManager) async -> Result<
+    String?, any Error
+  > {
     await withCheckedContinuation { continuation in
       queue.async {
         let result: Result<String?, any Error> = Result {
           switch operation {
-          case .store(let key, let value): try manager.store(key: key, value: value); return nil
-          case .delete(let key): try manager.delete(key: key); return nil
+          case .store(let key, let value):
+            try manager.store(key: key, value: value)
+            return nil
+          case .delete(let key):
+            try manager.delete(key: key)
+            return nil
           case .read(let key): return try manager.retrieve(key: key)
           }
         }

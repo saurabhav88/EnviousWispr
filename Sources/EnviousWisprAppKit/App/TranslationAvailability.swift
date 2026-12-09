@@ -24,7 +24,7 @@ enum TranslationAvailability {
   /// selection failure, not a readiness one: a missing API key still reads eligible here). Ollama
   /// translates only with a model known to run on Ollama's servers whose prompt family is the cloud
   /// prompt (an S1-mini or EG-1 id never is), the same decision the take makes. Apple Intelligence,
-  /// EG-1, S1-mini and Off never translate.
+  /// EG-1, EG-M, S1-mini and Off never translate.
   static func canTranslate(
     provider: LLMProvider, effectiveModel: String, ollamaHosting: OllamaHosting
   ) -> Bool {
@@ -37,7 +37,7 @@ enum TranslationAvailability {
       return DefaultPromptPlanner.family(
         for: .ollama, modelID: effectiveModel, ollamaIsRemote: true, egOneFamily: .egOneFixed)
         == .cloudFixed
-    case .appleIntelligence, .egOne, .s1Mini, .none:
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return false
     }
   }

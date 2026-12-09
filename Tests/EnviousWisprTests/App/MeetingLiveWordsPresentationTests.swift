@@ -62,15 +62,15 @@ struct MeetingLiveWordsPresentationTests {
       (.off(.notCaptured), nil),
       (
         .off(.notSetUp),
-        "Live Preview is not set up. Choose an engine in EnviousMeet settings, Models, Live Preview."
+        "Live Preview is not set up. Choose an engine in EnviousMeet settings, Transcription, Live Preview."
       ),
       (
         .off(.engineNotDownloaded(engine: .universal, languageName: "German")),
-        "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Models, Live Preview."
+        "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview."
       ),
       (
         .off(.engineNotDownloaded(engine: .apple, languageName: "German")),
-        "Live Preview needs Apple's German model. Download it in EnviousMeet settings, Models, Live Preview."
+        "Live Preview needs Apple's German model. Download it in EnviousMeet settings, Transcription, Live Preview."
       ),
       (
         .off(.previousStillClosing),
@@ -111,7 +111,7 @@ struct MeetingLiveWordsPresentationTests {
         Self.live(.off(.engineNotDownloaded(engine: .universal, languageName: "German")), .off(.engineNotDownloaded(engine: .universal, languageName: "German"))))
         == [
           Self.intro,
-          "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Models, Live Preview.",
+          "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview.",
         ])
     // Different outcomes per track: each said, microphone first.
     #expect(

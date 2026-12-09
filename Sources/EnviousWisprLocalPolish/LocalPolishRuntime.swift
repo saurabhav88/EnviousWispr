@@ -397,7 +397,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       }
     case .s1Mini:
       keyPrefix = "s1."
-    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
+    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .egM, .none:
       preconditionFailure("EGOneRuntime serves a bundled local model; \(provider) is not one")
     }
     self.pausedProjectionKey = "\(keyPrefix)pausedInstallProjection"
@@ -479,7 +479,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// live recovery state.
   func reportChildProcessFailure(_ failure: ChildProcessFailure) {
     var outsideStop: OutsideStopContext?
-    if LocalPolishProcessManager.classify(failure) == .outsideStop, let generation = failure.generation,
+    if LocalPolishProcessManager.classify(failure) == .outsideStop,
+      let generation = failure.generation,
       failure.provider == provider
     {
       outsideStop = acceptOutsideStop(generation: generation)
@@ -689,7 +690,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   private func applyLifecycle(_ lifecycle: LocalPolishProcessManager.Lifecycle) {
     serverState = lifecycle.state
     var sameServer = false
-    if case .ready(let endpoint) = lifecycle.state { sameServer = readyProbeVerdict?.endpoint == endpoint }
+    if case .ready(let endpoint) = lifecycle.state {
+      sameServer = readyProbeVerdict?.endpoint == endpoint
+    }
     if !sameServer { readyProbeVerdict = nil }
     // #4845: a notice measured on a server that is gone waits for the new one's probe; the
     // completed download it belongs to is kept.
@@ -936,7 +939,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     guard !Task.isCancelled else { return .deferred }
     let busy = isSharedEngineBusy?() == true
     let epoch = sharedEngineAdmissionEpoch?()
-    let admission = server.probeAdmission(for: modelID, endpoint: observation.endpoint, intent: intent)
+    let admission = server.probeAdmission(
+      for: modelID, endpoint: observation.endpoint, intent: intent)
     guard admission != .unavailable else { return .deferred }
     switch observation.verdict {
     case .unchecked: return .readyUnchecked
@@ -955,7 +959,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     switch completion {
     case .deferred: return .deferred
     case .startupFailed(let health):
-      return server.canPublishStartupFailure(for: modelID, intent: intent) ? .failed(health: health) : .deferred
+      return server.canPublishStartupFailure(for: modelID, intent: intent)
+        ? .failed(health: health) : .deferred
     case .probe(let observation): return probeOutcome(observation, intent: intent)
     }
   }
@@ -1005,12 +1010,13 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       #endif
       await self.server.dictationSelectionFinished(intent: intent)
     }
-    return .started(Task {
-      for await completion in outcomes {
-        return self.activationOutcome(completion, generation: generation, intent: intent)
-      }
-      return .deferred
-    })
+    return .started(
+      Task {
+        for await completion in outcomes {
+          return self.activationOutcome(completion, generation: generation, intent: intent)
+        }
+        return .deferred
+      })
   }
 
   #if DEBUG
@@ -1054,11 +1060,13 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     while !Task.isCancelled, generation == activationGeneration {
       // The completed download this probe may confirm is the one known BEFORE it runs.
       let download = completedDownload
-      guard let outcome = await probeForDictation(
-        family: family, endpoint: endpoint, intent: intent, onHold: onHold,
-        downloadID: download?.id,
-        stillCurrent: { generation == self.activationGeneration && !Task.isCancelled }
-      ) else { return .deferred }
+      guard
+        let outcome = await probeForDictation(
+          family: family, endpoint: endpoint, intent: intent, onHold: onHold,
+          downloadID: download?.id,
+          stillCurrent: { generation == self.activationGeneration && !Task.isCancelled }
+        )
+      else { return .deferred }
       await qualifyDownloadNotice(outcome, for: download, intent: intent)
       guard !Task.isCancelled, generation == activationGeneration else { return .deferred }
       switch server.probeAdmission(for: modelID, endpoint: outcome.endpoint, intent: intent) {
@@ -1114,7 +1122,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
         }
       } else {
         guard !busy, let endpoint else { return unchecked }
-        guard let health = await server.probeHealth(modelID, expecting: endpoint, operation: operation)
+        guard
+          let health = await server.probeHealth(modelID, expecting: endpoint, operation: operation)
         else { return stillCurrent() ? unchecked : nil }
         tested = endpoint
         result = health
@@ -1126,7 +1135,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       #endif
       guard stillCurrent() else { return nil }
 
-      let observed = ProbeObservation(endpoint: tested, verdict: .measured(result, epoch: epochBefore))
+      let observed = ProbeObservation(
+        endpoint: tested, verdict: .measured(result, epoch: epochBefore))
       let stillServingUnchecked = ProbeObservation(endpoint: tested, verdict: .unchecked)
       switch probeOutcome(observed, intent: intent) {
       case .ready, .failed: break
@@ -1280,7 +1290,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
         !Task.isCancelled && self.isSharedEngineBusy?() != true
         && self.sharedEngineAdmissionEpoch?() == epochAtSchedule
       if stillWaiting, quietHeld, self.dictationActivationsInFlight == 0,
-        case .ready(let endpoint) = self.serverState {
+        case .ready(let endpoint) = self.serverState
+      {
         let outcome = await self.probeForDictation(family: family, endpoint: endpoint) {
           generation == self.activationGeneration && self.completedDownload == download
             && self.isActiveProvider?() == true
@@ -1454,7 +1465,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       // only once the coordinator has accepted that selection.
       guard let modelURL = admittedLaunchLocation(delivery) else {
         guard await server.acceptSelectionWithoutLaunch(modelID, intent: intent),
-          generation == activationGeneration else { return .deferred }
+          generation == activationGeneration
+        else { return .deferred }
         return .failed(repair: canRepair ? .admittedLocationMissing : nil)
       }
       await registerProcessFailureObserver()
@@ -1463,7 +1475,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
         artifactIdentity: delivery.modelIdentity)
       guard generation == activationGeneration, !Task.isCancelled else { return .deferred }
       return await server.startForDictation(
-        LocalPolishTarget(configuration: configuration, retriesAdapterFallback: retriesAdapterFallback),
+        LocalPolishTarget(
+          configuration: configuration, retriesAdapterFallback: retriesAdapterFallback),
         intent: intent, canRepair: canRepair, onHold: onHold)
     }
     let first = await boot(canRepair: true)
@@ -1482,9 +1495,10 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     if case .admitted = repair { repaired = true } else { repaired = false }
     await server.cacheRepairReadFinished(intent: intent, admitted: repaired)
     guard await server.ownsSelection(modelID, intent: intent),
-      generation == activationGeneration, !Task.isCancelled else { return .deferred }
+      generation == activationGeneration, !Task.isCancelled
+    else { return .deferred }
     guard repaired else { return first }
-    return await boot(canRepair: false) // Same user intent and spent repair budget.
+    return await boot(canRepair: false)  // Same user intent and spent repair budget.
   }
 
   /// The location the engine launches the admitted model from: the composition root's answer

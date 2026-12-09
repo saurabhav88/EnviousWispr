@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "cs",
+    "title": "přepis",
+    "words": [],
+    "phrases": [
+      "karta přepisu v EnviousMeet",
+      "nastavení přepisu schůzek",
+      "kdo co řekl na schůzce"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "cs",
+    "title": "model pro přepis",
+    "words": [],
+    "phrases": [
+      "změnit model pro přepis po schůzce",
+      "vybrat Parakeet nebo Whisper pro přepis schůzek"
+    ]
+  }
+}

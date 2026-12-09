@@ -2399,7 +2399,7 @@ struct ParakeetUpgradePolicyTests {
     }
     _ = try await rig.coordinator.prepareLoad()
     #expect(rig.coordinator.hasBackgroundFetchForTesting == false, "declined")
-    try await rig.coordinator.resumeBackgroundUpgrade()
+    #expect(try await rig.coordinator.resumeBackgroundUpgrade(), "#5282: Resume says the fetch is scheduled")
     #expect(outcomes.contains(.resumed))
     #expect(
       Self.state(rig) == .init(attempts: 1, refetchSpent: true, exhausted: false, declined: false))
@@ -2548,7 +2548,9 @@ struct ParakeetUpgradePolicyTests {
       state: .init(attempts: 0, refetchSpent: false, exhausted: false, declined: true))
     var resumeInvites = 0
     declined.coordinator.onUsabilityMayHaveChanged = { resumeInvites += 1 }
-    try await declined.coordinator.resumeBackgroundUpgrade()
+    #expect(
+      try await declined.coordinator.resumeBackgroundUpgrade() == false,
+      "#5282: before onboarding Resume schedules nothing and says so")
     #expect(resumeInvites > 0, "Resume")
   }
 

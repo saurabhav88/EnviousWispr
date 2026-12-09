@@ -281,6 +281,14 @@ test("adoption section: golden fixture matches the founder-approved report shape
   assert.doesNotMatch(msg, /temporarily unavailable/);
 });
 
+test("adoption section: formats egM provider label when present", () => {
+  const msg = formatAdoption(GOLDEN_DATA, {
+    ...GOLDEN_BUCKETS,
+    polishBuckets: { ...GOLDEN_BUCKETS.polishBuckets, egM: 2 },
+  }).join("\n");
+  assert.match(msg, /EG-M \(our meeting model\) 2/);
+});
+
 // ---- Escape Recovery in the daily report (#2087) --------------------------
 //
 // Founder ask, 2026-08-18: "we should be able to tell post hoc how often this

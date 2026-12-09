@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "nl",
+    "title": "transcriptie",
+    "words": ["sprekerlabels"],
+    "phrases": [
+      "tabblad transcriptie in EnviousMeet",
+      "live tekst en transcriptie van vergaderingen instellen",
+      "wie zei wat tijdens de vergadering"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "nl",
+    "title": "transcriptiemodel",
+    "words": [],
+    "phrases": [
+      "model voor transcriptie na de vergadering wijzigen",
+      "Parakeet of Whisper voor het volledige vergadertranscript"
+    ]
+  }
+}

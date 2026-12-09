@@ -131,13 +131,45 @@ struct LanguageLockSheet: View {
 
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
+          // #5282: first, so "2 of 4" is seen before any pick (founder). Shown during a search too:
+          // a result can say "remove a kept language above".
+          if let managed = content.managedSection {
+            if !managed.items.isEmpty {
+              LanguagePickerManagedList(section: managed)
+            } else if let note = managed.note {
+              // #5282: a Remove that left the kept list empty still says why it did not finish.
+              Text(note)
+                .font(.stHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 4)
+            }
+          }
           if searchText.isEmpty, let autoRow = content.autoRow {
             autoDetectSection(autoRow)
           }
           if !content.recents.isEmpty && searchText.isEmpty {
             recentSection(content.recents)
           }
-          allLanguagesSection(content)
+          // #5282: an empty main list hides when another list has rows (EnviousMeet's Apple
+          // window on a Mac with no meeting language yet), so "no match" is not shown above them.
+          if !content.rows.isEmpty || !content.extraSections.contains(where: { !$0.rows.isEmpty }) {
+            allLanguagesSection(content)
+          }
+          ForEach(content.extraSections.filter { !$0.rows.isEmpty }) { section in
+            rowsSection(heading: section.heading, rows: section.rows)
+          }
+          if let offer = content.footerOffer {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+              Text(offer.text)
+                .font(.stHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+              Spacer(minLength: 8)
+              LanguagePickerButtonView(button: offer.button)
+            }
+            .padding(.leading, 4)
+          }
         }
         .padding(.horizontal, Self.inset)
         .padding(.vertical, 12)
@@ -162,7 +194,7 @@ struct LanguageLockSheet: View {
   private func titleBar(_ title: String) -> some View {
     HStack(spacing: 8) {
       Text(title)
-        .font(.system(size: 15, weight: .semibold))
+        .font(LanguageWindowFonts.title)
         .foregroundStyle(Color.stTextPrimary)
       Spacer(minLength: 12)
       Button { dismiss() } label: {
@@ -251,16 +283,16 @@ struct LanguageLockSheet: View {
         } label: {
           HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-              Text("Auto-detect language")
+              Text(autoRow.title ?? String(localized: "Auto-detect language"))
                 .settingsRowLabel()
-              Text("Work out the language from what you say.")
+              Text(autoRow.subtitle ?? String(localized: "Work out the language from what you say."))
                 .font(.stHelper)
                 .foregroundStyle(.stTextSecondary)
             }
             Spacer()
             if isAuto {
               Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .semibold))
+                .font(LanguageWindowFonts.glyph)
                 .foregroundStyle(Color.stAccent)
             }
           }
@@ -278,7 +310,7 @@ struct LanguageLockSheet: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Auto-detect language")
+        .accessibilityLabel(autoRow.title ?? String(localized: "Auto-detect language"))
         .accessibilityValue(
           isAuto
             ? String(
@@ -304,6 +336,28 @@ struct LanguageLockSheet: View {
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Array(recents.enumerated()), id: \.element.id) { index, row in
           languageRow(row, showDivider: index < recents.count - 1)
+        }
+      }
+      .background(Color.stSectionBg)
+      .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+      .overlay(
+        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
+          .strokeBorder(Color.stDivider, lineWidth: 1)
+      )
+    }
+  }
+
+  /// #5282: a heading and its rows, drawn as the main list is.
+  @ViewBuilder
+  private func rowsSection(heading: String, rows: [LanguagePickerRow]) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(heading)
+        .font(.stSectionHeader)
+        .foregroundStyle(.stTextSecondary)
+        .padding(.leading, 4)
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+          languageRow(row, showDivider: index < rows.count - 1)
         }
       }
       .background(Color.stSectionBg)
@@ -413,7 +467,7 @@ private struct LanguageLockRow: View {
         Spacer()
         if row.isSelected {
           Image(systemName: "checkmark")
-            .font(.system(size: 12, weight: .semibold))
+            .font(LanguageWindowFonts.glyph)
             .foregroundStyle(Color.stAccent)
         }
       }
@@ -442,3 +496,114 @@ private struct LanguageLockRow: View {
 // The close control this file used to declare is now
 // `EnviousCloseGlyph` in `Views/Design/EnviousButtonStyle.swift`, shared with
 // `LivePreviewPackCatalogSheet`, which held a byte-identical copy.
+
+// MARK: - Window type (#5282)
+
+/// The language and engine windows' own type, shared by their title bars and small glyphs
+/// (check marks, the fold chevron). DESIGN.md has no window-title token yet; one value here keeps
+/// every window the same instead of each typing its own.
+enum LanguageWindowFonts {
+  static let title = Font.system(size: 15, weight: .semibold)
+  static let glyph = Font.system(size: 12, weight: .semibold)
+}
+
+// MARK: - Managed list (#5282)
+
+/// A folded list of languages to manage (EnviousMeet's kept Apple languages): each row is the
+/// language's name with its own buttons beside it, never a button inside a row button.
+private struct LanguagePickerManagedList: View {
+  let section: LanguagePickerManagedSection
+  @State private var isOpen: Bool?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var open: Bool { isOpen ?? section.startsOpen }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Button {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.15)) { isOpen = !open }
+      } label: {
+        HStack(spacing: 6) {
+          Text(section.heading)
+            .font(.stSectionHeader)
+            .foregroundStyle(.stTextSecondary)
+          Image(systemName: "chevron.right")
+            .font(LanguageWindowFonts.glyph)
+            .foregroundStyle(.stTextSecondary)
+            .rotationEffect(.degrees(open ? 90 : 0))
+          Spacer(minLength: 0)
+        }
+        .padding(.leading, 4)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue(
+        open
+          ? String(localized: "Expanded", comment: "VoiceOver: a folded list is open.")
+          : String(localized: "Collapsed", comment: "VoiceOver: a folded list is closed."))
+
+      if open {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
+            VStack(spacing: 0) {
+              HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(item.name).settingsRowLabel()
+                  if let subtitle = item.subtitle {
+                    Text(subtitle)
+                      .font(.stHelper)
+                      .foregroundStyle(.stTextSecondary)
+                  }
+                }
+                Spacer(minLength: 8)
+                ForEach(item.buttons) { LanguagePickerButtonView(button: $0) }
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 8)
+              if index < section.items.count - 1 {
+                Divider().overlay(Color.stDivider).padding(.leading, 14)
+              }
+            }
+          }
+        }
+        .background(Color.stSectionBg)
+        .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+        .overlay(
+          RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
+            .strokeBorder(Color.stDivider, lineWidth: 1)
+        )
+      }
+      // Outside the fold (#5282 review): a Remove can drop the list below full and fold it, and
+      // the sentence about that Remove must stay in view.
+      if let note = section.note {
+        Text(note)
+          .font(.stHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 4)
+      }
+    }
+  }
+}
+
+/// One of a caller's buttons in the language window: the Settings button, quiet, destructive
+/// when it removes.
+private struct LanguagePickerButtonView: View {
+  let button: LanguagePickerButton
+
+  var body: some View {
+    if button.isDestructive {
+      Button(role: .destructive, action: button.action) {
+        EnviousButtonLabel(verbatim: button.title, size: .medium)
+      }
+      .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: button.isEnabled)
+      .accessibilityLabel(button.accessibilityLabel)
+    } else {
+      Button(action: button.action) {
+        EnviousButtonLabel(verbatim: button.title, size: .medium)
+      }
+      .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: button.isEnabled)
+      .accessibilityLabel(button.accessibilityLabel)
+    }
+  }
+}

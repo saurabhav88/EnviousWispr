@@ -222,7 +222,8 @@
       #expect(code(await dispatcher.handle(.shortcutClear, args: [:])) == "badArgs")
     }
 
-    @Test("shortcut.set returns badValue for decoded out-of-range key codes",
+    @Test(
+      "shortcut.set returns badValue for decoded out-of-range key codes",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/3807"))
     func shortcutSetKeyRange() async throws {
       let (settings, dispatcher) = Self.make()
@@ -432,7 +433,8 @@
       ] {
         #expect(code(await dispatcher.handle(command, args: [:])) == "notWired", "\(command)")
       }
-      #expect(code(await dispatcher.handle(.modelsS1MiniDownload, args: ["size": "mini"])) == "badArgs")
+      #expect(
+        code(await dispatcher.handle(.modelsS1MiniDownload, args: ["size": "mini"])) == "badArgs")
     }
 
     @Test("a model command with any argument is refused before any button is pressed")
@@ -729,7 +731,8 @@
       #expect(code(await dispatcher.handle(.historyGet, args: [:])) == "badArgs")
     }
 
-    @Test("history.list keeps one tab's kind; rows carry the preferred version, get the History text")
+    @Test(
+      "history.list keeps one tab's kind; rows carry the preferred version, get the History text")
     func historyTabsAndPreferredText() async throws {
       let dictation = Transcript(text: "um raw", polishedText: "Raw.").preferring(.original)
       let imported = Transcript(text: "talk", importedFileName: "talk.m4a")

@@ -1,4 +1,5 @@
 import CoreAudio
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 import os
@@ -12,7 +13,6 @@ import os
 @testable import EnviousWisprPostProcessing
 @testable import EnviousWisprServices
 @testable import EnviousWisprStorage
-import EnviousWisprAppKitTestSupport
 
 /// #3972 C4a: when these fail, a meeting loads a model the delivery code is replacing, keeps a
 /// model locked after it finished or failed, or History's delete of a meeting leaves its audio.
@@ -136,11 +136,15 @@ struct MeetingWiringTests {
       return MeetingNeuralSpeakerTestData.analysis(2)
     }
     var snapshots = 0
-    rig.inputs.neuralSpeakersAvailable = { snapshots += 1; return true }
+    rig.inputs.neuralSpeakersAvailable = {
+      snapshots += 1
+      return true
+    }
     rig.inputs.analyzeNeuralSpeakers = { request in
       calls.withLock { $0.append(request.preset == .offline ? "offline" : "low") }
       #expect(await request.canContinue())
-      return MeetingNeuralSpeakerTestData.analysis(1, stray: request.preset == .offline ? 1_000 : nil)
+      return MeetingNeuralSpeakerTestData.analysis(
+        1, stray: request.preset == .offline ? 1_000 : nil)
     }
     let folder = try MeetingAudioFixture.folder("neural-wiring")
     let url = try MeetingAudioFixture.writeSegment(
@@ -148,14 +152,18 @@ struct MeetingWiringTests {
     let job = MeetingWiring.makeJob(rig.inputs, lane: MeetingLocalModelLane())
     let result = try await job.runTestAttempt(
       tracks: [.callSound: MeetingTrackAudio(files: [(url, 0)])], language: nil,
-      callSpeakers: .usable(MeetingNeuralSpeakerTestData.pairLog())) { _ in }
+      callSpeakers: .usable(MeetingNeuralSpeakerTestData.pairLog())
+    ) { _ in }
     #expect(calls.withLock { $0 } == ["legacy", "offline", "low"])
     #expect(snapshots == 1)
     #expect(result.naming?.result.proposals == ["sys:N0": "Alex Rivera"])
     #expect(result.composition.text.split(whereSeparator: \.isWhitespace).count == 30)
-    #expect(rig.lineBox.lines.contains { $0.contains("MEETING_SPEAKER_SELECTION route=offline reason=selected")
-      && $0.contains("offline_count=2 low_count=1")
-      && $0.hasSuffix(" offline_counted=1 low_counted=1") })
+    #expect(
+      rig.lineBox.lines.contains {
+        $0.contains("MEETING_SPEAKER_SELECTION route=offline reason=selected")
+          && $0.contains("offline_count=2 low_count=1")
+          && $0.hasSuffix(" offline_counted=1 low_counted=1")
+      })
     #expect(!rig.lease.isBusy)
   }
 
@@ -285,7 +293,8 @@ struct MeetingWiringTests {
           engineMutationScope: .alwaysAllowedForTesting,
           parakeetSelection: ParakeetSelectionProvider()),
         meetingSelection: { box.selection },
-        parakeet: .init(installed: { true }, installedNow: { true }), modelUseGate: gate, isDeliveryEnabled: { true },
+        parakeet: .init(installed: { true }, installedNow: { true }), modelUseGate: gate,
+        isDeliveryEnabled: { true },
         workChanged: { changes.count += 1 }, log: { logBox.append($0) },
         // An isolated key folder: never the real Keychain or key files.
         keychain: KeychainManager(
@@ -418,9 +427,10 @@ struct MeetingWiringTests {
 
     func append(_ line: String) {
       lines.append(line)
-      let met: ((text: String, count: Int, continuation: CheckedContinuation<Bool, Never>)) -> Bool = {
-        [lines] watcher in lines.filter { $0.contains(watcher.text) }.count >= watcher.count
-      }
+      let met:
+        ((text: String, count: Int, continuation: CheckedContinuation<Bool, Never>)) -> Bool = {
+          [lines] watcher in lines.filter { $0.contains(watcher.text) }.count >= watcher.count
+        }
       let hit = watchers.filter(met)
       watchers.removeAll(where: met)
       hit.forEach { $0.continuation.resume(returning: true) }
@@ -452,51 +462,28 @@ struct MeetingWiringTests {
     var count = 0
   }
 
-  @MainActor @Observable final class ImportPin {
-    var provider: LLMProvider?
-  }
-
-  /// #4319: an EG-1 summary waits while a file import holds a bundled server; other engines do
-  /// not; the import's observable release wakes the wait.
-  @Test("an EG-1 summary's local turn waits for a file import's pin, and wakes when it clears")
-  func egOneSummaryWaitsForImportPin() async throws {
-    let rig = try Rig()
-    let pin = ImportPin()
-    rig.inputs.importPinnedLocalProvider = { pin.provider }
+  /// #4443: EG-1 is retired from summaries; choosing `.egOne` fails closed with `.notForSummaries`,
+  /// while `.egM` passes configuration readiness.
+  @Test("wired summaries refuse retired EG-1 and accept EG-M without touching dictation")
+  func egmSummaryRetiresEGOneAndAcceptsEGM() throws {
+    var rig = try Rig()
+    rig.inputs.summaryPhysicalMemoryBytes = { 16 * (1 << 30) }
+    let settings = rig.inputs.settings
     let coordinator = MeetingWiring.make(rig.inputs)
     let summaries = try #require(coordinator.summaries)
-    #expect(summaries.isLocalTurnForTesting(.egOne))
-    pin.provider = .s1Mini
-    #expect(summaries.isLocalTurnForTesting(.egOne) == false)
-    for other in [LLMProvider.appleIntelligence, .ollama] {
-      #expect(summaries.isLocalTurnForTesting(other), "\(other) is not held back by an import")
-    }
-    let signals = LineBox()
-    let waiting = Task { @MainActor in
-      await MeetingWorkAdmission.waitUntil {
-        let ready = summaries.isLocalTurnForTesting(.egOne)
-        if ready == false {
-          signals.append("import-blocked")
-        }
-        return ready
-      }
-      signals.append("admission-finished")
-      return summaries.isLocalTurnForTesting(.egOne)
-    }
-    defer { waiting.cancel() }
 
-    try #require(
-      await signals.waitForLine(containing: "import-blocked"),
-      "the summary never observed the import pin")
+    settings.llmProvider = .egOne
+    settings.meetingSummaryLLMProvider = .egOne
+    #expect(summaries.configurationProblem() == .notForSummaries)
 
-    // The wait registers observation synchronously on MainActor before
-    // this task can resume and clear the pin.
-    pin.provider = nil
+    settings.meetingSummaryLLMProvider = .egM
+    #expect(summaries.configurationProblem() == nil)
 
-    try #require(
-      await signals.waitForLine(containing: "admission-finished"),
-      "clearing the import pin did not wake admission")
-    #expect(await waiting.value)
+    var lowMemRig = try Rig()
+    lowMemRig.inputs.summaryPhysicalMemoryBytes = { 8 * (1 << 30) }
+    lowMemRig.inputs.settings.meetingSummaryLLMProvider = .egM
+    let lowMemSummaries = try #require(MeetingWiring.make(lowMemRig.inputs).summaries)
+    #expect(lowMemSummaries.configurationProblem() == .notForSummaries)
   }
 
   /// #4287: the production summary owner reads the Summaries tab's engine, not dictation's.
@@ -542,7 +529,9 @@ struct MeetingWiringTests {
     #expect(FileManager.default.fileExists(atPath: rig.store.folder(for: record.id).path) == false)
   }
 
-  @Test("#4286: after a relaunch, an invited-only search matches and the launch read loads the invited people")
+  @Test(
+    "#4286: after a relaunch, an invited-only search matches and the launch read loads the invited people"
+  )
   func relaunchInvitedSearch() async throws {
     let rig = try Rig()
     var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
@@ -675,9 +664,11 @@ struct MeetingWiringTests {
     let gap = "Sunny said [Could not transcribe 1:00 to 1:30]"
     let raw = first + "\n\n" + gap
     let turns = [
-      Turn(id: "spoken", speakerId: "mic:you", startMs: 0, endMs: 1000,
+      Turn(
+        id: "spoken", speakerId: "mic:you", startMs: 0, endMs: 1000,
         originalTextRange: 0..<first.utf16.count, wasPolished: true, granularity: .word),
-      Turn(id: "gap", speakerId: "sys:guest", startMs: 1000, endMs: 2000,
+      Turn(
+        id: "gap", speakerId: "sys:guest", startMs: 1000, endMs: 2000,
         originalTextRange: (first.utf16.count + 2)..<raw.utf16.count,
         wasPolished: true, granularity: .word),
     ]
@@ -686,7 +677,8 @@ struct MeetingWiringTests {
     let previous = Transcript(
       id: rowID, text: raw, speakerAnalysis: .labeled(count: 2),
       speakerNames: ["mic:you": "Diana"], turns: turns,
-      speakerNameSources: ["mic:you": .manual], meetingID: meetingID, meetingTranscriptAttemptID: UUID())
+      speakerNameSources: ["mic:you": .manual], meetingID: meetingID,
+      meetingTranscriptAttemptID: UUID())
     try await rig.transcripts.saveAndShowDurably(previous)
     let plain = Transcript(
       id: rowID, text: raw, speakerAnalysis: .labeled(count: 2), turns: turns,
@@ -702,22 +694,27 @@ struct MeetingWiringTests {
     var admitted = 0
     let expired = await MeetingWiring.correctedTurns(
       turns, rawText: raw, lookups: lookups, deadline: deadline,
-      isAdmitted: { admitted += 1; return true },
+      isAdmitted: {
+        admitted += 1
+        return true
+      },
       wakes: rig.wakes, canWrite: { true }, setWaiting: { _ in },
       now: { admitted < 2 ? started : deadline })
     // The preparation and first matcher unit were admitted, but the second piece wasn't.
     #expect(admitted == 2)
     #expect(expired == nil)
     #expect(try await rig.transcripts.durableRow(id: base.id)?.processedText == nil)
-    let output = try #require(await MeetingWiring.correctedTurns(
-      turns, rawText: raw, lookups: lookups, deadline: .now.advanced(by: .seconds(10)),
-      isAdmitted: { true }, wakes: rig.wakes, canWrite: { true }, setWaiting: { _ in }))
+    let output = try #require(
+      await MeetingWiring.correctedTurns(
+        turns, rawText: raw, lookups: lookups, deadline: .now.advanced(by: .seconds(10)),
+        isAdmitted: { true }, wakes: rig.wakes, canWrite: { true }, setWaiting: { _ in }))
     #expect(output.text == "Sunee-Lee" + ordinarySpeech + "\n\n" + gap)
     #expect(output.turns[0].originalTextRange == turns[0].originalTextRange)
     #expect(output.turns[0].startMs == turns[0].startMs)
     #expect(output.turns[1] == turns[1])
-    #expect(try await rig.transcripts.applyMeetingWordCorrections(
-      to: base, text: output.text, turns: output.turns, canWrite: { true }))
+    #expect(
+      try await rig.transcripts.applyMeetingWordCorrections(
+        to: base, text: output.text, turns: output.turns, canWrite: { true }))
     let stored = try #require(await rig.transcripts.durableRow(id: base.id))
     #expect(stored.text == raw)
     #expect(stored.displayText == output.text)
@@ -725,14 +722,17 @@ struct MeetingWiringTests {
     #expect(stored.polishedText == nil)
     // An intervening edit leaves a different saved base, even with the same generation.
     try await rig.transcripts.saveAndShowDurably(base)
-    #expect(await rig.transcripts.renameSpeaker(
-      id: base.id, speakerId: "mic:you", name: "Priya", isMeeting: true) == nil)
+    #expect(
+      await rig.transcripts.renameSpeaker(
+        id: base.id, speakerId: "mic:you", name: "Priya", isMeeting: true) == nil)
     #expect(try await rig.transcripts.durableRow(id: base.id)?.speakerNames?["mic:you"] == "Priya")
-    #expect(try await rig.transcripts.applyMeetingWordCorrections(
-      to: base, text: output.text, turns: output.turns, canWrite: { true }) == false)
+    #expect(
+      try await rig.transcripts.applyMeetingWordCorrections(
+        to: base, text: output.text, turns: output.turns, canWrite: { true }) == false)
     try await rig.transcripts.removeRow(id: base.id)
-    #expect(try await rig.transcripts.applyMeetingWordCorrections(
-      to: base, text: output.text, turns: output.turns, canWrite: { true }) == false)
+    #expect(
+      try await rig.transcripts.applyMeetingWordCorrections(
+        to: base, text: output.text, turns: output.turns, canWrite: { true }) == false)
     #expect(try await rig.transcripts.durableRow(id: base.id) == nil)
   }
 
@@ -756,7 +756,9 @@ struct MeetingWiringTests {
 
   /// #4052: when this fails, a Mac that dictates with Parakeet loads a second Parakeet for the
   /// meeting transcript, or a dictation records over the meeting's decode.
-  @Test("Parakeet dictation: the real final pass decodes on dictation's engine under the lease, whole runs")
+  @Test(
+    "Parakeet dictation: the real final pass decodes on dictation's engine under the lease, whole runs"
+  )
   func realFinalPassSharesDictationsEngine() async throws {
     let rig = try Rig()
     rig.dictation.backend = .parakeet
@@ -767,25 +769,37 @@ struct MeetingWiringTests {
     let folder = try MeetingAudioFixture.folder("meeting-wiring-shared")
     // Microphone: 0-2 s and 10-12 s (two runs across a gap). Call sound: 0-3 s.
     let mic = MeetingTrackAudio(files: [
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 32_000),
-       startMs: 0),
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 2, startMs: 10_000, frames: 32_000),
-       startMs: 10_000),
+      (
+        url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 32_000),
+        startMs: 0
+      ),
+      (
+        url: try MeetingAudioFixture.writeSegment(
+          in: folder, index: 2, startMs: 10_000, frames: 32_000),
+        startMs: 10_000
+      ),
     ])
     let callFolder = try MeetingAudioFixture.folder("meeting-wiring-shared-call")
     let call = MeetingTrackAudio(files: [
-      (url: try MeetingAudioFixture.writeSegment(
-        in: callFolder, track: .callSound, index: 1, startMs: 0, frames: 48_000),
-       startMs: 0)
+      (
+        url: try MeetingAudioFixture.writeSegment(
+          in: callFolder, track: .callSound, index: 1, startMs: 0, frames: 48_000),
+        startMs: 0
+      )
     ])
     #expect(mic.runs.count == 2)
     // Every decode fails twice (the fake cannot transcribe), so each run is a gap marker and no
     // speaker analysis runs; the engine path is what this test reads.
-    let result = try await job.runTestAttempt(tracks: [.microphone: mic, .callSound: call], language: nil, checkpoint: nil) { _ in }
+    let result = try await job.runTestAttempt(
+      tracks: [.microphone: mic, .callSound: call], language: nil, checkpoint: nil
+    ) { _ in }
     #expect(result.failedPieces == 3)
     // One unpadded decode per run, retried once: call sound first, then the two microphone runs.
-    #expect(rig.dictation.decodes.map(\.samples) == [48_000, 48_000, 32_000, 32_000, 32_000, 32_000])
-    #expect(rig.dictation.decodes.allSatisfy { $0.holder == .meeting }, "every decode ran under the meeting's lease")
+    #expect(
+      rig.dictation.decodes.map(\.samples) == [48_000, 48_000, 32_000, 32_000, 32_000, 32_000])
+    #expect(
+      rig.dictation.decodes.allSatisfy { $0.holder == .meeting },
+      "every decode ran under the meeting's lease")
     // #3973 C1: the identity probe, then each decode attempt as one engine operation, acquired
     // and released on its own: seven acquisitions, readiness drives, timer suppressions and
     // recovery wakes.
@@ -798,7 +812,10 @@ struct MeetingWiringTests {
     #expect(job.isEngineResident == false)
     // The pass is named by its timeline end (12 s, the microphone's), not the summed audio (7 s).
     #expect(
-      rig.lineBox.lines.contains { $0.hasPrefix("meeting engine route=shared total meeting=- heldMs=") && $0.hasSuffix(" meetingSeconds=12") },
+      rig.lineBox.lines.contains {
+        $0.hasPrefix("meeting engine route=shared total meeting=- heldMs=")
+          && $0.hasSuffix(" meetingSeconds=12")
+      },
       "lines: \(rig.lineBox.lines)")
     #expect(rig.changeCounter.count > 0)
   }
@@ -845,8 +862,14 @@ struct MeetingWiringTests {
   private static func twoRuns(_ name: String) throws -> MeetingTrackAudio {
     let folder = try MeetingAudioFixture.folder(name)
     return MeetingTrackAudio(files: [
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000), startMs: 0),
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 2, startMs: 5_000, frames: 16_000), startMs: 5_000),
+      (
+        url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000),
+        startMs: 0
+      ),
+      (
+        url: try MeetingAudioFixture.writeSegment(
+          in: folder, index: 2, startMs: 5_000, frames: 16_000), startMs: 5_000
+      ),
     ])
   }
 
@@ -918,11 +941,16 @@ struct MeetingWiringTests {
     let callFolder = try MeetingAudioFixture.folder("meeting-wiring-saves-call")
     let tracks: [MeetingTrackKind: MeetingTrackAudio] = [
       .callSound: MeetingTrackAudio(files: [
-        (url: try MeetingAudioFixture.writeSegment(
-          in: callFolder, track: .callSound, index: 1, startMs: 0, frames: 16_000), startMs: 0)
+        (
+          url: try MeetingAudioFixture.writeSegment(
+            in: callFolder, track: .callSound, index: 1, startMs: 0, frames: 16_000), startMs: 0
+        )
       ]),
       .microphone: MeetingTrackAudio(files: [
-        (url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000), startMs: 0)
+        (
+          url: try MeetingAudioFixture.writeSegment(
+            in: folder, index: 1, startMs: 0, frames: 16_000), startMs: 0
+        )
       ]),
     ]
     let store = CheckpointBox()
@@ -1066,7 +1094,10 @@ struct MeetingWiringTests {
     let folder = try MeetingAudioFixture.folder("meeting-wiring-cancel")
     let url = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 32_000)
     let run = Task { @MainActor in
-      try await job.runTestAttempt(tracks: [.microphone: MeetingTrackAudio(files: [(url: url, startMs: 0)])], language: nil, checkpoint: nil) { _ in }
+      try await job.runTestAttempt(
+        tracks: [.microphone: MeetingTrackAudio(files: [(url: url, startMs: 0)])], language: nil,
+        checkpoint: nil
+      ) { _ in }
     }
     #expect(await gate.waitForEntered(1))
     job.cancel()
@@ -1088,11 +1119,19 @@ struct MeetingWiringTests {
     let job = MeetingWiring.makeJob(rig.inputs, lane: MeetingLocalModelLane())
     let folder = try MeetingAudioFixture.folder("meeting-wiring-pressure")
     let audio = MeetingTrackAudio(files: [
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000), startMs: 0),
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 2, startMs: 5_000, frames: 16_000), startMs: 5_000),
+      (
+        url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000),
+        startMs: 0
+      ),
+      (
+        url: try MeetingAudioFixture.writeSegment(
+          in: folder, index: 2, startMs: 5_000, frames: 16_000), startMs: 5_000
+      ),
     ])
     let run = Task { @MainActor in
-      try await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil) { _ in }
+      try await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil) {
+        _ in
+      }
     }
     // First run, first attempt: pressure rises while it decodes.
     #expect(await gate.waitForEntered(1))
@@ -1118,7 +1157,9 @@ struct MeetingWiringTests {
     #expect(rig.lineBox.lines.filter { $0.contains("route=shared claimed") }.count == 5)
   }
 
-  @Test("Parakeet dictation: a heard meeting keeps every word, builds no own engine, frees the engine before speakers")
+  @Test(
+    "Parakeet dictation: a heard meeting keeps every word, builds no own engine, frees the engine before speakers"
+  )
   func realFinalPassHeardTranscript() async throws {
     let rig = try Rig()
     rig.dictation.backend = .parakeet
@@ -1128,16 +1169,27 @@ struct MeetingWiringTests {
     let job = MeetingWiring.makeJob(rig.inputs, lane: MeetingLocalModelLane())
     let folder = try MeetingAudioFixture.folder("meeting-wiring-heard")
     let audio = MeetingTrackAudio(files: [
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 48_000), startMs: 0),
-      (url: try MeetingAudioFixture.writeSegment(in: folder, index: 2, startMs: 10_000, frames: 32_000), startMs: 10_000),
+      (
+        url: try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 48_000),
+        startMs: 0
+      ),
+      (
+        url: try MeetingAudioFixture.writeSegment(
+          in: folder, index: 2, startMs: 10_000, frames: 32_000), startMs: 10_000
+      ),
     ])
-    let result = try await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil) { _ in }
+    let result = try await job.runTestAttempt(
+      tracks: [.microphone: audio], language: nil, checkpoint: nil
+    ) { _ in }
     // One decode per run, the whole run each time.
     #expect(rig.dictation.decodes.map(\.samples) == [48_000, 32_000])
     #expect(rig.dictation.decodes.allSatisfy { $0.holder == .meeting })
     // Every heard word reaches the composed transcript, in order.
-    let words = result.composition.text.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
-    #expect(words == ["word0", "word1", "word2", "word0", "word1"], "transcript: \(result.composition.text)")
+    let words = result.composition.text.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(
+      String.init)
+    #expect(
+      words == ["word0", "word1", "word2", "word0", "word1"],
+      "transcript: \(result.composition.text)")
     #expect(result.failedPieces == 0)
     // Speaker analysis ran once, after the engine was given back to dictation.
     #expect(rig.speakers.calls == 1)
@@ -1146,7 +1198,9 @@ struct MeetingWiringTests {
     #expect(rig.ownBackends.made.withLock { $0 } == 0)
   }
 
-  @Test("Whisper dictation: a switch to Parakeet waits while the pass's own Parakeet loads, then applies")
+  @Test(
+    "Whisper dictation: a switch to Parakeet waits while the pass's own Parakeet loads, then applies"
+  )
   func switchWaitsForOwnParakeetLoad() async throws {
     let rig = try Rig()
     rig.dictation.backend = .whisper
@@ -1160,7 +1214,10 @@ struct MeetingWiringTests {
     let folder = try MeetingAudioFixture.folder("meeting-wiring-own-load")
     let url = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000)
     let run = Task { @MainActor in
-      try await job.runTestAttempt(tracks: [.microphone: MeetingTrackAudio(files: [(url: url, startMs: 0)])], language: nil, checkpoint: nil) { _ in }
+      try await job.runTestAttempt(
+        tracks: [.microphone: MeetingTrackAudio(files: [(url: url, startMs: 0)])], language: nil,
+        checkpoint: nil
+      ) { _ in }
     }
     // The pass's own Parakeet is loading (parked in prepare).
     let loading = rig.ownBackends.backend
@@ -1181,7 +1238,8 @@ struct MeetingWiringTests {
     #expect(fake.switchCount == 1)
   }
 
-  @Test("Whisper dictation: the real final pass never takes the lease or readies dictation's engine")
+  @Test(
+    "Whisper dictation: the real final pass never takes the lease or readies dictation's engine")
   func realFinalPassOwnEngineUnderWhisper() async throws {
     let rig = try Rig()
     rig.dictation.backend = .whisper
@@ -1189,13 +1247,18 @@ struct MeetingWiringTests {
     let job = MeetingWiring.makeJob(rig.inputs, lane: MeetingLocalModelLane())
     let folder = try MeetingAudioFixture.folder("meeting-wiring-own")
     let url = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 32_000)
-    _ = try? await job.runTestAttempt(tracks: [.microphone: MeetingTrackAudio(files: [(url: url, startMs: 0)])], language: nil, checkpoint: nil) { _ in }
+    _ = try? await job.runTestAttempt(
+      tracks: [.microphone: MeetingTrackAudio(files: [(url: url, startMs: 0)])], language: nil,
+      checkpoint: nil
+    ) { _ in }
     #expect(rig.lease.admissionEpoch == 0)
     #expect(rig.dictation.readyCalls == 0)
     #expect(rig.dictation.decodes.isEmpty)
   }
 
-  @Test("#3973 C3: a shared Whisper operation re-arms unload timers only when no one took the engine meanwhile")
+  @Test(
+    "#3973 C3: a shared Whisper operation re-arms unload timers only when no one took the engine meanwhile"
+  )
   func sharedWhisperRouteLeavesTimersToTheHolder() async throws {
     let lease = EngineLease()
     var rearms = 0
@@ -1236,7 +1299,8 @@ struct MeetingWiringTests {
     let url = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 32_000)
     let audio = MeetingTrackAudio(files: [(url: url, startMs: 0)])
     await #expect(throws: (any Error).self) {
-      _ = try await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil) { _ in }
+      _ = try await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil)
+      { _ in }
     }
     #expect(job.isEngineResident == false)
     #expect(job.isUnitInFlight == false)
@@ -1253,7 +1317,8 @@ struct MeetingWiringTests {
     let folder = try MeetingAudioFixture.folder("meeting-wiring-claim")
     let url = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 32_000)
     let audio = MeetingTrackAudio(files: [(url: url, startMs: 0)])
-    _ = try? await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil) { _ in }
+    _ = try? await job.runTestAttempt(tracks: [.microphone: audio], language: nil, checkpoint: nil)
+    { _ in }
     #expect(await rig.gate.isInUse(Self.key(missing)) == false)
     #expect(job.isEngineResident == false)
     #expect(rig.changeCounter.count > 0)
@@ -1266,8 +1331,14 @@ struct MeetingWiringTests {
     var runningReadies = 0
     let answer = await MeetingWiring.borrowedEngineReadiness(
       switchRefused: { refreshed },
-      ensureSelected: { refreshed = true; return .notInstalled },
-      readyRunning: { runningReadies += 1; return true })
+      ensureSelected: {
+        refreshed = true
+        return .notInstalled
+      },
+      readyRunning: {
+        runningReadies += 1
+        return true
+      })
     #expect(answer == .ready)
     #expect(runningReadies == 1)
   }
@@ -1278,7 +1349,10 @@ struct MeetingWiringTests {
     let answer = await MeetingWiring.borrowedEngineReadiness(
       switchRefused: { false },
       ensureSelected: { .notInstalled },
-      readyRunning: { runningReadies += 1; return true })
+      readyRunning: {
+        runningReadies += 1
+        return true
+      })
     #expect(answer == .notInstalled)
     #expect(runningReadies == 0)
   }
@@ -1294,7 +1368,9 @@ struct MeetingWiringTests {
       isReadyForMenu: { path != nil })
   }
 
-  @Test("#3973 C3: Whisper runs when its model is ready; otherwise the whole attempt is Parakeet, with the reason")
+  @Test(
+    "#3973 C3: Whisper runs when its model is ready; otherwise the whole attempt is Parakeet, with the reason"
+  )
   func engineResolution() async {
     let whisper = MeetingAttemptConfiguration(requestedEngine: .whisper, language: .locked("de"))
     let ready = Self.whisperEngine(path: "/models/turbo.gguf")
@@ -1343,7 +1419,8 @@ struct MeetingWiringTests {
         parakeetInstalled: no) == nil)
   }
 
-  @Test("#3973 C3: a language only Whisper decodes is Auto on Parakeet, at Start and after a fallback")
+  @Test(
+    "#3973 C3: a language only Whisper decodes is Auto on Parakeet, at Start and after a fallback")
   func languageFollowsTheEngine() async {
     // Hawaiian: in Whisper's catalogue, not Parakeet's.
     #expect(MeetingWiring.engineSupports(.whisper, "haw"))

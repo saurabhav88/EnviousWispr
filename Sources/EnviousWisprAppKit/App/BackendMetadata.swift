@@ -66,6 +66,7 @@ final class BackendMetadata {
     // `s1-mini`, and the licence requires the exact spelling wherever the
     // model is identified. One owner for that string.
     case .s1Mini: LLMProvider.s1Mini.displayName
+    case .egM: LLMProvider.egM.displayName
     // #2651: enumerated rather than `default:`. `llmLabel` renders
     // `settings.effectiveLLMModel`, which is the right answer only where the
     // user CHOOSES the model. A fixed-model engine reaching this arm would
@@ -84,7 +85,7 @@ final class BackendMetadata {
     // #3142: a fixed-model engine has no model the user chooses, so its id ("apple-intelligence",
     // "eg-1") is never a label; the status menu showed it in every language. `polishLabel`
     // names these the same way.
-    case .appleIntelligence, .egOne, .s1Mini: return settings.llmProvider.displayName
+    case .appleIntelligence, .egOne, .egM, .s1Mini: return settings.llmProvider.displayName
     case .none, .openAI, .gemini, .claude, .ollama: break
     }
     let model = settings.effectiveLLMModel  // #1173: single source of truth

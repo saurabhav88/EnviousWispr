@@ -4801,3 +4801,30 @@ EG-1 Mini was trained by Envious Labs from random initialization and
 derives from no third-party weights. Both upstream models are licensed
 under the Apache License, Version 2.0, reproduced in full in the S1-mini
 section above. DFlash: arXiv:2602.06036.
+
+--------------------------------------------------------------------------------
+Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model, downloaded at runtime from Envious Labs)
+  License: Apache-2.0
+  Source:  https://huggingface.co/google/gemma-4-12b-it
+--------------------------------------------------------------------------------
+
+EnviousWispr downloads EG-M for EnviousMeet meeting summaries from
+models.enviouswispr.com; it is not distributed inside this disk image.
+Attribution:
+  - Base model weights: Gemma 4 12B It (google/gemma-4-12b-it),
+    Copyright Google LLC, Apache-2.0
+    (https://huggingface.co/google/gemma-4-12b-it)
+  - Quantized GGUF conversion: gemma-4-12b-it-IQ4_XS.gguf (IQ4_XS GGUF
+    quantization by Unsloth), Apache-2.0
+  - LoRA summary adapter: egm-12b-biz-dpo-v2-lora.gguf (egm-12b-biz-dpo-v2
+    by Envious Labs LLC), Apache-2.0
+
+Modifications (Apache-2.0 section 4(b)): Envious Labs LLC modified the
+distribution by splitting the Unsloth IQ4_XS GGUF base weights into 24
+shards (egm-base-00001..00024-of-00024.gguf, with shard 2 transferred in
+two parts) for CDN delivery and adding the egm-12b-biz-dpo-v2 LoRA
+adapter. Each file is verified against its published SHA-256 before use.
+Licensed under the Apache License, Version 2.0, reproduced in full in the
+S1-mini section above (and included beside the model files as
+LICENSE.txt); nothing here removes rights granted directly by the
+upstream licenses.

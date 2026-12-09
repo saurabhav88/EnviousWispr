@@ -1,0 +1,20 @@
+{
+  "meetings.tab.models": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "ouvrir l’onglet transcription d’EnviousMeet",
+      "réglages de transcription des réunions",
+      "qui a dit quoi dans la réunion"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "changer le modèle de transcription des réunions",
+      "modèle de transcription après la réunion",
+      "choisir Parakeet ou Whisper pour transcrire les réunions"
+    ]
+  }
+}
