@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftParser
+import SwiftUI
 import SwiftSyntax
 import Testing
 
@@ -275,6 +276,35 @@ struct KeybindRowDefaultsTests {
     TranslateKeyAccessoryModel.openAIPolish(nil)
   }
 
+  @Test("The note draws AI Polish as an inline link in the sentence and the link runs its action")
+  @MainActor
+  func noteHasInlineLinkThatRunsItsAction() throws {
+    let model = TranslateKeyAccessoryModel(isEligible: false, languageName: "Spanish")
+    let attributed = InsetNotice<EmptyView>.linkedText(markdown: model.reasonMarkdown)
+    #expect(String(attributed.characters) == "To turn this on, choose a cloud model in AI Polish.")
+    #expect(String(attributed.characters) == model.reason)
+    let links = attributed.runs.filter { $0.link != nil }
+    #expect(links.count == 1)
+    #expect(InsetNotice<EmptyView>.linkName(in: attributed) == "AI Polish")
+    // The link sits inside the sentence: text follows it.
+    let run = try #require(links.first)
+    #expect(attributed[run.range].characters.count == "AI Polish".count)
+    #expect(attributed.characters.last == ".")
+
+    let navigation = NavigationCoordinator()
+    navigation.request(.history)
+    let notice = InsetNotice(linkedMarkdown: model.reasonMarkdown) {
+      TranslateKeyAccessoryModel.openAIPolish(navigation)
+    }
+    // The notice's own handler value, the one `bodyText` installs as the Text's openURL action:
+    // using the link through it reaches the AI Polish navigation.
+    let handler = try #require(notice.linkHandler)
+    handler(try #require(URL(string: "enviouswispr://settings/ai-polish")))
+    #expect(navigation.pendingDestination == .aiPolish)
+    // A note built the old way has no link action.
+    #expect(InsetNotice(verbatim: "Plain").linkHandler == nil)
+  }
+
   /// The accessory's controls, read structurally: which value enables Change and what each button's
   /// action calls. A press cannot be driven offscreen (SwiftUI builds its accessibility tree lazily,
   /// `RenderedPillHarness`), so the wiring is pinned here and the press itself is a Live UAT row.
@@ -301,11 +331,14 @@ struct KeybindRowDefaultsTests {
     #expect(buttons.count == 1, "\(buttons.map(\.description))")
     #expect(buttons.first?.argument("isEnabled") == "model.changeEnabled")
     #expect(buttons.first?.argument("size") == ".regular")
-    // The link's action and the Change action, by the Button trailing closures' own statements.
+    // The Change action, by the Button trailing closure's own statements; the AI Polish link is
+    // the note's inline link, whose handler is the InsetNotice's trailing closure (no second Button).
     let actions = calls.calls.filter { $0.calleeName == "Button" }.map(\.trailingClosureBody)
-    #expect(actions.contains("TranslateKeyAccessoryModel.openAIPolish(navigation)"), "\(actions)")
-    #expect(actions.contains("showsLanguageWindow = true"), "\(actions)")
-    #expect(actions.count == 2, "\(actions)")
+    #expect(actions == ["showsLanguageWindow = true"], "\(actions)")
+    let notices = calls.calls.filter { $0.calleeName == "InsetNotice" }
+    #expect(notices.count == 1, "\(notices.map(\.description))")
+    #expect(notices.first?.argument("linkedMarkdown") == "model.reasonMarkdown")
+    #expect(notices.first?.trailingClosureBody == "TranslateKeyAccessoryModel.openAIPolish(navigation)")
     #expect(calls.calls.contains { $0.memberName == "accessibilityHint" && $0.description.contains("model.changeAccessibilityHint") })
     #expect(calls.calls.contains { $0.memberName == "accessibilityLabel" && $0.description.contains("model.changeAccessibilityLabel") })
     #expect(calls.calls.contains { $0.memberName == "sheet" && $0.argument("onDismiss") == "returnFocusToChange" })

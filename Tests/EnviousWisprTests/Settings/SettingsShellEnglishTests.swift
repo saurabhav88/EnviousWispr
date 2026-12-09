@@ -215,7 +215,7 @@ struct SettingsShellEnglishTests {
     "Optional. Translates one dictation into the language you choose.",
     "Starts and stops dictation using your Recording mode above, then translates that dictation into the language you choose. Needs a cloud AI model in AI Polish. The key does nothing until then. Very short dictations stay in the spoken language. Leave unset if you do not need it.",
     "Translate into",
-    "To turn this on, choose a cloud model in AI Polish.",
+    "To turn this on, choose a cloud model in [AI Polish](enviouswispr://settings/ai-polish).",
     "Change translation language, %@",
     "Translation moved to Keybinds",
     "Your normal record key no longer translates. To translate one dictation, set a key for Record and translate in Keybinds. Your language, %@, is already chosen.",
@@ -234,6 +234,7 @@ struct SettingsShellEnglishTests {
     #expect(String(localized: KeybindsSettingsCopy.recordTranslatedHelp) == Self.recordTranslateEnglish[2])
     #expect(String(localized: KeybindsSettingsCopy.translateIntoLabel) == Self.recordTranslateEnglish[3])
     #expect(String(localized: KeybindsSettingsCopy.translateUnavailable) == Self.recordTranslateEnglish[4])
+    #expect(KeybindsSettingsCopy.translateUnavailablePlain == "To turn this on, choose a cloud model in AI Polish.")
     #expect(KeybindsSettingsCopy.changeTranslateLanguage("Spanish") == "Change translation language, Spanish")
     #expect(String(localized: KeybindsSettingsCopy.translateIntoChange) == "Change")
     let url = RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")
@@ -251,6 +252,13 @@ struct SettingsShellEnglishTests {
         #expect(unit?["state"] as? String == "translated" && !value.isEmpty, "\(language): \(key)")
         #expect(!value.contains("\u{2014}") && !value.contains("\u{2013}"), "dash in \(language): \(key)")
         #expect(key.contains("%@") == value.contains("%@"), "placeholder lost in \(language): \(key)")
+        if key == Self.recordTranslateEnglish[4] {
+          // The link target survives translation: exactly one link, to the AI Polish page.
+          #expect(value.contains("(enviouswispr://settings/ai-polish)"), "link target lost in \(language)")
+          let parsed = try? AttributedString(markdown: value)
+          let links = parsed?.runs.compactMap(\.link) ?? []
+          #expect(links.map(\.absoluteString) == ["enviouswispr://settings/ai-polish"], "\(language): \(value)")
+        }
       }
     }
     // The removed AI Polish picker's strings left the catalog with it.

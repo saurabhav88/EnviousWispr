@@ -1374,6 +1374,9 @@ struct InsetNotice<Actions: View>: View {
   var tint: Color = .stAccent
   var busy = false
   let actions: Actions
+  /// Set only by `init(linkedMarkdown:onLink:)`: `text` is then Markdown holding one inline link,
+  /// and activating the link calls this instead of opening the URL.
+  private(set) var linkAction: (() -> Void)?
 
   init(
     verbatim text: String, title: String? = nil, systemImage: String = "info.circle",
@@ -1405,12 +1408,10 @@ struct InsetNotice<Actions: View>: View {
               .foregroundStyle(.stTextPrimary)
               .fixedSize(horizontal: false, vertical: true)
           }
-          Text(text)
-            .font(.stHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+          bodyText
         }
         .accessibilityElement(children: .combine)
+        .modifier(NoticeLinkAccessibility(name: linkAccessibilityName, action: linkAction))
         if Actions.self != EmptyView.self {
           HStack(spacing: 8) { actions }
         }
@@ -1427,7 +1428,97 @@ struct InsetNotice<Actions: View>: View {
   }
 }
 
+/// VoiceOver's named action for a notice's inline link, set on the combined notice element.
+private struct NoticeLinkAccessibility: ViewModifier {
+  let name: String?
+  let action: (() -> Void)?
+
+  func body(content: Content) -> some View {
+    if let name, let action {
+      content.accessibilityAction(named: Text(verbatim: name)) { action() }
+    } else {
+      content
+    }
+  }
+}
+
+extension InsetNotice {
+  /// The note's text. Plain unless `linkAction` is set; then the inline link is accent-coloured and
+  /// routed to the action by `linkHandler`, and the text can take keyboard focus: Return or Space
+  /// runs the link (a Text link cannot be reached by Tab on its own). VoiceOver's named action for
+  /// the link is added on the combined element in `body`.
+  @ViewBuilder
+  fileprivate var bodyText: some View {
+    if let linkAction {
+      Text(Self.linkedText(markdown: text))
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .environment(\.openURL, linkHandler ?? OpenURLAction { _ in .discarded })
+        .focusable()
+        .onKeyPress(.return) {
+          linkAction()
+          return .handled
+        }
+        .onKeyPress(.space) {
+          linkAction()
+          return .handled
+        }
+    } else {
+      Text(text)
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  /// What a click on the inline link goes through: nil unless `linkAction` is set. Tests call it.
+  var linkHandler: OpenURLAction? {
+    guard let linkAction else { return nil }
+    return OpenURLAction { _ in Self.activateLink(linkAction) }
+  }
+
+  /// The words of the link, for VoiceOver's named action; nil when there is no link.
+  fileprivate var linkAccessibilityName: String? {
+    linkAction == nil ? nil : Self.linkName(in: Self.linkedText(markdown: text))
+  }
+
+  /// Markdown with one inline link, as Text draws it: the link in the accent colour. Text that
+  /// does not parse stays as written, so a bad translation shows its raw text and never nothing.
+  static func linkedText(markdown: String) -> AttributedString {
+    guard var attributed = try? AttributedString(markdown: markdown) else {
+      return AttributedString(markdown)
+    }
+    for run in attributed.runs where run.link != nil {
+      attributed[run.range].foregroundColor = Color.stAccent
+    }
+    return attributed
+  }
+
+  /// The words of the first link, such as "AI Polish"; nil when the text has none.
+  static func linkName(in attributed: AttributedString) -> String? {
+    attributed.runs.first(where: { $0.link != nil }).map { String(attributed[$0.range].characters) }
+  }
+
+  /// The link's handler: run the action and tell SwiftUI the URL is dealt with.
+  @MainActor
+  static func activateLink(_ action: () -> Void) -> OpenURLAction.Result {
+    action()
+    return .handled
+  }
+}
+
 extension InsetNotice where Actions == EmptyView {
+  /// A note whose sentence holds one inline link written as Markdown, for example
+  /// "...choose a cloud model in [AI Polish](app://ai-polish).". `onLink` runs when it is used.
+  init(
+    linkedMarkdown text: String, systemImage: String = "info.circle", tint: Color = .stAccent,
+    onLink: @escaping () -> Void
+  ) {
+    self.init(verbatim: text, systemImage: systemImage, tint: tint)
+    self.linkAction = onLink
+  }
+
   init(text: LocalizedStringResource, systemImage: String = "info.circle", tint: Color = .stAccent)
   {
     self.init(verbatim: String(localized: text), systemImage: systemImage, tint: tint)
