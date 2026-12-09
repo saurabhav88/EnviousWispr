@@ -192,3 +192,82 @@ struct TranslateKeyEligibilityRefreshTests {
     continuation.finish()
   }
 }
+
+/// #5005 (Codex whole-diff round 15): EnviousWispr and Ollama both start at login, so the first
+/// check can find Ollama's server not answering yet, and the person may never bring EnviousWispr
+/// forward. A short bounded follow-up keeps asking until the selected hosted model is known, then
+/// stops; it never keeps asking past its limit.
+@MainActor
+@Suite("Record and translate: a hosted Ollama model is resolved after a late Ollama start (#5005)",
+  .tags(.productOutcome))
+struct TranslateKeyEligibilityFollowUpTests {
+  private nonisolated static let hostedModel = "gpt-oss:120b-cloud"
+
+  @MainActor
+  private final class Asks { var count = 0 }
+
+  /// Ollama selected with a hosted model the cached list does not know; Ollama's server answers
+  /// from the `answersOn`-th ask (nil: never).
+  private static func make(answersOn: Int?, provider: LLMProvider = .ollama)
+    -> (TranslateKeyEligibility, OllamaSetupService, Asks)
+  {
+    let name = "ew.translateKeyFollowUp." + UUID().uuidString
+    let suite = TestDefaults.suite(name)!
+    suite.removePersistentDomain(forName: name)
+    let settings = SettingsManager(defaults: suite)
+    settings.ollamaModel = hostedModel
+    settings.llmProvider = provider
+    let ollama = OllamaSetupService(
+      cloudCatalogClient: OllamaCloudCatalogClient(),
+      localDaemonTransport: { request in
+        let json: [String: Any] = [
+          "models": [["name": Self.hostedModel, "remote_host": "https://ollama.com:443"]]
+        ]
+        return (
+          try JSONSerialization.data(withJSONObject: json),
+          HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        )
+      })
+    let asks = Asks()
+    let eligibility = TranslateKeyEligibility(
+      settings: settings, ollama: ollama,
+      requestOllamaRefresh: {
+        asks.count += 1
+        if let answersOn, asks.count >= answersOn {
+          Task { await ollama.refreshDownloadedModels() }
+        }
+      },
+      sleep: { _ in try? await Task.sleep(for: .milliseconds(50)) })
+    return (eligibility, ollama, asks)
+  }
+
+  @Test("the follow-up keeps asking until Ollama answers, then stops")
+  func followUpResolvesLateOllama() async throws {
+    let (eligibility, ollama, asks) = Self.make(answersOn: 3)
+    let task = try #require(eligibility.startFollowUp())
+    await task.value
+    #expect(asks.count == 3, "asked until the server answered, and no more")
+    #expect(TranslationAvailability.ollamaHosting(of: Self.hostedModel, in: ollama) == .hosted)
+    eligibility.recompute()
+    #expect(eligibility.isEligible)
+    #expect(eligibility.startFollowUp() == nil, "nothing left to ask once resolved")
+  }
+
+  @Test("a server that never answers is asked a bounded number of times")
+  func followUpIsBounded() async throws {
+    let (eligibility, _, asks) = Self.make(answersOn: nil)
+    let task = try #require(eligibility.startFollowUp())
+    #expect(eligibility.startFollowUp() == nil, "one follow-up at a time")
+    await task.value
+    #expect(asks.count == TranslateKeyEligibility.followUpAttempts)
+    #expect(eligibility.isEligible == false)
+  }
+
+  @Test("no follow-up when Ollama is not the selected AI")
+  func noFollowUpOffOllama() {
+    let (eligibility, _, asks) = Self.make(answersOn: 1, provider: .openAI)
+    #expect(eligibility.startFollowUp() == nil)
+    #expect(asks.count == 0)
+  }
+}

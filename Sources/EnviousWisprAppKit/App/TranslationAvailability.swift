@@ -1,3 +1,4 @@
+import AppKit
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprServices
@@ -68,8 +69,10 @@ enum TranslationAvailability {
 /// hosting starts false. Recomputed after a provider or model setting changes (the settings
 /// fanout calls `settingChanged`) and after the Ollama model list commits (observed here, even
 /// while setup stays `.ready`). When the selected Ollama model is not in the list it asks the
-/// existing single-flight off-page refresh, on a settings change and on app activation. Never on
-/// a keypress, and no polling loop.
+/// existing single-flight off-page refresh, on a settings change, on app activation, and for a
+/// short bounded while after the app starts or the Ollama app launches (its server needs a moment
+/// to answer, and the user may never bring this app forward). Never on a keypress, and no
+/// open-ended polling loop.
 @MainActor
 @Observable
 final class TranslateKeyEligibility {
@@ -80,24 +83,71 @@ final class TranslateKeyEligibility {
   @ObservationIgnored private let ollama: OllamaSetupService
   @ObservationIgnored private let requestOllamaRefresh: @MainActor () -> Void
   @ObservationIgnored private var observing = false
+  @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
+  @ObservationIgnored private var followUp: Task<Void, Never>?
+  @ObservationIgnored private var launchObserver: NSObjectProtocol?
+  /// The Ollama app's bundle identifier; its launch starts a follow-up.
+  static let ollamaAppBundleID = "com.electron.ollama"
+  /// How many times, and how far apart, a follow-up asks the refresh while the selected hosted
+  /// model is still unknown: about 30 seconds in all, enough for the server to start.
+  static let followUpAttempts = 10
+  static let followUpInterval: Duration = .seconds(3)
   /// Told every actual change, after `isEligible` moved. One subscriber: the hotkey wiring.
   @ObservationIgnored var onChange: (@MainActor (Bool) -> Void)?
 
   init(
     settings: SettingsManager, ollama: OllamaSetupService,
-    requestOllamaRefresh: @escaping @MainActor () -> Void
+    requestOllamaRefresh: @escaping @MainActor () -> Void,
+    sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
   ) {
     self.settings = settings
     self.ollama = ollama
     self.requestOllamaRefresh = requestOllamaRefresh
+    self.sleep = sleep
     isEligible = TranslationAvailability.canTranslate(settings: settings, ollama: ollama)
   }
 
-  /// Starts watching the Ollama model list. Idempotent.
+  /// Starts watching the Ollama model list and the Ollama app's launch, and follows up on a
+  /// selected hosted model the first check could not resolve (EnviousWispr and Ollama both start
+  /// at login, and Ollama's server may not answer yet). Idempotent.
   func start() {
     guard !observing else { return }
     observing = true
     observeOllamaModels()
+    launchObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
+    ) { [weak self] note in
+      let bundleID =
+        (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
+        .bundleIdentifier
+      MainActor.assumeIsolated {
+        guard bundleID == Self.ollamaAppBundleID else { return }
+        self?.ollamaAppLaunched()
+      }
+    }
+    startFollowUp()
+  }
+
+  /// The Ollama app launched: ask about an unresolved hosted model until its server answers.
+  func ollamaAppLaunched() {
+    startFollowUp()
+  }
+
+  /// Asks the refresh up to `followUpAttempts` times while the selected hosted model is unknown;
+  /// stops as soon as it is resolved or Ollama is no longer selected. One follow-up at a time.
+  @discardableResult
+  func startFollowUp() -> Task<Void, Never>? {
+    guard followUp == nil, isUnresolved else { return nil }
+    let task = Task { [weak self] in
+      for _ in 0..<Self.followUpAttempts {
+        guard !Task.isCancelled, let self, self.isUnresolved else { break }
+        self.requestOllamaRefresh()
+        await self.sleep(Self.followUpInterval)
+      }
+      self?.followUp = nil
+    }
+    followUp = task
+    return task
   }
 
   /// The settings fanout: a provider or model change recomputes now, after the settings sync has
@@ -125,10 +175,13 @@ final class TranslateKeyEligibility {
     onChange?(eligible)
   }
 
+  private var isUnresolved: Bool {
+    settings.llmProvider == .ollama
+      && TranslationAvailability.ollamaHosting(of: settings.ollamaModel, in: ollama) == .unknown
+  }
+
   private func requestRefreshIfUnresolved() {
-    guard settings.llmProvider == .ollama,
-      TranslationAvailability.ollamaHosting(of: settings.ollamaModel, in: ollama) == .unknown
-    else { return }
+    guard isUnresolved else { return }
     requestOllamaRefresh()
   }
 
