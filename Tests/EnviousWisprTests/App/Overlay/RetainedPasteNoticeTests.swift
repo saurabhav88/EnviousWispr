@@ -1,4 +1,6 @@
 import EnviousWisprAppKitTestSupport
+import EnviousWisprCore
+import EnviousWisprLLM
 import Foundation
 import Testing
 
@@ -66,6 +68,136 @@ struct RetainedPasteNoticeReducerTests {
     recording.startRecordingForTests(audioLevel: 0.2)
     #expect(recording.reduce(.retainedClipboardFallback(takeID: "t")) == .noChange)
   }
+
+  /// #5005: the late notices an Escape Recovery Undo of an untranslated take raises. Each event
+  /// the refusal list above applies to, so neither can displace anything either.
+  /// `nil` is the translation warning; a reason is the untranslated Copied notice for it.
+  private static func untranslatedUndoEvent(_ reason: ClipboardFallbackReason?) -> OverlayEvent {
+    guard let reason else { return .retainedTranslationWarning(takeID: "t") }
+    return .retainedClipboardFallback(takeID: "t", reason: reason, untranslated: true)
+  }
+
+  @Test(
+    "An untranslated Undo notice never displaces anything either",
+    arguments: [nil, .standard, .remoteCopied, .screenSharingClipboardOff] as [ClipboardFallbackReason?])
+  func untranslatedUndoNoticeIsRefusedWhenTakenOrBusy(reason: ClipboardFallbackReason?) {
+    let event = Self.untranslatedUndoEvent(reason)
+    var bluetooth = OverlayReducer()
+    _ = bluetooth.reduce(.bluetoothAwareness)
+    #expect(bluetooth.reduce(event) == .noChange)
+    #expect(bluetooth.state.current?.content == .bluetoothAwareness)
+
+    var recovery = OverlayReducer()
+    _ = recovery.reduce(.pipeline(.escapeRecovery(transcriptID: UUID())))
+    let offer = recovery.state.current
+    #expect(recovery.reduce(event) == .noChange)
+    #expect(recovery.state.current == offer)
+
+    var processing = OverlayReducer()
+    _ = processing.reduce(.pipeline(.processing(phase: .transcribing)))
+    let processingPill = processing.state.current
+    #expect(processing.reduce(event) == .noChange)
+    #expect(processing.state.current == processingPill)
+
+    var recording = OverlayReducer()
+    recording.startRecordingForTests(audioLevel: 0.2)
+    let recordingPill = recording.state.current
+    #expect(recording.reduce(event) == .noChange)
+    #expect(recording.state.current == recordingPill)
+
+    var idle = OverlayReducer()
+    #expect(idle.reduce(event).presentation != nil, "control: an idle, empty slot admits it")
+  }
+
+  @Test("Undo's translation warning on an idle slot is the completion's own translation warning")
+  func translationWarningIsTheCompletionWarning() throws {
+    let id = PresentationID()
+    var r = OverlayReducer(makeID: { id })
+    let plan = r.reduce(.retainedTranslationWarning(takeID: "take-1"))
+    let shown = try #require(plan.presentation)
+    let base = PillCatalog.entry(
+      for: .warning(reason: .translationFailed(message: PolishNotice.translationFailureText)),
+      id: id)
+    let baseDefinition = try #require(base.definition)
+    guard case .notice(let baseNotice) = baseDefinition.content else {
+      Issue.record("the translation warning is not a notice")
+      return
+    }
+    #expect(baseNotice.text == PolishNotice.translationFailureText)
+    #expect(shown.content == .retainedClipboardFallback(baseNotice, takeID: "take-1"))
+    #expect(shown.expiry == baseDefinition.expiry)
+    #expect(shown.requestedWidth == baseDefinition.requestedWidth)
+    #expect(plan.announcement == base.announcement)
+    #expect(shown.content.reChecksOwnerBeforeRender)
+    #expect(r.state.pipelineIntent == .hidden)
+  }
+
+  @Test("Undo of an untranslated take that ended on the clipboard shows the untranslated wording")
+  func untranslatedClipboardWording() throws {
+    func notice(_ reason: ClipboardFallbackReason) throws -> (NoticeModel, OverlayPlan) {
+      var r = OverlayReducer()
+      let plan = r.reduce(
+        .retainedClipboardFallback(takeID: "take-1", reason: reason, untranslated: true))
+      let shown = try #require(plan.presentation)
+      guard case .retainedClipboardFallback(let notice, let takeID) = shown.content else {
+        throw Failure.notALateNotice
+      }
+      #expect(takeID == "take-1")
+      return (notice, plan)
+    }
+    let translation = PolishNotice.translationFailureText
+
+    let (standard, standardPlan) = try notice(.standard)
+    #expect(standard.text == "\(DictationNarrator.clipboardFallbackText). \(translation)")
+    #expect(standard.text == DictationNarrator.clipboardFallbackUntranslatedText)
+    #expect(standardPlan.announcement?.text == standard.text, "VoiceOver says what it shows")
+
+    let (remote, _) = try notice(.remoteCopied)
+    #expect(remote.text == "\(DictationNarrator.remoteCopiedText) \(translation)")
+    let (off, _) = try notice(.screenSharingClipboardOff)
+    #expect(
+      off.text
+        == "\(DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: true)). \(translation)")
+    let (unreadable, _) = try notice(.screenSharingClipboardUnreadable)
+    #expect(
+      unreadable.text
+        == "\(DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: false)). \(translation)")
+
+    var suppressed = OverlayReducer()
+    #expect(
+      suppressed.reduce(
+        .retainedClipboardFallback(
+          takeID: "t", reason: .suppressedByNewerWrite, untranslated: true)) == .noChange)
+  }
+
+  @Test(
+    "An ordinary late notice keeps its catalog wording for every reason",
+    arguments: [
+      ClipboardFallbackReason.standard, .remoteCopied, .screenSharingClipboardOff,
+      .screenSharingClipboardUnreadable,
+    ])
+  func ordinaryLateNoticeWordingIsUnchanged(reason: ClipboardFallbackReason) throws {
+    let id = PresentationID()
+    var r = OverlayReducer(makeID: { id })
+    let plan = r.reduce(.retainedClipboardFallback(takeID: "take-1", reason: reason))
+    let shown = try #require(plan.presentation)
+    let request: PillCatalogRequest =
+      switch reason {
+      case .standard: .clipboardFallback
+      case .remoteCopied: .remoteClipboardFallback
+      case .screenSharingClipboardOff: .screenSharingClipboardNotice(verifiedOff: true)
+      default: .screenSharingClipboardNotice(verifiedOff: false)
+      }
+    let base = PillCatalog.entry(for: request, id: id)
+    guard case .notice(let baseNotice)? = base.definition?.content else {
+      Issue.record("the clipboard fallback is not a notice")
+      return
+    }
+    #expect(shown.content == .retainedClipboardFallback(baseNotice, takeID: "take-1"))
+    #expect(plan.announcement == base.announcement)
+  }
+
+  private enum Failure: Error { case notALateNotice }
 }
 
 /// Forwards to the real director and counts the asks. The render-time `isStillWanted` re-check
@@ -323,12 +455,13 @@ struct EscapeRecoveryNoticeTests {
             started.continuation.yield()
           }
         },
-        presentNotice: { result, takeID, transcriptID in
+        presentNotice: { result, takeID, transcriptID, _ in
           EscapeRecoveryNotice.show(
             identity: takeID ?? transcriptID.uuidString,
             receipt: result.fallbackClipboardChangeCount, reason: nil, host: d,
             reportShown: { log.shown.append($0) }, boardChangeCount: { board.count })
         },
+        presentTranslationWarning: { _, _ in Issue.record("an ordinary take never warns") },
         report: { _, _, _ in })
     }
     var waiter = started.stream.makeAsyncIterator()
@@ -342,6 +475,114 @@ struct EscapeRecoveryNoticeTests {
       returning: HeldTextDeliveryResult(outcome: .clipboardOnly, fallbackClipboardChangeCount: 10))
     await undo.value
 
+    #expect(d.renderModel.state.presentation == newPill, "the new dictation's pill is untouched")
+    #expect(isShowing(d) == false)
+    #expect(log.announcements.count == announcedBefore, "nothing spoken over the new dictation")
+    #expect(log.shown == [false])
+  }
+  // MARK: #5005: an Undo of a Record and translate take whose translation failed
+
+  private func recordingInput() -> RecordingPillInput {
+    RecordingPillInput(
+      audioLevel: 0.2, audioLevelProvider: { 0.2 }, recordingElapsedProvider: { nil },
+      isLocked: false)
+  }
+
+  private func shownNotice(_ d: OverlayDirector) -> NoticeModel? {
+    if case .retainedClipboardFallback(let notice, _)? = d.renderModel.state.presentation?.content
+    {
+      return notice
+    }
+    return nil
+  }
+
+  @Test("Undo pasted an untranslated take on an idle overlay: one translation warning")
+  func untranslatedPasteWarnsOnceWhenIdle() {
+    let log = Log()
+    let (d, _) = director(log, deferring: false)
+    EscapeRecoveryNotice.showTranslationWarning(
+      identity: "take-1", host: d, reportShown: { log.shown.append($0) })
+    #expect(shownNotice(d)?.text == PolishNotice.translationFailureText)
+    #expect(log.shown == [true])
+    #expect(log.announcements.count == 1, "spoken once")
+  }
+
+  @Test(
+    "Undo's translation warning never replaces a live recording or processing pill",
+    arguments: [true, false])
+  func translationWarningIsRefusedOverALivePill(recording: Bool) {
+    let log = Log()
+    let (d, _) = director(log, deferring: false)
+    _ = d.present(recording ? .recording(recordingInput()) : .processing(phase: .transcribing))
+    let livePill = d.renderModel.state.presentation
+    #expect(livePill != nil, "control: a live pill is up")
+    let announcedBefore = log.announcements.count
+
+    EscapeRecoveryNotice.showTranslationWarning(
+      identity: "take-1", host: d, reportShown: { log.shown.append($0) })
+
+    #expect(d.renderModel.state.presentation == livePill, "the live pill is untouched")
+    #expect(isShowing(d) == false)
+    #expect(log.announcements.count == announcedBefore, "nothing spoken over it")
+    #expect(log.shown == [false])
+  }
+
+  @Test("Undo of an untranslated take that ended on the clipboard shows the untranslated notice")
+  func untranslatedClipboardNoticeShows() {
+    let log = Log()
+    let (d, _) = director(log, deferring: false)
+    EscapeRecoveryNotice.show(
+      identity: "take-1", receipt: 10, reason: nil, untranslated: true, host: d,
+      reportShown: { log.shown.append($0) }, boardChangeCount: { Board().count })
+    #expect(shownNotice(d)?.text == DictationNarrator.clipboardFallbackUntranslatedText)
+    #expect(log.shown == [true])
+  }
+
+  /// The race again, for an untranslated take whose Undo pastes: the warning arrives while a new
+  /// dictation's pill is up and must leave it exactly as it is.
+  @Test("An untranslated Undo pasting during a new dictation never replaces that dictation's pill")
+  func untranslatedUndoPastingDuringANewDictationLeavesItsPill() async {
+    let log = Log()
+    let (d, _) = director(log, deferring: false)
+    let held = CancelUndoPayload(
+      transcriptID: UUID(), targetApp: nil, targetElement: nil, targetWindow: nil,
+      takeFacts: .testNone, translationFailed: true)
+    var resume: CheckedContinuation<HeldTextDeliveryResult, Never>?
+    let started = AsyncStream<Void>.makeStream()
+    var warned = 0
+
+    let undo = Task { @MainActor in
+      await EscapeRecoveryPasteAction.paste(
+        payload: held,
+        restorable: { _ in ("kept", Date(), "take-1") },
+        deliver: { _, _, _ in
+          await withCheckedContinuation { continuation in
+            resume = continuation
+            started.continuation.yield()
+          }
+        },
+        presentNotice: { _, _, _, _ in Issue.record("a paste raises no Copied notice") },
+        presentTranslationWarning: { takeID, transcriptID in
+          warned += 1
+          EscapeRecoveryNotice.showTranslationWarning(
+            identity: takeID ?? transcriptID.uuidString, host: d,
+            reportShown: { log.shown.append($0) })
+        },
+        report: { _, _, _ in })
+    }
+    var waiter = started.stream.makeAsyncIterator()
+    _ = await waiter.next()
+
+    _ = d.present(.recording(recordingInput()))
+    let newPill = d.renderModel.state.presentation
+    #expect(newPill != nil, "control: the new dictation's pill is up")
+    let announcedBefore = log.announcements.count
+
+    resume?.resume(
+      returning: HeldTextDeliveryResult(outcome: .pasted, fallbackClipboardChangeCount: nil))
+    await undo.value
+
+    #expect(warned == 1, "control: the warning was asked for")
     #expect(d.renderModel.state.presentation == newPill, "the new dictation's pill is untouched")
     #expect(isShowing(d) == false)
     #expect(log.announcements.count == announcedBefore, "nothing spoken over the new dictation")

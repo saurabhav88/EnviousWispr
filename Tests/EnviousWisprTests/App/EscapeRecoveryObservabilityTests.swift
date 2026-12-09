@@ -40,7 +40,8 @@ struct EscapeRecoveryObservabilityTests {
         box.deliveryCount += 1
         return HeldTextDeliveryResult(outcome: .clipboardOnly, fallbackClipboardChangeCount: 3)
       },
-      presentNotice: { _, _, _ in },
+      presentNotice: { _, _, _, _ in },
+      presentTranslationWarning: { _, _ in },
       report: { _, result, takeID in box.reports.append((result, takeID)) },
       recordLog: { box.logs.append(($0, $1, $2)) })
 
@@ -65,7 +66,8 @@ struct EscapeRecoveryObservabilityTests {
         box.deliveryCount += 1
         return HeldTextDeliveryResult(outcome: .pasted, fallbackClipboardChangeCount: nil)
       },
-      presentNotice: { _, _, _ in },
+      presentNotice: { _, _, _, _ in },
+      presentTranslationWarning: { _, _ in },
       report: { _, result, takeID in box.reports.append((result, takeID)) },
       recordLog: { box.logs.append(($0, $1, $2)) })
 

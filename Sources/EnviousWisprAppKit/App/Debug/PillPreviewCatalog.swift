@@ -103,7 +103,9 @@
       case .escapeRecovery: return .escapeRecovery
       case .correctionLearned: return .correctionLearned
       case .correctionLearnedSaveError: return .correctionLearnedSaveError
-      case .retainedClipboardFallback: return .retainedClipboardFallback
+      // #5005: the same late notice content, with the translation warning's words.
+      case .retainedClipboardFallback, .retainedTranslationWarning:
+        return .retainedClipboardFallback
       }
     }
 

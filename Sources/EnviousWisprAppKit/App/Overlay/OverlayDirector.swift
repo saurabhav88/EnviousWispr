@@ -1919,11 +1919,17 @@ extension OverlayDirector: OverlayPresenting {
     case .correctionLearnedSaveError(let error):
       handle(.correctionLearnedSaveError(error), binding: .none, relay: relay)
 
-    case .retainedClipboardFallback(let takeID, let reason, let isStillWanted):
+    case .retainedClipboardFallback(let takeID, let reason, let untranslated, let isStillWanted):
       // #3106 PR B: no buttons, so nothing to deliver; the binding exists to carry the
       // pre-render question.
       handle(
-        .retainedClipboardFallback(takeID: takeID, reason: reason),
+        .retainedClipboardFallback(takeID: takeID, reason: reason, untranslated: untranslated),
+        binding: .install(deliver: { _ in }, onExpire: nil, isStillWanted: isStillWanted),
+        relay: relay)
+    case .retainedTranslationWarning(let takeID, let isStillWanted):
+      // #5005: the same binding as the late clipboard notice, for the same pre-render question.
+      handle(
+        .retainedTranslationWarning(takeID: takeID),
         binding: .install(deliver: { _ in }, onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
     }

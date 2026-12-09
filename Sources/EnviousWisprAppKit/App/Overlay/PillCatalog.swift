@@ -1,5 +1,6 @@
 import CoreGraphics
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprPipeline
 import Foundation
 
@@ -570,6 +571,22 @@ enum PillCatalog {
   /// intent stays the untranslated toast's, so it has no request case of its own.
   static func untranslatedClipboardFallback(id: PresentationID) -> PillDefinition {
     clipboardFallback(id: id, text: DictationNarrator.clipboardFallbackUntranslatedText)
+  }
+
+  /// #5005: the translation warning's words for an Escape Recovery Undo of a take whose
+  /// translation failed: `lead` (the copied sentence the delivery would show, if any), then the
+  /// existing translation sentence. The words the completion's own warning uses,
+  /// `PipelineStateChangeHandler.translationDisclosure(lead:setupReason:)` with no setup reason;
+  /// that owner is main-actor and internal to the pipeline module, so the reducer cannot call it,
+  /// and `PillCatalogRoundTripTests` pins this join equal to it for every lead the reducer
+  /// passes.
+  static func untranslatedDisclosure(lead: String?) -> String {
+    let trimmed = lead?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard !trimmed.isEmpty else { return PolishNotice.translationFailureText }
+    guard let last = trimmed.last, !".!?。！？".contains(last) else {
+      return "\(trimmed) \(PolishNotice.translationFailureText)"
+    }
+    return "\(trimmed). \(PolishNotice.translationFailureText)"
   }
 
   /// The clipboard-fallback pill, one owner for both wordings.
