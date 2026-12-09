@@ -22,9 +22,7 @@ struct TranslationMovedBanner: View {
             .font(.stRowTitle)
             .foregroundStyle(.stTextPrimary)
           Text(
-            verbatim: TranslationMovedCopy.body(
-              language: LanguageCatalog.entry(for: settings.translateKeyTarget.rawValue)
-                .displayName)
+            verbatim: TranslationMovedCopy.body(target: settings.translateKeyTarget)
           )
           .font(.stBody)
           .foregroundStyle(.stTextPrimary)
@@ -66,14 +64,49 @@ enum TranslationMovedCopy {
       comment: "History: title of the one-time notice that translation now has its own keybind.")
   }
 
-  /// `language` is the key's saved language, such as Spanish.
-  static func body(language: String) -> String {
+  /// `language` is the key's saved language, such as Spanish, as it reads mid-sentence.
+  /// `bundle` holds the strings table (tests pass one built from the shipping catalog).
+  static func body(language: String, bundle: Bundle = .main) -> String {
     String(
       localized:
         "Your normal record key no longer translates. To translate one dictation, set a key for Record and translate in Keybinds. Your language, \(language), is already chosen.",
+      bundle: bundle,
       comment:
         "History: the one-time translation notice. Record and translate is the name of a keybind; Keybinds is a Settings page. %@ is a language, such as Spanish."
     )
+  }
+
+  /// The notice sentence for the key's saved language, exactly as the banner shows it: the
+  /// language list's name, from the same strings table as the sentence, in sentence case.
+  static func body(target: DictationTranslationTarget, bundle: Bundle = .main) -> String {
+    let entry = LanguageCatalog.entry(for: target.rawValue)
+    let listName = bundle.localizedString(
+      forKey: entry.englishName, value: entry.displayName, table: nil)
+    return body(
+      language: sentenceLanguageName(
+        code: target.rawValue, listName: listName,
+        appLanguage: bundle.preferredLocalizations.first),
+      bundle: bundle)
+  }
+
+  /// The language's name as it reads inside the notice sentence. The language list starts every
+  /// name with a capital, but French, Spanish and many other languages write a language name in
+  /// lower case mid-sentence ("Votre langue, anglais, ..."). macOS's own name for `code` in the
+  /// app's language shows that language's habit: when it starts in lower case, the list name's
+  /// first letter is lowered too ("Azéri" becomes "azéri"). German ("Englisch") and English keep
+  /// the capital, and the translated list name is otherwise kept as it is.
+  static func sentenceLanguageName(code: String, listName: String, appLanguage: String?)
+    -> String
+  {
+    guard let appLanguage, let first = listName.first, first.isUppercase else { return listName }
+    let locale = Locale(identifier: appLanguage)
+    // Whisper's `jw` is Javanese, whose ISO code is `jv` (as `DictationTranslationTarget`).
+    guard
+      let systemFirst = locale.localizedString(forLanguageCode: code == "jw" ? "jv" : code)?
+        .first,
+      systemFirst.isLowercase
+    else { return listName }
+    return String(first).lowercased(with: locale) + listName.dropFirst()
   }
 
   static var openKeybindsTitle: String {
