@@ -244,6 +244,56 @@ import Testing
     #expect(result.kernelDriver.currentSessionConfig?.polishIntent == scenario.intent)
   }
 
+  /// #5005 §3.9 (Codex whole-diff round 4): in toggle mode a Record and translate press waits for
+  /// the meeting, then the model switches to one that cannot translate. The next ordinary Record
+  /// toggle is a new request, not "stop that wait": it waits in its place and starts its own
+  /// take when the meeting gives the engine back. Control: while Translate is still armed, the
+  /// same second toggle still ends the waiting press, as before.
+  @Test(arguments: [false, true])
+  func anOrdinaryToggleAfterAStaleTranslateWaitStartsItsOwnTake(stale: Bool) async {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held")
+      return
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let translatePress = Task { @MainActor in await toggle?(.translate) }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the Translate press never parked")
+      fx.engineLease.release(meeting)
+      await translatePress.value
+      return
+    }
+    if stale { controller.setRecordTranslatedEligible(false) }
+    let ordinaryPress = Task { @MainActor in await toggle?(.configured) }
+    if stale {
+      guard await fx.turnLog.waitFor(containing: "event=waiting", after: 1) else {
+        Issue.record("the ordinary press never queued")
+        fx.engineLease.release(meeting)
+        await translatePress.value
+        await ordinaryPress.value
+        return
+      }
+    }
+    await translatePress.value
+    #expect(fx.engineLease.release(meeting))
+    await ordinaryPress.value
+    if stale {
+      #expect(fx.kernelDriver.state.isActive, "the ordinary press was swallowed")
+      #expect(fx.kernelDriver.currentSessionConfig?.polishIntent == .configured)
+    } else {
+      #expect(fx.kernelDriver.state == .idle, "a second toggle no longer ends a live wait")
+      #expect(fx.engineLease.isBusy == false)
+    }
+  }
+
   /// #3973 C1: while a press waits for a meeting's engine turn, the INSTALLED callbacks reach
   /// the one request owner: the cancel shortcut is armed for the wait, and stop, cancel and a
   /// second toggle each end it and disarm cancel again.

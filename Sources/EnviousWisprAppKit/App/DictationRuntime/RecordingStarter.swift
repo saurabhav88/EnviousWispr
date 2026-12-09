@@ -174,6 +174,11 @@ final class RecordingStarter {
   /// Wired by `HotkeyController.install`, which owns the revision. Defaults closed: an unwired
   /// starter handed a revision starts nothing rather than a take its key may no longer allow.
   var isTranslateStartCurrent: @MainActor (UInt64) -> Bool = { _ in false }
+  /// #5005 §3.9: the eligibility revision of the Translate press now waiting for a meeting's
+  /// engine turn, tagged with that wait's serial so a superseded wait never clears a newer one.
+  /// Nil while nothing waits or the waiting press is not a Translate press.
+  private var waitingTranslateRevision: (wait: UInt64, revision: UInt64)?
+  private var waitSerial: UInt64 = 0
   let endMinting: @MainActor () -> Void
 
   var heartControlRecovery: HeartControlRecovery
@@ -500,6 +505,29 @@ final class RecordingStarter {
     return !isTranslateStartCurrent(revision)
   }
 
+  /// `pendingRequests.waitForTurn()`, remembering a waiting Translate press's revision so a later
+  /// toggle can tell a stale Translate wait from a live one.
+  private func waitForTurn(
+    translateEligibilityRevision: UInt64?
+  ) async -> PendingDictationRequests.Admission? {
+    waitSerial &+= 1
+    let serial = waitSerial
+    waitingTranslateRevision = translateEligibilityRevision.map { (serial, $0) }
+    defer { if waitingTranslateRevision?.wait == serial { waitingTranslateRevision = nil } }
+    return await pendingRequests.waitForTurn()
+  }
+
+  /// #5005 §3.9 (Codex whole-diff round 4): a Translate press still waiting for a meeting after
+  /// its key stopped being armed is no longer the user's live request. It is ended here, so the
+  /// next toggle press queues its own take instead of being read as "stop that wait". A live
+  /// Translate wait, and every other wait, is left to the toggle's ordinary rule.
+  private func endStaleWaitingTranslateStart() {
+    guard let waiting = waitingTranslateRevision, !isTranslateStartCurrent(waiting.revision)
+    else { return }
+    waitingTranslateRevision = nil
+    _ = pendingRequests.cancelPending()
+  }
+
   /// Whether the press that waited for `admission` was ended during its start-up (a release,
   /// Stop, cancel, second toggle, newer press or quit). Always false for a press that never
   /// waited: those keep their existing `lastUserStopAccess` checks only.
@@ -608,7 +636,10 @@ final class RecordingStarter {
         // CoreAudio restart while waiting for a meeting releases the granted token unused instead
         // of starting a recording without a new press.
         let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
-        guard let admission = await pendingRequests.waitForTurn() else {
+        guard
+          let admission = await waitForTurn(
+            translateEligibilityRevision: translateEligibilityRevision)
+        else {
           return .noRecording
         }
         // #5005 §3.9: a Translate press that waited while its key stopped being armed (or whose
@@ -941,7 +972,10 @@ final class RecordingStarter {
     // #3973 C1: a toggle while a press waits for its engine turn ends that wait. It is the
     // user's second press of the same control, so it means "stop", not another start.
     // Only while nothing records yet: once a session is running, the toggle is its ordinary stop.
-    if !activeDriver.state.isActive, pendingRequests.cancelPending() { return }
+    if !activeDriver.state.isActive {
+      endStaleWaitingTranslateStart()
+      if pendingRequests.cancelPending() { return }
+    }
     await toggle(
       source: source, preAdmitted: nil, polishIntent: polishIntent,
       translateEligibilityRevision: translateEligibilityRevision)
@@ -1029,7 +1063,10 @@ final class RecordingStarter {
           claimedEngineToken = token
         case .refused(by: .meeting):
           let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
-          guard let admission = await pendingRequests.waitForTurn() else { return }
+          guard
+            let admission = await waitForTurn(
+              translateEligibilityRevision: translateEligibilityRevision)
+          else { return }
           // #5005 §3.9: same stale-Translate give-back as the PTT path.
           if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration
             || translateStartIsStale(translateEligibilityRevision)
