@@ -132,7 +132,9 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
         lead: String?
       )] = [
         ("direct", false, nil, nil),
-        ("clipboard_only", false, nil, DictationNarrator.clipboardFallbackText),
+        // A clipboard fallback with a data-loss disclosure still folds into the one delayed
+        // warning; a plain clipboard fallback is shown at completion (asserted below).
+        ("clipboard_only", true, nil, "Couldn’t save to history"),
         (
           "direct", false, .deviceRemoved,
           DictationNarrator.copy(
@@ -181,6 +183,28 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
     #expect(axBox.reasons.isEmpty)
     #expect(terms.withholdsSetupCard)
     #expect(terms.translationNotice == nil)
+    // #5005: a plain clipboard fallback says "Copied" and the translation fact as ONE notice at
+    // completion, so nothing reaches the delayed slot.
+    let copyBox = WarningBox()
+    let copyTerms = makeHandler(recording: copyBox).handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Transcript(
+        text: "hello", backendType: .parakeet,
+        metrics: ExecutionMetrics(pasteTier: "clipboard_only")),
+      historySaved: true,
+      historySaveReason: nil,
+      interruptionDisclosure: nil,
+      translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+    #expect(copyBox.reasons.isEmpty)
+    #expect(copyTerms.withholdsSetupCard)
+    #expect(
+      PipelineStateChangeHandler.translationDisclosure(
+        lead: PipelineStateChangeDispatch.translationLeadSentence(for: .clipboardFallback),
+        setupReason: nil
+      ).hasPrefix(DictationNarrator.clipboardFallbackText))
   }
 
   // MARK: - #1714: the terminal stamps, driven through the PRODUCTION owners
