@@ -135,11 +135,17 @@ enum KeybindsSettingsCopy {
       "Keybinds, Record and translate: the label before the chosen language, and the title of the language window.")
   static let translateIntoChange = LocalizedStringResource(
     "Change", comment: "Settings: button that opens the other choices for a setting.")
-  /// The greyed row's reason. "AI Polish" is the page the link under it opens.
+  /// The greyed row's reason, as Markdown: "AI Polish" is an inline link to that Settings page.
   static let translateUnavailable = LocalizedStringResource(
-    "To turn this on, choose a cloud model in AI Polish.",
+    "To turn this on, choose a cloud model in [AI Polish](enviouswispr://settings/ai-polish).",
     comment:
-      "Keybinds, Record and translate: why the keybind is greyed out. AI Polish is the name of a Settings page.")
+      "Keybinds, Record and translate: why the keybind is greyed out. Markdown: keep the link target in parentheses exactly as written and translate only the words in square brackets, which are the name of a Settings page.")
+  /// The same sentence without the link markup: what VoiceOver says and what logs read.
+  static var translateUnavailablePlain: String {
+    let markdown = String(localized: translateUnavailable)
+    guard let attributed = try? AttributedString(markdown: markdown) else { return markdown }
+    return String(attributed.characters)
+  }
   static func changeTranslateLanguage(_ language: String) -> String {
     String(
       localized: "Change translation language, \(language)",
@@ -326,7 +332,7 @@ enum KeybindRowAvailability {
   /// What VoiceOver hears as the key field's hint while it cannot capture; nil while it can.
   static func unavailableReason(role: ShortcutRole, recordTranslatedEligible: Bool) -> String? {
     captureEnabled(role: role, recordTranslatedEligible: recordTranslatedEligible)
-      ? nil : String(localized: KeybindsSettingsCopy.translateUnavailable)
+      ? nil : KeybindsSettingsCopy.translateUnavailablePlain
   }
 
   /// Whether the Record and translate row shows its "choose a cloud model" note.
@@ -352,7 +358,11 @@ struct TranslateKeyAccessoryModel {
     KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: isEligible)
   }
 
-  var reason: String { String(localized: KeybindsSettingsCopy.translateUnavailable) }
+  /// The reason without link markup (spoken hint).
+  var reason: String { KeybindsSettingsCopy.translateUnavailablePlain }
+
+  /// The reason as Markdown, for the note that draws "AI Polish" as an inline link.
+  var reasonMarkdown: String { String(localized: KeybindsSettingsCopy.translateUnavailable) }
 
   /// Change's VoiceOver name: distinct from the key field's "Record and translate keybind".
   var changeAccessibilityLabel: String {
@@ -428,17 +438,8 @@ struct TranslateKeyLanguageAccessory: View {
         .accessibilityIdentifier("keybinds.recordTranslated.changeLanguage")
       }
       if model.showsReason {
-        InsetNotice(verbatim: model.reason) {
-          Button {
-            TranslateKeyAccessoryModel.openAIPolish(navigation)
-          } label: {
-            Text(verbatim: SettingsPage.aiPolish.label)
-          }
-          .buttonStyle(.plain)
-          .font(.stHelper)
-          .foregroundStyle(Color.stAccent)
-          .settingsHoverQuiet()
-          .accessibilityIdentifier("keybinds.recordTranslated.openAIPolish")
+        InsetNotice(linkedMarkdown: model.reasonMarkdown) {
+          TranslateKeyAccessoryModel.openAIPolish(navigation)
         }
         .fixedSize(horizontal: false, vertical: true)
       }

@@ -619,25 +619,25 @@
         }
       }
     },
-    "To turn this on, choose a cloud model in AI Polish." : {
-      "comment" : "Keybinds, Record and translate: why the keybind is greyed out. AI Polish is the name of a Settings page.",
+    "To turn this on, choose a cloud model in [AI Polish](enviouswispr://settings/ai-polish)." : {
+      "comment" : "Keybinds, Record and translate: why the keybind is greyed out. Markdown: keep the link target in parentheses exactly as written and translate only the words in square brackets, which are the name of a Settings page.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle zum Aktivieren ein Cloud-Modell in der KI-Nachbearbeitung."
+            "value" : "Wähle zum Aktivieren ein Cloud-Modell in der [KI-Nachbearbeitung](enviouswispr://settings/ai-polish)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour l’activer, choisissez un modèle dans le cloud dans Retouche IA."
+            "value" : "Pour l’activer, choisissez un modèle dans le cloud dans [Retouche IA](enviouswispr://settings/ai-polish)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para activarlo, elige un modelo en la nube en Pulido con IA."
+            "value" : "Para activarlo, elige un modelo en la nube en [Pulido con IA](enviouswispr://settings/ai-polish)."
           }
         }
       }
