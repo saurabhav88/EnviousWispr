@@ -97,7 +97,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-dictation-livePreview
 **Dictation > Live Preview.** Shows words on screen while you speak and picks the preview engine and languages.
-- **Top to bottom:** tab strip (Live Preview selected), LIVE PREVIEW ("Runs on this Mac. Nothing you say is sent anywhere."), PREVIEW ENGINE, LANGUAGES ("1 of 2 installed on this Mac").
+- **Top to bottom:** tab strip (Live Preview selected), LIVE PREVIEW ("Runs on this Mac. Nothing you say is sent anywhere."), PREVIEW ENGINE, LANGUAGES ("1 of 2 on this Mac").
 - **Controls:** Show words while you speak: switch (on) with green "Ready" status; dropdown "English / you picked this". Engine summary card: Apple ("Uses language packs supplied by macOS.", "Ready"), Universal ("This version of EnviousWispr cannot run that preview engine."). Install new languages: row with chevron.
 - **Buttons:** Change (outlined), Compare engines (link, outward arrow).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, SettingsSummaryCard.

@@ -11,6 +11,6 @@ enum EngineSummaryCopy {
   static let auto = String(localized: "Auto", comment: "Settings: prefix identifying automatic language mode.")
 
   static func installedPacks(installed: Int, total: Int) -> String {
-    String(localized: "\(installed) of \(total) installed on this Mac", comment: "Live Preview: actual installed and total language counts from the loaded macOS inventory.")
+    String(localized: "\(installed) of \(total) on this Mac", comment: "Live Preview Languages row: languages installed on this Mac out of all the languages macOS offers. Not \"installed\", so it does not read as the Installed list in the Languages window (#5282).")
   }
 }
