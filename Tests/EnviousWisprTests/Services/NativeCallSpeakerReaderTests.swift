@@ -787,6 +787,33 @@ struct NativeCallSpeakerReaderTests {
     #expect(reading.speaking == ["Lee, Dana", "Alex Rivera"])
   }
 
+  /// #5296 (founder screenshot, 2026-12-09): Teams adds "Has control of production tools" after
+  /// the name of a person who holds the meeting's production controls. It is a status, not a name.
+  @Test(
+    "Teams: the production tools status never becomes part of a name",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5296", "production tools in names"))
+  func teamsProductionToolsStatus() {
+    let status = "Has control of production tools"
+    let reading = TeamsAppSpeakerReader.read(windows: [
+      window(
+        "Meeting",
+        [
+          CallAXNode(role: "AXRow", description: "Dozier, John, \(status), Presenter, Muted"),
+          CallAXNode(role: "AXRow", description: "Miller, Brynn, Organizer, \(status), Unmuted"),
+          CallAXNode(role: "AXRow", description: "Sam Lee, \(status), Presenter, Muted"),
+          CallAXNode(
+            role: "AXMenuItem", description: "Myself video, Sam Lee, \(status), Muted, Has context menu"),
+          CallAXNode(role: "AXGroup", description: "Dozier, John, \(status) is speaking"),
+        ])
+    ])
+    #expect(reading.roster.names == ["Dozier, John", "Miller, Brynn", "Sam Lee"])
+    #expect(reading.roster.selfNames == ["Sam Lee"])
+    #expect(reading.speaking == ["Dozier, John"])
+    #expect(
+      TeamsAppSpeakerReader.tileName("Miller, Brynn, \(status), muted, Context menu is available")
+        == "Miller, Brynn")
+  }
+
   /// SYNTHETIC: "Lee" and "Lee, Dana" on one call; only the full name is the user.
   @Test("Teams: a shorter roster name that prefixes the user's name is not the user")
   func teamsSelfCollision() {

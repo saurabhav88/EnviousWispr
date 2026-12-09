@@ -758,10 +758,13 @@ package enum TeamsAppSpeakerReader {
   ]
   /// The mute state that ends a roster row.
   static let muteStates: Set<String> = ["Muted", "Unmuted"]
+  /// Statuses Teams adds after a name on rows, tiles and the talker label (#5296: a person who
+  /// holds the meeting's production controls). Only exact observed values are removed.
+  static let statuses: Set<String> = ["Has control of production tools"]
   /// What follows the name on the user's own tile ("Muted, Has context menu").
-  static let tileStates: Set<String> = [
+  static let tileStates: Set<String> = statuses.union([
     "Muted", "Unmuted", "Has context menu", "Context menu is available",
-  ]
+  ])
 
   package static func read(windows: [CallAXWindow]) -> CallSpeakerReading {
     var speaking: [String] = []
@@ -969,7 +972,7 @@ package enum TeamsAppSpeakerReader {
   }
 
   /// What follows the name on another participant's gallery tile (C1 Teams run, 2026-10-28).
-  static let galleryTileStates: Set<String> = ["muted", "Context menu is available"]
+  static let galleryTileStates: Set<String> = statuses.union(["muted", "Context menu is available"])
 
   /// `In this meeting, 4 total` or `In this meeting, 4 total Mute all` → 4. Any other text → nil.
   static func meetingCount(_ label: String) -> Int? {
@@ -983,13 +986,15 @@ package enum TeamsAppSpeakerReader {
     return Int(digits)
   }
 
-  /// `Alex Rivera (Guest), Meeting guest, Muted` → `Alex Rivera`. Read from the end: an optional
-  /// mute state, then exactly one role; everything before is the name, so a role word inside a
-  /// name survives. A row without that ending (the "In this meeting, 4 total" header) is not a
-  /// person.
+  /// `Alex Rivera (Guest), Meeting guest, Muted` → `Alex Rivera`. Read from the end: optional
+  /// mute state and statuses, then exactly one role; everything before is the name, so a role word
+  /// inside a name survives. A row without that ending (the "In this meeting, 4 total" header) is
+  /// not a person.
   static func rosterName(_ label: String) -> String? {
     var parts = label.components(separatedBy: ", ")
-    if let last = parts.last, muteStates.contains(last) { parts.removeLast() }
+    while let last = parts.last, muteStates.contains(last) || statuses.contains(last) {
+      parts.removeLast()
+    }
     guard let role = parts.popLast(), roles.contains(role) else { return nil }
     let name = displayName(parts.joined(separator: ", "))
     return name.isEmpty ? nil : name
@@ -1000,7 +1005,12 @@ package enum TeamsAppSpeakerReader {
   /// Microsoft documents for people from another organization. One trailing tag is removed.
   static let identityTags = [guestSuffix, " (Unverified)", " (External)"]
 
-  static func displayName(_ raw: String) -> String {
+  /// Trailing statuses are removed first (`Dozier, John, Has control of production tools` →
+  /// `Dozier, John`), then one identity tag.
+  static func displayName(_ label: String) -> String {
+    var parts = label.components(separatedBy: ", ")
+    while parts.count > 1, let last = parts.last, statuses.contains(last) { parts.removeLast() }
+    let raw = parts.joined(separator: ", ")
     guard let tag = identityTags.first(where: { raw.hasSuffix($0) }) else { return raw }
     return String(raw.dropLast(tag.count))
   }
