@@ -174,10 +174,11 @@ final class RecordingStarter {
   /// Wired by `HotkeyController.install`, which owns the revision. Defaults closed: an unwired
   /// starter handed a revision starts nothing rather than a take its key may no longer allow.
   var isTranslateStartCurrent: @MainActor (UInt64) -> Bool = { _ in false }
-  /// #5005 §3.9: the eligibility revision of the Translate press now waiting for a meeting's
-  /// engine turn, tagged with that wait's serial so a superseded wait never clears a newer one.
-  /// Nil while nothing waits or the waiting press is not a Translate press.
-  private var waitingTranslateRevision: (wait: UInt64, revision: UInt64)?
+  /// #5005 §3.9: the Translate press this starter's request owner (`pendingRequests`) holds for
+  /// it, waiting (`ticket` nil) or admitted and still starting up (`ticket` set), with the
+  /// eligibility revision its press carried. Tagged with the wait's serial so a superseded wait
+  /// never clears a newer one. Nil when the owner holds no Translate press of ours.
+  private var trackedTranslateRequest: (wait: UInt64, revision: UInt64, ticket: UUID?)?
   private var waitSerial: UInt64 = 0
   let endMinting: @MainActor () -> Void
 
@@ -505,28 +506,49 @@ final class RecordingStarter {
     return !isTranslateStartCurrent(revision)
   }
 
-  /// `pendingRequests.waitForTurn()`, remembering a waiting Translate press's revision so a later
-  /// toggle can tell a stale Translate wait from a live one.
+  /// `pendingRequests.waitForTurn()` for one press. A Translate press whose key changed before it
+  /// joins the queue does not join it (so it never arms Escape); one that joins is tracked through
+  /// the wait and, once admitted, through its start-up, so `endStaleTranslateRequest` can end it
+  /// in either phase. The recheck and the owner's `pending` write have no await between them.
   private func waitForTurn(
     translateEligibilityRevision: UInt64?
   ) async -> PendingDictationRequests.Admission? {
+    if translateStartIsStale(translateEligibilityRevision) { return nil }
     waitSerial &+= 1
     let serial = waitSerial
-    waitingTranslateRevision = translateEligibilityRevision.map { (serial, $0) }
-    defer { if waitingTranslateRevision?.wait == serial { waitingTranslateRevision = nil } }
-    return await pendingRequests.waitForTurn()
+    trackedTranslateRequest = translateEligibilityRevision.map { (serial, $0, nil) }
+    let admission = await pendingRequests.waitForTurn()
+    if trackedTranslateRequest?.wait == serial {
+      if let admission {
+        trackedTranslateRequest?.ticket = admission.ticket
+      } else {
+        trackedTranslateRequest = nil
+      }
+    }
+    return admission
   }
 
-  /// #5005 §3.9 (Codex whole-diff rounds 4 and 5): a Translate press still waiting for a meeting
-  /// after its key's eligibility changed is no longer the user's live request. It is ended here,
-  /// when the eligibility changes (`HotkeyController.setRecordTranslatedEligible`) and again at
-  /// the next toggle, so the wait neither keeps the Cancel shortcut armed nor swallows the next
-  /// toggle as "stop that wait". A live Translate wait, and every other wait, is left alone.
-  func endStaleWaitingTranslateStart() {
-    guard let waiting = waitingTranslateRevision, !isTranslateStartCurrent(waiting.revision)
+  /// #5005 §3.9 (Codex whole-diff rounds 4 to 6): a Translate press still waiting for a meeting,
+  /// or admitted after that wait and still starting up, after its key's eligibility changed is no
+  /// longer the user's live request. It is ended here, when the eligibility changes
+  /// (`HotkeyController.setRecordTranslatedEligible`) and again at the next toggle, so it neither
+  /// keeps the Cancel shortcut armed nor swallows the next toggle as "stop that wait". A live
+  /// Translate request, and every other request, is left alone.
+  ///
+  /// Phases and their owners: the run folder's STALE-TRANSLATE-PRESS-ENUMERATION.md (#5005).
+  func endStaleTranslateRequest() {
+    guard let tracked = trackedTranslateRequest, !isTranslateStartCurrent(tracked.revision)
     else { return }
-    waitingTranslateRevision = nil
-    _ = pendingRequests.cancelPending()
+    trackedTranslateRequest = nil
+    if let ticket = tracked.ticket {
+      // Admitted and starting up: end that start-up only. It gives the turn back at its next
+      // `endedDuringStartUp` check, and Escape disarms now.
+      pendingRequests.endStarting(ticket)
+    } else {
+      // Still waiting: the owner's pending request is this one (a newer wait replaces the
+      // tracking, and its own press supersedes this wait).
+      pendingRequests.cancelPending()
+    }
   }
 
   /// Whether the press that waited for `admission` was ended during its start-up (a release,
@@ -974,7 +996,7 @@ final class RecordingStarter {
     // user's second press of the same control, so it means "stop", not another start.
     // Only while nothing records yet: once a session is running, the toggle is its ordinary stop.
     if !activeDriver.state.isActive {
-      endStaleWaitingTranslateStart()
+      endStaleTranslateRequest()
       if pendingRequests.cancelPending() { return }
     }
     await toggle(

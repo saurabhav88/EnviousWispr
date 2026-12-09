@@ -78,7 +78,7 @@ final class HotkeyController {
     // A Translate press still waiting for a meeting's engine turn is no longer the user's request
     // once its key changed: end it now, so the wait does not keep the Cancel shortcut (Escape)
     // armed for a recording that can never start. Other waits and running takes are untouched.
-    if changed { starter.endStaleWaitingTranslateStart() }
+    if changed { starter.endStaleTranslateRequest() }
   }
 
   /// #5005 §3.9: a Translate start admitted under `revision` may still create its take only while

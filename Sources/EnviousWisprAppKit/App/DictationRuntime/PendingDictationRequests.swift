@@ -171,6 +171,15 @@ final class PendingDictationRequests {
       return true
     }
     guard let ticket = starting else { return false }
+    return endStarting(ticket)
+  }
+
+  /// Ends the admitted press `ticket` while it still starts up, and no other request: its next
+  /// `isStillStarting` check reads false, so it gives the turn back. Returns whether it was still
+  /// starting. #5005: a Record and translate press whose key changed during its start-up.
+  @discardableResult
+  func endStarting(_ ticket: UUID) -> Bool {
+    guard starting == ticket else { return false }
     starting = nil
     log("dictation_turn request=\(ticket.uuidString) event=ended_during_start")
     return true
