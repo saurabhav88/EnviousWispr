@@ -1,0 +1,27 @@
+{
+  "meetings.tab.models": {
+    "language": "zh",
+    "title": "转写",
+    "words": [
+      "会议转写设置",
+      "发言人标签"
+    ],
+    "phrases": [
+      "EnviousMeet 转写选项卡",
+      "会议实时预览和会后转写设置",
+      "怎么在会议文字稿里区分发言人"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "zh",
+    "title": "转写模型",
+    "words": [
+      "会议转写模型",
+      "会后转写引擎"
+    ],
+    "phrases": [
+      "更换会后转写模型",
+      "用哪个模型生成完整会议文字稿"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "meetings.tab.models": {
+    "language": "sk",
+    "title": "prepis",
+    "words": [],
+    "phrases": [
+      "karta prepisu v EnviousMeet",
+      "nastavenia prepisu stretnutí",
+      "kto čo povedal v prepise stretnutia"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "sk",
+    "title": "model prepisu",
+    "words": [
+      "model prepisu stretnutí"
+    ],
+    "phrases": [
+      "zmeniť model prepisu po skončení stretnutia",
+      "Parakeet alebo Whisper na úplný prepis stretnutia"
+    ]
+  }
+}

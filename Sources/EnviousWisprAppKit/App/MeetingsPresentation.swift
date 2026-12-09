@@ -281,7 +281,7 @@ enum MeetingsPresentation {
     case .off(.notSetUp):
       return String(
         localized:
-          "Live Preview is not set up. Choose an engine in EnviousMeet settings, Models, Live Preview.",
+          "Live Preview is not set up. Choose an engine in EnviousMeet settings, Transcription, Live Preview.",
         comment: "History, a recording meeting: no Live Preview engine and language are chosen yet.")
     case .off(.engineNotDownloaded(.apple, let language)) where recordingEnded:
       return String(
@@ -290,7 +290,7 @@ enum MeetingsPresentation {
     case .off(.engineNotDownloaded(.apple, let language)):
       return String(
         localized:
-          "Live Preview needs Apple's \(language) model. Download it in EnviousMeet settings, Models, Live Preview.",
+          "Live Preview needs Apple's \(language) model. Download it in EnviousMeet settings, Transcription, Live Preview.",
         comment: "History, a recording meeting: Apple's meeting speech model for the chosen language is not downloaded. The placeholder is a language name.")
     case .off(.engineNotDownloaded(.universal, _)) where recordingEnded:
       return String(
@@ -299,7 +299,7 @@ enum MeetingsPresentation {
     case .off(.engineNotDownloaded(.universal, _)):
       return String(
         localized:
-          "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Models, Live Preview.",
+          "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview.",
         comment: "History, a recording meeting: the Universal engine chosen for Live Preview is not downloaded.")
     case .off(.previousStillClosing) where recordingEnded:
       return String(

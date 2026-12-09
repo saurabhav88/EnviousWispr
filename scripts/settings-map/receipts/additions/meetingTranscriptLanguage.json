@@ -8,7 +8,9 @@
    ],
    "phrases": [
     "تغيير لغة النص الكامل بعد انتهاء الاجتماع",
-    "تحديد لغة تفريغ الاجتماع التالي تلقائيا"
+    "تحديد لغة تفريغ الاجتماع التالي تلقائيا",
+    "تفعيل اكتشاف اللغة تلقائيًا لتفريغ الاجتماع كاملًا",
+    "إيقاف اكتشاف اللغة تلقائيًا في تفريغ الاجتماع"
    ]
   },
   "bg": {
@@ -18,7 +20,9 @@
    ],
    "phrases": [
     "смяна на езика на транскрипцията от срещата",
-    "език на пълния текст след срещата"
+    "език на пълния текст след срещата",
+    "автоматично разпознаване на езика за пълната транскрипция на срещата",
+    "транскрипцията на срещата сама да разпознава езика"
    ]
   },
   "cs": {
@@ -26,7 +30,9 @@
    "words": [],
    "phrases": [
     "změnit jazyk úplného přepisu po skončení schůzky",
-    "automaticky rozpoznat jazyk úplného přepisu schůzky"
+    "automaticky rozpoznat jazyk úplného přepisu schůzky",
+    "zapnout automatické rozpoznání jazyka pro úplný přepis schůzky",
+    "vypnout automatické rozpoznání jazyka přepisu v EnviousMeet"
    ]
   },
   "da": {
@@ -34,14 +40,22 @@
    "words": [],
    "phrases": [
     "vælg sprog for den fulde transskription efter mødet",
-    "registrér automatisk sproget til mødets fulde transskription"
+    "registrér automatisk sproget til mødets fulde transskription",
+    "slå automatisk sproggenkendelse til for transskriptionen efter mødet",
+    "lad EnviousMeet genkende sproget automatisk i den fulde transskription"
    ]
   },
   "de": {
-   "words": [],
+   "words": [
+    "Transkript",
+    "Spracherkennung",
+    "automatisch"
+   ],
    "phrases": [
     "ändere die Sprache für das vollständige Transkript nach dem Meeting",
-    "in welcher Sprache wird das vollständige Transkript nach dem Meeting erstellt"
+    "in welcher Sprache wird das vollständige Transkript nach dem Meeting erstellt",
+    "Sprache des Transkripts automatisch erkennen",
+    "automatische Spracherkennung im Meeting"
    ]
   },
   "el": {
@@ -49,14 +63,18 @@
    "words": [],
    "phrases": [
     "αλλαγή γλώσσας της πλήρους απομαγνητοφώνησης της συνάντησης",
-    "γλώσσα του πλήρους κειμένου μετά τη συνάντηση"
+    "γλώσσα του πλήρους κειμένου μετά τη συνάντηση",
+    "αυτόματη αναγνώριση γλώσσας στην απομαγνητοφώνηση της συνάντησης",
+    "να αναγνωρίζεται αυτόματα η γλώσσα στο πλήρες κείμενο μετά τη συνάντηση"
    ]
   },
   "en": {
    "words": [],
    "phrases": [
     "change meeting transcript language",
-    "language of the full transcript after a meeting"
+    "language of the full transcript after a meeting",
+    "automatically detect the language for the full meeting transcript",
+    "turn off automatic language detection for meeting transcripts"
    ]
   },
   "es": {
@@ -64,7 +82,9 @@
    "phrases": [
     "cambiar el idioma de la transcripción completa de la reunión",
     "detectar automáticamente el idioma de la transcripción final de la reunión",
-    "idioma de la transcripción que se genera al terminar la reunión"
+    "idioma de la transcripción que se genera al terminar la reunión",
+    "activar la detección automática del idioma en la transcripción final de la reunión",
+    "desactivar la detección automática del idioma al transcribir de nuevo una reunión"
    ]
   },
   "et": {
@@ -72,7 +92,9 @@
    "words": [],
    "phrases": [
     "muuda koosoleku järel valmiva transkriptsiooni keelt",
-    "tuvasta koosoleku lõpliku transkriptsiooni keel automaatselt"
+    "tuvasta koosoleku lõpliku transkriptsiooni keel automaatselt",
+    "lülita koosoleku transkriptsiooni keele automaatne tuvastamine sisse",
+    "lülita koosoleku transkriptsiooni keele automaatne tuvastamine välja"
    ]
   },
   "fi": {
@@ -80,14 +102,18 @@
    "words": [],
    "phrases": [
     "vaihda kokouksen lopullisen litteroinnin kieli",
-    "kokouksen jälkeen tehtävän litteroinnin kieli"
+    "kokouksen jälkeen tehtävän litteroinnin kieli",
+    "tunnista kokouksen litteroinnin kieli automaattisesti",
+    "kokouksen jälkeisen litteroinnin automaattinen kielentunnistus"
    ]
   },
   "fr": {
    "words": [],
    "phrases": [
     "choisir la langue de la transcription complète des prochaines réunions",
-    "langue du texte intégral après la réunion"
+    "langue du texte intégral après la réunion",
+    "détecter automatiquement la langue pour transcrire la réunion une fois terminée",
+    "désactiver la détection automatique de la langue pour la transcription des réunions"
    ]
   },
   "hi": {
@@ -95,7 +121,9 @@
    "words": [],
    "phrases": [
     "मीटिंग के बाद बनने वाली पूरी ट्रांसक्रिप्ट की भाषा बदलें",
-    "मीटिंग की पूरी ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानें"
+    "मीटिंग की पूरी ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानें",
+    "मीटिंग के बाद बनने वाली ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानना चालू करें",
+    "मीटिंग की ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानना बंद करें"
    ]
   },
   "hr": {
@@ -103,7 +131,9 @@
    "words": [],
    "phrases": [
     "promijeni jezik prijepisa koji se izrađuje nakon sastanka",
-    "jezik cijelog prijepisa nakon sastanka"
+    "jezik cijelog prijepisa nakon sastanka",
+    "automatski prepoznaj jezik za prijepis nakon sastanka",
+    "isključi automatsko prepoznavanje jezika prijepisa sastanka"
    ]
   },
   "hu": {
@@ -111,7 +141,9 @@
    "words": [],
    "phrases": [
     "megbeszélés után készülő teljes átirat nyelvét módosítanám",
-    "a megbeszélés teljes átiratához automatikus nyelvfelismerést szeretnék"
+    "a megbeszélés teljes átiratához automatikus nyelvfelismerést szeretnék",
+    "automatikus nyelvfelismerés bekapcsolása a megbeszélés utáni átirathoz",
+    "automatikus nyelvfelismerés kikapcsolása a megbeszélés utáni átirathoz"
    ]
   },
   "it": {
@@ -119,7 +151,9 @@
    "words": [],
    "phrases": [
     "cambiare la lingua della trascrizione della riunione",
-    "lingua del testo completo dopo la riunione"
+    "lingua del testo completo dopo la riunione",
+    "riconoscere automaticamente la lingua per la trascrizione dopo la riunione",
+    "trascrivere la riunione senza scegliere la lingua"
    ]
   },
   "ja": {
@@ -127,7 +161,9 @@
    "words": [],
    "phrases": [
     "会議終了後に作成される文字起こしの言語を変える",
-    "会議の全文文字起こしの言語を自動検出する"
+    "会議の全文文字起こしの言語を自動検出する",
+    "会議後の全文文字起こしで言語の自動判定をオンにする",
+    "会議後の文字起こしの言語自動判定をオフにする"
    ]
   },
   "ko": {
@@ -137,7 +173,9 @@
    ],
    "phrases": [
     "회의 녹취록 언어 바꾸기",
-    "회의 후 작성되는 전체 녹취록의 언어"
+    "회의 후 작성되는 전체 녹취록의 언어",
+    "회의 녹취록 언어 자동으로 인식하기",
+    "회의 후 녹취록 언어 자동 감지 끄기"
    ]
   },
   "lt": {
@@ -145,7 +183,8 @@
    "words": [],
    "phrases": [
     "pakeisti po susitikimo parengiamos transkripcijos kalbą",
-    "visos susitikimo transkripcijos kalba"
+    "visos susitikimo transkripcijos kalba",
+    "automatiškai nustatyti kalbą transkribuojant susitikimą"
    ]
   },
   "lv": {
@@ -155,7 +194,9 @@
    ],
    "phrases": [
     "mainīt pēc sapulces veidotā atšifrējuma valodu",
-    "automātiski noteikt pilnā sapulces atšifrējuma valodu"
+    "automātiski noteikt pilnā sapulces atšifrējuma valodu",
+    "ieslēgt automātisku valodas noteikšanu sapulces atšifrējumam",
+    "izslēgt automātisku valodas noteikšanu sapulces atšifrējumam"
    ]
   },
   "mt": {
@@ -163,7 +204,9 @@
    "words": [],
    "phrases": [
     "ibdel il-lingwa tat-traskrizzjoni sħiħa wara l-laqgħa",
-    "lingwa tat-test sħiħ wara l-laqgħa"
+    "lingwa tat-test sħiħ wara l-laqgħa",
+    "agħraf il-lingwa awtomatikament għat-traskrizzjoni sħiħa wara l-laqgħa",
+    "itfi l-għarfien awtomatiku tal-lingwa għat-traskrizzjoni tal-laqgħa"
    ]
   },
   "nl": {
@@ -171,7 +214,9 @@
    "words": [],
    "phrases": [
     "taal van het vergaderingstranscript wijzigen",
-    "taal kiezen voor het volledige transcript na de vergadering"
+    "taal kiezen voor het volledige transcript na de vergadering",
+    "taal automatisch herkennen voor het volledige transcript na de vergadering",
+    "vergadering automatisch uitschrijven zonder zelf een taal te kiezen"
    ]
   },
   "pl": {
@@ -179,7 +224,9 @@
    "words": [],
    "phrases": [
     "zmień język pełnej transkrypcji po spotkaniu",
-    "automatycznie wykrywaj język transkrypcji po spotkaniu"
+    "automatycznie wykrywaj język transkrypcji po spotkaniu",
+    "włącz automatyczne wykrywanie języka transkrypcji po spotkaniu w EnviousMeet",
+    "wyłącz automatyczne rozpoznawanie języka pełnej transkrypcji spotkania"
    ]
   },
   "pt": {
@@ -189,7 +236,9 @@
    ],
    "phrases": [
     "mudar o idioma da transcrição completa da reunião",
-    "idioma do texto completo após a reunião"
+    "idioma do texto completo após a reunião",
+    "detectar automaticamente o idioma para a transcrição completa da reunião",
+    "transcrever a reunião depois que terminar sem escolher o idioma"
    ]
   },
   "ro": {
@@ -197,7 +246,9 @@
    "words": [],
    "phrases": [
     "schimbă limba transcrierii complete de după întâlnire",
-    "detectează automat limba transcrierii complete a întâlnirii"
+    "detectează automat limba transcrierii complete a întâlnirii",
+    "activează detectarea automată a limbii pentru transcrierea de după întâlnire",
+    "transcrie întâlnirea fără să aleg manual limba"
    ]
   },
   "ru": {
@@ -207,7 +258,9 @@
    ],
    "phrases": [
     "выбрать язык полной расшифровки встречи",
-    "язык полного текста после встречи"
+    "язык полного текста после встречи",
+    "автоматически определять язык полной расшифровки встречи",
+    "не выбирать язык расшифровки встречи вручную"
    ]
   },
   "sk": {
@@ -217,7 +270,9 @@
    ],
    "phrases": [
     "zmeniť jazyk úplného prepisu stretnutia",
-    "jazyk prepisu vytvoreného po skončení stretnutia"
+    "jazyk prepisu vytvoreného po skončení stretnutia",
+    "automaticky rozpoznať jazyk pri úplnom prepise stretnutia",
+    "prepis stretnutia bez ručného výberu jazyka"
    ]
   },
   "sl": {
@@ -225,7 +280,9 @@
    "words": [],
    "phrases": [
     "spremeni jezik celotnega prepisa po sestanku",
-    "jezik celotnega prepisa po sestanku"
+    "jezik celotnega prepisa po sestanku",
+    "samodejno prepoznaj jezik za celoten prepis sestanka",
+    "vklopi samodejno zaznavanje jezika za prepis po sestanku"
    ]
   },
   "sv": {
@@ -235,7 +292,9 @@
    ],
    "phrases": [
     "ändra språk för hela transkriptet efter mötet",
-    "identifiera språket automatiskt för mötestranskriptet"
+    "identifiera språket automatiskt för mötestranskriptet",
+    "slå på automatisk språkidentifiering för mötestranskriptet",
+    "stäng av automatisk språkidentifiering för mötestranskriptet"
    ]
   },
   "tr": {
@@ -245,7 +304,9 @@
    ],
    "phrases": [
     "toplantı bittikten sonra oluşturulan dökümün dilini değiştir",
-    "toplantı sonrası tam metnin dili"
+    "toplantı sonrası tam metnin dili",
+    "toplantı dökümü için konuşulan dili otomatik algıla",
+    "toplantı sonrası dökümün dilini kendisi bulsun"
    ]
   },
   "uk": {
@@ -253,7 +314,9 @@
    "words": [],
    "phrases": [
     "змінити мову повної стенограми після завершення зустрічі",
-    "автоматично визначати мову стенограми зустрічі"
+    "автоматично визначати мову стенограми зустрічі",
+    "увімкнути автоматичне визначення мови повної стенограми зустрічі",
+    "вимкнути автовизначення мови стенограми в EnviousMeet"
    ]
   },
   "vi": {
@@ -261,7 +324,9 @@
    "words": [],
    "phrases": [
     "đổi ngôn ngữ bản chép lời cuộc họp",
-    "ngôn ngữ bản chép lời đầy đủ sau cuộc họp"
+    "ngôn ngữ bản chép lời đầy đủ sau cuộc họp",
+    "tự động nhận diện ngôn ngữ cho bản chép lời cuộc họp",
+    "chép lời sau cuộc họp mà không cần chọn ngôn ngữ"
    ]
   },
   "zh": {
@@ -272,7 +337,9 @@
    ],
    "phrases": [
     "更改会后完整逐字稿的语言",
-    "自动识别会后转写文本的语言"
+    "自动识别会后转写文本的语言",
+    "会后转写时自动识别语言",
+    "关闭会后转写的语言自动识别"
    ]
   }
  }

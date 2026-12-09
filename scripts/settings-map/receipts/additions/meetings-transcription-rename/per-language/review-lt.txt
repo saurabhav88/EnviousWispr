@@ -1,0 +1,22 @@
+{
+  "meetings.tab.models": {
+    "language": "lt",
+    "title": "transkripcija",
+    "words": [],
+    "phrases": [
+      "EnviousMeet transkripcijos skirtukas",
+      "susitikimų transkripcijos nustatymai",
+      "kas ką pasakė per susitikimą"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "lt",
+    "title": "transkripcijos modelis",
+    "words": [],
+    "phrases": [
+      "pakeisti susitikimo transkripcijos modelį",
+      "Parakeet ar Whisper susitikimų transkripcijai",
+      "kuris modelis transkribuoja įrašą po susitikimo"
+    ]
+  }
+}

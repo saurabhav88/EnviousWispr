@@ -1,0 +1,21 @@
+{
+  "meetings.tab.models": {
+    "language": "mt",
+    "title": "traskrizzjoni",
+    "words": [],
+    "phrases": [
+      "settings ta’ traskrizzjoni f’EnviousMeet",
+      "tab ta’ traskrizzjoni għal laqgħat",
+      "min qal xiex f’EnviousMeet"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "mt",
+    "title": "mudell ta’ traskrizzjoni",
+    "words": [],
+    "phrases": [
+      "mudell għal traskrizzjoni sħiħa wara laqgħa",
+      "agħżel Parakeet jew Whisper għal traskrizzjoni ta’ laqgħa"
+    ]
+  }
+}

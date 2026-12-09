@@ -386,12 +386,14 @@ struct SettingsArrivalFocusTests {
     (
       "meetings.models",
       [
-        .meetingLiveWordsApple, .meetingLiveWordsUniversal, .meetingTranscriptEngine,
-        .meetingTranscriptEngineChange, .meetingTranscriptAutoDetect, .meetingTranscriptLanguage,
+        // #5282: both engine rows match: the row and its Change are controls; the engine cards
+        // live in the Change window, not on the page.
+        .meetingLiveWords, .meetingLiveWordsChange, .meetingLiveWordsLanguage,
+        .meetingTranscriptEngine, .meetingTranscriptEngineChange, .meetingTranscriptLanguage,
         .meetingsTabGeneral,
         .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
       ],
-      [.meetingLiveWords]
+      []
     ),
     // #4284: the call-app switches sit under the row's title, outside the row; a search for
     // "Notice calls in" must still land on a switch, not only on the heading.

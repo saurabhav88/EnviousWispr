@@ -4,55 +4,115 @@ import EnviousWisprModelDelivery
 import EnviousWisprServices
 import SwiftUI
 
-/// #4287 PR 2: EnviousMeet's Models tab (founder decisions 1-6): the Live words and Transcript
-/// engine cards, each a summary with Change and engine choice cards like dictation's Live Preview
-/// and Engine tabs, then the transcript's language under its engine. Every choice, status and
-/// download still comes from the app-owned row models, so closing Settings never drops a
-/// download and nothing here keeps a setting of its own.
+/// #5282: EnviousMeet's Transcription tab (was Models), in the order a meeting runs: During the
+/// call (Live Preview's engine and language), After the call (the transcription model and the
+/// transcript's language), Who said what (Speaker labels). Engine choices open in a window; every
+/// choice, status and download still comes from the app-owned row models, so closing Settings
+/// never drops a download and nothing here keeps a setting of its own.
 struct MeetingModelsTab: View {
   var body: some View {
     SettingsContentView {
       VStack(alignment: .leading, spacing: 20) {
-        VStack(alignment: .leading, spacing: 12) {
-          MeetingLiveWordsCard()
-          MeetingLiveLanguageRow()
-        }
-        VStack(alignment: .leading, spacing: 12) {
-          MeetingTranscriptEngineCard()
-          MeetingTranscriptLanguageSection()
-        }
+        MeetingLiveWordsCard()
+        MeetingTranscriptEngineCard()
         MeetingSpeakerLabelsCard()
       }
     }
   }
 }
 
-/// The heading, short line and "?" above an engine card, as the Live Preview engine section shows
-/// them. The heading names the card's setting; it is drawn as a plain heading because the card
-/// itself carries the setting's Settings Map place.
-private struct MeetingEngineCardIntro: View {
-  let rowTitle: String
-  let short: LocalizedStringResource
-  let help: LocalizedStringResource
+/// #5282: the window an engine's Change opens: the engine cards, a title and a close X (the
+/// language window's chrome). A pick saves at once and closes it.
+struct MeetingEngineSheet<Cards: View>: View {
+  let title: String
+  @ViewBuilder let cards: (_ dismiss: @escaping () -> Void) -> Cards
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-      Text(rowTitle.uppercased())
-        .font(.stSectionHeader)
-        .tracking(0.6)
-        .foregroundStyle(.stAccent)
-        .accessibilityAddTraits(.isHeader)
-      HStack(spacing: 6) {
-        Text(short)
-          .font(.stRowHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        SettingsInfoButton(rowTitle: rowTitle, tooltip: String(localized: help)) {
-          SettingsHelpText(text: String(localized: help))
+    VStack(spacing: 0) {
+      HStack(spacing: 8) {
+        Text(title)
+          .font(LanguageWindowFonts.title)
+          .foregroundStyle(Color.stTextPrimary)
+          .accessibilityAddTraits(.isHeader)
+        Spacer(minLength: 12)
+        Button {
+          dismiss()
+        } label: {
+          EnviousCloseGlyph()
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+          String(
+            localized: "Close",
+            comment: "EnviousMeet engine window: VoiceOver name of the close button.")
+        )
+        .keyboardShortcut(.cancelAction)
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      Divider().overlay(Color.stDivider)
+      ScrollView {
+        cards({ dismiss() })
+          .padding(16)
       }
     }
-    .padding(.leading, 4)
+    .background(Color.stPageBg)
+    // Three cards side by side need about 254 points each, or their spec values ("25 European
+    // languages") break mid-word; 820 = 3 x 254 + 2 gaps of 12 + 2 paddings of 16 (rounded).
+    .frame(minWidth: 820, idealWidth: 880, minHeight: 360)
+  }
+}
+
+/// #5282: an engine row's Change, which opens its window. Search arrival at the row or at
+/// Change lands here (the summary card's rule), and keyboard and VoiceOver focus come back to it
+/// when the window closes.
+struct MeetingEngineChangeButton: View {
+  let row: SettingsMapID
+  let change: SettingsMapID
+  let accessibilityLabel: LocalizedStringResource
+  @Binding var isPresented: Bool
+  @FocusState private var focused: Bool
+  @AccessibilityFocusState private var accessibilityFocused: Bool
+  @State private var openedFromKeyboard = false
+  @State private var openedFromAccessibility = false
+  @Environment(\.settingsArrivalFocusRequest) private var arrivalRequest
+  @Environment(\.settingsArrivalFocusTaken) private var arrivalTaken
+  @Environment(\.settingsArrivalFocusIsCurrent) private var arrivalIsCurrent
+
+  var body: some View {
+    Button {
+      openedFromKeyboard = focused
+      openedFromAccessibility = accessibilityFocused
+      isPresented = true
+    } label: {
+      EnviousButtonLabel(SettingsItemCopy.Shared.change, size: .medium)
+        .modifier(
+          EnviousButtonFace(
+            emphasis: .outlined, shape: .roundedRect, size: .medium, paintsEnabled: true))
+    }
+    .buttonStyle(.plain)
+    .fixedSize()
+    .settingsMapRegistration(change)
+    .focused($focused)
+    .accessibilityFocused($accessibilityFocused)
+    .accessibilityLabel(String(localized: accessibilityLabel))
+    .transformPreference(SettingsArrivalFocusKey.self) { [row, change] value in
+      for place in [row, change] where value[place] != .control { value[place] = .control }
+    }
+    .onChange(of: arrivalRequest, initial: true) { _, request in
+      guard let request, request.target == row || request.target == change,
+        request.kind == .control, arrivalIsCurrent(request)
+      else { return }
+      if NSApp.isFullKeyboardAccessEnabled { focused = true }
+      if NSWorkspace.shared.isVoiceOverEnabled { accessibilityFocused = true }
+      arrivalTaken(request)
+    }
+    .onChange(of: isPresented) { _, open in
+      guard !open else { return }
+      if openedFromKeyboard { focused = true }
+      if openedFromAccessibility { accessibilityFocused = true }
+    }
   }
 }
 
@@ -65,104 +125,124 @@ private func meetingStatusText(_ text: String) -> some View {
 
 // MARK: - Live words
 
-/// #4105 / #4287 PR 2: the Live words card. The summary names the engine; the status region keeps
-/// the status chip (#4320), state lines and Download, Try Again or Cancel; the language has its
-/// own row under the card (#4320, `MeetingLiveLanguageRow`); Change opens the Apple
-/// and Universal cards. A choice goes through `MeetingLiveWordsRowModel`, never Live Preview's own
-/// setting (decision `macos-4105-independent-meeting-languages`).
+/// #4105 / #4287 / #5282: DURING THE CALL. Row 1 is Live Preview's engine: its status chip and
+/// lines, one action (Download, Try Again or Cancel) and Change, which opens the Apple and
+/// Universal cards in a window. Row 2 is the language it listens for, whose Change opens the
+/// engine's language window (`LanguagePickerContent.meetingLive`). A choice goes through
+/// `MeetingLiveWordsRowModel`, never Live Preview's own setting (decision
+/// `macos-4105-independent-meeting-languages`).
 struct MeetingLiveWordsCard: View {
   @Environment(MeetingLiveWordsRowModel.self) private var model
-  @State private var choicesOpen: Bool?
+  @Environment(SettingsManager.self) private var settings
+  @State private var showEngines = false
+  @State private var showLanguages = false
 
-  /// A user with no engine sees the choices open; Keep current closes them.
-  private var isExpanded: Binding<Bool> {
-    Binding(
-      get: { choicesOpen ?? (model.selectedEngine == nil) },
-      set: { choicesOpen = $0 })
-  }
-
+  /// Re-reads whenever the stored live choice or the transcript language changes, whoever
+  /// changes it (a meeting Start saving the first guess too); appear is a no-op save once a
+  /// choice exists.
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      MeetingEngineCardIntro(
-        rowTitle: String(localized: MeetingsCopy.liveWordsTitle),
-        short: MeetingsCopy.liveWordsShort, help: MeetingsCopy.liveWordsHelp)
-      SettingsSummaryCard(
-        map: .id(.meetingLiveWords),
-        isExpanded: isExpanded,
-        changeAccessibilityLabel: MeetingsCopy.changeLiveWordsEngine,
-        change: .meetingLiveWordsChange,
-        keepCurrent: .meetingLiveWordsKeepCurrent
-      ) {
-        summary
-      } status: {
-        status
-      } choices: {
-        choiceGrid
+    BrandedSection(header: MeetingTranscriptionCopy.duringTheCall) {
+      BrandedRow {
+        SettingsRow(
+          map: .id(.meetingLiveWords), icon: "captions.bubble", help: MeetingsCopy.liveWordsHelp
+        ) {
+          HStack(spacing: 8) {
+            actionForStatus
+            MeetingEngineChangeButton(
+              row: .meetingLiveWords, change: .meetingLiveWordsChange,
+              accessibilityLabel: MeetingsCopy.changeLiveWordsEngine, isPresented: $showEngines)
+          }
+        }
+        .rowStatus { status }
       }
-      .onChange(of: model.selectedEngine) { _, _ in choicesOpen = false }
+      BrandedRow(showDivider: false) {
+        SettingsRow(
+          map: .id(.meetingLiveWordsLanguage), icon: "character.bubble",
+          help: MeetingsCopy.liveWordsHelp
+        ) {
+          HStack(spacing: 10) {
+            Text(languageName)
+              .font(.stRowHelper)
+              .foregroundStyle(.stTextSecondary)
+            Button {
+              showLanguages = true
+            } label: {
+              EnviousButtonLabel(SettingsItemCopy.Engine.lockedLanguageChange)
+            }
+            .fixedSize()
+            .settingsButton(isEnabled: languagesReady)
+            .accessibilityLabel(String(localized: MeetingsCopy.liveLanguageTitle))
+          }
+        }
+      }
     }
-    // Runs on appear and again whenever the stored choice changes, so a choice a meeting Start
-    // saves while Settings stays open shows here (appear is a no-op save once a choice exists).
+    .sheet(isPresented: $showEngines) {
+      MeetingEngineSheet(title: String(localized: MeetingsCopy.liveWordsTitle)) { dismiss in
+        choiceGrid(dismiss: dismiss)
+      }
+    }
+    // A Remove still asking "Remove it?" never carries over to the next visit; a confirmed
+    // removal keeps running.
+    .sheet(
+      isPresented: $showLanguages,
+      onDismiss: {
+        model.cancelRemoveApplePack()
+        model.endBrowsing()
+      }
+    ) {
+      LanguageLockSheet { query, dismiss in
+        LanguagePickerContent.meetingLive(model: model, query: query, dismiss: dismiss)
+      }
+      // macOS can delete a language while this tab stays open: re-read on every visit.
+      .task { await model.refresh() }
+    }
     .task(id: model.choiceGeneration) { await model.appear() }
+    // A transcript language change only re-reads (the bridge line): it never saves a Live
+    // Preview choice, which stays independent of the transcript.
+    .onChange(of: settings.meetingLanguageMode) { Task { await model.refresh() } }
   }
 
-  @ViewBuilder
-  private var summary: some View {
-    if let engine = model.selectedEngine {
-      EngineSummaryContent(
-        icon: MeetingLiveWordsEngineCards.icon(engine),
-        name: MeetingLiveWordsEngineCards.title(engine),
-        short: languageLine(engine))
-    } else {
-      noEngineSummary
-    }
+  /// The window has rows once the engine's languages are read (Apple's list, or Universal's).
+  private var languagesReady: Bool {
+    guard let engine = model.effectiveEngine else { return false }
+    return !model.languages(for: engine).isEmpty
   }
 
-  private var noEngineSummary: some View {
-    EngineSummaryContent(
-      icon: "captions.bubble", name: String(localized: MeetingsCopy.chooseEngine),
-      short: String(localized: MeetingsCopy.liveWordsShort))
-  }
-
-  private func languageLine(_ engine: LivePreviewEngineChoice) -> String {
-    guard let code = model.selectedLanguage else {
+  private var languageName: String {
+    guard let engine = model.selectedEngine, let code = model.selectedLanguage else {
       return String(localized: MeetingsCopy.chooseLanguage)
     }
     return model.languageName(engine: engine, code: code)
   }
 
-  /// The status chip, the state lines and the one action, outside the disclosure so they are
-  /// reachable with the cards closed.
-  @ViewBuilder
-  private var status: some View {
-    if model.selectedEngine != nil {
-      VStack(alignment: .leading, spacing: 8) {
-        HStack(spacing: 8) {
-          ProviderStatusChip(status: MeetingEngineStatusPresentation.live(model.status), isHeadline: true)
-          Spacer(minLength: 8)
-          action
-        }
-        statusLine
-      }
-      .padding(.leading, 4)
-    } else {
-      VStack(alignment: .leading, spacing: 8) {
-        ProviderStatusChip(status: MeetingEngineStatusPresentation.live(model.status), isHeadline: true)
-        statusLine
-        action
-      }
-      .padding(.leading, 4)
+  private var engineName: String {
+    guard let engine = model.selectedEngine else {
+      return String(localized: MeetingsCopy.chooseEngine)
     }
+    return MeetingLiveWordsEngineCards.title(engine)
   }
 
-  @ViewBuilder private var statusLine: some View {
-    // #4320: the chip above says Checking, Not set up and Ready; a line stays wherever it adds
-    // which language, what happened or what to do.
-    // #4325: a Universal request made during a meeting waits for it to end.
-    if model.universalDownloadQueued {
-      meetingStatusText(LivePreviewEngineCopy.waitingForMeeting)
-    } else {
-      statusLineForStatus
+  /// The chip and engine name, then the lines that say which language, what happened or what to
+  /// do (#4320, #4325, #5123).
+  private var status: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 8) {
+        ProviderStatusChip(status: MeetingEngineStatusPresentation.live(model.status))
+        meetingStatusText(engineName)
+      }
+      if model.universalDownloadQueued {
+        meetingStatusText(LivePreviewEngineCopy.waitingForMeeting)
+      } else {
+        statusLineForStatus
+      }
+      if let notice = model.visibleAppleNotice { meetingStatusText(notice) }
+      if needsDownloadAction {
+        if let refusal = model.downloadRefusal {
+          meetingStatusText(refusal)
+        } else if model.universalDownloadUnavailable, model.selectedEngine != .apple {
+          meetingStatusText(String(localized: MeetingsCopy.liveWordsDownloadUnavailable))
+        }
+      }
     }
   }
 
@@ -201,70 +281,58 @@ struct MeetingLiveWordsCard: View {
     }
   }
 
-  /// Download, Try Again or (Universal only) Cancel. While a meeting is active the card says when
-  /// a download can start instead; the model refuses the command too.
-  @ViewBuilder private var action: some View {
-    // #5123: why an Apple download was refused or may not stay, beside the card's own state.
-    if let notice = model.visibleAppleNotice {
-      meetingStatusText(notice)
-    }
-    if model.universalDownloadQueued {
-      Button {
-        model.cancelDownload()
-      } label: {
-        EnviousButtonLabel(SettingsItemCopy.LivePreview.universalCancel, size: .medium)
-      }
-      .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: true)
-      .settingsArrivalWithoutInheritedPlace()
-    } else {
-      actionForStatus
-    }
-  }
-
-  @ViewBuilder private var actionForStatus: some View {
+  /// Whether the status asks for Download or Try Again.
+  private var needsDownloadAction: Bool {
     switch model.status {
-    case .notDownloaded, .notSetUp(.some):
-      downloadButton(SettingsItemCopy.LivePreview.universalDownload)
-    case .failed(.universal, _) where model.isAppleAvailable:
-      // #4325: after a failed Universal download, Try Again or switch to Apple.
-      HStack(spacing: 8) {
-        downloadButton(SettingsItemCopy.LivePreview.universalRetry)
-        Button(LivePreviewEngineCopy.useAppleInstead) {
-          Task { await model.selectEngine(.apple) }
-        }
-        .buttonStyle(.link)
-      }
-    case .failed:
-      downloadButton(SettingsItemCopy.LivePreview.universalRetry)
-    case .downloading(.universal, _, _):
-      Button {
-        model.cancelDownload()
-      } label: {
-        EnviousButtonLabel(SettingsItemCopy.LivePreview.universalCancel, size: .medium)
-      }
-      .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: true)
-      .settingsArrivalWithoutInheritedPlace()
-    case .loading, .notSetUp(nil), .ready, .downloading, .appleUnavailable:
-      EmptyView()
+    case .notDownloaded, .notSetUp(.some), .failed: !model.universalDownloadQueued
+    default: false
     }
   }
 
-  @ViewBuilder private func downloadButton(_ title: LocalizedStringResource) -> some View {
-    if let refusal = model.downloadRefusal {
-      meetingStatusText(refusal)
-    } else if model.universalDownloadUnavailable, model.selectedEngine != .apple {
-      // The refusal, with Download kept beside it: a press after the cause is fixed retries.
-      HStack(spacing: 8) {
-        meetingStatusText(String(localized: MeetingsCopy.liveWordsDownloadUnavailable))
-        Button {
-          model.download()
-        } label: {
-          EnviousButtonLabel(title, size: .medium)
-        }
-        .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
-      }
+  /// The one action beside Change: Download, Try Again (with Use Apple instead after a failed
+  /// Universal download) or Cancel. During a meeting an Apple download says when it can start
+  /// instead (the status lines); the model refuses the command too.
+  @ViewBuilder private var actionForStatus: some View {
+    if model.universalDownloadQueued {
+      cancelButton
     } else {
+      switch model.status {
+      case .notDownloaded, .notSetUp(.some):
+        downloadButton(SettingsItemCopy.LivePreview.universalDownload)
+      case .failed(.universal, _) where model.isAppleAvailable:
+        // #4325: after a failed Universal download, Try Again or switch to Apple.
+        downloadButton(SettingsItemCopy.LivePreview.universalRetry)
+        Button {
+          Task { await model.selectEngine(.apple) }
+        } label: {
+          EnviousButtonLabel(verbatim: LivePreviewEngineCopy.useAppleInstead, size: .medium)
+        }
+        .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+        .settingsArrivalWithoutInheritedPlace()
+      case .failed:
+        downloadButton(SettingsItemCopy.LivePreview.universalRetry)
+      case .downloading(.universal, _, _):
+        cancelButton
+      case .loading, .notSetUp(nil), .ready, .downloading, .appleUnavailable:
+        EmptyView()
+      }
+    }
+  }
+
+  private var cancelButton: some View {
+    Button {
+      model.cancelDownload()
+    } label: {
+      EnviousButtonLabel(SettingsItemCopy.LivePreview.universalCancel, size: .medium)
+    }
+    .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: true)
+    .settingsArrivalWithoutInheritedPlace()
+  }
+
+  /// Hidden while a meeting refuses it (the status line says when it can start); a Universal
+  /// press after the cause of a refusal is fixed retries.
+  @ViewBuilder private func downloadButton(_ title: LocalizedStringResource) -> some View {
+    if model.downloadRefusal == nil {
       Button {
         model.download()
       } label: {
@@ -275,22 +343,18 @@ struct MeetingLiveWordsCard: View {
     }
   }
 
-  /// With no engine chosen the card opens on its choices, which replace the summary slot, so the
-  /// no-engine line leads the choices.
-  private var choiceGrid: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      if model.selectedEngine == nil { noEngineSummary }
-      Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-        GridRow(alignment: .top) {
-          ForEach(MeetingLiveWordsEngineCards.order, id: \.self) { engine in
-            card(engine).frame(maxWidth: .infinity, alignment: .top)
-          }
+  /// The Apple and Universal cards, in the engine window.
+  private func choiceGrid(dismiss: @escaping () -> Void) -> some View {
+    Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+      GridRow(alignment: .top) {
+        ForEach(MeetingLiveWordsEngineCards.order, id: \.self) { engine in
+          card(engine, dismiss: dismiss).frame(maxWidth: .infinity, alignment: .top)
         }
       }
     }
   }
 
-  private func card(_ engine: LivePreviewEngineChoice) -> some View {
+  private func card(_ engine: LivePreviewEngineChoice, dismiss: @escaping () -> Void) -> some View {
     let selectable = MeetingLiveWordsEngineCards.isSelectable(
       engine, appleAvailable: model.isAppleAvailable)
     return EngineCard(
@@ -305,16 +369,15 @@ struct MeetingLiveWordsCard: View {
       isSelected: model.selectedEngine == engine,
       onSelect: {
         Task { await model.selectEngine(engine) }
-        choicesOpen = false
+        dismiss()
       },
       fillsHeight: true,
+      registersPlace: false,
       footer: {
         // #4325: the shared Universal Remove, the same as dictation's card. A sibling of the
         // selection button, never a child. Waits for an active meeting.
         if engine == .universal, model.universalInstalled {
           VStack(alignment: .leading, spacing: 6) {
-            // Drawn exactly as dictation's Universal Remove (`LivePreviewSettingsView`), so the
-            // shared model looks the same on both pages.
             Button {
               model.removeUniversal()
             } label: {
@@ -330,54 +393,6 @@ struct MeetingLiveWordsCard: View {
           .padding([.horizontal, .bottom], 16)
         }
       })
-  }
-}
-
-/// #4320 (founder decision 2): the Live Preview language, its own row under the live engine
-/// card. It names the chosen language and opens the shared language window
-/// (`LanguagePickerContent.meetingLive`). Hidden only while no engine is chosen; with an engine
-/// chosen and no languages to offer yet (Apple's list not read, or Apple unavailable) the row
-/// stays and Change is off, as the menu it replaces was.
-struct MeetingLiveLanguageRow: View {
-  @Environment(MeetingLiveWordsRowModel.self) private var model
-  @State private var showLanguages = false
-
-  var body: some View {
-    if let engine = model.selectedEngine {
-      BrandedSection {
-        BrandedRow(showDivider: false) {
-          SettingsRow(
-            map: .id(.meetingLiveWordsLanguage), icon: "character.bubble",
-            help: MeetingsCopy.liveWordsHelp
-          ) {
-            HStack(spacing: 10) {
-              Text(languageName(engine))
-                .font(.stRowHelper)
-                .foregroundStyle(.stTextSecondary)
-              Button {
-                showLanguages = true
-              } label: {
-                EnviousButtonLabel(SettingsItemCopy.Engine.lockedLanguageChange)
-              }
-              .settingsButton(isEnabled: !model.languages(for: engine).isEmpty)
-              .accessibilityLabel(String(localized: MeetingsCopy.liveLanguageTitle))
-            }
-          }
-        }
-      }
-      .sheet(isPresented: $showLanguages) {
-        LanguageLockSheet { query, dismiss in
-          LanguagePickerContent.meetingLive(model: model, query: query, dismiss: dismiss)
-        }
-      }
-    }
-  }
-
-  private func languageName(_ engine: LivePreviewEngineChoice) -> String {
-    guard let code = model.selectedLanguage else {
-      return String(localized: MeetingsCopy.chooseLanguage)
-    }
-    return model.languageName(engine: engine, code: code)
   }
 }
 
@@ -443,11 +458,12 @@ enum MeetingLiveWordsEngineCards {
         (String(localized: presentation.modelLabel), "Whisper Small"),
         (
           String(localized: presentation.downloadSizeLabel),
-          String(localized: presentation.downloadSize(bytes: presentation.whisperPreviewDownloadBytes))
+          String(
+            localized: presentation.downloadSize(bytes: presentation.whisperPreviewDownloadBytes))
         ),
         (
           String(localized: presentation.languagesLabel),
-          MeetingsCopy.liveSpecLanguages(LanguageCatalog.all.count)
+          MeetingsCopy.liveSpecLanguages(MeetingLiveWordsChoice.universalLanguageCodes.count)
         ),
         (String(localized: presentation.runsOnLabel), String(localized: presentation.appleGPU)),
       ]
@@ -482,7 +498,6 @@ enum MeetingEngineStatusPresentation {
         tone: .unavailable)
     }
   }
-
 
   /// #4355 PR C: Speaker labels, reusing the Live Preview chip labels for the download states.
   static func speakerLabels(_ status: MeetingSpeakerLabelsModel.Status) -> ProviderStatus {
@@ -524,7 +539,7 @@ struct MeetingSpeakerLabelsCard: View {
   var body: some View {
     // The section heading the other Models sections carry (the Transcript language precedent:
     // heading, then the row with the same name).
-    BrandedSection(header: MeetingSpeakerLabelsCopy.title) {
+    BrandedSection(header: MeetingTranscriptionCopy.whoSaidWhat) {
       BrandedRow(showDivider: false) {
         SettingsRow(
           map: .id(.meetingSpeakerLabels), icon: "person.2.wave.2",
@@ -537,7 +552,9 @@ struct MeetingSpeakerLabelsCard: View {
         // "Sprecherkennzeichnung" mid-word beside the chip).
         .rowStatus {
           VStack(alignment: .leading, spacing: 4) {
-            if model.finalStatus != nil { Text("Live Preview").font(.caption).foregroundStyle(.secondary) }
+            if model.finalStatus != nil {
+              Text("Live Preview").font(.caption).foregroundStyle(.secondary)
+            }
             ProviderStatusChip(
               status: MeetingEngineStatusPresentation.speakerLabels(model.status))
             statusLine(model.status)
@@ -556,9 +573,11 @@ struct MeetingSpeakerLabelsCard: View {
     // A check starts when the model is admitted while the card is shown, and when it appears.
     // Admission is part of the ID: validating an existing install and an admitted, unchecked
     // model both show Checking, so the status alone would not change when admission finishes.
-    .task(id: CheckTrigger(
-      status: model.status, installed: model.isInstalled,
-      finished: model.finalStatus, finalInstalled: model.isFinalInstalled)) {
+    .task(
+      id: CheckTrigger(
+        status: model.status, installed: model.isInstalled,
+        finished: model.finalStatus, finalInstalled: model.isFinalInstalled)
+    ) {
       model.checkIfNeeded()
     }
   }
@@ -613,7 +632,7 @@ struct MeetingSpeakerLabelsCard: View {
   @ViewBuilder private var action: some View {
     HStack(spacing: 8) {
       primaryAction
-      if (model.isInstalled || model.isFinalInstalled),
+      if model.isInstalled || model.isFinalInstalled,
         model.actionStatus != .ready, model.actionStatus != .loadFailed
       {
         removeButton
@@ -675,7 +694,9 @@ struct MeetingSpeakerLabelsCard: View {
     } label: {
       EnviousButtonLabel(SettingsItemCopy.LivePreview.universalRemove, size: .medium)
     }
-    .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: !model.removeWaitsForMeeting)
+    .settingsButton(
+      .quiet, shape: .roundedRect, size: .medium, isEnabled: !model.removeWaitsForMeeting
+    )
     .settingsArrivalWithoutInheritedPlace()
     .accessibilityLabel(String(localized: MeetingSpeakerLabelsCopy.removeName))
   }
@@ -698,22 +719,32 @@ enum MeetingSpeakerLabelsCopy {
     comment: "EnviousMeet Models page, Speaker labels: the model is missing from this build.")
   static let checking = LocalizedStringResource(
     "Checking that speaker labels work on this Mac.",
-    comment: "EnviousMeet Models page, Speaker labels: the downloaded model is being loaded once to check it works.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: the downloaded model is being loaded once to check it works."
+  )
   static let checkAfterMeeting = LocalizedStringResource(
     "Downloaded. The check runs when the meeting ends.",
-    comment: "EnviousMeet Models page, Speaker labels: the check that the model works waits for the meeting to end.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: the check that the model works waits for the meeting to end."
+  )
   static let loadFailed = LocalizedStringResource(
     "Speaker labels could not start on this Mac. Try again, or remove the download.",
     comment: "EnviousMeet Models page, Speaker labels: the downloaded model failed to load.")
   static let removeAfterMeeting = LocalizedStringResource(
     "Remove is available when the meeting ends.",
-    comment: "EnviousMeet Models page, Speaker labels: Remove is off while a meeting records or is being transcribed.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: Remove is off while a meeting records or is being transcribed."
+  )
   static let queuedChip = LocalizedStringResource(
     "Download queued",
-    comment: "EnviousMeet Models page, Speaker labels: status chip. The download was asked for during a meeting and starts when it ends.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: status chip. The download was asked for during a meeting and starts when it ends."
+  )
   static let waitingChip = LocalizedStringResource(
     "Check after the meeting",
-    comment: "EnviousMeet Models page, Speaker labels: status chip. Downloaded; the check that it works runs when the meeting ends.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: status chip. Downloaded; the check that it works runs when the meeting ends."
+  )
   static let downloadName = LocalizedStringResource(
     "Download speaker labels",
     comment: "EnviousMeet Models page, Speaker labels: accessibility name of the Download button.")
@@ -722,33 +753,43 @@ enum MeetingSpeakerLabelsCopy {
     comment: "EnviousMeet Models page, Speaker labels: accessibility name of the Cancel button.")
   static let retryDownloadName = LocalizedStringResource(
     "Retry speaker labels download",
-    comment: "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after a failed download.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after a failed download."
+  )
   static let retryCheckName = LocalizedStringResource(
     "Retry speaker labels check",
-    comment: "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after the model failed to start.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: accessibility name of Try Again after the model failed to start."
+  )
   static let removeName = LocalizedStringResource(
     "Remove speaker labels",
     comment: "EnviousMeet Models page, Speaker labels: accessibility name of the Remove button.")
   static let progressName = LocalizedStringResource(
     "Speaker labels download progress",
-    comment: "EnviousMeet Models page, Speaker labels: accessibility name of the download progress bar.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: accessibility name of the download progress bar.")
   static let notEnoughSpace = LocalizedStringResource(
     "Not enough free space for speaker labels. Free up some space and try again.",
-    comment: "EnviousMeet Models page, Speaker labels: the download failed because the disk is full.")
+    comment:
+      "EnviousMeet Models page, Speaker labels: the download failed because the disk is full.")
 
   static func setupDownloadNotice(_ bytes: Int64?) -> LocalizedStringResource? {
     guard let bytes, bytes > 0 else { return nil }
     let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     return LocalizedStringResource(
       "Finishing setup lets EnviousMeet download the missing speaker label models in the background (about \(size)).",
-      comment: "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less.")
+      comment:
+        "EnviousMeet setup: approximate total size of the missing speaker label models. A resumed download may transfer less."
+    )
   }
 
   static func downloadSize(_ bytes: Int64) -> String {
     let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     return String(
       localized: "One download of \(size).",
-      comment: "EnviousMeet Models page, Speaker labels: the download size before downloading, such as 199 MB.")
+      comment:
+        "EnviousMeet Models page, Speaker labels: the download size before downloading, such as 199 MB."
+    )
   }
 
   static func progress(written: Int64, total: Int64) -> String {
@@ -756,7 +797,8 @@ enum MeetingSpeakerLabelsCopy {
     let all = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
     return String(
       localized: "Downloading: \(done) of \(all)",
-      comment: "EnviousMeet Models page, Speaker labels: download progress, such as 50 MB of 199 MB.")
+      comment:
+        "EnviousMeet Models page, Speaker labels: download progress, such as 50 MB of 199 MB.")
   }
 
   /// Why the download stopped. The shared delivery copy for every reason except full disk, whose
@@ -769,39 +811,36 @@ enum MeetingSpeakerLabelsCopy {
 
 // MARK: - Transcript engine
 
-/// #3973 C3 / #4287 PR 2: the Transcript engine card. Parakeet and Whisper Large v3 Turbo cards
-/// with their model, download size, languages and chip (no transcribe times: those are measured
-/// for dictation), and an Apple card that says Coming soon and cannot be picked. Whisper cannot be
-/// picked until its model is downloaded; the shared Whisper download's Download, Resume and Cancel
-/// stay in the status region (refused during a meeting).
+/// #3973 C3 / #4287 / #5282: AFTER THE CALL. Row 1 is the transcription model (Parakeet or
+/// Whisper Large v3 Turbo): its shared status line (`SpeechEngineStatusRow`) and Change, which
+/// opens the model cards in a window (Apple's says Coming soon). Row 2 is the transcript's
+/// language (`MeetingTranscriptLanguageRow`). Pressing Set up model or Resume on a card also
+/// picks it.
 struct MeetingTranscriptEngineCard: View {
   @Environment(MeetingTranscriptEngineRowModel.self) private var model
   @Environment(\.settingsNavigate) private var navigate
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
-  @State private var choicesOpen = false
+  @State private var showModels = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      MeetingEngineCardIntro(
-        rowTitle: String(localized: MeetingsCopy.transcriptEngineTitle),
-        short: MeetingsCopy.transcriptEngineShort, help: MeetingsCopy.transcriptEngineHelp)
-      SettingsSummaryCard(
-        map: .id(.meetingTranscriptEngine),
-        isExpanded: $choicesOpen,
-        changeAccessibilityLabel: MeetingsCopy.changeTranscriptEngine,
-        change: .meetingTranscriptEngineChange,
-        keepCurrent: .meetingTranscriptEngineKeepCurrent
-      ) {
-        EngineSummaryContent(
-          icon: MeetingTranscriptEngineCards.icon(.engine(model.selectedEngine)),
-          name: MeetingTranscriptEngineCards.title(.engine(model.selectedEngine)),
-          short: MeetingTranscriptEngineCards.tagline(.engine(model.selectedEngine)))
-      } status: {
-        status
-      } choices: {
-        choiceGrid
+    BrandedSection(header: MeetingTranscriptionCopy.afterTheCall) {
+      BrandedRow {
+        SettingsRow(
+          map: .id(.meetingTranscriptEngine), icon: "waveform",
+          help: MeetingsCopy.transcriptEngineHelp
+        ) {
+          MeetingEngineChangeButton(
+            row: .meetingTranscriptEngine, change: .meetingTranscriptEngineChange,
+            accessibilityLabel: MeetingsCopy.changeTranscriptEngine, isPresented: $showModels)
+        }
+        .rowStatus { status }
       }
-      .onChange(of: model.selectedEngine) { _, _ in choicesOpen = false }
+      MeetingTranscriptLanguageRow()
+    }
+    .sheet(isPresented: $showModels) {
+      MeetingEngineSheet(title: String(localized: MeetingsCopy.transcriptEngineTitle)) { dismiss in
+        choiceGrid(dismiss: dismiss)
+      }
     }
     .task { await model.appear() }
   }
@@ -810,39 +849,40 @@ struct MeetingTranscriptEngineCard: View {
     modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName
   }
 
-  /// #4578: the selected engine's status line while the choices are closed (each card shows
-  /// its own when they are open), then the mismatch warning.
-  @ViewBuilder private var status: some View {
+  /// The model's name, its shared status line, then the dictation mismatch line (#4578).
+  private var status: some View {
     VStack(alignment: .leading, spacing: 4) {
-      if !choicesOpen {
-        SpeechEngineStatusRow(engine: model.selectedEngine.backendType, place: .meetings)
-      }
+      meetingStatusText(MeetingTranscriptEngineCards.title(.engine(model.selectedEngine)))
+      SpeechEngineStatusRow(engine: model.selectedEngine.backendType, place: .meetings)
       if let engine = model.engineMismatch {
         meetingStatusText(
           String(
             localized: engine == .whisper
               ? MeetingsCopy.warningWhisperMeeting : MeetingsCopy.warningParakeetMeeting))
-        Button(String(localized: MeetingsCopy.turnsOffDictationTitle)) {
+        Button {
           navigate(.meetings(.general))
+        } label: {
+          EnviousButtonLabel(MeetingsCopy.turnsOffDictationTitle, size: .medium)
         }
-        .buttonStyle(.link)
-        .font(.stRowHelper)
+        .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+        .settingsArrivalWithoutInheritedPlace()
       }
     }
-    .padding(.leading, 4)
   }
 
-  private var choiceGrid: some View {
+  private func choiceGrid(dismiss: @escaping () -> Void) -> some View {
     Grid(horizontalSpacing: 12, verticalSpacing: 12) {
       GridRow(alignment: .top) {
         ForEach(MeetingTranscriptEngineCards.order, id: \.self) { item in
-          card(item).frame(maxWidth: .infinity, alignment: .top)
+          card(item, dismiss: dismiss).frame(maxWidth: .infinity, alignment: .top)
         }
       }
     }
   }
 
-  private func card(_ item: MeetingTranscriptEngineCards.Item) -> some View {
+  private func card(_ item: MeetingTranscriptEngineCards.Item, dismiss: @escaping () -> Void)
+    -> some View
+  {
     EngineCard(
       icon: MeetingTranscriptEngineCards.icon(item),
       map: .id(item.mapID),
@@ -854,21 +894,24 @@ struct MeetingTranscriptEngineCard: View {
       onSelect: {
         guard case .engine(let engine) = item else { return }
         model.select(engine)
-        choicesOpen = false
+        dismiss()
       },
       fillsHeight: true,
+      registersPlace: false,
       footer: {
-        // #4578: the same status line as dictation's Engine tab: any engine can be picked;
-        // Remove on a downloaded one, Set up model on one that is not. Meetings use the other
-        // downloaded engine on their own when the picked one is missing.
+        // #4578: the same status line as dictation's Engine tab. #5282: on a card that is not
+        // the meetings' model, Set up and Resume also pick it, and their labels say so.
         if case .engine(let engine) = item {
-          SpeechEngineStatusRow(engine: engine.backendType, place: .meetings)
-            .padding([.horizontal, .bottom], 16)
+          SpeechEngineStatusRow(
+            engine: engine.backendType, place: .meetings,
+            onSelectEngine: engine == model.selectedEngine
+              ? nil : { model.selectForSetup(engine) }
+          )
+          .padding([.horizontal, .bottom], 16)
         }
       })
   }
 }
-
 
 /// #4287 PR 2: what the Transcript engine cards say, in the order the grid shows them. The specs
 /// reuse dictation's Engine cards' values (the same Parakeet model this Mac presents, the same

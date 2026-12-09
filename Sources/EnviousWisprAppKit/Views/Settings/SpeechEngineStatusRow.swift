@@ -161,6 +161,10 @@ struct SpeechEngineStatusRow: View {
 
   let engine: ASRBackendType
   let place: Place
+  /// #5282: EnviousMeet's model window picks the card when its Set up model or Resume is
+  /// pressed (never on a check retry, Cancel or Remove). It returns how to put the previous
+  /// choice back, which the row calls when the download is refused. nil elsewhere.
+  var onSelectEngine: (() -> (@MainActor () -> Void))? = nil
 
   @Environment(SettingsManager.self) private var settings
   @Environment(SetupCoordinator.self) private var setup
@@ -321,7 +325,10 @@ struct SpeechEngineStatusRow: View {
         Text(title).settingsReadingCopy()
         Spacer(minLength: 8)
         if let cancel { actionButton(SettingsItemCopy.Engine.fastCancel, primary: false, cancel) }
-        actionButton(SettingsItemCopy.Engine.fastResume, primary: true, resume)
+        actionButton(
+          onSelectEngine == nil
+            ? SettingsItemCopy.Engine.fastResume : MeetingTranscriptionCopy.resumeAndUse,
+          primary: true, resume)
       }
     case .failed(let title, let detail, let retry):
       VStack(alignment: .leading, spacing: 4) {
@@ -362,7 +369,10 @@ struct SpeechEngineStatusRow: View {
 
   private var setUpButton: some View {
     Button(action: setUp) {
-      EnviousButtonLabel(DictationSettingsCopy.Engine.setUpModel, size: .medium)
+      EnviousButtonLabel(
+        onSelectEngine == nil
+          ? DictationSettingsCopy.Engine.setUpModel : MeetingTranscriptionCopy.setUpAndUse,
+        size: .medium)
     }
     .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: !meetingActive)
     .mapRegistration(registers && engine == .whisper ? .whisperModelSetUp : nil)
@@ -440,12 +450,28 @@ struct SpeechEngineStatusRow: View {
     }
   }
 
+  /// #5282: the press picks the engine at once; a refused request (delivery off, a claim
+  /// refused, a cancel that outran it) puts the previous choice back unless a newer one landed.
   private func setUp() {
     guard !meetingActive else { return }
+    let undo = onSelectEngine?()
     switch engine {
-    case .parakeet: library?.installParakeet()
-    case .whisper: setup.whisperSetup.downloadModel()
+    case .parakeet: undoIfRefused(library?.installParakeet(), undo)
+    case .whisper: undoIfRefused(setup.whisperSetup.downloadModel(), undo)
     }
+  }
+
+  private func undoIfRefused(
+    _ request: Task<ParakeetDownloadAnswer, Never>?, _ undo: (@MainActor () -> Void)?
+  ) {
+    guard let undo else { return }
+    guard let request else { return undo() }
+    Task { if case .refused = await request.value { undo() } }
+  }
+
+  private func undoIfRefused(_ request: Task<Bool, Never>, _ undo: (@MainActor () -> Void)?) {
+    guard let undo else { return }
+    Task { if await request.value == false { undo() } }
   }
 
   private func recheck() {
@@ -461,13 +487,19 @@ struct SpeechEngineStatusRow: View {
       if cancel {
         modelDelivery?.cancelParakeetDownload()
       } else {
-        modelDelivery?.resumeParakeetDownload()
+        let undo = onSelectEngine?()
+        undoIfRefused(modelDelivery?.resumeParakeetDownload(), undo)
       }
     case .parakeetUpgrade:
       if cancel {
         modelDelivery?.cancelParakeetUpgradeDownload()
       } else {
-        modelDelivery?.resumeParakeetUpgradeDownload()
+        let undo = onSelectEngine?()
+        if let request = modelDelivery?.resumeParakeetUpgradeDownload() {
+          undoIfRefused(request, undo)
+        } else {
+          undo?()
+        }
       }
     case .parakeetRetry:
       if cancel {
@@ -476,7 +508,12 @@ struct SpeechEngineStatusRow: View {
         modelDelivery?.retryParakeetUpgradeAndWarm()
       }
     case .whisper:
-      if cancel { setup.whisperSetup.cancelDownload() } else { setup.whisperSetup.downloadModel() }
+      if cancel {
+        setup.whisperSetup.cancelDownload()
+      } else {
+        let undo = onSelectEngine?()
+        undoIfRefused(setup.whisperSetup.downloadModel(), undo)
+      }
     case .whisperDetect:
       Task { await setup.whisperSetup.detectState() }
     }

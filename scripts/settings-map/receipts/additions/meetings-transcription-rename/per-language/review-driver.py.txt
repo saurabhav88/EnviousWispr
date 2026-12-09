@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""#5282 (adapted from #4320 meetingLiveWordsLanguage and the meetingLiveWords rename): one fresh
+isolated Codex session per language re-reviews the search blocks of two renamed EnviousMeet places.
+Usage: review-driver.py <worktree> <outdir>"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+wt = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+
+PLACES = {
+    "meetings.tab.models": {
+        "old": 'English "Models" (German "Modelle", French "Modèles", Spanish "Modelos")',
+        "new": 'English "Transcription" (German "Transkription", French "Transcription", Spanish "Transcripción")',
+        "description": "(none)",
+        "truth": (
+            "A tab on the EnviousMeet (meeting recorder) page. It holds two parts: 'During the call' "
+            "(Live Preview: the engine, Apple or Universal, and the language of the rough words shown "
+            "on screen while a meeting records) and 'After the call' (the transcription model, "
+            "Parakeet or Whisper, that writes the full transcript after the meeting, and the "
+            "transcript language), plus Speaker labels ('Who said what'). It was renamed because "
+            "the Summaries tab also has models. It does NOT hold the summary model (Summaries tab) "
+            "and is NOT dictation's speech engine tab."),
+    },
+    "meetingTranscriptEngine": {
+        "old": 'English "Transcript engine" (German "Transkript-Engine"); description "Chooses the engine that writes the full transcript after a meeting."',
+        "new": 'English "Transcription model" (German "Transkriptionsmodell", French "Modèle de transcription", Spanish "Modelo de transcripción"); description "The model that writes the full transcript after a meeting."',
+        "description": "The model that writes the full transcript after a meeting.",
+        "truth": (
+            "A row in the 'After the call' part of the Transcription tab of the EnviousMeet page. It "
+            "shows which speech model (Parakeet or Whisper) writes the full meeting transcript after "
+            "the meeting, with a Change button that opens a window with the model choices. It does "
+            "NOT choose the live words engine (Live Preview), the summary model, the transcript "
+            "language, or dictation's speech engine."),
+    },
+}
+SIBLINGS = ["meetings.tab.summaries", "meetings.tab.general", "meetingLiveWords",
+            "meetingLiveWordsLanguage", "meetingTranscriptLanguage", "meetingSummaryEngine",
+            "transcriptionEngine", "dictation.tab.engine"]
+
+vocab = json.load(
+    open(wt / "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json", encoding="utf-8"))
+by_id = {e["id"]: {b["language"]: b for b in e["blocks"]} for e in vocab["entries"]}
+langs = [b["language"] for b in next(e for e in vocab["entries"] if e["id"] == "meetingTranscriptEngine")["blocks"]]
+
+BRIEF = """You are reviewing the search vocabulary blocks for two places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). It also has EnviousMeet, a meeting recorder on its own page. The language you review is "{lang}".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: both places were RENAMED in the app. Their current blocks still describe the old names. Update them to the new names.
+
+The places (English titles and descriptions are the source of truth):
+{places}
+
+Review and update each block for language "{lang}":
+1. Accuracy: the title (where the language has one) must name the place by its NEW name, the way an app in "{lang}" would label it, and the phrases must fit what the place does now. Remove anything the place does not do.
+2. Old name: people may still search for the old name. You may keep ONE short old-name term in "words" (for example "models" for the tab) when it still points only to this place; never in the title.
+3. Collisions: a block must not fit a sibling place equally well. Each block must make clear it is about meetings/EnviousMeet, not dictation. The siblings' current blocks in this language are listed below.
+4. Naturalness: wording a native speaker of "{lang}" would really type or see in an app's settings. Keep product names (EnviousMeet, EnviousWispr, Apple, Universal, Parakeet, Whisper, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one, each at most 8 words. No dashes. For en, de, fr and es there is no title (the interface supplies it); for de use du-form, fr vous-form, es tú-form.
+
+Current blocks (id -> block):
+{blocks}
+
+Sibling blocks in "{lang}" (id -> block):
+{siblings}
+
+Output: one JSON object only, no commentary, no code fence: {{"meetings.tab.models": <block>, "meetingTranscriptEngine": <block>}}, each block in exactly the current shape {{"language": "{lang}", "title": "...", "words": [...], "phrases": [...]}} (omit "title" where the current block has none). After the JSON add nothing.
+"""
+
+
+def run(lang: str) -> tuple[str, int]:
+    places = "\n".join(
+        f"- {i}: old name {p['old']}; NEW name {p['new']}. What it really is: {p['truth']}"
+        for i, p in PLACES.items())
+    prompt = BRIEF.format(
+        lang=lang, places=places,
+        blocks=json.dumps({i: by_id[i][lang] for i in PLACES}, ensure_ascii=False, indent=1),
+        siblings=json.dumps(
+            {i: by_id[i][lang] for i in SIBLINGS if lang in by_id.get(i, {})},
+            ensure_ascii=False, indent=1),
+    )
+    (out / f"prompt-{lang}.txt").write_text(prompt, encoding="utf-8")
+    iso = pathlib.Path(tempfile.mkdtemp(prefix="ew-vocab-review."))
+    (iso / "work").mkdir()
+    (iso / "codex-home").mkdir()
+    os.symlink(os.path.expanduser("~/.codex/auth.json"), iso / "codex-home" / "auth.json")
+    answer = iso / "out.txt"
+    env = dict(os.environ, CODEX_HOME=str(iso / "codex-home"))
+    proc = subprocess.run(
+        [os.path.expanduser("~/.claude/bin/codex-run"), str(answer), "-c", "tools.web_search=false",
+         "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ignore-rules", "--ephemeral",
+         "-C", str(iso / "work")],
+        input=prompt, text=True, env=env, cwd=str(iso / "work"), capture_output=True)
+    last = pathlib.Path(str(answer) + ".last")
+    if proc.returncode == 0 and last.exists():
+        (out / f"review-{lang}.txt").write_text(last.read_text(encoding="utf-8"), encoding="utf-8")
+    else:
+        (out / f"review-{lang}.FAILED").write_text(
+            f"exit {proc.returncode}\n{proc.stderr[-2000:]}", encoding="utf-8")
+    return lang, proc.returncode
+
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    for lang, rc in pool.map(run, langs):
+        print(f"{lang}: exit {rc}", flush=True)
+print("DONE", flush=True)

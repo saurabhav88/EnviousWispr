@@ -1,0 +1,23 @@
+{
+  "meetings.tab.models": {
+    "language": "tr",
+    "title": "deşifre",
+    "words": [],
+    "phrases": [
+      "EnviousMeet deşifre sekmesi",
+      "toplantı için canlı önizleme ve döküm ayarları",
+      "toplantıda kimin ne dediğini gösteren ayarlar"
+    ]
+  },
+  "meetingTranscriptEngine": {
+    "language": "tr",
+    "title": "deşifre modeli",
+    "words": [
+      "toplantı döküm modeli"
+    ],
+    "phrases": [
+      "toplantıyı yazıya dökecek modeli değiştir",
+      "toplantı dökümü için Parakeet veya Whisper seç"
+    ]
+  }
+}

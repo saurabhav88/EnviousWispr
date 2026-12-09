@@ -8327,6 +8327,29 @@
         }
       }
     },
+    "After the call" : {
+      "comment" : "EnviousMeet Transcription tab: heading over the model and language of the full transcript written after a meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Anruf"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après l’appel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de la llamada"
+          }
+        }
+      }
+    },
     "After your mic has been idle, wait 1 to 2 seconds before speaking." : {
       "comment" : "Bluetooth tip, shown on the tip card and in Microphone settings.",
       "localizations" : {
@@ -11194,7 +11217,7 @@
       }
     },
     "Auto" : {
-      "comment" : "EnviousMeet page, Transcript language: the menu item that sets no language.\nSettings: prefix identifying automatic language mode.",
+      "comment" : "EnviousMeet Transcript language window: the first row, which sets no language.\nEnviousMeet page, Transcript language: the menu item that sets no language.\nSettings: prefix identifying automatic language mode.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13230,7 +13253,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "App Settings, Recordings: keeps the current keep period.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nHistory transcript: stops Transcribe again with.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "App Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nHistory transcript: stops Transcribe again with.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13809,25 +13832,25 @@
         }
       }
     },
-    "Change transcript engine" : {
-      "comment" : "EnviousMeet Models tab: VoiceOver name of the Change button for the transcript engine.",
+    "Change transcription model" : {
+      "comment" : "EnviousMeet Transcription tab: VoiceOver name of the Change button for the transcription model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Transkript-Engine ändern"
+            "value" : "Transkriptionsmodell ändern"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifier le moteur de transcription"
+            "value" : "Modifier le modèle de transcription"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar el motor de transcripción"
+            "value" : "Cambiar el modelo de transcripción"
           }
         }
       }
@@ -15432,6 +15455,98 @@
         }
       }
     },
+    "Choose it now; download it after the meeting." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple), during a meeting: the line under a language that needs a download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt auswählen und nach dem Meeting laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-la maintenant ; téléchargez-la après la réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elígelo ahora; descárgalo después de la reunión."
+          }
+        }
+      }
+    },
+    "Choose it now; download it when the current download ends." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple), while another Apple language downloads: the line under a language that needs a download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt auswählen und nach dem laufenden Download laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-la maintenant ; téléchargez-la une fois le téléchargement en cours terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elígelo ahora; descárgalo cuando termine la descarga en curso."
+          }
+        }
+      }
+    },
+    "Another language is downloading. Download this one when it ends." : {
+      "comment" : "EnviousMeet Live Preview row: the chosen Apple language waits because another Apple language is downloading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere Sprache wird gerade geladen. Lade diese, sobald der Download fertig ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre langue est en cours de téléchargement. Téléchargez celle-ci une fois le téléchargement terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está descargando otro idioma. Descarga este cuando termine."
+          }
+        }
+      }
+    },
+    "A language download is already running. Try again when it ends." : {
+      "comment" : "EnviousMeet Live Preview row: macOS refused this Apple download because a language download (this one or another, maybe started in Dictation) is already running.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Sprachdownload läuft bereits. Versuche es erneut, wenn er fertig ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un téléchargement de langue est déjà en cours. Réessayez une fois qu’il est terminé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya se está descargando un idioma. Vuelve a intentarlo cuando termine."
+          }
+        }
+      }
+    },
     "Choose my AI polish" : {
       "localizations" : {
         "de" : {
@@ -15772,29 +15887,6 @@
         }
       }
     },
-    "Chooses the engine that writes the full transcript after a meeting." : {
-      "comment" : "EnviousMeet page: the short line under Transcript engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wählt die Engine, die nach einem Meeting das vollständige Transkript erstellt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisit le moteur qui rédige la transcription complète après une réunion."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Determina qué motor genera la transcripción completa después de una reunión."
-          }
-        }
-      }
-    },
     "Choosing an engine does not start a download." : {
       "comment" : "Live Preview settings: explains the preview engine choice.",
       "localizations" : {
@@ -15814,6 +15906,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir un motor no inicia ninguna descarga."
+          }
+        }
+      }
+    },
+    "Choosing it starts its download." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): the line under a language that needs a download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl startet der Download."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir lance son téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, se inicia su descarga."
+          }
+        }
+      }
+    },
+    "Choosing it also downloads the Universal model." : {
+      "comment" : "EnviousMeet Live Preview language window (Universal, not downloaded): the line under each language; the first choice starts the Universal model's download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wird auch das Universal-Modell geladen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir télécharge aussi le modèle Universal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, también se descarga el modelo Universal."
+          }
+        }
+      }
+    },
+    "Choosing it switches the transcription model to Whisper." : {
+      "comment" : "EnviousMeet Transcript language window: the line under a language that needs Whisper.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wechselt das Transkriptionsmodell zu Whisper."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir fait passer le modèle de transcription à Whisper."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, el modelo de transcripción cambia a Whisper."
+          }
+        }
+      }
+    },
+    "Choosing it switches the transcription model to Whisper and starts its download." : {
+      "comment" : "EnviousMeet Transcript language window, Whisper not downloaded: the line under a language that needs Whisper; choosing it also starts Whisper's download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wechselt das Transkriptionsmodell zu Whisper und der Download startet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir fait passer le modèle de transcription à Whisper et lance son téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, el modelo de transcripción cambia a Whisper y se inicia su descarga."
+          }
+        }
+      }
+    },
+    "Choosing it switches to Whisper; download Whisper after the meeting." : {
+      "comment" : "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Auswahl wechselt das Modell zu Whisper. Lade Whisper nach dem Meeting."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La choisir fait passer à Whisper ; téléchargez Whisper après la réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegirlo, se cambia a Whisper; descarga Whisper después de la reunión."
           }
         }
       }
@@ -16600,7 +16807,7 @@
       }
     },
     "Close" : {
-      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpoken punctuation window: spoken name of the close button.",
+      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpoken punctuation window: spoken name of the close button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20959,6 +21166,29 @@
         }
       }
     },
+    "Dictation only. Meetings cannot use it." : {
+      "comment" : "EnviousMeet Live Preview language window, Installed list: Apple's meeting speech does not offer this language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur für das Diktat. Für Meetings nicht verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement pour la dictée. Non disponible pour les réunions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo para dictado. No disponible para reuniones."
+          }
+        }
+      }
+    },
     "Dictation output language" : {
       "localizations" : {
         "de" : {
@@ -21206,6 +21436,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado sigue funcionando. Sin una clave, el texto se pega sin Pulido con IA."
+          }
+        }
+      }
+    },
+    "Dictation uses this list too. Remove it?" : {
+      "comment" : "EnviousMeet Live Preview language window: asks before removing a kept Apple language, which dictation shares.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diktat nutzt diese Liste ebenfalls. Sprache entfernen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée utilise aussi cette liste. Supprimer cette langue ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado también usa esta lista. ¿Eliminar este idioma?"
           }
         }
       }
@@ -21809,6 +22062,29 @@
         }
       }
     },
+    "Use and download %@ for meetings" : {
+      "comment" : "EnviousMeet Live Preview language window, VoiceOver: the Use and download button of one kept language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verwenden und für Meetings laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser et télécharger %@ pour les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar y descargar %@ para reuniones"
+          }
+        }
+      }
+    },
     "Download Ollama" : {
       "comment" : "AI Polish, Ollama setup: opens the Ollama download page.",
       "localizations" : {
@@ -22011,6 +22287,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La descarga ha fallado. Comprueba tu conexión a internet e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Use and download" : {
+      "comment" : "EnviousMeet Live Preview language window, Installed list: chooses a kept language for Live Preview and downloads it for meetings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser et télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar y descargar"
           }
         }
       }
@@ -22378,6 +22677,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargado e instalado"
+          }
+        }
+      }
+    },
+    "Downloaded for dictation only" : {
+      "comment" : "EnviousMeet Live Preview language window, Installed list: kept, but not downloaded for meetings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur für das Diktat geladen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargée pour la dictée uniquement"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargado solo para dictado"
           }
         }
       }
@@ -22907,6 +23229,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrastra EnviousWispr a la carpeta Aplicaciones del Finder. EnviousWispr seguirá funcionando mientras tanto."
+          }
+        }
+      }
+    },
+    "During the call" : {
+      "comment" : "EnviousMeet Transcription tab: heading over Live Preview, the words shown while a meeting records.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während des Anrufs"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant l’appel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante la llamada"
           }
         }
       }
@@ -24805,7 +25150,7 @@
       }
     },
     "Expanded" : {
-      "comment" : "Dictionary Help: VoiceOver value of a question whose answer is shown.",
+      "comment" : "Dictionary Help: VoiceOver value of a question whose answer is shown.\nVoiceOver: a folded list is open.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26340,25 +26685,25 @@
         }
       }
     },
-    "First turn on Live Preview in EnviousMeet settings under Models. Then open History and choose Meetings: the meeting you are recording shows its words as people talk." : {
+    "First turn on Live Preview in EnviousMeet settings under Transcription. Then open History and choose Meetings: the meeting you are recording shows its words as people talk." : {
       "comment" : "EnviousMeet setup: how-it-works card 5 line. Meetings is the name of History's meetings tab.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktiviere zuerst die Live-Vorschau in den EnviousMeet-Einstellungen unter „Modelle“. Öffne dann den Verlauf und wähle „Meetings“: Beim laufenden Meeting erscheint das Gesagte, während die Teilnehmenden sprechen."
+            "value" : "Aktiviere zuerst die Live-Vorschau in den EnviousMeet-Einstellungen unter „Transkription“. Öffne dann den Verlauf und wähle „Meetings“: Beim laufenden Meeting erscheint das Gesagte, während die Teilnehmenden sprechen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez d’abord l’Aperçu en direct dans les réglages d’EnviousMeet, sous Modèles. Ouvrez ensuite l’Historique et choisissez « Réunions » : la réunion que vous enregistrez affiche les paroles au fil des échanges."
+            "value" : "Activez d’abord l’Aperçu en direct dans les réglages d’EnviousMeet, sous Transcription. Ouvrez ensuite l’Historique et choisissez « Réunions » : vous verrez le texte de la réunion en cours d’enregistrement s’afficher au fil des échanges."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Primero activa “Vista previa en tiempo real” en Ajustes de EnviousMeet > Modelos. Después abre el Historial y selecciona “Reuniones”. Verás el texto de la reunión que estás grabando a medida que los participantes hablen."
+            "value" : "Primero activa “Vista previa en tiempo real” en Ajustes de EnviousMeet > Transcripción. Después abre el Historial y selecciona “Reuniones”. Verás el texto de la reunión que estás grabando a medida que los participantes hablen."
           }
         }
       }
@@ -31212,29 +31557,6 @@
         }
       }
     },
-    "Keep current Live Preview engine" : {
-      "comment" : "EnviousMeet Models tab: closes the Live Preview engine choices without changing the engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuelle Live-Vorschau-Engine beibehalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver le moteur actuel d’Aperçu en direct"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantener el motor actual de Vista previa en tiempo real"
-          }
-        }
-      }
-    },
     "Keep current engine" : {
       "comment" : "Speech engine settings: closes the engine choices without changing the engine.",
       "localizations" : {
@@ -31300,29 +31622,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantener el motor actual de resúmenes"
-          }
-        }
-      }
-    },
-    "Keep current transcript engine" : {
-      "comment" : "EnviousMeet Models tab: closes the transcript engine choices without changing the engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuelle Transkript-Engine beibehalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver le moteur de transcription actuel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantener el motor actual de transcripción"
           }
         }
       }
@@ -33701,29 +34000,6 @@
         }
       }
     },
-    "Live Preview and the transcript use different languages." : {
-      "comment" : "EnviousMeet page: note under Transcript language when its language is not the Live Preview language. It does not block either choice.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Live-Vorschau und das vollständige Transkript verwenden unterschiedliche Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’Aperçu en direct et la transcription utilisent des langues différentes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La Vista previa en tiempo real y la transcripción usan idiomas diferentes."
-          }
-        }
-      }
-    },
     "Live Preview heard no words." : {
       "comment" : "History, a stopped meeting: the Live Preview had no lines.",
       "localizations" : {
@@ -33770,25 +34046,25 @@
         }
       }
     },
-    "Live Preview is not set up. Choose an engine in EnviousMeet settings, Models, Live Preview." : {
+    "Live Preview is not set up. Choose an engine in EnviousMeet settings, Transcription, Live Preview." : {
       "comment" : "History, a recording meeting: no Live Preview engine and language are chosen yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Live-Vorschau ist nicht eingerichtet. Wähle in den EnviousMeet-Einstellungen unter „Modelle“ im Bereich „Live-Vorschau“ eine Engine."
+            "value" : "Die Live-Vorschau ist nicht eingerichtet. Wähle in den EnviousMeet-Einstellungen unter „Transkription“ im Bereich „Live-Vorschau“ eine Engine."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Aperçu en direct n’est pas configuré. Choisissez un moteur dans les réglages d’EnviousMeet, sous Modèles > Aperçu en direct."
+            "value" : "L’Aperçu en direct n’est pas configuré. Choisissez un moteur dans les réglages d’EnviousMeet, sous Transcription > Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real no está configurada. Elige un motor en los ajustes de EnviousMeet, en Modelos > Vista previa en tiempo real."
+            "value" : "La Vista previa en tiempo real no está configurada. Elige un motor en los ajustes de EnviousMeet, en Transcripción > Vista previa en tiempo real."
           }
         }
       }
@@ -33812,6 +34088,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La Vista previa en tiempo real está desactivada para esta reunión mientras termina de cerrarse la anterior."
+          }
+        }
+      }
+    },
+    "Live Preview is set to %@." : {
+      "comment" : "EnviousMeet Transcript language: Live Preview listens for another language than the transcript's. The placeholder is that language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Live-Vorschau ist auf %@ eingestellt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Aperçu en direct est réglé sur %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Vista previa en tiempo real está configurada en %@."
           }
         }
       }
@@ -33885,71 +34184,71 @@
         }
       }
     },
-    "Live Preview needs Apple's %@ model. Download it in EnviousMeet settings, Models, Live Preview." : {
+    "Live Preview needs Apple's %@ model. Download it in EnviousMeet settings, Transcription, Live Preview." : {
       "comment" : "History, a recording meeting: Apple's meeting speech model for the chosen language is not downloaded. The placeholder is a language name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für die Live-Vorschau wird Apples Modell für %@ benötigt. Lade es in den EnviousMeet-Einstellungen unter „Modelle“ im Bereich „Live-Vorschau“ herunter."
+            "value" : "Für die Live-Vorschau wird Apples Modell für %@ benötigt. Lade es in den EnviousMeet-Einstellungen unter „Transkription“ im Bereich „Live-Vorschau“ herunter."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Aperçu en direct nécessite le modèle %@ d’Apple. Téléchargez-le dans les réglages d’EnviousMeet, sous Modèles > Aperçu en direct."
+            "value" : "L’Aperçu en direct nécessite le modèle d’Apple pour la langue %@. Téléchargez-le dans les réglages d’EnviousMeet, sous Transcription > Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real necesita el modelo de Apple para %@. Descárgalo en los ajustes de EnviousMeet, en Modelos > Vista previa en tiempo real."
+            "value" : "La Vista previa en tiempo real necesita el modelo de Apple para %@. Descárgalo en los ajustes de EnviousMeet, en Transcripción > Vista previa en tiempo real."
           }
         }
       }
     },
-    "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Models, Live Preview." : {
+    "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview." : {
       "comment" : "History, a recording meeting: the Universal engine chosen for Live Preview is not downloaded.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für die Live-Vorschau wird die Engine „Universal“ benötigt. Lade sie in den EnviousMeet-Einstellungen unter „Modelle“ im Bereich „Live-Vorschau“ herunter."
+            "value" : "Für die Live-Vorschau wird die Engine „Universal“ benötigt. Lade sie in den EnviousMeet-Einstellungen unter „Transkription“ im Bereich „Live-Vorschau“ herunter."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’Aperçu en direct nécessite le moteur « Universal ». Téléchargez-le dans les réglages d’EnviousMeet, sous Modèles > Aperçu en direct."
+            "value" : "L’Aperçu en direct nécessite le moteur « Universal ». Téléchargez-le dans les réglages d’EnviousMeet, sous Transcription > Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real necesita el motor Universal. Descárgalo en los ajustes de EnviousMeet, en Modelos > Vista previa en tiempo real."
+            "value" : "La Vista previa en tiempo real necesita el motor Universal. Descárgalo en los ajustes de EnviousMeet, en Transcripción > Vista previa en tiempo real."
           }
         }
       }
     },
-    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download. Nothing downloads until you press Download, and Download here is off while a meeting records or is being transcribed. The full transcript is written after the meeting and does not depend on Live Preview." : {
+    "Live Preview shows what is said into your microphone and in the call while a meeting records. Apple uses this Mac's speech recognition and needs macOS 26 and a download for each language. Universal works on any supported Mac and needs one download, which starts when you choose it. Apple downloads cannot start while a meeting records or is being transcribed. Start the download again after the meeting. A Universal download asked for during a meeting starts by itself when the meeting ends. The full transcript is written after the meeting and does not depend on Live Preview." : {
       "comment" : "EnviousMeet page: help for Live Preview.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Live-Vorschau zeigt während einer Meeting-Aufnahme, was über dein Mikrofon und im Anruf gesagt wird. Apple nutzt die Spracherkennung dieses Macs und benötigt macOS 26 sowie einen Download pro Sprache. Universal funktioniert auf jedem unterstützten Mac und benötigt nur einen Download. Erst wenn du auf „Laden“ klickst, wird etwas heruntergeladen; solange ein Meeting aufgenommen oder transkribiert wird, ist „Laden“ hier nicht verfügbar. Das vollständige Transkript wird nach dem Meeting erstellt und hängt nicht von der Live-Vorschau ab."
+            "value" : "Während der Aufnahme eines Meetings zeigt die Live-Vorschau, was dein Mikrofon erfasst und was im Anruf gesagt wird. Apple nutzt die Spracherkennung auf diesem Mac und benötigt macOS 26 sowie einen Download pro Sprache. Universal funktioniert auf jedem unterstützten Mac und benötigt nur einen Download, der startet, sobald du Universal auswählst. Downloads für Apple können nicht starten, solange ein Meeting aufgenommen oder transkribiert wird. Starte den Download nach dem Meeting erneut. Ein Download für Universal, den du während eines Meetings anforderst, startet automatisch, sobald das Meeting endet. Das vollständige Transkript wird nach dem Meeting erstellt und hängt nicht von der Live-Vorschau ab."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pendant l’enregistrement d’une réunion, l’Aperçu en direct affiche ce que votre micro capte et ce qui se dit dans l’appel. Le moteur Apple s’appuie sur la reconnaissance vocale de ce Mac et nécessite macOS 26 ainsi qu’un téléchargement par langue. Le moteur Universal fonctionne sur tous les Mac compatibles et ne nécessite qu’un seul téléchargement. Aucun téléchargement ne démarre tant que vous ne cliquez pas sur « Télécharger ». Ce bouton est désactivé pendant l’enregistrement ou la transcription d’une réunion. La transcription complète est générée après la réunion, indépendamment de l’Aperçu en direct."
+            "value" : "Pendant l’enregistrement d’une réunion, l’Aperçu en direct affiche ce que votre micro capte et ce qui se dit dans l’appel. Le moteur Apple s’appuie sur la reconnaissance vocale de ce Mac et nécessite macOS 26 ainsi qu’un téléchargement par langue. Le moteur Universal fonctionne sur tous les Mac compatibles et ne nécessite qu’un seul téléchargement, qui démarre dès que vous le choisissez. Les téléchargements du moteur Apple ne peuvent pas démarrer pendant l’enregistrement ou la transcription d’une réunion. Relancez le téléchargement après la réunion. Un téléchargement du moteur Universal demandé pendant une réunion démarre automatiquement à la fin de celle-ci. La transcription complète est générée après la réunion, indépendamment de l’Aperçu en direct."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Vista previa en tiempo real muestra lo que se dice por tu micrófono y en la llamada mientras se graba una reunión. El motor de Apple usa el reconocimiento de voz de este Mac y requiere macOS 26 y una descarga por idioma. Universal funciona en cualquier Mac compatible y solo necesita una descarga. No se descarga nada hasta que pulses “Descargar”. Aquí, esa opción no está disponible mientras se graba o se transcribe una reunión. La transcripción completa se genera después de la reunión y no depende de la Vista previa en tiempo real."
+            "value" : "Mientras se graba una reunión, la Vista previa en tiempo real muestra lo que capta tu micrófono y lo que se dice en la llamada. El motor de Apple usa el reconocimiento de voz de este Mac y requiere macOS 26 y una descarga por idioma. Universal funciona en cualquier Mac compatible y solo necesita una descarga, que se inicia al elegir Universal. Las descargas del motor de Apple no pueden iniciarse mientras se graba o se transcribe una reunión. Vuelve a iniciar la descarga después de la reunión. Una descarga de Universal pedida durante una reunión se inicia sola cuando termina la reunión. La transcripción completa se genera después de la reunión y no depende de la Vista previa en tiempo real."
           }
         }
       }
@@ -36685,7 +36984,7 @@
       }
     },
     "Models" : {
-      "comment" : "AI Polish, Ollama: the model list sheet's title.\nEnviousMeet settings: tab name for the speech engines and languages.",
+      "comment" : "AI Polish, Ollama: the model list sheet's title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37119,6 +37418,29 @@
         }
       }
     },
+    "Need another language? Universal listens for %lld languages." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): offers the Universal engine. The number is how many languages Universal has.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere Sprache? Universal erkennt %lld Sprachen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Besoin d’une autre langue ? Universal reconnaît %lld langues."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Necesitas otro idioma? Universal reconoce %lld idiomas."
+          }
+        }
+      }
+    },
     "Needed to paste text into other apps." : {
       "localizations" : {
         "de" : {
@@ -37163,8 +37485,31 @@
         }
       }
     },
+    "Needs Whisper" : {
+      "comment" : "EnviousMeet Transcript language window: heading over languages Parakeet cannot write.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper erforderlich"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite Whisper"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere Whisper"
+          }
+        }
+      }
+    },
     "Needs a download" : {
-      "comment" : "Live Preview settings: status needs download label.",
+      "comment" : "EnviousMeet Live Preview language window (Apple): heading over languages Apple downloads when chosen.\nLive Preview settings: status needs download label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46974,6 +47319,29 @@
         }
       }
     },
+    "Ready for meetings" : {
+      "comment" : "EnviousMeet Live Preview language window, Installed list: this language is downloaded for meetings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit für Meetings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prête pour les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo para reuniones"
+          }
+        }
+      }
+    },
     "Ready in a few seconds" : {
       "comment" : "Pill line under Installing Parakeet Ultra.",
       "localizations" : {
@@ -48819,7 +49187,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49200,6 +49568,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminando el modelo…"
+          }
+        }
+      }
+    },
+    "Removing..." : {
+      "comment" : "EnviousMeet Live Preview language window: a Remove is running.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird entfernt..."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando..."
           }
         }
       }
@@ -56454,7 +56845,7 @@
       }
     },
     "Switch to Whisper" : {
-      "comment" : "Dictation Settings: explicitly switch to the Whisper engine for Hindi.",
+      "comment" : "Dictation Settings: explicitly switch to the Whisper engine for Hindi.\nEnviousMeet Transcript language note: makes Whisper the transcription model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -56472,6 +56863,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar a Whisper"
+          }
+        }
+      }
+    },
+    "Switch to Whisper and download" : {
+      "comment" : "EnviousMeet Transcript language note: makes Whisper the transcription model and starts its download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Whisper wechseln und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer à Whisper et télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar a Whisper y descargar"
           }
         }
       }
@@ -59664,6 +60078,29 @@
         }
       }
     },
+    "The model that writes the full transcript after a meeting." : {
+      "comment" : "EnviousMeet page: the short line under Transcription model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Modell, das nach einem Meeting das vollständige Transkript erstellt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle qui rédige la transcription complète après une réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo que genera la transcripción completa después de una reunión."
+          }
+        }
+      }
+    },
     "The model you picked runs on Ollama's servers, so the text is sent there." : {
       "comment" : "Transcribe a File, Polish step: where the chosen Ollama model runs.",
       "localizations" : {
@@ -61514,6 +61951,29 @@
         }
       }
     },
+    "This language was no longer kept." : {
+      "comment" : "EnviousMeet Live Preview language window: the language was already removed elsewhere.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Sprache wurde bereits entfernt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette langue n’était plus conservée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este idioma ya se había eliminado."
+          }
+        }
+      }
+    },
     "This looks like %@, which you already have." : {
       "comment" : "Your Words, import review: a row's note. %@ is the existing word.",
       "localizations" : {
@@ -63350,29 +63810,6 @@
         }
       }
     },
-    "Transcript engine" : {
-      "comment" : "EnviousMeet page, Models tab: row that picks the speech engine that writes the full meeting transcript.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transkript-Engine"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moteur de transcription"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Motor de transcripción"
-          }
-        }
-      }
-    },
     "Transcript language" : {
       "comment" : "EnviousMeet page: row that picks the language of the full meeting transcript.",
       "localizations" : {
@@ -63443,7 +63880,7 @@
       }
     },
     "Transcription" : {
-      "comment" : "Transcribe a File, Working page: a row label in the file summary. The transcription engine.\nTranscribe a File: a step name in the step bar.",
+      "comment" : "EnviousMeet settings: tab name for the Live Preview and transcript speech models and their languages (not Summaries, which has its own tab).\nTranscribe a File, Working page: a row label in the file summary. The transcription engine.\nTranscribe a File: a step name in the step bar.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -63484,6 +63921,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Error de transcripción. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Transcription model" : {
+      "comment" : "EnviousMeet page, Transcription tab: row that picks the speech model (Parakeet or Whisper) that writes the full meeting transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkriptionsmodell"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle de transcription"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo de transcripción"
           }
         }
       }
@@ -65419,6 +65879,52 @@
         }
       }
     },
+    "Use %@ for Live Preview too" : {
+      "comment" : "EnviousMeet Transcript language: sets Live Preview to the transcript's language. The placeholder is that language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ auch für die Live-Vorschau verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser aussi %@ pour l’Aperçu en direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar %@ también para la Vista previa en tiempo real"
+          }
+        }
+      }
+    },
+    "Use %@ for Live Preview and download" : {
+      "comment" : "EnviousMeet Transcript language: sets Live Preview to the transcript's language and starts its download. The placeholder is that language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ für die Live-Vorschau verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser %@ pour l’Aperçu en direct et la télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar %@ para la Vista previa en tiempo real y descargarlo"
+          }
+        }
+      }
+    },
     "Use Apple instead" : {
       "comment" : "Live Preview settings, Universal engine: button after a failed download that switches Live Preview to the Apple engine.",
       "localizations" : {
@@ -65438,6 +65944,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar Apple en su lugar"
+          }
+        }
+      }
+    },
+    "Use Auto" : {
+      "comment" : "EnviousMeet Transcript language note: sets the transcript language back to Auto.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Auto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Automático"
           }
         }
       }
@@ -65484,6 +66013,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa “Transcribir un archivo” para añadir una transcripción."
+          }
+        }
+      }
+    },
+    "Use Universal" : {
+      "comment" : "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Universal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Universal"
+          }
+        }
+      }
+    },
+    "Choose a Universal language" : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): switches to Universal, which cannot keep the current language (Cantonese), and shows Universal's languages to choose one.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal-Sprache auswählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une langue Universal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir un idioma de Universal"
+          }
+        }
+      }
+    },
+    "Use Universal and download" : {
+      "comment" : "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine, which is not downloaded yet; its download follows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser et télécharger Universal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar y descargar Universal"
+          }
+        }
+      }
+    },
+    "Use Universal for Live Preview" : {
+      "comment" : "EnviousMeet Transcript language: switches Live Preview to Universal, which can listen for the transcript language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal für die Live-Vorschau verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Universal pour l’Aperçu en direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Universal para la Vista previa en tiempo real"
+          }
+        }
+      }
+    },
+    "Use Universal for Live Preview and download" : {
+      "comment" : "EnviousMeet Transcript language: switches Live Preview to Universal and starts its download.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal für die Live-Vorschau verwenden und laden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Universal pour l’Aperçu en direct et le télécharger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Universal para la Vista previa en tiempo real y descargarlo"
           }
         }
       }
@@ -67569,6 +68213,29 @@
         }
       }
     },
+    "Who said what" : {
+      "comment" : "EnviousMeet Transcription tab: heading over Speaker labels.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer was gesagt hat"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui a dit quoi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién dijo qué"
+          }
+        }
+      }
+    },
     "Who spoke, and for how long" : {
       "comment" : "Meeting player: hover hint on the Participants button.",
       "localizations" : {
@@ -68252,29 +68919,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo funciona cuando no estás grabando: el atajo para cancelar (%@) usa estas teclas mientras grabas."
-          }
-        }
-      }
-    },
-    "Works out the language from what is said. %@." : {
-      "comment" : "EnviousMeet Models tab, Transcript language section: the line under the Auto-detect switch. The placeholder is how many languages the transcript engine covers, such as 25 European languages.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erkennt die Sprache aus dem Gesagten. %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détermine la langue à partir de ce qui est dit. %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detecta el idioma a partir de lo que se dice. %@."
           }
         }
       }
@@ -74753,6 +75397,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS está protegiendo lo que estás escribiendo ahora, así que no se ha podido leer nada de esa app. Aun así, puedes añadir la palabra manualmente abajo."
+          }
+        }
+      }
+    },
+    "macOS kept this language for now. EnviousWispr asks again later." : {
+      "comment" : "EnviousMeet Live Preview language window: the removal was saved but macOS has not let go of the language yet; it is removed later.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat diese Sprache vorerst behalten. EnviousWispr versucht später erneut, sie zu entfernen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS a conservé cette langue pour le moment. EnviousWispr réessaiera de la supprimer plus tard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ha conservado este idioma por ahora. EnviousWispr volverá a intentar eliminarlo más adelante."
+          }
+        }
+      }
+    },
+    "This language could not be removed right now. Try again later." : {
+      "comment" : "EnviousMeet Live Preview language window: the Remove was not saved; the language stays kept until Remove is pressed again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Sprache konnte gerade nicht entfernt werden. Versuche es später noch einmal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer cette langue pour le moment. Réessayez plus tard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo eliminar este idioma ahora. Inténtalo de nuevo más tarde."
           }
         }
       }
@@ -91545,7 +92235,7 @@
       }
     },
     "Collapsed" : {
-      "comment" : "Dictionary Help: VoiceOver value of a question whose answer is hidden.",
+      "comment" : "Dictionary Help: VoiceOver value of a question whose answer is hidden.\nVoiceOver: a folded list is closed.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92138,60 +92828,8 @@
         }
       }
     },
-    "Kept on this Mac (%lld of %lld)" : {
-      "comment" : "Live Preview languages sheet: kept section title, kept count and limit.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Kept on this Mac (%1$lld of %2$lld)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem Mac behalten (%1$lld von %2$lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservées sur ce Mac (%1$lld sur %2$lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservados en este Mac (%1$lld de %2$lld)"
-          }
-        }
-      }
-    },
-    "Kept on this Mac (%lld)" : {
-      "comment" : "Live Preview languages sheet: kept section title when no more can be kept.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf diesem Mac behalten (%lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservées sur ce Mac (%lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservados en este Mac (%lld)"
-          }
-        }
-      }
-    },
     "Remove %@" : {
-      "comment" : "Live Preview languages sheet: accessibility label of a kept language's Remove button.",
+      "comment" : "EnviousMeet Live Preview language window, VoiceOver: the Remove button of one kept language.\nLive Preview languages sheet: accessibility label of a kept language's Remove button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92209,52 +92847,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar %@"
-          }
-        }
-      }
-    },
-    "Remove a language in Live Preview settings to download another." : {
-      "comment" : "Meetings live words card: the kept-language limit is reached.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entferne eine Sprache in den Einstellungen der Live-Vorschau, um eine weitere zu laden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimez une langue dans les réglages de l’Aperçu en direct pour en télécharger une autre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elimina un idioma en los ajustes de Vista previa en tiempo real para descargar otro."
-          }
-        }
-      }
-    },
-    "Removed by macOS" : {
-      "comment" : "Live Preview languages sheet: a kept language macOS deleted.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von macOS entfernt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimée par macOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminado por macOS"
           }
         }
       }
@@ -92899,6 +93491,242 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabra"
+          }
+        }
+      }
+    },
+    "No language is set. The transcription model uses its default." : {
+      "comment" : "EnviousMeet Transcript language window: the line under Auto.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Sprache festgelegt. Das Transkriptionsmodell nutzt seine Standardeinstellung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune langue n’est définie. Le modèle de transcription utilise son réglage par défaut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún idioma configurado. El modelo de transcripción usa su ajuste predeterminado."
+          }
+        }
+      }
+    },
+    "Set up and use for meetings" : {
+      "comment" : "EnviousMeet Transcription model window: on a card that is not the meetings' model, downloads it and makes it the model future meeting transcripts use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichten und für Meetings verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer et utiliser pour les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar y usar para reuniones"
+          }
+        }
+      }
+    },
+    "Resume and use for meetings" : {
+      "comment" : "EnviousMeet Transcription model window: on a card that is not the meetings' model, resumes its paused download and makes it the model future meeting transcripts use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsetzen und für Meetings verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre et utiliser pour les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar y usar para reuniones"
+          }
+        }
+      }
+    },
+    "Universal could not start its download, so Live Preview stays as it was." : {
+      "comment" : "EnviousMeet Live Preview row: a switch to Universal was undone because its download was refused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal konnte den Download nicht starten, daher bleibt die Live-Vorschau unverändert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal n’a pas pu lancer son téléchargement, l’Aperçu en direct reste donc inchangé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal no pudo iniciar su descarga, así que la Vista previa en tiempo real no cambia."
+          }
+        }
+      }
+    },
+    "Remove an installed language above before this one can download." : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): the kept-language list is full.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne eine der oben installierten Sprachen, um die neue Sprache laden zu können."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimez l’une des langues installées ci-dessus pour pouvoir télécharger la nouvelle langue."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina uno de los idiomas instalados de arriba para poder descargar este."
+          }
+        }
+      }
+    },
+    "Select your language" : {
+      "comment" : "EnviousMeet Live Preview language window (Apple): heading over the languages ready to pick now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deine Sprache"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez votre langue"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona tu idioma"
+          }
+        }
+      }
+    },
+    "Installed (%lld of %lld)" : {
+      "comment" : "EnviousMeet Live Preview language window: heading over the Apple languages installed for EnviousWispr, shared with dictation, such as 2 of 4.\nLive Preview languages sheet: kept section title, kept count and limit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Installed (%1$lld of %2$lld)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiert (%1$lld von %2$lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installées (%1$lld sur %2$lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalados (%1$lld de %2$lld)"
+          }
+        }
+      }
+    },
+    "Installed (%lld)" : {
+      "comment" : "Live Preview languages sheet: kept section title when no more can be kept.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiert (%lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installées (%lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalados (%lld)"
+          }
+        }
+      }
+    },
+    "All installed languages are in use. Remove one under Installed to download another." : {
+      "comment" : "Meetings live words card: the kept-language limit is reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle installierten Sprachen sind in Gebrauch. Entferne eine unter „Installiert“, um eine weitere zu laden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les langues installées sont utilisées. Supprimez-en une sous « Installées » pour en télécharger une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los idiomas instalados están en uso. Elimina uno en “Instalados” para descargar otro."
+          }
+        }
+      }
+    },
+    "Deleted by macOS. It still uses one place." : {
+      "comment" : "Live Preview languages sheet: a kept language macOS deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von macOS gelöscht. Belegt weiter einen Platz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée par macOS. Elle occupe toujours une place."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS lo eliminó. Sigue ocupando un lugar."
           }
         }
       }

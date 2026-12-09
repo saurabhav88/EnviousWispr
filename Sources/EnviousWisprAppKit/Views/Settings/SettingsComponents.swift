@@ -1998,13 +1998,20 @@ struct EngineCard<Footer: View>: View {
   /// and border were already sized to content — measured doing exactly that
   /// before this parameter existed: tops aligned, bottoms still ragged.
   var fillsHeight: Bool = false
+  /// #5282: false for a card inside a sheet (EnviousMeet's engine windows): sheet content is not
+  /// an arrival target, so the card takes its name from the map without registering its place.
+  var registersPlace: Bool = true
 
   @ViewBuilder var footer: Footer
 
   private var title: String { map.title }
 
-  var body: some View {
-    card.settingsMapRegistration(map.id)
+  @ViewBuilder var body: some View {
+    if registersPlace {
+      card.settingsMapRegistration(map.id)
+    } else {
+      card.settingsMapRegistration(.exempt(.sheetOrPopoverContent))
+    }
   }
 
   private var card: some View {

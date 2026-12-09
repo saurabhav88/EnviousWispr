@@ -80,7 +80,7 @@
     {
       "id": "meetingTranscriptLanguage",
       "review": "additions/meetingTranscriptLanguage.json",
-      "reviewSHA256": "552a802f865a7e728c7d130b5c98616d712bc2de283f52692b53f68ffe87312e"
+      "reviewSHA256": "192ab784c9877faedc9923df3d69abab2fc14294c0cf94b46d59593c678ac763"
     },
     {
       "id": "meetings.tab.models",
@@ -153,19 +153,9 @@
       "reviewSHA256": "817dd6dd3bf2535122a958ce6156e151a99aaa4716604f25cf8f7e6b314ae102"
     },
     {
-      "id": "meetingLiveWords.keepCurrent",
-      "review": "additions/meetingLiveWords.keepCurrent.json",
-      "reviewSHA256": "95d2558ec63bb17444c1ab9023011d96861360474eace75ba416f5d34d744a31"
-    },
-    {
       "id": "meetingTranscriptEngine.change",
       "review": "additions/meetingTranscriptEngine.change.json",
       "reviewSHA256": "62b8780fe3bae7b28a65186e303df9116d857098027c751703c4b524c58b3fc9"
-    },
-    {
-      "id": "meetingTranscriptEngine.keepCurrent",
-      "review": "additions/meetingTranscriptEngine.keepCurrent.json",
-      "reviewSHA256": "f6de59a0b1cd937f531e7fa12e24eda0b3e576f677aa8fdbf34148043e789bf0"
     },
     {
       "id": "meetingTranscriptEngine.apple",
@@ -181,11 +171,6 @@
       "id": "meetingLiveWordsLanguage",
       "review": "additions/meetingLiveWordsLanguage.json",
       "reviewSHA256": "4142b554ce55b2bec56170ca91fd0ac017fef3b69a6be00fcf0b9e920390e6c3"
-    },
-    {
-      "id": "meetingTranscriptAutoDetect",
-      "review": "additions/meetingTranscriptAutoDetect.json",
-      "reviewSHA256": "d2e457687b41a4fc5b70eee30251ddc283aa1a1364e05953ac127454854a56e5"
     },
     {
       "id": "meetingSpeakerLabels",
@@ -367,8 +352,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "31a66188ce7e14ad9395b6b3c252dbe388d41fa0e7ed1f27668c3c24a87e4239",
-    "bytes": 1996898
+    "sha256": "ad089674e87e569e2369b93df2c07313413d5bd0065ba4047c6f0434ba45aa17",
+    "bytes": 1981551
   },
   "sources": [
     {
@@ -652,7 +637,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "2dd61b72bde962fdc21c9217b8a0e6b50a9f820a03137d8fe0ddea002c40f823",
+      "contentSHA256": "56b7c2139c77962c3fd98cf4b01aa9cfc9b235174814b349e09b0f1dcb14715d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2049,6 +2034,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ar.txt",
+            "sha256": "ea445c05f4e554584199b77819dbe8ac12821c839a605d7524c462e733bef48b"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ar.txt",
+            "sha256": "11f5c2af383ed6d249e2fde27ee8bec6299602ef8fc4989ce29320a369b697a9"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -2065,7 +2078,7 @@
     },
     {
       "language": "bg",
-      "contentSHA256": "a656c52d98682a5b7159c85c61a80a9d00acf0f4b6be620a1d5817cf24f479da",
+      "contentSHA256": "4842ec33f89503c8c6ca12206ae0c5d288dc2d8647c0e50668c49d3e5f3402a8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3453,6 +3466,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-bg.txt",
+            "sha256": "5091e933a69384fd83c0a1b90083e3bc92ec8c3fce62b07dd804c028071ffb6f"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-bg.txt",
+            "sha256": "717a1bd8aaa34db9522e16d2c9e181f1bd0294cfff8cc47ca545a5a74abb9a39"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -3469,7 +3510,7 @@
     },
     {
       "language": "cs",
-      "contentSHA256": "c01cfadb6520e8f3c5b123d13aaab9fd1afad45d2b466c1b4881d1cba9b78938",
+      "contentSHA256": "c71480001df0b5a6299a3077265fa06804cec1ebd9fd73a60bf11661d6ebd222",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4857,6 +4898,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-cs.txt",
+            "sha256": "cef027981fe6ffd0b6225897ebad47c0db347eb7743e26570b01a12750beede2"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-cs.txt",
+            "sha256": "b9f71fb96f8ec9546ee3b634ce1c5c70334c66f8b18559f993464854a02ef8cb"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -4873,7 +4942,7 @@
     },
     {
       "language": "da",
-      "contentSHA256": "01d3253a637e8b9cb05adeb4e66a8ac69647669627c06dd92b01d701baeaea86",
+      "contentSHA256": "bf14b9cd5750b9ffda83ea28ec698cfb4d700a5c7c3de96db2cbabf69fc60066",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6261,6 +6330,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-da.txt",
+            "sha256": "5c60faf7cb04be81e55a428666af9e97b9fc358277e6555292e4613bfb266cec"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-da.txt",
+            "sha256": "a8b18cac9471c3666e8786e229a156cd76c1d6116e4a7e0362a9f649341301a0"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -6277,7 +6374,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "f7341e00777b381e0ebdcdaa047837207dce41b29de0873205622c23041dc6f7",
+      "contentSHA256": "8546d2542ab55c9b0618f49b435447d7a2cc2772d780ecfd9e405da9547e24a6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7997,6 +8094,34 @@
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-de.txt",
+            "sha256": "11e0207920dd26a03ed86651103991ef1227c081f5cb0a58e5126bc6cbdd3dce"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-de.txt",
+            "sha256": "9e6415bf7cc9951de49143b2521257bc7d53e73a1d2dba273c14bbfd0f400d3c"
+          },
+          "disposition": "adopted with the German label and council changes; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -8013,7 +8138,7 @@
     },
     {
       "language": "el",
-      "contentSHA256": "4d163e7d4acc562720a7d5e7f9b4c5a8e0b1c499f1f80ae45e1b18146a0f7903",
+      "contentSHA256": "14b20134e0d78908a16c033a325da75b222251b96377510a1d85250156475f6d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9410,6 +9535,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-el.txt",
+            "sha256": "16559b563eaff3843fe77424a531c67c58c1daa6d0f56b4dbd2d6a992aa1c015"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-el.txt",
+            "sha256": "e139b1aadd88310b1cdcf6ec11d6f7251930ed1ee8fef028e7e7c4b3339cdaee"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -9426,7 +9579,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "7bca2fdc8a3ac83da80d22d8d70209a66e068d7c657da78ceb4601f3177ef9b0",
+      "contentSHA256": "700acd0add3d8e993ab0dcf638c3ee3450a5c8b0f3560640ced627f54b1a90f5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10848,6 +11001,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-en.txt",
+            "sha256": "78c3c9a053f0e4983e01723f27e6b477f717c616929146550796fe6e16f9827d"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-en.txt",
+            "sha256": "7067acbea454895353e612d09f04cf337084a40226f9bcef091b7f61e8c5abf5"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -10864,7 +11045,7 @@
     },
     {
       "language": "es",
-      "contentSHA256": "52f91a241aa2bec53f55f1f350e7813183d2fe3d9bced7f9ccfe33135c898915",
+      "contentSHA256": "9b12057c7cb773a2dfe18b0283c9c19d98e5ade149d141ac8ccabb0b885c4ff9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12294,6 +12475,34 @@
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-es.txt",
+            "sha256": "26f02b8c2d20fe30d28b2c466c703f870415904393bda84b5b0e070f44731404"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-es.txt",
+            "sha256": "7a427b7cfe5b9e4d284a888d6b81cb916ad49bdc163e1e551d82939f49db08d1"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -12310,7 +12519,7 @@
     },
     {
       "language": "et",
-      "contentSHA256": "195f333565de66c908cfe57c6096615292d36cc7d095a17a3a4ed89f518e85e6",
+      "contentSHA256": "c3b9f8685e322d37180bf2ae4aad5c0bb4071b0c546086ff623ea3ac5684cb03",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13698,6 +13907,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-et.txt",
+            "sha256": "40a4d24784a0464d32ca10e437249a9dcec727af7fdd3afbe771cf69084ae991"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-et.txt",
+            "sha256": "54f3df873accfdc6fae5731003028b40e38d1de1067af56cdda388f3bfc52959"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -13714,7 +13951,7 @@
     },
     {
       "language": "fi",
-      "contentSHA256": "28df1294b6a2910f2f0902217e871f5a1066c9894c95603074ea4a5c61005c93",
+      "contentSHA256": "78ec977c68bd8b5078da7135aab31f04f7e35b9e6cc87da9470081ee1d9269f3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15102,6 +15339,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-fi.txt",
+            "sha256": "cbd10c04dc2be8d9d394677f974409e10c6557312a73371b349243fc374a6b1d"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-fi.txt",
+            "sha256": "21f319418cd788bed6930063bb850be5fb3ad74eacc68193da08df62d86a91ce"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -15118,7 +15383,7 @@
     },
     {
       "language": "fr",
-      "contentSHA256": "c869ec126db240d5f4e8e24d628c1545f458ed2bc6320d08bacb5aa402fa0826",
+      "contentSHA256": "10193c1d87070caf7f570c0d3ce878a4474643e3a0648e8d93ff0c59074be429",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16539,6 +16804,34 @@
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-fr.txt",
+            "sha256": "9d3e1a9da33fb9f0a7ecce5637cd770e0ed7edaa99029b7d1baf08ebf580c174"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-fr.txt",
+            "sha256": "869c77c34e342f58f224784408176f0b7776620d4c4440f13cb6a706ee987264"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -16555,7 +16848,7 @@
     },
     {
       "language": "hi",
-      "contentSHA256": "c510950a7ce95561e8f3d72e26b12c3e3cc13119d68fa4069396e10b5a4f7cfa",
+      "contentSHA256": "836cbb40224e9eaf762ebefcfd6e3c9c6f71b624ae41dcabacbd4a1e4fb003cc",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17943,6 +18236,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-hi.txt",
+            "sha256": "4792b54828e1f986500cc842e8f2c7e3c3cacd70571bb1e918006efb2be043a4"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-hi.txt",
+            "sha256": "685aca4b42d3a96352c4cd84a5abdaa558a51d70403937fa9372e38f06e08a99"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -17959,7 +18280,7 @@
     },
     {
       "language": "hr",
-      "contentSHA256": "4bc45608cfdeaabf74e50723aff461e144f97175cbc111ea42836176b5951ee0",
+      "contentSHA256": "637de458148b2df3b4a69ba88aa1e3bd4756ab97dad210a5cfa7ec2a6192f974",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19347,6 +19668,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-hr.txt",
+            "sha256": "838542d32c18881763c4b4b68d7acdb61a9cd38e4b3ef5cc11c129e8eb325385"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-hr.txt",
+            "sha256": "e5d76f39cd81befd2ff9ae3293b759987af3ed0f83ec5789a462f484e3c6ee5e"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -19363,7 +19712,7 @@
     },
     {
       "language": "hu",
-      "contentSHA256": "739f351d263345c1a70ca6cbc7abcef07b7ca82a8cfb3bf771b98ed250f38d3b",
+      "contentSHA256": "a58cd293e7d98f9d13bbb86fce77cc254cf10fa61f55dc5e3da222b0b933f0b8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20751,6 +21100,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-hu.txt",
+            "sha256": "456bf7074f40d376ea70a164690e0fedbcbb524442edf025dfbe728bbf954691"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-hu.txt",
+            "sha256": "832d5b746156a2dec747951eb7194474b90b1b85a6d0465953bfe433913a5d6b"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -20767,7 +21144,7 @@
     },
     {
       "language": "it",
-      "contentSHA256": "29f49e79884ce1b58f3a590570ee78664aa1df1f72560c13acf68b5a0e52fecb",
+      "contentSHA256": "aec55813ef294452236696fb0c4b6d59399688fcd2710d4d5afb1a7692f268cb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22164,6 +22541,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-it.txt",
+            "sha256": "0d5c99152fc7219b4d8d25f4c0e090382ebae71d26c52d8e3fbfe27a034b1618"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-it.txt",
+            "sha256": "c80f27347e3207bef40ba0aa4e9d96bd60556c3e3ae217918f79b2e6e7a95a3e"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -22180,7 +22585,7 @@
     },
     {
       "language": "ja",
-      "contentSHA256": "70209761c25cae669354d44945eb58896c9d7b7a76cb35b550ac3eb5d1aadec9",
+      "contentSHA256": "62974a663c16bd647e73078e755eadd6ff5a9c061197c15d8182c277f32f357c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23568,6 +23973,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ja.txt",
+            "sha256": "f22e187da645c89ee5af11f228ee74bee576308c3bd2584c459b0460b5044112"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ja.txt",
+            "sha256": "1ccca46e366d8fea0fe88c00c8798a229b75c3fdd15d1f1ed6439038d6953edc"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -23584,7 +24017,7 @@
     },
     {
       "language": "ko",
-      "contentSHA256": "a01c7ded0a987bae12b6e22dafac7786d5a97d36ab8f80a869ea8d048883d20f",
+      "contentSHA256": "a7864938283d570fdfa40a655ec900a34b30bc5dbe21e0ba5842873e286e5a16",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24972,6 +25405,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ko.txt",
+            "sha256": "5aaa65a739dbc41b6349bdadda65971a967a010e516ed67c8c50ef0fb70d0386"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ko.txt",
+            "sha256": "e7a4abb7bdc15ec8d7dfc2180fc21b2ef67e5958389ede4b5c35e0c42857b6e1"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -24988,7 +25449,7 @@
     },
     {
       "language": "lt",
-      "contentSHA256": "fb5381800a4a75db9f3b0ee974040e244c8c3a97be597094e3862d03e84b5cd3",
+      "contentSHA256": "21244ed0fb07ec8b98526f8e20562659a44241661594e9b90ae9b1731a7e8d9d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26385,6 +26846,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-lt.txt",
+            "sha256": "6ec096f6ab63639572a782de249d2731b290f06b5076e9f16ac43aca30a6429e"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-lt.txt",
+            "sha256": "643d6307a637e23eec4d9bbc18aef51d19b0bc5de54e3ed8d0ac9f6c7758290d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -26401,7 +26890,7 @@
     },
     {
       "language": "lv",
-      "contentSHA256": "c7ba3eff89d243a886699d3ae2dc71270f3b8b22348cb34af9918804c2fd077a",
+      "contentSHA256": "720eb3a9fe73d0cab23adabfb9ed91f64e2e10d49307a13b418f6f3ac4ca6961",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27789,6 +28278,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-lv.txt",
+            "sha256": "8f89bae1ff2c47c37c8b836940824300fd303fefbd18509e8bb79f755fb059ab"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-lv.txt",
+            "sha256": "be5622fb3298b9816226ab70e2da80281bcbb997e386663e001e80cb554910f5"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -27805,7 +28322,7 @@
     },
     {
       "language": "mt",
-      "contentSHA256": "375b7f0f630a303c15f221a733c8ceeeef928d766fed28816d1c8f502da542da",
+      "contentSHA256": "04e9219b0ef4629c192bcb81780bf6ad832d1a4a78bb1fe0773b8d206e1ce921",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29202,6 +29719,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-mt.txt",
+            "sha256": "efde813ac7f185b594faf74b45facb0aa1a349c57fd42ac7a3fa6919960d3c6c"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-mt.txt",
+            "sha256": "a2c8459fdea55b2f390928920014c15d23c0ada2b6a1bb41f8e1c0451007c3a8"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -29218,7 +29763,7 @@
     },
     {
       "language": "nl",
-      "contentSHA256": "868ac35fae241b36663cff619e75e45575a50b345a57553c09f44abb71ab17f5",
+      "contentSHA256": "0b39b7d6b842d1fa19572b173d9e92fd6e8d362afa46a6cb68380a4991e9ee3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30606,6 +31151,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-nl.txt",
+            "sha256": "7024785bac130ae3640e078a9866e40def6746c8d3f080cab3bac4ad258d0b19"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-nl.txt",
+            "sha256": "ee5ef52f9312790a598da23638befb5865d29a09a791fb9b1b79b24b86c13f38"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -30622,7 +31195,7 @@
     },
     {
       "language": "pl",
-      "contentSHA256": "0af15a9ebe0addda67e481083032bd4879bbe15816e2889e12219cdb70434455",
+      "contentSHA256": "317372477991395bcb0eb064e888fc60b4908e4b0e47f15b600cc432cb60dc82",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32010,6 +32583,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-pl.txt",
+            "sha256": "c9a569e16f5ba70a42c0a73edd601456abbbbde647fd3609bb1b2e73027a9dcb"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-pl.txt",
+            "sha256": "d4f7261dc6c000ab8a54517fedd614c3e7b5fa26b5b6a979a3d0824d5e5679a0"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -32026,7 +32627,7 @@
     },
     {
       "language": "pt",
-      "contentSHA256": "e5b4b3bb7fb4a52c86a2dfc3a5f56be5e3a6f03272e97b2be9dd16f57eedca03",
+      "contentSHA256": "8c90065b0c68594845d4ac7ed63aade84ff2c1a755c45a8334b1710c38106529",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33422,6 +34023,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-pt.txt",
+            "sha256": "9e4a3eb62cc8aa9ac89531e8c0b645a23ae9c0c193a554f747d12f54b3a752e3"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-pt.txt",
+            "sha256": "53ba1d7606f021afd7cd4dac6e6fb34cbbc66f148fe46aa3f0d769144cdc61d4"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -33438,7 +34067,7 @@
     },
     {
       "language": "ro",
-      "contentSHA256": "bbae2dbf3b8b8304d8e789209433a48ffadaaf82d30ee2f1d16f85f94ffc4aa1",
+      "contentSHA256": "c6968deaff42c9a1f0c62e9b6c9ecee0fd72b184f1fea4515fdeca59980946b2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34826,6 +35455,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ro.txt",
+            "sha256": "ab86d50536852b92599abf5cdd24f4648e356de30c34269adc4f4f420c43ca1a"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ro.txt",
+            "sha256": "dec6859163009769a0a5836f8097c60904fe98befda5836837b203a876f6bc5e"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -34842,7 +35499,7 @@
     },
     {
       "language": "ru",
-      "contentSHA256": "a9fa0ff72765cdebfd07c88323eb1457ede3fe920a26d01250fd2c749fa84f72",
+      "contentSHA256": "c0005399dadef44f6ff406a967142cb703961ae2c983223c45df71582492ed68",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36230,6 +36887,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-ru.txt",
+            "sha256": "bd02e11d2c0bf385fa9df6164020f7eb7ca3d828363654a490b7a7ccd081daee"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-ru.txt",
+            "sha256": "b3371ca3408196134d4d9ea28744ad6da5ff62d990debdbfb1fec98e3333bbbf"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -36246,7 +36931,7 @@
     },
     {
       "language": "sk",
-      "contentSHA256": "1b639e178eb0f0043dc0fc21bd1bab0a7844ec695e6bbfbadfd3d0d6b3b13cb4",
+      "contentSHA256": "213c507c88958ce6886532b720039d0895a873f838540829fe9e4ee8dd234e8e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37634,6 +38319,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-sk.txt",
+            "sha256": "90502b8ba1a7df4ce8041b54ed1731c1475277b5abddf0a8f4de1acdc8e549ad"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-sk.txt",
+            "sha256": "a1cf064e680e57ae7274e8aaba89518fd6d21f95d0d00ca91ecfc72d11911013"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -37650,7 +38363,7 @@
     },
     {
       "language": "sl",
-      "contentSHA256": "802352590686194af7f06a70764797d3391f20265fc1f028ef9c342954f1bf1c",
+      "contentSHA256": "60348e1a20f67546406543a54378f1a1619df1ef91f6493b09d0367f62d0d67f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39047,6 +39760,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-sl.txt",
+            "sha256": "c519c76c866b362335269f2e007ed14e71a427d74f319855fb88c9aaa4645b2c"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-sl.txt",
+            "sha256": "35005d5e4983b39b9a0af70bb5cc20e3993caee928a88ab89765e2ca6bf1b3ad"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -39063,7 +39804,7 @@
     },
     {
       "language": "sv",
-      "contentSHA256": "58336e9c0e8723b292c1e78711551807efda4596bc9d0653f0c5c2d027f55c3d",
+      "contentSHA256": "7aef915ec82a288ba721ed21827f46b326f7d048b880a0f81119c59a230139c7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40451,6 +41192,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-sv.txt",
+            "sha256": "def7a1cf2a9720132fb2e5bf2680a23896979a4e65206b36e788ce9d8066c3c3"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-sv.txt",
+            "sha256": "12d0e439a9adc19991fc8e948a75e490fcc16a53c6cbf253d1a6b9c3306749b5"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -40467,7 +41236,7 @@
     },
     {
       "language": "tr",
-      "contentSHA256": "a1562b9c09a736d405981374752c7e7105a6d904c9caafb4abf7a8a0bc2d6528",
+      "contentSHA256": "c7931cc07d58a4a351604b87bc5743c9b609689f893bd74365cd27e39c995e1b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41855,6 +42624,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-tr.txt",
+            "sha256": "dfedd3b8f58a2ef3943c44dffdd3821348369ab1235dc2b24627e5299ff426f8"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-tr.txt",
+            "sha256": "57aab3286123c30f9a7d17392df33387b7b15aa17744f909a3e9b095e92d05fe"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -41871,7 +42668,7 @@
     },
     {
       "language": "uk",
-      "contentSHA256": "b53c52943b87702c2e8281e0b2a3fb136d88466837c38bfacfa5b59dafe61849",
+      "contentSHA256": "2ae6cdd3faa3520d9e4aa986c324cb984939b8333d0b8758c28ebbcfb28645ba",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43268,6 +44065,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-uk.txt",
+            "sha256": "aba724803a912d1b67226dd08209a2513922d7108a294cf5900582ff953c5437"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-uk.txt",
+            "sha256": "fab058c9290ddfb841329999d9c943cf97c2a8dec6ddc182fef3e899d5f6440b"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -43284,7 +44109,7 @@
     },
     {
       "language": "vi",
-      "contentSHA256": "9e6ed189817d5721f404ec3f1a51bd5bac6fcdc8fc274ff9d5f62a91246a5cc6",
+      "contentSHA256": "96520e64f239b763f4f86cb724c6b2fd265849ca4c39c02f9401abdee5192f3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44672,6 +45497,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-vi.txt",
+            "sha256": "72b4ffe4f6c66bba84ec614717a6ac6efb34835fd4e90e2ed711e57f6a2a3e5f"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-vi.txt",
+            "sha256": "0abfa1605dbf6bfdb72f8906a456b7a298ff335fcca1811b0df444a6703be572"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -44688,7 +45541,7 @@
     },
     {
       "language": "zh",
-      "contentSHA256": "7aa4115fe66a476752b9b975e7b7474cc0ff7337313c2dc1a468410fdb3f53ad",
+      "contentSHA256": "74b9b1422bb8ceb81fe1ef2b60bca8d6e19a9e33bf4a857c7b7a02e0f673ea01",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46076,6 +46929,34 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "rename-content",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
+          "date": "2026-12-08",
+          "prompt": {
+            "path": "additions/meetings-transcription-rename/per-language/prompt-zh.txt",
+            "sha256": "dfe6c9acee9272ce568bb98ab71d912da796464b5c64761313284e78dd0cf2a1"
+          },
+          "driver": {
+            "path": "additions/meetings-transcription-rename/per-language/review-driver.py.txt",
+            "sha256": "ee2bc5bd068edc28d7da88cf24cfbb470355da2921e7935b8c73808abace23f4"
+          },
+          "output": {
+            "path": "additions/meetings-transcription-rename/per-language/review-zh.txt",
+            "sha256": "340d0cbd1f6dbb20d41ea0c6c33ccf0aeb1e4a239d0fc7154ea0020a41dce116"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/per-language/disposition.md"
+        },
+        {
+          "kind": "moved-content",
+          "method": "Verbatim move of the retired meetingTranscriptAutoDetect blocks (already reviewed per language) onto meetingTranscriptLanguage, deduplicated; accuracy checked against the Transcript language window, which holds the Auto row",
+          "date": "2026-12-08",
+          "output": {
+            "path": "additions/meetings-transcription-rename/disposition.md",
+            "sha256": "c173a5406a28508f76b0c217bfb8a99b15790b2c7a0a150708393de2bdf7e69d"
+          },
+          "disposition": "adopted in full; see additions/meetings-transcription-rename/disposition.md"
+        },
+        {
           "kind": "addition-content",
           "id": "meetingSummaryEngine.egM",
           "issue": 4443,
@@ -46203,7 +47084,6 @@
     "meetingLiveWords": "0ac83eccb954a1c6faf57390e6fb2208e9812f86bab8247cf20d2dcfed01cffe",
     "meetingLiveWords.apple": "f0c4896f86584c8eb2002ee647d666324d0cfce50440b66b2fc92e317bd713a8",
     "meetingLiveWords.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
-    "meetingLiveWords.keepCurrent": "284df1fa1b783db5f51ecf0e302045d22e19fe57ecddd7e6f96406e5b50325a8",
     "meetingLiveWords.universal": "c1acb29da84332b353c621c52d433c95655b48cfc27b5dedcd0832d5a7642028",
     "meetingLiveWordsLanguage": "77c308e505fe0f714e82151342dc2dd27b4cea356418b1c3e424ed5a4590f54c",
     "meetingRecordingRetention": "0983399705a58e0919d4ce75fb0ddc72cd3f8efced669859e3d88b7f0ec87d2d",
@@ -46216,11 +47096,9 @@
     "meetingSummaryEngine.keepCurrent": "e64c09cde6619aea0bbea790c3b8a01c9d614d2adcefa92469f420c04c35a04a",
     "meetingSummaryEngine.ollama": "c90bf53e67a856572f80cfe51b2944ae8af037e922191d4e3b72e149064ee9e8",
     "meetingSummaryEngine.openAI": "97d5ec2f6af3da423c995619307d0fcc81bbeafc8f214153c2c0f8d24b2a95b0",
-    "meetingTranscriptAutoDetect": "ae4d80aeca2c3acbaed28e1eeab1b16876224090a7ac994dfc2f566dbcc80a67",
-    "meetingTranscriptEngine": "264c21ee1f140d4a93209a0695218755e505f68e1bb373c30878b0f8fe429160",
+    "meetingTranscriptEngine": "83b4d64aded012e3c358bca4cb373e8df5219bd45454d05a7ba35cadb786cb44",
     "meetingTranscriptEngine.apple": "f0c4896f86584c8eb2002ee647d666324d0cfce50440b66b2fc92e317bd713a8",
     "meetingTranscriptEngine.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
-    "meetingTranscriptEngine.keepCurrent": "1a3df73aa68e5448b56f72582bac5b7e44867649a6d3efcb4e9cce969d270d74",
     "meetingTranscriptEngine.parakeet": "33a15c8e5584d12e1ecbf8cb4862acd6ff323f53c8726a9a7693914f7897b81c",
     "meetingTranscriptEngine.whisper": "e916c3305fb21c5c8900613f07b48d8d6a95f18c7cb3185e8db029ad4bd0cc67",
     "meetingTranscriptLanguage": "8f1068d3be1a5a74a76c5fc44f4de759b203370dc7e2d8347da334451717ee6d",
@@ -46229,7 +47107,7 @@
     "meetingWriteSummary": "ea0bd6329823af66ca84fe16a7a95cbe4119092e0717101b009c170b129128d7",
     "meetings.tab.callApps": "d3596e3b3103efb3058bf9e1253e2fe28aebff3b81cc3dac6346c7545e877266",
     "meetings.tab.general": "eb61dcc5ade549cbc95f3534cb1266185805c18a5a4bc409678408f601e8cce6",
-    "meetings.tab.models": "abbd57d935d39352b3af5d99640756cf7b634b658709f15d9beaf5cb1ae335c7",
+    "meetings.tab.models": "0886ddc9f26c8f038e1bb88d14e41868b5aeee642f4b01ced443501fb5bbc5d4",
     "meetings.tab.permissions": "659b60cb068e578a1d1dad89d85db0622749e04467fcbbd65dbb456c912351f6",
     "meetings.tab.summaries": "40ca427fd8b3649ecc78683f4545f34cec17c19605cd19ed359e34032e1d22fb",
     "micReadiness": "bf8b4b6cae2085a1dff902e99abf148a5adb4f508c89ef195283d205992f0472",

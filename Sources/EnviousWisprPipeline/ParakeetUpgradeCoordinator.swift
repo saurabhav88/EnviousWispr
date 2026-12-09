@@ -1211,8 +1211,11 @@ extension ParakeetUpgradeCoordinator {
   /// decline field only (attempts, refetch and exhaustion are untouched), and
   /// starts the background fetch if the current choice still allows it. A
   /// write failure starts nothing.
-  package func resumeBackgroundUpgrade() async throws {
-    guard let target else { return }
+  /// Returns whether a background fetch is scheduled now (#5282: false when delivery or
+  /// eligibility declines it, so a caller can keep a previous choice).
+  @discardableResult
+  package func resumeBackgroundUpgrade() async throws -> Bool {
+    guard let target else { return false }
     backgroundCommandGeneration &+= 1
     let command = backgroundCommandGeneration
     if let cancelDrain {
@@ -1226,6 +1229,7 @@ extension ParakeetUpgradeCoordinator {
     setBackgroundUpgrade(.idle)
     emit(.resumed)
     scheduleBackgroundFetch()
+    return backgroundFetch != nil
   }
 
   /// Whether Parakeet can serve with a target configured: a confirmed ready

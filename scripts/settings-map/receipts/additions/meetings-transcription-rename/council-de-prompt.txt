@@ -1,0 +1,27 @@
+German search phrases for a macOS app's Settings search (EnviousMeet = its meeting recorder page). Users type these to find a place. App wording: "Live-Vorschau", "Sprecherkennzeichnung", "Transkript", "Meeting", du-form.
+Place 1: the EnviousMeet tab renamed from "Modelle" to "Transkription". It holds Live-Vorschau (during the call), the Transkriptionsmodell (Parakeet or Whisper, after the call) with the transcript language, and Sprecherkennzeichnung.
+Place 2: the row "Transkriptionsmodell": which model (Parakeet or Whisper) writes the full meeting transcript after the meeting.
+Blocks:
+{
+ "meetings.tab.models": {
+  "language": "de",
+  "words": [],
+  "phrases": [
+   "Tab Transkription in EnviousMeet öffnen",
+   "Einstellungen für die Transkription von Meetings",
+   "Live-Vorschau und Sprecherkennzeichnung in EnviousMeet"
+  ]
+ },
+ "meetingTranscriptEngine": {
+  "language": "de",
+  "words": [
+   "Transkriptionsmodell"
+  ],
+  "phrases": [
+   "Transkriptionsmodell für Meetings ändern",
+   "Parakeet oder Whisper fürs Meetingtranskript auswählen",
+   "welches Modell erstellt das Transkript nach dem Meeting"
+  ]
+ }
+}
+Are these natural German searches, accurate, and clearly about meetings (not dictation)? Answer OK, or give corrected phrases with a one-line reason. Be concise.

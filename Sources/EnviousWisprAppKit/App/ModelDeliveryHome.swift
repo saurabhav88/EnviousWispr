@@ -348,8 +348,18 @@ final class ModelDeliveryHome {
     Task { [weak self] in try? await self?.parakeetUpgrade?.cancelBackgroundUpgrade() }
   }
 
-  func resumeParakeetUpgradeDownload() {
-    Task { [weak self] in try? await self?.parakeetUpgrade?.resumeBackgroundUpgrade() }
+  /// The task answers false when the resume was refused or threw (#5282: EnviousMeet's model
+  /// window then keeps the previous meeting model).
+  @discardableResult
+  func resumeParakeetUpgradeDownload() -> Task<Bool, Never> {
+    Task { [weak self] in
+      guard let upgrade = self?.parakeetUpgrade else { return false }
+      do {
+        return try await upgrade.resumeBackgroundUpgrade()
+      } catch {
+        return false
+      }
+    }
   }
 
   /// #3546 row T: the explicit Retry. The coordinator must persist a fresh

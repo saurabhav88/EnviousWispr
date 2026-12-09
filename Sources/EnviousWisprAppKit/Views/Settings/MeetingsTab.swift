@@ -28,8 +28,8 @@ enum MeetingsTab: String, CaseIterable, Hashable, Identifiable {
       LocalizedStringResource("General", comment: "EnviousMeet settings: tab name.")
     case .models:
       LocalizedStringResource(
-        "Models",
-        comment: "EnviousMeet settings: tab name for the speech engines and languages.")
+        "Transcription",
+        comment: "EnviousMeet settings: tab name for the Live Preview and transcript speech models and their languages (not Summaries, which has its own tab).")
     case .summaries:
       LocalizedStringResource(
         "Summaries",

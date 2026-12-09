@@ -1,0 +1,130 @@
+You are reviewing the search vocabulary blocks for two places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). It also has EnviousMeet, a meeting recorder on its own page. The language you review is "zh".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: both places were RENAMED in the app. Their current blocks still describe the old names. Update them to the new names.
+
+The places (English titles and descriptions are the source of truth):
+- meetings.tab.models: old name English "Models" (German "Modelle", French "Modèles", Spanish "Modelos"); NEW name English "Transcription" (German "Transkription", French "Transcription", Spanish "Transcripción"). What it really is: A tab on the EnviousMeet (meeting recorder) page. It holds two parts: 'During the call' (Live Preview: the engine, Apple or Universal, and the language of the rough words shown on screen while a meeting records) and 'After the call' (the transcription model, Parakeet or Whisper, that writes the full transcript after the meeting, and the transcript language), plus Speaker labels ('Who said what'). It was renamed because the Summaries tab also has models. It does NOT hold the summary model (Summaries tab) and is NOT dictation's speech engine tab.
+- meetingTranscriptEngine: old name English "Transcript engine" (German "Transkript-Engine"); description "Chooses the engine that writes the full transcript after a meeting."; NEW name English "Transcription model" (German "Transkriptionsmodell", French "Modèle de transcription", Spanish "Modelo de transcripción"); description "The model that writes the full transcript after a meeting.". What it really is: A row in the 'After the call' part of the Transcription tab of the EnviousMeet page. It shows which speech model (Parakeet or Whisper) writes the full meeting transcript after the meeting, with a Change button that opens a window with the model choices. It does NOT choose the live words engine (Live Preview), the summary model, the transcript language, or dictation's speech engine.
+
+Review and update each block for language "zh":
+1. Accuracy: the title (where the language has one) must name the place by its NEW name, the way an app in "zh" would label it, and the phrases must fit what the place does now. Remove anything the place does not do.
+2. Old name: people may still search for the old name. You may keep ONE short old-name term in "words" (for example "models" for the tab) when it still points only to this place; never in the title.
+3. Collisions: a block must not fit a sibling place equally well. Each block must make clear it is about meetings/EnviousMeet, not dictation. The siblings' current blocks in this language are listed below.
+4. Naturalness: wording a native speaker of "zh" would really type or see in an app's settings. Keep product names (EnviousMeet, EnviousWispr, Apple, Universal, Parakeet, Whisper, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one, each at most 8 words. No dashes. For en, de, fr and es there is no title (the interface supplies it); for de use du-form, fr vous-form, es tú-form.
+
+Current blocks (id -> block):
+{
+ "meetings.tab.models": {
+  "language": "zh",
+  "title": "模型",
+  "words": [],
+  "phrases": [
+   "会议用的模型"
+  ]
+ },
+ "meetingTranscriptEngine": {
+  "language": "zh",
+  "title": "会后转写引擎",
+  "words": [
+   "会议转写引擎",
+   "会议转写模型"
+  ],
+  "phrases": [
+   "选择转写整场会议的模型",
+   "更改会后生成完整文字稿的引擎"
+  ]
+ }
+}
+
+Sibling blocks in "zh" (id -> block):
+{
+ "meetings.tab.summaries": {
+  "language": "zh",
+  "title": "摘要",
+  "words": [
+   "会议摘要设置"
+  ],
+  "phrases": [
+   "EnviousMeet的摘要选项卡",
+   "会议摘要设置在哪"
+  ]
+ },
+ "meetings.tab.general": {
+  "language": "zh",
+  "title": "通用",
+  "words": [],
+  "phrases": [
+   "EnviousMeet通用设置"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "zh",
+  "title": "EnviousMeet 会议实时预览",
+  "words": [
+   "会议实时文字",
+   "会议实时转录"
+  ],
+  "phrases": [
+   "设置会议实时预览的引擎和语言",
+   "设置录制会议时显示的文字预览"
+  ]
+ },
+ "meetingLiveWordsLanguage": {
+  "language": "zh",
+  "title": "会议实时预览语言",
+  "words": [],
+  "phrases": [
+   "更改会议实时预览文字的语言"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "zh",
+  "title": "会后转写语言",
+  "words": [
+   "会后转写",
+   "会后逐字稿"
+  ],
+  "phrases": [
+   "更改会后完整逐字稿的语言",
+   "自动识别会后转写文本的语言"
+  ]
+ },
+ "meetingSummaryEngine": {
+  "language": "zh",
+  "title": "会议摘要引擎",
+  "words": [
+   "会议摘要模型"
+  ],
+  "phrases": [
+   "哪个AI写会议摘要",
+   "查看当前的会议摘要引擎"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "zh",
+  "title": "听写转写模型",
+  "words": [
+   "听写模型",
+   "听写识别模型",
+   "听写转写引擎"
+  ],
+  "phrases": [
+   "在哪里选择把听写转成文字的模型"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "zh",
+  "title": "听写引擎设置",
+  "words": [
+   "引擎页",
+   "听写引擎页"
+  ],
+  "phrases": [
+   "打开听写引擎设置页面"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: {"meetings.tab.models": <block>, "meetingTranscriptEngine": <block>}, each block in exactly the current shape {"language": "zh", "title": "...", "words": [...], "phrases": [...]} (omit "title" where the current block has none). After the JSON add nothing.
