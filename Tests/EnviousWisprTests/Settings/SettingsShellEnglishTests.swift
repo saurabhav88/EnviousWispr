@@ -252,6 +252,13 @@ struct SettingsShellEnglishTests {
         #expect(unit?["state"] as? String == "translated" && !value.isEmpty, "\(language): \(key)")
         #expect(!value.contains("\u{2014}") && !value.contains("\u{2013}"), "dash in \(language): \(key)")
         #expect(key.contains("%@") == value.contains("%@"), "placeholder lost in \(language): \(key)")
+        if key == Self.recordTranslateEnglish[4] {
+          // The link target survives translation: exactly one link, to the AI Polish page.
+          #expect(value.contains("(enviouswispr://settings/ai-polish)"), "link target lost in \(language)")
+          let parsed = try? AttributedString(markdown: value)
+          let links = parsed?.runs.compactMap(\.link) ?? []
+          #expect(links.map(\.absoluteString) == ["enviouswispr://settings/ai-polish"], "\(language): \(value)")
+        }
       }
     }
     // The removed AI Polish picker's strings left the catalog with it.

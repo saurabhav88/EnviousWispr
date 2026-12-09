@@ -296,12 +296,13 @@ struct KeybindRowDefaultsTests {
     let notice = InsetNotice(linkedMarkdown: model.reasonMarkdown) {
       TranslateKeyAccessoryModel.openAIPolish(navigation)
     }
-    let action = try #require(notice.linkAction)
-    let result = InsetNotice<EmptyView>.activateLink(action)
+    // The notice's own handler value, the one `bodyText` installs as the Text's openURL action:
+    // using the link through it reaches the AI Polish navigation.
+    let handler = try #require(notice.linkHandler)
+    handler(try #require(URL(string: "enviouswispr://settings/ai-polish")))
     #expect(navigation.pendingDestination == .aiPolish)
-    #expect(String(describing: result) == String(describing: OpenURLAction.Result.handled))
     // A note built the old way has no link action.
-    #expect(InsetNotice(verbatim: "Plain").linkAction == nil)
+    #expect(InsetNotice(verbatim: "Plain").linkHandler == nil)
   }
 
   /// The accessory's controls, read structurally: which value enables Change and what each button's

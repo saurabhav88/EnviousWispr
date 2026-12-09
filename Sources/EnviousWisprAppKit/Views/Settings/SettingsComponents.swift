@@ -1411,6 +1411,7 @@ struct InsetNotice<Actions: View>: View {
           bodyText
         }
         .accessibilityElement(children: .combine)
+        .modifier(NoticeLinkAccessibility(name: linkAccessibilityName, action: linkAction))
         if Actions.self != EmptyView.self {
           HStack(spacing: 8) { actions }
         }
@@ -1427,26 +1428,59 @@ struct InsetNotice<Actions: View>: View {
   }
 }
 
+/// VoiceOver's named action for a notice's inline link, set on the combined notice element.
+private struct NoticeLinkAccessibility: ViewModifier {
+  let name: String?
+  let action: (() -> Void)?
+
+  func body(content: Content) -> some View {
+    if let name, let action {
+      content.accessibilityAction(named: Text(verbatim: name)) { action() }
+    } else {
+      content
+    }
+  }
+}
+
 extension InsetNotice {
-  /// The note's text. Plain unless `linkAction` is set; then the inline link is accent-coloured
-  /// and routed to the action, and VoiceOver also gets it as a named action.
+  /// The note's text. Plain unless `linkAction` is set; then the inline link is accent-coloured and
+  /// routed to the action by `linkHandler`, and the text can take keyboard focus: Return or Space
+  /// runs the link (a Text link cannot be reached by Tab on its own). VoiceOver's named action for
+  /// the link is added on the combined element in `body`.
   @ViewBuilder
   fileprivate var bodyText: some View {
     if let linkAction {
-      let attributed = Self.linkedText(markdown: text)
-      let linkName = Self.linkName(in: attributed)
-      Text(attributed)
+      Text(Self.linkedText(markdown: text))
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
-        .environment(\.openURL, OpenURLAction { _ in Self.activateLink(linkAction) })
-        .accessibilityAction(named: Text(verbatim: linkName ?? "")) { linkAction() }
+        .environment(\.openURL, linkHandler ?? OpenURLAction { _ in .discarded })
+        .focusable()
+        .onKeyPress(.return) {
+          linkAction()
+          return .handled
+        }
+        .onKeyPress(.space) {
+          linkAction()
+          return .handled
+        }
     } else {
       Text(text)
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  /// What a click on the inline link goes through: nil unless `linkAction` is set. Tests call it.
+  var linkHandler: OpenURLAction? {
+    guard let linkAction else { return nil }
+    return OpenURLAction { _ in Self.activateLink(linkAction) }
+  }
+
+  /// The words of the link, for VoiceOver's named action; nil when there is no link.
+  fileprivate var linkAccessibilityName: String? {
+    linkAction == nil ? nil : Self.linkName(in: Self.linkedText(markdown: text))
   }
 
   /// Markdown with one inline link, as Text draws it: the link in the accent colour. Text that
