@@ -592,6 +592,22 @@ enum PillCatalog {
     return "\(trimmed). \(PolishNotice.translationFailureText)"
   }
 
+  /// #5005: the words of a failed translation's warning before its translation sentence (a
+  /// setup reason, a data-loss sentence), or nil when it says the translation sentence alone.
+  static func untranslatedDetail(of message: String) -> String? {
+    let sentence = PolishNotice.translationFailureText
+    guard message.hasSuffix(sentence) else { return nil }
+    let detail = message.dropLast(sentence.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    return detail.isEmpty ? nil : detail
+  }
+
+  /// `text` ending in a full stop, as the disclosures join their parts.
+  static func sentence(_ text: String) -> String {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let last = trimmed.last, !".!?。！？".contains(last) else { return trimmed }
+    return trimmed + "."
+  }
+
   /// #5005: whether a warning carries the translation fact, which reads longer than one sentence.
   private static func isTranslationWarning(_ reason: RecordingWarningReason) -> Bool {
     if case .translationFailed = reason { return true }

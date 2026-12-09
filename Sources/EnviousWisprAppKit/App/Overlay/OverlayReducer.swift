@@ -964,19 +964,30 @@ struct OverlayReducer {
   /// notice; a remote or Screen Sharing notice is the combined warning the completion shows for
   /// such a take, its copied sentence first.
   ///
-  /// #5005 (Codex whole-diff round 11): a failed translation's warning is shown at completion, so
-  /// a checked paste miss reported after it finds the slot taken by that warning. The late notice
-  /// then replaces it with the untranslated clipboard words, which say both facts: the warning on
-  /// screen is the completion's own (`pipelineIntent`), or this take's own late notice. A newer
-  /// take's recording or processing pill is never replaced: it changes `pipelineIntent`, and the
-  /// requester's own check (latest take, board unchanged) runs again at first render.
+  /// #5005 (Codex whole-diff rounds 11 and 12): a failed translation's warning is shown at
+  /// completion, so a checked paste miss reported after it finds the slot taken by that warning.
+  /// An `untranslated` late notice (its requester confirmed its take's translation failed) then
+  /// replaces that take's warning with words that say both facts and keep the warning's own
+  /// detail (a setup reason, a history-save failure). Which warning is that take's: the
+  /// completion's own (`pipelineIntent`; the dictation requester asks only for the latest take,
+  /// which is the completed one while the pipeline is idle), or this take's own late notice. A
+  /// newer take's recording or processing pill is never replaced: it changes `pipelineIntent`,
+  /// and the requester's own check (latest take, board unchanged) runs again at first render.
   private mutating func reduceRetainedClipboardFallback(
     takeID: String, reason: ClipboardFallbackReason, untranslated: Bool
   ) -> OverlayPlan {
     guard reason != .suppressedByNewerWrite else { return .noChange }
-    let replacesTranslationWarning = shownTranslationNoticeIsReplaceable(byTake: takeID)
+    let replacesTranslationWarning =
+      untranslated && shownTranslationNoticeIsReplaceable(byTake: takeID)
     guard retainedNoticeSlotIsAvailable || replacesTranslationWarning else { return .noChange }
-    let untranslated = untranslated || replacesTranslationWarning
+    // The replaced completion warning's words before its translation sentence: a setup reason
+    // or a data-loss sentence the clipboard words must keep.
+    var keptDetail: String?
+    if replacesTranslationWarning,
+      case .warning(reason: .translationFailed(let message)) = state.pipelineIntent
+    {
+      keptDetail = PillCatalog.untranslatedDetail(of: message)
+    }
     let catalogRequest: PillCatalogRequest
     let untranslatedLead: String
     switch reason {
@@ -998,6 +1009,16 @@ struct OverlayReducer {
     let id = makeID()
     guard untranslated else {
       return admitRetainedNotice(PillCatalog.entry(for: catalogRequest, id: id), takeID: takeID)
+    }
+    if let keptDetail {
+      return admitRetainedNotice(
+        PillCatalog.entry(
+          for: .warning(
+            reason: .translationFailed(
+              message: PillCatalog.untranslatedDisclosure(
+                lead: PillCatalog.sentence(untranslatedLead) + " " + keptDetail))),
+          id: id),
+        takeID: takeID)
     }
     if reason == .standard {
       // The same pill the Accessibility path draws for an untranslated take; VoiceOver says the

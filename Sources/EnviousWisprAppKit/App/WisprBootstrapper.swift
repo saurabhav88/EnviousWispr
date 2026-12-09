@@ -1393,6 +1393,13 @@ package final class WisprBootstrapper {
     // #3106 PR B: the late clipboard notice can present from here on. Held strongly by both
     // drivers' callbacks; the director is held weakly by the notice.
     retainedPasteNotice.connect(recordingOverlay)
+    // #5005: a take's own driver says whether its translation failed (its last take only).
+    retainedPasteNotice.isUntranslatedTake = { [weak kernelDriver, weak whisperKernelDriver] takeID in
+      [kernelDriver, whisperKernelDriver].contains { driver in
+        guard let driver else { return false }
+        return driver.lastTakeID == takeID && driver.lastPolishNotice?.isTranslationFailure == true
+      }
+    }
     // #3546 A3: the Parakeet Ultra upgrade's downloading and ready pills. Only with the Ultra
     // target is there an upgrade to show. Chained after the telemetry observer the delivery
     // home installed, which keeps receiving every outcome first.

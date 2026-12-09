@@ -127,8 +127,32 @@ struct RetainedPasteNoticeReducerTests {
     _ = completion.reduce(
       .pipeline(
         .warning(reason: .translationFailed(message: PolishNotice.translationFailureText))))
-    #expect(text(completion.reduce(.retainedClipboardFallback(takeID: "take-1"))) == both)
+    #expect(
+      text(completion.reduce(.retainedClipboardFallback(takeID: "take-1", untranslated: true)))
+        == both)
     #expect(completion.state.pipelineIntent == .hidden, "the pipeline has nothing left on screen")
+
+    // Round 12: the completion warning's setup reason stays in the clipboard words.
+    var setup = OverlayReducer()
+    _ = setup.reduce(
+      .pipeline(
+        .warning(
+          reason: .translationFailed(
+            message: "OpenAI needs an API key. " + PolishNotice.translationFailureText))))
+    #expect(
+      text(setup.reduce(.retainedClipboardFallback(takeID: "take-1", untranslated: true)))
+        == "\(DictationNarrator.clipboardFallbackText). OpenAI needs an API key. "
+        + PolishNotice.translationFailureText)
+
+    // Round 12: a late notice whose requester did not confirm an untranslated take (Paste Last's
+    // own copy) never replaces a translation warning or borrows its words.
+    var pasteLast = OverlayReducer()
+    _ = pasteLast.reduce(
+      .pipeline(
+        .warning(reason: .translationFailed(message: PolishNotice.translationFailureText))))
+    let warning = pasteLast.state.current
+    #expect(pasteLast.reduce(.retainedClipboardFallback(takeID: "paste-last-7")) == .noChange)
+    #expect(pasteLast.state.current == warning)
 
     // Undo's own translation warning, then its checked miss.
     var undo = OverlayReducer()
@@ -146,7 +170,9 @@ struct RetainedPasteNoticeReducerTests {
     // Control: an ordinary warning is not replaced.
     var ordinary = OverlayReducer()
     _ = ordinary.reduce(.pipeline(.warning(reason: .polishFailed)))
-    #expect(ordinary.reduce(.retainedClipboardFallback(takeID: "take-1")) == .noChange)
+    #expect(
+      ordinary.reduce(.retainedClipboardFallback(takeID: "take-1", untranslated: true))
+        == .noChange)
   }
 
   @Test("Undo's translation warning on an idle slot is the completion's own translation warning")
@@ -306,6 +332,27 @@ struct RetainedPasteNoticeDirectorTests {
     #expect(isShowing(d))
     #expect(log.announcements.count == 1)
     #expect(log.shown.count == 1 && log.shown.first?.0 == "take-1" && log.shown.first?.1 == true)
+  }
+
+  /// #5005 (Codex whole-diff round 12): the owner asks the take's drivers whether its translation
+  /// failed, so only that take's late notice says both facts and may replace its warning.
+  @Test("A kept untranslated take says both facts in place of its translation warning")
+  func untranslatedTakeSaysBothFacts() {
+    let log = Log()
+    let (d, _) = director(log, deferring: false)
+    let n = notice(Board(), log)
+    n.connect(d)
+    n.isUntranslatedTake = { $0 == "take-1" }
+    d.present(.warning(reason: .translationFailed(message: PolishNotice.translationFailureText)))
+    n.takeAccepted("take-1")
+    n.retained(takeID: "take-1", changeCount: 10) { log.shown.append(("take-1", $0)) }
+    guard case .retainedClipboardFallback(let shown, _)? = d.renderModel.state.presentation?.content
+    else {
+      Issue.record("the late notice did not replace the translation warning")
+      return
+    }
+    #expect(shown.text == DictationNarrator.clipboardFallbackUntranslatedText)
+    #expect(log.shown.first?.1 == true)
   }
 
   @Test("The user copies before a deferred first render: nothing renders, nothing is spoken")

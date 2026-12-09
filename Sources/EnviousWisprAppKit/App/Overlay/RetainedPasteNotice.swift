@@ -46,6 +46,11 @@ final class RetainedPasteNotice {
     self.host = host
   }
 
+  /// #5005: whether `takeID` is a Record and translate take whose translation failed, answered by
+  /// the drivers that made it. Such a take's late notice says both facts and may take the place
+  /// of that take's own translation warning. Nil (tests, before wiring) answers no.
+  var isUntranslatedTake: (@MainActor (String) -> Bool)?
+
   /// Every accepted session, from both engines' factories.
   func takeAccepted(_ takeID: String) {
     latestTakeID = takeID
@@ -65,7 +70,7 @@ final class RetainedPasteNotice {
       return
     }
     let request = PillRequest.retainedClipboardFallback(
-      takeID: takeID,
+      takeID: takeID, untranslated: isUntranslatedTake?(takeID) ?? false,
       isStillWanted: { [weak self] in
         guard let self else { return false }
         return self.latestTakeID == takeID && self.boardChangeCount() == changeCount
