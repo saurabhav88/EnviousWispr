@@ -153,6 +153,97 @@ import Testing
     #expect(fx.hotkeyService.onStopOwnedRecording != nil)
   }
 
+  /// #5005 §3.9 (Codex whole-diff P2-1): a press waiting for a meeting's engine turn, through the
+  /// INSTALLED callbacks with Translate armed at the press. `change` runs while it waits; then the
+  /// meeting gives the engine back and the press runs to the end.
+  private static func parkedPressAcrossEligibilityChange(
+    intent: DictationPolishIntent, useToggle: Bool,
+    change: @MainActor (HotkeyController) -> Void,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async -> (
+    kernelDriver: KernelDictationDriver, engineLease: EngineLease, turnLog: TurnLogSink
+  )? {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held", sourceLocation: sourceLocation)
+      return nil
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let start = fx.hotkeyService.onStartRecording
+    let press = Task { @MainActor in
+      if useToggle { await toggle?(intent) } else { _ = await start?(intent) }
+    }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the press never parked", sourceLocation: sourceLocation)
+      press.cancel()
+      fx.engineLease.release(meeting)
+      await press.value
+      return nil
+    }
+    change(controller)
+    #expect(fx.engineLease.release(meeting), sourceLocation: sourceLocation)
+    await press.value
+    return (fx.kernelDriver, fx.engineLease, fx.turnLog)
+  }
+
+  /// #5005 §3.9: a Record and translate press that waited while the model switched to one that
+  /// cannot translate (or switched away and back) starts nothing in push-to-talk and toggle: no
+  /// session, so no take and no translation notice, and the turn goes back unused.
+  @Test(arguments: [(false, false), (true, false), (false, true), (true, true)])
+  func aWaitingTranslatePressWhoseKeyChangedStartsNothing(
+    _ scenario: (useToggle: Bool, backOn: Bool)
+  ) async {
+    guard
+      let result = await Self.parkedPressAcrossEligibilityChange(
+        intent: .translate, useToggle: scenario.useToggle,
+        change: { controller in
+          controller.setRecordTranslatedEligible(false)
+          if scenario.backOn { controller.setRecordTranslatedEligible(true) }
+        })
+    else { return }
+    #expect(result.kernelDriver.state == .idle, "a stale Translate press recorded")
+    #expect(result.kernelDriver.currentSessionConfig == nil, "a stale Translate press made a take")
+    #expect(result.engineLease.isBusy == false, "the stale press kept the engine")
+    #expect(result.turnLog.outcomes.count == 1)
+  }
+
+  /// #5005 §3.9: with nothing changed while it waits, a Record and translate press still starts
+  /// its translated take in push-to-talk and toggle.
+  @Test(arguments: [false, true])
+  func aWaitingTranslatePressStillEligibleStarts(useToggle: Bool) async {
+    guard
+      let result = await Self.parkedPressAcrossEligibilityChange(
+        intent: .translate, useToggle: useToggle, change: { _ in })
+    else { return }
+    #expect(result.kernelDriver.state.isActive, "an eligible waited-for Translate press recorded nothing")
+    #expect(result.kernelDriver.currentSessionConfig?.polishIntent == .translate)
+  }
+
+  /// #5005 §3.9: Translate eligibility changes never touch an ordinary record press or Record
+  /// without AI Polish waiting for the meeting: each still starts its own take.
+  @Test(arguments: [
+    (DictationPolishIntent.configured, false), (.configured, true),
+    (.skipPolish, false), (.skipPolish, true),
+  ])
+  func aWaitingOrdinaryPressIgnoresTranslateEligibility(
+    _ scenario: (intent: DictationPolishIntent, useToggle: Bool)
+  ) async {
+    guard
+      let result = await Self.parkedPressAcrossEligibilityChange(
+        intent: scenario.intent, useToggle: scenario.useToggle,
+        change: { $0.setRecordTranslatedEligible(false) })
+    else { return }
+    #expect(result.kernelDriver.state.isActive, "an ordinary waited-for press recorded nothing")
+    #expect(result.kernelDriver.currentSessionConfig?.polishIntent == scenario.intent)
+  }
+
   /// #3973 C1: while a press waits for a meeting's engine turn, the INSTALLED callbacks reach
   /// the one request owner: the cancel shortcut is armed for the wait, and stop, cancel and a
   /// second toggle each end it and disarm cancel again.

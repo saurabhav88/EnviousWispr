@@ -166,6 +166,14 @@ final class RecordingStarter {
   /// (`MeetingCoordinator.isCapturing`). Read once per START press, before any await. Defaults
   /// open (false): a missing authority must not block dictation.
   var isDictationOffForMeeting: @MainActor () -> Bool = { false }
+  /// #5005 §3.9 (R3-3, R3-4): whether a Record and translate start admitted under the eligibility
+  /// `revision` its press carried may still create its take: Translate is still armed and its
+  /// eligibility has not changed since the press. Asked only by starts that carry a revision (the
+  /// Translate key's), after a meeting wait and again right before the session is created, so a
+  /// press that waited while the model switched to one that cannot translate starts nothing.
+  /// Wired by `HotkeyController.install`, which owns the revision. Defaults closed: an unwired
+  /// starter handed a revision starts nothing rather than a take its key may no longer allow.
+  var isTranslateStartCurrent: @MainActor (UInt64) -> Bool = { _ in false }
   let endMinting: @MainActor () -> Void
 
   var heartControlRecovery: HeartControlRecovery
@@ -472,8 +480,24 @@ final class RecordingStarter {
   /// overlay shows immediately for visual feedback, then prewarm, then
   /// dispatch `.toggleRecording`, then the issue #445 post-condition
   /// guard.
-  func start(polishIntent: DictationPolishIntent = .configured) async -> RecordingStartOutcome {
-    await start(preAdmitted: nil, polishIntent: polishIntent)
+  ///
+  /// `translateEligibilityRevision`: the Record and translate eligibility revision the press was
+  /// admitted under (#5005 §3.9); nil for every other start, which ignores eligibility.
+  func start(
+    polishIntent: DictationPolishIntent = .configured,
+    translateEligibilityRevision: UInt64? = nil
+  ) async -> RecordingStartOutcome {
+    await start(
+      preAdmitted: nil, polishIntent: polishIntent,
+      translateEligibilityRevision: translateEligibilityRevision)
+  }
+
+  /// Whether a Record and translate start lost its key while it started (#5005 §3.9): the start
+  /// carries a revision and `isTranslateStartCurrent` no longer accepts it. Always false for a
+  /// start without one, so ordinary and Record-without-AI-Polish starts are unchanged.
+  private func translateStartIsStale(_ revision: UInt64?) -> Bool {
+    guard let revision else { return false }
+    return !isTranslateStartCurrent(revision)
   }
 
   /// Whether the press that waited for `admission` was ended during its start-up (a release,
@@ -489,7 +513,8 @@ final class RecordingStarter {
   /// every start gate is read fresh after the wait, and only the claim is skipped. This call
   /// owns `preAdmitted` from entry and releases it on every path that mints nothing.
   private func start(
-    preAdmitted: PendingDictationRequests.Admission?, polishIntent: DictationPolishIntent
+    preAdmitted: PendingDictationRequests.Admission?, polishIntent: DictationPolishIntent,
+    translateEligibilityRevision: UInt64?
   ) async -> RecordingStartOutcome {
     // #4601 §3a / #4934: the press's microphone-start budget begins HERE, before every preflight
     // wait (installation read, cache warm, recovery arm). Non-microphone preflight awaits are
@@ -586,12 +611,18 @@ final class RecordingStarter {
         guard let admission = await pendingRequests.waitForTurn() else {
           return .noRecording
         }
-        if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration {
+        // #5005 §3.9: a Translate press that waited while its key stopped being armed (or whose
+        // eligibility changed and came back) gives the turn back unused, like a lifecycle reset.
+        if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration
+          || translateStartIsStale(translateEligibilityRevision)
+        {
           pendingRequests.finishStarting(admission.ticket, minted: false)
           engineAdmission.release(admission.token)
           return .noRecording
         }
-        return await start(preAdmitted: admission, polishIntent: polishIntent)
+        return await start(
+          preAdmitted: admission, polishIntent: polishIntent,
+          translateEligibilityRevision: translateEligibilityRevision)
       case .refused(let holder):
         handleSharedEngineBusyPressRefused(holder: holder)
         return .noRecording
@@ -618,6 +649,7 @@ final class RecordingStarter {
     if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
       || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
       || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
+      || translateStartIsStale(translateEligibilityRevision)
     {
       return .noRecording
     }
@@ -739,6 +771,7 @@ final class RecordingStarter {
     }()
     if userStoppedDuringPreWarm || endedDuringStartUp(preAdmitted)
       || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
+      || translateStartIsStale(translateEligibilityRevision)
     {
       audioCapture.abortPreWarm()
       recordingOverlay.dismissCurrent(.announced)
@@ -762,8 +795,10 @@ final class RecordingStarter {
       // #3973 C1: a press that waited for its turn also ends here when the user ended it
       // during start-up, or a newer press cancelled its task.
       let releasedDuringArm = lastUserStopAccess.read().map { $0 > pttStart } ?? false
+      // #5005 §3.9: the last Translate check before the session is created.
       if releasedDuringArm || endedDuringStartUp(preAdmitted)
         || audioCapture.audioLifecycleGeneration != entryLifecycleGeneration
+        || translateStartIsStale(translateEligibilityRevision)
       {
         audioCapture.abortPreWarm()
         // A key was armed for this take but no session will start — no terminal
@@ -896,18 +931,26 @@ final class RecordingStarter {
   /// (pre-PR10). When this toggle initiates a START (active idle), clear
   /// the prior polish error and refresh AX status so the session config
   /// snapshot picks up the right paste capability.
-  func toggle(source: TriggerSource, polishIntent: DictationPolishIntent = .configured) async {
+  ///
+  /// `translateEligibilityRevision` as in `start(polishIntent:translateEligibilityRevision:)`; it
+  /// only gates a toggle that STARTS a take.
+  func toggle(
+    source: TriggerSource, polishIntent: DictationPolishIntent = .configured,
+    translateEligibilityRevision: UInt64? = nil
+  ) async {
     // #3973 C1: a toggle while a press waits for its engine turn ends that wait. It is the
     // user's second press of the same control, so it means "stop", not another start.
     // Only while nothing records yet: once a session is running, the toggle is its ordinary stop.
     if !activeDriver.state.isActive, pendingRequests.cancelPending() { return }
-    await toggle(source: source, preAdmitted: nil, polishIntent: polishIntent)
+    await toggle(
+      source: source, preAdmitted: nil, polishIntent: polishIntent,
+      translateEligibilityRevision: translateEligibilityRevision)
   }
 
   /// `toggle(source:)`'s body; `preAdmitted` as in `start(preAdmitted:)`.
   private func toggle(
     source: TriggerSource, preAdmitted: PendingDictationRequests.Admission?,
-    polishIntent: DictationPolishIntent
+    polishIntent: DictationPolishIntent, translateEligibilityRevision: UInt64?
   ) async {
     // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
     let pressOrigin = monotonicNow()
@@ -987,12 +1030,17 @@ final class RecordingStarter {
         case .refused(by: .meeting):
           let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
           guard let admission = await pendingRequests.waitForTurn() else { return }
-          if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration {
+          // #5005 §3.9: same stale-Translate give-back as the PTT path.
+          if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration
+            || translateStartIsStale(translateEligibilityRevision)
+          {
             pendingRequests.finishStarting(admission.ticket, minted: false)
             engineAdmission.release(admission.token)
             return
           }
-          await toggle(source: source, preAdmitted: admission, polishIntent: polishIntent)
+          await toggle(
+            source: source, preAdmitted: admission, polishIntent: polishIntent,
+            translateEligibilityRevision: translateEligibilityRevision)
           return
         case .refused(let holder):
           handleSharedEngineBusyPressRefused(holder: holder)
@@ -1016,6 +1064,7 @@ final class RecordingStarter {
       if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
         || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
         || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
+        || translateStartIsStale(translateEligibilityRevision)
       {
         return
       }
@@ -1071,8 +1120,10 @@ final class RecordingStarter {
       if isStartingFromIdle {
         // #3973 C1, #4934: bail cleanly if ended, stopped, or audio lifecycle reset during arming.
         let stoppedDuringArm = lastUserStopAccess.read().map { $0 > toggleStart } ?? false
+        // #5005 §3.9: the last Translate check before the session is created.
         if stoppedDuringArm || endedDuringStartUp(preAdmitted)
           || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
+          || translateStartIsStale(translateEligibilityRevision)
         {
           recovery.cleanupArm(config.recoverySessionID)
           return

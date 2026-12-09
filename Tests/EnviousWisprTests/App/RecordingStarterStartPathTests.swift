@@ -779,6 +779,41 @@ import os
     #expect(after.translationTarget == nil)
   }
 
+  /// #5005 §3.9: the last check sits right before the session is created. A Translate start whose
+  /// key stops being current during start-up (here, while recovery arms) creates no session and
+  /// leaves no recording pill, on both routes; a start carrying no revision is unaffected.
+  @Test(arguments: [(false, true), (true, true), (false, false), (true, false)])
+  func aTranslateStartThatGoesStaleDuringStartUpCreatesNoSession(
+    _ scenario: (useToggle: Bool, carriesRevision: Bool)
+  ) async {
+    var current = true
+    var asked: [UInt64] = []
+    let fx = Self.makeFixture(duringRecoveryArm: { current = false })
+    fx.starter.isTranslateStartCurrent = { revision in
+      asked.append(revision)
+      return current
+    }
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    let revision: UInt64? = scenario.carriesRevision ? 7 : nil
+    let intent: DictationPolishIntent = scenario.carriesRevision ? .translate : .configured
+    if scenario.useToggle {
+      await fx.starter.toggle(
+        source: .toggleHotkey, polishIntent: intent, translateEligibilityRevision: revision)
+    } else {
+      _ = await fx.starter.start(polishIntent: intent, translateEligibilityRevision: revision)
+    }
+    if scenario.carriesRevision {
+      #expect(fx.kernelDriver.state == .idle && fx.kernelDriver.currentSessionConfig == nil)
+      #expect(!Self.showsRecording(fx.overlay), "a stale Translate start left the recording pill")
+      #expect(asked.allSatisfy { $0 == 7 } && asked.count >= 2, "the revision was not carried")
+      #expect(fx.engineLease.isBusy == false)
+    } else {
+      #expect(fx.kernelDriver.state.isActive, "a start without a revision was gated")
+      #expect(asked.isEmpty, "a start without a revision asked about Translate")
+    }
+  }
+
   @Test func lastUserStopAccessIsThreadedFromFinalizer() async {
     // Starter holds a snapshot of Finalizer's lastUserStopAccess closure.
     // After Finalizer marks a timestamp via cancel/userStop, Starter's
