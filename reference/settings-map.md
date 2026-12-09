@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 340 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `1cd471434e9af5f085dacd7a0a27bc4a3d7cbc763be80fe9508ced2d77a9a146`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `ec6fcb56b7429bd699ab98f0d8dcf225af3475aec355344d5279552d726a3e22`
+Fingerprints: mapSHA256 `1cd471434e9af5f085dacd7a0a27bc4a3d7cbc763be80fe9508ced2d77a9a146`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `0d7c99759a0f467d05a38bc277d8b765ea8af9877a428644d1e0eb979b5921c0`
 
 ## Structure
 
@@ -2665,10 +2665,10 @@ Fingerprints: mapSHA256 `1cd471434e9af5f085dacd7a0a27bc4a3d7cbc763be80fe9508ced2
 | Arrival target | [`recordTranslatedKeybind`](#node-recordTranslatedKeybind) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: target language, output language, translate key<br>phrases: keyboard shortcut to dictate and translate into another language; get my dictation in another language; change the language of my dictated text |
-| Search (de) | words: Zielsprache, Diktat übersetzen<br>phrases: Ausgabesprache für Diktate; Diktate in die gewählte Zielsprache übersetzen; Tastenkürzel zum Übersetzen eines Diktats |
-| Search (es) | words: idioma de salida, lengua de destino, traducir dictado<br>phrases: atajo para dictar y traducir a otro idioma; quiero que el dictado salga en otro idioma; cambiar el idioma del texto después de dictar |
-| Search (fr) | words: langue de sortie, langue cible, traduire la dictée<br>phrases: raccourci pour dicter et traduire dans une autre langue; je veux le texte de ma dictée dans une autre langue; changer la langue du texte après la dictée |
+| Search (en) | words: translation hotkey, dictation translation, target language, output language, translate key<br>phrases: shortcut to dictate and translate into another language; get my dictation in another language; translate just this dictation |
+| Search (de) | words: Diktatübersetzung, Diktat übersetzen, Zielsprache, Ausgabesprache<br>phrases: Tastenkürzel zum Diktieren mit Übersetzung; übersetze nur dieses Diktat; wähle die Ausgabesprache für übersetzte Diktate |
+| Search (es) | words: traducción de dictados, traducir dictado, idioma de salida, idioma de destino, lengua de destino<br>phrases: atajo para dictar y traducir a otro idioma; quiero que el dictado salga en otro idioma; traducir solo lo que dicto con este atajo |
+| Search (fr) | words: traduction de dictée, langue de sortie, langue cible, traduire la dictée<br>phrases: raccourci pour dicter et traduire dans une autre langue; je veux le texte de ma dictée dans une autre langue; choisir la langue de traduction de ma dictée |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-cancelKeybind"></a>

@@ -335,7 +335,7 @@
     {
       "id": "recordTranslatedKeybind",
       "review": "additions/recordTranslatedKeybind.json",
-      "reviewSHA256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+      "reviewSHA256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
     },
     {
       "id": "dictionary.tab.selfLearning",
@@ -372,8 +372,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "ec6fcb56b7429bd699ab98f0d8dcf225af3475aec355344d5279552d726a3e22",
-    "bytes": 1997857
+    "sha256": "0d7c99759a0f467d05a38bc277d8b765ea8af9877a428644d1e0eb979b5921c0",
+    "bytes": 1999811
   },
   "sources": [
     {
@@ -657,7 +657,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "94fa835388fc8579db9330af03e447cd1f5f00c13e9857ad016a43968f0d5252",
+      "contentSHA256": "2dd62e542ee641abb7b57d10bcae60f9b885eb31979916a39694e2672a1f62e0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -1999,12 +1999,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ar.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ar.txt",
+            "sha256": "551e343920be992b9d20a94e50122985409abb3fc91153095e1040399291be07"
+          }
         },
         {
           "kind": "addition-content",
@@ -2059,7 +2063,7 @@
     },
     {
       "language": "bg",
-      "contentSHA256": "bc978cfb49dd09b538064960baa34d292cff9a455f53da2777efe8465f430cde",
+      "contentSHA256": "e5128cc42b0fc3200c13021017520a1b1b40f4b301d8ac49b01c58e03f4e85c9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3392,12 +3396,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-bg.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-bg.txt",
+            "sha256": "2b483919bc45c1dd15b3d6cebfbcae4e28bdb916dd4eaa0a190be40ee6d260e3"
+          }
         },
         {
           "kind": "addition-content",
@@ -3452,7 +3460,7 @@
     },
     {
       "language": "cs",
-      "contentSHA256": "e87ce31b132b7082d3da982716086c66b32a60b90a2f0569db39212ca523eb38",
+      "contentSHA256": "7cd445108f2fa2880549a00caece167ef37f65debb8d0835f6189adcc76a5a64",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4785,12 +4793,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-cs.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-cs.txt",
+            "sha256": "7cb4f1e4901533d6f2bb01da7b3a538ff5f96ecd3770c70a27ea44fce4b1b016"
+          }
         },
         {
           "kind": "addition-content",
@@ -4845,7 +4857,7 @@
     },
     {
       "language": "da",
-      "contentSHA256": "3120261f6528b514fb463a95513d96b43eac22001a923f3a3cd3e1f2f6543ddc",
+      "contentSHA256": "7d9ccff6924df0169bc2539a8d4ecf443bb7034e2a67c821effda22d2f21b57c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6178,12 +6190,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-da.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-da.txt",
+            "sha256": "71e39d621b4bfab8446e1b24e1e31c9c10b2a2ba3d419c983628954ebf3ac707"
+          }
         },
         {
           "kind": "addition-content",
@@ -6238,7 +6254,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "55a74a4596a929bd0cb60c4c7783b0a49fb3a9a03c4efaedbe7c7024673fb447",
+      "contentSHA256": "bc2d50df74927d234190631eabaeb4873a328f0bf4fb935a49dd807527470cd4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7872,12 +7888,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-de.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-de.txt",
+            "sha256": "b4402d86f711e6075b4c2e1ddb532ca8a75825f774ca4ab5ef2408bac5876fd1"
+          }
         },
         {
           "kind": "addition-content",
@@ -7952,7 +7972,7 @@
     },
     {
       "language": "el",
-      "contentSHA256": "13b9732d454f5b4518b8c7fa6a6666daf7d42ed02753218cfee7b76def0c26c3",
+      "contentSHA256": "7bef5114afb942c3915e5eb715810b724a3d173cccb4775544008b1628b0a52e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9294,12 +9314,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-el.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-el.txt",
+            "sha256": "4a9a547954b403e7b452e59b16a6a6521609b715bb1bd6915b29112584c1a858"
+          }
         },
         {
           "kind": "addition-content",
@@ -9354,7 +9378,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "8c4608b00e82092161ef4343d601e720d2a02fb7ec9b63ece5a6e85e9440c04f",
+      "contentSHA256": "1907b7161feb059d05e7e468a6a6987b4a6bc723d454b79b1f9c4f19a025feb7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10721,12 +10745,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-en.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-en.txt",
+            "sha256": "4280d41dbd7b8ad10f338a88b05b9489ce09524f8fbeef1955363d93221e8ad4"
+          }
         },
         {
           "kind": "addition-content",
@@ -10781,7 +10809,7 @@
     },
     {
       "language": "es",
-      "contentSHA256": "63045e7b8090f10813554395ed7b2c210d9f9a93d337aac66a16c1efe936bc63",
+      "contentSHA256": "66b41a6ee2c15f2e80b64b9531be657536eebd8425c8de0674e6032ef7eab0f2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12148,12 +12176,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-es.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-es.txt",
+            "sha256": "9ab99bfb5bc95342031932c2c65c2774b8407097d3a03bb30a36e88004f2d6a0"
+          }
         },
         {
           "kind": "addition-content",
@@ -12216,7 +12248,7 @@
     },
     {
       "language": "et",
-      "contentSHA256": "61d1e26e84e480c5a434bc9477026e6f4cdab514c697d46506b61a86b9a80a6d",
+      "contentSHA256": "071cb905d1416a0bb32024044e10e16d797e0a44ea1c584f068e1d61b399add1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13549,12 +13581,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-et.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-et.txt",
+            "sha256": "f7f97ac5354e3687fa8631b9c031a14bf82be9987fee2b9d8d41241d8b769a79"
+          }
         },
         {
           "kind": "addition-content",
@@ -13609,7 +13645,7 @@
     },
     {
       "language": "fi",
-      "contentSHA256": "41511173e67a4339f8c662df5dd426be8ad748e79b075f5aceec35fa928403a7",
+      "contentSHA256": "b5ed67e2d597098cf5e3f0ebf902705cdba3be3eaac0ec70b370380885d2c94b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14942,12 +14978,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-fi.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-fi.txt",
+            "sha256": "21d5381d9f9e8fd67bc719500879fb629424ae14bfb78c21d395a47634e25779"
+          }
         },
         {
           "kind": "addition-content",
@@ -15002,7 +15042,7 @@
     },
     {
       "language": "fr",
-      "contentSHA256": "61168174738a0b193d4751429c0d2edf6d16a446bd093ce17cd9658bfb946ddf",
+      "contentSHA256": "2748a140a5c8950ba7e4bb934fb7dc978adec1cf03c6ea58fcbb4a8e36969374",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16360,12 +16400,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-fr.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-fr.txt",
+            "sha256": "06e342e04b17f3125cfa09349ff2d9c6b52adf1e771ca85fb1506e213a571c2e"
+          }
         },
         {
           "kind": "addition-content",
@@ -16428,7 +16472,7 @@
     },
     {
       "language": "hi",
-      "contentSHA256": "03fcd3f84d6fad8f8550a65fbb11739559408e06f29c575887f3d3a58488b00d",
+      "contentSHA256": "78bf726e39e4fe6fe50d4b36abf40c43dfe7e0a77ae847ec42d7c6bf86e47c4e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17761,12 +17805,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hi.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-hi.txt",
+            "sha256": "2fc9b9851444bf8cf0492d493db085e033242a92f8a898969bd1b882a1c70e27"
+          }
         },
         {
           "kind": "addition-content",
@@ -17821,7 +17869,7 @@
     },
     {
       "language": "hr",
-      "contentSHA256": "f859c21a66a6ef5032e74fb3f81c5600f68c31d79172ad6a0d884d3c0f78e278",
+      "contentSHA256": "b0ae1746b0dc85f7424e7b7c9209a27dab958673e78423a629cb03ee2d644d26",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19154,12 +19202,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hr.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-hr.txt",
+            "sha256": "6c835e957c75cb53ea975c954511d997c19e15aaf284690c3dfa7eacccf1cad8"
+          }
         },
         {
           "kind": "addition-content",
@@ -19214,7 +19266,7 @@
     },
     {
       "language": "hu",
-      "contentSHA256": "460f2c1cf390ef53d81b4ca1b011eaba2ea7e144115a831be8d72869829447d3",
+      "contentSHA256": "c4d1026fcffc48f1becf57271a3bc03cb1657ffbf8d8012e97113bafdb50c157",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20547,12 +20599,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hu.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-hu.txt",
+            "sha256": "bf2fa288e8191648dd7a006ebe1f79cdeaf85d7b6ec1446076df495d3262a8be"
+          }
         },
         {
           "kind": "addition-content",
@@ -20607,7 +20663,7 @@
     },
     {
       "language": "it",
-      "contentSHA256": "a70f47d871431dcac64e2f17fdcc92d0abed62edb9404d85304ead2c20bf290b",
+      "contentSHA256": "b8358b2959251a6f834c915e3e32c4fec2a0afdbca89855d1dff813bbab9a780",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21949,12 +22005,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-it.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-it.txt",
+            "sha256": "03830191998a1f1ef6cadc1744ddf7515b22219060330ba87a0a40356e713cf4"
+          }
         },
         {
           "kind": "addition-content",
@@ -22009,7 +22069,7 @@
     },
     {
       "language": "ja",
-      "contentSHA256": "8181a17def78d6d7425329a60edef41afb0cedff727e1be7e3651574cd0c366a",
+      "contentSHA256": "b975f4e3ac950971c92bd0eacc063da47b9a93dbacbdeafcfa9857d2feb4f9f2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23342,12 +23402,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ja.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ja.txt",
+            "sha256": "0f687c22a148cb832614e93afe375e0d4e01efa0fb78dfc3c911e94b4a59c741"
+          }
         },
         {
           "kind": "addition-content",
@@ -23402,7 +23466,7 @@
     },
     {
       "language": "ko",
-      "contentSHA256": "fe63b2302e84d59a7a4269c12d0dcccb01b271a782fabc3374dd4d09ecc61b17",
+      "contentSHA256": "93ed9d40ecb6623dd508506908cbd533c36f13dfd4f757d2278be7df5a482d21",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24735,12 +24799,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ko.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ko.txt",
+            "sha256": "9f2cea0a39ad275f143a491bbe4c78e5e1d45c7bb1b96d3ff598003bc1c8e62f"
+          }
         },
         {
           "kind": "addition-content",
@@ -24795,7 +24863,7 @@
     },
     {
       "language": "lt",
-      "contentSHA256": "92c3c2981cd2617a66fc74b77d44a90a6360d2f6a3cf0d9b3105a22ba77ebf65",
+      "contentSHA256": "d1c55237ac19a4b6954d654f1dfea9e5a571bcb965bbf8bbc51b67c130a4dc45",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26137,12 +26205,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-lt.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-lt.txt",
+            "sha256": "0ddd242d9a4a9beceb5cc5d5a39b9b063f98a32ef52af2b3f7b0b7cca94c369f"
+          }
         },
         {
           "kind": "addition-content",
@@ -26197,7 +26269,7 @@
     },
     {
       "language": "lv",
-      "contentSHA256": "4f5396c6fbdd292de809ee44a1a65dad6d3f39c2c507aaa9d30ab713d9b44586",
+      "contentSHA256": "87610ace2afaaa7249d8244c8f5c849f286e3c5046d439735366a3675a4dc735",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27530,12 +27602,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-lv.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-lv.txt",
+            "sha256": "ea05783fa76f8ce4f5ae716c9a3bd255766f6761eff38d17e57630973c54313e"
+          }
         },
         {
           "kind": "addition-content",
@@ -27590,7 +27666,7 @@
     },
     {
       "language": "mt",
-      "contentSHA256": "b86a5a72b466da3c9a3de6e30e53f69afd20aee66bc99b2fc26873f20bcc05cf",
+      "contentSHA256": "c4f78282a64eed0dc59998267847e3ad97d798b67cfc5fb802740977c293f733",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28932,12 +29008,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-mt.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-mt.txt",
+            "sha256": "eeff3dce0a60a5a1e915bac9cc4395b6f30c69189f81690743197442e339b3b5"
+          }
         },
         {
           "kind": "addition-content",
@@ -28992,7 +29072,7 @@
     },
     {
       "language": "nl",
-      "contentSHA256": "bc31489a37191c44556a5f78fe75f232289a5dc2eff2b2b3538d2f4803b6571f",
+      "contentSHA256": "92c1537cf32238b284df800a8031a560fa4997d4e16f38eabbc7bc3638c26c0e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30325,12 +30405,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-nl.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-nl.txt",
+            "sha256": "aac5ed793c5ab794f1a9792f5e12689dc2521bf6e816f357239b0e4ac897c675"
+          }
         },
         {
           "kind": "addition-content",
@@ -30385,7 +30469,7 @@
     },
     {
       "language": "pl",
-      "contentSHA256": "4b76fb3104be2e600b15a8beaf8016fc1b50163843918e7fcac1a31234fdd6ea",
+      "contentSHA256": "32b88c8828f3d4327d5dec3036bcd011636a15acb0ddc988db1c643ff1a55ba8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31718,12 +31802,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-pl.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-pl.txt",
+            "sha256": "aa21e4a480608cb5a18134eb7ef2a318eee47923b6d73a492096e5ca39614a6d"
+          }
         },
         {
           "kind": "addition-content",
@@ -31778,7 +31866,7 @@
     },
     {
       "language": "pt",
-      "contentSHA256": "e946bc3772fe92ee77fac8666c1108991168f908a5b26a19d981c15d070333b5",
+      "contentSHA256": "7168b0d9d2cc43a91589850e9047eabf837b8fd06a34666bab5c6e1976d4ad52",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33119,12 +33207,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-pt.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-pt.txt",
+            "sha256": "448240157a80805f5cc1916119c15e55c426fc780610b4a2da8e942323780293"
+          }
         },
         {
           "kind": "addition-content",
@@ -33179,7 +33271,7 @@
     },
     {
       "language": "ro",
-      "contentSHA256": "86f229e54c2226e9820fb4ac64fb912d68962009d96b967bcedd99005eeab2b4",
+      "contentSHA256": "7561b440f20ac6d3c1b021653c94d508fa33215a72e81c9d037547ec0062fda2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34512,12 +34604,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ro.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ro.txt",
+            "sha256": "b576dfa81d3e1d534c28e96a31c40f53af968735a32610d7d12886425101b5b0"
+          }
         },
         {
           "kind": "addition-content",
@@ -34572,7 +34668,7 @@
     },
     {
       "language": "ru",
-      "contentSHA256": "3f69c1122bc7eadee4549f0a7922371bcf14c4dc46da69d4405b3592d7609b38",
+      "contentSHA256": "199933fe12238c595c9a39445fbac5a069b03a39ede5bca227bf457e0bbd78cf",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35905,12 +36001,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ru.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ru.txt",
+            "sha256": "589f38b362d36ea40b99ae9f97da6a761d162a15df4eff8dbf60e15b89d67492"
+          }
         },
         {
           "kind": "addition-content",
@@ -35965,7 +36065,7 @@
     },
     {
       "language": "sk",
-      "contentSHA256": "2fc352ea97f97a91a20a22e8cf9db68f1606ec30f0d404ff1f62349709ebcfac",
+      "contentSHA256": "77870230cdeec869c57284b1887fe042e4ffde5ca1aa696707ddc2afece30005",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37298,12 +37398,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sk.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-sk.txt",
+            "sha256": "f779ed300440f06f65f3586633496c2fe84b0398633f75aeb537b2c6842c6d1b"
+          }
         },
         {
           "kind": "addition-content",
@@ -37358,7 +37462,7 @@
     },
     {
       "language": "sl",
-      "contentSHA256": "66e980f44d38a27fe999db9a5236995aba6f963f9c3f867586de0bfbee74bb46",
+      "contentSHA256": "41b0d5006ae66b395ce0ac0a61b0bad93a758f3356e903f34e572f046f441959",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38700,12 +38804,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sl.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-sl.txt",
+            "sha256": "94a91f79a9f114e6644ea287106492d7c7e45c1a4b94fb9e3b599b38c011284c"
+          }
         },
         {
           "kind": "addition-content",
@@ -38760,7 +38868,7 @@
     },
     {
       "language": "sv",
-      "contentSHA256": "e014fb5108a75ebf4fd49a4129418662fb8aeee62c62dca80e2f4382b1952b4a",
+      "contentSHA256": "152c3014d5adc2425c79dd6f7638b54a790f6e5379f1b01db168871a98f9c9c7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40093,12 +40201,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sv.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-sv.txt",
+            "sha256": "fe1755c50cbd7ce175bb337a288303857cdd997a07712d4c91f0059cbe3cd8c2"
+          }
         },
         {
           "kind": "addition-content",
@@ -40153,7 +40265,7 @@
     },
     {
       "language": "tr",
-      "contentSHA256": "0a65f996c8883ec6ea0bf1ad025d944f02a3c5f75bb7e1fc5b6b94a0d72a4507",
+      "contentSHA256": "bf54a61e88c44acc4a8a636f75890fbb94c2855b666a80e98a59ee95a2496e60",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41486,12 +41598,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-tr.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-tr.txt",
+            "sha256": "2d6146691f932bc901f9f6fe4fc0c0cecfa90f7b1a0113e635eb0f203a9cc866"
+          }
         },
         {
           "kind": "addition-content",
@@ -41546,7 +41662,7 @@
     },
     {
       "language": "uk",
-      "contentSHA256": "22bb8fe9ced2eb2bd6b7bed04059e274ff9cf50b20b8c29a799cd9d2d2d05125",
+      "contentSHA256": "54421a8b52e644e14b56a258c7a801050b4d3267bc3e760921b8b3b189804dbb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42888,12 +43004,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-uk.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-uk.txt",
+            "sha256": "694986740638087228889e326e3603c8df516aae593b4d03ecf308b9c2ffbb8e"
+          }
         },
         {
           "kind": "addition-content",
@@ -42948,7 +43068,7 @@
     },
     {
       "language": "vi",
-      "contentSHA256": "71ad9b9f7fe3b68f5e084714d0d09d03240d6b490866f6f9dbc89befd04df346",
+      "contentSHA256": "020bd5ac02dd653928c3e2440b5335c53328067897bdc6e7f262bb5b9a738932",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44281,12 +44401,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-vi.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-vi.txt",
+            "sha256": "7f3437b570ebe155ffdbccbb7ef56ed01f8e3b0a95d350985dc93ec990836fb8"
+          }
         },
         {
           "kind": "addition-content",
@@ -44341,7 +44465,7 @@
     },
     {
       "language": "zh",
-      "contentSHA256": "997c03f8f5217082644c7bc028f2ea8edb84765401aa59ebbb05ab46e4f9e741",
+      "contentSHA256": "88a5d868f33060edffce54505c92119d12b766bf9d0477f4e5577dce7f4b6cbe",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45674,12 +45798,16 @@
           "id": "recordTranslatedKeybind",
           "issue": 5005,
           "date": "2026-12-08",
-          "method": "Drafted by the #5005 build writer, not by scripts/settings-map/draft-vocabulary.sh: the writer brief forbids running Codex. Carries forward the output-language and target-language terms of the removed AI Polish output-language picker's blocks (reviewed 2026-11-21), adds a translated 'Record and translate' title (English, German, French and Spanish titles come from the interface) and one keybind phrase per language. Independent 32-language review for accuracy, naturalness and sibling separation is still owed before merge.",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
           "output": {
             "path": "additions/recordTranslatedKeybind.json",
-            "sha256": "469ad6669639c925ace523ac91df55905ad32a7cc6eec47528439afb300fb44f"
+            "sha256": "08a80e11161c2340318171bb4a5ce87ea04d81bc1d02073b1ad1e901e36f6e9a"
           },
-          "disposition": "Adopted the drafted 32-language blocks in additions/recordTranslatedKeybind.json, pending the independent review named in method."
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-zh.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-zh.txt",
+            "sha256": "e76d8b91038dc03831f3e74938cd6474da9979e66759b988cbd3015d319fbe51"
+          }
         },
         {
           "kind": "addition-content",

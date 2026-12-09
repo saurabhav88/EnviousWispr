@@ -183,9 +183,9 @@ struct SettingsSearchPlaceVectorsTests {
     // changed the catalog and place vectors: score bits re-captured; the orders did not move.
     let fnv1a = { (values: [Double]) -> UInt64 in values.flatMap { value in (0..<8).map { value.bitPattern >> ($0 * 8) & 0xff } }.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ $1) &* 0x0000_0100_0000_01b3 } }
     let golden: [(query: String, snapshot: String, scoreBits: UInt64, meaningOnly: [String], withWords: [String])] = [
-      (query: "restore clipboard", snapshot: "en", scoreBits: 0x71416ceb07788879, meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de", "restoreClipboard", "quickAddClipboardFallback"]),
-      (query: "Zwischenablage wiederherstellen", snapshot: "de+en", scoreBits: 0xc48bbb494b0c5acb, meaningOnly: ["restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr", "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"]),
-      (query: "Zwischenablage wiederherstellen", snapshot: "en-names", scoreBits: 0xcbf5eee74488ed08, meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
+      (query: "restore clipboard", snapshot: "en", scoreBits: 0x0eeb6c38f65d900b, meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de", "restoreClipboard", "quickAddClipboardFallback"]),
+      (query: "Zwischenablage wiederherstellen", snapshot: "de+en", scoreBits: 0x46dbe8c861d1de1c, meaningOnly: ["restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"], withWords: ["showInDock", "theme", "startWordLanguage.de", "startWordLanguage.fr", "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste", "quickAddClipboardFallback"]),
+      (query: "Zwischenablage wiederherstellen", snapshot: "en-names", scoreBits: 0xc2b182abca7a6de7, meaningOnly: [], withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]),
     ]
     var tiedPairs = 0
     for want in golden {
