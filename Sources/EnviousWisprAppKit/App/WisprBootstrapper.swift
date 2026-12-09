@@ -1617,8 +1617,11 @@ package final class WisprBootstrapper {
       in
       guard let settingsSync, let settings else { return }
       settingsSync.handleSettingChanged(key, settings: settings)
-      // #5005 §3.9: after the sync applied a provider or model change (it may mirror the model).
-      translateKeyEligibility?.settingChanged(key)
+      // #3438, #4321: dictation's and the summary engine's setup monitors, then (#5005 §3.9) the
+      // Record and translate eligibility, after the sync applied a provider or model change (it may
+      // mirror the model). The order is the helper's: see `TranslateKeyEligibility.settingChanged`.
+      TranslateKeyEligibility.settingChanged(
+        key, monitors: polishSetupMonitorHolder, eligibility: translateKeyEligibility)
       if key == .shareUsageMetrics { idleMemoryObserverForSettings?.usageMetricsChanged() }
       // #3147: a committed keep period or a threshold change is applied by the next sweep, now.
       switch key {
@@ -1627,8 +1630,6 @@ package final class WisprBootstrapper {
         recordingRetentionForSettings?.settingsChanged()
       default: break
       }
-      // #3438, #4321: dictation's and the summary engine's setup monitors.
-      polishSetupMonitorHolder.settingChanged(key)
       // #5073: withdraw the remote desktop discovery card immediately if auto-paste is enabled or
       // global automatic pasting is turned off.
       if key == .remoteDesktopPasteMode || key == .automaticDictationPasteEnabled {

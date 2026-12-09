@@ -145,3 +145,18 @@ final class TranslateKeyEligibility {
     }
   }
 }
+
+extension TranslateKeyEligibility {
+  /// The settings fanout's step for the dictation model (#5005 §3.9), in the plan's order: the
+  /// setup monitors first, then eligibility. A provider or model change makes the dictation monitor
+  /// cancel the shared off-page Ollama refresh, as a question about the previous model. The
+  /// eligibility asks that same refresh about a hosted model the cached list does not know, so it
+  /// must ask after the cancel; asked before, its probe is cancelled unrun and the key stays greyed.
+  static func settingChanged(
+    _ key: SettingsManager.SettingKey, monitors: PolishSetupMonitorHolder,
+    eligibility: TranslateKeyEligibility?
+  ) {
+    monitors.settingChanged(key)
+    eligibility?.settingChanged(key)
+  }
+}
