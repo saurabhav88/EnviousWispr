@@ -69,8 +69,9 @@ enum PipelineStateChangeDispatch {
       remoteDesktopDiscoveryAppName: driver.lastRemoteDesktopDiscoveryAppName)
     // #3438: after the completion is planned, the concluded take's polish outcome goes to the
     // AI polish setup warnings, once per take, from whichever backend ran it.
-    // #5005: a scheduled translation warning withholds the card as a data-loss disclosure does.
-    // A setup-blocked translate take whose card can show sends the held warning with it.
+    // #5005: a scheduled translation warning, or the Accessibility toast carrying the translation
+    // fact, withholds the card as a data-loss disclosure does. A setup-blocked translate take
+    // whose card can show sends the held warning with it.
     driver.deliverPolishTakeOutcome(
       mayOfferCard: clipboardCopy == nil && !cardTerms.withholdsSetupCard,
       translation: cardTerms.translationNotice)

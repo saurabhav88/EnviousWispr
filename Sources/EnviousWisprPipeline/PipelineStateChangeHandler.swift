@@ -34,8 +34,8 @@ public final class SetupCardTranslationNotice {
 
 /// #5005: what one completion tells the AI polish setup card.
 package struct PipelineCompletionCardTerms {
-  /// #3438: a data-loss disclosure (or #5005 a scheduled translation warning) replaces the card
-  /// for this take.
+  /// #3438: a data-loss disclosure (or #5005 a scheduled translation warning, or the
+  /// Accessibility toast carrying the translation fact) replaces the card for this take.
   package let withholdsSetupCard: Bool
   /// #5005: set only when the completion held its translation warning for the card.
   package let translationNotice: SetupCardTranslationNotice?
@@ -156,8 +156,9 @@ public final class PipelineStateChangeHandler {
   ///
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
-  /// #5005: also withheld when it scheduled the translation warning. A setup-blocked translate
-  /// take whose card can show instead returns the held warning as `translationNotice`.
+  /// #5005: also withheld when it scheduled the translation warning or showed the Accessibility
+  /// toast carrying the translation fact. A setup-blocked translate take whose card can show
+  /// instead returns the held warning as `translationNotice`.
   @discardableResult
   package func handle(
     to newState: any PipelineStateProtocol,
@@ -277,10 +278,12 @@ public final class PipelineStateChangeHandler {
         reportEscapeRecoveryCompleted(outcome, currentTranscript)
       }
     }
-    // #5005: a scheduled translation warning replaces this take's setup card too, so the caller
-    // withholds the card exactly as it does for a data-loss disclosure.
+    // #5005: a scheduled translation warning, or the Accessibility toast carrying the translation
+    // fact, replaces this take's setup card too, so the caller withholds the card exactly as it
+    // does for a data-loss disclosure.
     return PipelineCompletionCardTerms(
-      withholdsSetupCard: plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning,
+      withholdsSetupCard: plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning
+        || plan.showsUntranslatedAccessibilityToast,
       translationNotice: translationNotice)
   }
 

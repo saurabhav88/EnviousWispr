@@ -815,6 +815,19 @@ struct OverlayDirectorTests {
     #expect(
       shownSink.announcements.map(\.text)
         == ["Accessibility permission needed for auto-paste. " + translation])
+    // A setup card offered for the same take cannot take the toast's place: the sentence and the
+    // Grant button stay on screen.
+    #expect(
+      shown.present(
+        .polishSetupCard(
+          model: PolishSetupCardModel(problem: .cloudKeyMissing(.openAI)), onFinishSetup: {},
+          onNotNow: {})) == nil)
+    guard case .notice(let stillToast)? = shown.renderModel.state.presentation?.content else {
+      Issue.record("the setup card replaced the toast")
+      return
+    }
+    #expect(stillToast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(stillToast.action?.action == .grantAccessibility)
 
     let (suppressed, _, suppressedSink) = Self.director(warningDismissed: { true })
     suppressed.present(.accessibilityNoticeUntranslated)
@@ -822,6 +835,8 @@ struct OverlayDirectorTests {
       Issue.record("expected a notice")
       return
     }
+    // The clipboard-fallback pill (its look), with the translation sentence added.
+    #expect(fallback.kind == .processing)
     #expect(fallback.text == "Copied. Press \u{2318}V to paste. " + translation)
     #expect(fallback.action == nil)
     #expect(suppressedSink.announcements.map(\.text) == [fallback.text])

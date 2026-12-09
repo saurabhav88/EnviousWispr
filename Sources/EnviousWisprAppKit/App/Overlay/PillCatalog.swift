@@ -244,12 +244,7 @@ enum PillCatalog {
         width: .measured)
 
     case .clipboardFallback:
-      // that site via transitionToPolishingNow, dwell from
-      // `scheduleAutoDismiss`'s own default.
-      return notice(
-        // Routes through the same `PolishingOverlayView` path, so also measured.
-        id: id, kind: .processing, text: DictationNarrator.clipboardFallbackText, width: .measured,
-        expiry: .after(seconds: 2.5))
+      return clipboardFallback(id: id, text: DictationNarrator.clipboardFallbackText)
 
     case .remoteClipboardFallback:
       return notice(
@@ -577,6 +572,25 @@ enum PillCatalog {
   /// failure and no mention in any diff. `noticeGeometryIsPinned` sweeps the
   /// closed set against the shipped call sites so a new row cannot inherit the
   /// default silently.
+  /// #5005 §3.7: the clipboard-fallback pill drawn in the place of an Accessibility toast that
+  /// is not shown this session, for a Record and translate take that ended untranslated. The
+  /// SAME pill (look, width rule, dwell) as `.clipboardFallback`; only its words add the
+  /// translation sentence. Minted only by `OverlayReducer.reduceAccessibilityNotice`, whose
+  /// intent stays the untranslated toast's, so it has no request case of its own.
+  static func untranslatedClipboardFallback(id: PresentationID) -> PillDefinition {
+    clipboardFallback(id: id, text: DictationNarrator.clipboardFallbackUntranslatedText)
+  }
+
+  /// The clipboard-fallback pill, one owner for both wordings.
+  private static func clipboardFallback(id: PresentationID, text: String) -> PillDefinition {
+    // that site via transitionToPolishingNow, dwell from
+    // `scheduleAutoDismiss`'s own default.
+    notice(
+      // Routes through the same `PolishingOverlayView` path, so also measured.
+      id: id, kind: .processing, text: text, width: .measured,
+      expiry: .after(seconds: 2.5))
+  }
+
   private static func notice(
     id: PresentationID, kind: NoticeModel.Kind, text: String, secondary: String? = nil,
     accessibilityLabel: String? = nil,

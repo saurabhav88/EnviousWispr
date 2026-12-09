@@ -641,8 +641,8 @@ struct OverlayReducer {
   ///
   /// #5005 §3.7: `untranslated` is a Record and translate take that ended untranslated. The
   /// toast keeps its Grant button and its words add the translation sentence; its fallback is
-  /// the warning pill the translation warning already uses, saying the copy and the translation
-  /// fact together. One transition and one pill, as for an ordinary take.
+  /// the same clipboard-fallback pill, whose words add the translation sentence too. One
+  /// transition and one pill, as for an ordinary take.
   mutating func reduceAccessibilityNotice(
     untranslated: Bool = false, showingToast: () -> Bool
   ) -> OverlayPlan {
@@ -651,15 +651,13 @@ struct OverlayReducer {
 
     let showToast = showingToast()
     let toast = reducePipeline(intent)
-    let fallbackRequest: PillCatalogRequest =
-      untranslated
-      ? .warning(
-        reason: .translationFailed(message: DictationNarrator.clipboardFallbackUntranslatedText))
-      : .clipboardFallback
     guard !showToast, let shown = toast.presentation,
       // The SECOND catalog request of this transition, with the SAME id. Neither
-      // request carries or resolves a recording design.
-      let fallback = PillCatalog.entry(for: fallbackRequest, id: shown.id).definition
+      // request carries or resolves a recording design. #5005: the untranslated take's is the
+      // same clipboard-fallback pill with the translation sentence added.
+      let fallback = untranslated
+        ? PillCatalog.untranslatedClipboardFallback(id: shown.id)
+        : PillCatalog.entry(for: .clipboardFallback, id: shown.id).definition
     else {
       return toast
     }

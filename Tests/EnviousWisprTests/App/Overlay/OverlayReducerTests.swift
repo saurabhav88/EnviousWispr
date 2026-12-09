@@ -1070,7 +1070,7 @@ struct OverlayReducerTests {
   /// keeps its Grant button and the translation sentence; suppressed, one pill says the copy and
   /// the translation fact, and the intent stays the untranslated toast's.
   @Test("#5005: the untranslated accessibility notice is one pill, toast or fallback")
-  func untranslatedAccessibilityNotice() {
+  func untranslatedAccessibilityNotice() throws {
     let translation = "Couldn’t translate. Your original-language text was kept."
     var shown = Self.makeReducer()
     _ = shown.reduceAccessibilityNotice(untranslated: true, showingToast: { true })
@@ -1093,6 +1093,33 @@ struct OverlayReducerTests {
     #expect(fallback.action == nil)
     #expect(plan.announcement?.text == fallback.text)
     #expect(suppressed.state.pipelineIntent == .accessibilityToastUntranslated)
+    // The SAME clipboard-fallback pill an ordinary take draws there: kind, width rule and dwell,
+    // not a warning pill. Only the words differ.
+    var ordinary = Self.makeReducer()
+    _ = ordinary.reduceAccessibilityNotice(showingToast: { false })
+    let ordinaryPill = try #require(ordinary.state.current)
+    let untranslatedPill = try #require(suppressed.state.current)
+    guard case .notice(let ordinaryNotice) = ordinaryPill.content else {
+      Issue.record("expected the ordinary fallback")
+      return
+    }
+    #expect(fallback.kind == .processing)
+    #expect(fallback.kind == ordinaryNotice.kind)
+    #expect(fallback.severity == ordinaryNotice.severity)
+    #expect(fallback.isMultiline == ordinaryNotice.isMultiline)
+    #expect(untranslatedPill.expiry == ordinaryPill.expiry)
+    #expect(untranslatedPill.requestedWidth == ordinaryPill.requestedWidth)
+    #expect(ordinaryNotice.text == "Copied. Press \u{2318}V to paste")
+    // A setup card cannot replace the toast or its fallback while the toast intent holds.
+    #expect(
+      shown.reduce(.polishSetupCard(PolishSetupCardModel(problem: .cloudKeyMissing(.openAI))))
+        .didChange == false)
+    guard case .notice(let stillToast)? = shown.state.current?.content else {
+      Issue.record("the setup card replaced the toast")
+      return
+    }
+    #expect(stillToast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(stillToast.action?.action == .grantAccessibility)
     // A duplicate push of the same notice costs nothing.
     var ask = 0
     #expect(

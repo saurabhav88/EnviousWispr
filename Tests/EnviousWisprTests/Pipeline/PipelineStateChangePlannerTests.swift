@@ -984,6 +984,8 @@ struct PipelineStateChangePlannerTests {
         if case .deferTranslationWarning = $0 { return true }
         return false
       } == false)
+    // The toast is this take's one disclosure: the setup card is withheld for it.
+    #expect(plan.showsUntranslatedAccessibilityToast)
   }
 
   @Test("A copy by preference on a setup-blocked translate take keeps the one folded warning")

@@ -344,11 +344,34 @@ struct PipelineStateChangeHandlerTests {
       polishSetupReason: setupBlocked ? "OpenAI needs an API key" : nil,
       translationLeadSentence: Self.leadSentence)
 
-    // One pill, the actionable toast; no warning arrives 400 ms later to replace it.
+    // One pill, the actionable toast; no warning arrives 400 ms later to replace it, and no
+    // setup card is offered over it (the toast is this take's one disclosure; the card's
+    // allowance waits). Nothing is held, because the toast already says the translation fact.
     #expect(overlay.calls == [OverlaySpy.Call(intent: .accessibilityToastUntranslated)])
     #expect(callbacks.scheduleWarningCount == 0)
+    #expect(callbacks.polishWarningReason == nil)
     #expect(cardTerms.translationNotice == nil)
-    #expect(cardTerms.withholdsSetupCard == false)
+    #expect(cardTerms.withholdsSetupCard, "a setup card would compete with the toast")
+
+    // Control: an ordinary (not translate) take on the same path keeps today's plain toast and
+    // today's card terms.
+    let ordinaryOverlay = OverlaySpy()
+    let ordinaryCallbacks = CallbackRecorder()
+    let ordinary = Self.makeHandler(overlay: ordinaryOverlay, callbacks: ordinaryCallbacks)
+    let ordinaryTerms = ordinary.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .failed, text: "Provider detail.", isTranslationFailure: false),
+      currentTranscript: Self.makeTranscript(pasteTier: "clipboard_only_ax_denied"),
+      historySaved: true,
+      historySaveReason: nil,
+      polishSetupBlocked: setupBlocked,
+      polishSetupReason: nil,
+      translationLeadSentence: Self.leadSentence)
+    #expect(ordinaryOverlay.calls == [OverlaySpy.Call(intent: .accessibilityToast)])
+    #expect(ordinaryTerms.withholdsSetupCard == false)
+    #expect(ordinaryTerms.translationNotice == nil)
   }
 
   @Test("#5005: a copy by preference keeps its real copy result in the one warning's words",

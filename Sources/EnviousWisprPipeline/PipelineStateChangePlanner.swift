@@ -151,6 +151,14 @@ struct PipelineStateChangePlan: Equatable, Sendable {
       return false
     }
   }
+
+  /// #5005 §3.7: this completion shows the Accessibility toast carrying the translation fact.
+  /// That toast is the take's one disclosure (its Grant button is the action the user needs now),
+  /// so the handler withholds the setup card for this take and its allowance waits, exactly as
+  /// for a data-loss disclosure. No warning is held: the toast already says the translation fact.
+  var showsUntranslatedAccessibilityToast: Bool {
+    effects.contains(.showOverlay(.accessibilityToastUntranslated))
+  }
 }
 
 /// Pure projection from a state transition's observable inputs to the ordered
@@ -500,7 +508,9 @@ enum PipelineStateChangePlanner {
       disclosure = .scheduleTranslationWarning(
         primary: copiedByPreference ? .clipboardFallback : nil, setupReason: setupReason)
     } else if let deliveryIndex, deliveryNotice == .accessibilityToast {
-      // The toast keeps its Grant button and says the translation fact itself.
+      // The toast keeps its Grant button and says the translation fact itself. This wins over a
+      // confirmed unfinished setup too: the handler withholds that take's card
+      // (`showsUntranslatedAccessibilityToast`), so no second pill replaces the toast.
       kept[deliveryIndex] = .showOverlay(.accessibilityToastUntranslated)
       return kept
     } else if setupBlocked {
