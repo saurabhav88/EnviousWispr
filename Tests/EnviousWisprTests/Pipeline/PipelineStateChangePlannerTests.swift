@@ -1032,7 +1032,7 @@ struct PipelineStateChangePlannerTests {
   }
 
   @Test(
-    "An Escape Recovery completion gets no added translation pill over its offer",
+    "An Escape Recovery completion plans exactly as without the translation fact",
     arguments: [PolishFailureReason.LeadIn.failed, .skipped])
   func escapeRecoveryKeepsItsOffer(tone: PolishFailureReason.LeadIn) {
     func plan(_ notice: PolishNotice) -> PipelineStateChangePlan {
@@ -1052,18 +1052,12 @@ struct PipelineStateChangePlannerTests {
     let ordinary = plan(PolishNotice(leadIn: tone, text: "Provider detail."))
 
     #expect(translate.effects.contains(.refreshPendingTranscript))
-    switch tone {
-    case .skipped:
-      // Nothing held the slot, so nothing is added: the plan is the ordinary one.
-      #expect(translate == ordinary)
-      #expect(Self.slotEffects(translate).isEmpty)
-    default:
-      // The warning the plan already held carries the translation fact instead: still one.
-      #expect(Self.slotEffects(ordinary) == [.schedulePolishFailedWarning])
-      #expect(
-        Self.slotEffects(translate) == [.scheduleTranslationWarning(primary: nil, setupReason: nil)]
-      )
-    }
+    // No translation warning is added or swapped in: the offer keeps what main's plan gives it.
+    #expect(translate == ordinary)
+    #expect(translate.schedulesTranslationWarning == false)
+    // Literal control: main's plan for a failed polish on a saved recovery holds its polish pill.
+    #expect(
+      Self.slotEffects(translate) == (tone == .failed ? [.schedulePolishFailedWarning] : []))
   }
 
   // PR-5 Rung 5 (#827) deleted: WhisperKit's bespoke state-activity mapping
