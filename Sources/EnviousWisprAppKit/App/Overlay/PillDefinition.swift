@@ -468,6 +468,8 @@ enum OverlayContent: Equatable, Sendable {
   /// #3106 PR B: the "Copied. Press ⌘V to paste" notice, raised LATE for a take whose paste went
   /// nowhere and whose words the clipboard cleanup kept. The notice itself is the catalog's
   /// clipboard-fallback model; the case is distinct only so it can ask its owner before rendering.
+  /// #5005: an Escape Recovery Undo of an untranslated take uses it too, for the untranslated
+  /// Copied wording and for the translation warning after a paste, both raised late the same way.
   case retainedClipboardFallback(NoticeModel, takeID: String)
 
   /// Whether the director must ask the owner `isStillWanted` immediately before
