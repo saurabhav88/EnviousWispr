@@ -17,13 +17,14 @@ struct ShortcutArbitrationTests {
   private static let rightCommand = ModifierKeyCodes.rightCommand
   private static let allArmed = Set(ShortcutRole.allCases)
 
-  /// Six distinct chords that share nothing: each needs Control and Option, so no bare modifier is
+  /// Seven distinct chords that share nothing: each needs Control and Option, so no bare modifier is
   /// involved and no two are Carbon-equivalent. Each case overwrites only the roles it is about.
   private static func neutral() -> ShortcutBindings {
     ShortcutBindings(
       record: .keyboard(keyCode: 0, modifiers: [.control, .option]),
       cancel: .keyboard(keyCode: 1, modifiers: [.control, .option]),
       recordUnpolished: .keyboard(keyCode: 6, modifiers: [.control, .option]),
+      recordTranslated: .keyboard(keyCode: 7, modifiers: [.control, .option]),
       quickAdd: .keyboard(keyCode: 2, modifiers: [.control, .option]),
       pasteLast: .keyboard(keyCode: 3, modifiers: [.control, .option]),
       copyLast: .keyboard(keyCode: 5, modifiers: [.control, .option]))
@@ -36,6 +37,7 @@ struct ShortcutArbitrationTests {
     case .record: b.record = binding
     case .cancel: b.cancel = binding
     case .recordUnpolished: b.recordUnpolished = binding
+    case .recordTranslated: b.recordTranslated = binding
     case .quickAdd: b.quickAdd = binding
     case .pasteLast: b.pasteLast = binding
     case .copyLast: b.copyLast = binding
@@ -53,6 +55,67 @@ struct ShortcutArbitrationTests {
   }
 
   // MARK: Defaults
+
+  @Test("Severity order is Record, Cancel, Unpolished, Translate, Quick Add, Paste Last, Copy Last")
+  func severityOrderIsPinned() {
+    #expect(
+      ShortcutRole.allCases == [
+        .record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd, .pasteLast, .copyLast,
+      ])
+    #expect(ShortcutRole.optionalRecordRoles == [.recordUnpolished, .recordTranslated])
+    #expect(ShortcutRole.recordTranslated.polishIntent == .translate)
+    #expect(ShortcutRole.recordTranslated.defaultBinding == .unbound)
+  }
+
+  @Test("An ineligible Record and translate key holds no Carbon chord and takes no key (#5005)")
+  func ineligibleTranslateIsUnarmed() {
+    let armed = ShortcutRole.armedRoles(cancelArmed: true, recordTranslatedEligible: true)
+    let unarmed = ShortcutRole.armedRoles(cancelArmed: true, recordTranslatedEligible: false)
+    #expect(armed.contains(.recordTranslated))
+    #expect(!unarmed.contains(.recordTranslated))
+    #expect(unarmed.contains(.recordUnpolished), "Unpolished never depends on eligibility")
+    #expect(!ShortcutRole.armedRoles(cancelArmed: false, recordTranslatedEligible: true)
+      .contains(.cancel))
+
+    let bindings = Self.neutral()
+    #expect(ShortcutMatcher.mayHoldCarbonChord(.recordTranslated, in: bindings, armed: armed))
+    #expect(!ShortcutMatcher.mayHoldCarbonChord(.recordTranslated, in: bindings, armed: unarmed))
+
+    // A saved bare Translate key over a lower chord that needs it: displaces only while armed.
+    var saved = Self.neutral()
+    saved.recordTranslated = .keyboard(keyCode: Self.rightCommand, modifiers: [])
+    saved.quickAdd = .keyboard(keyCode: 9, modifiers: [.command])
+    #expect(!ShortcutMatcher.mayHoldCarbonChord(.quickAdd, in: saved, armed: armed))
+    #expect(ShortcutMatcher.mayHoldCarbonChord(.quickAdd, in: saved, armed: unarmed))
+    #expect(
+      ShortcutMatcher.role(
+        forBareModifierKeyCode: Self.rightCommand, bindings: saved, armed: unarmed) == nil)
+    #expect(
+      ShortcutMatcher.displacingRole(
+        of: .quickAdd, in: saved.active(recordTranslatedEligible: true)) == .recordTranslated)
+    #expect(
+      ShortcutMatcher.displacingRole(
+        of: .quickAdd, in: saved.active(recordTranslatedEligible: false)) == nil)
+    // The saved binding itself is untouched; only the armed view drops it.
+    #expect(saved.active(recordTranslatedEligible: false).recordTranslated == .unbound)
+    #expect(saved.recordTranslated.isBound)
+    #expect(saved.active(recordTranslatedEligible: false).recordUnpolished == saved.recordUnpolished)
+  }
+
+  @Test("The two optional record keys refuse each other's exact keys in both directions")
+  func optionalRecordRolesRefuseDuplicates() {
+    let chord = ShortcutBinding.keyboard(keyCode: 3, modifiers: [.command, .option])
+    var bindings = Self.neutral()
+    bindings.recordUnpolished = chord
+    #expect(
+      ShortcutMatcher.refusal(assigning: chord, to: .recordTranslated, in: bindings)
+        == .sameAs(.recordUnpolished))
+    bindings = Self.neutral()
+    bindings.recordTranslated = chord
+    #expect(
+      ShortcutMatcher.refusal(assigning: chord, to: .recordUnpolished, in: bindings)
+        == .sameAs(.recordTranslated))
+  }
 
   @Test("Paste Last ships as Control-Command-V and Copy Last as Control-Command-C")
   func shippedDefaults() {
@@ -251,12 +314,13 @@ struct ShortcutArbitrationTests {
     #expect(ShortcutMatcher.refusal(assigning: chord, to: higher, in: bindings) == .sameAs(lower))
 
     // A PREFIX clash with a lower role is allowed (the higher role wins and the lower row says so),
-    // EXCEPT assigning bare Cancel over a chord Record without AI Polish, which is refused in both
+    // EXCEPT assigning bare Cancel over an optional record role's chord, which is refused in both
     // orders so an optional recording chord cannot be silently broken while recording.
     bindings = Self.neutral()
     Self.set(lower, .keyboard(keyCode: 3, modifiers: [.command, .option]), in: &bindings)
     let expectedUpward: ShortcutRefusal? =
-      (higher == .cancel && lower == .recordUnpolished) ? .modifierConflict(.recordUnpolished) : nil
+      (higher == .cancel && ShortcutRole.optionalRecordRoles.contains(lower))
+      ? .modifierConflict(lower) : nil
     #expect(
       ShortcutMatcher.refusal(
         assigning: .keyboard(keyCode: Self.rightCommand, modifiers: []), to: higher, in: bindings)

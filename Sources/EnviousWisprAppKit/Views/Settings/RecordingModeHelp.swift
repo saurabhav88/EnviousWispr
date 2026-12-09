@@ -72,12 +72,17 @@ enum RecordingModeHelpContent {
     }
   }
 
-  static func lines(
-    isPushToTalk: Bool, record: ShortcutBinding, recordUnpolished: ShortcutBinding = .unbound
-  ) -> [Line] {
+  /// Hold plus Space is listed when ANY record role (Record or an optional record role) sits on a
+  /// single modifier key (#5109, #5005). Callers pass the armed bindings
+  /// (`ShortcutBindings.active(recordTranslatedEligible:)`), so an ineligible Record and translate
+  /// key never advertises it.
+  static func lines(isPushToTalk: Bool, bindings: ShortcutBindings) -> [Line] {
     guard isPushToTalk else { return [.toggle] }
     var lines: [Line] = [.hold, .doublePress]
-    if record.isBareModifier || recordUnpolished.isBareModifier { lines.append(.holdAndSpace) }
+    let anyBareRecordKey = ([ShortcutRole.record] + ShortcutRole.optionalRecordRoles).contains {
+      bindings[$0].isBareModifier
+    }
+    if anyBareRecordKey { lines.append(.holdAndSpace) }
     lines.append(.closing)
     return lines
   }
@@ -86,14 +91,12 @@ enum RecordingModeHelpContent {
 /// The "?" popup content for the Recording mode row. `SettingsInfoButton` supplies the padding.
 struct RecordingModeHelpPanel: View {
   let isPushToTalk: Bool
-  let record: ShortcutBinding
-  var recordUnpolished: ShortcutBinding = .unbound
+  let bindings: ShortcutBindings
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       ForEach(
-        RecordingModeHelpContent.lines(
-          isPushToTalk: isPushToTalk, record: record, recordUnpolished: recordUnpolished)
+        RecordingModeHelpContent.lines(isPushToTalk: isPushToTalk, bindings: bindings)
       ) { line in
         if line.isBullet {
           HStack(alignment: .firstTextBaseline, spacing: 8) {

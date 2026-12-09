@@ -864,8 +864,12 @@ final class MenuBarController: NSObject {
     let installRefused =
       sparkleUpdateController.updateCoordinator?.installRefusedNow ?? false
 
+    // An ineligible Record and translate key is not the current owner of its keys (#5005).
+    let activeBindings = settings.shortcutBindings.active(
+      recordTranslatedEligible: actions.recordTranslatedEligible())
+
     return MenuBarViewState(
-      quickAddShortcut: Self.shortcutLabel(for: .quickAdd, bindings: settings.shortcutBindings),
+      quickAddShortcut: Self.shortcutLabel(for: .quickAdd, bindings: activeBindings),
       quickAddContext: quickAddContext,
       quickAddFallbackEnabled: settings.quickAddClipboardFallback,
       quickAdd: quickAdd,
@@ -886,7 +890,7 @@ final class MenuBarController: NSObject {
       updateDisplayVersion: pending?.displayVersion,
       installEnabled: pending != nil && !installRefused,
       appearancePreference: settings.appearancePreference,
-      pasteLastShortcut: Self.shortcutLabel(for: .pasteLast, bindings: settings.shortcutBindings),
+      pasteLastShortcut: Self.shortcutLabel(for: .pasteLast, bindings: activeBindings),
       polishSetupWarning: actions.polishSetupWarning(),
       polishDownload: actions.polishDownload(),
       lastDictation: actions.lastDictation().map {
@@ -1388,6 +1392,8 @@ struct MenuBarActions: Sendable {
   var overlayCard: @MainActor () -> OverlayCardMenu? = { nil }
   /// #5047: answer that card with one of its choices (the director re-checks both).
   var performOverlayCardAction: @MainActor (PresentationID, PillAction) -> Void = { _, _ in }
+  /// #5005: whether the Record and translate key is live now, so a greyed key never hides a hint.
+  var recordTranslatedEligible: @MainActor () -> Bool = { false }
 }
 
 /// #4845 D-F: what the AI polish slot shows for a download.

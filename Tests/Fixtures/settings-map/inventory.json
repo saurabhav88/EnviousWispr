@@ -2287,6 +2287,23 @@
    }
   },
   {
+   "id": "recordTranslatedKeybind",
+   "kind": "setting",
+   "destination": {
+    "page": "keybinds"
+   },
+   "disposition": "mapped",
+   "parent": "section.keybindsRecording",
+   "target": "recordTranslatedKeybind",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Optional. Translates one dictation into the language you choose."
+   }
+  },
+  {
    "id": "cancelKeybind",
    "kind": "setting",
    "destination": {
@@ -3157,22 +3174,6 @@
    "description": {
     "kind": "static",
     "english": "Fixes grammar, punctuation and formatting"
-   }
-  },
-  {
-   "id": "dictationOutputLanguage",
-   "kind": "setting",
-   "destination": {
-    "page": "aiPolish"
-   },
-   "disposition": "mapped",
-   "parent": "page.aiPolish",
-   "target": "dictationOutputLanguage",
-   "fallbacks": [],
-   "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "runtime"
    }
   },
   {

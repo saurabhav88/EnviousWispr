@@ -893,6 +893,14 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     return ctx
   }
 
+  /// #5005: the too-short skip's context, carrying the receipt finalization reads to tell a
+  /// true short take from every other reason a Record and translate take stayed untranslated.
+  private static func shortBypassedContext(_ context: TextProcessingContext) -> TextProcessingContext {
+    var ctx = bypassedContext(context)
+    ctx.polishShortBypassed = true
+    return ctx
+  }
+
   func bypassIfTooShort(
     _ context: TextProcessingContext, provider: LLMProvider
   ) -> TextProcessingContext? {
@@ -922,7 +930,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         telemetry.recordPolishSkipped(
           skipReason.provider.rawValue, skipReason.telemetryTag, context.takeID,
           provider == .egOne ? polishModelID?.size?.rawValue : nil)
-        return Self.bypassedContext(context)
+        return Self.shortBypassedContext(context)
       }
     } else {
       let wordCount = context.text.split(whereSeparator: \.isWhitespace).count
@@ -937,7 +945,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
         telemetry.recordPolishSkipped(
           skipReason.provider.rawValue, skipReason.telemetryTag, context.takeID,
           provider == .egOne ? polishModelID?.size?.rawValue : nil)
-        return Self.bypassedContext(context)
+        return Self.shortBypassedContext(context)
       }
     }
 

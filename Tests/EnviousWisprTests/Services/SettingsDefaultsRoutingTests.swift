@@ -22,21 +22,61 @@ struct SettingsDefaultsRoutingTests {
 
   // MARK: - Canonical defaults (piece 0)
 
-  @Test("Translation target round-trips through unified defaults and clears to Same as spoken")
-  func dictationTranslationTargetRoundTrips() {
-    let defaults = Self.freshSuite()
+  /// #5005 §3.4: the Record and translate key's language keeps the v2.6.2 key. Absent and
+  /// invalid read English and write nothing; a stored language survives; English chosen on purpose
+  /// is stored.
+  @Test("The translate key's language reads English when absent or invalid, keeps a stored language, and stores an explicit English")
+  func translateKeyTargetReadsStoresAndKeeps() {
     let key = "dictationTranslationTarget"
     #expect(SettingsManager.unifiedDefaultsKeys.contains(key))
-    #expect(SettingsManager(defaults: defaults).dictationTranslationTarget == nil)
-    defaults.set("unknown", forKey: key)
-    let settings = SettingsManager(defaults: defaults)
-    #expect(settings.dictationTranslationTarget == nil)
 
-    settings.dictationTranslationTarget = .hindi
-    let reloaded = SettingsManager(defaults: defaults)
-    #expect(reloaded.dictationTranslationTarget == .hindi)
-    reloaded.dictationTranslationTarget = nil
-    #expect(defaults.object(forKey: key) == nil)
+    let absent = Self.freshSuite()
+    #expect(SettingsManager(defaults: absent).translateKeyTarget == .english)
+    #expect(absent.object(forKey: key) == nil, "a fallback is never written back")
+
+    let invalid = Self.freshSuite()
+    invalid.set("unknown", forKey: key)
+    #expect(SettingsManager(defaults: invalid).translateKeyTarget == .english)
+    #expect(invalid.string(forKey: key) == "unknown", "an invalid code is read, not rewritten")
+
+    let german = Self.freshSuite()
+    german.set("de", forKey: key)
+    #expect(SettingsManager(defaults: german).translateKeyTarget == .german)
+    #expect(SettingsManager(defaults: german).translateKeyTarget == .german, "survives a relaunch")
+
+    let settings = SettingsManager(defaults: absent)
+    settings.translateKeyTarget = .hindi
+    #expect(SettingsManager(defaults: absent).translateKeyTarget == .hindi)
+    settings.translateKeyTarget = .english
+    #expect(absent.string(forKey: key) == "en", "an explicit English is stored")
+  }
+
+  /// #5005 §3.4: the translation-moved banner's cohort is decided once from the language stored
+  /// before translation moved, and its dismissal is stored separately.
+  @Test("Only an install with a stored translation language joins the moved-notice cohort, once; dismissal is separate")
+  func translationMovedNoticeCohortIsStampedOnce() {
+    let key = "dictationTranslationTarget"
+    let upgrade = Self.freshSuite()
+    upgrade.set("de", forKey: key)
+    let upgraded = SettingsManager(defaults: upgrade)
+    #expect(upgraded.isTranslationMovedNoticeCohort && upgraded.showsTranslationMovedNotice)
+    upgraded.acknowledgeTranslationMovedNotice()
+    #expect(!upgraded.showsTranslationMovedNotice)
+    let relaunched = SettingsManager(defaults: upgrade)
+    #expect(relaunched.isTranslationMovedNoticeCohort, "the cohort outlives the dismissal")
+    #expect(relaunched.translationMovedNoticeAcknowledged && !relaunched.showsTranslationMovedNotice)
+
+    let invalid = Self.freshSuite()
+    invalid.set("unknown", forKey: key)
+    #expect(!SettingsManager(defaults: invalid).isTranslationMovedNoticeCohort)
+
+    let fresh = Self.freshSuite()
+    let first = SettingsManager(defaults: fresh)
+    #expect(!first.isTranslationMovedNoticeCohort && !first.showsTranslationMovedNotice)
+    first.translateKeyTarget = .german
+    let later = SettingsManager(defaults: fresh)
+    #expect(!later.isTranslationMovedNoticeCohort, "a language chosen later never joins the cohort")
+    #expect(!later.translationMovedNoticeAcknowledged)
   }
 
   @Test("fresh install yields the founder-ratified canonical defaults")

@@ -1,0 +1,14 @@
+{
+  "language": "hu",
+  "title": "felvétel és fordítás",
+  "words": [
+    "diktálás fordítással",
+    "célnyelv",
+    "kimeneti nyelv"
+  ],
+  "phrases": [
+    "gyorsbillentyű a diktált szöveg más nyelvre fordításához",
+    "ezt a diktálást más nyelven kérem",
+    "milyen nyelvre fordítsa a diktált szöveget"
+  ]
+}

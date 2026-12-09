@@ -26,13 +26,16 @@ public enum TriggerSource: String, Sendable, CaseIterable {
   case programmatic = "programmatic"
 }
 
-/// Whether this dictation follows the user's configured AI Polish setting or skips
-/// AI Polish (and AI-powered translation) for this take (#5109).
+/// Whether this dictation follows the user's configured AI Polish setting, skips AI Polish for
+/// this take (#5109), or asks AI Polish to translate this take into the Record and translate key's
+/// language (#5005). Only `.translate` carries a translation target; `.translate` records what
+/// the user asked for, not proof that a translation was delivered.
 ///
 /// Raw values are snake-case to match the PostHog property convention.
 public enum DictationPolishIntent: String, Sendable, Equatable {
   case configured = "configured"
   case skipPolish = "skip_polish"
+  case translate = "translate"
 }
 
 /// Per-recording configuration snapshot. Captured at `startRecording`; immutable for the

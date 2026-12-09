@@ -208,13 +208,14 @@ struct PolishSetupCardPresenterTests {
     _ fx: Fixture, result: PolishTakeResult = .skippedWithNotice,
     evidence: PolishSetupEvidence? = .cloudKeyMissing,
     tag: PolishSetupProblemTag? = .cloudKeyMissing, takeID: UUID = UUID(),
-    dataLossDisclosure: Bool = false
+    dataLossDisclosure: Bool = false, translation: SetupCardTranslationNotice? = nil
   ) -> UUID {
     let outcome = PolishTakeOutcome(
       takeID: takeID.uuidString, context: fx.monitor.freezeTakeContext(), result: result,
       evidence: evidence, setupProblem: tag, observedAt: .now)
     if fx.monitor.ingest(outcome) {
-      fx.card.offer(after: outcome, dataLossDisclosureScheduled: dataLossDisclosure)
+      fx.card.offer(
+        after: outcome, dataLossDisclosureScheduled: dataLossDisclosure, translation: translation)
     }
     return takeID
   }
@@ -519,6 +520,113 @@ struct PolishSetupCardPresenterTests {
       fx.overlay.releaseDeferredResult()
       #expect(fx.log.rows.filter { $0.action == .shown }.count == (pendingCard ? 0 : 1))
     }
+  }
+
+  // MARK: - #5005: a Record and translate take's translation sentence on the card
+
+  /// Counts the held translation warning's writes; the warning is the handler's real words.
+  @MainActor
+  final class HeldWarning {
+    static let sentence = "Couldn’t translate. Your original-language text was kept."
+    static let warning = "OpenAI needs an API key. Couldn’t translate. Your original-language text was kept."
+    var written: [String] = []
+    lazy var notice = SetupCardTranslationNotice(sentence: Self.sentence) { [unowned self] in
+      self.written.append(Self.warning)
+    }
+  }
+
+  @Test("#5005: the shown card says the translation fact, and no warning is written")
+  func translationCardCarriesTheSentence() {
+    for ending in ["notNow", "finishSetup", "replaced", "stop"] {
+      let fx = Self.fixture()
+      defer { fx.monitor.stop() }
+      let held = HeldWarning()
+      Self.conclude(fx, translation: held.notice)
+      #expect(fx.overlay.cardIsShowing, "\(ending)")
+      #expect(
+        fx.overlay.shownModels.map(\.line)
+          == [
+            "OpenAI needs an API key. Pasted without AI polish. "
+              + "Couldn’t translate. Your original-language text was kept."
+          ])
+      #expect(fx.overlay.shownModels.first?.title == "Finish setting up AI polish")
+      switch ending {
+      case "notNow": fx.overlay.pressNotNow()
+      case "finishSetup": fx.overlay.pressFinish()
+      case "replaced":
+        fx.overlay.simulateReplacement()
+        fx.card.reconcile()
+      default: fx.card.stop()
+      }
+      // The card rendered and stayed valid: it was the take's one disclosure.
+      #expect(held.written.isEmpty, "\(ending)")
+    }
+  }
+
+  enum TranslationCardEnd: String, CaseIterable, CustomTestStringConvertible {
+    case dataLossDecline, alreadyShowingDecline, notEligibleDecline, refused, refusedAtFirstRender
+    case cancelledWhilePending, stoppedWhilePending, withdrawnAtFirstRender, withdrawnWhileShown
+    var testDescription: String { rawValue }
+  }
+
+  @Test(
+    "#5005: a card that does not render and stay valid writes the held warning exactly once",
+    arguments: TranslationCardEnd.allCases)
+  func translationCardFallsBackOnce(end: TranslationCardEnd) {
+    let fx = Self.fixture()
+    defer { fx.monitor.stop() }
+    let held = HeldWarning()
+    switch end {
+    case .dataLossDecline:
+      Self.conclude(fx, dataLossDisclosure: true, translation: held.notice)
+    case .alreadyShowingDecline:
+      Self.conclude(fx)
+      Self.conclude(fx, translation: held.notice)
+    case .notEligibleDecline:
+      // The episode's one card was already answered: nothing left to show.
+      Self.conclude(fx)
+      fx.overlay.pressNotNow()
+      Self.conclude(fx, translation: held.notice)
+    case .refused:
+      fx.overlay.slotIsFree = false
+      Self.conclude(fx, translation: held.notice)
+    case .refusedAtFirstRender:
+      fx.overlay.defersResult = true
+      fx.overlay.deferredHostAccepts = false
+      Self.conclude(fx, translation: held.notice)
+      #expect(held.written.isEmpty, "written before the host answered")
+      fx.overlay.releaseDeferredResult()
+    case .cancelledWhilePending:
+      fx.overlay.defersResult = true
+      Self.conclude(fx, translation: held.notice)
+      fx.world.openAIKeySaved = true
+      fx.overlay.releaseDeferredResult()
+    case .stoppedWhilePending:
+      fx.overlay.defersResult = true
+      Self.conclude(fx, translation: held.notice)
+      fx.card.stop()
+      fx.overlay.releaseDeferredResult()
+    case .withdrawnAtFirstRender:
+      // The episode ends between admission and the first render, without a reconcile.
+      fx.overlay.defersResult = true
+      Self.conclude(fx, translation: held.notice)
+      fx.monitor.onEpisodeChange = nil
+      fx.world.openAIKeySaved = true
+      fx.overlay.releaseDeferredResult()
+    case .withdrawnWhileShown:
+      Self.conclude(fx, translation: held.notice)
+      #expect(fx.overlay.cardIsShowing)
+      #expect(held.written.isEmpty)
+      fx.world.configuration = PolishSetupConfiguration(
+        provider: .none, model: "", credentialRevision: nil)
+    }
+    #expect(fx.card.isShowingForTesting == false || end == .alreadyShowingDecline)
+    #expect(held.written == [HeldWarning.warning])
+    // Later ends of the same card write nothing more.
+    fx.card.reconcile()
+    fx.card.stop()
+    held.notice.showFallbackWarning()
+    #expect(held.written == [HeldWarning.warning])
   }
 
   // MARK: - #1454: Apple Intelligence

@@ -9,7 +9,8 @@ import EnviousWisprCore
 /// **Declaration order is SEVERITY order, and it is load-bearing.** `allCases` is iterated to answer
 /// "which role dies if the modifier monitors are missing", and the field holds one value, so the most
 /// severe loss must come first: record kills dictation entirely, cancel kills the ability to abort one,
-/// Quick Add, Paste Last and Copy Last are limbs. `roleOrderIsSeverityOrder` in
+/// the two optional record keys (Record without AI Polish, then Record and translate) are second
+/// ways to dictate, and Quick Add, Paste Last and Copy Last are limbs. `roleOrderIsSeverityOrder` in
 /// `HotkeyQuickAddShortcutTests` pins it —
 /// reordering these cases silently mislabels that telemetry rather than failing to compile.
 package enum ShortcutRole: String, Sendable, CaseIterable {
@@ -20,6 +21,12 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
   /// Sits after `cancel` so Cancel always outranks it, and ahead of lower-priority limbs
   /// (`quickAdd`, `pasteLast`, `copyLast`) so a user can bind a bare modifier without a limb veto.
   case recordUnpolished
+  /// Record and translate (#5005): optional record keybind whose take is translated into the key's
+  /// own language (`SettingsManager.translateKeyTarget`). Below Record without AI Polish because it
+  /// was added later and both are optional; above the limbs for the same reason that one is. Armed
+  /// only while the selected AI Polish model can translate (`armedRoles`), so a greyed key never
+  /// starts a take and its keystroke reaches the front app.
+  case recordTranslated
   /// Quick Add (#2381): capture the selected word into the library.
   ///
   /// Unlike cancel this one is armed WHENEVER THE SERVICE IS (as record is), because it
@@ -44,16 +51,17 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
     case .record: "toggle"
     case .cancel: "cancel"
     case .recordUnpolished: "record_unpolished"
+    case .recordTranslated: "record_translated"
     case .quickAdd: "quick_add"
     case .pasteLast: "paste_last"
     case .copyLast: "copy_last"
     }
   }
 
-  /// Whether this role triggers dictation recording (primary or unpolished).
+  /// Whether this role triggers dictation recording (primary, unpolished or translated).
   package var isRecordRole: Bool {
     switch self {
-    case .record, .recordUnpolished: true
+    case .record, .recordUnpolished, .recordTranslated: true
     case .cancel, .quickAdd, .pasteLast, .copyLast: false
     }
   }
@@ -61,15 +69,24 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
   /// Whether this role may be left unset (`.unbound`).
   package var allowsUnbound: Bool {
     switch self {
-    case .recordUnpolished: true
+    case .recordUnpolished, .recordTranslated: true
     case .record, .cancel, .quickAdd, .pasteLast, .copyLast: false
     }
+  }
+
+  /// The optional record roles, most severe first (#5005): record roles a user may leave unset.
+  /// Derived from the role metadata, so a new optional record role joins every generic site
+  /// (arming, Cancel's prefix check, the listener's hold-and-Space scan, Carbon dispatch) by
+  /// declaring `isRecordRole` and `allowsUnbound`, never by being named there.
+  package static let optionalRecordRoles: [ShortcutRole] = allCases.filter {
+    $0.isRecordRole && $0.allowsUnbound
   }
 
   /// The per-take polish intent a recording started by this role carries.
   package var polishIntent: DictationPolishIntent {
     switch self {
     case .recordUnpolished: .skipPolish
+    case .recordTranslated: .translate
     case .record, .cancel, .quickAdd, .pasteLast, .copyLast: .configured
     }
   }
@@ -79,6 +96,7 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
     switch self {
     case .record: "record"
     case .recordUnpolished: "record_unpolished"
+    case .recordTranslated: "record_translated"
     case .cancel, .quickAdd, .pasteLast, .copyLast: nil
     }
   }
@@ -106,6 +124,8 @@ extension ShortcutRole {
     case .cancel: .keyboard(keyCode: 53, modifiers: [])
     // Optional second recording keybind (#5109): unset on fresh install.
     case .recordUnpolished: .unbound
+    // Record and translate (#5005): unset on fresh install, like the key above.
+    case .recordTranslated: .unbound
     // Control-Shift-W. A CHORD deliberately: it takes the Carbon path, and the persona review's
     // hard requirement is that a user who has never heard of this feature never triggers it by
     // accident. Still reachable with one hand.
@@ -252,6 +272,7 @@ package struct ShortcutBindings: Equatable, Sendable {
   package var record: ShortcutBinding
   package var cancel: ShortcutBinding
   package var recordUnpolished: ShortcutBinding
+  package var recordTranslated: ShortcutBinding
   package var quickAdd: ShortcutBinding
   package var pasteLast: ShortcutBinding
   package var copyLast: ShortcutBinding
@@ -259,12 +280,14 @@ package struct ShortcutBindings: Equatable, Sendable {
   package init(
     record: ShortcutBinding, cancel: ShortcutBinding,
     recordUnpolished: ShortcutBinding = .unbound,
+    recordTranslated: ShortcutBinding = .unbound,
     quickAdd: ShortcutBinding,
     pasteLast: ShortcutBinding, copyLast: ShortcutBinding
   ) {
     self.record = record
     self.cancel = cancel
     self.recordUnpolished = recordUnpolished
+    self.recordTranslated = recordTranslated
     self.quickAdd = quickAdd
     self.pasteLast = pasteLast
     self.copyLast = copyLast
@@ -294,18 +317,33 @@ package struct ShortcutBindings: Equatable, Sendable {
   package static let shipped = ShortcutBindings(
     record: ShortcutRole.record.defaultBinding, cancel: ShortcutRole.cancel.defaultBinding,
     recordUnpolished: ShortcutRole.recordUnpolished.defaultBinding,
+    recordTranslated: ShortcutRole.recordTranslated.defaultBinding,
     quickAdd: ShortcutRole.quickAdd.defaultBinding,
     pasteLast: ShortcutRole.pasteLast.defaultBinding,
     copyLast: ShortcutRole.copyLast.defaultBinding)
 
   package subscript(role: ShortcutRole) -> ShortcutBinding {
-    switch role {
-    case .record: record
-    case .cancel: cancel
-    case .recordUnpolished: recordUnpolished
-    case .quickAdd: quickAdd
-    case .pasteLast: pasteLast
-    case .copyLast: copyLast
+    get {
+      switch role {
+      case .record: record
+      case .cancel: cancel
+      case .recordUnpolished: recordUnpolished
+      case .recordTranslated: recordTranslated
+      case .quickAdd: quickAdd
+      case .pasteLast: pasteLast
+      case .copyLast: copyLast
+      }
+    }
+    set {
+      switch role {
+      case .record: record = newValue
+      case .cancel: cancel = newValue
+      case .recordUnpolished: recordUnpolished = newValue
+      case .recordTranslated: recordTranslated = newValue
+      case .quickAdd: quickAdd = newValue
+      case .pasteLast: pasteLast = newValue
+      case .copyLast: copyLast = newValue
+      }
     }
   }
 
@@ -313,6 +351,28 @@ package struct ShortcutBindings: Equatable, Sendable {
   /// severity order), or nil when no role is and modifier events reach no shortcut at all.
   package var bareModifierRoleAtRisk: ShortcutRole? {
     ShortcutRole.allCases.first { self[$0].isBareModifier }
+  }
+
+  /// These bindings as they can act now (#5005 §3.9): every role outside `armed` that a user may
+  /// leave unset reads `.unbound`, so a greyed Record and translate key neither claims nor
+  /// displaces anything. Cancel keeps its saved binding whatever its arming: a claim about the
+  /// current owner of a key asks about the standing promise, and cancel arms with every recording.
+  /// For claims about what acts now (current conflict status, menu hints, Accessibility risk);
+  /// edit validation and restore keep reading the saved bindings.
+  package func active(armed: Set<ShortcutRole>) -> ShortcutBindings {
+    var active = self
+    for role in ShortcutRole.optionalRecordRoles where !armed.contains(role) {
+      active[role] = .unbound
+    }
+    return active
+  }
+
+  /// `active(armed:)` for a claim that holds whether or not a recording is running (cancel is
+  /// counted armed): only Record and translate's eligibility changes the answer.
+  package func active(recordTranslatedEligible: Bool) -> ShortcutBindings {
+    active(
+      armed: ShortcutRole.armedRoles(
+        cancelArmed: true, recordTranslatedEligible: recordTranslatedEligible))
   }
 }
 
@@ -466,7 +526,9 @@ package enum ShortcutMatcher {
     _ role: ShortcutRole, in bindings: ShortcutBindings, armed: Set<ShortcutRole>
   ) -> Bool {
     let binding = bindings[role]
-    guard binding.isCarbonRegistrable else { return false }
+    // #5005 §3.9: a role that is not armed holds nothing, so a greyed Record and translate chord
+    // is released to the front app. Every always-armed role passes this unchanged.
+    guard binding.isCarbonRegistrable, role == .cancel || armed.contains(role) else { return false }
     // **CARBON-equivalent, not `==` (#2432).** `RegisterEventHotKey` never sees Caps Lock,
     // Function or Numeric Pad, so two bindings differing only there are ONE chord to the
     // system while raw equality calls them different. This function decides whether Quick Add
@@ -678,13 +740,14 @@ extension ShortcutMatcher {
         return .modifierConflict(other)
       }
     }
-    // #5109: refuse a bare Cancel modifier that prefixes `.recordUnpolished`'s chord when editing
-    // Cancel too (in either recording mode), so arming Cancel can never revoke the optional PTT
-    // chord as it starts. Cancel still wins for conflicting saved data.
-    if role == .cancel,
-      bareModifier(proposed, isPrefixOf: bindings.recordUnpolished, within: prefixModifiers)
-    {
-      return .modifierConflict(.recordUnpolished)
+    // #5109: refuse a bare Cancel modifier that prefixes an optional record role's chord when
+    // editing Cancel too (in either recording mode), so arming Cancel can never revoke the optional
+    // PTT chord as it starts. Cancel still wins for conflicting saved data.
+    if role == .cancel {
+      for optional in ShortcutRole.optionalRecordRoles
+      where bareModifier(proposed, isPrefixOf: bindings[optional], within: prefixModifiers) {
+        return .modifierConflict(optional)
+      }
     }
     return nil
   }
@@ -692,12 +755,21 @@ extension ShortcutMatcher {
 
 extension ShortcutRole {
   /// The roles whose shortcut may act now (#3544 P3): Quick Add, Paste Last and Copy Last are
-  /// unconditional (they belong to the app, not to a recording), record and recordUnpolished
-  /// always, cancel only while a recording has armed it. One owner for the service and the
-  /// listener's classification.
-  package static func armedRoles(cancelArmed: Bool) -> Set<ShortcutRole> {
-    cancelArmed
-      ? [.record, .cancel, .recordUnpolished, .quickAdd, .pasteLast, .copyLast]
-      : [.record, .recordUnpolished, .quickAdd, .pasteLast, .copyLast]
+  /// unconditional (they belong to the app, not to a recording), Record and Record without AI
+  /// Polish always, cancel only while a recording has armed it, and Record and translate only while
+  /// the selected AI Polish model can translate (#5005 §3.9). One owner for the service's Carbon
+  /// reconciliation and dispatch, the listener's classification, the engine's press admission and
+  /// both hold-and-Space checks, so they cannot disagree about which keys are live.
+  package static func armedRoles(
+    cancelArmed: Bool, recordTranslatedEligible: Bool
+  ) -> Set<ShortcutRole> {
+    Set(
+      allCases.filter { role in
+        switch role {
+        case .cancel: cancelArmed
+        case .recordTranslated: recordTranslatedEligible
+        case .record, .recordUnpolished, .quickAdd, .pasteLast, .copyLast: true
+        }
+      })
   }
 }

@@ -92,7 +92,7 @@
       case .engineReady: return .engineReady
       case .recoverySucceeded: return .recoverySucceeded
       case .importStatus: return .importStatus
-      case .accessibilityNotice: return .accessibilityNotice
+      case .accessibilityNotice, .accessibilityNoticeUntranslated: return .accessibilityNotice
       case .recoveryNotice: return .recoveryNotice
       case .languageChip: return .languageChip
       case .bluetoothAwareness: return .bluetoothAwareness
@@ -103,7 +103,9 @@
       case .escapeRecovery: return .escapeRecovery
       case .correctionLearned: return .correctionLearned
       case .correctionLearnedSaveError: return .correctionLearnedSaveError
-      case .retainedClipboardFallback: return .retainedClipboardFallback
+      // #5005: the same late notice content, with the translation warning's words.
+      case .retainedClipboardFallback, .retainedTranslationWarning:
+        return .retainedClipboardFallback
       }
     }
 

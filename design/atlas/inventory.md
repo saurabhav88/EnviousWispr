@@ -8,7 +8,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-aiPolish-egOne
 **AI Polish > EG-1 on this Mac.** Turns AI Polish on and picks the polish model. In this picture EG-1 runs on this Mac and you pick its size.
-- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "EG-1 · choose a size" ("This Mac: 64 GB memory") with three size cards, "Unload polish model after" row below the size cards, WHY USE EG-1 help text, and Dictation output language with the Claude requirement.
+- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "EG-1 · choose a size" ("This Mac: 64 GB memory") with three size cards, "Unload polish model after" row below the size cards, and WHY USE EG-1 help text.
 - **Controls:** Enable AI Polish: switch (on). Size cards: EG-1 ("Best quality", badge "Best for this Mac", selected), EG-1 Mini ("Fast all-rounder"), EG-1 Micro ("Smallest and fastest"), each "Not downloaded". Unload polish model after: dropdown (`SettingsMenuPicker`, set to "Never").
 - **Buttons:** Change (outlined, up/down chevrons), Download (filled, on EG-1), Download (outlined, on EG-1 Mini and EG-1 Micro).
 - **Parts:** BrandedSection, BrandedToggleStyle, SettingsRow, SettingsMenuPicker, SettingsInfoButton, SettingsHelpText (AIPolishProviderPicker, EGOneSizeCard, PolishSectionHeading, PolishSectionCard).
@@ -16,7 +16,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-aiPolish-off
 **AI Polish > not set up.** The AI Polish page with polish switched off.
-- **Top to bottom:** the Enable AI Polish card ("Fixes grammar, punctuation and formatting"), then Dictation output language with the Claude requirement.
+- **Top to bottom:** the Enable AI Polish card ("Fixes grammar, punctuation and formatting") alone.
 - **Controls:** Enable AI Polish: switch (off).
 - **Buttons:** none.
 - **Parts:** BrandedSection, BrandedToggleStyle, SettingsRow.
@@ -24,7 +24,7 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 
 ## page-aiPolish-openAI-savedKey
 **AI Polish > OpenAI with a saved key.** AI Polish set to the OpenAI cloud model, with an API key already saved.
-- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the OpenAI "Cloud" summary card, "OPENAI · only for this model" card with OpenAI API Key and Model rows, WHY USE OPENAI help text, and Dictation output language with the Claude requirement.
+- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the OpenAI "Cloud" summary card, "OPENAI · only for this model" card with OpenAI API Key and Model rows, and WHY USE OPENAI help text.
 - **Controls:** Enable AI Polish: switch (on). OpenAI API Key: secure field (dots) with eye toggle. Model: dropdown ("Save API key to discover models", disabled until models are discovered) with a refresh icon button.
 - **Buttons:** Change (outlined, chevrons), Save (filled, disabled), Clear (destructive), links "Get your free API key at platform.openai.com" and "OpenAI rate limits by tier".
 - **Parts:** BrandedSection, BrandedToggleStyle, SettingsSectionHeading, SettingsSummaryCard, SettingsRow, SettingsRowIcon, .settingsFieldChrome, .settingsButton, SettingsDropdownField, AIPolishProviderPicker, SettingsHelpText, SettingsHelpArticleLink.
@@ -160,9 +160,9 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 ## page-keybinds
 **Keybinds.** Sets the recording mode and the keyboard shortcuts.
 - **Top to bottom:** RECORDING, SHORTCUTS.
-- **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Record without AI Polish ("Not set"), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Escape Recovery: switch (on).
-- **Buttons:** Change (quiet, inside each assigned shortcut field), Set (quiet, inside unset optional shortcut field).
-- **Parts:** SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle.
+- **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Record without AI Polish ("Not set"), Record and translate ("Not set", greyed: no cloud model is chosen in AI Polish), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Under Record and translate: "Translate into English" with its Change button, then an info notice "To turn this on, choose a cloud model in AI Polish." whose "AI Polish" is an inline link to the AI Polish page. Escape Recovery: switch (on).
+- **Buttons:** Change (quiet, inside each assigned shortcut field), Set (quiet, inside unset optional shortcut field; greyed on Record and translate), Change (quiet, after "Translate into English" on Record and translate; greyed).
+- **Parts:** SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
 
 ## page-meetings-callApps
 **EnviousMeet > Call Apps.** Chooses which call apps EnviousMeet watches for calls.

@@ -61,6 +61,7 @@ struct KeyboardListenerIngressTests {
           case .cancel: self?.effects.append("cancel")
           case .dismiss: self?.effects.append("dismiss")
           case .lockHeld: self?.effects.append("lockHeld")
+          case .translateEligibilityLost: self?.effects.append("translateEligibilityLost")
           case .loneTapResolved: break
           }
         }
@@ -1501,5 +1502,33 @@ struct KeyboardListenerIngressTests {
     let edges = toggle.mainEdges.withLock { $0 }
     #expect(edges.map(\.role) == [.recordUnpolished, .recordUnpolished])
     #expect(edges.map(\.isPress) == [true, false])
+  }
+
+  @Test("a bare Record and translate key is not admitted while ineligible, in either mode (#5005)")
+  func ineligibleBareTranslateIsNotAdmitted() async {
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: Self.option, modifiers: [])
+    bindings.recordTranslated = .keyboard(keyCode: Self.command, modifiers: [])
+
+    let ptt = Rig(mode: .pushToTalk, bindings: bindings)
+    await ptt.key(Self.command, held: [Self.command], at: 0)
+    await ptt.key(Self.command, held: [], at: 1.0)
+    #expect(ptt.effects.isEmpty, "a greyed Translate key started a take")
+    #expect(ptt.mainEdges.withLock { $0 }.isEmpty)
+
+    // Eligible: the same key is a record key again.
+    ptt.engine.setRecordTranslatedEligible(true)
+    await ptt.key(Self.command, held: [Self.command], at: 2.0)
+    await ptt.key(Self.command, held: [], at: 3.0)
+    #expect(ptt.effects == ["start", "holdStop"])
+
+    let toggle = Rig(mode: .toggle, bindings: bindings)
+    await toggle.key(Self.command, held: [Self.command], at: 0)
+    await toggle.key(Self.command, held: [], at: 0.2)
+    #expect(toggle.mainEdges.withLock { $0 }.isEmpty, "a greyed Translate key reached main")
+    toggle.engine.setRecordTranslatedEligible(true)
+    await toggle.key(Self.command, held: [Self.command], at: 1.0)
+    await toggle.key(Self.command, held: [], at: 1.2)
+    #expect(toggle.mainEdges.withLock { $0 }.map(\.role) == [.recordTranslated, .recordTranslated])
   }
 }

@@ -329,6 +329,18 @@ struct PillCatalogParityTests {
     #expect(entry.definition?.id == id)
   }
 
+  /// #5005 (Codex whole-diff round 7): a translation warning says two or three sentences, often in
+  /// place of the 4 s Screen Sharing notice, so it stays 4 s; every other warning keeps 2.5 s.
+  @Test("a translation warning stays as long as the Screen Sharing notice it can replace")
+  func translationWarningReadingTime() {
+    let translation = PillCatalog.entry(
+      for: .warning(reason: .translationFailed(message: "Screen Sharing is on. Couldn’t translate.")),
+      id: PresentationID())
+    #expect(translation.definition?.expiry == .after(seconds: 4))
+    let ordinary = PillCatalog.entry(for: .warning(reason: .polishFailed), id: PresentationID())
+    #expect(ordinary.definition?.expiry == .after(seconds: 2.5))
+  }
+
   private static let spanishChip = LanguageChipPayload(
     lang: "es", displayName: "Spanish", state: .askToLock, generation: 1)
 }

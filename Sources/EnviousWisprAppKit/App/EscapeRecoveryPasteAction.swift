@@ -29,15 +29,19 @@ enum EscapeRecoveryPasteAction {
   ///   - deliver: the held-text delivery (production: `HeldTextDelivery.deliver`), given the row's
   ///     text, the payload and the row's take id. Injected so tests never touch a real field or
   ///     the developer's clipboard.
-  ///   - presentNotice: the guarded Copied notice for a fallback, given the result, the take id
-  ///     and the row's id.
+  ///   - presentNotice: the guarded Copied notice for a fallback, given the result, the take id,
+  ///     the row's id and whether the take's translation failed (#5005: its untranslated words).
+  ///   - presentTranslationWarning: #5005: the guarded translation warning after Undo pasted a
+  ///     take whose translation failed, given the take id and the row's id.
   ///   - report: the restore event, injected so a test can read it.
   static func paste(
     payload: CancelUndoPayload,
     restorable: (UUID) -> (text: String, stampedAt: Date, takeID: String?)?,
     deliver: @MainActor (String, CancelUndoPayload, String?) async -> HeldTextDeliveryResult,
-    presentNotice: @MainActor (HeldTextDeliveryResult, _ takeID: String?, _ transcriptID: UUID) ->
-      Void,
+    presentNotice: @MainActor (
+      HeldTextDeliveryResult, _ takeID: String?, _ transcriptID: UUID, _ untranslated: Bool
+    ) -> Void,
+    presentTranslationWarning: @MainActor (_ takeID: String?, _ transcriptID: UUID) -> Void,
     report: (_ ageMs: Int, _ result: EscapeRecoveryPasteResult, _ takeID: String) -> Void,
     recordLog: @MainActor (_ outcome: String, _ ageMs: Int?, _ takeID: String?) -> Void = Self.log
   ) async {
@@ -53,6 +57,11 @@ enum EscapeRecoveryPasteAction {
     let result = await deliver(row.text, payload, row.takeID)
     switch result.outcome {
     case .pasted:
+      // #5005: the completion kept the Undo offer instead of warning, so the words land in the
+      // original language here; say so once.
+      if payload.translationFailed {
+        presentTranslationWarning(row.takeID, payload.transcriptID)
+      }
       Self.finish(
         .pasted, stampedAt: row.stampedAt, takeID: row.takeID, report: report,
         recordLog: recordLog)
@@ -61,7 +70,7 @@ enum EscapeRecoveryPasteAction {
     case .clipboardOnly, .accessibilityDenied:
       // The text is on the clipboard, so this is still a restore: the user has their words back
       // and the row stands in History for 24 hours. The notice tells them where the words went.
-      presentNotice(result, row.takeID, payload.transcriptID)
+      presentNotice(result, row.takeID, payload.transcriptID, payload.translationFailed)
       Self.finish(
         .clipboardOnly, stampedAt: row.stampedAt, takeID: row.takeID, report: report,
         recordLog: recordLog)

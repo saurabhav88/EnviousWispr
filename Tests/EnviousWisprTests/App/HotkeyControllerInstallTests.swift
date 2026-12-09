@@ -144,6 +144,315 @@ import Testing
     #expect(fx.hotkeyService.onLockRequested != nil)
   }
 
+  /// #5005 §3.9 R3-4: install wires the session-scoped stop a Translate take uses when it loses
+  /// eligibility (the guard that it ends only its own running session is service-tested).
+  @Test func installWiresTheOwnedTranslateStop() {
+    let fx = Self.makeFixture()
+    #expect(fx.hotkeyService.onStopOwnedRecording == nil)
+    fx.controller.install()
+    #expect(fx.hotkeyService.onStopOwnedRecording != nil)
+  }
+
+  /// #5005 §3.9 (Codex whole-diff P2-1): a press waiting for a meeting's engine turn, through the
+  /// INSTALLED callbacks with Translate armed at the press. `change` runs while it waits; then the
+  /// meeting gives the engine back and the press runs to the end.
+  private static func parkedPressAcrossEligibilityChange(
+    intent: DictationPolishIntent, useToggle: Bool,
+    change: @MainActor (HotkeyController) -> Void,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async -> (
+    kernelDriver: KernelDictationDriver, engineLease: EngineLease, turnLog: TurnLogSink
+  )? {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held", sourceLocation: sourceLocation)
+      return nil
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let start = fx.hotkeyService.onStartRecording
+    let press = Task { @MainActor in
+      if useToggle { await toggle?(intent) } else { _ = await start?(intent) }
+    }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the press never parked", sourceLocation: sourceLocation)
+      press.cancel()
+      fx.engineLease.release(meeting)
+      await press.value
+      return nil
+    }
+    change(controller)
+    #expect(fx.engineLease.release(meeting), sourceLocation: sourceLocation)
+    await press.value
+    return (fx.kernelDriver, fx.engineLease, fx.turnLog)
+  }
+
+  /// #5005 §3.9: a Record and translate press that waited while the model switched to one that
+  /// cannot translate (or switched away and back) starts nothing in push-to-talk and toggle: no
+  /// session, so no take and no translation notice, and the turn goes back unused.
+  @Test(arguments: [(false, false), (true, false), (false, true), (true, true)])
+  func aWaitingTranslatePressWhoseKeyChangedStartsNothing(
+    _ scenario: (useToggle: Bool, backOn: Bool)
+  ) async {
+    guard
+      let result = await Self.parkedPressAcrossEligibilityChange(
+        intent: .translate, useToggle: scenario.useToggle,
+        change: { controller in
+          controller.setRecordTranslatedEligible(false)
+          if scenario.backOn { controller.setRecordTranslatedEligible(true) }
+        })
+    else { return }
+    #expect(result.kernelDriver.state == .idle, "a stale Translate press recorded")
+    #expect(result.kernelDriver.currentSessionConfig == nil, "a stale Translate press made a take")
+    #expect(result.engineLease.isBusy == false, "the stale press kept the engine")
+    #expect(result.turnLog.outcomes.count == 1)
+  }
+
+  /// #5005 §3.9: with nothing changed while it waits, a Record and translate press still starts
+  /// its translated take in push-to-talk and toggle.
+  @Test(arguments: [false, true])
+  func aWaitingTranslatePressStillEligibleStarts(useToggle: Bool) async {
+    guard
+      let result = await Self.parkedPressAcrossEligibilityChange(
+        intent: .translate, useToggle: useToggle, change: { _ in })
+    else { return }
+    #expect(result.kernelDriver.state.isActive, "an eligible waited-for Translate press recorded nothing")
+    #expect(result.kernelDriver.currentSessionConfig?.polishIntent == .translate)
+  }
+
+  /// #5005 §3.9: Translate eligibility changes never touch an ordinary record press or Record
+  /// without AI Polish waiting for the meeting: each still starts its own take.
+  @Test(arguments: [
+    (DictationPolishIntent.configured, false), (.configured, true),
+    (.skipPolish, false), (.skipPolish, true),
+  ])
+  func aWaitingOrdinaryPressIgnoresTranslateEligibility(
+    _ scenario: (intent: DictationPolishIntent, useToggle: Bool)
+  ) async {
+    guard
+      let result = await Self.parkedPressAcrossEligibilityChange(
+        intent: scenario.intent, useToggle: scenario.useToggle,
+        change: { $0.setRecordTranslatedEligible(false) })
+    else { return }
+    #expect(result.kernelDriver.state.isActive, "an ordinary waited-for press recorded nothing")
+    #expect(result.kernelDriver.currentSessionConfig?.polishIntent == scenario.intent)
+  }
+
+  /// #5005 §3.9 (Codex whole-diff round 4): in toggle mode a Record and translate press waits for
+  /// the meeting, then the model switches to one that cannot translate. The next ordinary Record
+  /// toggle is a new request, not "stop that wait": it waits in its place and starts its own
+  /// take when the meeting gives the engine back. Control: while Translate is still armed, the
+  /// same second toggle still ends the waiting press, as before.
+  @Test(arguments: [false, true])
+  func anOrdinaryToggleAfterAStaleTranslateWaitStartsItsOwnTake(stale: Bool) async {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held")
+      return
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let translatePress = Task { @MainActor in await toggle?(.translate) }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the Translate press never parked")
+      fx.engineLease.release(meeting)
+      await translatePress.value
+      return
+    }
+    if stale { controller.setRecordTranslatedEligible(false) }
+    let ordinaryPress = Task { @MainActor in await toggle?(.configured) }
+    if stale {
+      guard await fx.turnLog.waitFor(containing: "event=waiting", after: 1) else {
+        Issue.record("the ordinary press never queued")
+        fx.engineLease.release(meeting)
+        await translatePress.value
+        await ordinaryPress.value
+        return
+      }
+    }
+    await translatePress.value
+    #expect(fx.engineLease.release(meeting))
+    await ordinaryPress.value
+    if stale {
+      #expect(fx.kernelDriver.state.isActive, "the ordinary press was swallowed")
+      #expect(fx.kernelDriver.currentSessionConfig?.polishIntent == .configured)
+    } else {
+      #expect(fx.kernelDriver.state == .idle, "a second toggle no longer ends a live wait")
+      #expect(fx.engineLease.isBusy == false)
+    }
+  }
+
+  /// #5005 §3.9 (Codex whole-diff round 5): a Record and translate press waiting for the meeting
+  /// ends the moment its key's eligibility changes, so Escape is not left captured for a
+  /// recording that can never start. Control: an ordinary waiting press survives the change.
+  @Test(arguments: [
+    (DictationPolishIntent.translate, false), (.translate, true),
+    (.configured, false), (.configured, true),
+  ])
+  func eligibilityLossEndsOnlyAWaitingTranslatePress(
+    _ scenario: (intent: DictationPolishIntent, useToggle: Bool)
+  ) async {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held")
+      return
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let start = fx.hotkeyService.onStartRecording
+    let press = Task { @MainActor in
+      if scenario.useToggle { await toggle?(scenario.intent) } else { _ = await start?(scenario.intent) }
+    }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the press never parked")
+      fx.engineLease.release(meeting)
+      await press.value
+      return
+    }
+    #expect(fx.hotkeyService.isCancelArmed)
+    controller.setRecordTranslatedEligible(false)
+    if scenario.intent == .translate {
+      // Ended before the meeting gives anything back. The bounded wait is on the request owner's
+      // own outcome line; a wait that survived fails here instead of hanging on the press.
+      guard await fx.turnLog.waitFor(containing: "outcome=", after: 0) else {
+        Issue.record("the waiting Translate press was not ended when its key changed")
+        fx.engineLease.release(meeting)
+        await press.value
+        return
+      }
+      await press.value
+      #expect(fx.turnLog.outcomes.first?.hasPrefix("cancelled") == true)
+      #expect(!fx.hotkeyService.isCancelArmed, "Escape stayed captured for a dead wait")
+      #expect(fx.engineLease.release(meeting))
+      #expect(fx.kernelDriver.state == .idle)
+    } else {
+      #expect(fx.turnLog.outcomes.isEmpty, "an ordinary wait was ended")
+      #expect(fx.hotkeyService.isCancelArmed)
+      #expect(fx.engineLease.release(meeting))
+      await press.value
+      #expect(fx.kernelDriver.state.isActive)
+    }
+  }
+
+  /// #5005 §3.9 (Codex whole-diff round 6, phase P2): a Translate press whose key changed before
+  /// it reaches the meeting's queue never joins it, so it never arms Escape. Control: the same
+  /// press with a current revision joins the queue.
+  @Test(arguments: [false, true])
+  func aStaleTranslatePressNeverJoinsTheQueue(useToggle: Bool) async {
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!))
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held")
+      return
+    }
+    // A revision no eligibility change ever produced: the press is stale on arrival.
+    let stale = UInt64.max
+    let starter = fx.starter
+    let press = Task { @MainActor in
+      if useToggle {
+        await starter.toggle(
+          source: .toggleHotkey, polishIntent: .translate, translateEligibilityRevision: stale)
+      } else {
+        _ = await starter.start(polishIntent: .translate, translateEligibilityRevision: stale)
+      }
+    }
+    // A stale press that joined the queue would wait for the meeting forever; the bounded wait
+    // on the owner's own "waiting" line turns that into a failure instead of a hang.
+    if await fx.turnLog.waitFor(containing: "event=waiting", after: 0, timeout: .seconds(1)) {
+      Issue.record("a stale press joined the queue")
+      fx.engineLease.release(meeting)
+      await press.value
+      return
+    }
+    await press.value
+    #expect(fx.turnLog.count(containing: "event=waiting") == 0, "a stale press joined the queue")
+    #expect(!fx.hotkeyService.isCancelArmed, "a stale press armed Escape")
+    #expect(fx.kernelDriver.state == .idle)
+    #expect(fx.engineLease.release(meeting))
+  }
+
+  /// #5005 §3.9 (Codex whole-diff round 6, phase P4): a Translate press admitted after the
+  /// meeting and still starting up ends when its key's eligibility changes: Escape disarms at
+  /// once, no take is made and the engine goes back. In toggle mode the next ordinary Record
+  /// toggle then starts its own take instead of being read as "stop that start".
+  @Test(arguments: [false, true])
+  func aTranslatePressStartingUpEndsWhenItsKeyChanges(useToggle: Bool) async {
+    @MainActor final class Box {
+      var controller: HotkeyController?
+      var hotkey: HotkeyService?
+      var armedAfterChange: Bool?
+      var fired = false
+    }
+    let box = Box()
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: TestDefaults.suite("ew-hotkey-\(UUID().uuidString)")!),
+      duringRecoveryArm: {
+        guard !box.fired, let controller = box.controller else { return }
+        box.fired = true
+        controller.setRecordTranslatedEligible(false)
+        box.armedAfterChange = box.hotkey?.isCancelArmed
+      })
+    let controller = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    box.controller = controller
+    box.hotkey = fx.hotkeyService
+    controller.install()
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    guard case .granted(let meeting) = fx.engineLease.admit(.meeting) else {
+      Issue.record("the fixture's lease was already held")
+      return
+    }
+    let toggle = fx.hotkeyService.onToggleRecording
+    let start = fx.hotkeyService.onStartRecording
+    let press = Task { @MainActor in
+      if useToggle { await toggle?(.translate) } else { _ = await start?(.translate) }
+    }
+    guard await fx.turnLog.waitFor(containing: "event=waiting", after: 0) else {
+      Issue.record("the press never parked")
+      fx.engineLease.release(meeting)
+      await press.value
+      return
+    }
+    #expect(fx.engineLease.release(meeting))
+    await press.value
+    #expect(box.fired, "start-up never reached the recovery arm")
+    #expect(box.armedAfterChange == false, "Escape stayed armed for a start-up that cannot record")
+    #expect(fx.turnLog.count(containing: "event=ended_during_start") == 1)
+    #expect(fx.kernelDriver.state == .idle, "a stale Translate start-up recorded")
+    #expect(fx.engineLease.isBusy == false)
+    if useToggle {
+      await toggle?(.configured)
+      #expect(fx.kernelDriver.state.isActive, "the next Record toggle was swallowed")
+      #expect(fx.kernelDriver.currentSessionConfig?.polishIntent == .configured)
+    }
+  }
+
   /// #3973 C1: while a press waits for a meeting's engine turn, the INSTALLED callbacks reach
   /// the one request owner: the cancel shortcut is armed for the wait, and stop, cancel and a
   /// second toggle each end it and disarm cancel again.
@@ -250,6 +559,31 @@ import Testing
     #expect(
       fx.hotkeyService.binding(for: .copyLast)
         == .keyboard(keyCode: 3, modifiers: [.option, .shift]))
+  }
+
+  /// #5005: install hands the service the saved Translate binding AND its eligibility, so a greyed
+  /// key is never armed for a moment at launch; a later eligibility change reaches the service.
+  @Test func installPushesTheTranslateBindingAndEligibility() {
+    let name = "ew.hotkeyControllerInstall." + UUID().uuidString
+    let suite = TestDefaults.suite(name)!
+    suite.removePersistentDomain(forName: name)
+    defer { suite.removePersistentDomain(forName: name) }
+    let fx = Self.makeFixture(settings: SettingsManager(defaults: suite))
+    let chord = ShortcutBinding.keyboard(keyCode: 98, modifiers: [.control, .shift])
+    fx.settings.recordTranslatedBinding = chord
+
+    fx.controller.install()
+    #expect(fx.hotkeyService.recordTranslatedBinding == chord)
+    #expect(fx.hotkeyService.recordTranslatedEligible == false)
+
+    let eligible = HotkeyController(
+      hotkeyService: fx.hotkeyService, starter: fx.starter, finalizer: fx.finalizer,
+      settings: fx.settings, initialRecordTranslatedEligible: true)
+    eligible.install()
+    #expect(fx.hotkeyService.recordTranslatedEligible == true)
+    eligible.setRecordTranslatedEligible(false)
+    #expect(fx.hotkeyService.recordTranslatedEligible == false)
+    #expect(fx.hotkeyService.recordTranslatedBinding == chord, "eligibility never edits the binding")
   }
 
   @Test func onIsProcessingDelegatesToStarter() {

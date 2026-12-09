@@ -49,6 +49,7 @@ struct RecordGestureEngineTests {
       case .cancel: return "cancel"
       case .dismiss: return "dismiss"
       case .lockHeld: return "lockHeld"
+      case .translateEligibilityLost: return "translateEligibilityLost"
       }
     }
   }
@@ -1609,5 +1610,66 @@ struct RecordGestureEngineTests {
       stalePressRefusalAtHoldStop == .staleGeneration,
       "pre-switch listener press at the holdStop boundary must be refused as .staleGeneration")
     #expect(!engine.snapshot.isLocked && !engine.snapshot.isHeld && engine.ownedListenerPress == nil)
+  }
+
+  @Test(
+    "Translate eligibility loss retires a live Translate attempt without a stop; a stale-revision Translate press is refused, a Record press is not (#5005)"
+  )
+  func translateEligibilityLossRetiresWithoutStoppingAndRevisionGatesOnlyTranslate() {
+    let rig = Rig()
+    let engine = rig.engine
+    let rightCmd = ModifierKeyCodes.rightCommand
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: [])
+    bindings.recordTranslated = .keyboard(keyCode: rightCmd, modifiers: [])
+    engine.configure(bindings: bindings, mode: .pushToTalk)
+    engine.setRecordTranslatedEligible(true)
+    engine.openListenerAdmission(installation: 7)
+
+    // A Translate press that JOINED a running take: loss retires it with no stop, and its later
+    // release is unowned, so the take it joined is never ended by this key.
+    engine.setRecordingActive(true)
+    let joining = engine.listenerClassification()
+    #expect(
+      engine.ingestFromListener(
+        role: .recordTranslated, keyCode: rightCmd, isPress: true, input: rig.at(0),
+        generation: joining.generation, installation: 7, recovery: .readable,
+        translateEligibilityRevision: joining.translateEligibilityRevision) == nil)
+    engine.drainForTesting()
+    #expect(rig.sink.validNames == ["start"])
+    engine.setRecordTranslatedEligible(false)
+    #expect(rig.sink.validNames == ["start", "translateEligibilityLost"])
+    #expect(!engine.snapshot.isHeld && engine.ownedListenerPress == nil)
+    #expect(
+      engine.ingestFromListener(
+        role: .recordTranslated, keyCode: rightCmd, isPress: false, input: rig.at(2.0),
+        generation: joining.generation, installation: 7) == .unownedRelease)
+    engine.drainForTesting()
+    #expect(!rig.sink.validNames.contains("holdStop"), "eligibility loss must never decide a stop")
+
+    // Off then on again: a Translate press classified before the change is refused; a Record press
+    // classified under the same old snapshot is still admitted.
+    let stale = joining
+    engine.setRecordTranslatedEligible(true)
+    #expect(engine.listenerClassification().generation == stale.generation)
+    #expect(
+      engine.ingestFromListener(
+        role: .recordTranslated, keyCode: rightCmd, isPress: true, input: rig.at(3.0),
+        generation: stale.generation, installation: 7, recovery: .readable,
+        translateEligibilityRevision: stale.translateEligibilityRevision) == .staleGeneration)
+    #expect(
+      engine.ingestFromListener(
+        role: .record, keyCode: ModifierKeyCodes.rightOption, isPress: true, input: rig.at(3.1),
+        generation: stale.generation, installation: 7, recovery: .readable,
+        translateEligibilityRevision: stale.translateEligibilityRevision) == nil)
+    engine.drainForTesting()
+    #expect(rig.sink.validNames.last == "start")
+    #expect(engine.translateWorkIsCurrent(role: .record, revision: stale.translateEligibilityRevision))
+    #expect(
+      !engine.translateWorkIsCurrent(
+        role: .recordTranslated, revision: stale.translateEligibilityRevision))
+    #expect(
+      engine.translateWorkIsCurrent(
+        role: .recordTranslated, revision: engine.translateEligibilityRevision))
   }
 }

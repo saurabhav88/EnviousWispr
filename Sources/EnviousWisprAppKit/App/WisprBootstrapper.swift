@@ -1086,6 +1086,14 @@ package final class WisprBootstrapper {
     // #1175: the live telemetry sink is constructor-injected so it is in place
     // before `start()` runs any registration (heart path + bootstrap ordering).
     let hotkeyService = HotkeyService(effects: makeHotkeyEffects(), telemetry: .live)
+    // #5005 §3.9: the one Record and translate eligibility, seeded from the cached model list
+    // now, before `DictationRuntime` hands it to the hotkey wiring and before the launch
+    // registration. Recomputed from the settings fanout below, the Ollama list commits it observes
+    // itself, and app activation (`applicationDidBecomeActive`).
+    let translateKeyEligibility = TranslateKeyEligibility(
+      settings: settings, ollama: setup.ollamaSetup,
+      requestOllamaRefresh: { [weak setup] in setup?.requestOffPageOllamaRefresh() })
+    translateKeyEligibility.start()
     // #4532 D3: a returning Accessibility grant installs the missing keyboard listener at once.
     permissions.onAccessibilityGranted = { [weak hotkeyService] in
       hotkeyService?.accessibilityDidReturn()
@@ -1385,6 +1393,13 @@ package final class WisprBootstrapper {
     // #3106 PR B: the late clipboard notice can present from here on. Held strongly by both
     // drivers' callbacks; the director is held weakly by the notice.
     retainedPasteNotice.connect(recordingOverlay)
+    // #5005: a take's own driver says whether its translation failed (its last take only).
+    retainedPasteNotice.isUntranslatedTake = { [weak kernelDriver, weak whisperKernelDriver] takeID in
+      [kernelDriver, whisperKernelDriver].contains { driver in
+        guard let driver else { return false }
+        return driver.lastTakeID == takeID && driver.lastPolishNotice?.isTranslationFailure == true
+      }
+    }
     // #3546 A3: the Parakeet Ultra upgrade's downloading and ready pills. Only with the Ultra
     // target is there an upgrade to show. Chained after the telemetry observer the delivery
     // home installed, which keeps receiving every outcome first.
@@ -1608,11 +1623,16 @@ package final class WisprBootstrapper {
         bluetoothAwarenessPresenterHolder, weak egOneCoordinator = egOneUpgrade?.coordinator,
         weak learnFromEdits, weak appWindowCoordinator, polishSetupMonitorHolder,
         remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak kernelDriver,
-        asrManager
+        asrManager, weak translateKeyEligibility
       ] key
       in
       guard let settingsSync, let settings else { return }
       settingsSync.handleSettingChanged(key, settings: settings)
+      // #3438, #4321: dictation's and the summary engine's setup monitors, then (#5005 §3.9) the
+      // Record and translate eligibility, after the sync applied a provider or model change (it may
+      // mirror the model). The order is the helper's: see `TranslateKeyEligibility.settingChanged`.
+      TranslateKeyEligibility.settingChanged(
+        key, monitors: polishSetupMonitorHolder, eligibility: translateKeyEligibility)
       if key == .shareUsageMetrics { idleMemoryObserverForSettings?.usageMetricsChanged() }
       // #3147: a committed keep period or a threshold change is applied by the next sweep, now.
       switch key {
@@ -1621,8 +1641,6 @@ package final class WisprBootstrapper {
         recordingRetentionForSettings?.settingsChanged()
       default: break
       }
-      // #3438, #4321: dictation's and the summary engine's setup monitors.
-      polishSetupMonitorHolder.settingChanged(key)
       // #5073: withdraw the remote desktop discovery card immediately if auto-paste is enabled or
       // global automatic pasting is turned off.
       if key == .remoteDesktopPasteMode || key == .automaticDictationPasteEnabled {
@@ -2272,7 +2290,9 @@ package final class WisprBootstrapper {
       // #4069: the coordinator is assigned to the box later in this init, so read it live.
       isDictationOffForMeeting: { [settings, meetingBox] in
         meetingBox.refusesDictation(turnedOff: settings.meetingTurnsOffDictation)
-      }
+      },
+      // #5005 §3.9: seeds the hotkey service before the launch registration and keeps it current.
+      translateKeyEligibility: translateKeyEligibility
     )
 
     // PR-B.3 of #763: menu bar surface home.
@@ -2428,6 +2448,9 @@ package final class WisprBootstrapper {
         },
         performOverlayCardAction: { [recordingOverlay] id, action in
           recordingOverlay.perform(action, on: id)
+        },
+        recordTranslatedEligible: { [weak translateKeyEligibility] in
+          translateKeyEligibility?.isEligible ?? false
         }
       )
     )
@@ -4067,10 +4090,16 @@ package final class WisprBootstrapper {
         TelemetryService.shared.recordPolishSetupProblem(takeID: takeID, tag: tag)
       },
       // One ingestion authority: the card is offered only for a take the monitor took in.
-      ingest: { [weak polishSetupMonitor, weak polishSetupCard] outcome, mayOfferCard in
-        guard polishSetupMonitor?.ingest(outcome) == true else { return }
-        polishSetupCard?.offer(
-          after: outcome, dataLossDisclosureScheduled: mayOfferCard == false)
+      // #5005: a held translation warning is written now whenever no card can be offered.
+      ingest: {
+        [weak polishSetupMonitor, weak polishSetupCard] outcome, mayOfferCard, translation in
+        guard polishSetupMonitor?.ingest(outcome) == true, let polishSetupCard else {
+          translation?.showFallbackWarning()
+          return
+        }
+        polishSetupCard.offer(
+          after: outcome, dataLossDisclosureScheduled: mayOfferCard == false,
+          translation: translation)
       })
     kernelDriver.polishSetupHooks = polishSetupTakeHooks
     whisperKernelDriver.polishSetupHooks = polishSetupTakeHooks
@@ -4422,6 +4451,8 @@ package final class WisprBootstrapper {
     // #3438: after the pane-scoped probe above, so a visible watch is never doubled.
     polishSetup.monitor.applicationDidBecomeActive()
     polishSetup.summary.monitor.applicationDidBecomeActive()
+    // #5005 §3.9: an Ollama model the cached list does not know is asked about once, off-page.
+    dictationRuntime.translateKeyEligibility?.applicationDidBecomeActive()
     // #958: proactive foreground check (post-sleep freshness), strict >=3600 gated.
     sparkleUpdateController.updateCoordinator?.checkForUpdatesProactively(trigger: "foreground")
   }

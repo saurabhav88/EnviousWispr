@@ -1,5 +1,6 @@
 import CoreGraphics
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprPipeline
 import Foundation
 
@@ -35,6 +36,8 @@ enum PillCatalogRequest: Equatable, Sendable {
   case remoteClipboardFallback
   case screenSharingClipboardNotice(verifiedOff: Bool)
   case accessibilityToast
+  /// #5005 §3.7: the toast for a Record and translate take that ended untranslated.
+  case accessibilityToastUntranslated
   case warning(reason: RecordingWarningReason)
   case error(reason: TerminalNoticeReason)
   /// #2664: `hint` is a presentation-only fact `OverlayIntent` never carries.
@@ -204,7 +207,7 @@ enum PillCatalog {
     let text = DictationNarrator.announcement(for: intent)
     switch intent {
     case .recording, .clipboardFallback, .remoteClipboardFallback, .screenSharingClipboardNotice,
-      .accessibilityToast, .error,
+      .accessibilityToast, .accessibilityToastUntranslated, .error,
       .advisory, .interruption, .engineReady, .recoverySucceeded, .recoveringLastRecording:
       return .high(text)
     case .hidden, .processing, .warning, .passiveChip, .cachingModel, .escapeRecovery:
@@ -242,12 +245,8 @@ enum PillCatalog {
         width: .measured)
 
     case .clipboardFallback:
-      // that site via transitionToPolishingNow, dwell from
-      // `scheduleAutoDismiss`'s own default.
-      return notice(
-        // Routes through the same `PolishingOverlayView` path, so also measured.
-        id: id, kind: .processing, text: DictationNarrator.clipboardFallbackText, width: .measured,
-        expiry: .after(seconds: 2.5))
+      // Shown at that site via transitionToPolishingNow; geometry and dwell live in the helper.
+      return clipboardFallback(id: id, text: DictationNarrator.clipboardFallbackText)
 
     case .remoteClipboardFallback:
       return notice(
@@ -263,9 +262,14 @@ enum PillCatalog {
         width: .fixed(messageWidth), expiry: .after(seconds: 4.0),
         severity: .advisory, isMultiline: true)
 
-    case .accessibilityToast:
+    case .accessibilityToast, .accessibilityToastUntranslated:
+      // #5005: the untranslated toast is the same toast; only its words add the translation
+      // sentence, so the pill grows taller and keeps its Grant button.
       return notice(
-        id: id, kind: .accessibilityToast, text: DictationNarrator.accessibilityToastText,
+        id: id, kind: .accessibilityToast,
+        text: request == .accessibilityToast
+          ? DictationNarrator.accessibilityToastText
+          : DictationNarrator.accessibilityToastUntranslatedText,
         // #3912: keeps its 300 width (the Grant button) and takes its height from the text.
         width: .fixed(300),  // was 300 x 56 (:859, :1118)
         expiry: .after(seconds: 6), isMultiline: true,
@@ -282,7 +286,10 @@ enum PillCatalog {
         id: id, kind: .notification, text: DictationNarrator.copy(for: reason),
         // #3912: wraps at `messageWidth` and takes its height from the text.
         width: .fixed(messageWidth),
-        expiry: .after(seconds: 2.5), severity: .warning, isMultiline: true)  // NotificationStyle 2.5
+        // NotificationStyle 2.5. #5005: a translation warning says two or three sentences, often
+        // in place of the 4 s Screen Sharing notice, so it keeps that notice's reading time.
+        expiry: .after(seconds: Self.isTranslationWarning(reason) ? 4 : 2.5), severity: .warning,
+        isMultiline: true)
 
     case .meetingSummaryLimit(let provider):
       // #5043 (founder 2026-11-28): the AI Polish card's look and lifetime: persistent until
@@ -560,6 +567,62 @@ enum PillCatalog {
   /// leaf hugs its content inside it. Founder-approved design, 2026-10-17.
   static let messageWidth: CGFloat = 320
 
+  /// #5005 §3.7: the clipboard-fallback pill drawn in the place of an Accessibility toast that
+  /// is not shown this session, for a Record and translate take that ended untranslated. The
+  /// SAME pill (look, width rule, dwell) as `.clipboardFallback`; only its words add the
+  /// translation sentence. Minted only by `OverlayReducer.reduceAccessibilityNotice`, whose
+  /// intent stays the untranslated toast's, so it has no request case of its own.
+  static func untranslatedClipboardFallback(id: PresentationID) -> PillDefinition {
+    clipboardFallback(id: id, text: DictationNarrator.clipboardFallbackUntranslatedText)
+  }
+
+  /// #5005: the translation warning's words for an Escape Recovery Undo of a take whose
+  /// translation failed: `lead` (the copied sentence the delivery would show, if any), then the
+  /// existing translation sentence. The words the completion's own warning uses,
+  /// `PipelineStateChangeHandler.translationDisclosure(lead:setupReason:)` with no setup reason;
+  /// that owner is main-actor and internal to the pipeline module, so the reducer cannot call it,
+  /// and `PillCatalogRoundTripTests` pins this join equal to it for every lead the reducer
+  /// passes.
+  static func untranslatedDisclosure(lead: String?) -> String {
+    let trimmed = lead?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard !trimmed.isEmpty else { return PolishNotice.translationFailureText }
+    guard let last = trimmed.last, !".!?。！？".contains(last) else {
+      return "\(trimmed) \(PolishNotice.translationFailureText)"
+    }
+    return "\(trimmed). \(PolishNotice.translationFailureText)"
+  }
+
+  /// #5005: the words of a failed translation's warning before its translation sentence (a
+  /// setup reason, a data-loss sentence), or nil when it says the translation sentence alone.
+  static func untranslatedDetail(of message: String) -> String? {
+    let sentence = PolishNotice.translationFailureText
+    guard message.hasSuffix(sentence) else { return nil }
+    let detail = message.dropLast(sentence.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    return detail.isEmpty ? nil : detail
+  }
+
+  /// `text` ending in a full stop, as the disclosures join their parts.
+  static func sentence(_ text: String) -> String {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let last = trimmed.last, !".!?。！？".contains(last) else { return trimmed }
+    return trimmed + "."
+  }
+
+  /// #5005: whether a warning carries the translation fact, which reads longer than one sentence.
+  private static func isTranslationWarning(_ reason: RecordingWarningReason) -> Bool {
+    if case .translationFailed = reason { return true }
+    return false
+  }
+
+  /// The clipboard-fallback pill, one owner for both wordings.
+  private static func clipboardFallback(id: PresentationID, text: String) -> PillDefinition {
+    // `PolishingOverlayView` pins no width, so the pill is measured from its text; it keeps the
+    // 2.5 s dwell the clipboard-fallback pill has always had.
+    notice(
+      id: id, kind: .processing, text: text, width: .measured,
+      expiry: .after(seconds: 2.5))
+  }
+
   /// `fixedHeight` is the shipped `showPanel(height:)` for this notice, and
   /// omitting it means CONTENT-SIZED, which is what `fitToContent: true` does at
   /// the shipped site.
@@ -607,6 +670,7 @@ extension PillCatalogRequest {
     case .screenSharingClipboardNotice(let verifiedOff):
       return .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: return .accessibilityToast
+    case .accessibilityToastUntranslated: return .accessibilityToastUntranslated
     case .warning(let reason): return .warning(reason: reason)
     case .error(let reason): return .error(reason: reason)
     // #2664: the hint is dropped here by design — `OverlayIntent` is reason-only.
@@ -646,6 +710,7 @@ extension PillCatalogRequest {
     case .screenSharingClipboardNotice(let verifiedOff):
       self = .screenSharingClipboardNotice(verifiedOff: verifiedOff)
     case .accessibilityToast: self = .accessibilityToast
+    case .accessibilityToastUntranslated: self = .accessibilityToastUntranslated
     case .warning(let reason): self = .warning(reason: reason)
     case .error(let reason): self = .error(reason: reason)
     case .advisory(let reason): self = .advisory(reason: reason)

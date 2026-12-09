@@ -1,0 +1,15 @@
+{
+  "language": "da",
+  "title": "optag og oversæt",
+  "words": [
+    "oversættelse",
+    "oversættelsessprog",
+    "outputsprog",
+    "målsprog"
+  ],
+  "phrases": [
+    "oversæt min diktering",
+    "genvej til at diktere og oversætte til et andet sprog",
+    "jeg vil have min dikterede tekst på et andet sprog"
+  ]
+}

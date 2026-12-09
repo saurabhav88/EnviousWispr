@@ -1,0 +1,13 @@
+{
+  "language": "lt",
+  "title": "įrašyti ir išversti",
+  "words": [
+    "diktavimo vertimas",
+    "vertimo kalba",
+    "išvesties kalba"
+  ],
+  "phrases": [
+    "spartusis klavišas diktuoti su vertimu",
+    "išversti padiktuotą tekstą į kitą kalbą"
+  ]
+}

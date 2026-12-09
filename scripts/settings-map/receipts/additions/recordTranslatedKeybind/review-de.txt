@@ -1,0 +1,14 @@
+{
+  "language": "de",
+  "words": [
+    "Diktatübersetzung",
+    "Diktat übersetzen",
+    "Zielsprache",
+    "Ausgabesprache"
+  ],
+  "phrases": [
+    "Tastenkürzel zum Diktieren mit Übersetzung",
+    "übersetze nur dieses Diktat",
+    "wähle die Ausgabesprache für übersetzte Diktate"
+  ]
+}

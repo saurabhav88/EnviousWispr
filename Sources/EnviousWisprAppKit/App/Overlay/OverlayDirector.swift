@@ -806,11 +806,15 @@ final class OverlayDirector {
   /// `overlay?.dismissSilently()`. Requesting and leaving the notice on screen
   /// is a pill the user already answered; dismissing first would race the
   /// system prompt against the pill's own teardown.
-  private func presentAccessibilityNotice(relay: PresentationRelay? = nil) {
+  private func presentAccessibilityNotice(
+    untranslated: Bool = false, relay: PresentationRelay? = nil
+  ) {
     apply(
-      reducer.reduceAccessibilityNotice(showingToast: { [accessibilityEligibility] in
-        accessibilityEligibility.claim()
-      }),
+      reducer.reduceAccessibilityNotice(
+        untranslated: untranslated,
+        showingToast: { [accessibilityEligibility] in
+          accessibilityEligibility.claim()
+        }),
       binding: .install(
         deliver: { [weak self] action in
           guard let self else { return }
@@ -1724,6 +1728,8 @@ extension OverlayDirector: OverlayPresenting {
 
     case .accessibilityNotice:
       presentAccessibilityNotice(relay: relay)
+    case .accessibilityNoticeUntranslated:
+      presentAccessibilityNotice(untranslated: true, relay: relay)
     // **Discard, THEN dismiss, and the order is the shipped one.** The router this
     // replaces ran `recovery?.discardActiveRecovery()` followed by
     // `overlay?.dismissSilently()`; calling the owner and leaving the notice on
@@ -1913,11 +1919,20 @@ extension OverlayDirector: OverlayPresenting {
     case .correctionLearnedSaveError(let error):
       handle(.correctionLearnedSaveError(error), binding: .none, relay: relay)
 
-    case .retainedClipboardFallback(let takeID, let reason, let isStillWanted):
+    case .retainedClipboardFallback(
+      let takeID, let reason, let untranslated, let latestDictationTake, let isStillWanted):
       // #3106 PR B: no buttons, so nothing to deliver; the binding exists to carry the
       // pre-render question.
       handle(
-        .retainedClipboardFallback(takeID: takeID, reason: reason),
+        .retainedClipboardFallback(
+          takeID: takeID, reason: reason, untranslated: untranslated,
+          latestDictationTake: latestDictationTake),
+        binding: .install(deliver: { _ in }, onExpire: nil, isStillWanted: isStillWanted),
+        relay: relay)
+    case .retainedTranslationWarning(let takeID, let isStillWanted):
+      // #5005: the same binding as the late clipboard notice, for the same pre-render question.
+      handle(
+        .retainedTranslationWarning(takeID: takeID),
         binding: .install(deliver: { _ in }, onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
     }

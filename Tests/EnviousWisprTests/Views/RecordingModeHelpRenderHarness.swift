@@ -28,7 +28,9 @@ struct RecordingModeHelpRenderHarness {
     var rendered = 0
     for state in states {
       for dark in [false, true] {
-        let panel = RecordingModeHelpPanel(isPushToTalk: state.pushToTalk, record: state.record)
+        var bindings = ShortcutBindings.shipped
+        bindings.record = state.record
+        let panel = RecordingModeHelpPanel(isPushToTalk: state.pushToTalk, bindings: bindings)
           .padding(16)
           .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: panel)

@@ -8,6 +8,54 @@ package typealias PendingTranscriptRefresh = @MainActor (
   Transcript, FinishedTakePublication?, (@MainActor () -> Void)?
 ) -> Void
 
+/// #5005 §3.7, §9: a setup-blocked Record and translate take's translation disclosure, handed
+/// to the AI polish setup card. The card shows `sentence`; if the card does not render and stay
+/// valid (declined, refused, withdrawn, cancelled while pending), its owner calls
+/// `showFallbackWarning()`. One-shot: only the first call writes; later calls do nothing.
+/// A decline in the completion's own turn (before `completionTurnEnded()`) shows the warning at
+/// once (`immediate`), so a dictation started right after cannot cancel it (Codex whole-diff
+/// round 8). A later one (a card withdrawn or cancelled after the completion) writes the take's
+/// delayed warning slot (`fallback`), which shows only while that take is still the completed
+/// one, so it never replaces a newer take's overlay.
+@MainActor
+public final class SetupCardTranslationNotice {
+  /// The translation sentence the card adds to its body (`PolishNotice.translationFailureText`).
+  public let sentence: String
+  private var immediate: (@MainActor () -> Void)?
+  private var fallback: (@MainActor () -> Void)?
+
+  public init(
+    sentence: String, immediate: (@MainActor () -> Void)? = nil,
+    fallback: @escaping @MainActor () -> Void
+  ) {
+    self.sentence = sentence
+    self.immediate = immediate
+    self.fallback = fallback
+  }
+
+  /// The completion that made this notice has finished handing it on; a later decline uses the
+  /// delayed slot.
+  public func completionTurnEnded() { immediate = nil }
+
+  /// Writes the held warning once. Nothing after the first call.
+  public func showFallbackWarning() {
+    let pending = immediate ?? fallback
+    immediate = nil
+    fallback = nil
+    pending?()
+  }
+}
+
+/// #5005: what one completion tells the AI polish setup card.
+package struct PipelineCompletionCardTerms {
+  /// #3438: a data-loss disclosure (or #5005 a scheduled translation warning, or the
+  /// Accessibility toast or combined clipboard notice carrying the translation fact) replaces the
+  /// card for this take.
+  package let withholdsSetupCard: Bool
+  /// #5005: set only when the completion held its translation warning for the card.
+  package let translationNotice: SetupCardTranslationNotice?
+}
+
 /// Executes the side-effect plan produced by `PipelineStateChangePlanner`.
 ///
 /// One instance per pipeline (Parakeet / Whisper). The handler holds no
@@ -123,6 +171,9 @@ public final class PipelineStateChangeHandler {
   ///
   /// #3438: answers whether the executed plan scheduled a data-loss disclosure, so the AI
   /// polish setup card does not spend its one showing on a moment that disclosure replaces.
+  /// #5005: also withheld when it scheduled the translation warning, or showed the Accessibility
+  /// toast or the combined clipboard notice carrying the translation fact. A setup-blocked translate take whose card can show
+  /// instead returns the held warning as `translationNotice`.
   @discardableResult
   package func handle(
     to newState: any PipelineStateProtocol,
@@ -147,10 +198,19 @@ public final class PipelineStateChangeHandler {
     polishSetupBlocked: Bool = false,
     clipboardCopy: Bool? = nil,
     clipboardPolishReason: String? = nil,
+    // #5005: the concluded take's confirmed unfinished setup, as its short reason; read only
+    // for a failed translation, whose warning replaces the setup card.
+    polishSetupReason: String? = nil,
+    // #5005: the sentence the overlay shows for a delivery notice or a warning, so the one
+    // translation warning can lead with the disclosure it replaces. AppKit's narrator owns
+    // those words; this module cannot reach them. The only production caller
+    // (`PipelineStateChangeDispatch`) supplies it. Nil drops only that lead sentence: the
+    // translation sentence itself is always shown.
+    translationLeadSentence: @MainActor (OverlayIntent) -> String? = { _ in nil },
     // #5073: non-nil when this take copied only because a third-party remote desktop app was
     // targeted while `remoteDesktopPasteMode == .off`.
     remoteDesktopDiscoveryAppName: String? = nil
-  ) -> Bool {
+  ) -> PipelineCompletionCardTerms {
     let plan = PipelineStateChangePlanner.plan(
       to: newState,
       pipelineOverlayIntent: pipelineOverlayIntent,
@@ -169,18 +229,45 @@ public final class PipelineStateChangeHandler {
       escapeRecoveryOutcome: escapeRecoveryCompletion?.outcome,
       polishSetupBlocked: polishSetupBlocked,
       clipboardCopy: clipboardCopy,
-      clipboardPolishReason: clipboardPolishReason
+      clipboardPolishReason: clipboardPolishReason,
+      polishSetupReason: polishSetupReason
     )
-    let translationWarning: RecordingWarningReason? =
-      lastPolishNotice?.isTranslationFailure == true
-      ? .translationFailed(message: PolishNotice.translationFailureText)
-      : nil
+    var translationNotice: SetupCardTranslationNotice?
     for effect in plan.effects {
       switch effect {
       case .cancelPendingWarning:
         cancelPendingWarning()
       case .schedulePolishFailedWarning:
-        schedulePolishFailedWarning(translationWarning ?? .polishFailed)
+        schedulePolishFailedWarning(.polishFailed)
+      case .scheduleTranslationWarning(let primary, let setupReason):
+        // #5005 §3.7: one warning, through the same single slot, its lead first.
+        let lead = primary.flatMap { translationLeadSentence($0) }
+        schedulePolishFailedWarning(
+          .translationFailed(
+            message: Self.translationDisclosure(lead: lead, setupReason: setupReason)))
+      case .deferTranslationWarning(let primary, let setupReason):
+        // #5005 §9: the same words, written once by the card's owner only if the card does not
+        // render and stay valid.
+        let lead = primary.flatMap { translationLeadSentence($0) }
+        let message = Self.translationDisclosure(lead: lead, setupReason: setupReason)
+        translationNotice = SetupCardTranslationNotice(
+          sentence: PolishNotice.translationFailureText,
+          immediate: { [showOverlay] in
+            showOverlay(.warning(reason: .translationFailed(message: message)))
+          }
+        ) { [schedulePolishFailedWarning] in
+          schedulePolishFailedWarning(.translationFailed(message: message))
+        }
+      case .showUntranslatedDeliveryNotice(let primary, let detail):
+        // #5005 §3.7: the delivery fact and the translation sentence, shown now as one notice,
+        // never through the delayed slot. A remote clipboard fallback does not offer the remote
+        // desktop discovery card on this take: the card cannot carry either fact, and it is
+        // offered again on the next such take, while the facts belong to this one.
+        showOverlay(
+          .warning(
+            reason: .translationFailed(
+              message: Self.translationDisclosure(
+                lead: primary.flatMap { translationLeadSentence($0) }, setupReason: detail))))
       case .scheduleClipboardPolishWarning(let copied, let reason):
         schedulePolishFailedWarning(.clipboardPolishFailed(copied: copied, reason: reason))
       case .showOverlay(let intent):
@@ -219,6 +306,24 @@ public final class PipelineStateChangeHandler {
         reportEscapeRecoveryCompleted(outcome, currentTranscript)
       }
     }
-    return plan.schedulesDataLossDisclosure
+    // #5005: a scheduled translation warning, the Accessibility toast carrying the translation
+    // fact, or the combined clipboard notice replaces this take's setup card too, so the caller
+    // withholds the card exactly as it does for a data-loss disclosure.
+    return PipelineCompletionCardTerms(
+      withholdsSetupCard: plan.schedulesDataLossDisclosure || plan.schedulesTranslationWarning
+        || plan.showsUntranslatedAccessibilityToast || plan.showsUntranslatedDeliveryNotice,
+      translationNotice: translationNotice)
+  }
+
+  /// #5005 §3.7: the translation warning's words: the disclosure it replaces, then the setup
+  /// reason, then the existing translation sentence, each ending as a sentence.
+  static func translationDisclosure(lead: String?, setupReason: String?) -> String {
+    let parts = [lead, setupReason].compactMap { part -> String? in
+      let trimmed = part?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard !trimmed.isEmpty else { return nil }
+      guard let last = trimmed.last, !".!?。！？".contains(last) else { return trimmed }
+      return trimmed + "."
+    }
+    return (parts + [PolishNotice.translationFailureText]).joined(separator: " ")
   }
 }

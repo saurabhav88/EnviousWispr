@@ -211,6 +211,9 @@ enum PillRequest {
     onChooseEngine: @MainActor () -> Void
   )
   case accessibilityNotice
+  /// #5005 §3.7: the same notice for a Record and translate take that ended untranslated: the
+  /// toast (or its copied fallback) also says the translation fact.
+  case accessibilityNoticeUntranslated
   case recoveryNotice(RecoveryDiscardControl)
   case languageChip(
     payload: LanguageChipPayload,
@@ -272,8 +275,20 @@ enum PillRequest {
   /// words the cleanup kept. Admitted only on an idle, EMPTY slot. `isStillWanted` is read
   /// immediately before a deferred first render: false (a newer take, or the user copied) rolls
   /// it back unrendered and unannounced.
+  /// #5005: `untranslated` is an Escape Recovery Undo of a Record and translate take whose
+  /// translation failed: the same notice, its words adding the translation sentence.
+  /// `latestDictationTake` (#5005): raised by the dictation owner for the latest accepted take,
+  /// the only requester whose take owns a completion warning on screen; an Undo or Paste Last
+  /// never is.
   case retainedClipboardFallback(
-    takeID: String, reason: ClipboardFallbackReason = .standard, isStillWanted: () -> Bool)
+    takeID: String, reason: ClipboardFallbackReason = .standard, untranslated: Bool = false,
+    latestDictationTake: Bool = false, isStillWanted: () -> Bool)
+  /// #5005: the translation warning after an Escape Recovery Undo pasted a Record and translate
+  /// take whose translation failed. The completion kept its Undo offer instead of warning, so the
+  /// warning comes when Undo delivers. Admitted exactly as `retainedClipboardFallback` is (idle
+  /// pipeline, EMPTY slot, `isStillWanted` before a deferred first render), never through
+  /// `.warning`, which would replace a live recording or processing pill.
+  case retainedTranslationWarning(takeID: String, isStillWanted: () -> Bool)
 }
 
 // MARK: - What a caller gets back, and what it may change afterwards

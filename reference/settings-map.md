@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 337 nodes, 309 searchable, 9888 vocabulary blocks.
 
-Fingerprints: mapSHA256 `7da8928f2a92b0f927ad5066e3633c437b4f744c2fb3a67ef28055849c9f2e6a`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `ad089674e87e569e2369b93df2c07313413d5bd0065ba4047c6f0434ba45aa17`
+Fingerprints: mapSHA256 `2c2ef2f6dd877eb6e8a01b17f4fcbf9c4e4fe13b17f634e2e4e8e6859f6d3e17`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `620ab5b61d855e96e3a1f073339ba9298cdd1244393a01111e8c53f42f41de76`
 
 ## Structure
 
@@ -90,7 +90,6 @@ Fingerprints: mapSHA256 `7da8928f2a92b0f927ad5066e3633c437b4f744c2fb3a67ef280558
           - [Why use Claude / Warum Claude verwenden? / Por qué usar Claude / Pourquoi utiliser Claude](#node-aiPolish-whyUse-claude) `aiPolish.whyUse.claude` (feature)
             - [Claude API rate limits / Claude-API-Ratenlimits / Límites de uso de la API de Claude / Limites de débit de l’API Claude](#node-aiPolish-link-claudeRateLimits) `aiPolish.link.claudeRateLimits` (action)
     - [Enable AI Polish / KI-Nachbearbeitung aktivieren / Activar Pulido con IA / Activer la retouche IA](#node-enableAIPolish) `enableAIPolish` (setting)
-    - [Dictation output language / Ausgabesprache für Diktate / Idioma de salida del dictado / Langue du texte dicté](#node-dictationOutputLanguage) `dictationOutputLanguage` (setting)
   - [App Settings / App-Einstellungen / Ajustes de la app / Réglages de l’app](#node-page-appSettings) `page.appSettings` (page)
     - [Appearance / Erscheinungsbild / Aspecto / Apparence](#node-appSettings-tab-appearance) `appSettings.tab.appearance` (feature)
       - [APPEARANCE / ERSCHEINUNGSBILD / ASPECTO / APPARENCE](#node-section-appearance) `section.appearance` (section)
@@ -302,6 +301,7 @@ Fingerprints: mapSHA256 `7da8928f2a92b0f927ad5066e3633c437b4f744c2fb3a67ef280558
         - [Toggle / Umschalten / Interruptor / Activer ou désactiver](#node-recordingMode-toggle) `recordingMode.toggle` (choice)
       - [Start / stop recording / Aufnahme starten / stoppen / Iniciar o detener la grabación / Démarrer/arrêter l’enregistrement](#node-recordKeybind) `recordKeybind` (setting)
       - [Record without AI Polish / Ohne KI-Nachbearbeitung aufnehmen / Grabar sin Pulido con IA / Enregistrer sans Retouche IA](#node-recordUnpolishedKeybind) `recordUnpolishedKeybind` (setting)
+      - [Record and translate / Aufnehmen und übersetzen / Grabar y traducir / Enregistrer et traduire](#node-recordTranslatedKeybind) `recordTranslatedKeybind` (setting)
       - [Cancel recording / Aufnahme abbrechen / Cancelar grabación / Annuler l’enregistrement](#node-cancelKeybind) `cancelKeybind` (setting)
       - [Escape Recovery / Wiederherstellung bei Escape / Recuperación con Escape / Récupération avec Échap](#node-escapeRecovery) `escapeRecovery` (setting)
       - [Reset to default / Auf Standard zurücksetzen / Restablecer valor inicial / Rétablir par défaut](#node-keybind-resetToDefault) `keybind.resetToDefault` (action)
@@ -2644,6 +2644,30 @@ Fingerprints: mapSHA256 `7da8928f2a92b0f927ad5066e3633c437b4f744c2fb3a67ef280558
 | Search (fr) | words: dictée brute, dictée sans correction<br>phrases: raccourci pour dicter sans que l’IA retouche votre texte; ignorer la Retouche IA pour cet enregistrement uniquement |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
+<a id="node-recordTranslatedKeybind"></a>
+
+### Record and translate / Aufnehmen und übersetzen / Grabar y traducir / Enregistrer et traduire (`recordTranslatedKeybind`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.keybindsRecording`](#node-section-keybindsRecording) |
+| Title source | catalog key `Record and translate` |
+| Description | Optional. Translates one dictation into the language you choose. / Optional. Übersetzt ein einzelnes Diktat in die Sprache, die du wählst. / Opcional. Traduce un solo dictado al idioma que elijas. / Facultatif. Traduit une seule dictée dans la langue de votre choix. |
+| Description source | catalog key `Optional. Translates one dictation into the language you choose.` |
+| Destination | `keybinds` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`recordTranslatedKeybind`](#node-recordTranslatedKeybind) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: translation hotkey, dictation translation, target language, output language, translate key<br>phrases: shortcut to dictate and translate into another language; get my dictation in another language; translate just this dictation |
+| Search (de) | words: Diktatübersetzung, Diktat übersetzen, Zielsprache, Ausgabesprache, Übersetzungssprache<br>phrases: Tastenkürzel zum Diktieren mit Übersetzung; übersetze nur dieses Diktat; wähle die Zielsprache für dieses Tastenkürzel |
+| Search (es) | words: traducción de dictados, traducir dictado, idioma de salida, idioma de destino, lengua de destino<br>phrases: atajo para dictar y traducir a otro idioma; quiero que el dictado salga en otro idioma; traducir solo lo que dicto con este atajo |
+| Search (fr) | words: traduction de dictée, langue de sortie, langue cible, traduire la dictée<br>phrases: raccourci pour dicter et traduire dans une autre langue; je veux le texte de ma dictée dans une autre langue; choisir la langue de traduction de ma dictée |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
 <a id="node-cancelKeybind"></a>
 
 ### Cancel recording / Aufnahme abbrechen / Cancelar grabación / Annuler l’enregistrement (`cancelKeybind`)
@@ -3259,29 +3283,6 @@ Fingerprints: mapSHA256 `7da8928f2a92b0f927ad5066e3633c437b4f744c2fb3a67ef280558
 | Search (de) | phrases: wähle das Modell für die Nachbearbeitung meiner Diktate; wechsle den KI-Anbieter für meinen diktierten Text |
 | Search (es) | words: proveedor de corrección, elegir proveedor de IA, Proveedor de AI Polish<br>phrases: elegir el proveedor que mejora el texto que dicto |
 | Search (fr) | words: fournisseur IA, correcteur de dictée<br>phrases: choisir le fournisseur qui corrige mes dictées |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-dictationOutputLanguage"></a>
-
-### Dictation output language / Ausgabesprache für Diktate / Idioma de salida del dictado / Langue du texte dicté (`dictationOutputLanguage`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | setting |
-| Parent | [`page.aiPolish`](#node-page-aiPolish) |
-| Title source | catalog key `Dictation output language` |
-| Description | composed at display time from live state (not exported) |
-| Destination | `aiPolish` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`dictationOutputLanguage`](#node-dictationOutputLanguage) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: target language, final text language<br>phrases: change the language of my dictated text; get my dictation in another language |
-| Search (de) | words: Zielsprache<br>phrases: Ausgabesprache für Diktate; Diktate in die gewählte Zielsprache übersetzen |
-| Search (es) | words: idioma de salida, lengua de destino<br>phrases: cambiar el idioma del texto después de dictar; quiero que el dictado salga en otro idioma |
-| Search (fr) | words: langue de sortie, langue cible<br>phrases: changer la langue du texte après la dictée; je veux le texte de ma dictée dans une autre langue |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-aiPolish-providerSection"></a>

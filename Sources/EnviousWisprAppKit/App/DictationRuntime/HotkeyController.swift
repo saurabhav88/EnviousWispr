@@ -36,6 +36,16 @@ final class HotkeyController {
   /// running-session signal at the press or `markExecutingStartJoined` once the start finds one,
   /// and keeps the press's stop; this check covers interference decided before either.
   private var joinedSessionID: String?
+  /// #5005 §3.9: Record and translate eligibility as it stood when this controller was built,
+  /// pushed by `install()` before the launch registration. Later changes arrive through
+  /// `setRecordTranslatedEligible`.
+  private let initialRecordTranslatedEligible: Bool
+  /// #5005 §3.9 (R3-3): bumped each time this controller changes the service's Record and
+  /// translate eligibility (the only writer outside tests), in the same main-actor step as the
+  /// engine's own Translate revision. A Translate start takes it at the press callback, the
+  /// instant the service has just found the press current, and `RecordingStarter` asks
+  /// `translateStartIsCurrent` with it after a meeting wait and right before creating the session.
+  private var translateEligibilityRevision: UInt64 = 0
 
   var hotkeyDescription: String { hotkeyService.hotkeyDescription }
 
@@ -49,12 +59,32 @@ final class HotkeyController {
     hotkeyService: HotkeyService,
     starter: RecordingStarter,
     finalizer: RecordingFinalizer,
-    settings: SettingsManager
+    settings: SettingsManager,
+    initialRecordTranslatedEligible: Bool = false
   ) {
     self.hotkeyService = hotkeyService
     self.starter = starter
     self.finalizer = finalizer
     self.settings = settings
+    self.initialRecordTranslatedEligible = initialRecordTranslatedEligible
+  }
+
+  /// #5005 §3.9: the selected model's translation eligibility changed; the hotkey service arms or
+  /// disarms Record and translate on it.
+  func setRecordTranslatedEligible(_ eligible: Bool) {
+    let changed = hotkeyService.recordTranslatedEligible != eligible
+    if changed { translateEligibilityRevision &+= 1 }
+    hotkeyService.recordTranslatedEligible = eligible
+    // A Translate press still waiting for a meeting's engine turn is no longer the user's request
+    // once its key changed: end it now, so the wait does not keep the Cancel shortcut (Escape)
+    // armed for a recording that can never start. Other waits and running takes are untouched.
+    if changed { starter.endStaleTranslateRequest() }
+  }
+
+  /// #5005 §3.9: a Translate start admitted under `revision` may still create its take only while
+  /// Translate is armed and its eligibility has not changed since (off then on included).
+  func translateStartIsCurrent(_ revision: UInt64) -> Bool {
+    hotkeyService.recordTranslatedEligible && translateEligibilityRevision == revision
   }
 
   /// Push the initial key/modifier/mode configuration and wire the six
@@ -79,22 +109,40 @@ final class HotkeyController {
     hotkeyService.toggleKeyCode = settings.toggleKeyCode
     hotkeyService.toggleModifiers = settings.toggleModifiers
     hotkeyService.recordUnpolishedBinding = settings.recordUnpolishedBinding
-    hotkeyService.onToggleRecording = { [weak starter] intent in
+    // #5005: eligibility first, so the saved Record and translate binding is never armed for a
+    // model that cannot translate, even for the moment between the two assignments.
+    setRecordTranslatedEligible(initialRecordTranslatedEligible)
+    hotkeyService.recordTranslatedBinding = settings.recordTranslatedBinding
+    // #5005 §3.9 (Codex whole-diff P2-1): a Translate press that waits (a meeting holding the
+    // engine) is rechecked against the revision it carries, so a model switch while it waits
+    // starts nothing. Fails closed if this controller is gone.
+    starter.isTranslateStartCurrent = { [weak self] revision in
+      self?.translateStartIsCurrent(revision) ?? false
+    }
+    hotkeyService.onToggleRecording = { [weak self, weak starter] intent in
       guard let starter else {
         Self.reportNilCollaborator(callback: "onToggleRecording")
         return
       }
-      await starter.toggle(source: .toggleHotkey, polishIntent: intent)
+      // Read before any await: the service has just found this press current. Nil for every
+      // other intent, which ignores eligibility.
+      let revision: UInt64? = intent == .translate ? (self?.translateEligibilityRevision ?? 0) : nil
+      await starter.toggle(
+        source: .toggleHotkey, polishIntent: intent, translateEligibilityRevision: revision)
     }
     hotkeyService.onStartRecording = { [weak self, weak starter] intent in
       guard let starter else {
         Self.reportNilCollaborator(callback: "onStartRecording")
         return .noRecording
       }
+      // Read before any await: the service has just found this press current. Nil for every
+      // other intent, which ignores eligibility.
+      let revision: UInt64? = intent == .translate ? (self?.translateEligibilityRevision ?? 0) : nil
       // A start while a recording is already running joins that session (`RecordingStarter.start`).
       let alreadyRunning = starter.activeDriver.state.isActive
       if alreadyRunning { self?.hotkeyService.markExecutingStartJoined() }
-      let outcome = await starter.start(polishIntent: intent)
+      let outcome = await starter.start(
+        polishIntent: intent, translateEligibilityRevision: revision)
       if case .recording(let sessionID) = outcome {
         self?.joinedSessionID = alreadyRunning ? sessionID : nil
       }
@@ -116,6 +164,19 @@ final class HotkeyController {
         Self.reportNilCollaborator(callback: "onStopRecording")
         return
       }
+      await finalizer.userStop()
+    }
+    // #5005 §3.9 R3-4: Translate stopped being armed during a take its own press started. The same
+    // normal stop, but only while THAT session is still the running one and was not joined, so a
+    // take started from the menu or by another key is never ended by it.
+    hotkeyService.onStopOwnedRecording = { [weak self, weak starter, weak finalizer] sessionID in
+      guard let starter, let finalizer else {
+        Self.reportNilCollaborator(callback: "onStopOwnedRecording")
+        return
+      }
+      guard starter.activeDriver.continuingSessionID == sessionID,
+        self?.joinedSessionID != sessionID
+      else { return }
       await finalizer.userStop()
     }
     // #2087 weak `hotkeyService`: this closure is stored on it. Disarm-on-

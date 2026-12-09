@@ -193,6 +193,8 @@ struct SettingsSearchPlaceVectorsTests {
     // #4443 replaced meetingSummaryEngine.egOne with .egM: score bits re-captured; orders unchanged.
     // #5282 (meeting Models tab renamed Transcription, "Kept" renamed "Installed"): only the texts
     // #5282 changed got new vectors (208 rows); score bits re-captured, orders unchanged.
+    // #5005: Record and translate replaced the AI Polish output-language row; score bits
+    // re-captured after the merge with #5282, orders unchanged.
     let fnv1a = { (values: [Double]) -> UInt64 in
       values.flatMap { value in (0..<8).map { value.bitPattern >> ($0 * 8) & 0xff } }.reduce(
         UInt64(0xcbf2_9ce4_8422_2325)
@@ -204,7 +206,7 @@ struct SettingsSearchPlaceVectorsTests {
         withWords: [String]
       )] = [
         (
-          query: "restore clipboard", snapshot: "en", scoreBits: 0x55e5_56ec_48be_ada1,
+          query: "restore clipboard", snapshot: "en", scoreBits: 0x6b6b_abd8_055a_6caa,
           meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"],
           withWords: [
             "showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de",
@@ -213,7 +215,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "de+en",
-          scoreBits: 0xc7cb_d61e_d7e5_b6e3,
+          scoreBits: 0x7a70_c75e_36b0_8975,
           meaningOnly: [
             "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste",
             "quickAddClipboardFallback",
@@ -226,7 +228,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "en-names",
-          scoreBits: 0x2342_57f2_7acf_90c3, meaningOnly: [],
+          scoreBits: 0x0785_e62d_52f1_ab4c, meaningOnly: [],
           withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]
         ),
       ]

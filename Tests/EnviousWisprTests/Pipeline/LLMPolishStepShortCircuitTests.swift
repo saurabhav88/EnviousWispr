@@ -168,6 +168,38 @@ struct LLMPolishStepShortCircuitTests {
     #expect(result.text == text)
   }
 
+  @Test(
+    "#5005: only the too-short skip carries the short-bypass receipt",
+    arguments: [
+      ("please call today", "en"),
+      ("こんにちは元気です", "ja"),
+    ])
+  func shortSkipCarriesReceipt(text: String, language: String) async throws {
+    let counter = InvocationCounter()
+    let step = makeStep(counter: counter, provider: .claude)
+    var input = TextProcessingContext(text: text, language: language)
+    input.requestedTranslationTarget = .german
+
+    let result = try await step.process(input)
+
+    #expect(await counter.count == 0)
+    #expect(result.polishWasBypassed)
+    #expect(result.polishShortBypassed, "finalization reads this to skip the translation warning")
+  }
+
+  @Test("#5005: a polished take carries no short-bypass receipt")
+  func polishedTakeCarriesNoShortReceipt() async throws {
+    let counter = InvocationCounter()
+    let step = makeStep(counter: counter, result: "Ruf mich bitte heute an.", provider: .claude)
+    var input = TextProcessingContext(text: "please call me today", language: "en")
+    input.requestedTranslationTarget = .german
+
+    let result = try await step.process(input)
+
+    #expect(await counter.count == 1)
+    #expect(result.polishShortBypassed == false)
+  }
+
   @Test("A valid translated opening survives the existing provider call")
   func translationKeepsOpening() async throws {
     let counter = InvocationCounter()

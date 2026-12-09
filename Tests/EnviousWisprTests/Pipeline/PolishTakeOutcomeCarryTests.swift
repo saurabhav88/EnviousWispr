@@ -26,6 +26,9 @@ struct PolishTakeOutcomeCarryTests {
     var answer: PolishSetupProblemTag?
     var recorded: [(String, PolishSetupProblemTag)] = []
     var ingested: [PolishTakeOutcome] = []
+    /// #5005: the held translation warning handed on with each outcome.
+    var translations: [SetupCardTranslationNotice?] = []
+    var writtenWarnings: [String] = []
 
     var hooks: PolishSetupTakeHooks {
       PolishSetupTakeHooks(
@@ -38,7 +41,10 @@ struct PolishTakeOutcomeCarryTests {
           return self.answer
         },
         recordTerminalProblem: { self.recorded.append(($0, $1)) },
-        ingest: { outcome, _ in self.ingested.append(outcome) })
+        ingest: { outcome, _, translation in
+          self.ingested.append(outcome)
+          self.translations.append(translation)
+        })
     }
   }
 
@@ -419,16 +425,44 @@ struct PolishTakeOutcomeCarryTests {
     driver.deliverPolishTakeOutcome()
     #expect(log.ingested.isEmpty)
     #expect(driver.lastPolishSetupBlocked == false)
+    // #5005: an outcome that is not deliverable because no take of this driver has concluded
+    // has no card owner, so a held translation warning is written at once, and only once.
+    let inFlight = SetupCardTranslationNotice(sentence: "in flight") {
+      log.writtenWarnings.append("in flight")
+    }
+    driver.deliverPolishTakeOutcome(translation: inFlight)
+    inFlight.showFallbackWarning()
+    #expect(log.ingested.isEmpty)
+    #expect(log.writtenWarnings == ["in flight"])
+    log.writtenWarnings.removeAll()
 
     await wrapper.apply(.stop)
     await wrapper.drainUntilConcluded()
     #expect(driver.lastTakeID == takeA)
     // A's confirmed setup problem is what the completion planner reads for A.
     #expect(driver.lastPolishSetupBlocked)
-    // Repeated state notifications: once.
-    driver.deliverPolishTakeOutcome()
-    driver.deliverPolishTakeOutcome()
+    // Repeated state notifications: once. #5005: the held translation warning travels with
+    // the one hand-off; a repeat's copy is dropped, since the first hand-off owns that take's
+    // disclosure.
+    let first = SetupCardTranslationNotice(sentence: "first") {
+      log.writtenWarnings.append("first")
+    }
+    let repeated = SetupCardTranslationNotice(sentence: "repeat") {
+      log.writtenWarnings.append("repeat")
+    }
+    driver.deliverPolishTakeOutcome(translation: first)
+    driver.deliverPolishTakeOutcome(translation: repeated)
     #expect(log.ingested.map(\.takeID) == [takeA])
+    #expect(log.translations.map { $0 === first } == [true])
+    #expect(log.writtenWarnings.isEmpty, "the driver wrote a warning the card owner now owns")
+    // With no hooks wired, nothing can offer a card: the held warning is written at once.
+    driver.polishSetupHooks = nil
+    let orphan = SetupCardTranslationNotice(sentence: "unowned") {
+      log.writtenWarnings.append("unowned")
+    }
+    driver.deliverPolishTakeOutcome(translation: orphan)
+    #expect(log.writtenWarnings == ["unowned"])
+    driver.polishSetupHooks = log.hooks
 
     // Take B concludes with A's outcome still in the slot: B gets nothing of A's.
     await wrapper.apply(.start)
@@ -440,7 +474,15 @@ struct PolishTakeOutcomeCarryTests {
     await wrapper.drainUntilConcluded()
     #expect(driver.lastTakeID == takeB)
     #expect(driver.lastPolishSetupBlocked == false, "B was judged by A's outcome")
-    driver.deliverPolishTakeOutcome()
+    log.writtenWarnings.removeAll()
+    // #5005: B's slot holds A's outcome, so the concluded take (B) has none of its own and
+    // nothing will offer a card for it: a held translation warning is written now, unlike the
+    // repeat for A above, which was dropped.
+    let mismatched = SetupCardTranslationNotice(sentence: "mismatched") {
+      log.writtenWarnings.append("mismatched")
+    }
+    driver.deliverPolishTakeOutcome(translation: mismatched)
     #expect(log.ingested.map(\.takeID) == [takeA])
+    #expect(log.writtenWarnings == ["mismatched"])
   }
 }

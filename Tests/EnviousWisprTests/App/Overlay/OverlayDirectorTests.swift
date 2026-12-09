@@ -793,6 +793,55 @@ struct OverlayDirectorTests {
       "VoiceOver did not say the sentence the pill shows")
   }
 
+  /// #5005 §3.7: a Record and translate take that ended untranslated keeps the ONE actionable
+  /// toast, Grant button included, and its words say the translation fact. When the session's
+  /// toast is not shown, the one pill drawn in its place says the copy and that fact together.
+  @Test("#5005: the untranslated accessibility notice keeps Grant and says the translation fact")
+  func untranslatedAccessibilityNoticeKeepsGrant() {
+    let translation = "Couldn’t translate. Your original-language text was kept."
+    let (shown, _, shownSink) = Self.director()
+    defer { Self.closeAllWindows() }
+
+    shown.present(.accessibilityNoticeUntranslated)
+
+    guard case .notice(let toast)? = shown.renderModel.state.presentation?.content else {
+      Issue.record("expected a notice")
+      return
+    }
+    #expect(toast.kind == .accessibilityToast)
+    #expect(toast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(toast.action?.label == "Grant")
+    #expect(toast.action?.action == .grantAccessibility)
+    #expect(
+      shownSink.announcements.map(\.text)
+        == ["Accessibility permission needed for auto-paste. " + translation])
+    // A setup card offered for the same take cannot take the toast's place: the sentence and the
+    // Grant button stay on screen.
+    #expect(
+      shown.present(
+        .polishSetupCard(
+          model: PolishSetupCardModel(problem: .cloudKeyMissing(.openAI)), onFinishSetup: {},
+          onNotNow: {})) == nil)
+    guard case .notice(let stillToast)? = shown.renderModel.state.presentation?.content else {
+      Issue.record("the setup card replaced the toast")
+      return
+    }
+    #expect(stillToast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(stillToast.action?.action == .grantAccessibility)
+
+    let (suppressed, _, suppressedSink) = Self.director(warningDismissed: { true })
+    suppressed.present(.accessibilityNoticeUntranslated)
+    guard case .notice(let fallback)? = suppressed.renderModel.state.presentation?.content else {
+      Issue.record("expected a notice")
+      return
+    }
+    // The clipboard-fallback pill (its look), with the translation sentence added.
+    #expect(fallback.kind == .processing)
+    #expect(fallback.text == "Copied. Press \u{2318}V to paste. " + translation)
+    #expect(fallback.action == nil)
+    #expect(suppressedSink.announcements.map(\.text) == [fallback.text])
+  }
+
   /// **A duplicate push must cost nothing at all**, and "nothing" has three
   /// parts: it must not spend the session's one showing, must not replace the
   /// visible toast with the fallback, and must not announce a second time. The

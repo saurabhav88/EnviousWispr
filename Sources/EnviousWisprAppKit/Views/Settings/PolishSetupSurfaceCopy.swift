@@ -163,6 +163,24 @@ enum PolishSetupSurfaceCopy {
     return banner(reason: shortReason(problem))
   }
 
+  /// #5005 (Codex whole-diff round 8): the setup reason a failed translation's notice carries. A
+  /// translate take always uses a cloud model, and `shortReason(for:)` leaves the cloud tags to
+  /// the runner's notice, which the translation notice does not carry; this says them too, in the
+  /// same delivery-neutral words. Every other tag reads as `shortReason(for:)`.
+  @MainActor
+  static func translationSetupReason(for take: PolishTakeOutcome) -> String? {
+    let provider = take.context.provider
+    let problem: PolishSetupProblem
+    switch take.setupProblem {
+    case .cloudKeyMissing: problem = .cloudKeyMissing(provider)
+    case .cloudKeyRejected: problem = .cloudKeyRejected(provider)
+    case .cloudNoModel: problem = .cloudNoModel(provider)
+    case .cloudModelUnavailable: problem = .cloudModelUnavailable(provider, take.context.model)
+    default: return shortReason(for: take)
+    }
+    return banner(reason: shortReason(problem))
+  }
+
   /// The short reason: a fragment, no final punctuation, built from the problem itself (never
   /// from an error message).
   /// `egOneSize` is the size being set up when the problem is EG-1's.

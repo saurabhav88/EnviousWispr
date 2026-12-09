@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 103 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 105 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 103)
+      #expect(declared.count == 105)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 103)
+      #expect(rows.count == 105)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,9 +101,9 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 63)
+      #expect(kinds["direct"]?.count == 64)
       #expect(kinds["viaOwner"]?.count == 8)
-      #expect(kinds["extractedCheck"]?.count == 20)
+      #expect(kinds["extractedCheck"]?.count == 21)
       #expect(kinds["staging"]?.count == 12)
       #expect(kinds.keys.sorted() == ["direct", "extractedCheck", "staging", "viaOwner"])
     }
@@ -306,6 +306,15 @@
           $0.recordUnpolishedBinding == .keyboard(keyCode: 97, modifiers: [.control, .option])
         },
         fires: .recordUnpolishedBinding),
+      Row(
+        name: "recordTranslatedBinding",
+        wire: { _ in
+          #"{"keyCode":98,"modifiers":\#(NSEvent.ModifierFlags([.control, .option]).rawValue)}"#
+        },
+        holds: {
+          $0.recordTranslatedBinding == .keyboard(keyCode: 98, modifiers: [.control, .option])
+        },
+        fires: .recordTranslatedBinding),
       keyCode("quickAddKeyCode", \.quickAddKeyCode, fires: .quickAddKeyCode),
       modifiers("quickAddModifiers", \.quickAddModifiers, fires: .quickAddModifiers),
       keyCode("pasteLastKeyCode", \.pasteLastKeyCode, fires: .pasteLastKeyCode),
@@ -366,6 +375,7 @@
         name: "languageMode", wire: { _ in #"{"mode":"locked","code":"de"}"# },
         holds: { $0.languageMode == .locked("de") }, fires: .languageMode),
       choice("englishSpelling", \.englishSpelling, [.british, .american], fires: .englishSpelling),
+      choice("translateKeyTarget", \.translateKeyTarget, [.german, .hindi], fires: .translateKeyTarget),
       Row(
         name: "egOneSize", wire: { _ in #""mini""# }, holds: { $0.egOneSize == .mini },
         fires: .egOneSize),
@@ -429,7 +439,7 @@
     ]
 
     @Test(
-      "a forced write lands on the right property for the 98 writable keys; recordUnpolishedBinding refuses settings.set"
+      "a forced write lands on the right property for every writable key; both optional record bindings refuse settings.set"
     )
     func forcedWriteEveryKey() throws {
       let declared = try Self.declaredKeyNames()
@@ -442,13 +452,13 @@
         settings.onChange = { fired.append($0) }
         let key = try #require(DevControlSettings.key(named: row.name), "\(row.name)")
         let text = row.wire(settings)
-        if key == .recordUnpolishedBinding {
+        if key == .recordUnpolishedBinding || key == .recordTranslatedBinding {
           // #5109: readback via settings.get/list only; writes go through shortcut.set / shortcut.clear.
           let forcedOutcome = DevControlSettings.forceWrite(
             key, value: try Self.wire(text), to: settings)
           #expect(
             forcedOutcome != .written(forced: true),
-            "forced settings.set must refuse recordUnpolishedBinding")
+            "forced settings.set must refuse \(row.name)")
           let ordinaryOutcome = DevControlSettings.write(
             key, value: try Self.wire(text), force: false,
             context: DevControlSettings.WriteContext(
@@ -459,6 +469,7 @@
             to: settings)
           #expect(ordinaryOutcome.code == "checkFailed")
           #expect(settings.recordUnpolishedBinding == .unbound && fired.isEmpty)
+          #expect(settings.recordTranslatedBinding == .unbound)
           #expect(DevControlSettings.read(key, from: settings) is NSNull)
           readChecks += 1
           continue
@@ -485,8 +496,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 102)
-      #expect(readChecks == 103)
+      #expect(exercised == 103)
+      #expect(readChecks == 105)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -677,6 +688,30 @@
         connectedInputUIDs: { connected },
         inputChannelCounts: { channels },
         pillWordsCapability: { pill })
+    }
+
+    @Test("translateKeyTarget takes any dictation language code and refuses anything else (#5005)")
+    func translateKeyTargetWrites() throws {
+      let key = try #require(DevControlSettings.key(named: "translateKeyTarget"))
+      let (_, _, settings) = Self.fixture()
+      #expect(DevControlSettings.read(key, from: settings) as? String == "en")
+      var fired: [SettingsManager.SettingKey] = []
+      settings.onChange = { fired.append($0) }
+      let written = DevControlSettings.write(
+        key, value: try Self.wire(#""ja""#), force: false, context: Self.context(), to: settings)
+      #expect(written == .written(forced: false))
+      #expect(settings.translateKeyTarget.rawValue == "ja")
+      #expect(fired == [.translateKeyTarget])
+      // The empty JSON string is spelled with escapes: scripts/validate-mutation-recipe.py reads a
+      // raw string holding two quote marks as the start of a multi-line string.
+      for bad in [#""xx""#, "\"\"", "null", "3"] {
+        fired.removeAll()
+        let refused = DevControlSettings.write(
+          key, value: try Self.wire(bad), force: false, context: Self.context(), to: settings)
+        #expect(refused.code == "badValue", "\(bad)")
+        #expect(settings.translateKeyTarget.rawValue == "ja", "\(bad)")
+        #expect(fired.isEmpty, "\(bad)")
+      }
     }
 
     // MARK: - Pill design (PR-B)
@@ -942,7 +977,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 75)
+      #expect(counts[.typed] == 76)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -956,8 +991,8 @@
       #expect(counts[.ollamaModel] == 3)
       #expect(counts[.channelCommand] == 1)
       #expect(counts[.shortcutField] == 10)
-      #expect(counts[.shortcutBinding] == 1)
-      #expect(counts.values.reduce(0, +) == 103)
+      #expect(counts[.shortcutBinding] == 2)
+      #expect(counts.values.reduce(0, +) == 105)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1003,12 +1038,12 @@
     }
 
     @Test(
-      "all six shortcuts go through the screen's check and save, and clear respects required roles")
+      "every shortcut goes through the screen's check and save, and clear respects required roles")
     func setShortcutForEveryRole() {
       let (_, _, settings) = Self.fixture()
       let codes: [ShortcutRole: UInt16] = [
-        .record: 122, .cancel: 120, .recordUnpolished: 97, .quickAdd: 99, .pasteLast: 118,
-        .copyLast: 96,
+        .record: 122, .cancel: 120, .recordUnpolished: 97, .recordTranslated: 98, .quickAdd: 99,
+        .pasteLast: 118, .copyLast: 96,
       ]
       for role in ShortcutRole.allCases {
         var fired: [(SettingsManager.SettingKey, Bool)] = []
@@ -1016,7 +1051,7 @@
         let outcome = DevControlSettings.setShortcut(
           role, keyCode: codes[role]!, modifiers: [.control, .option], to: settings)
         #expect(outcome == .written(forced: false), "\(role)")
-        let expectedChanges = role == .recordUnpolished ? 1 : 2
+        let expectedChanges = ShortcutRole.optionalRecordRoles.contains(role) ? 1 : 2
         #expect(fired.count == expectedChanges && fired.allSatisfy(\.1), "\(role): \(fired)")
         #expect(settings.isDevControlWrite == false)
       }
@@ -1032,6 +1067,12 @@
         DevControlSettings.clearShortcut(.recordUnpolished, in: settings) == .written(forced: false)
       )
       #expect(settings.recordUnpolishedBinding == .unbound)
+      #expect(
+        settings.recordTranslatedBinding == .keyboard(keyCode: 98, modifiers: [.control, .option]))
+      #expect(
+        DevControlSettings.clearShortcut(.recordTranslated, in: settings) == .written(forced: false)
+      )
+      #expect(settings.recordTranslatedBinding == .unbound)
       #expect(DevControlSettings.clearShortcut(.record, in: settings).code == "checkFailed")
       #expect(settings.toggleKeyCode == 122)
     }
@@ -1236,7 +1277,7 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 75)
+      #expect(written == 76)
     }
 
     private static func model(

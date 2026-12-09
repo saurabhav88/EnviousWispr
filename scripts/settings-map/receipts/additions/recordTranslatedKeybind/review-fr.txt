@@ -1,0 +1,15 @@
+{
+  "language": "fr",
+  "title": "dicter et traduire",
+  "words": [
+    "traduction de dictée",
+    "langue de sortie",
+    "langue cible",
+    "traduire la dictée"
+  ],
+  "phrases": [
+    "raccourci pour dicter et traduire dans une autre langue",
+    "je veux le texte de ma dictée dans une autre langue",
+    "choisir la langue de traduction de ma dictée"
+  ]
+}

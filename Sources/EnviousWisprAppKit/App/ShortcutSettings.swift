@@ -16,14 +16,21 @@ enum ShortcutSettings {
   }
 
   /// Write `binding` to `role`'s stored settings without running validation (callers must validate
-  /// via `commit` or `assign` first). `.recordUnpolished` persists atomically under one key; the
-  /// five required roles persist their key code before their modifiers as before.
+  /// via `commit` or `assign` first). Each optional record role (`allowsUnbound`) persists its whole
+  /// binding atomically under one key, `.unbound` included; the five required roles persist their
+  /// key code before their modifiers as before.
   static func write(
     _ binding: ShortcutBinding, to role: ShortcutRole, in settings: SettingsManager
   ) {
-    if role == .recordUnpolished {
+    switch role {
+    case .recordUnpolished:
       settings.recordUnpolishedBinding = binding
       return
+    case .recordTranslated:
+      settings.recordTranslatedBinding = binding
+      return
+    case .record, .cancel, .quickAdd, .pasteLast, .copyLast:
+      break
     }
     guard case .keyboard(let keyCode, let modifiers) = binding else { return }
     switch role {
@@ -42,7 +49,7 @@ enum ShortcutSettings {
     case .copyLast:
       settings.copyLastKeyCode = keyCode
       settings.copyLastModifiers = modifiers
-    case .recordUnpolished:
+    case .recordUnpolished, .recordTranslated:
       break
     }
   }
@@ -55,7 +62,7 @@ enum ShortcutSettings {
     ShortcutBinding.normalizedKeyboard(keyCode: keyCode, modifiers: modifiers)
   }
 
-  /// Whether `candidate` may be saved as `role`'s whole binding, against the other five as saved.
+  /// Whether `candidate` may be saved as `role`'s whole binding, against the others as saved.
   static func refusal(
     assigning candidate: ShortcutBinding, to role: ShortcutRole, in settings: SettingsManager
   ) -> ShortcutRefusal? {

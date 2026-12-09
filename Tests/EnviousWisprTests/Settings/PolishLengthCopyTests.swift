@@ -3,6 +3,7 @@ import Testing
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
+@testable import EnviousWisprServices
 
 /// #2649 §3.6.1, founder-added scope. Every on-device engine's "Why use"
 /// section states how long a dictation it handles.
@@ -114,14 +115,25 @@ struct PolishLengthCopyTests {
   }
 }
 
-/// #5005: the "Dictation output language" picker offers every language the catalog lists, once,
-/// without the English (UK) spelling row, and every option is a target the app can decode.
+/// #5005: the Record and translate key's language window (`LanguagePickerContent.translateKey`)
+/// offers every language the catalog lists, once, without the English (UK) spelling row; every row
+/// is a target the app can decode; the dictation window's search filters it; the key's saved
+/// language (English by default) is the one row selected; and a choice persists the key's language
+/// and closes the window. The suite keeps its identifier from the AI Polish picker it replaced.
 @Suite("Dictation output language options (#5005)", .tags(.driftGuard))
 struct DictationOutputLanguageOptionsTests {
+  @MainActor
+  private static func freshSettings() throws -> (SettingsManager, () -> Void) {
+    let name = "ew.translateKeyPicker." + UUID().uuidString
+    let defaults = try #require(TestDefaults.suite(name))
+    defaults.removePersistentDomain(forName: name)
+    return (SettingsManager(defaults: defaults), { defaults.removePersistentDomain(forName: name) })
+  }
+
   @Test("options equal the catalog language rows: no duplicates, no English (UK), all decodable")
   @MainActor
   func optionsMatchCatalog() {
-    let rows = AIPolishSettingsView.translationLanguageRows
+    let rows = LanguagePickerContent.translationLanguageRows
     let codes = rows.map(\.code)
     #expect(!codes.isEmpty, "a check that finds no rows is not a check")
     #expect(Set(codes).count == codes.count, "duplicate language rows")
@@ -133,5 +145,55 @@ struct DictationOutputLanguageOptionsTests {
         DictationTranslationTarget(rawValue: row.code) != nil,
         "\(row.code) does not decode to a translation target")
     }
+  }
+
+  @Test("the window lists every translation language, no Automatic, no Recent, titled Translate into")
+  @MainActor
+  func windowListsEveryLanguage() {
+    let content = LanguagePickerContent.translateKey(
+      query: "", selected: .english, select: { _ in })
+    #expect(content.rows.map(\.code) == LanguagePickerContent.translationLanguageRows.map(\.lockCode))
+    #expect(content.autoRow == nil)
+    #expect(content.recents.isEmpty)
+    #expect(content.title == "Translate into")
+    #expect(content.rows.filter(\.isSelected).map(\.code) == ["en"], "exactly the saved language")
+  }
+
+  @Test("search filters the rows by the dictation window's own search")
+  @MainActor
+  func searchFilters() {
+    let jap = LanguagePickerContent.translateKey(query: "jap", selected: .english, select: { _ in })
+    #expect(jap.rows.map(\.code) == ["ja"], "\(jap.rows.map(\.code))")
+    let port = LanguagePickerContent.translateKey(query: "  Port ", selected: .english, select: { _ in })
+    #expect(port.rows.map(\.code) == ["pt"], "\(port.rows.map(\.code))")
+    let none = LanguagePickerContent.translateKey(query: "zzqx", selected: .english, select: { _ in })
+    #expect(none.rows.isEmpty)
+    // The same query through the owner of dictation's search, translation rows only.
+    let owner = LanguageLockOptions.pickerRows(lockableCodes: nil, query: "an", offersEnglishUK: false)
+      .filter { $0.code == $0.lockCode }.map(\.code)
+    let mine = LanguagePickerContent.translateKey(query: "an", selected: .english, select: { _ in })
+    #expect(!owner.isEmpty && Set(mine.rows.map(\.code)) == Set(owner))
+  }
+
+  @Test("a fresh install selects English, and a choice persists the key's language then closes")
+  @MainActor
+  func choicePersistsAndCloses() throws {
+    let (settings, cleanup) = try Self.freshSettings()
+    defer { cleanup() }
+    #expect(settings.translateKeyTarget == .english)
+    var closed = 0
+    var content = LanguagePickerContent.translateKey(
+      query: "", selected: settings.translateKeyTarget
+    ) { target in
+      LanguagePickerContent.commitTranslateKey(target, to: settings) { closed += 1 }
+    }
+    #expect(content.rows.filter(\.isSelected).map(\.code) == ["en"])
+    let japanese = try #require(content.rows.first { $0.code == "ja" })
+    japanese.action()
+    #expect(settings.translateKeyTarget.rawValue == "ja")
+    #expect(closed == 1, "the window closes once after the choice")
+    content = LanguagePickerContent.translateKey(
+      query: "", selected: settings.translateKeyTarget, select: { _ in })
+    #expect(content.rows.filter(\.isSelected).map(\.code) == ["ja"])
   }
 }

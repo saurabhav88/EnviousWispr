@@ -39,10 +39,10 @@ struct ShortcutSettingsTests {
   @Test("each row saves into its own setting, recording into the toggle pair")
   func eachRoleWritesItsOwnPair() {
     let s = Self.settings()
-    // F1 to F6 with Control-Option: no default and no Mac shortcut uses them.
+    // F1 to F7 with Control-Option: no default and no Mac shortcut uses them.
     let codes: [ShortcutRole: UInt16] = [
-      .record: 122, .cancel: 120, .recordUnpolished: 97, .quickAdd: 99, .pasteLast: 118,
-      .copyLast: 96,
+      .record: 122, .cancel: 120, .recordUnpolished: 97, .recordTranslated: 98, .quickAdd: 99,
+      .pasteLast: 118, .copyLast: 96,
     ]
     for role in ShortcutRole.allCases {
       let code = codes[role]!
@@ -54,6 +54,7 @@ struct ShortcutSettingsTests {
     #expect(s.toggleKeyCode == 122 && s.toggleModifiers == [.control, .option])
     #expect(s.cancelKeyCode == 120 && s.cancelModifiers == [.control, .option])
     #expect(s.recordUnpolishedBinding == .keyboard(keyCode: 97, modifiers: [.control, .option]))
+    #expect(s.recordTranslatedBinding == .keyboard(keyCode: 98, modifiers: [.control, .option]))
     #expect(s.quickAddKeyCode == 99 && s.quickAddModifiers == [.control, .option])
     #expect(s.pasteLastKeyCode == 118 && s.pasteLastModifiers == [.control, .option])
     #expect(s.copyLastKeyCode == 96 && s.copyLastModifiers == [.control, .option])
@@ -222,5 +223,28 @@ struct ShortcutSettingsTests {
       defaults.set(bad, forKey: "recordUnpolishedBinding")
       #expect(SettingsManager(defaults: defaults).recordUnpolishedBinding == .unbound)
     }
+  }
+
+  @Test("recordTranslatedBinding persists on its own key, clears, and loads corrupt data as unset (#5005)")
+  func translatedBindingPersistenceAndClear() {
+    let suiteName = "ew.tests.5005.translated.\(UUID().uuidString)"
+    let defaults = TestDefaults.suite(suiteName)!
+    let s = SettingsManager(defaults: defaults)
+    #expect(s.recordTranslatedBinding == .unbound)
+    var changed: [SettingsManager.SettingKey] = []
+    s.onChange = { changed.append($0) }
+
+    let chord = ShortcutBinding.keyboard(keyCode: 0, modifiers: [.control, .shift])
+    #expect(ShortcutSettings.assign(chord, to: .recordTranslated, in: s) == nil)
+    #expect(changed == [.recordTranslatedBinding])
+    #expect(SettingsManager(defaults: defaults).recordTranslatedBinding == chord)
+    #expect(SettingsManager(defaults: defaults).recordUnpolishedBinding == .unbound)
+
+    #expect(ShortcutSettings.assign(.unbound, to: .recordTranslated, in: s) == nil)
+    #expect(s.recordTranslatedBinding == .unbound)
+    #expect(SettingsManager(defaults: defaults).recordTranslatedBinding == .unbound)
+
+    defaults.set("not-a-dict", forKey: "recordTranslatedBinding")
+    #expect(SettingsManager(defaults: defaults).recordTranslatedBinding == .unbound)
   }
 }

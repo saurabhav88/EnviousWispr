@@ -205,6 +205,26 @@ struct PolishSetupSurfaceTests {
       SettingsShellCopy.sidebarValue(isSelected: false, activity: .fileImport)
         == "Not selected. Importing in progress")
   }
+
+  /// #5005 (Codex whole-diff round 8): a translate take's untranslated notice names the cloud
+  /// setup problem to fix, which the ordinary short reason leaves to the runner's notice.
+  @Test(
+    "a failed translation's notice says which cloud setup is unfinished",
+    arguments: [
+      (PolishSetupProblemTag.cloudKeyMissing, "AI polish isn't set up: OpenAI needs an API key."),
+      (.cloudKeyRejected, "AI polish isn't set up: OpenAI did not accept your API key."),
+      (.cloudNoModel, "AI polish isn't set up: OpenAI needs a model."),
+      (.cloudModelUnavailable, "AI polish isn't set up: gpt-test no longer works."),
+    ])
+  func translationSetupReasonNamesCloudProblems(tag: PolishSetupProblemTag, expected: String) {
+    let take = PolishTakeOutcome(
+      takeID: UUID().uuidString,
+      context: PolishSetupTakeContext(
+        provider: .openAI, model: "gpt-test", configurationRevision: 1, episode: nil),
+      result: .skippedWithNotice, evidence: nil, setupProblem: tag, observedAt: .now)
+    #expect(PolishSetupSurfaceCopy.translationSetupReason(for: take) == expected)
+    #expect(PolishSetupSurfaceCopy.shortReason(for: take) == nil, "the ordinary reason changed")
+  }
 }
 
 /// Copy protection; reminder visibility is exercised separately above.

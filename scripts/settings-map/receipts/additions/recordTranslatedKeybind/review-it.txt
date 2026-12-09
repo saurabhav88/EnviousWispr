@@ -1,0 +1,14 @@
+{
+  "language": "it",
+  "title": "registra e traduci",
+  "words": [
+    "traduzione della dettatura",
+    "lingua di destinazione",
+    "lingua di output"
+  ],
+  "phrases": [
+    "scorciatoia per dettare e tradurre in un'altra lingua",
+    "traduci solo questa dettatura",
+    "scegli la lingua in cui tradurre il testo dettato"
+  ]
+}

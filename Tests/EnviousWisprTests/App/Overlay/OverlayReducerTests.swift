@@ -1066,6 +1066,85 @@ struct OverlayReducerTests {
   /// Moved here from `OverlayDirectorTests` (#2292 C6) for the same reason as the
   /// case above. The director suite keeps the half a user meets: the drawn pill
   /// is the clipboard hint and the sentence spoken is still the accessibility one.
+  /// #5005 §3.7: the untranslated notice follows the same rule, as ONE transition: the toast
+  /// keeps its Grant button and the translation sentence; suppressed, one pill says the copy and
+  /// the translation fact, and the intent stays the untranslated toast's.
+  @Test("#5005: the untranslated accessibility notice is one pill, toast or fallback")
+  func untranslatedAccessibilityNotice() throws {
+    let translation = "Couldn’t translate. Your original-language text was kept."
+    var shown = Self.makeReducer()
+    _ = shown.reduceAccessibilityNotice(untranslated: true, showingToast: { true })
+    guard case .notice(let toast)? = shown.state.current?.content else {
+      Issue.record("expected the toast")
+      return
+    }
+    #expect(toast.kind == .accessibilityToast)
+    #expect(toast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(toast.action?.action == .grantAccessibility)
+    #expect(shown.state.pipelineIntent == .accessibilityToastUntranslated)
+
+    var suppressed = Self.makeReducer()
+    let plan = suppressed.reduceAccessibilityNotice(untranslated: true, showingToast: { false })
+    guard case .notice(let fallback)? = suppressed.state.current?.content else {
+      Issue.record("expected the fallback")
+      return
+    }
+    #expect(fallback.text == "Copied. Press \u{2318}V to paste. " + translation)
+    #expect(fallback.action == nil)
+    #expect(plan.announcement?.text == fallback.text)
+    #expect(suppressed.state.pipelineIntent == .accessibilityToastUntranslated)
+    // The SAME clipboard-fallback pill an ordinary take draws there: kind, width rule and dwell,
+    // not a warning pill. Only the words differ.
+    var ordinary = Self.makeReducer()
+    _ = ordinary.reduceAccessibilityNotice(showingToast: { false })
+    let ordinaryPill = try #require(ordinary.state.current)
+    let untranslatedPill = try #require(suppressed.state.current)
+    guard case .notice(let ordinaryNotice) = ordinaryPill.content else {
+      Issue.record("expected the ordinary fallback")
+      return
+    }
+    #expect(fallback.kind == .processing)
+    #expect(fallback.kind == ordinaryNotice.kind)
+    #expect(fallback.severity == ordinaryNotice.severity)
+    #expect(fallback.isMultiline == ordinaryNotice.isMultiline)
+    #expect(untranslatedPill.expiry == ordinaryPill.expiry)
+    #expect(untranslatedPill.requestedWidth == ordinaryPill.requestedWidth)
+    #expect(ordinaryNotice.text == "Copied. Press \u{2318}V to paste")
+    // A setup card cannot replace the toast or its fallback while the toast intent holds.
+    #expect(
+      shown.reduce(.polishSetupCard(PolishSetupCardModel(problem: .cloudKeyMissing(.openAI))))
+        .didChange == false)
+    guard case .notice(let stillToast)? = shown.state.current?.content else {
+      Issue.record("the setup card replaced the toast")
+      return
+    }
+    #expect(stillToast.text == "Auto-paste needs Accessibility. " + translation)
+    #expect(stillToast.action?.action == .grantAccessibility)
+    // An ordinary take's toast, or its fallback, holds the slot the same way, so a setup-blocked
+    // ordinary take whose card is offered meets a refusal there too: the untranslated take's
+    // withheld card shows nothing an ordinary take would have shown.
+    var ordinaryToast = Self.makeReducer()
+    _ = ordinaryToast.reduceAccessibilityNotice(showingToast: { true })
+    for var holder in [ordinaryToast, ordinary] {
+      #expect(holder.state.pipelineIntent == .accessibilityToast)
+      #expect(
+        holder.reduce(.polishSetupCard(PolishSetupCardModel(problem: .cloudKeyMissing(.openAI))))
+          .didChange == false)
+      guard case .notice(let held)? = holder.state.current?.content else {
+        Issue.record("the setup card replaced an ordinary take's notice")
+        return
+      }
+      #expect(
+        held.text == "Auto-paste needs Accessibility" || held.text == "Copied. Press \u{2318}V to paste")
+    }
+    // A duplicate push of the same notice costs nothing.
+    var ask = 0
+    #expect(
+      suppressed.reduceAccessibilityNotice(
+        untranslated: true, showingToast: { ask += 1; return true }).didChange == false)
+    #expect(ask == 0)
+  }
+
   @Test("a suppressed accessibility toast still commits the toast intent")
   func suppressedToastCommitsTheToastIntent() {
     var r = Self.makeReducer()

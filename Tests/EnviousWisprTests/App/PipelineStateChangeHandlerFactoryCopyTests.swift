@@ -118,6 +118,96 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
     #expect(box.reasons.isEmpty)
   }
 
+  /// #5005 §3.7: a factory-built handler given the production lead sentences (the dispatch's
+  /// narrator mapping) schedules one warning whose words repeat the disclosure it replaces, in
+  /// the narrator's own sentences, then the translation sentence.
+  @Test(
+    "a failed translation's one warning repeats the narrator's words for the disclosure it replaces"
+  )
+  func translationWarningUsesNarratorWords() {
+    let translation = PolishNotice.translationFailureText
+    let cases:
+      [(
+        tier: String, historyFailed: Bool, disclosure: CompletionInterruptionDisclosure?,
+        lead: String?
+      )] = [
+        // A data-loss disclosure keeps main's delayed warning and carries the translation fact; a
+        // plain paste or clipboard fallback is shown at completion (asserted below).
+        ("clipboard_only", true, nil, "Couldn’t save to history"),
+        (
+          "direct", false, .deviceRemoved,
+          DictationNarrator.copy(
+            for: .interruptedTail(disclosure: .deviceRemoved, alsoTrimmedLead: false))
+        ),
+        ("direct", true, nil, "Couldn’t save to history"),
+      ]
+    for item in cases {
+      let box = WarningBox()
+      let handler = makeHandler(recording: box)
+      handler.handle(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: .hidden,
+        lastPolishNotice: PolishNotice(
+          leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+        currentTranscript: Transcript(
+          text: "hello", backendType: .parakeet,
+          metrics: ExecutionMetrics(pasteTier: item.tier)),
+        historySaved: !item.historyFailed,
+        historySaveReason: item.historyFailed ? "Couldn’t save to history" : nil,
+        interruptionDisclosure: item.disclosure,
+        translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+      let expected = PipelineStateChangeHandler.translationDisclosure(
+        lead: item.lead, setupReason: nil)
+      #expect(box.reasons == [.translationFailed(message: expected)], "\(item)")
+      #expect(expected.hasSuffix(translation))
+      if let lead = item.lead { #expect(expected.hasPrefix(lead), "\(item)") }
+    }
+    // The Accessibility fallback is not a disclosure the warning replaces: the toast keeps its
+    // Grant button and says the translation fact itself, so the dispatch maps it to no lead and
+    // a factory-built handler schedules no warning for it.
+    #expect(PipelineStateChangeDispatch.translationLeadSentence(for: .accessibilityToast) == nil)
+    let axBox = WarningBox()
+    let terms = makeHandler(recording: axBox).handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: PolishNotice(
+        leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+      currentTranscript: Transcript(
+        text: "hello", backendType: .parakeet,
+        metrics: ExecutionMetrics(pasteTier: "clipboard_only_ax_denied")),
+      historySaved: true,
+      historySaveReason: nil,
+      interruptionDisclosure: nil,
+      translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+    #expect(axBox.reasons.isEmpty)
+    #expect(terms.withholdsSetupCard)
+    #expect(terms.translationNotice == nil)
+    // #5005: a plain paste, or a clipboard fallback saying "Copied", shows the translation fact
+    // as ONE notice at completion, so nothing reaches the delayed slot.
+    for tier in ["direct", "clipboard_only"] {
+      let copyBox = WarningBox()
+      let copyTerms = makeHandler(recording: copyBox).handle(
+        to: PipelineState.complete,
+        pipelineOverlayIntent: .hidden,
+        lastPolishNotice: PolishNotice(
+          leadIn: .skipped, text: "Provider detail.", isTranslationFailure: true),
+        currentTranscript: Transcript(
+          text: "hello", backendType: .parakeet,
+          metrics: ExecutionMetrics(pasteTier: tier)),
+        historySaved: true,
+        historySaveReason: nil,
+        interruptionDisclosure: nil,
+        translationLeadSentence: PipelineStateChangeDispatch.translationLeadSentence(for:))
+      #expect(copyBox.reasons.isEmpty, "\(tier)")
+      #expect(copyTerms.withholdsSetupCard, "\(tier)")
+    }
+    #expect(
+      PipelineStateChangeHandler.translationDisclosure(
+        lead: PipelineStateChangeDispatch.translationLeadSentence(for: .clipboardFallback),
+        setupReason: nil
+      ).hasPrefix(DictationNarrator.clipboardFallbackText))
+  }
+
   // MARK: - #1714: the terminal stamps, driven through the PRODUCTION owners
   //
   // Asserting `TelemetryService` directly proves the SERVICE carries the field.

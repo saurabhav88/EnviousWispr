@@ -184,7 +184,7 @@ struct SettingsShellEnglishTests {
   func keybindConflicts() {
     let names: [ShortcutRole: String] = [
       .record: "the recording keybind", .cancel: "the cancel keybind",
-      .recordUnpolished: "Record without AI Polish",
+      .recordUnpolished: "Record without AI Polish", .recordTranslated: "Record and translate",
       .quickAdd: "the add-a-word keybind", .pasteLast: "Paste last dictation",
       .copyLast: "Copy last dictation",
     ]
@@ -204,5 +204,66 @@ struct SettingsShellEnglishTests {
     #expect(String(localized: InputSocketCopy.labelResource) == "Mic is on")
     #expect(InputSocketCopy.optionLabel(index: 0) == "Input 1")
     #expect(InputSocketCopy.helper(deviceName: "Studio") == "Remembered for Studio.")
+  }
+
+  /// #5005: the Record and translate row, its language line, the greyed reason and the History
+  /// banner, plus the keybind's capture, conflict and refusal sentences. English typed out here;
+  /// German, Spanish and French must each have a translated catalog entry, and no new copy may
+  /// carry an em or en dash.
+  static let recordTranslateEnglish: [String] = [
+    "Record and translate",
+    "Optional. Translates one dictation into the language you choose.",
+    "Starts and stops dictation using your Recording mode above, then translates that dictation into the language you choose. Needs a cloud AI model in AI Polish. The key does nothing until then. Very short dictations stay in the spoken language. Leave unset if you do not need it.",
+    "Translate into",
+    "To turn this on, choose a cloud model in [AI Polish](enviouswispr://settings/ai-polish).",
+    "Change translation language, %@",
+    "Translation moved to Keybinds",
+    "Your normal record key no longer translates. To translate one dictation, set a key for Record and translate in Keybinds. Your language, %@, is already chosen.",
+    "Open Keybinds",
+    "Record and translate keybind",
+    "Not active: Record and translate (%@) uses these keys. Choose another.",
+    "Record and translate (%@) isn't working. macOS says this key combination is already taken. Choose another.",
+    "Already used by Record and translate. Choose another.",
+    "Clashes with Record and translate: one needs a key the other uses on its own.",
+  ]
+
+  @Test("Record and translate copy keeps its English and has German, Spanish and French")
+  func recordTranslateCopy() throws {
+    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedTitle) == Self.recordTranslateEnglish[0])
+    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedShort) == Self.recordTranslateEnglish[1])
+    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedHelp) == Self.recordTranslateEnglish[2])
+    #expect(String(localized: KeybindsSettingsCopy.translateIntoLabel) == Self.recordTranslateEnglish[3])
+    #expect(String(localized: KeybindsSettingsCopy.translateUnavailable) == Self.recordTranslateEnglish[4])
+    #expect(KeybindsSettingsCopy.translateUnavailablePlain == "To turn this on, choose a cloud model in AI Polish.")
+    #expect(KeybindsSettingsCopy.changeTranslateLanguage("Spanish") == "Change translation language, Spanish")
+    #expect(String(localized: KeybindsSettingsCopy.translateIntoChange) == "Change")
+    let url = RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")
+    let catalog = try #require(
+      try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let strings = try #require(catalog["strings"] as? [String: Any])
+    #expect(strings.count > 1000, "positive control: the catalog was read")
+    for key in Self.recordTranslateEnglish {
+      #expect(!key.contains("\u{2014}") && !key.contains("\u{2013}"), "dash in \(key)")
+      let entry = strings[key] as? [String: Any]
+      let localizations = entry?["localizations"] as? [String: Any]
+      for language in ["de", "es", "fr"] {
+        let unit = (localizations?[language] as? [String: Any])?["stringUnit"] as? [String: Any]
+        let value = unit?["value"] as? String ?? ""
+        #expect(unit?["state"] as? String == "translated" && !value.isEmpty, "\(language): \(key)")
+        #expect(!value.contains("\u{2014}") && !value.contains("\u{2013}"), "dash in \(language): \(key)")
+        #expect(key.contains("%@") == value.contains("%@"), "placeholder lost in \(language): \(key)")
+        if key == Self.recordTranslateEnglish[4] {
+          // The link target survives translation: exactly one link, to the AI Polish page.
+          #expect(value.contains("(enviouswispr://settings/ai-polish)"), "link target lost in \(language)")
+          let parsed = try? AttributedString(markdown: value)
+          let links = parsed?.runs.compactMap(\.link) ?? []
+          #expect(links.map(\.absoluteString) == ["enviouswispr://settings/ai-polish"], "\(language): \(value)")
+        }
+      }
+    }
+    // The removed AI Polish picker's strings left the catalog with it.
+    for gone in ["Dictation output language", "Same as spoken"] {
+      #expect(strings[gone] == nil, "\(gone) is still in the catalog")
+    }
   }
 }

@@ -349,6 +349,9 @@
   "mac-ctl-record-unpolished-keybind": [
    "recordUnpolishedKeybind"
   ],
+  "mac-ctl-record-translated-keybind": [
+   "recordTranslatedKeybind"
+  ],
   "mac-ctl-cancel-keybind": [
    "cancelKeybind"
   ],
@@ -765,9 +768,6 @@
   ],
   "mac-ctl-delete-all-meeting-audio": [
    "deleteRecordings.meetings"
-  ],
-  "mac-ctl-dictation-output-language": [
-   "dictationOutputLanguage"
   ]
  },
  "newSurfaces": {
@@ -780,6 +780,11 @@
    "kind": "control",
    "parent": "mac-sec-kb-recording",
    "label": "Record without AI Polish"
+  },
+  "mac-ctl-record-translated-keybind": {
+   "kind": "control",
+   "parent": "mac-sec-kb-recording",
+   "label": "Record and translate"
   },
   "mac-ctl-fix-learned-words": {
    "kind": "control",
@@ -1000,11 +1005,6 @@
    "kind": "control",
    "parent": "mac-sec-recording-storage",
    "label": "Delete all meeting audio [Delete recordings row; confirms; meetings, notes and summaries stay]"
-  },
-  "mac-ctl-dictation-output-language": {
-   "kind": "control",
-   "parent": "mac-page-ai-polish",
-   "label": "Dictation output language"
   },
   "mac-ctl-unload-polish-model": {
    "kind": "control",

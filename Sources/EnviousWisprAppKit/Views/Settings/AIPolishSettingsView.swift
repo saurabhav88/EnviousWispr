@@ -388,7 +388,6 @@ enum OllamaModelPickerPresentation {
 /// LLM provider configuration, API keys, Ollama wizard, and prompt editing.
 struct AIPolishSettingsView: View {
   @Environment(SettingsManager.self) private var settings
-  @Environment(SetupCoordinator.self) private var setup
 
   /// #2772 chunk 1: the setup editor's state, owned here and handed to both of its
   /// holes and to the lifecycle modifier. See `ProviderSetup.swift`.
@@ -401,10 +400,6 @@ struct AIPolishSettingsView: View {
 
   var body: some View {
     @Bindable var settings = settings
-    let canTranslate = Self.canTranslate(
-      provider: settings.llmProvider, ollamaModel: settings.ollamaModel,
-      ollama: setup.ollamaSetup)
-
     SettingsContentView {
       // ── AI Polish master switch (slide toggle, on its own card) ──
       BrandedSection {
@@ -458,37 +453,6 @@ struct AIPolishSettingsView: View {
         }
         ProviderSetupSection(model: setupModel)
       }
-
-      BrandedSection {
-        BrandedRow(showDivider: false) {
-          SettingsRow(
-            map: .id(.dictationOutputLanguage),
-            icon: "globe",
-            runtimeShort: String(
-              localized: canTranslate
-                ? SettingsItemCopy.AIPolish.translationSummary
-                : SettingsItemCopy.AIPolish.translationUnavailable),
-            resolvedHelp: String(localized: SettingsItemCopy.AIPolish.translationHelp)
-          ) {
-            if canTranslate {
-              SettingsMenuPicker(
-                title: String(localized: SettingsItemCopy.AIPolish.translationTitle),
-                selection: $settings.dictationTranslationTarget,
-                valueLabel: translationLabel(settings.dictationTranslationTarget)
-              ) {
-                Text(SettingsItemCopy.AIPolish.translationSameAsSpoken)
-                  .tag(DictationTranslationTarget?.none)
-                ForEach(Self.translationLanguageRows, id: \.code) { row in
-                  Text(verbatim: row.displayName)
-                    .tag(DictationTranslationTarget(rawValue: row.code))
-                }
-              }
-              .accessibilityLabel(Text(SettingsItemCopy.AIPolish.translationTitle))
-              .settingsArrivalFocusControl()
-            }
-          }
-        }
-      }
     }
     .modifier(ProviderSetupLifecycle(model: setupModel))
     // #3438: the leave dialog says "key not saved yet" when a typed key was not saved. Only
@@ -496,33 +460,6 @@ struct AIPolishSettingsView: View {
     .preference(
       key: PolishSetupUnsavedKeyDraftKey.self,
       value: setupModel.hasUnsavedKeyDraft(for: settings.llmProvider))
-  }
-
-  /// The catalog's language rows in picker order. English (UK) is a spelling of English, not a
-  /// language the cloud engine can be asked for, so it is not here (`lockCode == code` drops it).
-  static var translationLanguageRows: [LanguageCatalog.Entry] {
-    LanguageCatalog.sortedForDisplay.filter { $0.code == $0.lockCode }
-  }
-
-  /// The row is usable for Claude, OpenAI and Gemini, and for Ollama only when the selected model
-  /// is hosted and the prompt planner would send it the cloud prompt (an S1-mini or EG-1 id never
-  /// is), the same decision the take makes (#5005).
-  static func canTranslate(
-    provider: LLMProvider, ollamaModel: String, ollama: OllamaSetupService
-  ) -> Bool {
-    guard provider.supportsDictationTranslation else { return false }
-    guard provider == .ollama else { return true }
-    return ollama.modelIsHosted(ollamaModel)
-      && DefaultPromptPlanner.family(
-        for: .ollama, modelID: ollamaModel, ollamaIsRemote: true, egOneFamily: .egOneFixed)
-        == .cloudFixed
-  }
-
-  private func translationLabel(_ target: DictationTranslationTarget?) -> String {
-    guard let target else {
-      return String(localized: SettingsItemCopy.AIPolish.translationSameAsSpoken)
-    }
-    return LanguageCatalog.entry(for: target.rawValue).displayName
   }
 }
 

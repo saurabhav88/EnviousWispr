@@ -156,6 +156,8 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case recordingModeToggle = "recordingMode.toggle"
   case recordKeybind = "recordKeybind"
   case recordUnpolishedKeybind = "recordUnpolishedKeybind"
+  // #5005: the Record and translate keybind row, registered even while its key is greyed.
+  case recordTranslatedKeybind = "recordTranslatedKeybind"
   case cancelKeybind = "cancelKeybind"
   case escapeRecovery = "escapeRecovery"
   case quickAddKeybind = "quickAddKeybind"
@@ -197,7 +199,6 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case meetingCallApps = "meetingCallApps"
   case enableAIPolish = "enableAIPolish"
   case aiPolishProvider = "aiPolishProvider"
-  case dictationOutputLanguage = "dictationOutputLanguage"
   case aiPolishProviderEgOne = "aiPolishProvider.egOne"
   case aiPolishProviderS1Mini = "aiPolishProvider.s1Mini"
   case aiPolishProviderAppleIntelligence = "aiPolishProvider.appleIntelligence"

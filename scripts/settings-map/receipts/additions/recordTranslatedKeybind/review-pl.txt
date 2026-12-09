@@ -1,0 +1,14 @@
+{
+  "language": "pl",
+  "title": "nagrywanie z tłumaczeniem",
+  "words": [
+    "język docelowy",
+    "język tłumaczenia",
+    "tłumaczenie dyktowanego tekstu"
+  ],
+  "phrases": [
+    "skrót do dyktowania z tłumaczeniem na inny język",
+    "chcę mieć podyktowany tekst w innym języku",
+    "jak przetłumaczyć tylko to, co teraz podyktuję"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "language": "cs",
+  "title": "nahrát a přeložit",
+  "words": [
+    "překlad diktátu",
+    "jazyk překladu",
+    "výstupní jazyk"
+  ],
+  "phrases": [
+    "klávesová zkratka pro diktování s překladem do jiného jazyka",
+    "chci mít nadiktovaný text v jiném jazyce",
+    "jak přeložit jen jeden diktát"
+  ]
+}

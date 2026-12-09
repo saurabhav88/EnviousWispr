@@ -366,6 +366,9 @@ final class DictationLifecycleCoordinator {
     case .accessibilityToast:
       // Carries a once-per-session showing policy the director owns.
       recordingOverlay.present(.accessibilityNotice)
+    case .accessibilityToastUntranslated:
+      // #5005: the same policy and Grant button; the words also say the translation fact.
+      recordingOverlay.present(.accessibilityNoticeUntranslated)
     case .warning(let reason):
       recordingOverlay.present(.warning(reason: reason))
     case .error(let reason):

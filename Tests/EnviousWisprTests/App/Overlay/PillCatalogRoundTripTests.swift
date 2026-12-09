@@ -33,6 +33,7 @@ struct PillCatalogRoundTripTests {
     .processing(phase: .transcribing),
     .clipboardFallback,
     .accessibilityToast,
+    .accessibilityToastUntranslated,
     .warning(reason: .polishFailed),
     .error(reason: .asrFailed),
     .advisory(reason: .zeroSignal),
@@ -89,5 +90,22 @@ struct PillCatalogRoundTripTests {
   private static func isRecording(_ intent: OverlayIntent) -> Bool {
     if case .recording = intent { return true }
     return false
+  }
+
+  /// #5005: `PillCatalog.untranslatedDisclosure` repeats the completion warning's join because
+  /// the owner is main-actor and internal to the pipeline module. Pinned against that owner for
+  /// every lead the reducer passes, and for no lead.
+  @MainActor
+  @Test(
+    "the Undo translation wording joins its lead exactly as the completion warning does",
+    arguments: [
+      nil, DictationNarrator.clipboardFallbackText, DictationNarrator.remoteCopiedText,
+      DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: true),
+      DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: false),
+    ] as [String?])
+  func untranslatedDisclosureMatchesTheCompletionOwner(lead: String?) {
+    #expect(
+      PillCatalog.untranslatedDisclosure(lead: lead)
+        == PipelineStateChangeHandler.translationDisclosure(lead: lead, setupReason: nil))
   }
 }

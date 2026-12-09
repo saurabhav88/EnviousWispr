@@ -1,0 +1,14 @@
+{
+  "language": "pt",
+  "title": "gravar e traduzir",
+  "words": [
+    "tradução do ditado",
+    "idioma de saída",
+    "língua de destino"
+  ],
+  "phrases": [
+    "atalho para ditar e traduzir para outro idioma",
+    "traduzir só um ditado",
+    "fazer o texto ditado sair em outro idioma"
+  ]
+}

@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -153,7 +154,258 @@ struct EscapeRecoveryPlanRoutingTests {
     #expect(plan.effects.contains(.reportEscapeRecoveryCompleted(outcome: .abandoned)))
   }
 
+  /// #5005 (Codex whole-diff P2-3): a Record and translate take concluded by Escape Recovery
+  /// whose translation failed (the model echoed the source, say) must plan exactly as the same
+  /// take without the translation fact, so no translation warning replaces or cuts short the
+  /// Undo offer. Enumerated over every warning-slot input the planner reads, because the
+  /// regression was a warning the plan already held being rewritten, not a new one appearing.
+  @Test("a failed translation never changes an Escape Recovery plan")
+  func failedTranslationLeavesRecoveryPlanUnchanged() {
+    enum Delivery: CaseIterable {
+      case pasted, accessibility, copiedByPreference, copyNotConfirmed
+      case standard, remoteCopied, screenSharingOff, screenSharingUnreadable, suppressed
+    }
+    let outcomes: [EscapeRecoveryTerminalOutcome] = [
+      .saved, .empty, .transcriptionFailed, .saveFailed, .abandoned,
+    ]
+    #expect(outcomes.count == EscapeRecoveryTerminalOutcome.allCases.count)
+    let tones: [PolishFailureReason.LeadIn] = [.failed, .skipped]
+    let interruptions: [CompletionInterruptionDisclosure?] = [
+      nil, .deviceRemoved, .otherInterruption,
+    ]
+    var compared = 0
+    var heldAWarning = 0
+    for outcome in outcomes {
+      for tone in tones {
+        for delivery in Delivery.allCases {
+          for historySaved in [true, false] {
+            for salvagedLead in [false, true] {
+              for interruption in interruptions {
+                for blocked in [false, true] {
+                  func plan(_ notice: PolishNotice) -> PipelineStateChangePlan {
+                    let fallbackReason: ClipboardFallbackReason? =
+                      switch delivery {
+                      case .standard: .standard
+                      case .remoteCopied: .remoteCopied
+                      case .screenSharingOff: .screenSharingClipboardOff
+                      case .screenSharingUnreadable: .screenSharingClipboardUnreadable
+                      case .suppressed: .suppressedByNewerWrite
+                      default: nil
+                      }
+                    let copy: Bool? =
+                      switch delivery {
+                      case .copiedByPreference: true
+                      case .copyNotConfirmed: false
+                      default: nil
+                      }
+                    return PipelineStateChangePlanner.plan(
+                      to: PipelineState.complete,
+                      pipelineOverlayIntent: .hidden,
+                      isClipboardFallback: fallbackReason != nil,
+                      clipboardFallbackReason: fallbackReason ?? .standard,
+                      isAccessibilityToast: delivery == .accessibility,
+                      lastPolishNotice: notice,
+                      hasCurrentTranscript: true,
+                      historySaved: historySaved,
+                      historySaveReason: historySaved ? nil : "disk full",
+                      salvagedLead: salvagedLead,
+                      interruptionDisclosure: interruption,
+                      escapeRecoveryOutcome: outcome,
+                      polishSetupBlocked: blocked,
+                      clipboardCopy: copy,
+                      clipboardPolishReason: copy == nil ? nil : "OpenAI timed out",
+                      polishSetupReason: blocked ? "OpenAI needs an API key" : nil)
+                  }
+                  let translate = plan(
+                    PolishNotice(
+                      leadIn: tone, text: "Couldn’t translate.", isTranslationFailure: true))
+                  let ordinary = plan(PolishNotice(leadIn: tone, text: "Couldn’t translate."))
+                  #expect(
+                    translate == ordinary,
+                    "\(outcome.rawValue) \(tone) \(delivery) saved:\(historySaved) lead:\(salvagedLead) interrupted:\(String(describing: interruption)) blocked:\(blocked)"
+                  )
+                  #expect(!translate.schedulesTranslationWarning)
+                  #expect(!translate.showsUntranslatedAccessibilityToast)
+                  #expect(!translate.effects.contains {
+                    if case .deferTranslationWarning = $0 { return true }
+                    return false
+                  })
+                  if ordinary.effects.contains(where: {
+                    switch $0 {
+                    case .schedulePolishFailedWarning, .scheduleClipboardPolishWarning,
+                      .scheduleHistorySaveFailedWarning, .scheduleInterruptionWarning,
+                      .scheduleSalvagedLeadWarning:
+                      true
+                    default: false
+                    }
+                  }) {
+                    heldAWarning += 1
+                  }
+                  compared += 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // 5 outcomes x 2 tones x 9 deliveries x 2 saves x 2 leads x 3 interruptions x 2 = 2160.
+    #expect(compared == 2160)
+    // Control: the enumeration reaches plans that already hold a warning-slot effect, the case
+    // the finding was about, so equality is not passing on warning-free plans only.
+    #expect(heldAWarning > 0)
+  }
+
+  /// #5005 (Codex whole-diff round 2, P2-1): finalization now CREATES a notice for a translate
+  /// take whose output was whitespace or an echo of the source, where main left the notice nil.
+  /// An Escape Recovery completion must plan from main's notice, so the created notice gives the
+  /// same plan as no notice at all, over every input the planner reads. Before the fix, Step 1
+  /// scheduled the generic polish warning from it, which could replace the Undo offer.
+  @Test("a notice created only for a failed translation plans like no notice on Escape Recovery")
+  func createdTranslationNoticeEqualsNoNoticeOnRecovery() {
+    enum Delivery: CaseIterable {
+      case pasted, accessibility, copiedByPreference, copyNotConfirmed
+      case standard, remoteCopied, screenSharingOff, screenSharingUnreadable, suppressed
+    }
+    let outcomes: [EscapeRecoveryTerminalOutcome] = [
+      .saved, .empty, .transcriptionFailed, .saveFailed, .abandoned,
+    ]
+    #expect(outcomes.count == EscapeRecoveryTerminalOutcome.allCases.count)
+    let interruptions: [CompletionInterruptionDisclosure?] = [
+      nil, .deviceRemoved, .otherInterruption,
+    ]
+    var compared = 0
+    for outcome in outcomes {
+      for delivery in Delivery.allCases {
+        for historySaved in [true, false] {
+          for salvagedLead in [false, true] {
+            for interruption in interruptions {
+              for blocked in [false, true] {
+                func plan(_ notice: PolishNotice?, recovery: Bool = true)
+                  -> PipelineStateChangePlan
+                {
+                  let fallbackReason: ClipboardFallbackReason? =
+                    switch delivery {
+                    case .standard: .standard
+                    case .remoteCopied: .remoteCopied
+                    case .screenSharingOff: .screenSharingClipboardOff
+                    case .screenSharingUnreadable: .screenSharingClipboardUnreadable
+                    case .suppressed: .suppressedByNewerWrite
+                    default: nil
+                    }
+                  let copy: Bool? =
+                    switch delivery {
+                    case .copiedByPreference: true
+                    case .copyNotConfirmed: false
+                    default: nil
+                    }
+                  return PipelineStateChangePlanner.plan(
+                    to: PipelineState.complete,
+                    pipelineOverlayIntent: .hidden,
+                    isClipboardFallback: fallbackReason != nil,
+                    clipboardFallbackReason: fallbackReason ?? .standard,
+                    isAccessibilityToast: delivery == .accessibility,
+                    lastPolishNotice: notice,
+                    hasCurrentTranscript: true,
+                    historySaved: historySaved,
+                    historySaveReason: historySaved ? nil : "disk full",
+                    salvagedLead: salvagedLead,
+                    interruptionDisclosure: interruption,
+                    escapeRecoveryOutcome: recovery ? outcome : nil,
+                    polishSetupBlocked: blocked,
+                    clipboardCopy: copy,
+                    clipboardPolishReason: copy == nil ? nil : "OpenAI timed out",
+                    polishSetupReason: blocked ? "OpenAI needs an API key" : nil)
+                }
+                // Whitespace output and an echoed source both end in exactly this notice
+                // (pinned in `KernelFinalizationWiringTests.untranslatedTranslateTakeWarns`).
+                let created = plan(.untranslatedOnly)
+                let none = plan(nil)
+                #expect(
+                  created == none,
+                  "\(outcome.rawValue) \(delivery) saved:\(historySaved) lead:\(salvagedLead) interrupted:\(String(describing: interruption)) blocked:\(blocked)"
+                )
+                #expect(!created.effects.contains(.schedulePolishFailedWarning))
+                compared += 1
+              }
+            }
+          }
+        }
+      }
+    }
+    // 5 outcomes x 9 deliveries x 2 saves x 2 leads x 3 interruptions x 2 = 1080.
+    #expect(compared == 1080)
+    // Control: the same created notice DOES change an ordinary (non-recovery) completion, so the
+    // equality above is the recovery rule at work, not an input the planner ignores.
+    let ordinaryCreated = PipelineStateChangePlanner.plan(
+      to: PipelineState.complete, pipelineOverlayIntent: .hidden, isClipboardFallback: false,
+      isAccessibilityToast: false, lastPolishNotice: .untranslatedOnly,
+      hasCurrentTranscript: true, historySaved: true, historySaveReason: nil)
+    let ordinaryNone = PipelineStateChangePlanner.plan(
+      to: PipelineState.complete, pipelineOverlayIntent: .hidden, isClipboardFallback: false,
+      isAccessibilityToast: false, lastPolishNotice: nil,
+      hasCurrentTranscript: true, historySaved: true, historySaveReason: nil)
+    #expect(ordinaryCreated != ordinaryNone)
+  }
+
+  /// The literal shapes the recovery rule maps notices to, from independent expectations.
+  @Test("Escape Recovery plans from the notice without its translation fact")
+  func noticeWithoutTranslationFactLiterals() {
+    #expect(PipelineStateChangePlanner.noticeWithoutTranslationFact(nil) == nil)
+    #expect(PipelineStateChangePlanner.noticeWithoutTranslationFact(.untranslatedOnly) == nil)
+    let provider = PolishNotice(leadIn: .failed, text: "OpenAI timed out.")
+    #expect(PipelineStateChangePlanner.noticeWithoutTranslationFact(provider) == provider)
+    #expect(
+      PipelineStateChangePlanner.noticeWithoutTranslationFact(
+        PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key.", isTranslationFailure: true))
+        == PolishNotice(leadIn: .skipped, text: "OpenAI needs an API key."))
+    // The created notice is the translation sentence with the failed tone, nothing else.
+    #expect(
+      PolishNotice.untranslatedOnly
+        == PolishNotice(
+          leadIn: .failed, text: "Couldn’t translate. Your original-language text was kept.",
+          isTranslationFailure: true))
+  }
+
   // MARK: Handler
+
+  @Test("a saved recovery whose translate take echoed schedules no warning over the Undo offer")
+  func handlerSchedulesNoWarningForCreatedTranslationNotice() {
+    let recorder = Recorder()
+    var warnings: [RecordingWarningReason] = []
+    var overlays: [OverlayIntent] = []
+    let handler = PipelineStateChangeHandler(
+      showOverlay: { overlays.append($0) },
+      cancelPendingWarning: {},
+      schedulePolishFailedWarning: { warnings.append($0) },
+      refreshCompletedTranscript: { t, _ in recorder.completedAppends.append(t) },
+      reportDictationCompleted: { _ in },
+      reportPipelineFailed: { _ in },
+      scheduleHistorySaveFailedWarning: { _ in },
+      refreshPendingTranscript: { t, _, onLive in recorder.pendingAppends.append(t); onLive?() },
+      presentEscapeRecoveryPill: { recorder.pillPayloads.append($0) },
+      reportEscapeRecoveryCompleted: { outcome, _ in recorder.outcomes.append(outcome) })
+    let transcript = Transcript(text: "held, not pasted")
+    let payload = CancelUndoPayload(
+      transcriptID: transcript.id, targetApp: nil, targetElement: nil, targetWindow: nil,
+      takeFacts: .testNone)
+
+    let terms = handler.handle(
+      to: PipelineState.complete,
+      pipelineOverlayIntent: .hidden,
+      lastPolishNotice: .untranslatedOnly,
+      currentTranscript: transcript,
+      historySaved: true,
+      historySaveReason: nil,
+      escapeRecoveryCompletion: .saved(payload),
+      translationLeadSentence: { _ in "Lead." })
+
+    #expect(warnings.isEmpty, "nothing may replace the Undo offer")
+    #expect(overlays == [.hidden])
+    #expect(recorder.pillPayloads.map(\.transcriptID) == [transcript.id])
+    #expect(terms.withholdsSetupCard == false)
+    #expect(terms.translationNotice == nil)
+  }
 
   @Test("the handler routes a saved completion to the pending append, the pill and the report")
   func handlerRoutesSavedCompletion() {

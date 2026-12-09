@@ -196,7 +196,8 @@ enum SettingsDefaultValues {
   static let whisperKitLanguage = "en"
   // #3124: American spelling unless the user picks English (UK); only in force with an English lock.
   static let englishSpelling: EnglishSpelling = .american
-  static let dictationTranslationTarget: DictationTranslationTarget? = nil
+  // #5005: the Record and translate key's language on a fresh install; never "none".
+  static let translateKeyTarget: DictationTranslationTarget = .english
 
   static let selectedInputDeviceUID = ""
   static let preferredInputDeviceIDOverride = ""

@@ -1,0 +1,14 @@
+{
+  "language": "fi",
+  "title": "tallenna ja käännä",
+  "words": [
+    "kohdekieli",
+    "sanelun käännös",
+    "sanelun kääntäminen"
+  ],
+  "phrases": [
+    "pikanäppäin sanelun kääntämiseen",
+    "haluan sanellun tekstin toisella kielellä",
+    "valitse sanelun käännöskieli"
+  ]
+}

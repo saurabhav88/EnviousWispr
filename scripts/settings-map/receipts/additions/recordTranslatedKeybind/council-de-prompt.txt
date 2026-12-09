@@ -1,0 +1,8 @@
+You are reviewing German Settings-search vocabulary for a macOS dictation app (EnviousWispr). Each block lists short "words" and everyday "phrases" a German user might type into the app's Settings search to find one place. Use du-form, no dashes, no question marks, lowercase except nouns. The interface title is supplied separately and is not part of the block.
+
+Context: Tastaturkürzel > Aufnahme has an optional shortcut row "Aufnehmen und übersetzen" (description: "Optional. Übersetzt ein einzelnes Diktat in die Sprache, die du wählst."). Pressing that shortcut records one dictation, and the text is translated into a target language chosen on the same row (default English) before it is typed. Only dictations started with this shortcut are translated. It needs a cloud AI model chosen in KI-Nachbearbeitung; otherwise the row is greyed out. It does NOT change the spoken (dictation) language or the app language. Neighbouring rows: "Aufnahme starten / stoppen", "Ohne KI-Nachbearbeitung aufnehmen", "Aufnahme abbrechen".
+
+1. Place: the shortcut row „Aufnehmen und übersetzen“.
+   Block: {"words": ["Diktatübersetzung", "Diktat übersetzen", "Zielsprache", "Ausgabesprache"], "phrases": ["Tastenkürzel zum Diktieren mit Übersetzung", "übersetze nur dieses Diktat", "wähle die Ausgabesprache für übersetzte Diktate"]}
+
+For each numbered place answer with the corrected block as one JSON object on one line (same shape), then one short sentence if you changed something. If it is right, repeat it unchanged.

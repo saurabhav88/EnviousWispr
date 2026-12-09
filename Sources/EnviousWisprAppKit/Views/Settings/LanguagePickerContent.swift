@@ -270,6 +270,49 @@ extension LanguagePickerContent {
   }
 }
 
+// MARK: - Record and translate (#5005)
+
+extension LanguagePickerContent {
+  /// The languages the Record and translate key can translate into, in picker order. English (UK)
+  /// is a spelling of English, not a language the cloud engine can be asked for, so it is not here
+  /// (`lockCode == code` drops it).
+  static var translationLanguageRows: [LanguageCatalog.Entry] {
+    LanguageCatalog.sortedForDisplay.filter { $0.code == $0.lockCode }
+  }
+
+  /// #5005: the Record and translate key's language window. Every translation language, searched
+  /// by `LanguageLockOptions.pickerRows` (the dictation window's own search), one row selected (the
+  /// key's saved language, English by default), no Automatic and no Recent. A choice writes only
+  /// the key's language (`select`, which persists `translateKeyTarget`), then closes the window.
+  @MainActor
+  static func translateKey(
+    query: String, selected: DictationTranslationTarget,
+    select: @escaping @MainActor (DictationTranslationTarget) -> Void
+  ) -> LanguagePickerContent {
+    let matching = Set(
+      LanguageLockOptions.pickerRows(lockableCodes: nil, query: query, offersEnglishUK: false)
+        .map(\.code))
+    let rows = translationLanguageRows.filter { matching.contains($0.code) }.compactMap {
+      entry -> LanguagePickerRow? in
+      guard let target = DictationTranslationTarget(rawValue: entry.code) else { return nil }
+      return dictationRow(entry, isSelected: target == selected) { select(target) }
+    }
+    return LanguagePickerContent(
+      title: String(localized: KeybindsSettingsCopy.translateIntoLabel), contextSubtitle: nil,
+      autoRow: nil, recents: [], heading: String(localized: "ALL LANGUAGES"),
+      emptySearchText: String(localized: "No language matches your search."), rows: rows)
+  }
+
+  /// A Record and translate language choice: persist it, then close the window.
+  @MainActor
+  static func commitTranslateKey(
+    _ target: DictationTranslationTarget, to settings: SettingsManager, dismiss: () -> Void = {}
+  ) {
+    settings.translateKeyTarget = target
+    dismiss()
+  }
+}
+
 // MARK: - EnviousMeet
 
 extension LanguagePickerContent {

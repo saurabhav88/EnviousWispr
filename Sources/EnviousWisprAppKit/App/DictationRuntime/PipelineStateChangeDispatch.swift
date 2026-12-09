@@ -38,7 +38,12 @@ enum PipelineStateChangeDispatch {
         PolishSetupSurfaceCopy.shortReason(for: $0)
       }
     }
-    let schedulesDataLossDisclosure = handler.handle(
+    // #5005: the setup reason a failed translation's warning carries in the card's place.
+    let polishSetupReason =
+      driver.lastPolishSetupBlocked
+      ? driver.concludedPolishTake.flatMap { PolishSetupSurfaceCopy.translationSetupReason(for: $0) }
+      : nil
+    let cardTerms = handler.handle(
       to: newState,
       pipelineOverlayIntent: driver.overlayIntent,
       lastPolishNotice: driver.lastPolishNotice,
@@ -60,10 +65,38 @@ enum PipelineStateChangeDispatch {
       polishSetupBlocked: driver.lastPolishSetupBlocked,
       clipboardCopy: clipboardCopy,
       clipboardPolishReason: clipboardPolishReason,
+      polishSetupReason: polishSetupReason,
+      translationLeadSentence: translationLeadSentence(for:),
       remoteDesktopDiscoveryAppName: driver.lastRemoteDesktopDiscoveryAppName)
     // #3438: after the completion is planned, the concluded take's polish outcome goes to the
     // AI polish setup warnings, once per take, from whichever backend ran it.
+    // #5005: a scheduled translation warning, or the Accessibility toast carrying the translation
+    // fact, withholds the card as a data-loss disclosure does. A setup-blocked translate take
+    // whose card can show sends the held warning with it.
     driver.deliverPolishTakeOutcome(
-      mayOfferCard: clipboardCopy == nil && !schedulesDataLossDisclosure)
+      mayOfferCard: clipboardCopy == nil && !cardTerms.withholdsSetupCard,
+      translation: cardTerms.translationNotice)
+    // A card that declined above did so in this completion's turn and showed the warning now;
+    // one that declines later uses the delayed slot.
+    cardTerms.translationNotice?.completionTurnEnded()
+  }
+
+  /// #5005 §3.7: the words the overlay would have shown for the disclosure a failed
+  /// translation's warning replaces, from the narrator and pill sentences that own them, so the
+  /// one warning repeats them exactly. Nil for anything that is not such a disclosure. The
+  /// Accessibility toast is not one: it keeps its own pill and carries the translation sentence.
+  static func translationLeadSentence(for intent: OverlayIntent) -> String? {
+    switch intent {
+    case .clipboardFallback:
+      return DictationNarrator.clipboardFallbackText
+    case .remoteClipboardFallback:
+      return DictationNarrator.remoteCopiedText
+    case .screenSharingClipboardNotice(let verifiedOff):
+      return DictationNarrator.screenSharingClipboardNoticeText(verifiedOff: verifiedOff)
+    case .warning(let reason):
+      return DictationNarrator.copy(for: reason)
+    default:
+      return nil
+    }
   }
 }

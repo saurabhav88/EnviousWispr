@@ -238,11 +238,6 @@
       "reviewSHA256": "f6024586d111edcbac384983717e07ef5331493b859af6808bd864a298a16708"
     },
     {
-      "id": "dictationOutputLanguage",
-      "review": "additions/dictationOutputLanguage.json",
-      "reviewSHA256": "898926a2d29a6ae23d962b3e3e8d826925e89c82cf1579043e39c42618db4d8b"
-    },
-    {
       "id": "silentMicWarning",
       "review": "additions/silentMicWarning.json",
       "reviewSHA256": "dfae26900c3594114ba05ae2b22c59ae7d1706eb31669988400daca84d180c60"
@@ -328,6 +323,11 @@
       "reviewSHA256": "806726c6b5aa06b3e0d7c3856d054fd49ae606a7afa32f6f60ebbffc20767ab7"
     },
     {
+      "id": "recordTranslatedKeybind",
+      "review": "additions/recordTranslatedKeybind.json",
+      "reviewSHA256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+    },
+    {
       "id": "meetingSummaryEngine.egM",
       "review": "additions/meetingSummaryEngine.egM.json",
       "reviewSHA256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
@@ -352,8 +352,8 @@
   ],
   "resource": {
     "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "ad089674e87e569e2369b93df2c07313413d5bd0065ba4047c6f0434ba45aa17",
-    "bytes": 1981551
+    "sha256": "620ab5b61d855e96e3a1f073339ba9298cdd1244393a01111e8c53f42f41de76",
+    "bytes": 1984422
   },
   "sources": [
     {
@@ -372,7 +372,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "19af18d2d3cc8e443bbf981069a924d65f34d372ff838e35243c15305e57a484"
+      "sha256": "56c1c4fec14ea18cfd873deb402dcf06752c1f44abd910f4c6afc5a26d1736da"
     }
   ],
   "excludedIDs": [
@@ -637,7 +637,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "56b7c2139c77962c3fd98cf4b01aa9cfc9b235174814b349e09b0f1dcb14715d",
+      "contentSHA256": "8999f9b62f1f4e01c2d490694c89d846d46907d5b1c500b958452dd12f049d3d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -1828,17 +1828,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "ar: The title and queries clearly refer to the written result."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -2034,6 +2023,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ar.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ar.txt",
+            "sha256": "551e343920be992b9d20a94e50122985409abb3fc91153095e1040399291be07"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -2078,7 +2083,7 @@
     },
     {
       "language": "bg",
-      "contentSHA256": "4842ec33f89503c8c6ca12206ae0c5d288dc2d8647c0e50668c49d3e5f3402a8",
+      "contentSHA256": "47d3c875294f32e7f1954a0bb915f24b8c74decf2328fe3a0a6e2480f596f36c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3260,17 +3265,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "bg: „Изходен език“ can mean the source language in translation."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -3466,6 +3460,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-bg.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-bg.txt",
+            "sha256": "2b483919bc45c1dd15b3d6cebfbcae4e28bdb916dd4eaa0a190be40ee6d260e3"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -3510,7 +3520,7 @@
     },
     {
       "language": "cs",
-      "contentSHA256": "c71480001df0b5a6299a3077265fa06804cec1ebd9fd73a60bf11661d6ebd222",
+      "contentSHA256": "023c939598f1922df5c11126b43580e373109d5616a805b9d9c212a55aa3e97b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4692,17 +4702,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "cs: The output title and both text-focused queries are natural."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -4898,6 +4897,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-cs.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-cs.txt",
+            "sha256": "7cb4f1e4901533d6f2bb01da7b3a538ff5f96ecd3770c70a27ea44fce4b1b016"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -4942,7 +4957,7 @@
     },
     {
       "language": "da",
-      "contentSHA256": "bf14b9cd5750b9ffda83ea28ec698cfb4d700a5c7c3de96db2cbabf69fc60066",
+      "contentSHA256": "d55fa38035b244ffde180266d7f9b9c431c0975bcc0c535e91f7c4f03933dfad",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6124,17 +6139,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "da: The wording clearly asks for dictated text in another language."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -6330,6 +6334,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-da.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-da.txt",
+            "sha256": "71e39d621b4bfab8446e1b24e1e31c9c10b2a2ba3d419c983628954ebf3ac707"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -6374,7 +6394,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "8546d2542ab55c9b0618f49b435447d7a2cc2772d780ecfd9e405da9547e24a6",
+      "contentSHA256": "f1e4af48e094a7e2cdac66764cc728ee9dbc92cbea17a7b4c21c25d2e8de0fee",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7789,28 +7809,6 @@
           "disposition": "Adopted two dictation-specific queries and one term."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "de: The compiled title is clear and all aliases use reviewed wording."
-        },
-        {
-          "kind": "german-council",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "Azure GPT and Gemini reviewed German Settings terms and copy.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/german-copy-reviewed.md",
-            "sha256": "af0f5041c1b418e493d10121f1777751e8169f07c12ac6d1b71e17bbfc239986"
-          },
-          "disposition": "Reused the reviewed output-language title and target-language wording."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -8094,6 +8092,34 @@
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-de.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-de.txt",
+            "sha256": "b4402d86f711e6075b4c2e1ddb532ca8a75825f774ca4ab5ef2408bac5876fd1"
+          }
+        },
+        {
+          "kind": "addition-council-de",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-09",
+          "method": "GPT + Gemini council checked German search vocabulary (session ew-5005-record-translate-vocab-de-2026-12-09).",
+          "output": {
+            "path": "additions/recordTranslatedKeybind/council-de-digest.md",
+            "sha256": "af94d4c373b5adc7ff6863540c9d331ff427442cf7971a2e1941c8490adc496c"
+          },
+          "disposition": "Adopted GPT's phrase and added Übersetzungssprache; kept Ausgabesprache, the reviewed term of the removed output-language picker, as the digest explains."
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -8138,7 +8164,7 @@
     },
     {
       "language": "el",
-      "contentSHA256": "14b20134e0d78908a16c033a325da75b222251b96377510a1d85250156475f6d",
+      "contentSHA256": "efd83498847e3bf8c7cf67f49551545c2ec48a333d3d3965969af54aa7a70f43",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9329,17 +9355,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "el: The title’s stacked nouns sound unnatural."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -9535,6 +9550,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-el.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-el.txt",
+            "sha256": "4a9a547954b403e7b452e59b16a6a6521609b715bb1bd6915b29112584c1a858"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -9579,7 +9610,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "700acd0add3d8e993ab0dcf638c3ee3450a5c8b0f3560640ced627f54b1a90f5",
+      "contentSHA256": "96d88626282eb6be65328b608a879bf989bfa7435e25e795f1abde737ab13e6d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10742,17 +10773,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "en: The compiled title and both queries point to the final text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -11001,6 +11021,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-en.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-en.txt",
+            "sha256": "4280d41dbd7b8ad10f338a88b05b9489ce09524f8fbeef1955363d93221e8ad4"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -11045,7 +11081,7 @@
     },
     {
       "language": "es",
-      "contentSHA256": "9b12057c7cb773a2dfe18b0283c9c19d98e5ade149d141ac8ccabb0b885c4ff9",
+      "contentSHA256": "fda502d7c28c9b9d5138d71d8fc5c73bb35c3803bb484efb72b7f4d06dce7ad5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12236,17 +12272,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "es: «Que el dictado salga» naturally signals the desired result."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -12475,6 +12500,22 @@
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-es.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-es.txt",
+            "sha256": "9ab99bfb5bc95342031932c2c65c2774b8407097d3a03bb30a36e88004f2d6a0"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -12519,7 +12560,7 @@
     },
     {
       "language": "et",
-      "contentSHA256": "c3b9f8685e322d37180bf2ae4aad5c0bb4071b0c546086ff623ea3ac5684cb03",
+      "contentSHA256": "eb7384dfcb00ccfed0640c58d48e0a963641039e15855f0ce36713e00523d063",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13701,17 +13742,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "et: The output term and both queries clearly refer to the resulting text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -13907,6 +13937,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-et.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-et.txt",
+            "sha256": "f7f97ac5354e3687fa8631b9c031a14bf82be9987fee2b9d8d41241d8b769a79"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -13951,7 +13997,7 @@
     },
     {
       "language": "fi",
-      "contentSHA256": "78ec977c68bd8b5078da7135aab31f04f7e35b9e6cc87da9470081ee1d9269f3",
+      "contentSHA256": "a4804130dee0a4ff1145988bf7e47abf9b3ae44def0df4b54c173561ad50177c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15133,17 +15179,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "fi: The title names the text and «kohdekieli» identifies the target language."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -15339,6 +15374,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-fi.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-fi.txt",
+            "sha256": "21d5381d9f9e8fd67bc719500879fb629424ae14bfb78c21d395a47634e25779"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -15383,7 +15434,7 @@
     },
     {
       "language": "fr",
-      "contentSHA256": "10193c1d87070caf7f570c0d3ce878a4474643e3a0648e8d93ff0c59074be429",
+      "contentSHA256": "77fea2b85f74dfc332bb670a8f06279fd08712bc7953ddfef92be1aabeca9733",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16565,17 +16616,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "fr: The queries naturally distinguish the written text from the act of dictating."
-        },
-        {
           "kind": "french-interface-migration",
           "method": "#3142 French slice: French titles moved to the String Catalog; three runtime-named places' words reviewed by the GPT + Gemini council (session fr-vocab-x2-2026-11-21)",
           "date": "2026-11-21",
@@ -16804,6 +16844,22 @@
           "disposition": "Adopted the names in the retained vocabulary block, with all earlier search terms preserved."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-fr.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-fr.txt",
+            "sha256": "06e342e04b17f3125cfa09349ff2d9c6b52adf1e771ca85fb1506e213a571c2e"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -16848,7 +16904,7 @@
     },
     {
       "language": "hi",
-      "contentSHA256": "836cbb40224e9eaf762ebefcfd6e3c9c6f71b624ae41dcabacbd4a1e4fb003cc",
+      "contentSHA256": "50d191f26127f903c0765bc41386cf983e492bf27405abf65e98afeaa910ea5d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18030,17 +18086,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "hi: The everyday Hindi and familiar loanwords clearly describe the text produced."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -18236,6 +18281,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hi.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-hi.txt",
+            "sha256": "2fc9b9851444bf8cf0492d493db085e033242a92f8a898969bd1b882a1c70e27"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -18280,7 +18341,7 @@
     },
     {
       "language": "hr",
-      "contentSHA256": "637de458148b2df3b4a69ba88aa1e3bd4756ab97dad210a5cfa7ec2a6192f974",
+      "contentSHA256": "775ab597b389699d221e35f06dedc44b25f04c8235490c78ac8ac9ab6ec7ead8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19462,17 +19523,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "hr: Both queries naturally describe changing the language of the dictated text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -19668,6 +19718,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hr.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-hr.txt",
+            "sha256": "6c835e957c75cb53ea975c954511d997c19e15aaf284690c3dfa7eacccf1cad8"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -19712,7 +19778,7 @@
     },
     {
       "language": "hu",
-      "contentSHA256": "a58cd293e7d98f9d13bbb86fce77cc254cf10fa61f55dc5e3da222b0b933f0b8",
+      "contentSHA256": "b503c137374ad5eb2ff0e3ff3a20bcfdb7f45cd99ab8ba60ee70544be17d6504",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20894,17 +20960,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "hu: «Nyelvet a diktált szövegnél» sounds awkward."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -21100,6 +21155,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-hu.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-hu.txt",
+            "sha256": "bf2fa288e8191648dd7a006ebe1f79cdeaf85d7b6ec1446076df495d3262a8be"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -21144,7 +21215,7 @@
     },
     {
       "language": "it",
-      "contentSHA256": "aec55813ef294452236696fb0c4b6d59399688fcd2710d4d5afb1a7692f268cb",
+      "contentSHA256": "721c1ae23b3dbff45306b7cd39eff19deb2a38bc2567d7a563413500d32391bb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22335,17 +22406,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "it: The target-language terms and conversational queries fit the written result."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -22541,6 +22601,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-it.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-it.txt",
+            "sha256": "03830191998a1f1ef6cadc1744ddf7515b22219060330ba87a0a40356e713cf4"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -22585,7 +22661,7 @@
     },
     {
       "language": "ja",
-      "contentSHA256": "62974a663c16bd647e73078e755eadd6ff5a9c061197c15d8182c277f32f357c",
+      "contentSHA256": "d00f6dcbafacca71dbb5927b1ad44cb08dfbf2b8e60c3e6fb9cf128b9c5713db",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23767,17 +23843,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "ja: 「出力言語」 and the queries clearly point to what gets written."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -23973,6 +24038,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ja.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ja.txt",
+            "sha256": "0f687c22a148cb832614e93afe375e0d4e01efa0fb78dfc3c911e94b4a59c741"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -24017,7 +24098,7 @@
     },
     {
       "language": "ko",
-      "contentSHA256": "a7864938283d570fdfa40a655ec900a34b30bc5dbe21e0ba5842873e286e5a16",
+      "contentSHA256": "6bfc62b59b754927570e7d3bccccb1c8621df5ccea8dc1989696c4e23902d808",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25199,17 +25280,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "ko: The output title and both queries clearly describe the resulting text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -25405,6 +25475,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ko.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ko.txt",
+            "sha256": "9f2cea0a39ad275f143a491bbe4c78e5e1d45c7bb1b96d3ff598003bc1c8e62f"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -25449,7 +25535,7 @@
     },
     {
       "language": "lt",
-      "contentSHA256": "21244ed0fb07ec8b98526f8e20562659a44241661594e9b90ae9b1731a7e8d9d",
+      "contentSHA256": "c1998e5607372767867e32062e9761671febb1a0bccc0a399bc2728a19aa4cef",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26640,17 +26726,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "lt: The title and queries naturally refer to the text after dictation."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -26846,6 +26921,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-lt.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-lt.txt",
+            "sha256": "0ddd242d9a4a9beceb5cc5d5a39b9b063f98a32ef52af2b3f7b0b7cca94c369f"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -26890,7 +26981,7 @@
     },
     {
       "language": "lv",
-      "contentSHA256": "720eb3a9fe73d0cab23adabfb9ed91f64e2e10d49307a13b418f6f3ac4ca6961",
+      "contentSHA256": "9cc64a7a5920a772dff139413155aeebd36f51b50cad03eb1fe9d863e67cd2f7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28072,17 +28163,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "lv: «Izvades valoda» and the queries clearly point to written output."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -28278,6 +28358,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-lv.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-lv.txt",
+            "sha256": "ea05783fa76f8ce4f5ae716c9a3bd255766f6761eff38d17e57630973c54313e"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -28322,7 +28418,7 @@
     },
     {
       "language": "mt",
-      "contentSHA256": "04e9219b0ef4629c192bcb81780bf6ad832d1a4a78bb1fe0773b8d206e1ce921",
+      "contentSHA256": "5aed079cbd209ac3ef5b221241d574eb91f37c67e795c0364d62913385482127",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29513,17 +29609,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "mt: The familiar output loanword and both queries fit the dictated text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -29719,6 +29804,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-mt.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-mt.txt",
+            "sha256": "eeff3dce0a60a5a1e915bac9cc4395b6f30c69189f81690743197442e339b3b5"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -29763,7 +29864,7 @@
     },
     {
       "language": "nl",
-      "contentSHA256": "0b39b7d6b842d1fa19572b173d9e92fd6e8d362afa46a6cb68380a4991e9ee3a",
+      "contentSHA256": "092e61326c714d97f64773ad60bcf982879431d010941558c180be9a8f6f4547",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30945,17 +31046,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "nl: «Uitvoertaal» and «doeltaal» reinforce the text-focused queries."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -31151,6 +31241,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-nl.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-nl.txt",
+            "sha256": "aac5ed793c5ab794f1a9792f5e12689dc2521bf6e816f357239b0e4ac897c675"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -31195,7 +31301,7 @@
     },
     {
       "language": "pl",
-      "contentSHA256": "317372477991395bcb0eb064e888fc60b4908e4b0e47f15b600cc432cb60dc82",
+      "contentSHA256": "240e94fe0fa0a412ce74057ba47c66fda92583289856af29a188ef772b4a6a0a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32377,17 +32483,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "pl: «Język wyjściowy» can mean the source language in translation."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -32583,6 +32678,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-pl.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-pl.txt",
+            "sha256": "aa21e4a480608cb5a18134eb7ef2a318eee47923b6d73a492096e5ca39614a6d"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -32627,7 +32738,7 @@
     },
     {
       "language": "pt",
-      "contentSHA256": "8c90065b0c68594845d4ac7ed63aade84ff2c1a755c45a8334b1710c38106529",
+      "contentSHA256": "0a5d25ac511b87411d7ce417e0589e2c655b56762582d7faa06a5fd33b40fc7f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33817,17 +33928,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "pt: The queries read naturally in Brazilian Portuguese and describe the written result."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -34023,6 +34123,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-pt.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-pt.txt",
+            "sha256": "448240157a80805f5cc1916119c15e55c426fc780610b4a2da8e942323780293"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -34067,7 +34183,7 @@
     },
     {
       "language": "ro",
-      "contentSHA256": "c6968deaff42c9a1f0c62e9b6c9ecee0fd72b184f1fea4515fdeca59980946b2",
+      "contentSHA256": "8b36f389ff77cdae2393620896c9674b33b7c2486989b8d5bfcd20b91e4029c7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35249,17 +35365,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "ro: The target-language term and both queries clearly describe the resulting text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -35455,6 +35560,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ro.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ro.txt",
+            "sha256": "b576dfa81d3e1d534c28e96a31c40f53af968735a32610d7d12886425101b5b0"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -35499,7 +35620,7 @@
     },
     {
       "language": "ru",
-      "contentSHA256": "c0005399dadef44f6ff406a967142cb703961ae2c983223c45df71582492ed68",
+      "contentSHA256": "d83eca89ffe17ea03eb9446a900134d0305920072864efb20943ec049ba4a6f4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36681,17 +36802,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "ru: The output terms and both queries clearly ask for written text in another language."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -36887,6 +36997,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-ru.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-ru.txt",
+            "sha256": "589f38b362d36ea40b99ae9f97da6a761d162a15df4eff8dbf60e15b89d67492"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -36931,7 +37057,7 @@
     },
     {
       "language": "sk",
-      "contentSHA256": "213c507c88958ce6886532b720039d0895a873f838540829fe9e4ee8dd234e8e",
+      "contentSHA256": "5a6dbd0c008adb3540533dafaf1e46fa38d4cd8b5674e3f25ae29e5b353cc44b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38113,17 +38239,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "sk: The title and queries naturally distinguish the written result from speech."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -38319,6 +38434,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sk.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-sk.txt",
+            "sha256": "f779ed300440f06f65f3586633496c2fe84b0398633f75aeb537b2c6842c6d1b"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -38363,7 +38494,7 @@
     },
     {
       "language": "sl",
-      "contentSHA256": "60348e1a20f67546406543a54378f1a1619df1ef91f6493b09d0367f62d0d67f",
+      "contentSHA256": "29388f9a91938c40781a2a1fc1a3ff89c02342d8ba0bd7982954b198b1de95a2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39554,17 +39685,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "sl: «Izhodni jezik» and both queries point to the resulting text."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -39760,6 +39880,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sl.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-sl.txt",
+            "sha256": "94a91f79a9f114e6644ea287106492d7c7e45c1a4b94fb9e3b599b38c011284c"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -39804,7 +39940,7 @@
     },
     {
       "language": "sv",
-      "contentSHA256": "7aef915ec82a288ba721ed21827f46b326f7d048b880a0f81119c59a230139c7",
+      "contentSHA256": "3e246dbba88758de6cfae98da5e798c9c3a50dbc534736d517bf2af4b6bc331b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40986,17 +41122,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "sv: «Målspråk» and the everyday queries clearly describe the desired text language."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -41192,6 +41317,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-sv.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-sv.txt",
+            "sha256": "fe1755c50cbd7ce175bb337a288303857cdd997a07712d4c91f0059cbe3cd8c2"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -41236,7 +41377,7 @@
     },
     {
       "language": "tr",
-      "contentSHA256": "c7931cc07d58a4a351604b87bc5743c9b609689f893bd74365cd27e39c995e1b",
+      "contentSHA256": "3c5df45af55f30b8d0248a370508d0c8c49e073fce65fe57e1203ebb4fafef53",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42418,17 +42559,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "tr: «Dikte çıktı dili» and «sonuç dili» sound unnatural."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -42624,6 +42754,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-tr.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-tr.txt",
+            "sha256": "2d6146691f932bc901f9f6fe4fc0c0cecfa90f7b1a0113e635eb0f203a9cc866"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -42668,7 +42814,7 @@
     },
     {
       "language": "uk",
-      "contentSHA256": "2ae6cdd3faa3520d9e4aa986c324cb984939b8333d0b8758c28ebbcfb28645ba",
+      "contentSHA256": "531d1c9c9f2f0fb79fd9ef2cf7bc232c4f5acb3869241237957d36f95c75445e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43859,17 +44005,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "uk: The target-language term and natural queries clearly describe the written result."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -44065,6 +44200,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-uk.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-uk.txt",
+            "sha256": "694986740638087228889e326e3603c8df516aae593b4d03ecf308b9c2ffbb8e"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -44109,7 +44260,7 @@
     },
     {
       "language": "vi",
-      "contentSHA256": "96520e64f239b763f4f86cb724c6b2fd265849ca4c39c02f9401abdee5192f3a",
+      "contentSHA256": "ebc30ee61dc076afaaf9748daecbe2aa3ec9c046658746ad50c34637e3c137af",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45291,17 +45442,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "vi: «Đọc chính tả» suggests a spelling exercise."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -45497,6 +45637,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-vi.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-vi.txt",
+            "sha256": "7f3437b570ebe155ffdbccbb7ef56ed01f8e3b0a95d350985dc93ec990836fb8"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -45541,7 +45697,7 @@
     },
     {
       "language": "zh",
-      "contentSHA256": "74b9b1422bb8ceb81fe1ef2b60bca8d6e19a9e33bf4a857c7b7a02e0f673ea01",
+      "contentSHA256": "b19f8e9281cf7804378452890178be62f33d320919e79a494962d4938df2cde1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46723,17 +46879,6 @@
           "disposition": "Adopted as reviewed."
         },
         {
-          "kind": "addition-content",
-          "id": "dictationOutputLanguage",
-          "date": "2026-11-21",
-          "method": "One independent Codex review checked all 32 blocks with an explicit verdict per language under the approved one-row exception.",
-          "output": {
-            "path": "artifact:enviouswispr/20261121-093530-3181-translation-proof-r2-db0f/vocabulary-review.txt.last",
-            "sha256": "8bddc88db3c6e3c6a338c425a1032c32317075abdbcbb0d8312bd7d08ff267a7"
-          },
-          "disposition": "zh: 「文字语言」 reads awkwardly as an alias and in the first query."
-        },
-        {
           "kind": "french-interface-applang",
           "method": "#3142 French slice: one French-mention word and phrase added to appLanguage.shipped, reviewed by the GPT + Gemini council (session fr-review-v-2026-11-21)",
           "date": "2026-11-21",
@@ -46929,6 +47074,22 @@
           "disposition": "Appended the moved phrases to quickAdd.step1 in reviewed-edits.json, so searches that found the Quick Add guide land on the Quick Add steps (whole-diff review round 4)."
         },
         {
+          "kind": "addition-content",
+          "id": "recordTranslatedKeybind",
+          "issue": 5005,
+          "date": "2026-12-08",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/recordTranslatedKeybind/draft.json, prompt additions/recordTranslatedKeybind/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation, carrying forward the reviewed output-language and target-language terms of the removed AI Polish output-language picker (driver: additions/recordTranslatedKeybind/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "output": {
+            "path": "additions/recordTranslatedKeybind.json",
+            "sha256": "7c642409d3a5eb65acd785434b85500e3ae92dce9d1313ba0541607b05a6a878"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/recordTranslatedKeybind.json; this language's review is additions/recordTranslatedKeybind/review-zh.txt.",
+          "review": {
+            "path": "additions/recordTranslatedKeybind/review-zh.txt",
+            "sha256": "e76d8b91038dc03831f3e74938cd6474da9979e66759b988cbd3015d319fbe51"
+          }
+        },
+        {
           "kind": "rename-content",
           "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the other EnviousMeet and dictation places), blocks of meetings.tab.models and meetingTranscriptEngine after their rename",
           "date": "2026-12-08",
@@ -47032,7 +47193,6 @@
     "dictation.tab.livePreview": "77a8928ba6b1bded6ac4e7ca91903f69570e119a807c6a1c06f6b506cf7d7405",
     "dictation.tab.microphone": "de630504481bebf1bcefc10165160c78c47b1d714b243e5c4bfa41455b521613",
     "dictation.tab.pill": "ac8eb7bb71f80fe1b1f7d2956f4a5583b225c58cdb0373a0d248db4e375b02ac",
-    "dictationOutputLanguage": "9e149372fb352030a5d520bdd80b2f92c7f26d88bbcf87f385b6b9baf57de396",
     "dictationRecordingRetention": "165068ed4e54c222b41cd2286ebc81d33ff8912c326260020e864e21f47af8f1",
     "dictionary.tab.contacts": "06082115f5dccc99f1c61f99aa0111eb056fda7195d8b38ae45f7f99a414e3db",
     "dictionary.tab.help": "5b4ab7e1ce64a76277d83137b59557b91e3f8fb4eb1af8d82a4694144117eeaa",
@@ -47281,7 +47441,8 @@
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
     "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
-    "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02"
+    "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02",
+    "recordTranslatedKeybind": "903a85ae9332d2ab7f6d35fbd4c76102311d7a177e1843e6e71ef93273873e88"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }
