@@ -1737,7 +1737,9 @@ struct MeetingSummaryOwnerTests {
     var released = false
     defer { if !released { hold.signal() } }
     let keepTask = Task { await rig.owner.keepPreview(id, candidateID: candidate.id) }
-    await MeetingWorkAdmission.waitUntil { rig.documents.hasPendingWork }
+    await MeetingCoordinatorTests.eventually("keep save pending", drainFiles: false) {
+      rig.documents.hasPendingWork
+    }
     rig.documents.forget(id)
     await rig.owner.cancelAndWait(id)
     #expect(rig.world.finished.isEmpty, "in-flight keep owns the single cancellation row")
