@@ -1928,6 +1928,12 @@ def test_v2_unreadable_build_evidence_proves_nothing():
               tag_contains_sha=True)["status"] == "rejected"
 
 
+def test_marker_parse_has_no_slow_input():
+    # the input CodeQL named for the old nested regex; that regex never returns on it
+    evil = "<!-- agent:sentry-triage v=0 fingerprint=- " + "!== " * 40
+    assert lr([dict(cand(1), comments=[evil + "ENVIOUSWISPR-DS"])])["route"] == "path-a"
+
+
 def test_link_and_stamp_edge_shapes():
     assert lr([dict(cand(1), comments=[HIST_4898.replace("ENVIOUSWISPR-DS", "ENVIOUSWISPR-DS-x")])]
               )["route"] == "path-a"

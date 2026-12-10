@@ -1379,10 +1379,32 @@ def _issue_number(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
 
 
-# The routine's own marker: version, then fingerprint= and decision= fields.
-_TIK_MARKER_RE = re.compile(
-    r"<!-- agent:sentry-triage v=\d+(?: [^<>\s]+=[^<>\s]*)*"
-    r" fingerprint=[A-Za-z0-9-]+(?: [^<>\s]+=[^<>\s]*)* decision=[a-z-]+[^<>]*-->")
+# The routine's own marker: version, then fingerprint= and decision= fields. Parsed
+# token by token, never by one nested regex (CodeQL: exponential backtracking, #5299).
+_TIK_MARKER_SPAN_RE = re.compile(r"<!-- agent:sentry-triage ([^<>]*)-->")
+
+
+def _tik_marker_decisions(text: str) -> list:
+    """The decision of every well-formed routine marker in `text`: `v=N`, then
+    single-space `key=value` fields including `fingerprint=<id>`, then
+    `decision=<word>` (anything may follow it)."""
+    found = []
+    for m in _TIK_MARKER_SPAN_RE.finditer(text):
+        inner = m.group(1)
+        toks = inner.split(" ")
+        if not toks or not re.fullmatch(r"v=\d+", toks[0]):
+            continue
+        fp = False
+        for tok in toks[1:]:
+            d = re.match(r"decision=([a-z-]+)", tok)
+            if d and fp:
+                found.append(d.group(1))
+                break
+            if not tok or tok.startswith("=") or "=" not in tok:
+                break
+            if re.fullmatch(r"fingerprint=[A-Za-z0-9-]+", tok):
+                fp = True
+    return found
 _SENTRY_ISSUE_PATH_RE = re.compile(r"/(?:organizations/[^/]+/)?issues/([^/?#]+)(?:/(?:events/[^?#]*)?)?")
 
 
@@ -1403,8 +1425,8 @@ def _link_evidence(c: dict, short_id: str, group_id: str | None) -> bool:
     for body in comments:
         if not isinstance(body, str):
             continue
-        markers = _TIK_MARKER_RE.findall(body)
-        if (markers and not any(" decision=routed-freeze" in m for m in markers)
+        decisions = _tik_marker_decisions(body)
+        if (decisions and "routed-freeze" not in decisions
                 and _names_short_id(body, short_id)):
             return True
     body = c.get("body")
