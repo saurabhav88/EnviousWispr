@@ -525,9 +525,13 @@ import Testing
           "local", "hosted", "none",
         ])
       #expect(
+        MeetingSummaryFinishedTelemetry.Fallback.allCases.map(\.rawValue) == [
+          "highlights",
+        ])
+      #expect(
         MeetingSummaryFinishedTelemetry.FailureReason.allCases.map(\.rawValue) == [
-          "truncated", "empty", "timed_out", "provider_failed", "cloud_model_unavailable",
-          "notes_unreadable", "storage_failed",
+          "truncated", "too_long", "empty", "timed_out", "provider_failed",
+          "cloud_model_unavailable", "notes_unreadable", "storage_failed", "window_too_small",
         ])
       let start = MeetingEndedTelemetry.startFailed(
         entryPoint: .menu, microphone: .failed, callSound: .off)
@@ -567,6 +571,23 @@ import Testing
         failed as? [String: String] == [
           "outcome": "failed", "provider_kind": "local", "provider": "ollama",
           "failure_reason": "timed_out",
+        ])
+      let recovered = TelemetryService.meetingSummaryFinishedProperties(
+        MeetingSummaryFinishedTelemetry(
+          outcome: .written, providerKind: .local, provider: .egM,
+          fallback: .highlights, failureReason: .timedOut))
+      #expect(
+        recovered as? [String: String] == [
+          "outcome": "written", "provider_kind": "local", "provider": "egM",
+          "fallback": "highlights", "failure_reason": "timed_out",
+        ])
+      let strippedUnsupported = TelemetryService.meetingSummaryFinishedProperties(
+        MeetingSummaryFinishedTelemetry(
+          outcome: .unsupported, providerKind: .local, provider: .egM,
+          fallback: .highlights, failureReason: .tooLong))
+      #expect(
+        strippedUnsupported as? [String: String] == [
+          "outcome": "unsupported", "provider_kind": "local", "provider": "egM",
         ])
     }
 

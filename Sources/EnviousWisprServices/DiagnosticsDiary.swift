@@ -162,7 +162,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
 
   /// Fields kept only from `meeting.summary_finished` (#4443).
   static let meetingSummaryFields: Set<String> = [
-    "outcome", "provider_kind", "provider", "failure_reason",
+    "outcome", "provider_kind", "provider", "fallback", "failure_reason",
   ]
 
   /// The diary file for this build: `<StorageRoot.live.dataDirectory>/Diagnostics/<bundle id>/`.
@@ -195,7 +195,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
     return MeetingSummaryEvent(fields: fields)
   }
 
-  /// Validates all 4 meeting summary fields against their closed enums and R57 consistency.
+  /// Validates all meeting summary fields against their closed enums and R57 consistency.
   static func validatedMeetingSummaryFields(_ properties: [String: Any])
     -> [String: DiagnosticsScalar]?
   {
@@ -217,7 +217,17 @@ final class DiagnosticsDiary: @unchecked Sendable {
     {
       fields["provider"] = .string(provider.rawValue)
     }
-    if outcome == .failed,
+    let allowsFallback =
+      outcome != .noProvider && outcome != .unsupported && outcome != .nothingToSummarize
+    var resolvedFallback: MeetingSummaryFinishedTelemetry.Fallback?
+    if allowsFallback,
+      case .string(let rawFallback) = projected["fallback"],
+      let fallback = MeetingSummaryFinishedTelemetry.Fallback(rawValue: rawFallback)
+    {
+      resolvedFallback = fallback
+      fields["fallback"] = .string(fallback.rawValue)
+    }
+    if (outcome == .failed || resolvedFallback != nil),
       case .string(let rawReason) = projected["failure_reason"],
       let reason = MeetingSummaryFinishedTelemetry.FailureReason(rawValue: rawReason)
     {
@@ -278,6 +288,10 @@ final class DiagnosticsDiary: @unchecked Sendable {
     case "provider":
       if case .string(let raw) = value {
         return LLMProvider(rawValue: raw) != nil
+      }
+    case "fallback":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.Fallback(rawValue: raw) != nil
       }
     case "failure_reason":
       if case .string(let raw) = value {

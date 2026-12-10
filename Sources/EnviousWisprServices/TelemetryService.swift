@@ -4709,8 +4709,9 @@ public final class TelemetryService {
   }
 
   /// #3972 R48, R54; #4443: one `meeting.summary_finished` row per summary attempt, at its end.
-  /// Closed enums (`outcome`, `provider_kind`, `provider`, and optional `failure_reason` when
-  /// `outcome == .failed`): never text, model names or ids.
+  /// Closed enums (`outcome`, `provider_kind`, `provider`, optional `fallback`, and optional
+  /// `failure_reason` when `outcome == .failed` or `fallback != nil`): never text, model names
+  /// or ids.
   public func trackMeetingSummaryFinished(_ event: MeetingSummaryFinishedTelemetry) {
     let props = Self.meetingSummaryFinishedProperties(event)
     #if DEBUG
@@ -4732,6 +4733,9 @@ public final class TelemetryService {
       "provider_kind": event.providerKind.rawValue,
       "provider": event.provider.rawValue,
     ]
+    if let fallback = event.fallback {
+      props["fallback"] = fallback.rawValue
+    }
     if let reason = event.failureReason {
       props["failure_reason"] = reason.rawValue
     }

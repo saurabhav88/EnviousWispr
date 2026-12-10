@@ -524,26 +524,37 @@ struct DiagnosticsDiaryTests {
         {"observed_at":"2026-09-21T14:13:20Z","summary":{"outcome":"failed","provider_kind":"local","provider":"someone@example.com","transcript":"secret","failure_reason":"truncated"}},
         {"observed_at":"2026-09-21T14:13:21Z","summary":{"outcome":"written","provider_kind":"hosted","provider":"openAI","failure_reason":"truncated"}},
         {"observed_at":"2026-09-21T14:13:22Z","summary":{"outcome":"failed","provider_kind":"local","provider":"none","failure_reason":"short secret"}},
-        {"observed_at":"2026-09-21T14:13:23Z","summary":{"outcome":"bogus","provider_kind":"local"}},
-        {"observed_at":"2026-09-21T14:13:24Z","summary":{"outcome":"failed","provider_kind":"secret"}},
-        {"observed_at":"2026-09-21T14:13:25Z","summary":{"outcome":"no_provider","provider_kind":"local"}}
+        {"observed_at":"2026-09-21T14:13:23Z","summary":{"outcome":"written","provider_kind":"local","provider":"egM","fallback":"highlights","failure_reason":"timed_out"}},
+        {"observed_at":"2026-09-21T14:13:24Z","summary":{"outcome":"unsupported","provider_kind":"local","provider":"egM","fallback":"bogus","failure_reason":"too_long"}},
+        {"observed_at":"2026-09-21T14:13:25Z","summary":{"outcome":"bogus","provider_kind":"local"}},
+        {"observed_at":"2026-09-21T14:13:26Z","summary":{"outcome":"failed","provider_kind":"secret"}},
+        {"observed_at":"2026-09-21T14:13:27Z","summary":{"outcome":"no_provider","provider_kind":"local"}}
       ]}
       """
     try Data(tampered.utf8).write(to: directory.appendingPathComponent("diary.json"))
     let diary = Self.makeDiary(directory, Clock(Self.start))
     let rows = try Self.summaryRecords(await diary.snapshot())
-    #expect(rows.count == 3)
-    // Newest first: 14:13:22Z, 14:13:21Z, 14:13:20Z.
+    #expect(rows.count == 5)
+    // Newest first: 14:13:24Z .. 14:13:20Z.
     #expect(
       rows[0]["summary"] as? [String: String] == [
-        "outcome": "failed", "provider_kind": "local",
+        "outcome": "unsupported", "provider_kind": "local", "provider": "egM",
       ])
     #expect(
       rows[1]["summary"] as? [String: String] == [
-        "outcome": "written", "provider_kind": "hosted", "provider": "openAI",
+        "outcome": "written", "provider_kind": "local", "provider": "egM",
+        "fallback": "highlights", "failure_reason": "timed_out",
       ])
     #expect(
       rows[2]["summary"] as? [String: String] == [
+        "outcome": "failed", "provider_kind": "local",
+      ])
+    #expect(
+      rows[3]["summary"] as? [String: String] == [
+        "outcome": "written", "provider_kind": "hosted", "provider": "openAI",
+      ])
+    #expect(
+      rows[4]["summary"] as? [String: String] == [
         "outcome": "failed", "provider_kind": "local", "failure_reason": "truncated",
       ])
 
@@ -554,11 +565,21 @@ struct DiagnosticsDiaryTests {
     let scrubbedDirect = try #require(
       DiagnosticsDiary.meetingSummaryEvent(properties: [
         "outcome": "written", "provider_kind": "hosted", "provider": "secret note",
-        "failure_reason": "empty",
+        "fallback": "bogus", "failure_reason": "empty",
       ]))
     #expect(
       scrubbedDirect.fields == [
         "outcome": .string("written"), "provider_kind": .string("hosted"),
+      ])
+    let highlightsDirect = try #require(
+      DiagnosticsDiary.meetingSummaryEvent(properties: [
+        "outcome": "written", "provider_kind": "local", "provider": "egM",
+        "fallback": "highlights", "failure_reason": "window_too_small",
+      ]))
+    #expect(
+      highlightsDirect.fields == [
+        "outcome": .string("written"), "provider_kind": .string("local"), "provider": .string("egM"),
+        "fallback": .string("highlights"), "failure_reason": .string("window_too_small"),
       ])
   }
 }

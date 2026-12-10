@@ -310,6 +310,7 @@ final class MeetingSummaryOwner {
 
   /// Starts the attempt for a meeting whose owed mark is written.
   func startOwed(_ meetingID: UUID) {
+    cancelComparingPreviewIfNeeded(meetingID)
     previews[meetingID] = nil
     start(meetingID, approvedUserEdit: nil, owedAlready: true)
   }
@@ -375,6 +376,7 @@ final class MeetingSummaryOwner {
   /// abandoned Apple calls on macOS 26, physical lane exclusion still waits for call exit).
   func cancelAndWait(_ meetingID: UUID) async {
     waitingForModelDownload.remove(meetingID)
+    cancelComparingPreviewIfNeeded(meetingID)
     previews[meetingID] = nil
     activity[meetingID] = nil
     let mine = attempts.values.filter { $0.meetingID == meetingID }
@@ -393,6 +395,7 @@ final class MeetingSummaryOwner {
   /// transcript's owed mark is written after them and none of them can clear it.
   func settleBeforeNewTranscript(_ meetingID: UUID) async {
     waitingForModelDownload.remove(meetingID)
+    cancelComparingPreviewIfNeeded(meetingID)
     previews[meetingID] = nil
     if case .failed(.modelLimit)? = activity[meetingID] { activity[meetingID] = nil }
     let mine = attempts.values.filter { $0.meetingID == meetingID }
@@ -401,8 +404,9 @@ final class MeetingSummaryOwner {
   }
 
   /// The app quits: every attempt stops and stays owed, so a relaunch finishes it and sends
-  /// its one row.
+  /// its one row. Unaccepted comparison previews are recorded as cancelled before clearing.
   func prepareForTermination() {
+    for meetingID in previews.keys { cancelComparingPreviewIfNeeded(meetingID) }
     terminating = true
     previews.removeAll()
     deps.beginTermination()
@@ -455,6 +459,7 @@ final class MeetingSummaryOwner {
   }
 
   func discardPreview(_ meetingID: UUID) {
+    cancelComparingPreviewIfNeeded(meetingID)
     if case .generating(let id) = previews[meetingID] { attempts[id]?.task.cancel() }
     previews[meetingID] = nil
   }
@@ -490,13 +495,34 @@ final class MeetingSummaryOwner {
   private var firstAttempts: [UUID: Bool] = [:]
   /// #4722: preview attempt -> its written summary, held until the attempt has ended.
   private var pendingCandidates: [UUID: Candidate] = [:]
+  /// #4443: meeting -> candidate id currently committing via `keepPreview`, so overlapping
+  /// cancellation handlers do not double-emit for the same attempt.
+  private var keepingCandidate: [UUID: UUID] = [:]
+
+  private func cancelComparingPreviewIfNeeded(_ meetingID: UUID) {
+    guard !terminating,
+      case .comparing(let candidate) = previews[meetingID],
+      keepingCandidate[meetingID] != candidate.id
+    else { return }
+    let recovery = candidate.answer.recoveryReason
+    emitAndLogFinished(
+      end: .cancelled, kind: candidate.providerKind, provider: candidate.choice.provider,
+      fallback: recovery != nil ? .highlights : nil, failureReason: recovery)
+  }
 
   func keepPreview(_ meetingID: UUID, candidateID: UUID) async -> Bool {
     guard !terminating, currentAttempt[meetingID] == nil, !requesting.contains(meetingID),
       case .comparing(let candidate) = previews[meetingID], candidate.id == candidateID
     else { return false }
     requesting.insert(meetingID)
-    defer { requesting.remove(meetingID) }
+    keepingCandidate[meetingID] = candidateID
+    defer {
+      keepingCandidate[meetingID] = nil
+      requesting.remove(meetingID)
+    }
+    let recovery = candidate.answer.recoveryReason
+    let recoveryFallback: MeetingSummaryFinishedTelemetry.Fallback? =
+      recovery != nil ? .highlights : nil
     let selection = (provider: candidate.choice.provider, model: candidate.choice.model)
     guard !documents.hasUnsavedNotes(meetingID), !documents.hasUnsavedSummary(meetingID),
       currentInputs(meetingID, selection: selection, override: candidate.choice, withSources: true)
@@ -506,7 +532,7 @@ final class MeetingSummaryOwner {
       if !documents.isForgotten(meetingID), !terminating {
         emitAndLogFinished(
           end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
-          failureReason: nil)
+          fallback: recoveryFallback, failureReason: recovery)
       }
       return false
     }
@@ -521,21 +547,22 @@ final class MeetingSummaryOwner {
     case .saved:
       emitAndLogFinished(
         end: .written, kind: candidate.providerKind, provider: candidate.choice.provider,
-        failureReason: nil)
+        fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
       if !documents.isForgotten(meetingID), !terminating {
         emitAndLogFinished(
           end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
-          failureReason: nil)
+          fallback: recoveryFallback, failureReason: recovery)
       }
       return false
     case nil:
       if !documents.isForgotten(meetingID), !Task.isCancelled, !terminating {
         emitAndLogFinished(
           end: .problem(.storageFailed), kind: candidate.providerKind,
-          provider: candidate.choice.provider, failureReason: .storageFailed)
+          provider: candidate.choice.provider, fallback: recoveryFallback,
+          failureReason: .storageFailed)
       }
       return false
     }
@@ -557,6 +584,7 @@ final class MeetingSummaryOwner {
     if let previous = currentAttempt[meetingID] { attempts[previous]?.task.cancel() }
     activity[meetingID] = .waiting
     if preview != nil {
+      cancelComparingPreviewIfNeeded(meetingID)
       previews[meetingID] = .generating(attempt)
     } else if case .modelLimit? = previews[meetingID] {
       previews[meetingID] = nil
@@ -603,6 +631,7 @@ final class MeetingSummaryOwner {
     let end: End
     var savedMark = false
     var failureReason: MeetingSummaryFinishedTelemetry.FailureReason?
+    var fallback: MeetingSummaryFinishedTelemetry.Fallback? = nil
   }
 
   private func run(
@@ -636,10 +665,12 @@ final class MeetingSummaryOwner {
     }
     if preview != nil {
       let written = pendingCandidates.removeValue(forKey: attempt)
-      guard currentAttempt[meetingID] == attempt else { return }
-      currentAttempt[meetingID] = nil
-      activity[meetingID] = nil
-      if case .generating(let id) = previews[meetingID], id == attempt {
+      let current = currentAttempt[meetingID] == attempt
+      if current {
+        currentAttempt[meetingID] = nil
+        activity[meetingID] = nil
+      }
+      if current, case .generating(let id) = previews[meetingID], id == attempt {
         if let written, ending.end == .preview, !Task.isCancelled, !terminating {
           // The checks `write` made, again: the meeting may have changed during cleanup. A
           // changed meeting ends as a stale write does.
@@ -651,9 +682,19 @@ final class MeetingSummaryOwner {
               meetingID, selection: selection, override: written.choice, withSources: true)
               == written.inputs
           previews[meetingID] = unchanged ? .comparing(written) : .failed
-          if !unchanged, !documents.isForgotten(meetingID) {
-            emitAndLogFinished(
-              end: .stale, kind: kind, provider: selection.provider, failureReason: nil)
+          if !unchanged {
+            let recovery = written.answer.recoveryReason
+            let fallback: MeetingSummaryFinishedTelemetry.Fallback? =
+              recovery != nil ? .highlights : nil
+            if !documents.isForgotten(meetingID) {
+              emitAndLogFinished(
+                end: .stale, kind: kind, provider: selection.provider,
+                fallback: fallback, failureReason: recovery)
+            } else {
+              emitAndLogFinished(
+                end: .cancelled, kind: kind, provider: selection.provider,
+                fallback: nil, failureReason: nil)
+            }
           }
         } else if case .problem(.modelLimit(let failure)) = ending.end,
           !Task.isCancelled, !terminating, !documents.isForgotten(meetingID)
@@ -662,17 +703,23 @@ final class MeetingSummaryOwner {
           presentLimit(failure, meetingID: meetingID)
           emitAndLogFinished(
             end: ending.end, kind: kind, provider: selection.provider,
-            failureReason: ending.failureReason)
+            fallback: ending.fallback, failureReason: ending.failureReason)
         } else {
-          previews[meetingID] = Task.isCancelled || terminating ? nil : .failed
-          if !Task.isCancelled, !terminating, !documents.isForgotten(meetingID) {
+          let cancelled = Task.isCancelled || documents.isForgotten(meetingID)
+          previews[meetingID] = cancelled || terminating ? nil : .failed
+          if !terminating {
             emitAndLogFinished(
-              end: ending.end, kind: kind, provider: selection.provider,
-              failureReason: ending.failureReason)
+              end: cancelled ? .cancelled : ending.end, kind: kind, provider: selection.provider,
+              fallback: cancelled ? nil : ending.fallback,
+              failureReason: cancelled ? nil : ending.failureReason)
           }
         }
+      } else if !terminating {
+        emitAndLogFinished(
+          end: .cancelled, kind: kind, provider: selection.provider,
+          fallback: nil, failureReason: nil)
       }
-      if case .comparing(let candidate)? = previews[meetingID], candidate.id == attempt,
+      if current, case .comparing(let candidate)? = previews[meetingID], candidate.id == attempt,
         candidate.replacesNoSummary, !terminating
       {
         // #4719: a first summary has nothing to compare with, so it is kept now, after the
@@ -702,6 +749,7 @@ final class MeetingSummaryOwner {
     finish(
       meetingID, attempt: attempt, end: settled ? ending.end : .problem(.storageFailed),
       kind: kind, provider: selection.provider,
+      fallback: settled ? ending.fallback : nil,
       failureReason: settled ? ending.failureReason : nil, settled: settled,
       current: currentAttempt[meetingID] == attempt)
   }
@@ -982,6 +1030,9 @@ final class MeetingSummaryOwner {
       return Ending(end: .problem(.providerFailed), failureReason: .empty)
     }
 
+    let recovery = answer.recoveryReason
+    let recoveryFallback: MeetingSummaryFinishedTelemetry.Fallback? =
+      recovery != nil ? .highlights : nil
     // The meeting changed while the summary was written (a rename, new notes, a Retry, a model
     // change): the answer describes something else and is not saved.
     let latestSelection = preview == nil ? deps.selection() : selection
@@ -989,13 +1040,13 @@ final class MeetingSummaryOwner {
       currentInputs(
         meetingID, selection: latestSelection, override: preview, withSources: true) == inputs
     else {
-      return Ending(end: .stale)
+      return Ending(end: .stale, failureReason: recovery, fallback: recoveryFallback)
     }
     if let preview {
       guard case .generating(let id) = previews[meetingID], id == attempt,
         documents.manifest(meetingID)?.summary == baseSummary,
         !documents.hasUnsavedSummary(meetingID)
-      else { return Ending(end: .stale) }
+      else { return Ending(end: .stale, failureReason: recovery, fallback: recoveryFallback) }
       // #4722: shown by `run` once the attempt has ended, so Keep new is never refused as
       // still writing while the model cleans up.
       pendingCandidates[attempt] = Candidate(
@@ -1019,13 +1070,17 @@ final class MeetingSummaryOwner {
       if unchanged, titleWanted, deps.isEnabled(), let title, !Task.isCancelled {
         await deps.assignTitle(meetingID, title)
       }
-      return Ending(end: unchanged ? .written : .stale, savedMark: true)
-    case .userEditKept, .notesChanged, .baseChanged:
-      return Ending(end: .stale, savedMark: true)
-    case nil:
       return Ending(
-        end: documents.isForgotten(meetingID) || Task.isCancelled
-          ? .cancelled : .problem(.storageFailed))
+        end: unchanged ? .written : .stale, savedMark: true,
+        failureReason: recovery, fallback: recoveryFallback)
+    case .userEditKept, .notesChanged, .baseChanged:
+      return Ending(
+        end: .stale, savedMark: true, failureReason: recovery, fallback: recoveryFallback)
+    case nil:
+      let forgottenOrCancelled = documents.isForgotten(meetingID) || Task.isCancelled
+      return Ending(
+        end: forgottenOrCancelled ? .cancelled : .problem(.storageFailed),
+        fallback: forgottenOrCancelled ? nil : recoveryFallback)
     }
   }
 
@@ -1382,6 +1437,7 @@ final class MeetingSummaryOwner {
   private func finish(
     _ meetingID: UUID, attempt: UUID, end: End,
     kind: MeetingSummaryFinishedTelemetry.ProviderKind, provider: LLMProvider,
+    fallback endingFallback: MeetingSummaryFinishedTelemetry.Fallback? = nil,
     failureReason endingFailureReason: MeetingSummaryFinishedTelemetry.FailureReason?,
     settled: Bool, current: Bool
   ) {
@@ -1396,7 +1452,8 @@ final class MeetingSummaryOwner {
     if settled {
       if case .preview = end { return }
       emitAndLogFinished(
-        end: end, kind: kind, provider: provider, failureReason: endingFailureReason)
+        end: end, kind: kind, provider: provider, fallback: endingFallback,
+        failureReason: endingFailureReason)
     } else {
       deps.log("meeting summary unsettled; stays owed")
     }
@@ -1417,6 +1474,7 @@ final class MeetingSummaryOwner {
 
   private func emitAndLogFinished(
     end: End, kind: MeetingSummaryFinishedTelemetry.ProviderKind, provider: LLMProvider,
+    fallback endingFallback: MeetingSummaryFinishedTelemetry.Fallback? = nil,
     failureReason endingFailureReason: MeetingSummaryFinishedTelemetry.FailureReason?
   ) {
     let outcome: MeetingSummaryFinishedTelemetry.Outcome
@@ -1424,14 +1482,14 @@ final class MeetingSummaryOwner {
     switch end {
     case .written:
       outcome = .written
-      failureReason = nil
+      failureReason = endingFailureReason
     case .preview, .waitingForModelDownload: return
     case .stale:
       outcome = .stale
-      failureReason = nil
+      failureReason = endingFailureReason
     case .cancelled:
       outcome = .cancelled
-      failureReason = nil
+      failureReason = endingFailureReason
     case .nothingToSummarize:
       outcome = .nothingToSummarize
       failureReason = nil
@@ -1470,13 +1528,14 @@ final class MeetingSummaryOwner {
     let resolvedKind: MeetingSummaryFinishedTelemetry.ProviderKind =
       outcome == .noProvider ? .none : kind
     let resolvedProvider: LLMProvider = outcome == .noProvider ? .none : provider
-    deps.emitFinished(
-      MeetingSummaryFinishedTelemetry(
-        outcome: outcome, providerKind: resolvedKind, provider: resolvedProvider,
-        failureReason: failureReason))
-    let reason = failureReason.map { " reason=\($0.rawValue)" } ?? ""
+    let row = MeetingSummaryFinishedTelemetry(
+      outcome: outcome, providerKind: resolvedKind, provider: resolvedProvider,
+      fallback: endingFallback, failureReason: failureReason)
+    deps.emitFinished(row)
+    let fallbackTag = row.fallback.map { " fallback=\($0.rawValue)" } ?? ""
+    let reason = row.failureReason.map { " reason=\($0.rawValue)" } ?? ""
     deps.log(
-      "meeting summary finished outcome=\(outcome.rawValue) provider=\(resolvedKind.rawValue)\(reason)"
+      "meeting summary finished outcome=\(row.outcome.rawValue) provider=\(row.providerKind.rawValue)\(fallbackTag)\(reason)"
     )
   }
 
