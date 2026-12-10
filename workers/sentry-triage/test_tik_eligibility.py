@@ -1672,6 +1672,7 @@ def test_v2_prompt_wiring_is_present():
     assert "remove it as the LAST write" in p and "a failed comment leaves the label in place" in p
     assert p.count("`incomplete_results: true`") == 2                 # link search and digest lookup
     assert "label-remove (stale `tik-needs-review`, #5299), or comment-write failure" in p
+    assert "a `{Pn}` LOWER than the current P label never replaces it" in p   # shared issue
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
     assert "keep the issue's actual P label" in p
     # digest delivery
