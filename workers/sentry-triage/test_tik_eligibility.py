@@ -1669,7 +1669,8 @@ def test_v2_prompt_wiring_is_present():
     for branch in ("- **`manual-review`**", "  5. **UNKNOWN**"):   # receipt before any write
         line = next(l for l in p.splitlines() if l.startswith(branch))
         assert line.index("FIRST append") < min(line.index(w) for w in ("post", "add", "label") if w in line)
-    assert "remove it as the LAST write" in p
+    assert "remove it as the LAST write" in p and "a failed comment leaves the label in place" in p
+    assert p.count("`incomplete_results: true`") == 2                 # link search and digest lookup
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
     assert "keep the issue's actual P label" in p
     # digest delivery

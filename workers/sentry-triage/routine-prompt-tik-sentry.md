@@ -49,7 +49,7 @@ HARD CONSTRAINT: You are a read + triage agent only. You NEVER write code, NEVER
   - Creating GitHub issues (via `mcp__github__issue_write`)
   - Commenting on GitHub issues (via `mcp__github__add_issue_comment` or `mcp__github__issue_write`)
   - Reopening GitHub issues (via `mcp__github__issue_write`) — **only per the reopen judgment rule in Path C. Never as a side effect of uncertainty or of release math alone.**
-  - Adding labels (via `mcp__github__issue_write`), and replacing the one P-tier label in Path B's severity update (#5299); every other label stays
+  - Adding labels (via `mcp__github__issue_write`), replacing the one P-tier label in Path B's severity update, and removing a stale `tik-needs-review` in Path C Step 4 (#5299); every other label stays
   - Linking sub-issues (via `mcp__github__sub_issue_write`)
 
 ## The one rule that matters most
@@ -132,7 +132,7 @@ Step 6.5 not-ticketed digest:
   {line}
   {line}
 ```
-2. Find the tracker: `mcp__github__search_issues(query="\"TIK daily digest\" in:title repo:saurabhav88/EnviousWispr is:issue is:open")`; keep only an item whose title is exactly `TIK daily digest`. Exactly one → post ONE comment on it with `mcp__github__add_issue_comment`:
+2. Find the tracker: `mcp__github__search_issues(query="\"TIK daily digest\" in:title repo:saurabhav88/EnviousWispr is:issue is:open")`; keep only an item whose title is exactly `TIK daily digest`. A response with `incomplete_results: true` counts as a failed lookup (log `DIGEST DELIVERY FAILED`, post nothing). Exactly one → post ONE comment on it with `mcp__github__add_issue_comment`:
 ```
 **TIK digest {YYYY-MM-DD}: {count} item(s) not filed as issues.**
 - {line}
@@ -298,6 +298,7 @@ If this search fails with anything but an auth error, log `Step 2.6 search faile
 python3 workers/sentry-triage/tik_eligibility.py --link-route < "$LINK_INPUT"
 ```
    with `{"policy_version": 2, "todays_match": "none", "short_id": "{shortId}", "group_id": "{numeric id}", "extra_search_failed": <false only when every search result page and every comment page above was read without error>, "excluded": [4604, <tracker number>], "candidates": [{"number": N, "state": "open"|"closed", "state_confirmed": <true when read in step 3>, "same_defect": <your judgment, true or false>, "comments": [<every comment body read in step 1, verbatim>], "body": "<the issue body, verbatim>"}]}`. The helper applies the marker, exact-token and routed-freeze rules in step 1 itself and drops a candidate with no real link evidence, so pass the bodies unedited. It returns `{route, target, references, reason}`.
+   A search response with `incomplete_results: true` is an incomplete search: pass `"extra_search_failed": true`.
    - `path-b` → run Step 2.5 for `#target`, then Path B with that issue. If Step 2.5's re-read of `#target` fails for any reason (a 5xx included; this overrides the default exit) or finds it closed, the target is unconfirmed: Path A NEW with its `Previously linked to #N` reference. If Step 2.5 or Path B ends without writing for any reason (throttle, unchanged count, a prior decision), that is the throttled case below: its digest line is still owed. Otherwise put `**Linked from new Sentry fingerprint {shortId}: issue #{target} appears to track the same defect class.**` as the first line of the Path B update. Count the link as made only after that write succeeds. If Path B's throttle skips the update → add the digest line `linked {shortId} → #{target}: update throttled`. If the write fails (non-auth) → add `linked {shortId} → #{target}: write failed (<error>)`. Auth expiry ends the run as always.
    - `path-a` → Path A NEW. Add every entry of `references` as its own References line (e.g. `- Previously linked to #4898 (closed)`), next to any `Possibly related` line. A closed earlier target is never reopened or routed to Path C from here: the earlier link does not prove that issue's fix covers this report (#5300 owns that question).
    - Invalid output → see Failure handling (Path A, no references).
@@ -496,7 +497,7 @@ python3 workers/sentry-triage/tik_eligibility.py < "$REOPEN_INPUT"
 ```
 `latest_release` = `git tag -l 'v*' | sort -V | tail -1`. Returns `{verdict, family, reason, eligible_user_count, eligible_count, excluded_dev_count, observed_production_releases, dev_canary, severity, severity_basis, prod_users_recent, prod_events_recent, prod_users_all, max_prod_release}`. Events from unknown or conflicting builds never prove a hold or a recurrence: the helper returns `ambiguous` for them. Non-zero exit, unparseable output, or a parsed answer whose `family` is not one of the Step 4 branches, or whose `verdict` is missing or does not match that branch → treat as `ambiguous`/`manual-review`.
 
-**4. Branch on `family`:** First, a `route` whose canonical is #4604 takes its digest-only branch below and writes nothing at all, labels included. For every other branch below EXCEPT `manual-review` itself: if the issue currently carries `tik-needs-review` from an earlier inconclusive run, remove it as the LAST write of a branch that reached its decisive outcome (never before the canonical issue resolves or the PRIOR/NEW check finishes) — reaching a decisive outcome (held, reopened, or route-resolved) means the prior uncertainty is now resolved and the flag is stale.
+**4. Branch on `family`:** First, a `route` whose canonical is #4604 takes its digest-only branch below and writes nothing at all, labels included. For every other branch below EXCEPT `manual-review` itself: if the issue currently carries `tik-needs-review` from an earlier inconclusive run, remove it as the LAST write of a branch that reached its decisive outcome, and only after that branch's comment posted successfully (a failed comment leaves the label in place) (never before the canonical issue resolves or the PRIOR/NEW check finishes) — reaching a decisive outcome (held, reopened, or route-resolved) means the prior uncertainty is now resolved and the flag is stale.
 
 - **`hold`** (`hold-prefix-tail`/`hold-nonbug`/`hold-dev-only`/`no-postclose-activity`) — all post-close evidence is pre-fix-tail, dev-only, or non-actionable. Post the throttled audit comment below (same 7-day throttle as Path B's condition 3, applied to the most recent audit-family comment). Label `tik-held-prefixtail` or `tik-dev-only` as applicable. Stay closed.
 - **`canary`** (`dev-canary-postfix`) — a fix-containing dev build still emits; internal early-warning only. Same audit comment, label `tik-dev-only`. Stay closed.
