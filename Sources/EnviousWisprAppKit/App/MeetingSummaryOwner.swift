@@ -180,6 +180,8 @@ final class MeetingSummaryOwner {
     let meetingID: UUID
     let task: Task<Void, Never>
     var provider: LLMProvider?
+    let isPreview: Bool
+    var providerKind: MeetingSummaryFinishedTelemetry.ProviderKind
   }
   private var attempts: [UUID: Running] = [:]
   /// The meeting's current attempt; a replaced one is no longer current.
@@ -404,9 +406,20 @@ final class MeetingSummaryOwner {
   }
 
   /// The app quits: every attempt stops and stays owed, so a relaunch finishes it and sends
-  /// its one row. Unaccepted comparison previews are recorded as cancelled before clearing.
+  /// its one row. Active and unaccepted comparison previews (not already saving via `keepPreview`)
+  /// are settled synchronously as cancelled before clearing, so quit never loses them.
   func prepareForTermination() {
-    for meetingID in previews.keys { cancelComparingPreviewIfNeeded(meetingID) }
+    if !terminating {
+      for meetingID in previews.keys { cancelComparingPreviewIfNeeded(meetingID) }
+      for (attemptID, running) in attempts where running.isPreview {
+        guard keepingCandidate[running.meetingID] != attemptID,
+          let provider = running.provider
+        else { continue }
+        emitAndLogFinished(
+          end: .cancelled, kind: running.providerKind, provider: provider,
+          fallback: nil, failureReason: nil)
+      }
+    }
     terminating = true
     previews.removeAll()
     deps.beginTermination()
@@ -545,24 +558,31 @@ final class MeetingSummaryOwner {
     }
     switch saved {
     case .saved:
-      emitAndLogFinished(
-        end: .written, kind: candidate.providerKind, provider: candidate.choice.provider,
-        fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
+      let unchanged =
+        currentInputs(
+          meetingID, selection: selection, override: candidate.choice, withSources: true)
+        == candidate.inputs
+      emitAndLogFinished(
+        end: unchanged ? .written : .stale, kind: candidate.providerKind,
+        provider: candidate.choice.provider,
+        fallback: recoveryFallback, failureReason: recovery)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
-      if !documents.isForgotten(meetingID), !terminating {
+      if !documents.isForgotten(meetingID) {
         emitAndLogFinished(
           end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
           fallback: recoveryFallback, failureReason: recovery)
       }
       return false
     case nil:
-      if !documents.isForgotten(meetingID), !Task.isCancelled, !terminating {
+      if !documents.isForgotten(meetingID) {
+        let cancelled = Task.isCancelled || terminating
         emitAndLogFinished(
-          end: .problem(.storageFailed), kind: candidate.providerKind,
-          provider: candidate.choice.provider, fallback: recoveryFallback,
-          failureReason: .storageFailed)
+          end: cancelled ? .cancelled : .problem(.storageFailed),
+          kind: candidate.providerKind, provider: candidate.choice.provider,
+          fallback: recoveryFallback,
+          failureReason: cancelled ? recovery : .storageFailed)
       }
       return false
     }
@@ -595,7 +615,9 @@ final class MeetingSummaryOwner {
         meetingID, attempt: attempt, selection: selection, approvedUserEdit: approvedUserEdit,
         owedAlready: owedAlready, preview: preview)
     }
-    attempts[attempt] = Running(meetingID: meetingID, task: task, provider: selection.provider)
+    attempts[attempt] = Running(
+      meetingID: meetingID, task: task, provider: selection.provider,
+      isPreview: preview != nil, providerKind: Self.providerKind(selection.provider))
     currentAttempt[meetingID] = attempt
   }
 
@@ -795,6 +817,7 @@ final class MeetingSummaryOwner {
       return Ending(end: .cancelled)
     }
     kind = prepared.execution == .local ? .local : .hosted
+    attempts[attempt]?.providerKind = kind
 
     guard prepared.execution == .local else {
       let ending = await write(

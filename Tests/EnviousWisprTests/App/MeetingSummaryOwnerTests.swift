@@ -1644,6 +1644,65 @@ struct MeetingSummaryOwnerTests {
       ])
   }
 
+  @Test(
+    "quitting records cancelled manual previews without double-counting an in-flight keep",
+    .tags(.observabilityContract))
+  func quitRecordsCancelledManualPreviewWithoutDoubleCountingKeep() async throws {
+    let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
+
+    // In-flight `.generating` preview records one `.cancelled` row synchronously on quit.
+    let genRig = try Rig()
+    let genID = try genRig.readyMeeting()
+    genRig.world.holdCalls = true
+    genRig.owner.startPreview(genID, with: choice)
+    await Self.eventually("preview calling") { genRig.world.callsWaiting == 1 }
+    genRig.owner.prepareForTermination()
+    genRig.world.holdCalls = false
+    genRig.world.releaseCall()
+    await Self.eventually("terminated preview settled") { !genRig.owner.isWriting(genID) }
+    #expect(genRig.world.finished == [Self.row(.cancelled, .hosted, provider: .claude)])
+
+    // First-summary auto-keep already inside `keepPreview` emits only `.written` when quit hits.
+    let base = try Rig()
+    let gate = MeetingDocumentsOwnerTests.DebounceGate()
+    defer { gate.open() }
+    let keepRig = try Rig(
+      sharing: base, documents: Rig.documents(base.store, afterGeneratedWrite: { await gate.wait() }))
+    let keepID = try keepRig.readyMeeting()
+    keepRig.owner.startPreview(keepID, with: choice)
+    await Self.eventually("first-summary keep parked") { gate.waiting == 1 }
+    keepRig.owner.prepareForTermination()
+    #expect(keepRig.world.finished.isEmpty, "in-flight keep waits to settle its own row")
+    gate.open()
+    await Self.eventually("kept save finished") { keepRig.world.finished.count == 1 }
+    #expect(keepRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
+  }
+
+  @Test(
+    "keeping a preview rechecks inputs after save so concurrent edits record stale",
+    .tags(.observabilityContract))
+  func keptPreviewRechecksInputsAfterSave() async throws {
+    let base = try Rig()
+    let gate = MeetingDocumentsOwnerTests.DebounceGate()
+    defer { gate.open() }
+    let rig = try Rig(
+      sharing: base, documents: Rig.documents(base.store, afterGeneratedWrite: { await gate.wait() }))
+    let id = try rig.readyMeeting()
+    _ = try rig.store.saveSummary("Existing.", origin: .userEdited, inputs: nil, meeting: id)
+    await rig.documents.load(id)
+    let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
+    rig.owner.startPreview(id, with: choice)
+    let candidate = try await rig.preview(id)
+
+    let keepTask = Task { await rig.owner.keepPreview(id, candidateID: candidate.id) }
+    await Self.eventually("keep parked after write") { gate.waiting == 1 }
+    rig.world.speakerNames = ["mic:you": "Priya"]
+    gate.open()
+    #expect(await keepTask.value == true)
+    #expect(rig.summaryOnDisk(id) == candidate.text)
+    #expect(rig.world.finished == [Self.row(.stale, .hosted, provider: .claude)])
+  }
+
   @Test("a provider that cannot write now is reported, and the summary is no longer owed")
   func problems() async throws {
     let cases:
