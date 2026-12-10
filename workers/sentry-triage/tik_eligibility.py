@@ -1214,15 +1214,23 @@ def decide_severity(data: dict) -> dict:
     events = data.get("events")
     if not isinstance(events, list):
         return {"severity": None, "reason": "events not provided as a list"}
-    if not events or not all(isinstance(e, dict) and any(
-            _norm_event(e).get(k) for k in ("release", "environment", "build_type", "level"))
-            for e in events):
+    if not _usable_sample(events):
         # an empty or unreadable sample never replaces an existing priority
         return {"severity": None, "reason": "event sample empty or unreadable"}
     out = score_severity(_severity_input([_norm_event(e) for e in events]),
                          data.get("recent_releases"))
     out["reason"] = out["severity_basis"]
     return out
+
+
+def _usable_sample(events) -> bool:
+    """A non-empty list whose every event carries a readable release, environment,
+    build type or level (#5299). An unreadable marker is not evidence."""
+    return isinstance(events, list) and bool(events) and all(
+        isinstance(e, dict) and any(
+            _norm_event(e).get(k) not in (None, _UNREADABLE)
+            for k in ("release", "environment", "build_type", "level"))
+        for e in events)
 
 
 def _unclassified(e: dict) -> bool:
@@ -1277,6 +1285,13 @@ def _decide_create_v2(data: dict) -> dict:
         result = _out_create("digest-dev-fatal",
                              "development-only crash; run-digest line, not an issue",
                              dev_count=result["dev_count"], event_count=result["event_count"])
+    if not _usable_sample(raw):
+        # same check as --severity: unreadable events never set a real severity
+        result.update({"severity": "P2",
+                       "severity_basis": "severity provisional: event sample unreadable",
+                       "prod_users_recent": None, "prod_events_recent": None,
+                       "prod_users_all": None, "max_prod_release": None})
+        return result
     result.update(score_severity(_severity_input(flat["events"]),
                                  data.get("recent_releases")))
     return result
