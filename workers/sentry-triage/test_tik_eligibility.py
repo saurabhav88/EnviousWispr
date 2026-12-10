@@ -1673,6 +1673,7 @@ def test_v2_prompt_wiring_is_present():
     assert p.count("`incomplete_results: true`") == 2                 # link search and digest lookup
     assert "label-remove (stale `tik-needs-review`, #5299), or comment-write failure" in p
     assert "a `{Pn}` LOWER than the current P label never replaces it" in p   # shared issue
+    assert "a Path C duplicate redirect, when not every page" in p and "linked {shortId} →" not in p
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
     assert "keep the issue's actual P label" in p
     # digest delivery
@@ -1725,11 +1726,11 @@ def _step26b(sid, gid, cands, *, throttled=False, write_error=None):
         t = out["target"]
         _rule("Count the link as made only after that write succeeds")
         if throttled:
-            _rule("linked {shortId} → #{target}: update throttled")
-            digest.append(f"linked {sid} → #{t}: update throttled")
+            _rule("proposed link {shortId} → #{target}: update throttled")
+            digest.append(f"proposed link {sid} → #{t}: update throttled")
         elif write_error:
-            _rule("linked {shortId} → #{target}: write failed (<error>)")
-            digest.append(f"linked {sid} → #{t}: write failed ({write_error})")
+            _rule("proposed link {shortId} → #{target}: write failed (<error>)")
+            digest.append(f"proposed link {sid} → #{t}: write failed ({write_error})")
         else:
             writes.append(t)
         return "path-b", t, digest, writes
@@ -1767,9 +1768,9 @@ def test_scenario_same_line_from_a_person_is_ignored():
 def test_scenario_link_throttled_or_failed_reaches_the_digest():
     c = [dict(cand(4927), comments=[HIST_4898])]
     assert _step26b("ENVIOUSWISPR-DS", "7861", c, throttled=True)[2] == [
-        "linked ENVIOUSWISPR-DS → #4927: update throttled"]
+        "proposed link ENVIOUSWISPR-DS → #4927: update throttled"]
     assert _step26b("ENVIOUSWISPR-DS", "7861", c, write_error="HTTP 502")[2] == [
-        "linked ENVIOUSWISPR-DS → #4927: write failed (HTTP 502)"]
+        "proposed link ENVIOUSWISPR-DS → #4927: write failed (HTTP 502)"]
 
 
 def _step4_manual_review(sid, reason):
