@@ -537,11 +537,17 @@ public enum MeetingSummary {
     /// was written with `ReferenceRequest`; nil otherwise. `text` then has no tags left, and
     /// the document describes the summary that remains once its title line is split off.
     public let document: MeetingSummaryDocument?
+    /// #4443: failure reason caught when Highlights recovery stood in for a failed model run.
+    public let recoveryReason: MeetingSummaryFinishedTelemetry.FailureReason?
 
-    public init(text: String, inParts: Bool, document: MeetingSummaryDocument? = nil) {
+    public init(
+      text: String, inParts: Bool, document: MeetingSummaryDocument? = nil,
+      recoveryReason: MeetingSummaryFinishedTelemetry.FailureReason? = nil
+    ) {
       self.text = text
       self.inParts = inParts
       self.document = document
+      self.recoveryReason = recoveryReason
     }
   }
 
@@ -632,14 +638,22 @@ public enum MeetingSummary {
       return written
     } catch let failure as Failure {
       if Task.isCancelled { throw Failure.cancelled }
+      let recoveryReason: MeetingSummaryFinishedTelemetry.FailureReason
       switch failure {
-      case .truncated, .tooLong, .empty, .providerFailed, .timedOut, .windowTooSmall:
-        let lines = MeetingSummaryHighlights.select(from: transcript)
-        guard !lines.isEmpty else { throw failure }
-        return Written(text: MeetingSummaryHighlights.markdown(lines), inParts: false)
+      case .truncated: recoveryReason = .truncated
+      case .tooLong: recoveryReason = .tooLong
+      case .empty: recoveryReason = .empty
+      case .providerFailed: recoveryReason = .providerFailed
+      case .timedOut: recoveryReason = .timedOut
+      case .windowTooSmall: recoveryReason = .windowTooSmall
       case .cancelled, .rejected:
         throw failure
       }
+      let lines = MeetingSummaryHighlights.select(from: transcript)
+      guard !lines.isEmpty else { throw failure }
+      return Written(
+        text: MeetingSummaryHighlights.markdown(lines), inParts: false,
+        recoveryReason: recoveryReason)
     }
   }
 
@@ -661,7 +675,9 @@ public enum MeetingSummary {
     let document = MeetingSummaryReferences.document(
       taggedSummary: tagged, summary: summary, sources: references.sources,
       inputs: references.inputs)
-    return Written(text: stripped, inParts: written.inParts, document: document)
+    return Written(
+      text: stripped, inParts: written.inParts, document: document,
+      recoveryReason: written.recoveryReason)
   }
 
   private static func write(

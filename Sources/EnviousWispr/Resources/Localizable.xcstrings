@@ -72915,25 +72915,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Includes recent dictation details and, when available, an ID linking earlier usage reports. No audio or dictated text."
+            "value" : "Includes recent dictation and meeting summary details and, when available, an ID linking earlier usage reports. No audio, dictated text, or meeting content."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enthält Angaben zu den letzten Diktaten und, falls verfügbar, eine Kennung zur Zuordnung früherer Nutzungsberichte. Keine Audiodaten oder diktierten Texte."
+            "value" : "Enthält Angaben zu den letzten Diktaten und Meeting-Zusammenfassungen sowie, falls verfügbar, eine Kennung zur Zuordnung früherer Nutzungsberichte. Keine Audiodaten, diktierten Texte oder Meeting-Inhalte."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inclut les détails des dictées récentes et, si disponible, un identifiant permettant d’associer les rapports d’utilisation précédents. Aucun fichier audio ni texte dicté."
+            "value" : "Inclut des informations sur les dictées et les résumés de réunion récents ainsi que, le cas échéant, un identifiant permettant d’associer les rapports d’utilisation précédents. N’inclut ni audio, ni texte dicté, ni contenu de réunion."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Incluye detalles de dictados recientes y, cuando está disponible, un ID que vincula informes de uso anteriores. No incluye audio ni texto dictado."
+            "value" : "Incluye detalles de dictados y resúmenes de reuniones recientes y, si está disponible, un ID que vincula informes de uso anteriores. No incluye audio, texto dictado ni contenido de reuniones."
           }
         }
       }

@@ -66,6 +66,22 @@ struct FeedbackDiagnosticsSnapshotTests {
     #expect(FeedbackDiagnosticsSnapshot.make(diarySnapshot: diary, joinKey: Self.joinKey) == nil)
   }
 
+  @Test("#4443: a diary with meeting summaries alone produces a diagnostics file")
+  func meetingSummariesOnlyProducesFile() throws {
+    let summaryDiary = Data(
+      """
+      {"schema_version":1,"entries":[],"meeting_summaries":[{"observed_at":"2026-12-09T12:00:00Z",
+      "summary":{"outcome":"failed","provider_kind":"local","provider":"egM","failure_reason":"timed_out"}}]}
+      """.utf8)
+    let snapshot = try #require(
+      FeedbackDiagnosticsSnapshot.make(diarySnapshot: summaryDiary, joinKey: nil))
+    let object = try JSONSerialization.jsonObject(with: snapshot.data) as? [String: Any]
+    let diary = try #require(object?["diary"] as? [String: Any])
+    let summaries = try #require(diary["meeting_summaries"] as? [[String: Any]])
+    #expect(summaries.count == 1)
+    #expect((summaries.first?["summary"] as? [String: String])?["failure_reason"] == "timed_out")
+  }
+
   // MARK: - Reading the id back (#3382)
 
   @Test("The id read back from a built file is the id written, through the same key")

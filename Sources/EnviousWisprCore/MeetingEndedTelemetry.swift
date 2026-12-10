@@ -247,7 +247,8 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
     entryPoint: MeetingEntryPoint, microphone: MeetingTrackStatus, callSound: MeetingTrackStatus
   ) -> MeetingEndedTelemetry {
     MeetingEndedTelemetry(
-      outcome: .startFailed, entryPoint: entryPoint, durationSeconds: 0, microphoneTrack: microphone,
+      outcome: .startFailed, entryPoint: entryPoint, durationSeconds: 0,
+      microphoneTrack: microphone,
       callSoundTrack: callSound, engine: nil, speakerCount: 0, processingSeconds: 0,
       audioSeconds: 0,
       yieldCount: 0, gapCount: 0, echoHiddenCount: 0, diskStopped: false,
@@ -255,10 +256,11 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
   }
 }
 
-/// The one `meeting.summary_finished` row (#3972 R48, R54, R57): exactly one per summary
-/// attempt, when it ends. Shape only: the outcome and where the model ran, never text, names,
-/// models or ids. Built by `MeetingSummaryOwner`, sent by
-/// `TelemetryService.trackMeetingSummaryFinished`.
+/// The one `meeting.summary_finished` row (#3972 R48, R54, R57; #4443): exactly one per summary
+/// attempt, when it ends. Shape only: the outcome, where the model ran, the closed provider enum,
+/// optional fallback mode (`highlights`), and (when `outcome == .failed` or `fallback != nil`) the
+/// failure reason; never text, names, model names or ids.
+/// Built by `MeetingSummaryOwner`, sent by `TelemetryService.trackMeetingSummaryFinished`.
 public struct MeetingSummaryFinishedTelemetry: Equatable, Sendable {
   public enum Outcome: String, Sendable, CaseIterable {
     /// The summary was saved.
@@ -286,11 +288,44 @@ public struct MeetingSummaryFinishedTelemetry: Equatable, Sendable {
     case none
   }
 
+  /// Closed fallback path taken when model generation failed (#4443, #5049).
+  public enum Fallback: String, Sendable, CaseIterable {
+    case highlights
+  }
+
+  /// Closed failure class when `outcome == .failed` or `fallback != nil` (#4443).
+  public enum FailureReason: String, Sendable, CaseIterable {
+    case truncated
+    case tooLong = "too_long"
+    case empty
+    case timedOut = "timed_out"
+    case providerFailed = "provider_failed"
+    case cloudModelUnavailable = "cloud_model_unavailable"
+    case notesUnreadable = "notes_unreadable"
+    case storageFailed = "storage_failed"
+    case windowTooSmall = "window_too_small"
+  }
+
   public let outcome: Outcome
   public let providerKind: ProviderKind
+  public let provider: LLMProvider
+  public let fallback: Fallback?
+  public let failureReason: FailureReason?
 
-  public init(outcome: Outcome, providerKind: ProviderKind) {
+  public init(
+    outcome: Outcome,
+    providerKind: ProviderKind,
+    provider: LLMProvider,
+    fallback: Fallback? = nil,
+    failureReason: FailureReason? = nil
+  ) {
     self.outcome = outcome
-    self.providerKind = providerKind
+    self.providerKind = outcome == .noProvider ? .none : providerKind
+    self.provider = outcome == .noProvider ? .none : provider
+    let allowsFallback =
+      outcome != .noProvider && outcome != .unsupported && outcome != .nothingToSummarize
+    let resolvedFallback = allowsFallback ? fallback : nil
+    self.fallback = resolvedFallback
+    self.failureReason = (outcome == .failed || resolvedFallback != nil) ? failureReason : nil
   }
 }

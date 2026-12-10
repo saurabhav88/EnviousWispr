@@ -82,6 +82,23 @@ struct MeetingSummaryTests {
     #expect(written.text.hasPrefix("## Highlights\n"))
     #expect(written.text.hasSuffix("- You: We agreed to ship Friday"))
     #expect(written.inParts == false)
+    #expect(written.recoveryReason == (overflow ? .tooLong : .empty))
+
+    let timedOut = Calls()
+    timedOut.answers = [.failure(MeetingSummary.Failure.timedOut)]
+    let recoveredTimeout = try await MeetingSummary.write(
+      transcript: transcript, notes: "", facts: "",
+      window: window, callTimeoutSeconds: 60,
+      admit: { timedOut.admissions += 1 }, complete: timedOut.complete)
+    #expect(recoveredTimeout.recoveryReason == .timedOut)
+
+    let truncated = Calls()
+    truncated.answers = [.failure(MeetingSummary.Failure.truncated)]
+    let recoveredTruncated = try await MeetingSummary.write(
+      transcript: transcript, notes: "", facts: "",
+      window: window, callTimeoutSeconds: 60,
+      admit: { truncated.admissions += 1 }, complete: truncated.complete)
+    #expect(recoveredTruncated.recoveryReason == .truncated)
     #expect(calls.prompts.count == (overflow ? 2 : 1))
     #expect(calls.admissions == calls.prompts.count)
     #expect(

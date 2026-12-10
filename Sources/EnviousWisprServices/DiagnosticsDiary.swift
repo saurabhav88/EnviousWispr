@@ -57,10 +57,11 @@ enum DiagnosticsScalar: Codable, Equatable, Sendable {
   }
 }
 
-/// A private, local record of the last 20 dictations (#3269), so a user who opts out of usage
-/// metrics can still hand the founder something to troubleshoot with, by choice, in one feedback
-/// report. Each entry merges one take's `dictation.terminal` and `dictation.completed` rows,
-/// reduced to an explicit allowlist of content-free fields after the same redaction PostHog
+/// A private, local record of the last 20 dictations and 20 meeting summaries (#3269, #4443), so
+/// a user who opts out of usage metrics can still hand the founder something to troubleshoot with,
+/// by choice, in one feedback report. Each dictation entry merges one take's `dictation.terminal`
+/// and `dictation.completed` rows, and each meeting summary entry records `meeting.summary_finished`
+/// fields, reduced to an explicit allowlist of content-free fields after the same redaction PostHog
 /// properties get. It records whatever the privacy switches say, and nothing here leaves the Mac:
 /// only a user-ticked feedback report attaches a snapshot (chunk 5).
 ///
@@ -69,16 +70,21 @@ enum DiagnosticsScalar: Codable, Equatable, Sendable {
 /// and local: the diary is a limb and must never throw into dictation.
 final class DiagnosticsDiary: @unchecked Sendable {
 
-  /// Which telemetry row an event came from. The two keep separate objects in an entry because
-  /// shared field names (`result`, the transports) mean different things on each row.
+  /// Which telemetry row an event came from. The dictation rows keep separate objects in an
+  /// entry because shared field names (`result`, the transports) mean different things on each row.
   enum Source: Sendable {
-    case terminal, completed
+    case terminal, completed, meetingSummary
   }
 
-  /// One projected row, ready to merge: built on the caller's actor, merged on the queue.
+  /// One projected dictation row, ready to merge: built on the caller's actor, merged on the queue.
   struct Event: Sendable, Equatable {
     let source: Source
     let takeID: String
+    let fields: [String: DiagnosticsScalar]
+  }
+
+  /// One projected meeting summary row (#4443), ready to append on the queue.
+  struct MeetingSummaryEvent: Sendable, Equatable {
     let fields: [String: DiagnosticsScalar]
   }
 
@@ -95,13 +101,25 @@ final class DiagnosticsDiary: @unchecked Sendable {
     }
   }
 
+  struct MeetingSummaryEntry: Codable, Equatable, Sendable {
+    var observedAt: Date
+    var summary: [String: DiagnosticsScalar]
+
+    enum CodingKeys: String, CodingKey {
+      case observedAt = "observed_at"
+      case summary
+    }
+  }
+
   struct Document: Codable, Equatable {
     var schemaVersion: Int
     var entries: [Entry]
+    var meetingSummaries: [MeetingSummaryEntry]?
 
     enum CodingKeys: String, CodingKey {
       case schemaVersion = "schema_version"
       case entries
+      case meetingSummaries = "meeting_summaries"
     }
   }
 
@@ -142,6 +160,11 @@ final class DiagnosticsDiary: @unchecked Sendable {
     "salvaged_lead_trim_ms",
   ])
 
+  /// Fields kept only from `meeting.summary_finished` (#4443).
+  static let meetingSummaryFields: Set<String> = [
+    "outcome", "provider_kind", "provider", "fallback", "failure_reason",
+  ]
+
   /// The diary file for this build: `<StorageRoot.live.dataDirectory>/Diagnostics/<bundle id>/`.
   /// The resolved root, not the plain standard path the history stores still use (#2695): the
   /// diary is short-lived and rebuilt by use, so following the home fallback loses nothing, while
@@ -153,10 +176,11 @@ final class DiagnosticsDiary: @unchecked Sendable {
         Bundle.main.bundleIdentifier ?? "com.enviouswispr.app", isDirectory: true)
   }
 
-  /// Reduces one telemetry row to a diary event: redaction first, then the row's allowlist and
-  /// scalar check. Nil when the row has no hyphenated-UUID `take_id`, so a take is never merged
-  /// into another. Pure, so it runs on the caller's actor before the hop to the queue.
+  /// Reduces one dictation telemetry row to a diary event: redaction first, then the row's
+  /// allowlist and scalar check. Nil when the row has no hyphenated-UUID `take_id`, so a take is
+  /// never merged into another. Pure, so it runs on the caller's actor before the hop to the queue.
   static func event(source: Source, properties: [String: Any]) -> Event? {
+    guard source != .meetingSummary else { return nil }
     let sanitized = ObservabilityBootstrap.sanitizePostHogProperties(properties)
     guard let takeID = sanitized["take_id"] as? String, isHyphenatedUUID(takeID) else {
       return nil
@@ -164,8 +188,61 @@ final class DiagnosticsDiary: @unchecked Sendable {
     return Event(source: source, takeID: takeID, fields: project(source: source, sanitized))
   }
 
+  /// Reduces one `meeting.summary_finished` row to a diary event (#4443): redaction first, then
+  /// closed-enum validation of every allowed field. Pure, so it runs on the caller's actor.
+  static func meetingSummaryEvent(properties: [String: Any]) -> MeetingSummaryEvent? {
+    guard let fields = validatedMeetingSummaryFields(properties) else { return nil }
+    return MeetingSummaryEvent(fields: fields)
+  }
+
+  /// Validates all meeting summary fields against their closed enums and R57 consistency.
+  static func validatedMeetingSummaryFields(_ properties: [String: Any])
+    -> [String: DiagnosticsScalar]?
+  {
+    let sanitized = ObservabilityBootstrap.sanitizePostHogProperties(properties)
+    let projected = project(source: .meetingSummary, sanitized)
+    guard case .string(let rawOutcome) = projected["outcome"],
+      let outcome = MeetingSummaryFinishedTelemetry.Outcome(rawValue: rawOutcome),
+      case .string(let rawKind) = projected["provider_kind"],
+      let providerKind = MeetingSummaryFinishedTelemetry.ProviderKind(rawValue: rawKind),
+      (outcome == .noProvider) == (providerKind == .none)
+    else { return nil }
+    var fields: [String: DiagnosticsScalar] = [
+      "outcome": .string(outcome.rawValue),
+      "provider_kind": .string(providerKind.rawValue),
+    ]
+    if case .string(let rawProvider) = projected["provider"],
+      let provider = LLMProvider(rawValue: rawProvider),
+      (outcome == .noProvider) == (provider == .none)
+    {
+      fields["provider"] = .string(provider.rawValue)
+    }
+    let allowsFallback =
+      outcome != .noProvider && outcome != .unsupported && outcome != .nothingToSummarize
+    var resolvedFallback: MeetingSummaryFinishedTelemetry.Fallback?
+    if allowsFallback,
+      case .string(let rawFallback) = projected["fallback"],
+      let fallback = MeetingSummaryFinishedTelemetry.Fallback(rawValue: rawFallback)
+    {
+      resolvedFallback = fallback
+      fields["fallback"] = .string(fallback.rawValue)
+    }
+    if (outcome == .failed || resolvedFallback != nil),
+      case .string(let rawReason) = projected["failure_reason"],
+      let reason = MeetingSummaryFinishedTelemetry.FailureReason(rawValue: rawReason)
+    {
+      fields["failure_reason"] = .string(reason.rawValue)
+    }
+    return fields
+  }
+
   static func project(source: Source, _ properties: [String: Any]) -> [String: DiagnosticsScalar] {
-    let allowed = source == .terminal ? terminalFields : completedFields
+    let allowed: Set<String>
+    switch source {
+    case .terminal: allowed = terminalFields
+    case .completed: allowed = completedFields
+    case .meetingSummary: allowed = meetingSummaryFields
+    }
     var fields: [String: DiagnosticsScalar] = [:]
     for (key, value) in properties where allowed.contains(key) {
       if let scalar = DiagnosticsScalar(propertyValue: value), accepts(scalar, for: key) {
@@ -200,6 +277,26 @@ final class DiagnosticsDiary: @unchecked Sendable {
       case .double(let number): return number.isFinite
       default: return false
       }
+    case "outcome":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.Outcome(rawValue: raw) != nil
+      }
+    case "provider_kind":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.ProviderKind(rawValue: raw) != nil
+      }
+    case "provider":
+      if case .string(let raw) = value {
+        return LLMProvider(rawValue: raw) != nil
+      }
+    case "fallback":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.Fallback(rawValue: raw) != nil
+      }
+    case "failure_reason":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.FailureReason(rawValue: raw) != nil
+      }
     default:
       if case .string = value { return true }
     }
@@ -220,6 +317,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
 
   // Queue-confined state.
   private var entries: [Entry] = []
+  private var meetingSummaries: [MeetingSummaryEntry] = []
   private var isLoaded = false
   /// True after an unreadable or unsupported file, until a write replaces it.
   private var isUnavailable = false
@@ -259,6 +357,12 @@ final class DiagnosticsDiary: @unchecked Sendable {
     queue.async { self.merge(event, observedAt: observedAt) }
   }
 
+  /// Records one settled meeting summary attempt (#4443) using caller-actor timestamping.
+  func recordMeetingSummary(_ event: MeetingSummaryEvent) {
+    let observedAt = now()
+    queue.async { self.mergeMeetingSummary(event, observedAt: observedAt) }
+  }
+
   /// Test seam: returns once every operation enqueued before it has run. Loads and prunes nothing
   /// itself, so a test can observe what a write or `activate` left on disk.
   func waitForPendingOperations() async {
@@ -292,32 +396,52 @@ final class DiagnosticsDiary: @unchecked Sendable {
     }
     guard let data = try? readData(fileURL) else { return false }
     isLoaded = true
-    guard let decoded = Self.decode(data) else {
+    guard let decoded = Self.decodeDocument(data) else {
       isUnavailable = true
       return true
     }
-    entries = decoded
+    entries = decoded.entries
+    meetingSummaries = decoded.meetingSummaries
     return true
   }
 
   private func merge(_ event: Event, observedAt: Date) {
     guard loadIfNeeded() else { return }
-    var next = entries
-    if let index = next.firstIndex(where: { $0.takeID == event.takeID }) {
+    var nextEntries = entries
+    if let index = nextEntries.firstIndex(where: { $0.takeID == event.takeID }) {
       switch event.source {
-      case .terminal: next[index].terminal = event.fields
-      case .completed: next[index].completed = event.fields
+      case .terminal: nextEntries[index].terminal = event.fields
+      case .completed: nextEntries[index].completed = event.fields
+      case .meetingSummary: return
       }
     } else {
-      next.append(
+      guard event.source != .meetingSummary else { return }
+      nextEntries.append(
         Entry(
           takeID: event.takeID, firstObservedAt: observedAt,
           terminal: event.source == .terminal ? event.fields : nil,
           completed: event.source == .completed ? event.fields : nil))
     }
-    next = Self.pruned(next, now: now())
-    if persist(next) {
-      entries = next
+    let currentTime = now()
+    nextEntries = Self.pruned(nextEntries, now: currentTime)
+    let nextSummaries = Self.prunedMeetingSummaries(meetingSummaries, now: currentTime)
+    if persist(nextEntries, nextSummaries) {
+      entries = nextEntries
+      meetingSummaries = nextSummaries
+      isUnavailable = false
+    }
+  }
+
+  private func mergeMeetingSummary(_ event: MeetingSummaryEvent, observedAt: Date) {
+    guard loadIfNeeded() else { return }
+    var nextSummaries = meetingSummaries
+    nextSummaries.append(MeetingSummaryEntry(observedAt: observedAt, summary: event.fields))
+    let currentTime = now()
+    let nextEntries = Self.pruned(entries, now: currentTime)
+    nextSummaries = Self.prunedMeetingSummaries(nextSummaries, now: currentTime)
+    if persist(nextEntries, nextSummaries) {
+      entries = nextEntries
+      meetingSummaries = nextSummaries
       isUnavailable = false
     }
   }
@@ -326,20 +450,25 @@ final class DiagnosticsDiary: @unchecked Sendable {
   private func pruneAndPersist() -> Bool {
     guard loadIfNeeded() else { return false }
     guard !isUnavailable else { return false }
-    let next = Self.pruned(entries, now: now())
-    guard next != entries else { return true }
-    guard persist(next) else { return false }
-    entries = next
+    let currentTime = now()
+    let nextEntries = Self.pruned(entries, now: currentTime)
+    let nextSummaries = Self.prunedMeetingSummaries(meetingSummaries, now: currentTime)
+    guard nextEntries != entries || nextSummaries != meetingSummaries else { return true }
+    guard persist(nextEntries, nextSummaries) else { return false }
+    entries = nextEntries
+    meetingSummaries = nextSummaries
     return true
   }
 
   private func makeSnapshot() -> Data? {
-    guard pruneAndPersist(), !entries.isEmpty else { return nil }
-    return try? Self.encode(entries)
+    guard pruneAndPersist(), !entries.isEmpty || !meetingSummaries.isEmpty else { return nil }
+    return try? Self.encode(entries, meetingSummaries: meetingSummaries)
   }
 
-  private func persist(_ next: [Entry]) -> Bool {
-    guard let data = try? Self.encode(next) else { return false }
+  private func persist(_ nextEntries: [Entry], _ nextSummaries: [MeetingSummaryEntry]) -> Bool {
+    guard let data = try? Self.encode(nextEntries, meetingSummaries: nextSummaries) else {
+      return false
+    }
     do {
       try writeData(data, fileURL)
       return true
@@ -358,6 +487,15 @@ final class DiagnosticsDiary: @unchecked Sendable {
     return Array(ordered(fresh).prefix(maxEntries))
   }
 
+  /// Drops meeting summary entries older than seven days, then keeps the 20 newest (#4443).
+  static func prunedMeetingSummaries(_ entries: [MeetingSummaryEntry], now: Date)
+    -> [MeetingSummaryEntry]
+  {
+    let cutoff = now.addingTimeInterval(-maxAge)
+    let fresh = entries.filter { $0.observedAt >= cutoff }
+    return Array(orderedMeetingSummaries(fresh).prefix(maxEntries))
+  }
+
   /// Newest first, ties broken by take id, so every encoding of the same entries is identical.
   static func ordered(_ entries: [Entry]) -> [Entry] {
     entries.sorted {
@@ -366,17 +504,38 @@ final class DiagnosticsDiary: @unchecked Sendable {
     }
   }
 
-  static func encode(_ entries: [Entry]) throws -> Data {
+  /// Newest first, ties broken deterministically by summary fields.
+  static func orderedMeetingSummaries(_ entries: [MeetingSummaryEntry]) -> [MeetingSummaryEntry] {
+    entries.sorted {
+      if $0.observedAt != $1.observedAt { return $0.observedAt > $1.observedAt }
+      return summarySortKey($0.summary) < summarySortKey($1.summary)
+    }
+  }
+
+  private static func summarySortKey(_ fields: [String: DiagnosticsScalar]) -> String {
+    fields.sorted { $0.key < $1.key }
+      .map { "\($0.key)=\(String(describing: $0.value.propertyValue))" }
+      .joined(separator: "|")
+  }
+
+  static func encode(_ entries: [Entry], meetingSummaries: [MeetingSummaryEntry] = []) throws
+    -> Data
+  {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     encoder.dateEncodingStrategy = .iso8601
-    return try encoder.encode(Document(schemaVersion: schemaVersion, entries: entries))
+    return try encoder.encode(
+      Document(
+        schemaVersion: schemaVersion, entries: entries,
+        meetingSummaries: meetingSummaries.isEmpty ? nil : meetingSummaries))
   }
 
   /// Decodes a stored file, then re-validates every entry the same way a new row is checked, so a
   /// hand-edited or damaged file cannot carry an extra field or an unredacted value into a
   /// snapshot. Nil for unreadable JSON or an unsupported schema version.
-  static func decode(_ data: Data) -> [Entry]? {
+  static func decodeDocument(_ data: Data) -> (
+    entries: [Entry], meetingSummaries: [MeetingSummaryEntry]
+  )? {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     guard let document = try? decoder.decode(Document.self, from: data),
@@ -390,7 +549,16 @@ final class DiagnosticsDiary: @unchecked Sendable {
         terminal: entry.terminal.map { revalidate($0, source: .terminal) },
         completed: entry.completed.map { revalidate($0, source: .completed) })
     }
-    return Array(byTake.values)
+    let summaries = (document.meetingSummaries ?? []).compactMap { entry -> MeetingSummaryEntry? in
+      guard let fields = validatedMeetingSummaryFields(entry.summary.mapValues(\.propertyValue))
+      else { return nil }
+      return MeetingSummaryEntry(observedAt: entry.observedAt, summary: fields)
+    }
+    return (Array(byTake.values), summaries)
+  }
+
+  static func decode(_ data: Data) -> [Entry]? {
+    decodeDocument(data)?.entries
   }
 
   private static func revalidate(
