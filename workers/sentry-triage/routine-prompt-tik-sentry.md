@@ -269,7 +269,7 @@ Also grep for the close-stamp marker (written when an issue was closed, distinct
 
 **If the GitHub issue is OPEN:** apply Path B's throttle (below). If it blocks, skip silently.
 
-**If the GitHub issue is CLOSED:** route to Path C regardless of throttle — a closed issue firing again always gets evaluated, but per the one rule above, evaluation does not mean automatic reopening.
+**If the GitHub issue is CLOSED:** (an earlier-link target from Step 2.6b is the exception: closed or unconfirmed now → Path A NEW with its `Previously linked to #N` reference, never Path C) route to Path C regardless of throttle — a closed issue firing again always gets evaluated, but per the one rule above, evaluation does not mean automatic reopening.
 
 **If you genuinely disagree with the prior agent decision:** open the comment with `**Reversing prior agent call from <prior-date>:**` followed by the reason. Required when severity differs, when routing to a different `source_issue`, or when changing decision class.
 
@@ -397,7 +397,7 @@ Returns `{verdict, family, reason, dev_count, event_count, severity, severity_ba
 - `digest` (`undecidable`) → do not create; append one `DEV_DIGEST` line, exactly: `could not check duplicates for {shortId}`; add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
 - `suppress` (`suppress-synthetic`) → do not create; log one line; add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
 
-**7. Create GitHub issue** via `mcp__github__issue_write`, only when Step 1.5 produced an explicit outcome (`score`, or `route-freeze` with #4604 confirmed closed) AND step 6.5 returned `create`. Title: `P{n}: {area}: {symptom in plain English}`. Labels: `bug`, one P-tier, `sentry-triage`, `auto-triaged`, one `env-production`/`env-development`.
+**7. Create GitHub issue** via `mcp__github__issue_write`, only when Step 1.5 produced an explicit outcome (`score`, or `route-freeze` with #4604 confirmed closed) AND step 6.5 returned `create`, or step 6.5's event fetch failed after `duplicate_check` came back `none_found` (Failure handling: file with the provisional severity, keeping any Step 1.5 P3 cap). Title: `P{n}: {area}: {symptom in plain English}`. Labels: `bug`, one P-tier, `sentry-triage`, `auto-triaged`, one `env-production`/`env-development`.
 
 ```
 ## Summary
@@ -407,8 +407,8 @@ Returns `{verdict, family, reason, dev_count, event_count, severity, severity_ba
 | Metric | Value |
 |--------|-------|
 | Users affected | {userCount} (Sentry lifetime, includes development builds) |
-| Production users, recent releases | {prod_users_recent, or unknown} |
-| Production users, all releases | {prod_users_all, or unknown} |
+| Production users, recent releases | {prod_users_recent, or unknown}, in the {N} events checked |
+| Production users, all releases | {prod_users_all, or unknown}, in the {N} events checked{; "latest {N} of {count} events, so the real number may be higher" when the event list was truncated} |
 | Total occurrences | {count} |
 | First seen | {firstSeen} |
 | Last seen | {lastSeen} |
@@ -466,8 +466,8 @@ Post only if at least one is true; otherwise skip silently. Add `shortId` to `WR
 
 <!-- agent:sentry-triage v=4 fingerprint={shortId} decision=updated severity={Pn} last_seen={lastSeen} source_issue=#{this_issue_number} source=sentry run_id=${CLAUDE_CODE_REMOTE_SESSION_ID} -->
 ```
-**Severity (#5299).** When the throttle allows a post, fetch the event list with the Path A step 6.5 recipe (raw events, up to 10 pages) and run `python3 workers/sentry-triage/tik_eligibility.py --severity < "$SEVERITY_INPUT"` with `{"policy_version": 2, "events": [...], "recent_releases": <RECENT_RELEASES list or null>}`. `{Pn}` is its `severity` only when that is exactly `P0`, `P1`, `P2` or `P3`. A fetch failure, a helper failure or any other value → keep the prior comment's severity (or the issue's P label when there is no prior comment) and log `severity check failed for {shortId}`. Never use the Sentry aggregate `level` or `userCount` to set severity.
-If severity differs from the prior comment's, prepend `**Reversing prior agent severity from {prior} to {new}: <reason>.**` and use `decision=reversed`.
+**Severity (#5299).** When the throttle allows a post, fetch the event list with the Path A step 6.5 recipe (raw events, up to 10 pages) and run `python3 workers/sentry-triage/tik_eligibility.py --severity < "$SEVERITY_INPUT"` with `{"policy_version": 2, "events": [...], "recent_releases": <RECENT_RELEASES list or null>}`. `{Pn}` is its `severity` only when that is exactly `P0`, `P1`, `P2` or `P3`. A fetch failure, a helper failure or any other value → keep the issue's actual P label as `{Pn}` and log `severity check failed for {shortId}`. Never use the Sentry aggregate `level` or `userCount` to set severity.
+If severity differs from the prior comment's, prepend `**Reversing prior agent severity from {prior} to {new}: <reason>.**` and use `decision=reversed`. When a valid `{Pn}` differs from the issue's current P label, replace that label with the matching P-tier label in the same update; on any severity failure leave the issue's labels untouched and compare against its actual P label.
 
 ---
 
@@ -496,7 +496,7 @@ python3 workers/sentry-triage/tik_eligibility.py < "$REOPEN_INPUT"
 ```
 `latest_release` = `git tag -l 'v*' | sort -V | tail -1`. Returns `{verdict, family, reason, eligible_user_count, eligible_count, excluded_dev_count, observed_production_releases, dev_canary, severity, severity_basis, prod_users_recent, prod_events_recent, prod_users_all, max_prod_release}`. Events from unknown or conflicting builds never prove a hold or a recurrence: the helper returns `ambiguous` for them. Non-zero exit or unparseable output → treat as `ambiguous`/`manual-review`.
 
-**4. Branch on `family`:** For every branch below EXCEPT `manual-review` itself: if the issue currently carries `tik-needs-review` from an earlier inconclusive run, remove it — reaching a decisive outcome (held, reopened, or route-resolved) means the prior uncertainty is now resolved and the flag is stale.
+**4. Branch on `family`:** First, a `route` whose canonical is #4604 takes its digest-only branch below and writes nothing at all, labels included. For every other branch below EXCEPT `manual-review` itself: if the issue currently carries `tik-needs-review` from an earlier inconclusive run, remove it — reaching a decisive outcome (held, reopened, or route-resolved) means the prior uncertainty is now resolved and the flag is stale.
 
 - **`hold`** (`hold-prefix-tail`/`hold-nonbug`/`hold-dev-only`/`no-postclose-activity`) — all post-close evidence is pre-fix-tail, dev-only, or non-actionable. Post the throttled audit comment below (same 7-day throttle as Path B's condition 3, applied to the most recent audit-family comment). Label `tik-held-prefixtail` or `tik-dev-only` as applicable. Stay closed.
 - **`canary`** (`dev-canary-postfix`) — a fix-containing dev build still emits; internal early-warning only. Same audit comment, label `tik-dev-only`. Stay closed.

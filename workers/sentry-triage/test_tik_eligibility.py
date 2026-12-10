@@ -1661,7 +1661,7 @@ def test_v2_prompt_wiring_is_present():
     # severity: Path A after the fetch, provisional on failure, Path B literal only
     assert '"events_unavailable": true' in p and "never P0" in p
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
-    assert "keep the prior comment's severity" in p
+    assert "keep the issue's actual P label" in p
     # digest delivery
     assert "TIK daily digest" in p and "DIGEST DELIVERY FAILED" in p
     assert "dev-build crash {shortId}" in p
@@ -1893,6 +1893,14 @@ def test_v2_unreadable_build_evidence_proves_nothing():
     assert dc2(clash)["family"] == "create"
     mx = mxev(build="release", release="com.enviouswispr.app@2.6.3-4-gabc-dev")
     assert df2([mx])["family"] == "score"                     # contradiction is not a digest
+    untagged = [dict(e, tags=[t for t in e["tags"] if t["key"] != "app.build_type"])
+                for e in fatal3]
+    assert dc2(untagged)["severity"] != "P0"                  # only MetricKit may lack it
+    mx_clash = dict(mxev(env="development", build="debug"), environment="production")
+    assert df2([mx_clash])["family"] == "score"
+    assert sc(stamp=dict(STAMP, canonical="#0"), stamp_created_at="2026-12-05T00:00:00Z",
+              latest_reopened_at=None, timeline_readable=False,
+              tag_contains_sha=True)["status"] == "rejected"
 
 
 def test_link_and_stamp_edge_shapes():

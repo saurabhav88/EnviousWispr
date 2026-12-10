@@ -759,27 +759,20 @@ def _has_app_evidence(frame: dict) -> bool:
 def _freeze_build(event, v2: bool = False, metrickit: bool = False) -> str | None:
     """'production', 'development', or None (unrecognised: scores as today).
 
-    v2 (#5299): only a MetricKit hang whose `app.build_type` tag is ABSENT (not
-    malformed) may skip it: environment=production with a non-dev release string is
-    production, environment=development is development, anything else scores as
-    today. Freeze events are full Sentry events, so the raw tags stay the source."""
+    v2 (#5299): `v2_build`, the one v2 classifier; only a MetricKit hang may lack the
+    build tag. Legacy (no opt-in) answers exactly as before."""
     release = _tag(event, "release")
     if not (isinstance(release, str) and release.strip()):
         return None
+    if v2:
+        # the same classifier as every other v2 gate; a contradiction scores as today
+        return v2_build(_norm_event(event), metrickit=metrickit)
     env = _tag(event, "environment")
     build = _tag(event, "app.build_type")
-    if v2 and metrickit and not _has_tag(event, "app.build_type"):
-        if env == "production":
-            return None if is_development({"release": release}) else "production"
-        if env == "development":
-            return "development"
-        return None
     if env == "production" and build == "release":
         if is_development({"release": release, "environment": "production",
                            "build_type": "release"}):
-            # v2: a production release build with a dev release string contradicts
-            # itself; it scores as today instead of leaving the board
-            return None if v2 else "development"
+            return "development"
         return "production"
     # Our development builds report environment=development (Debug or Release
     # configuration); a shipped app cannot. A production tag with a debug build is
@@ -1092,30 +1085,40 @@ def _norm_event(event) -> dict:
     return out
 
 
-def _proven_production(e: dict) -> bool:
-    """environment=production, a release build (or no build tag), not a dev release."""
+def v2_build(e: dict, metrickit: bool = False) -> str | None:
+    """The ONE v2 build classifier (#5299): 'production', 'development' or None.
+
+    Input is a flat event from `_norm_event`, where malformed or contradicting build
+    evidence already reads `_UNREADABLE`. Production needs environment=production, an
+    explicit release build and no dev release string; a missing build tag is allowed
+    only for a MetricKit hang (the SDK sends none). Every real crash event in the
+    2026-12-10 backtest (872 of 872) carried the tag. Development needs
+    environment=development, or no environment with a debug build or dev release.
+    Anything else, including any contradiction, is None: it proves nothing."""
     env = (e.get("environment") or "").strip().lower()
     bt = (e.get("build_type") or "").strip().lower()
-    return env == "production" and bt in ("release", "") and not is_development(e)
+    rel = e.get("release")
+    rel = rel.lower() if isinstance(rel, str) else ""
+    if _UNREADABLE in (env, bt):
+        return None
+    dev_rel = "-dev" in rel or bool(_DEV_SUFFIX_RE.search(rel))
+    if env == "production":
+        if not dev_rel and (bt == "release" or (bt == "" and metrickit)):
+            return "production"
+        return None
+    if env == "development":
+        return "development" if bt in ("debug", "release") or (bt == "" and metrickit) else None
+    if env == "" and bt != "release" and (bt == "debug" or dev_rel):
+        return "development"
+    return None
+
+
+def _proven_production(e: dict) -> bool:
+    return v2_build(e) == "production"
 
 
 def _proven_development(e: dict) -> bool:
-    """environment=development, or a dev release suffix with no production claim.
-
-    A production environment with a debug build is CONFLICTING evidence, not proof of
-    a development build: it never justifies keeping a crash off the board."""
-    env = (e.get("environment") or "").strip().lower()
-    rel = (e.get("release") or "")
-    rel = rel.lower() if isinstance(rel, str) else ""
-    bt = (e.get("build_type") or "").strip().lower()
-    if _UNREADABLE in (env, bt):
-        return False   # malformed or contradicting build evidence proves nothing
-    if env == "development":
-        return True
-    if env == "production":
-        return False
-    # no production claim: an explicit debug build or a dev release suffix is proof
-    return bt == "debug" or "-dev" in rel or bool(_DEV_SUFFIX_RE.search(rel))
+    return v2_build(e) == "development"
 
 
 def _recent_set(recent_releases):
@@ -1240,7 +1243,7 @@ def _decide_create_v2(data: dict) -> dict:
             gate_in["issue_level"] = None
     result = decide_create(gate_in)  # legacy gate on normalized events
     if result["verdict"] not in ("refuse-duplicate", "undecidable"):
-        result["dev_count"] = sum(1 for e in events if is_development(e))
+        result["dev_count"] = sum(1 for e in events if _proven_development(e))
         result["event_count"] = len(events)
     complete = data.get("events_truncated") is False or (
         isinstance(data.get("events_truncated"), str)
@@ -1492,7 +1495,7 @@ def decide_stamp_check(data: dict) -> dict:
                 return {"status": "rejected",
                         "reason": "stamp was written before the latest reopen"}
     canon = stamp.get("canonical")
-    if not (canon is None or (isinstance(canon, str) and re.fullmatch(r"#?(none|\d+)", canon.strip()))
+    if not (canon is None or (isinstance(canon, str) and re.fullmatch(r"#?(none|0*[1-9]\d*)", canon.strip()))
             or _issue_number(canon)):
         return {"status": "rejected", "reason": "stamp canonical missing or malformed"}
     cls = stamp.get("class")
