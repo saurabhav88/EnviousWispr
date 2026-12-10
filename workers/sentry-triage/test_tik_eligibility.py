@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tik_eligibility import (  # noqa: E402
     decide, decide_create, decide_freeze, FREEZE_VERDICT_FAMILY, _out_freeze,
     normalize_version, is_development, main,
+    score_severity, decide_severity, _norm_event,
 )
 
 CLOSED = "2026-06-17T06:00:00Z"
@@ -1127,6 +1128,263 @@ def test_freeze_prompt_treats_an_invalid_family_as_score():
     assert "NEVER put event JSON in a command line" in prompt
     assert "--freeze < /tmp/tik-freeze-input.json" in prompt
     assert "echo '{\"events\":[...],\"events_truncated\"" not in prompt.split("**1.5.")[1].split("**3.")[0]
+
+
+# ---- policy_version 2 (#5299) ------------------------------------------------
+#
+# Without the integer policy_version 2 every gate is the legacy gate (the routine
+# clones main before the new prompt is deployed). With it: raw Sentry events,
+# `digest-dev-fatal`, and the shared severity scorer.
+
+V2 = {"policy_version": 2}
+RECENT = ["v2.6.3", "v2.6.2"]
+
+
+def rawev(*, release="com.enviouswispr.app@2.6.3", env="production", build="release",
+          level="error", user="u1", synthetic=None, level_where="tag"):
+    """A raw Sentry event: fields only in tags[] / user.id / release {"version"}."""
+    tags = [{"key": "release", "value": release}, {"key": "environment", "value": env},
+            {"key": "app.build_type", "value": build}]
+    if level_where == "tag":
+        tags.append({"key": "level", "value": level})
+    if synthetic is not None:
+        tags.append({"key": "synthetic", "value": synthetic})
+    e = {"tags": tags, "release": {"version": release},
+         "dateCreated": "2026-12-08T00:00:00Z"}
+    if level_where == "top":
+        e["level"] = level
+    if user is not None:
+        e["user"] = {"id": user}
+    return e
+
+
+def dc2(events, **kw):
+    return decide_create({**V2, "events": events, "events_truncated": False,
+                          "duplicate_check": "none_found", "recent_releases": RECENT, **kw})
+
+
+def test_v2_only_for_integer_two():
+    base = {"events": [cev(level="fatal")], "events_truncated": False,
+            "duplicate_check": "none_found"}
+    for pv in (None, "2", True, False, 2.0, 1, 3, "null"):
+        data = dict(base) if pv is None else {**base, "policy_version": pv}
+        out = decide_create(data)
+        assert out["verdict"] == "create-dev-fatal" and "severity" not in out, pv
+    assert decide_create({**base, **V2})["verdict"] == "digest-dev-fatal"
+
+
+def test_v2_raw_tags_recognise_a_development_build():
+    # a raw event whose environment lives only in tags[] is development, not production
+    out = dc2([rawev(env="development", build="debug", level="error")])
+    assert out["verdict"] == "digest-dev-only"
+
+
+def test_v2_dev_only_fatal_is_digest_and_truncated_is_create():
+    assert dc2([rawev(env="development", build="debug", level="fatal")])["verdict"] == \
+        "digest-dev-fatal"
+    assert dc2([rawev(env="development", build="debug", level="fatal")],
+               events_truncated=True)["verdict"] == "create"
+
+
+def test_v2_conflicting_build_fatal_is_created_not_digested():
+    out = dc2([rawev(env="production", build="debug", level="fatal", user=u) for u in "abc"])
+    assert out["verdict"] == "create"
+
+
+def test_v2_conflicting_build_handled_error_is_created():
+    assert dc2([rawev(env="production", build="debug")])["verdict"] == "create"
+
+
+def test_v2_reopen_conflicting_build_is_manual_review():
+    base = {**V2, "closed_at": CLOSED, "close_class": "fixed",
+            "fix_released_version": "v2.6.2", "fix_merged": True,
+            "latest_release": "v2.6.3", "events_truncated": False}
+    conflict = rawev(env="production", build="debug")
+    assert decide({**base, "events": [conflict]})["verdict"] == "ambiguous"
+    # a proven production event on the fix release still goes to the PRIOR/NEW judgment
+    assert decide({**base, "events": [rawev(), conflict]})["verdict"] == "reopen-eligible"
+    # a pre-fix tail plus an uncertain event cannot prove the hold
+    old = rawev(release="com.enviouswispr.app@2.6.0")
+    assert decide({**base, "events": [old, conflict]})["verdict"] == "ambiguous"
+    # class-driven verdicts stand
+    assert decide({**base, "close_class": "duplicate", "events": [conflict]}
+                  )["verdict"] == "route-to-canonical"
+
+
+def _reopen_base():
+    return {**V2, "closed_at": CLOSED, "close_class": "fixed",
+            "fix_released_version": "v2.6.2", "fix_merged": True,
+            "latest_release": "v2.6.3", "events_truncated": False, "recent_releases": RECENT}
+
+
+def test_v2_reopen_synthetic_post_fix_is_not_a_recurrence():
+    pre = rawev(release="com.enviouswispr.app@2.6.0")
+    out = decide({**_reopen_base(), "events": [rawev(synthetic="true"), pre]})
+    assert out["verdict"] == "hold-prefix-tail"
+
+
+def test_v2_reopen_uncertain_event_does_not_erase_proven_recurrence():
+    old_conflict = rawev(release="com.enviouswispr.app@2.6.0", env="production", build="debug")
+    out = decide({**_reopen_base(), "events": [rawev(user="a"), old_conflict]})
+    assert out["verdict"] == "reopen-eligible"
+    assert out["eligible_count"] == 1 and out["prod_users_recent"] == 1
+    # post-fix evidence only from an unproven build: manual review
+    staging = rawev(env="staging", build="")
+    assert decide({**_reopen_base(), "events": [staging]})["verdict"] == "ambiguous"
+
+
+def test_v2_explicit_debug_build_without_env_is_development():
+    e = {"build_type": "debug", "level": "error", "release": "com.enviouswispr.app@2.6.3",
+         "user_id": "dev", "dateCreated": "2026-12-08T00:00:00Z"}
+    assert dc2([e])["verdict"] == "digest-dev-only"
+
+
+def test_v2_identity_validation_is_the_same_for_every_source():
+    float_id = rawev(level="fatal", user=None)
+    float_id["user_id"] = 1.5
+    nested = rawev(level="fatal", user=None)
+    nested["user"] = {"id": 2.5}
+    assert sev([rawev(level="fatal", user="a"), rawev(level="fatal", user="b"),
+                float_id]) == "P1"
+    assert sev([rawev(level="fatal", user="a"), rawev(level="fatal", user="b"),
+                nested]) == "P1"
+
+
+def test_v2_synthetic_event_does_not_block_a_dev_only_digest():
+    out = dc2([rawev(env="development", build="debug", level="fatal"),
+               rawev(level="fatal", synthetic="true")])
+    assert out["verdict"] == "digest-dev-fatal"
+
+
+def test_v2_digest_needs_the_sample_stated_complete():
+    for trunc in (None, "unknown", "true", True):
+        for level in ("fatal", "error"):
+            out = dc2([rawev(env="development", build="debug", level=level)],
+                      events_truncated=trunc)
+            assert out["verdict"] == "create", (trunc, level)
+    data = {**V2, "events": [rawev(env="development", build="debug")],
+            "duplicate_check": "none_found"}
+    assert decide_create(data)["verdict"] == "create"   # flag missing
+
+
+def test_v2_reopen_release_summary_counts_proven_production_only():
+    out = decide({**_reopen_base(), "events": [rawev(user="a"),
+                                               rawev(env="staging", build="", user="s")]})
+    assert out["verdict"] == "reopen-eligible"
+    assert sum(r["users"] for r in out["observed_production_releases"]) == 1
+
+
+def test_v2_never_emits_create_dev_fatal():
+    for env, build in (("development", "debug"), ("production", "debug"), ("", "debug")):
+        for trunc in (True, False):
+            out = dc2([rawev(env=env, build=build, level="fatal")], events_truncated=trunc)
+            assert out["verdict"] != "create-dev-fatal", (env, build, trunc)
+
+
+def test_severity_p0_needs_proven_production_and_known_recency():
+    staging = [rawev(env="staging", build="", level="fatal", user=u) for u in "abc"]
+    assert sev(staging) == "P2"   # visible, never counted as customer impact
+    out = score_severity([_norm_event(e) for e in staging], RECENT)
+    assert out["prod_users_recent"] == 0 and out["prod_users_all"] == 0
+    # a recent unproven event does not displace older proven production fatals
+    older = [rawev(release="com.enviouswispr.app@2.5.0", level="fatal", user=u) for u in "abc"]
+    assert sev(older + [rawev(env="staging", build="", user="s")]) == "P2"
+    # an invalid identity (tag value true) is no identity
+    bad = rawev(level="fatal", user=None)
+    bad["tags"].append({"key": "user.id", "value": True})
+    assert sev([rawev(level="fatal", user="a"), rawev(level="fatal", user="b"), bad]) == "P1"
+    prod = [rawev(level="fatal", user=u) for u in "abc"]
+    out = score_severity([_norm_event(e) for e in prod], None)
+    assert out["severity"] == "P2" and out["prod_users_recent"] is None
+    # repeat ids count once
+    assert sev([rawev(level="fatal", user="a") for _ in range(5)]) == "P1"
+
+
+def test_v2_unknown_build_scores_as_today():
+    # no environment / build tags at all: not provably development, so it is created
+    e = {"tags": [{"key": "level", "value": "fatal"}], "user": {"id": "u1"}}
+    assert dc2([e])["verdict"] == "create"
+
+
+def test_v2_duplicate_gate_unchanged():
+    assert decide_create({**V2, "events": [rawev()]})["verdict"] == "undecidable"
+    assert decide_create({**V2, "events": [rawev()], "duplicate_check": "open_found"}
+                         )["verdict"] == "refuse-duplicate"
+
+
+def sev(events, recent=RECENT):
+    return score_severity([_norm_event(e) for e in events], recent)["severity"]
+
+
+def test_severity_rows():
+    assert sev([rawev(level="fatal", user="a")]) == "P1"                       # 1-user fatal
+    assert sev([rawev(level="fatal", user=u) for u in "abc"]) == "P0"          # 3-user fatal
+    assert sev([rawev(level="fatal", user=u) for u in "ab"]
+               + [rawev(level="fatal", user=None) for _ in range(5)]) == "P1"  # anon never P0
+    assert sev([rawev(user=str(i)) for i in range(10)]) == "P0"                # 10 users
+    assert sev([rawev(user=str(i)) for i in range(3)]) == "P1"
+    assert sev([rawev(user="a"), rawev(user="b")]) == "P2"
+    assert sev([rawev(user="a")]) == "P3"
+    # zero recent users: all production scored, capped at P2
+    old = [rawev(release="com.enviouswispr.app@2.5.0", level="fatal", user=u) for u in "abc"]
+    assert sev(old) == "P2"
+    # no recent list: every event, capped at P2 (unknown recency is never "recent")
+    assert sev(old, recent=None) == "P2"
+
+
+def test_severity_uses_each_events_own_level():
+    # the fatal is on an old release; the recent cohort has no fatal
+    evs = [rawev(release="com.enviouswispr.app@2.5.0", level="fatal", user="a"),
+           rawev(user="b"), rawev(user="c")]
+    assert sev(evs) == "P2"
+
+
+def test_v2_create_outputs_severity_fields():
+    out = dc2([rawev(level="fatal", user=u) for u in "abc"]
+              + [rawev(env="development", build="debug", level="fatal", user="dev")])
+    assert out["verdict"] == "create" and out["severity"] == "P0"
+    assert out["prod_users_recent"] == 3 and out["prod_users_all"] == 3
+    assert out["prod_events_recent"] == 3
+    assert out["max_prod_release"] == "com.enviouswispr.app@2.6.3"
+
+
+def _cli(mode, payload):
+    args = [sys.executable, str(Path(__file__).resolve().parent / "tik_eligibility.py")]
+    proc = subprocess.run(args + ([mode] if mode else []), input=payload,
+                          capture_output=True, text=True)
+    assert proc.returncode == 0
+    return json.loads(proc.stdout)
+
+
+def test_severity_mode_path_b_sample_and_failures():
+    out = _cli("--severity", json.dumps({**V2, "recent_releases": RECENT,
+                                         "events": [rawev(level="fatal", user=u)
+                                                    for u in "ab"]}))
+    assert out["severity"] == "P1" and out["prod_users_recent"] == 2
+    # without the opt-in the flag is ignored (legacy reopen dispatch, no severity key)
+    assert "severity" not in _cli("--severity", json.dumps({"events": []}))
+    assert "severity" not in _cli("--severity", "not json")
+    # Path A event list unavailable: provisional, never P0
+    assert decide_severity({**V2, "events_unavailable": True,
+                            "production_fatal_known": True})["severity"] == "P1"
+    assert decide_severity({**V2, "events_unavailable": True})["severity"] == "P2"
+
+
+def test_v2_reopen_scores_eligible_partition_with_per_event_level():
+    data = {**V2, "closed_at": CLOSED, "close_class": "fixed",
+            "fix_released_version": "v2.6.2", "fix_merged": True,
+            "latest_release": "v2.6.3", "events_truncated": False,
+            "recent_releases": RECENT,
+            "events": [dict(rawev(level="fatal", user=u), dateCreated="2026-12-08T00:00:00Z")
+                       for u in "abc"]
+                      + [dict(rawev(release="com.enviouswispr.app@2.6.0", user="old"),
+                              dateCreated="2026-12-08T00:00:00Z")]}
+    out = decide(data)
+    assert out["verdict"] == "reopen-eligible" and out["severity"] == "P0"
+    assert out["eligible_user_count"] == 3
+    flat = {k: v for k, v in data.items() if k != "policy_version"}
+    flat["events"] = [ev("com.enviouswispr.app@2.6.3", when="2026-12-08T00:00:00Z")]
+    assert "severity" not in decide(flat)
 
 
 # ---- self-runner (no pytest dependency in the routine sandbox) --------------

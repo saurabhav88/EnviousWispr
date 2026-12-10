@@ -278,6 +278,8 @@ def _inputs_incomplete(data: dict) -> str | None:
 
 
 def decide(data: dict) -> dict:
+    if _policy_v2(data):
+        return _decide_v2(data)
     result = _decide_inner(data)
     # A hold is only valid if we saw every post-close event AND can trust the
     # boundary/timestamps. Truncated pages OR incomplete/untrustworthy inputs
@@ -452,6 +454,10 @@ CREATE_VERDICT_FAMILY = {
     # non-ticketed outcome, so a human sees it.
     "refuse-duplicate": "refuse",
     "undecidable": "digest",
+    # #5299 (policy_version 2 only): a development-only crash is a run-digest line,
+    # not an issue (founder 2026-12-09: "No issue, line in digest"). Replaces
+    # `create-dev-fatal` under v2; the legacy path still returns `create-dev-fatal`.
+    "digest-dev-fatal": "digest",
 }
 
 # Create-path verdicts that SUPPRESS a ticket (do not create). On a truncated event
@@ -462,7 +468,7 @@ CREATE_VERDICT_FAMILY = {
 # not rest on the event list at all (decided before it is read), so `events_truncated`
 # has no upgrade path into them -- in particular `undecidable` can never become
 # `create`, by construction.
-_CREATE_SUPPRESSING_VERDICTS = {"suppress-synthetic", "digest-dev-only"}
+_CREATE_SUPPRESSING_VERDICTS = {"suppress-synthetic", "digest-dev-only", "digest-dev-fatal"}
 
 # Duplicate-check states (issue #2194) -- the REQUIRED `duplicate_check` input to
 # `decide_create`, i.e. the outcome of the routine's Step 2 marker search for the
@@ -530,6 +536,8 @@ def decide_create(data: dict) -> dict:
     event-axis fail-open default is `create`, the duplicate-axis one is
     `undecidable`.
     """
+    if _policy_v2(data):
+        return _decide_create_v2(data)
     events = data.get("events") if isinstance(data.get("events"), list) else []
     dev_count = sum(1 for e in events if isinstance(e, dict) and is_development(e))
 
@@ -912,14 +920,352 @@ def _out_freeze(verdict, reason, event_count=0, prod_users=0):
     }
 
 
+# ---- policy_version 2 (issue #5299) ------------------------------------------
+#
+# The TIK routine clones the default branch on every run, so a merged helper is
+# live before the matching prompt is deployed (plan #5299 §2.5 premise P1, not
+# verified). Every #5299 behavior is therefore opt-in: a caller that does not pass
+# the integer `policy_version: 2` reaches the legacy functions above unchanged,
+# before any v2 normalization, and gets byte-identical output. The new prompt
+# passes it on every call. Rollback = re-save the old prompt.
+#
+# What v2 adds:
+#   - `_field`: reads raw Sentry events (tags[], user.id, release {"version"}), so
+#     the routine no longer hand-copies tags into top-level fields (audit class N3:
+#     development builds filed because a hand-copied field was missing).
+#   - `digest-dev-fatal`: a development-only crash is a digest line, not an issue.
+#   - `score_severity`: one scorer for Path A, B and C (audit class N6: P0 from a
+#     single user because `level=fatal` alone made P0).
+
+POLICY_V2 = 2
+
+# Severity thresholds (founder 2026-12-09: "P0 needs 3+ people"). Identities are
+# distinct observed `user.id` values; an event with no identity is counted as its
+# own person for P1/P2 (over-count on doubt, as `_distinct_users` does) but never
+# toward P0, so a missing id can never manufacture an emergency.
+P0_FATAL_MIN_IDENTITIES = 3
+P0_ANY_MIN_IDENTITIES = 10
+P1_MIN_PEOPLE = 3
+P1_MIN_EVENTS = 20
+P2_MIN_PEOPLE = 2
+P2_MIN_EVENTS = 5
+
+_TAG_ALIASES = {"build_type": "app.build_type", "user_id": "user.id"}
+
+
+def _policy_v2(data) -> bool:
+    """True only for the integer 2 (not True, not "2", not 2.0)."""
+    if not isinstance(data, dict):
+        return False
+    v = data.get("policy_version")
+    return type(v) is int and v == POLICY_V2
+
+
+def _nonempty(v) -> bool:
+    return v is not None and not (isinstance(v, str) and not v.strip())
+
+
+def _field(event: dict, key: str):
+    """Top-level value if set, else the Sentry `tags[]` value (v2 only).
+
+    `build_type` falls back to the `app.build_type` tag; `user_id` to `user.id` (the
+    event's `user` object, then the tag); `release` accepts the full event's
+    `{"version": ...}` object."""
+    if not isinstance(event, dict):
+        return None
+    v = event.get(key)
+    if key == "release" and isinstance(v, dict):
+        v = v.get("version")
+    if key != "synthetic" and not _scalar(v):
+        v = None  # one validation for every source: a string or an integer, nothing else
+    if key == "user_id" and not _nonempty(v):
+        user = event.get("user")
+        if isinstance(user, dict) and _scalar(user.get("id")):
+            v = user.get("id")
+    if _nonempty(v):
+        return str(v).strip() if _scalar(v) else v
+    t = _tag(event, _TAG_ALIASES.get(key, key))
+    if t is None and key in _TAG_ALIASES:
+        t = _tag(event, key)
+    if key != "synthetic" and not (isinstance(t, (str, int)) and not isinstance(t, bool)):
+        return None  # a tag value of true/false/null/object is no value
+    return str(t).strip() if _nonempty(t) else None
+
+
+def _scalar(v) -> bool:
+    return isinstance(v, (str, int)) and not isinstance(v, bool)
+
+
+def _norm_event(event) -> dict:
+    """A raw or reshaped event as the flat dict the legacy gates read."""
+    if not isinstance(event, dict):
+        return {}
+    out = {k: _field(event, k) for k in
+           ("release", "environment", "build_type", "user_id", "level", "synthetic")}
+    out["dateCreated"] = event.get("dateCreated")
+    return out
+
+
+def _proven_production(e: dict) -> bool:
+    """environment=production, a release build (or no build tag), not a dev release."""
+    env = (e.get("environment") or "").strip().lower()
+    bt = (e.get("build_type") or "").strip().lower()
+    return env == "production" and bt in ("release", "") and not is_development(e)
+
+
+def _proven_development(e: dict) -> bool:
+    """environment=development, or a dev release suffix with no production claim.
+
+    A production environment with a debug build is CONFLICTING evidence, not proof of
+    a development build: it never justifies keeping a crash off the board."""
+    env = (e.get("environment") or "").strip().lower()
+    rel = (e.get("release") or "")
+    rel = rel.lower() if isinstance(rel, str) else ""
+    bt = (e.get("build_type") or "").strip().lower()
+    if env == "development":
+        return True
+    if env == "production":
+        return False
+    # no production claim: an explicit debug build or a dev release suffix is proof
+    return bt == "debug" or "-dev" in rel or bool(_DEV_SUFFIX_RE.search(rel))
+
+
+def _recent_set(recent_releases):
+    """Normalized versions of the recent release tags, or None when not supplied."""
+    if not isinstance(recent_releases, list):
+        return None
+    vs = {normalize_version(r) for r in recent_releases if isinstance(r, str)}
+    vs.discard(None)
+    return vs or None
+
+
+def score_severity(events, recent_releases=None) -> dict:
+    """One severity scorer for Path A, B and C (#5299).
+
+    `events` are non-development, non-synthetic flat events (`release`, `user_id`,
+    `level`, `environment`, `build_type`). Each event's OWN level is used; an aggregate
+    level is never copied onto events.
+    Cohort and every `prod_*` counter use PROVEN production events only
+    (`_proven_production`). Cohort = proven production on a recent release; with none
+    there, all proven production capped at P2 (an old-release tail is not an emergency
+    on today's build); unknown recency is never called recent (capped P2, recent
+    counters null). With no proven production event at all, the unproven events are
+    scored capped at P2 so they stay visible without counting as customer impact."""
+    events = [e for e in events if isinstance(e, dict)]
+    proven = [e for e in events if _proven_production(e)]
+    recent = _recent_set(recent_releases)
+    recent_ev = ([e for e in proven if normalize_version(e.get("release")) in recent]
+                 if recent is not None else None)
+    if not proven:
+        cohort, basis, cap = events, "no proven production events; capped P2", "P2"
+    elif recent is None:
+        cohort, basis, cap = proven, "recent releases unknown; all production, capped P2", "P2"
+    elif recent_ev:
+        cohort, basis, cap = recent_ev, "production events on recent releases", None
+    else:
+        cohort, basis, cap = proven, "no recent-release events; all production, capped P2", "P2"
+    ids = {e.get("user_id") for e in cohort if _nonempty(e.get("user_id"))}
+    anon = sum(1 for e in cohort if not _nonempty(e.get("user_id")))
+    people = len(ids) + anon
+    n = len(cohort)
+    fatal = any(_is_fatal(e) for e in cohort)
+    if ((fatal and len(ids) >= P0_FATAL_MIN_IDENTITIES)
+            or len(ids) >= P0_ANY_MIN_IDENTITIES):
+        sev = "P0"
+    elif fatal or people >= P1_MIN_PEOPLE or n >= P1_MIN_EVENTS:
+        sev = "P1"
+    elif people >= P2_MIN_PEOPLE or n >= P2_MIN_EVENTS:
+        sev = "P2"
+    else:
+        sev = "P3"
+    if cap == "P2" and sev in ("P0", "P1"):
+        sev = "P2"
+    rel = [(normalize_version(e.get("release")), e.get("release")) for e in proven]
+    rel = [r for r in rel if r[0] is not None]
+    return {
+        "severity": sev,
+        "severity_basis": basis,
+        "prod_users_recent": _distinct_users(recent_ev) if recent_ev is not None else None,
+        "prod_events_recent": len(recent_ev) if recent_ev is not None else None,
+        "prod_users_all": _distinct_users(proven),
+        "max_prod_release": max(rel)[1] if rel else None,
+    }
+
+
+def _is_fatal(e: dict) -> bool:
+    lvl = e.get("level")
+    return isinstance(lvl, str) and lvl.strip().lower() == "fatal"
+
+
+def decide_severity(data: dict) -> dict:
+    """`--severity` (#5299): score a production event sample. Path B uses only this.
+
+    Input: {policy_version: 2, events: [raw or flat events], recent_releases: [...]}
+    or, when the event list could not be fetched, {policy_version: 2,
+    events_unavailable: true, production_fatal_known: bool}: severity is then
+    provisional, P1 for a known production fatal and P2 otherwise, never P0 (P0 is
+    never inferred from missing evidence)."""
+    if not _policy_v2(data):
+        return {"severity": None, "reason": "policy_version 2 required"}
+    if _as_bool(data.get("events_unavailable")):
+        sev = "P1" if _as_bool(data.get("production_fatal_known")) else "P2"
+        return {"severity": sev, "severity_basis": "severity provisional: events unavailable",
+                "prod_users_recent": None, "prod_events_recent": None,
+                "prod_users_all": None, "max_prod_release": None}
+    events = data.get("events")
+    if not isinstance(events, list):
+        return {"severity": None, "reason": "events not provided as a list"}
+    out = score_severity(_severity_input([_norm_event(e) for e in events]),
+                         data.get("recent_releases"))
+    out["reason"] = out["severity_basis"]
+    return out
+
+
+def _unclassified(e: dict) -> bool:
+    """Neither proven production nor proven development (unknown or conflicting)."""
+    return not _proven_production(e) and not _proven_development(e)
+
+
+def _decide_create_v2(data: dict) -> dict:
+    """v2 create gate: raw events, `digest-dev-fatal`, and severity outputs.
+
+    The legacy gate runs on normalized events; its development-only outcomes stand
+    only when every non-synthetic event is PROVEN development. Unknown or conflicting
+    build evidence (e.g. a production environment with a debug build) never proves a
+    digest: the report is created, as today."""
+    raw = data.get("events") if isinstance(data.get("events"), list) else []
+    flat = dict(data)
+    flat.pop("policy_version", None)
+    flat["events"] = [_norm_event(e) for e in raw]
+    events = flat["events"]
+    nonsynthetic = [e for e in events if not _as_bool(e.get("synthetic"))]
+    gate_in = dict(flat)
+    if nonsynthetic and len(nonsynthetic) < len(events):
+        # synthetic (fault-injection) events never decide whether real events are
+        # development-only: the legacy gate classifies the non-synthetic remainder;
+        # the latest-event level fallback is exact only for a one-event fingerprint
+        gate_in["events"] = nonsynthetic
+        if len(events) != 1:
+            gate_in["issue_level"] = None
+    result = decide_create(gate_in)  # legacy gate on normalized events
+    if result["verdict"] not in ("refuse-duplicate", "undecidable"):
+        result["dev_count"] = sum(1 for e in events if is_development(e))
+        result["event_count"] = len(events)
+    complete = data.get("events_truncated") is False or (
+        isinstance(data.get("events_truncated"), str)
+        and data["events_truncated"].strip().lower() == "false")
+    dev_only = result["verdict"] in ("digest-dev-only", "create-dev-fatal")
+    if dev_only and not all(_proven_development(e) for e in nonsynthetic):
+        result = _out_create("create",
+                             "build evidence unknown or conflicting; not proven "
+                             "development-only, create",
+                             dev_count=result["dev_count"], event_count=result["event_count"])
+    elif dev_only and not complete:
+        # a digest needs the sample stated complete (JSON false); null, "unknown" or a
+        # missing flag is not proof, so the report stays visible
+        result = _out_create(
+            "create",
+            "cannot digest: the event list is not stated complete (unread pages could "
+            "hide a production/fatal event); fail open",
+            dev_count=result["dev_count"], event_count=result["event_count"])
+    elif result["verdict"] == "create-dev-fatal":
+        # every non-synthetic event PROVEN development, at least one fatal
+        result = _out_create("digest-dev-fatal",
+                             "development-only crash; run-digest line, not an issue",
+                             dev_count=result["dev_count"], event_count=result["event_count"])
+    result.update(score_severity(_severity_input(flat["events"]),
+                                 data.get("recent_releases")))
+    return result
+
+
+def _severity_input(events):
+    """Every non-synthetic event not PROVEN development (the scorer separates proven
+    production from unknown evidence itself)."""
+    return [e for e in events if isinstance(e, dict) and e
+            and not _proven_development(e) and not _as_bool(e.get("synthetic"))]
+
+
+_V2_EVIDENCE_VERDICTS = {"hold-prefix-tail", "hold-dev-only", "dev-canary-postfix",
+                         "no-postclose-activity", "reopen-eligible"}
+
+
+def _decide_v2(data: dict) -> dict:
+    """v2 reopen gate: raw events, severity on the eligible (post-fix) partition.
+
+    A hold or a reopen-eligible verdict that rests on the event partition needs every
+    post-close event classified: an unknown or conflicting build can be neither proof
+    of a development-only tail nor a customer recurrence, so it is `ambiguous`
+    (manual review, issue stays closed). Class-driven verdicts (duplicate,
+    not-a-bug/by-design) do not read the partition and stand."""
+    raw = data.get("events") if isinstance(data.get("events"), list) else None
+    flat = dict(data)
+    flat.pop("policy_version", None)
+    if raw is not None:
+        # synthetic (fault-injection) events are never recurrence evidence
+        flat["events"] = [_norm_event(e) if isinstance(e, dict) else e for e in raw
+                          if not (isinstance(e, dict) and _as_bool(_field(e, "synthetic")))]
+    result = decide(flat)
+    sev = {"severity": None, "severity_basis": "not reopen-eligible",
+           "prod_users_recent": None, "prod_events_recent": None,
+           "prod_users_all": None, "max_prod_release": None}
+    events = flat.get("events") if isinstance(flat.get("events"), list) else []
+    closed_at_key = _parse_iso(flat.get("closed_at"))
+    post = [e for e in events if isinstance(e, dict) and is_post_close(e, closed_at_key)]
+    rel_of = lambda e: classify_relation(e, flat.get("fix_released_version"),  # noqa: E731
+                                         _as_bool(flat.get("fix_merged")),
+                                         flat.get("latest_release"))
+    proven_rel = [(e, rel_of(e)) for e in post if _proven_production(e)]
+    eligible = [e for e, r in proven_rel if r == "post-fix"]
+    if result.get("observed_production_releases"):
+        # the release summary counts the same proven production evidence as everything else
+        result["observed_production_releases"] = _summarize_releases(proven_rel)
+    # Uncertain evidence blocks a hold and an unsupported recurrence; it never erases
+    # a proven production event on a fix-containing release (that one goes on to the
+    # routine's PRIOR/NEW judgment as today).
+    unsupported = (result["verdict"] in _V2_EVIDENCE_VERDICTS
+                   and not (result["verdict"] == "reopen-eligible" and eligible))
+    if unsupported and any(_unclassified(e) for e in post):
+        out = _out("ambiguous",
+                   f"cannot prove '{result['verdict']}': a post-close event has unknown "
+                   f"or conflicting build evidence; manual review",
+                   excluded_dev_count=result.get("excluded_dev_count", 0),
+                   observed=_summarize_releases(proven_rel),
+                   dev_canary=result.get("dev_canary", {}))
+        out.update(sev)
+        return out
+    if result["verdict"] == "reopen-eligible":
+        if not eligible:
+            # legacy eligibility came from evidence v2 does not count as production
+            out = _out("ambiguous",
+                       "post-fix events exist but none is a proven production build; "
+                       "manual review",
+                       excluded_dev_count=result.get("excluded_dev_count", 0),
+                       observed=_summarize_releases(proven_rel),
+                       dev_canary=result.get("dev_canary", {}))
+            out.update(sev)
+            return out
+        result["eligible_count"] = len(eligible)
+        result["eligible_user_count"] = _distinct_users(eligible)
+        sev = score_severity(eligible, data.get("recent_releases"))
+    result.update(sev)
+    return result
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     create_mode = "--create" in argv  # default (no flag) stays the reopen gate -> decide()
     freeze_mode = "--freeze" in argv  # #4908 freeze severity gate -> decide_freeze()
+    # #5299 shared scorer. Only with policy_version 2; otherwise the flag is ignored and
+    # the legacy dispatch below runs, byte-identical to the base helper. A helper error
+    # gets the legacy error shape, which carries no `severity`, so Path B keeps its
+    # existing label (the prompt accepts only P0-P3 in `severity`).
+    severity_mode = "--severity" in argv
     try:
         raw = sys.stdin.read()
         data = json.loads(raw)
-        if freeze_mode:
+        if severity_mode and _policy_v2(data):
+            result = decide_severity(data)
+        elif freeze_mode:
             result = decide_freeze(data)
         else:
             result = decide_create(data) if create_mode else decide(data)
