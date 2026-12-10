@@ -1365,8 +1365,13 @@ def test_severity_mode_path_b_sample_and_failures():
     assert "severity" not in _cli("--severity", json.dumps({"events": []}))
     assert "severity" not in _cli("--severity", "not json")
     # Path A event list unavailable: provisional, never P0
-    assert decide_severity({**V2, "events_unavailable": True,
-                            "production_fatal_known": True})["severity"] == "P1"
+    def prov(ev):
+        return decide_severity({**V2, "events_unavailable": True, "latest_event": ev})["severity"]
+    assert prov(rawev(level="fatal")) == "P1"
+    assert prov(None) == "P2" and prov({}) == "P2"
+    assert prov(rawev(level="error")) == "P2"
+    assert prov(rawev(level="fatal", release="com.enviouswispr.app@2.6.3-4-gabc-dev")) == "P2"
+    assert prov(rawev(level="fatal", env="development")) == "P2"
     assert decide_severity({**V2, "events_unavailable": True})["severity"] == "P2"
 
 
@@ -1490,8 +1495,25 @@ def test_v2_freeze_cli_first_look_and_sampled():
 
 # ---- checker modes: --link-route, --stamp-check (#5299) ------------------------
 
+# Shapes of real TIK comments (gh reads 2026-12-09; ids/wording abridged). Each one
+# links a fingerprint in a different wording; the marker plus the exact token is what
+# they share.
+MARK = "<!-- agent:sentry-triage v=4 fingerprint={fp} decision=updated severity=P3 -->"
+HIST_2705 = ("**Linked from new Sentry fingerprint ENVIOUSWISPR-CR (via closed #5015, folded "
+             "here on 2026-11-28):** ...\n\n" + MARK.format(fp="ENVIOUSWISPR-9R"))
+HIST_4930 = ("**Linked from new Sentry fingerprints: this issue appears to track the same "
+             "defect class** ...\n- ENVIOUSWISPR-AQ\n- ENVIOUSWISPR-AS\n- ENVIOUSWISPR-B3\n\n"
+             + MARK.format(fp="ENVIOUSWISPR-AQ"))
+HIST_4898 = ("**Sentry updates routed here, 2026-12-01:** - ENVIOUSWISPR-C9 ... "
+             "- ENVIOUSWISPR-DS ...\n\n" + MARK.format(fp="ENVIOUSWISPR-C9"))
+
+
 def lr(cands, **kw):
+    for c in cands:
+        if isinstance(c, dict) and "comments" not in c and "body" not in c:
+            c["comments"] = [HIST_4898]
     return _cli("--link-route", json.dumps({**V2, "todays_match": "none",
+                                            "short_id": "ENVIOUSWISPR-DS", "group_id": "7861",
                                             "extra_search_failed": False,
                                             "excluded": [4604, 9999], "candidates": cands,
                                             **kw}))
@@ -1568,6 +1590,308 @@ def test_stamp_check_states():
         assert sc(**{**ok, "stamp": bad})["status"] == "rejected", bad
     unreleased = dict(STAMP, fix_released="none")
     assert sc(**{**ok, "stamp": unreleased, "tag_contains_sha": None})["status"] == "trusted"
+
+
+def test_link_route_historical_comment_shapes():
+    for sid, body in (("ENVIOUSWISPR-CR", HIST_2705), ("ENVIOUSWISPR-AS", HIST_4930),
+                      ("ENVIOUSWISPR-DS", HIST_4898)):
+        out = lr([dict(cand(1), comments=[body])], short_id=sid)
+        assert out["route"] == "path-b", sid
+    # exact token only: C2 is not C23 / C9 prefix
+    assert lr([dict(cand(1), comments=[HIST_4898])], short_id="ENVIOUSWISPR-C")["route"] == "path-a"
+    assert lr([dict(cand(1), comments=[HIST_4898])], short_id="ENVIOUSWISPR-D")["route"] == "path-a"
+    # no marker (a human comment) and routed-freeze bookkeeping do not count
+    human = "Duplicate of ENVIOUSWISPR-DS, closing."
+    assert lr([dict(cand(1), comments=[human])])["route"] == "path-a"
+    routed = HIST_4898.replace("decision=updated", "decision=routed-freeze")
+    assert lr([dict(cand(1), comments=[routed])])["route"] == "path-a"
+    # body URL evidence by group id or shortId; a different group id does not count
+    url_body = "See https://envious-labs-llc.sentry.io/issues/7861/ for details"
+    assert lr([dict(cand(1), comments=[], body=url_body)])["route"] == "path-b"
+    other = "See https://envious-labs-llc.sentry.io/issues/78610/"
+    assert lr([dict(cand(1), comments=[], body=other)])["route"] == "path-a"
+    assert lr([cand(1)], short_id=None)["route"] == "path-a"
+    # look-alike hosts and paths are not Sentry issue links
+    for fake in ("https://notsentry.io/issues/7861/",
+                 "https://envious-labs-llc.sentry.io/settings/?next=/issues/7861/",
+                 "https://envious-labs-llc.sentry.io/issues/7861bogus/",
+                 "https://sentry.io.evil.example/issues/7861/"):
+        assert lr([dict(cand(1), comments=[], body=fake)])["route"] == "path-a", fake
+    assert lr([dict(cand(1), comments=[],
+                    body="https://sentry.io/organizations/envious/issues/ENVIOUSWISPR-DS/events/x/")]
+              )["route"] == "path-b"
+    # a broken marker is not the routine's marker
+    broken = HIST_4898.replace("<!-- agent:sentry-triage v=4", "<!-- agent:sentry-triage")
+    assert lr([dict(cand(1), comments=[broken])])["route"] == "path-a"
+    unclosed = "ENVIOUSWISPR-DS <!-- agent:sentry-triage v=4 fingerprint=ENVIOUSWISPR-DS"
+    assert lr([dict(cand(1), comments=[unclosed])])["route"] == "path-a"
+    for weak in ("<!-- agent:sentry-triage v=4 -->", "<!-- agent:sentry-triage v=4 garbage -->",
+                 "<!-- agent:sentry-triage v=4 decision=updated -->"):
+        assert lr([dict(cand(1), comments=["ENVIOUSWISPR-DS " + weak])])["route"] == "path-a", weak
+    assert lr([dict(cand(1), comments=[],
+                    body="https://sentry.io/issues/7861events/x/")])["route"] == "path-a"
+
+
+def _prompt() -> str:
+    return (Path(__file__).resolve().parent / "routine-prompt-tik-sentry.md").read_text()
+
+
+def test_v2_prompt_every_helper_call_opts_in():
+    body = _prompt().split("-->", 1)[1]   # skip the history header comment
+    lines = body.splitlines()
+    calls = [i for i, l in enumerate(lines)
+             if "tik_eligibility.py --" in l or "tik_eligibility.py <" in l]
+    assert len(calls) >= 6, calls   # freeze, link-route, create, severity, stamp-check, reopen
+    for i in calls:
+        window = "\n".join(lines[max(0, i - 8):i + 4])
+        assert "policy_version" in window, lines[i]
+
+
+def test_v2_prompt_wiring_is_present():
+    p = _prompt()
+    # Step 0: history for Path C ancestry; recency list for severity
+    assert "git fetch --unshallow --tags origin main" in p
+    assert "RECENT_RELEASES" in p and "caps severity at P2" in p
+    # Step 2 / 2.6b
+    assert "Drop #4604 and the `TIK daily digest` tracker first" in p
+    assert '--link-route < "$LINK_INPUT"' in p
+    assert "the author login is NOT proof" in p
+    assert "does not contain `decision=routed-freeze`" in p
+    assert "A closed earlier target is never reopened" in p
+    # checker failure shapes
+    assert "treat as `path-a` with no references" in p
+    assert "exactly `absent`, `trusted` or `rejected` → treat as `rejected`" in p
+    # severity: Path A after the fetch, provisional on failure, Path B literal only
+    assert '"events_unavailable": true' in p and "never P0" in p
+    assert "Severity provisional: events unavailable." in p
+    assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
+    assert "keep the prior comment's severity" in p
+    # Path C: rejected stamp goes to review with no SHA rediscovery
+    assert "do NOT scan any comment for a SHA" in p
+    assert "`absent` (no stamp at all" in p
+    # freeze batching: final sampled verdict only, one comment per run, failure lines
+    assert "never the first look" in p
+    assert "post ONE comment" in p
+    assert "freeze routing failed {shortId}` to `DEV_DIGEST` for EVERY fingerprint" in p
+    # digest delivery
+    assert "TIK daily digest" in p and "DIGEST DELIVERY FAILED" in p
+    assert "dev-build crash {shortId}" in p
+    assert "needs review #N {shortId}" in p
+    assert "If `DEV_DIGEST` is empty, post nothing." in p
+
+
+def test_v2_prompt_dropped_the_old_rules():
+    p = _prompt()
+    assert "P0 = `level=fatal` OR `userCount>=10`" not in p   # aggregate scoring, #4769
+    assert "post the throttled comment below" not in p          # one #4604 post per fingerprint
+    assert "write top-level helper fields" not in p             # hand-copied tags, #4981
+    # bot-written templates carry no em or en dash
+    inside, block = False, []
+    for line in p.splitlines():
+        if line.lstrip().startswith("```"):
+            if inside:
+                text = "\n".join(block)
+                assert "\u2014" not in text and "\u2013" not in text, text[:60]
+            inside, block = not inside, []
+        elif inside:
+            block.append(line)
+
+
+# ---- scripted prompt scenarios (plan §11) -------------------------------------
+#
+# The routine is prose an agent follows, so these drivers replay the prompt's routing
+# for Step 2.6b, Path C step 2a, the #4604 batch and the digest against the REAL helper
+# CLI. Every branch first asserts that the prompt sentence it replays still exists, so
+# deleting or rewording that sentence fails here. The live behaviour is checked by the
+# shadow run, not by these drivers.
+
+def _rule(text: str) -> None:
+    assert text in _prompt(), f"prompt no longer says: {text[:70]}"
+
+
+def _step26b(sid, gid, cands, *, throttled=False, write_error=None):
+    out = _cli("--link-route", json.dumps({**V2, "todays_match": "none", "short_id": sid,
+                                           "group_id": gid, "extra_search_failed": False,
+                                           "excluded": [4604], "candidates": cands}))
+    digest, writes = [], []
+    route = out.get("route")
+    if route not in ("today", "path-b", "path-a") or (
+            route == "path-b" and not isinstance(out.get("target"), int)):
+        _rule("treat as `path-a` with no references")
+        return "path-a", [], digest, writes
+    if route == "path-b":
+        t = out["target"]
+        _rule("Count the link as made only after that write succeeds")
+        if throttled:
+            _rule("linked {shortId} → #{target}: update throttled")
+            digest.append(f"linked {sid} → #{t}: update throttled")
+        elif write_error:
+            _rule("linked {shortId} → #{target}: write failed (<error>)")
+            digest.append(f"linked {sid} → #{t}: write failed ({write_error})")
+        else:
+            writes.append(t)
+        return "path-b", t, digest, writes
+    _rule("Add every entry of `references` as its own References line")
+    return "path-a", out["references"], digest, writes
+
+
+def test_scenario_earlier_link_open_target_routes_to_path_b():
+    route, target, digest, writes = _step26b("ENVIOUSWISPR-DS", "7861",
+                                             [dict(cand(4927), comments=[HIST_4898])])
+    assert (route, target, digest, writes) == ("path-b", 4927, [], [4927])
+
+
+def test_scenario_earlier_link_closed_target_files_with_reference():
+    route, refs, digest, _ = _step26b(
+        "ENVIOUSWISPR-DS", "7861", [dict(cand(4898, state="closed"), comments=[HIST_4898])])
+    assert route == "path-a" and refs == ["Previously linked to #4898 (closed)"]
+    _rule("A closed earlier target is never reopened")
+
+
+def test_scenario_two_open_targets_file_with_two_references():
+    route, refs, _, _ = _step26b("ENVIOUSWISPR-DS", "7861",
+                                 [dict(cand(10), comments=[HIST_4898]),
+                                  dict(cand(11), comments=[HIST_4898])])
+    assert route == "path-a" and len(refs) == 2
+
+
+def test_scenario_same_line_from_a_person_is_ignored():
+    human = "**Sentry updates routed here, 2026-12-01:** - ENVIOUSWISPR-DS"
+    route, refs, _, _ = _step26b("ENVIOUSWISPR-DS", "7861", [dict(cand(10), comments=[human])])
+    assert route == "path-a" and refs == []
+    _rule("the author login is NOT proof")
+
+
+def test_scenario_link_throttled_or_failed_reaches_the_digest():
+    c = [dict(cand(4927), comments=[HIST_4898])]
+    assert _step26b("ENVIOUSWISPR-DS", "7861", c, throttled=True)[2] == [
+        "linked ENVIOUSWISPR-DS → #4927: update throttled"]
+    assert _step26b("ENVIOUSWISPR-DS", "7861", c, write_error="HTTP 502")[2] == [
+        "linked ENVIOUSWISPR-DS → #4927: write failed (HTTP 502)"]
+
+
+def _step4_manual_review(sid, reason):
+    _rule("This step alone appends the digest line, once per issue")
+    return [f"needs review #1 {sid}: {reason}; next: answer the PRIOR/NEW question"]
+
+
+def test_scenario_step_2a_never_writes_its_own_digest_line():
+    p = _prompt()
+    step2a = p.split("- **Stamp check first (#5299).**")[1].split("**3. Run the helper.**")[0]
+    assert "needs review #N" not in step2a
+    for kw in ({"comments_complete": False}, {"tag_contains_sha": False}):
+        assert len(_path_c_stamp("ENVIOUSWISPR-7D", STAMP, **kw)[1]) == 1
+
+
+def _path_c_stamp(sid, stamp, *, comments_complete=True, tag_contains_sha=None):
+    """Returns (outcome, digest lines, whether a SHA scan ran)."""
+    if not comments_complete:
+        _rule("with the reason `comments could not be read` (step 4 writes the one digest line)")
+        return "manual-review", _step4_manual_review(sid, "comments could not be read"), False
+    _rule('"latest_reopened_at": null, "timeline_readable": false')
+    out = _cli("--stamp-check", json.dumps({**V2, "stamp": stamp,
+                                            "stamp_created_at": "2026-12-05T00:00:00Z",
+                                            "latest_reopened_at": None,
+                                            "timeline_readable": False,
+                                            "tag_contains_sha": tag_contains_sha}))
+    status = out.get("status")
+    if status not in ("absent", "trusted", "rejected"):
+        status = "rejected"
+    if status == "rejected":
+        _rule("do NOT scan any comment for a SHA")
+        _rule("step 4 writes the audit comment and the one digest line")
+        return "manual-review", _step4_manual_review(
+            sid, f"close stamp not trusted ({out.get('reason')})"), False
+    if status == "absent":
+        _rule("`absent` (no stamp at all")
+        return "unstamped", [], True
+    return "trusted", [], False
+
+
+def test_scenario_stamp_release_missing_its_commit_goes_to_review_without_sha_scan():
+    outcome, digest, scanned = _path_c_stamp("ENVIOUSWISPR-7D", STAMP, tag_contains_sha=False)
+    assert outcome == "manual-review" and not scanned and len(digest) == 1
+    assert "v2.6.3 does not contain fix commit abc1234" in digest[0]
+
+
+def test_scenario_each_rejected_stamp_gets_one_digest_line():
+    bad = [({}, None), (dict(STAMP, fix_commit="none"), None), (STAMP, None)]
+    lines = [l for i, (st, tc) in enumerate(bad)
+             for l in _path_c_stamp(f"ENVIOUSWISPR-X{i}", st, tag_contains_sha=tc)[1]]
+    assert len(lines) == 3 and all(l.startswith("needs review #1 ENVIOUSWISPR-X") for l in lines)
+
+
+def test_scenario_unreadable_comments_never_mean_no_stamp():
+    outcome, digest, scanned = _path_c_stamp("ENVIOUSWISPR-7D", None, comments_complete=False)
+    assert outcome == "manual-review" and not scanned and len(digest) == 1
+    assert _path_c_stamp("ENVIOUSWISPR-7D", None) == ("unstamped", [], True)
+    assert _path_c_stamp("ENVIOUSWISPR-7D", STAMP, tag_contains_sha=True)[0] == "trusted"
+
+
+def test_scenario_path_a_fetch_failure_is_provisional_never_p0():
+    _rule("Severity provisional: events unavailable.")
+    def prov(ev):
+        return _cli("--severity", json.dumps({**V2, "events_unavailable": True,
+                                              "latest_event": ev}))["severity"]
+    assert prov(rawev(level="fatal")) == "P1"
+    assert prov(rawev(level="fatal", build="debug")) == "P2"
+    assert prov(None) == "P2"
+
+
+def _freeze_case(sample, *, dup="none_found", open_at_eval=True, open_at_flush=True,
+                 post_ok=True):
+    """Replays Step 1.5 (3)-(6) for one fingerprint. Returns (outcome, posts, digest)."""
+    _rule("the FINAL verdict from the sampled step 2 call, never the first look")
+    fam = df2(sample)["family"]
+    if fam != "route-freeze":
+        return "score", [], []
+    if dup != "none_found":
+        _rule("decide this BEFORE reading #4604")
+        return "undecidable", [], []
+    if not open_at_eval:
+        _rule("#4604 confirmed closed → continue with steps 2-8 with severity capped")
+        return "path-a-p3", [], []
+    batch = ["ENVIOUSWISPR-F1"]
+    _rule("post ONE comment")
+    if open_at_flush and post_ok:
+        return "routed", [batch], []
+    _rule("freeze routing failed {shortId}` to `DEV_DIGEST` for EVERY fingerprint")
+    return "failed", [], [f"freeze routing failed {fp}" for fp in batch]
+
+
+def test_scenario_freeze_batch_outcomes():
+    hangs = [mxev(user="a"), mxev(user="b")]
+    assert _freeze_case(hangs)[0] == "routed"
+    mixed = hangs + [rawev(level="error")]
+    assert _freeze_case(mixed)[0] == "score"            # first look said freeze, sample did not
+    assert _freeze_case(hangs, dup="unknown")[0] == "undecidable"
+    assert _freeze_case(hangs, open_at_eval=False)[0] == "path-a-p3"
+    assert _freeze_case(hangs, open_at_flush=False)[2] == ["freeze routing failed ENVIOUSWISPR-F1"]
+    assert _freeze_case(hangs, post_ok=False)[2] == ["freeze routing failed ENVIOUSWISPR-F1"]
+
+
+def _deliver(digest, trackers, *, post_ok=True, confirm_ok=True):
+    """Returns (comments posted, run-log lines)."""
+    if not digest:
+        _rule("If `DEV_DIGEST` is empty, post nothing.")
+        return [], []
+    exact = [t for t in trackers if t == "TIK daily digest"]
+    _rule("keep only an item whose title is exactly `TIK daily digest`")
+    if len(exact) == 1 and post_ok and confirm_ok:
+        return [digest], ["Step 6.5 not-ticketed digest:"]
+    _rule("log `DIGEST DELIVERY FAILED: <error>` followed by the full block")
+    return ([digest] if len(exact) == 1 and post_ok else []), \
+        ["DIGEST DELIVERY FAILED: x"] + [f"  {l}" for l in digest]
+
+
+def test_scenario_digest_delivery():
+    assert _deliver([], ["TIK daily digest"]) == ([], [])
+    assert _deliver(["dev-build crash X"], ["TIK daily digest"])[0] == [["dev-build crash X"]]
+    for kw in ({"post_ok": False}, {"confirm_ok": False}):
+        log = _deliver(["dev-build crash X"], ["TIK daily digest"], **kw)[1]
+        assert log[0].startswith("DIGEST DELIVERY FAILED") and "  dev-build crash X" in log
+    assert _deliver(["a"], ["TIK daily digest (old)"])[1][0].startswith("DIGEST DELIVERY FAILED")
+    assert _deliver(["a"], ["TIK daily digest"] * 2)[1][0].startswith("DIGEST DELIVERY FAILED")
 
 
 def test_checker_flags_without_opt_in_are_legacy():

@@ -74,6 +74,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.parse
 import sys
 from datetime import datetime, timezone
 
@@ -1164,13 +1165,16 @@ def decide_severity(data: dict) -> dict:
 
     Input: {policy_version: 2, events: [raw or flat events], recent_releases: [...]}
     or, when the event list could not be fetched, {policy_version: 2,
-    events_unavailable: true, production_fatal_known: bool}: severity is then
-    provisional, P1 for a known production fatal and P2 otherwise, never P0 (P0 is
-    never inferred from missing evidence)."""
+    events_unavailable: true, latest_event: <the raw latest event, or null>}: severity
+    is then provisional, P1 only when that one event is a PROVEN production fatal
+    (same proof as the scorer: production env, release build, no dev release) and P2
+    otherwise, never P0 (P0 is never inferred from missing evidence)."""
     if not _policy_v2(data):
         return {"severity": None, "reason": "policy_version 2 required"}
     if _as_bool(data.get("events_unavailable")):
-        sev = "P1" if _as_bool(data.get("production_fatal_known")) else "P2"
+        latest = _norm_event(data.get("latest_event"))
+        sev = "P1" if latest and _proven_production(latest) and _is_fatal(latest) \
+            and not _as_bool(latest.get("synthetic")) else "P2"
         return {"severity": sev, "severity_basis": "severity provisional: events unavailable",
                 "prod_users_recent": None, "prod_events_recent": None,
                 "prod_users_all": None, "max_prod_release": None}
@@ -1322,13 +1326,58 @@ def _issue_number(v):
     return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
 
 
+# The routine's own marker: version, then fingerprint= and decision= fields.
+_TIK_MARKER_RE = re.compile(
+    r"<!-- agent:sentry-triage v=\d+(?: [^<>\s]+=[^<>\s]*)*"
+    r" fingerprint=[A-Za-z0-9-]+(?: [^<>\s]+=[^<>\s]*)* decision=[a-z-]+[^<>]*-->")
+_SENTRY_ISSUE_PATH_RE = re.compile(r"/(?:organizations/[^/]+/)?issues/([^/?#]+)(?:/(?:events/[^?#]*)?)?")
+
+
+def _names_short_id(text: str, short_id: str) -> bool:
+    return bool(re.search(r"(?<![0-9A-Za-z])" + re.escape(short_id) + r"(?![0-9A-Za-z])",
+                          text))
+
+
+def _link_evidence(c: dict, short_id: str, group_id: str | None) -> bool:
+    """Does the candidate carry real earlier-link evidence for this fingerprint?
+
+    Comment evidence: a comment with this routine's hidden marker (the author login is
+    no proof: the routine posts as the founder's account), naming the shortId as an
+    exact token, and not a #4604 routed-freeze bookkeeping comment. Historical wording
+    varied (one fingerprint, several, "routed here"), so the marker and the token are
+    the rule. Body evidence: a sentry.io issue URL naming the group id or shortId."""
+    comments = c.get("comments") if isinstance(c.get("comments"), list) else []
+    for body in comments:
+        if not isinstance(body, str):
+            continue
+        markers = _TIK_MARKER_RE.findall(body)
+        if (markers and not any(" decision=routed-freeze" in m for m in markers)
+                and _names_short_id(body, short_id)):
+            return True
+    body = c.get("body")
+    if isinstance(body, str):
+        for m in re.finditer(r"https?://[^\s)>\]\"']+", body):
+            try:
+                u = urllib.parse.urlsplit(m.group(0))
+                host = (u.hostname or "").lower()
+            except ValueError:
+                continue
+            if not (host == "sentry.io" or host.endswith(".sentry.io")):
+                continue
+            pm = _SENTRY_ISSUE_PATH_RE.fullmatch(u.path)
+            if pm and (pm.group(1) == short_id or (group_id and pm.group(1) == group_id)):
+                return True
+    return False
+
+
 def decide_link_route(data: dict) -> dict:
     """`--link-route`: Step 2.6 extra candidates (G1).
 
     Input: {policy_version: 2, todays_match: "clear" | "none", extra_search_failed,
-    excluded: [N...], candidates: [{number, state, state_confirmed, same_defect}]}.
-    Candidates are issues the routine already found through a TIK comment or a Sentry
-    URL and re-judged fresh for the same defect. Output: {route, target, references,
+    short_id, group_id, excluded: [N...], candidates: [{number, state,
+    state_confirmed, same_defect, comments: [body...], body}]}. Candidates are issues
+    the routine found by searching comments and bodies, re-judged fresh for the same
+    defect; the helper keeps only those with real link evidence (`_link_evidence`). Output: {route, target, references,
     reason}; route "today" (today's Step 2.6 clear match stands, untouched),
     "path-b" (exactly one clear extra target, confirmed open, search complete) or
     "path-a" (normal filing, with `Previously linked to #N` reference lines). A closed
@@ -1343,13 +1392,21 @@ def decide_link_route(data: dict) -> dict:
                 "reason": "today's Step 2.6 result not stated; normal filing"}
     excluded = {n for n in (data.get("excluded") or []) if _issue_number(n)} \
         if isinstance(data.get("excluded"), list) else set()
+    short_id = data.get("short_id")
+    gid = data.get("group_id")
+    gid = str(gid) if _scalar(gid) and str(gid).strip().isdigit() else None
+    if not (isinstance(short_id, str) and short_id.strip()):
+        return {"route": "path-a", "target": None, "references": [],
+                "reason": "short_id missing; normal filing"}
+    short_id = short_id.strip()
     cands = data.get("candidates") if isinstance(data.get("candidates"), list) else []
     seen = {}
     for c in cands:
         if not isinstance(c, dict):
             continue
         n = _issue_number(c.get("number"))
-        if n is None or n in excluded or c.get("same_defect") is not True:
+        if (n is None or n in excluded or c.get("same_defect") is not True
+                or not _link_evidence(c, short_id, gid)):
             continue
         st = c.get("state") if c.get("state_confirmed") is True else None
         st = st if st in ("open", "closed") else None
