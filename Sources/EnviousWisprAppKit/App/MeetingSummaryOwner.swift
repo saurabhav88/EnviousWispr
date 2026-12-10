@@ -542,11 +542,10 @@ final class MeetingSummaryOwner {
         == candidate.inputs
     else {
       previews[meetingID] = nil
-      if !documents.isForgotten(meetingID), !terminating {
-        emitAndLogFinished(
-          end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
-          fallback: recoveryFallback, failureReason: recovery)
-      }
+      emitAndLogFinished(
+        end: documents.isForgotten(meetingID) ? .cancelled : .stale,
+        kind: candidate.providerKind, provider: candidate.choice.provider,
+        fallback: recoveryFallback, failureReason: recovery)
       return false
     }
     let saved = await documents.publishGeneratedSummary(
@@ -562,28 +561,27 @@ final class MeetingSummaryOwner {
         currentInputs(
           meetingID, selection: selection, override: candidate.choice, withSources: true)
         == candidate.inputs
+      let end: End =
+        documents.isForgotten(meetingID) ? .cancelled : (unchanged ? .written : .stale)
       emitAndLogFinished(
-        end: unchanged ? .written : .stale, kind: candidate.providerKind,
+        end: end, kind: candidate.providerKind,
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
-      if !documents.isForgotten(meetingID) {
-        emitAndLogFinished(
-          end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
-          fallback: recoveryFallback, failureReason: recovery)
-      }
+      emitAndLogFinished(
+        end: documents.isForgotten(meetingID) ? .cancelled : .stale,
+        kind: candidate.providerKind, provider: candidate.choice.provider,
+        fallback: recoveryFallback, failureReason: recovery)
       return false
     case nil:
-      if !documents.isForgotten(meetingID) {
-        let cancelled = Task.isCancelled || terminating
-        emitAndLogFinished(
-          end: cancelled ? .cancelled : .problem(.storageFailed),
-          kind: candidate.providerKind, provider: candidate.choice.provider,
-          fallback: recoveryFallback,
-          failureReason: cancelled ? recovery : .storageFailed)
-      }
+      let cancelled = documents.isForgotten(meetingID) || Task.isCancelled || terminating
+      emitAndLogFinished(
+        end: cancelled ? .cancelled : .problem(.storageFailed),
+        kind: candidate.providerKind, provider: candidate.choice.provider,
+        fallback: recoveryFallback,
+        failureReason: cancelled ? recovery : .storageFailed)
       return false
     }
   }

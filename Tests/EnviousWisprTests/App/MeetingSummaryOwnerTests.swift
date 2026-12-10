@@ -1721,6 +1721,43 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.world.finished == [Self.row(.stale, .hosted, provider: .claude)])
   }
 
+  @Test(
+    "deleting a meeting during Keep new records cancelled once",
+    .tags(.observabilityContract))
+  func deletingMeetingDuringKeepPreviewRecordsCancelledOnce() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    _ = try rig.store.saveSummary("Existing.", origin: .userEdited, inputs: nil, meeting: id)
+    #expect(await rig.documents.load(id))
+    let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
+    rig.owner.startPreview(id, with: choice)
+    let candidate = try await rig.preview(id)
+
+    let hold = MeetingDocumentsOwnerTests.holdFileQueue()
+    var released = false
+    defer { if !released { hold.signal() } }
+    let keepTask = Task { await rig.owner.keepPreview(id, candidateID: candidate.id) }
+    await MeetingWorkAdmission.waitUntil { rig.documents.hasPendingWork }
+    rig.documents.forget(id)
+    async let drained: Void = rig.owner.cancelAndWait(id)
+    released = true
+    hold.signal()
+    #expect(await keepTask.value == false)
+    await drained
+    #expect(rig.world.finished == [Self.row(.cancelled, .hosted, provider: .claude)])
+
+    let preRig = try Rig()
+    let preID = try preRig.readyMeeting()
+    _ = try preRig.store.saveSummary("Existing.", origin: .userEdited, inputs: nil, meeting: preID)
+    #expect(await preRig.documents.load(preID))
+    preRig.owner.startPreview(preID, with: choice)
+    let preCandidate = try await preRig.preview(preID)
+    preRig.documents.forget(preID)
+    #expect(await preRig.owner.keepPreview(preID, candidateID: preCandidate.id) == false)
+    await preRig.owner.cancelAndWait(preID)
+    #expect(preRig.world.finished == [Self.row(.cancelled, .hosted, provider: .claude)])
+  }
+
   @Test("a provider that cannot write now is reported, and the summary is no longer owed")
   func problems() async throws {
     let cases:
