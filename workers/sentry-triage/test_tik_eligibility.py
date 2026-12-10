@@ -1661,6 +1661,9 @@ def test_v2_prompt_wiring_is_present():
     # severity: Path A after the fetch, provisional on failure, Path B literal only
     assert '{"policy_version": 2, "events_unavailable": true' in p and "never P0" in p
     assert "A page that FAILS to load" in p and '"state_confirmed": false' in p
+    assert "pass `null` (local tags may be stale" in p and "Step 2.6 search failed for {shortId}" in p
+    assert "label update failed #N {shortId}" in p and "UNDELIVERED: <line>" in p
+    assert "a nonzero exit is a failed lookup, never an empty one" in p
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
     assert "keep the issue's actual P label" in p
     # digest delivery
@@ -1903,7 +1906,7 @@ def test_v2_unreadable_build_evidence_proves_nothing():
     for e in mx_prod:
         e["tags"] = [t for t in e["tags"] if t["key"] != "app.build_type"]
     assert decide_severity({**V2, "events": mx_prod})["prod_users_all"] == 3               # same MetricKit rule as --freeze
-    for bad in ([], [None], [{}]):
+    for bad in ([], [None], [{}], [{"detail": "Service Unavailable"}]):
         assert decide_severity({**V2, "events": bad})["severity"] is None, bad             # Path B keeps its label
     mx_clash = dict(mxev(env="development", build="debug"), environment="production")
     assert df2([mx_clash])["family"] == "score"
