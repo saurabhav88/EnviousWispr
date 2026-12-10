@@ -1648,6 +1648,7 @@ def test_v2_prompt_every_helper_call_opts_in():
 
 
 def test_v2_prompt_wiring_is_present():
+    # sentences the scenario drivers below already bind through _rule are not repeated
     p = _prompt()
     # Step 0: history for Path C ancestry; recency list for severity
     assert "git fetch --unshallow --tags origin main" in p
@@ -1655,29 +1656,16 @@ def test_v2_prompt_wiring_is_present():
     # Step 2 / 2.6b
     assert "Drop #4604 and the `TIK daily digest` tracker first" in p
     assert '--link-route < "$LINK_INPUT"' in p
-    assert "the author login is NOT proof" in p
     assert "does not contain `decision=routed-freeze`" in p
-    assert "A closed earlier target is never reopened" in p
-    # checker failure shapes
-    assert "treat as `path-a` with no references" in p
     assert "exactly `absent`, `trusted` or `rejected` → treat as `rejected`" in p
     # severity: Path A after the fetch, provisional on failure, Path B literal only
     assert '"events_unavailable": true' in p and "never P0" in p
-    assert "Severity provisional: events unavailable." in p
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
     assert "keep the prior comment's severity" in p
-    # Path C: rejected stamp goes to review with no SHA rediscovery
-    assert "do NOT scan any comment for a SHA" in p
-    assert "`absent` (no stamp at all" in p
-    # freeze batching: final sampled verdict only, one comment per run, failure lines
-    assert "never the first look" in p
-    assert "post ONE comment" in p
-    assert "freeze routing failed {shortId}` to `DEV_DIGEST` for EVERY fingerprint" in p
     # digest delivery
     assert "TIK daily digest" in p and "DIGEST DELIVERY FAILED" in p
     assert "dev-build crash {shortId}" in p
     assert "needs review #N {shortId}" in p
-    assert "If `DEV_DIGEST` is empty, post nothing." in p
 
 
 def test_v2_prompt_dropped_the_old_rules():
