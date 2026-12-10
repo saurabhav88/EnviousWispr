@@ -1034,6 +1034,9 @@ def _field(event: dict, key: str):
     development."""
     v = _field_value(event, key)
     if key in _BUILD_KEYS and isinstance(event, dict):
+        raw = event.get(key)
+        if raw is not None and not isinstance(raw, str):
+            return _UNREADABLE   # a malformed top-level value is never erased to absent
         name = _TAG_ALIASES.get(key, key)
         if _has_tag(event, name):
             t = _tag(event, name)
@@ -1082,6 +1085,8 @@ def _norm_event(event) -> dict:
     out = {k: _field(event, k) for k in
            ("release", "environment", "build_type", "user_id", "level", "synthetic")}
     out["dateCreated"] = event.get("dateCreated")
+    # carried so every v2 gate applies the same MetricKit build-tag exception
+    out["metrickit"] = event.get("metrickit") is True or _is_metrickit_hang(event)
     return out
 
 
@@ -1114,11 +1119,11 @@ def v2_build(e: dict, metrickit: bool = False) -> str | None:
 
 
 def _proven_production(e: dict) -> bool:
-    return v2_build(e) == "production"
+    return v2_build(e, metrickit=e.get("metrickit") is True) == "production"
 
 
 def _proven_development(e: dict) -> bool:
-    return v2_build(e) == "development"
+    return v2_build(e, metrickit=e.get("metrickit") is True) == "development"
 
 
 def _recent_set(recent_releases):
@@ -1209,6 +1214,9 @@ def decide_severity(data: dict) -> dict:
     events = data.get("events")
     if not isinstance(events, list):
         return {"severity": None, "reason": "events not provided as a list"}
+    if not events or not all(isinstance(e, dict) and e for e in events):
+        # an empty or unreadable sample never replaces an existing priority
+        return {"severity": None, "reason": "event sample empty or unreadable"}
     out = score_severity(_severity_input([_norm_event(e) for e in events]),
                          data.get("recent_releases"))
     out["reason"] = out["severity_basis"]
