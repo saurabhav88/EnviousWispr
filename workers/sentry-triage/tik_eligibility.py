@@ -777,7 +777,9 @@ def _freeze_build(event, v2: bool = False, metrickit: bool = False) -> str | Non
     if env == "production" and build == "release":
         if is_development({"release": release, "environment": "production",
                            "build_type": "release"}):
-            return "development"
+            # v2: a production release build with a dev release string contradicts
+            # itself; it scores as today instead of leaving the board
+            return None if v2 else "development"
         return "production"
     # Our development builds report environment=development (Debug or Release
     # configuration); a shipped app cannot. A production tag with a debug build is
@@ -1028,7 +1030,28 @@ def _nonempty(v) -> bool:
     return v is not None and not (isinstance(v, str) and not v.strip())
 
 
+_BUILD_KEYS = ("environment", "build_type")
+_UNREADABLE = "<unreadable>"   # matches no proof: the event is unclassified
+
+
 def _field(event: dict, key: str):
+    """Build evidence (`environment`, `build_type`) is checked across both sources: a
+    tag that is present but not a string, or a top-level value that contradicts the
+    tag, reads as `_UNREADABLE`, never as absent, so it proves neither production nor
+    development."""
+    v = _field_value(event, key)
+    if key in _BUILD_KEYS and isinstance(event, dict):
+        name = _TAG_ALIASES.get(key, key)
+        if _has_tag(event, name):
+            t = _tag(event, name)
+            if not (isinstance(t, str) and t.strip()):
+                return _UNREADABLE
+            if v is not None and str(v).strip().lower() != t.strip().lower():
+                return _UNREADABLE
+    return v
+
+
+def _field_value(event: dict, key: str):
     """Top-level value if set, else the Sentry `tags[]` value (v2 only).
 
     `build_type` falls back to the `app.build_type` tag; `user_id` to `user.id` (the
@@ -1085,6 +1108,8 @@ def _proven_development(e: dict) -> bool:
     rel = (e.get("release") or "")
     rel = rel.lower() if isinstance(rel, str) else ""
     bt = (e.get("build_type") or "").strip().lower()
+    if _UNREADABLE in (env, bt):
+        return False   # malformed or contradicting build evidence proves nothing
     if env == "development":
         return True
     if env == "production":
@@ -1334,7 +1359,7 @@ _SENTRY_ISSUE_PATH_RE = re.compile(r"/(?:organizations/[^/]+/)?issues/([^/?#]+)(
 
 
 def _names_short_id(text: str, short_id: str) -> bool:
-    return bool(re.search(r"(?<![0-9A-Za-z])" + re.escape(short_id) + r"(?![0-9A-Za-z])",
+    return bool(re.search(r"(?<![0-9A-Za-z-])" + re.escape(short_id) + r"(?![0-9A-Za-z-])",
                           text))
 
 
@@ -1358,8 +1383,9 @@ def _link_evidence(c: dict, short_id: str, group_id: str | None) -> bool:
     if isinstance(body, str):
         for m in re.finditer(r"https?://[^\s)>\]\"']+", body):
             try:
-                u = urllib.parse.urlsplit(m.group(0))
+                u = urllib.parse.urlsplit(m.group(0).rstrip(".,;:!?"))
                 host = (u.hostname or "").lower()
+                u.port   # raises ValueError on a malformed port
             except ValueError:
                 continue
             if not (host == "sentry.io" or host.endswith(".sentry.io")):
@@ -1465,6 +1491,10 @@ def decide_stamp_check(data: dict) -> dict:
             if c < r:
                 return {"status": "rejected",
                         "reason": "stamp was written before the latest reopen"}
+    canon = stamp.get("canonical")
+    if not (canon is None or (isinstance(canon, str) and re.fullmatch(r"#?(none|\d+)", canon.strip()))
+            or _issue_number(canon)):
+        return {"status": "rejected", "reason": "stamp canonical missing or malformed"}
     cls = stamp.get("class")
     rel = stamp.get("fix_released")
     sha = stamp.get("fix_commit")

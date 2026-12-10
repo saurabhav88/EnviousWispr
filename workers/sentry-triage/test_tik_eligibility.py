@@ -1644,7 +1644,7 @@ def test_v2_prompt_every_helper_call_opts_in():
     assert len(calls) >= 6, calls   # freeze, link-route, create, severity, stamp-check, reopen
     for i in calls:
         window = "\n".join(lines[max(0, i - 8):i + 4])
-        assert "policy_version" in window, lines[i]
+        assert '"policy_version": 2' in window or "`policy_version: 2`" in window, lines[i]
 
 
 def test_v2_prompt_wiring_is_present():
@@ -1665,6 +1665,7 @@ def test_v2_prompt_wiring_is_present():
     # digest delivery
     assert "TIK daily digest" in p and "DIGEST DELIVERY FAILED" in p
     assert "dev-build crash {shortId}" in p
+    assert "freeze recurrence {shortId}: closed as duplicate of #4604" in p   # no Path B/C post
     assert "needs review #N {shortId}" in p
 
 
@@ -1880,6 +1881,32 @@ def test_scenario_digest_delivery():
         assert log[0].startswith("DIGEST DELIVERY FAILED") and "  dev-build crash X" in log
     assert _deliver(["a"], ["TIK daily digest (old)"])[1][0].startswith("DIGEST DELIVERY FAILED")
     assert _deliver(["a"], ["TIK daily digest"] * 2)[1][0].startswith("DIGEST DELIVERY FAILED")
+
+
+def test_v2_unreadable_build_evidence_proves_nothing():
+    fatal3 = [rawev(level="fatal", user=u) for u in "abc"]
+    assert dc2(fatal3)["severity"] == "P0"                    # control: real proof
+    bad = [dict(e, tags=[t if t["key"] != "app.build_type" else dict(t, value=True)
+                         for t in e["tags"]]) for e in fatal3]
+    assert dc2(bad)["severity"] != "P0"                       # malformed tag is no proof
+    clash = [dict(e, environment="development") for e in fatal3]  # top-level contradicts tag
+    assert dc2(clash)["family"] == "create"
+    mx = mxev(build="release", release="com.enviouswispr.app@2.6.3-4-gabc-dev")
+    assert df2([mx])["family"] == "score"                     # contradiction is not a digest
+
+
+def test_link_and_stamp_edge_shapes():
+    assert lr([dict(cand(1), comments=[HIST_4898.replace("ENVIOUSWISPR-DS", "ENVIOUSWISPR-DS-x")])]
+              )["route"] == "path-a"
+    assert lr([dict(cand(1), comments=[], body="See https://sentry.io/issues/7861/.")]
+              )["route"] == "path-b"
+    assert lr([dict(cand(1), comments=[], body="https://sentry.io:abc/issues/7861/")]
+              )["route"] == "path-a"
+    ok = dict(stamp_created_at="2026-12-05T00:00:00Z", latest_reopened_at=None,
+              timeline_readable=False, tag_contains_sha=True)
+    assert sc(stamp=dict(STAMP, canonical="not an issue"), **ok)["status"] == "rejected"
+    for good in (None, "none", "#none", "#4604", 4604):
+        assert sc(stamp=dict(STAMP, canonical=good), **ok)["status"] == "trusted", good
 
 
 def test_checker_flags_without_opt_in_are_legacy():
