@@ -276,11 +276,16 @@ struct MeetingSummaryOwnerTests {
 
   static func row(
     _ outcome: MeetingSummaryFinishedTelemetry.Outcome,
-    _ kind: MeetingSummaryFinishedTelemetry.ProviderKind
+    _ kind: MeetingSummaryFinishedTelemetry.ProviderKind,
+    provider: LLMProvider? = nil,
+    failureReason: MeetingSummaryFinishedTelemetry.FailureReason? = nil
   )
     -> MeetingSummaryFinishedTelemetry
   {
-    MeetingSummaryFinishedTelemetry(outcome: outcome, providerKind: kind)
+    let resolvedProvider = provider ?? (outcome == .noProvider ? .none : .openAI)
+    return MeetingSummaryFinishedTelemetry(
+      outcome: outcome, providerKind: kind, provider: resolvedProvider,
+      failureReason: failureReason)
   }
 
   /// What the coordinator does at the ready barrier: decide, make an owed summary durable, then
@@ -393,7 +398,7 @@ struct MeetingSummaryOwnerTests {
     #expect(
       rig.world.logs == [
         "meeting summary finished outcome=written provider=hosted",
-        "meeting summary finished outcome=failed provider=hosted",
+        "meeting summary finished outcome=failed provider=hosted reason=empty",
       ])
     #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday.")
     #expect(rig.world.titles.isEmpty)
@@ -1453,26 +1458,60 @@ struct MeetingSummaryOwnerTests {
     #expect(relaunched.isWriting(id) == false, "nothing is owed any more")
   }
 
-  @Test("a failed summary logs its generation failure class", .tags(.observabilityContract))
+  @Test("a failed summary logs and emits its failure reason", .tags(.observabilityContract))
   func generationFailureLog() async throws {
-    let cases: [(Error?, String)] = [
-      (LLMError.requestFailed("synthetic private response"), "providerFailed"),
-      (nil, "empty"), (TimeoutError(seconds: 180), "timedOut"),
-    ]
-    for (error, reason) in cases {
+    let cases:
+      [(
+        Error?, MeetingSummaryFinishedTelemetry.FailureReason, MeetingSummaryOwner.Problem
+      )] = [
+        (
+          LLMError.requestFailed("synthetic private response"), .providerFailed,
+          .providerFailed
+        ),
+        (nil, .empty, .providerFailed),
+        (TimeoutError(seconds: 180), .timedOut, .providerFailed),
+        (
+          MeetingSummary.Failure.truncated, .truncated,
+          .modelLimit(.init(reason: .truncated, provider: .openAI, attempt: UUID()))
+        ),
+      ]
+    for (error, reason, expectedProblem) in cases {
       let rig = try Rig()
       let id = try rig.readyMeeting()
       rig.world.answer = "  "
       if let error { rig.world.callFailures = [error] }
       _ = await Self.schedule(rig, id)
       await Self.eventually("finished") { rig.world.finished.count == 1 }
-      #expect(rig.world.finished == [Self.row(.failed, .hosted)])
-      #expect(rig.owner.activity[id] == .failed(.providerFailed))
+      #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: reason)])
+      if case .modelLimit = expectedProblem {
+        guard case .failed(.modelLimit(let limit))? = rig.owner.activity[id],
+          limit.reason == .truncated
+        else {
+          Issue.record("expected truncated modelLimit activity")
+          return
+        }
+      } else {
+        #expect(rig.owner.activity[id] == .failed(expectedProblem))
+      }
       #expect(
         rig.world.logs == [
-          "meeting summary finished outcome=failed provider=hosted reason=\(reason)"
+          "meeting summary finished outcome=failed provider=hosted reason=\(reason.rawValue)"
         ])
     }
+  }
+
+  @Test("unreadable notes emit notes_unreadable failure reason", .tags(.observabilityContract))
+  func notesUnreadableFailureReason() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    #expect(await rig.documents.load(id))
+    rig.documents.setNotes(id, "Follow up")
+    try FileManager.default.createDirectory(
+      at: rig.store.notesDocumentURL(for: id), withIntermediateDirectories: true)
+    _ = await Self.schedule(rig, id)
+    await Self.eventually("finished") { rig.world.finished.count == 1 }
+    #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: .notesUnreadable)])
+    #expect(rig.owner.activity[id] == .failed(.notesUnreadable))
   }
 
   @Test("a provider that cannot write now is reported, and the summary is no longer owed")
@@ -1785,7 +1824,7 @@ struct MeetingSummaryOwnerTests {
     // Fire attempt 1's deadline only after attempt 1 is confirmed inside the physical call.
     deadline1.continuation.finish()
     await Self.eventually("attempt 1 timed out") { rig.world.finished.count == 1 }
-    #expect(rig.world.finished == [Self.row(.failed, .local)])
+    #expect(rig.world.finished == [Self.row(.failed, .local, provider: .appleIntelligence, failureReason: .timedOut)])
     #expect(rig.owner.isWriting(id1) == false)
     #expect(rig.lane.summaryCallRunning, "physical Apple call still holds lane")
     #expect(rig.owner.runningLocalSummaryProvider == .appleIntelligence)
@@ -1845,7 +1884,7 @@ struct MeetingSummaryOwnerTests {
     let undo = try Self.breakManifest(rig, id)
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("finished") { rig.world.finished.count == 1 }
-    #expect(rig.world.finished == [Self.row(.failed, .hosted)], "R57: a hosted kind, never none")
+    #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: .storageFailed)], "R57: a hosted kind, never none")
     #expect(rig.world.calls.isEmpty)
     try undo()
   }
@@ -1911,7 +1950,7 @@ struct MeetingSummaryOwnerTests {
     #expect(harness.ended.last?.summaryPlan == .scheduled)
     #expect(rowsAtEnd == [], "nothing settled before the ready row")
     #expect(
-      rig.world.finished == [Self.row(.failed, .hosted)], "settled at once, no attempt to lose")
+      rig.world.finished == [Self.row(.failed, .hosted, failureReason: .storageFailed)], "settled at once, no attempt to lose")
     #expect(owner.isWriting(meetingID) == false, "no attempt was started")
     #expect(owner.activity[meetingID] == .failed(.storageFailed))
     #expect(rig.world.calls.isEmpty, "nothing is written without its mark")
@@ -2197,7 +2236,8 @@ struct MeetingSummaryOwnerTests {
       rig.world.model = "claude-new"
       rig.world.releaseCall()
       await Self.eventually("settled failure") { rig.world.finished.count == 1 }
-      #expect(rig.world.finished == [Self.row(outcome, .hosted)])
+      let reason: MeetingSummaryFinishedTelemetry.FailureReason? = failure == .truncated ? .truncated : (failure == .providerFailed ? .providerFailed : nil)
+      #expect(rig.world.finished == [Self.row(outcome, .hosted, failureReason: reason)])
       #expect(rig.summaryOnDisk(id) == saved)
       if let expectedReason {
         let limit = try #require(rig.world.shownLimits.first)
@@ -2226,7 +2266,7 @@ struct MeetingSummaryOwnerTests {
     // Replacement cancels the attempt before suspending to drain it.
     Task { rig.world.releaseFinish() }
     await rig.owner.settleBeforeNewTranscript(id)
-    #expect(rig.world.finished == [Self.row(.failed, .hosted)])
+    #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: .truncated)])
     #expect(rig.world.shownLimits.isEmpty)
     #expect(rig.owner.activity[id] == nil)
     #expect(rig.summaryOnDisk(id) == saved)
@@ -2582,7 +2622,7 @@ struct MeetingSummaryOwnerTests {
       rig.world.unavailable = .noModelChosen
       rig.owner.writeAgain(id, replacing: nil)
       await Self.eventually("settled") { rig.world.finished.count == 1 }
-      #expect(rig.world.finished == [Self.row(.unsupported, .hosted)], "never a provider failure")
+      #expect(rig.world.finished == [Self.row(.unsupported, .hosted, provider: provider)], "never a provider failure")
       #expect(rig.owner.activity[id] == .failed(.cloudNoModel(provider)))
       #expect(rig.world.calls.count == callsBefore, "no request")
       #expect(rig.summaryOnDisk(id) == saved, "the summary written before stays")
@@ -2600,7 +2640,7 @@ struct MeetingSummaryOwnerTests {
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("settled") { rig.world.finished.count == 1 }
     #expect(rig.world.calls.count == callsBefore + 1, "not retried")
-    #expect(rig.world.finished == [Self.row(.failed, .hosted)])
+    #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: .cloudModelUnavailable)])
     #expect(rig.owner.activity[id] == .failed(.cloudModelUnavailable(.openAI, "gpt-4o-mini")))
     #expect(rig.summaryOnDisk(id) == saved)
     #expect(try rig.manifest(id).summary?.inputs?.providerID == LLMProvider.openAI.rawValue)

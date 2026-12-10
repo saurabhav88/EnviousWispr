@@ -524,13 +524,18 @@ import Testing
         MeetingSummaryFinishedTelemetry.ProviderKind.allCases.map(\.rawValue) == [
           "local", "hosted", "none",
         ])
+      #expect(
+        MeetingSummaryFinishedTelemetry.FailureReason.allCases.map(\.rawValue) == [
+          "truncated", "empty", "timed_out", "provider_failed", "cloud_model_unavailable",
+          "notes_unreadable", "storage_failed",
+        ])
       let start = MeetingEndedTelemetry.startFailed(
         entryPoint: .menu, microphone: .failed, callSound: .off)
       #expect(start.summaryPlan == .notApplicable)
       #expect(start.hasNotes == false)
     }
 
-    @Test("meeting.summary_finished carries the outcome and provider kind, nothing else")
+    @Test("meeting.summary_finished carries outcome, provider kind, provider, and failure_reason on failure only")
     func summaryFinishedPayload() {
       let box = Box()
       let service = TelemetryService.shared
@@ -540,12 +545,29 @@ import Testing
       }
       defer { service.testEventHook = previous }
       service.trackMeetingSummaryFinished(
-        MeetingSummaryFinishedTelemetry(outcome: .noProvider, providerKind: .none))
+        MeetingSummaryFinishedTelemetry(
+          outcome: .noProvider, providerKind: .local, provider: .openAI,
+          failureReason: .providerFailed))
       #expect(box.events.count == 1)
-      #expect(box.events.first?.stringProps == ["outcome": "no_provider", "provider_kind": "none"])
       #expect(
-        TelemetryService.meetingSummaryFinishedProperties(
-          MeetingSummaryFinishedTelemetry(outcome: .written, providerKind: .local)).count == 2)
+        box.events.first?.stringProps == [
+          "outcome": "no_provider", "provider_kind": "none", "provider": "none",
+        ])
+      let written = TelemetryService.meetingSummaryFinishedProperties(
+        MeetingSummaryFinishedTelemetry(
+          outcome: .written, providerKind: .local, provider: .egM, failureReason: .empty))
+      #expect(
+        written as? [String: String] == [
+          "outcome": "written", "provider_kind": "local", "provider": "egM",
+        ])
+      let failed = TelemetryService.meetingSummaryFinishedProperties(
+        MeetingSummaryFinishedTelemetry(
+          outcome: .failed, providerKind: .local, provider: .ollama, failureReason: .timedOut))
+      #expect(
+        failed as? [String: String] == [
+          "outcome": "failed", "provider_kind": "local", "provider": "ollama",
+          "failure_reason": "timed_out",
+        ])
     }
 
     @Test("bucket boundaries")

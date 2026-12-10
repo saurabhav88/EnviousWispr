@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 import Testing
 
@@ -437,5 +438,101 @@ struct DiagnosticsDiaryTests {
       takeID: Self.takeA, backend: "parakeet", result: "completed", reason: nil, model: nil)
 
     #expect(try Self.takeIDs(await service.diagnosticsSnapshot()) == [Self.takeA])
+  }
+
+  // MARK: - Meeting summaries (#4443)
+
+  private static func summaryRecords(_ data: Data?) throws -> [[String: Any]] {
+    let object = try JSONSerialization.jsonObject(with: try #require(data)) as? [String: Any]
+    return try #require(object?["meeting_summaries"] as? [[String: Any]])
+  }
+
+  @Test("trackMeetingSummaryFinished records into the diary even with privacy switches off")
+  func meetingSummariesRecordedRegardlessOfPrivacy() async throws {
+    let directory = Self.tempDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let suite = TestDefaults.suite("ew-4443-diary-\(UUID().uuidString)")!
+    let settings = SettingsManager(defaults: suite)
+    settings.shareUsageMetrics = false
+    settings.sendCrashReports = false
+    let clock = Clock(Self.start)
+    let service = TelemetryService(
+      takeStages: TakeStageLedger(), diagnosticsDiary: Self.makeDiary(directory, clock))
+
+    service.trackMeetingSummaryFinished(
+      MeetingSummaryFinishedTelemetry(
+        outcome: .failed, providerKind: .local, provider: .egM, failureReason: .timedOut))
+    clock.advance(by: 10)
+    service.trackMeetingSummaryFinished(
+      MeetingSummaryFinishedTelemetry(outcome: .written, providerKind: .hosted, provider: .openAI))
+
+    let rows = try Self.summaryRecords(await service.diagnosticsSnapshot())
+    #expect(rows.count == 2)
+    #expect(
+      rows[0]["summary"] as? [String: String] == [
+        "outcome": "written", "provider_kind": "hosted", "provider": "openAI",
+      ])
+    #expect(
+      rows[1]["summary"] as? [String: String] == [
+        "outcome": "failed", "provider_kind": "local", "provider": "egM",
+        "failure_reason": "timed_out",
+      ])
+  }
+
+  @Test("Meeting summaries keep 20 newest within 7 days independently of dictations and decode v1 files")
+  func meetingSummaryBoundsAndCompat() async throws {
+    let directory = Self.tempDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let clock = Clock(Self.start)
+    let diary = Self.makeDiary(directory, clock)
+    diary.record(Self.terminal(Self.takeA))
+    for i in 1...21 {
+      clock.advance(by: 1)
+      let event = try #require(
+        DiagnosticsDiary.meetingSummaryEvent(properties: [
+          "outcome": "failed", "provider_kind": "local", "provider": "ollama",
+          "failure_reason": i == 1 ? "empty" : "provider_failed",
+        ]))
+      diary.recordMeetingSummary(event)
+    }
+    let snap = await diary.snapshot()
+    #expect(try Self.takeIDs(snap) == [Self.takeA])
+    let kept = try Self.summaryRecords(snap)
+    #expect(kept.count == 20)
+    #expect(kept.allSatisfy { ($0["summary"] as? [String: String])?["failure_reason"] == "provider_failed" })
+
+    clock.advance(by: 8 * 24 * 3600)
+    #expect(await diary.snapshot() == nil)
+
+    let v1WithoutSummaries = Data(
+      """
+      {"schema_version":1,"entries":[{"take_id":"\(Self.takeA)","first_observed_at":"2026-09-21T14:13:20Z",
+      "terminal":{"result":"completed"}}]}
+      """.utf8)
+    let decoded = try #require(DiagnosticsDiary.decodeDocument(v1WithoutSummaries))
+    #expect(decoded.entries.count == 1)
+    #expect(decoded.meetingSummaries.isEmpty)
+  }
+
+  @Test("Tampered meeting summary entries are revalidated and invalid outcomes dropped")
+  func meetingSummaryRevalidation() async throws {
+    let directory = Self.tempDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let tampered = """
+      {"schema_version":1,"entries":[],"meeting_summaries":[
+        {"observed_at":"2026-09-21T14:13:20Z","summary":{"outcome":"failed","provider_kind":"local","provider":"someone@example.com","transcript":"secret","failure_reason":"truncated"}},
+        {"observed_at":"2026-09-21T14:13:21Z","summary":{"outcome":"bogus","provider_kind":"local"}}
+      ]}
+      """
+    try Data(tampered.utf8).write(to: directory.appendingPathComponent("diary.json"))
+    let diary = Self.makeDiary(directory, Clock(Self.start))
+    let rows = try Self.summaryRecords(await diary.snapshot())
+    #expect(rows.count == 1)
+    #expect(
+      rows[0]["summary"] as? [String: String] == [
+        "outcome": "failed", "provider_kind": "local", "provider": "[REDACTED]",
+        "failure_reason": "truncated",
+      ])
   }
 }

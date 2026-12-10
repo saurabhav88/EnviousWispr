@@ -298,6 +298,15 @@ public final class TelemetryService {
     diagnosticsDiary.record(event)
   }
 
+  /// #4443: hands one settled meeting summary attempt to the local diagnostics diary so failed
+  /// summaries stay diagnosable even when usage metrics are off.
+  private func recordMeetingSummaryInDiagnosticsDiary(_ props: [String: Any]) {
+    guard let diagnosticsDiary,
+      let event = DiagnosticsDiary.meetingSummaryEvent(properties: props)
+    else { return }
+    diagnosticsDiary.recordMeetingSummary(event)
+  }
+
   /// #2958: per-take record-start summary, opened at `dictation.started`, written by the
   /// VAD marker calls and optional per-take facts (other-audio hold #1413, EG-1 prompt
   /// selection #3111), consumed by `dictation.terminal`. Owner of the rules:
@@ -4699,8 +4708,9 @@ public final class TelemetryService {
     }
   }
 
-  /// #3972 R48, R54: one `meeting.summary_finished` row per summary attempt, at its end. Two
-  /// enum strings only (`outcome`, `provider_kind`): never text, models or ids.
+  /// #3972 R48, R54; #4443: one `meeting.summary_finished` row per summary attempt, at its end.
+  /// Closed enums (`outcome`, `provider_kind`, `provider`, and optional `failure_reason` when
+  /// `outcome == .failed`): never text, model names or ids.
   public func trackMeetingSummaryFinished(_ event: MeetingSummaryFinishedTelemetry) {
     let props = Self.meetingSummaryFinishedProperties(event)
     #if DEBUG
@@ -4710,13 +4720,22 @@ public final class TelemetryService {
           stringProps: props.compactMapValues { $0 as? String },
           intProps: [:], doubleProps: [:], boolProps: [:]))
     #endif
+    recordMeetingSummaryInDiagnosticsDiary(props)
     postHogLane.capture("meeting.summary_finished", properties: props)
   }
 
   static func meetingSummaryFinishedProperties(_ event: MeetingSummaryFinishedTelemetry)
     -> [String: Any]
   {
-    ["outcome": event.outcome.rawValue, "provider_kind": event.providerKind.rawValue]
+    var props: [String: Any] = [
+      "outcome": event.outcome.rawValue,
+      "provider_kind": event.providerKind.rawValue,
+      "provider": event.provider.rawValue,
+    ]
+    if let reason = event.failureReason {
+      props["failure_reason"] = reason.rawValue
+    }
+    return props
   }
 
   /// #4017 R8: one `meeting.setup` row per visit to EnviousMeet's setup that finished or left.

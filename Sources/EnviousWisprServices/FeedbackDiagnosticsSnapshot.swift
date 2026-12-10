@@ -29,13 +29,15 @@ public struct FeedbackDiagnosticsSnapshot: Equatable, Sendable {
   /// Nil when the diary snapshot is missing, unreadable or empty: a report never carries an
   /// id-only file. The diary is re-validated on the way in, and the id must be canonical.
   static func make(diarySnapshot: Data?, joinKey: String?) -> FeedbackDiagnosticsSnapshot? {
-    guard let diarySnapshot, let entries = DiagnosticsDiary.decode(diarySnapshot),
-      !entries.isEmpty
+    guard let diarySnapshot, let decoded = DiagnosticsDiary.decodeDocument(diarySnapshot),
+      !decoded.entries.isEmpty || !decoded.meetingSummaries.isEmpty
     else { return nil }
+    let orderedSummaries = DiagnosticsDiary.orderedMeetingSummaries(decoded.meetingSummaries)
     let file = File(
       diary: DiagnosticsDiary.Document(
         schemaVersion: DiagnosticsDiary.schemaVersion,
-        entries: DiagnosticsDiary.ordered(entries)),
+        entries: DiagnosticsDiary.ordered(decoded.entries),
+        meetingSummaries: orderedSummaries.isEmpty ? nil : orderedSummaries),
       analyticsDistinctID: joinKey.flatMap(ObservabilityBootstrap.canonicalAnonymousPostHogID))
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

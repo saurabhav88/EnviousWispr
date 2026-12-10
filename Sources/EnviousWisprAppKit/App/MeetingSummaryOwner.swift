@@ -318,10 +318,14 @@ final class MeetingSummaryOwner {
   /// (a quit could lose it), and the failure is settled now with its one row; the Summary tab
   /// offers Write again.
   func settleUnwritableMark(_ meetingID: UUID) {
-    let kind = Self.providerKind(deps.selection().provider)
+    let provider = deps.selection().provider
+    let kind = Self.providerKind(provider)
     deps.emitFinished(
       MeetingSummaryFinishedTelemetry(
-        outcome: kind == .none ? .noProvider : .failed, providerKind: kind))
+        outcome: kind == .none ? .noProvider : .failed,
+        providerKind: kind,
+        provider: provider,
+        failureReason: kind == .none ? nil : .storageFailed))
     deps.log("meeting summary not started; owed mark unwritable")
     activity[meetingID] = .failed(.storageFailed)
   }
@@ -573,7 +577,7 @@ final class MeetingSummaryOwner {
   private struct Ending {
     let end: End
     var savedMark = false
-    var generationFailure: String?
+    var failureReason: MeetingSummaryFinishedTelemetry.FailureReason?
   }
 
   private func run(
@@ -660,7 +664,8 @@ final class MeetingSummaryOwner {
     // Read after that wait: a newer attempt may have replaced this one meanwhile.
     finish(
       meetingID, attempt: attempt, end: settled ? ending.end : .problem(.storageFailed),
-      kind: kind, generationFailure: ending.generationFailure, settled: settled,
+      kind: kind, provider: selection.provider,
+      failureReason: settled ? ending.failureReason : nil, settled: settled,
       current: currentAttempt[meetingID] == attempt)
   }
 
@@ -911,11 +916,11 @@ final class MeetingSummaryOwner {
                 provider: selection.provider, attempt: attempt))))
       case .windowTooSmall: return Ending(end: .problem(.notForSummaries))
       case .providerFailed:
-        return Ending(end: .problem(.providerFailed), generationFailure: "providerFailed")
+        return Ending(end: .problem(.providerFailed), failureReason: .providerFailed)
       case .empty:
-        return Ending(end: .problem(.providerFailed), generationFailure: "empty")
+        return Ending(end: .problem(.providerFailed), failureReason: .empty)
       case .timedOut:
-        return Ending(end: .problem(.providerFailed), generationFailure: "timedOut")
+        return Ending(end: .problem(.providerFailed), failureReason: .timedOut)
       case .rejected(let reason):
         // #4353 D9: a cloud model problem only when the shared reading says this attempt's
         // captured model cannot be used; anything else keeps its existing explanation.
@@ -925,7 +930,9 @@ final class MeetingSummaryOwner {
       if local {
         releaseUnstartedLocalCall(attempt)
       }
-      return Ending(end: Task.isCancelled ? .cancelled : .problem(.providerFailed))
+      return Ending(
+        end: Task.isCancelled ? .cancelled : .problem(.providerFailed),
+        failureReason: Task.isCancelled ? nil : .providerFailed)
     }
     if local {
       releaseUnstartedLocalCall(attempt)
@@ -935,7 +942,7 @@ final class MeetingSummaryOwner {
     let (title, text) = MeetingSummary.splitTitle(answer.text)
     // An answer that was only a title is no summary: the one saved before stays (review r4 F5).
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-      return Ending(end: .problem(.providerFailed))
+      return Ending(end: .problem(.providerFailed), failureReason: .empty)
     }
 
     // The meeting changed while the summary was written (a rename, new notes, a Retry, a model
@@ -1337,7 +1344,8 @@ final class MeetingSummaryOwner {
 
   private func finish(
     _ meetingID: UUID, attempt: UUID, end: End,
-    kind: MeetingSummaryFinishedTelemetry.ProviderKind, generationFailure: String?,
+    kind: MeetingSummaryFinishedTelemetry.ProviderKind, provider: LLMProvider,
+    failureReason endingFailureReason: MeetingSummaryFinishedTelemetry.FailureReason?,
     settled: Bool, current: Bool
   ) {
     if current { currentAttempt[meetingID] = nil }
@@ -1350,33 +1358,65 @@ final class MeetingSummaryOwner {
     }
     if settled {
       let outcome: MeetingSummaryFinishedTelemetry.Outcome
+      let failureReason: MeetingSummaryFinishedTelemetry.FailureReason?
       switch end {
-      case .written: outcome = .written
+      case .written:
+        outcome = .written
+        failureReason = nil
       case .preview: return
-      case .stale: outcome = .stale
-      case .cancelled: outcome = .cancelled
-      case .nothingToSummarize: outcome = .nothingToSummarize
+      case .stale:
+        outcome = .stale
+        failureReason = nil
+      case .cancelled:
+        outcome = .cancelled
+        failureReason = nil
+      case .nothingToSummarize:
+        outcome = .nothingToSummarize
+        failureReason = nil
       case .waitingForModelDownload: return
-      case .problem(.noProvider): outcome = .noProvider
+      case .problem(.noProvider):
+        outcome = .noProvider
+        failureReason = nil
       // #4353 D9: no cloud model chosen is a setup state like an engine that cannot summarize;
       // nothing was attempted, so it never reads as a provider failure.
       case .problem(.notForSummaries), .problem(.notReady), .problem(.ollamaTooOld),
         .problem(.cloudNoModel):
         outcome = .unsupported
+        failureReason = nil
       case .problem(.modelLimit(let limit)):
-        outcome = limit.reason == .tooLong ? .unsupported : .failed
-      case .problem(.providerFailed), .problem(.notesUnreadable), .problem(.storageFailed),
-        .problem(.cloudModelUnavailable):
+        if limit.reason == .tooLong {
+          outcome = .unsupported
+          failureReason = nil
+        } else {
+          outcome = .failed
+          failureReason = .truncated
+        }
+      case .problem(.providerFailed):
         outcome = .failed
+        failureReason = endingFailureReason ?? .providerFailed
+      case .problem(.notesUnreadable):
+        outcome = .failed
+        failureReason = .notesUnreadable
+      case .problem(.storageFailed):
+        outcome = .failed
+        failureReason = .storageFailed
+      case .problem(.cloudModelUnavailable):
+        outcome = .failed
+        failureReason = .cloudModelUnavailable
       }
       // R57, enforced here for every path: `none` exactly with `noProvider`. A provider other
       // than none never yields `none` (`providerKind`), and none always ends as `noProvider`.
+      let resolvedKind: MeetingSummaryFinishedTelemetry.ProviderKind =
+        outcome == .noProvider ? .none : kind
+      let resolvedProvider: LLMProvider = outcome == .noProvider ? .none : provider
       deps.emitFinished(
         MeetingSummaryFinishedTelemetry(
-          outcome: outcome, providerKind: outcome == .noProvider ? .none : kind))
-      let reason = generationFailure.map { " reason=\($0)" } ?? ""
+          outcome: outcome, providerKind: resolvedKind, provider: resolvedProvider,
+          failureReason: failureReason))
+      let reason = failureReason.map { " reason=\($0.rawValue)" } ?? ""
       deps.log(
-        "meeting summary finished outcome=\(outcome.rawValue) provider=\(kind.rawValue)\(reason)")
+        "meeting summary finished outcome=\(outcome.rawValue) provider=\(resolvedKind.rawValue)\(reason)"
+      )
     } else {
       deps.log("meeting summary unsettled; stays owed")
     }
