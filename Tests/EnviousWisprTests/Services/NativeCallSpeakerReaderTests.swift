@@ -910,9 +910,10 @@ struct NativeCallSpeakerReaderTests {
 
   private func share(
     _ windows: [CallAXWindow], _ context: ZoomAppSpeakerReader.ShareContext,
-    account: [String]? = account
+    account: [String]? = account, knownSelf: String? = user
   ) -> CallSpeakerReading {
-    ZoomAppSpeakerReader.read(windows: windows, accountTitles: account, share: context)
+    ZoomAppSpeakerReader.read(
+      windows: windows, accountTitles: account, share: context, knownSelf: knownSelf)
   }
 
   @Test("Zoom share: the collapsed window's Talking label names the talker")
@@ -940,17 +941,20 @@ struct NativeCallSpeakerReaderTests {
   @Test("Zoom share: without one known user name the new signals stay quiet")
   func shareNeedsSelf() {
     let label = [floating([talking("Talking: Bea Chen")])]
-    // No account read, no panel mark.
-    #expect(share(label, Self.hostShare, account: nil).speaking.isEmpty)
-    #expect(share(label, Self.hostShare, account: nil).roster.names.isEmpty)
+    // No account read, no panel mark, no learned self.
+    #expect(share(label, Self.hostShare, account: nil, knownSelf: nil).speaking.isEmpty)
+    #expect(share(label, Self.hostShare, account: nil, knownSelf: nil).roster.names.isEmpty)
+    // Raw account alone without (me) or knownSelf stays quiet (#4949).
+    #expect(share(label, Self.hostShare, knownSelf: nil).speaking.isEmpty)
     // A panel mark that disagrees with the account.
     let conflicting =
       label + [window(nil, [CallAXNode(role: "AXStaticText", value: "Dana Lee (me)")])]
-    #expect(share(conflicting, Self.hostShare).speaking.isEmpty)
+    #expect(share(conflicting, Self.hostShare, knownSelf: nil).speaking.isEmpty)
     // A panel mark alone is enough.
     let marked = label + [window(nil, [CallAXNode(role: "AXStaticText", value: "Dana Lee (me)")])]
-    #expect(share(marked, Self.hostShare, account: nil).speaking == ["Bea Chen"])
-    #expect(share(marked, Self.hostShare, account: nil).roster.selfNames == ["Dana Lee"])
+    #expect(share(marked, Self.hostShare, account: nil, knownSelf: nil).speaking == ["Bea Chen"])
+    #expect(
+      share(marked, Self.hostShare, account: nil, knownSelf: nil).roster.selfNames == ["Dana Lee"])
   }
 
   @Test("Zoom share: the lone floating tile follows the talker while the user shares")
@@ -1041,7 +1045,8 @@ struct NativeCallSpeakerReaderTests {
     #expect(
       CallSpeakerAdmission.admission(of: reading, context: context) == .withheld(.ambiguousTalker))
     #expect(
-      CallSpeakerAdmission.admission(of: share([label], Self.hostShare), context: context)
+      CallSpeakerAdmission.admission(
+        of: share([label], Self.hostShare, knownSelf: Self.user), context: context)
         == .admitted)
   }
 
@@ -1115,18 +1120,21 @@ struct NativeCallSpeakerReaderTests {
             children: entries.map { zoomRow($0) })
         ])
     }
-    func read(_ windows: [CallAXWindow], account: [String]?) -> CallSpeakerReading? {
+    func read(
+      _ windows: [CallAXWindow], account: [String]?, knownSelf: String? = nil
+    ) -> CallSpeakerReading? {
       CallSpeakerSurfaceReader.read(
         surface: .zoomApp,
         capture: CallAXCapture(
           windows: windows, documents: [], completeness: .complete, readStartHostTime: 0,
           readEndHostTime: 0, accountTitles: account),
-        rules: TalkerRulesSnapshot.empty.rules, zoomLabels: .builtIn)
+        rules: TalkerRulesSnapshot.empty.rules, zoomLabels: .builtIn, knownSelf: knownSelf)
     }
     let context = CallCaptureContext(completeness: .complete, scope: .resolved)
     // Two people named Bea in the popped-out list: the label's name is shared, never voted.
     let shared = read(
-      [toolbar, label, list(["Bea Chen", "Bea Chen", "Dana Lee"])], account: Self.account)
+      [toolbar, label, list(["Bea Chen", "Bea Chen", "Dana Lee"])], account: Self.account,
+      knownSelf: Self.user)
     #expect(shared?.sharedNames == ["Bea Chen"])
     #expect(
       shared.map { CallSpeakerAdmission.admission(of: $0, context: context) }
@@ -1195,10 +1203,41 @@ struct NativeCallSpeakerReaderTests {
     let learned = surfaceRead([toolbar, label], account: Self.account, knownSelf: "Bea Chen")
     #expect(learned?.accountSelfNames == ["Bea Chen"])
     #expect(learned?.speaking == [])
-    // Nothing learned: the account stays the fallback, so Bea is a far-side talker.
+    // Nothing learned: accountSelfNames keeps the account for D5 pairs, while shareReading stays quiet.
     let fallback = surfaceRead([toolbar, label], account: Self.account)
     #expect(fallback?.accountSelfNames == [Self.user])
-    #expect(fallback?.speaking == ["Bea Chen"])
+    #expect(fallback?.speaking == [])
+  }
+
+  @Test(
+    "Zoom share: differing account name without (me) or knownSelf never emits own tile as remote",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/4949", "share self tile as remote"))
+  func shareUnestablishedSelfStaysQuiet() throws {
+    let toolbar = window("zoom share toolbar window", [])
+    let dianaAccount = ["Diana Smith(diana@example.com)"]
+    let dianaTile = floating([zoomTile("Diana, Computer audio unmuted, Video off")])
+    let dianaLabel = floating([talking("Talking: Diana")])
+    let guestShare = meetingWindow([
+      CallAXNode(role: "AXUnknown", description: "Share content"),
+      zoomTile("Diana, Computer audio unmuted"),
+    ])
+    for windows in [[toolbar, dianaTile], [toolbar, dianaLabel], [guestShare]] {
+      let reading = try #require(surfaceRead(windows, account: dianaAccount, knownSelf: nil))
+      #expect(reading.speaking.isEmpty && reading.participants.isEmpty && reading.roster.names.isEmpty)
+    }
+    let beaTile = floating([zoomTile("Bea Chen, Computer audio unmuted, Video off")])
+    let mark = popped(["Diana (Host, me)", "Bea Chen"])
+    #expect(surfaceRead([toolbar, dianaTile, mark], account: dianaAccount)?.speaking == [])
+    #expect(surfaceRead([toolbar, beaTile, mark], account: dianaAccount)?.speaking == ["Bea Chen"])
+    #expect(surfaceRead([toolbar, dianaLabel], account: dianaAccount, knownSelf: "Diana")?.speaking == [])
+    let known = surfaceRead([toolbar, beaTile], account: dianaAccount, knownSelf: "Diana")
+    #expect(known?.speaking == ["Bea Chen"] && known?.participants.map(\.isSelf) == [false])
+    let pair = floating([
+      zoomTile("Diana Smith, Computer audio muted, Video off"),
+      zoomTile("Alex Rivera, Computer audio unmuted, Video off"),
+    ])
+    let pairReading = try #require(surfaceRead([toolbar, pair], account: dianaAccount))
+    #expect(CallSpeakerAccumulator.pairEvidence(pairReading)?.account == ["Diana Smith"])
   }
 
   @Test("Zoom: the self probe may open the panel only with tiles, a count, no list, no share")
@@ -1451,21 +1490,26 @@ struct NativeCallSpeakerReaderTests {
     #expect(two?.speaking == [])
   }
 
-  @Test("Zoom de guest share: one account names the guest; the user's own tile stays quiet")
+  @Test("Zoom de guest share: knownSelf names the guest; own tile and account-only stay quiet")
   func germanGuestShareAccount() throws {
     let labels = try ZoomLabelsTests.fixtures()
     let guest = surfaceRead(
       [germanGuestShare(tile: "Bea Chen, Bei Computeraudio Stummschaltung deaktiviert")],
-      account: Self.account, labels: labels)
+      account: Self.account, knownSelf: Self.user, labels: labels)
     #expect(guest?.talkerSource == .loneTile)
     #expect(guest?.speaking == ["Bea Chen"])
     #expect(guest?.participants.compactMap(\.name) == ["Bea Chen"])
     let mine = surfaceRead(
       [germanGuestShare(tile: "Saurabh A Vaish, Bei Computeraudio Stummschaltung deaktiviert")],
-      account: Self.account, labels: labels)
+      account: Self.account, knownSelf: Self.user, labels: labels)
     #expect(mine?.speaking == [])
     #expect(mine?.participants.isEmpty == true)
-    // Two checked accounts: conflicting evidence, so no one is named.
+    // Account alone without (me) or knownSelf: quiet (#4949).
+    let accountOnly = surfaceRead(
+      [germanGuestShare(tile: "Bea Chen, Bei Computeraudio Stummschaltung deaktiviert")],
+      account: Self.account, labels: labels)
+    #expect(accountOnly?.speaking == [])
+    // Two checked accounts without knownSelf: quiet.
     let conflicting = surfaceRead(
       [germanGuestShare(tile: "Bea Chen, Bei Computeraudio Stummschaltung deaktiviert")],
       account: Self.account + ["Dana Lee(dana@example.com)"], labels: labels)

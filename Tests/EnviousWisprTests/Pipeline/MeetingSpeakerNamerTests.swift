@@ -607,7 +607,7 @@ struct MeetingSpeakerNamerTests {
       accumulator.add(
         CallSpeakerSurfaceReader.read(
           surface: .zoomApp, capture: copy, rules: TalkerRulesSnapshot.empty.rules,
-          zoomLabels: .builtIn),
+          zoomLabels: .builtIn, knownSelf: "Saurabh A Vaish"),
         context: CallCaptureContext(completeness: .complete, scope: scope), observationMs: ms)
     }
     // Bea talks 1-3 s by label, the user talks 4-5 s, Alex talks 6-8 s by the lone tile.

@@ -363,18 +363,16 @@ struct ZoomWindowScopeTests {
     #expect(ZoomAppSpeakerReader.shareContext(windows: [Self.toolbar]).countShown == false)
   }
 
-  @Test("the user's name: one panel mark, else exactly one account; disagreement is unknown")
+  @Test("the user's name: one panel mark, else explicit fallback; disagreement is unknown")
   func identifiedSelf() {
-    #expect(
-      ZoomAppSpeakerReader.identifiedSelf(marks: [], account: ["Saurabh A Vaish"])
-        == "Saurabh A Vaish")
-    #expect(ZoomAppSpeakerReader.identifiedSelf(marks: ["Dana"], account: []) == "Dana")
-    #expect(
-      ZoomAppSpeakerReader.identifiedSelf(marks: ["Dana", "Dana"], account: ["Dana"]) == "Dana")
-    #expect(
-      ZoomAppSpeakerReader.identifiedSelf(marks: ["Dana"], account: ["Saurabh A Vaish"]) == nil)
-    #expect(ZoomAppSpeakerReader.identifiedSelf(marks: ["Dana", "Lee"], account: []) == nil)
-    #expect(ZoomAppSpeakerReader.identifiedSelf(marks: [], account: []) == nil)
+    typealias Reader = ZoomAppSpeakerReader
+    #expect(Reader.identifiedSelf(marks: [], account: ["Saurabh A Vaish"], fallback: "Saurabh A Vaish") == "Saurabh A Vaish")
+    #expect(Reader.identifiedSelf(marks: [], account: ["Saurabh A Vaish"], fallback: nil) == nil)
+    #expect(Reader.identifiedSelf(marks: ["Dana"], account: [], fallback: nil) == "Dana")
+    #expect(Reader.identifiedSelf(marks: ["Dana", "Dana"], account: ["Dana"], fallback: "Dana") == "Dana")
+    #expect(Reader.identifiedSelf(marks: ["Dana"], account: ["Saurabh A Vaish"], fallback: nil) == nil)
+    #expect(Reader.identifiedSelf(marks: ["Dana", "Lee"], account: [], fallback: nil) == nil)
+    #expect(Reader.identifiedSelf(marks: [], account: [], fallback: nil) == nil)
   }
 
   @Test("a compact window needs both observed mode buttons and is never the meeting window")

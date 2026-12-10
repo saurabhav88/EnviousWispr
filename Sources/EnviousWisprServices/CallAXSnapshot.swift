@@ -99,9 +99,9 @@ package struct CallSpeakerReading: Sendable, Equatable {
   /// in its participants list earlier in the recording (#4356), else the call app's signed-in
   /// account display name (Zoom's menu bar, `CallAccountMenu`). Not a meeting marking in this
   /// reading (#4013 plan r4): the 1-on-1 rule may use it only when no app marking says who the
-  /// user is, and the Zoom screen-share readings (#4013 share plan §3.0) use it, with any `(me)`
-  /// mark, to keep the user's own name out of their talker signal. It never names anyone as a
-  /// far-side speaker.
+  /// user is, while Zoom screen-share readings (#4013 share plan §3.0, #4949) require an explicit
+  /// `(me)` mark or `ZoomSelfProbe`-learned `knownSelf` (never raw account titles) to keep the
+  /// user's own name out of their talker signal. It never names anyone as a far-side speaker.
   package let accountSelfNames: [String]
   /// The `(me)` names of bound participants-list rows anywhere in the copy, every window
   /// included (#4356, `ZoomAppSpeakerReader.boundSelfMarks`); empty when none or not Zoom.

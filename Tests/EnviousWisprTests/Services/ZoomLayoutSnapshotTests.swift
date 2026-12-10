@@ -203,10 +203,14 @@ struct ZoomLayoutSnapshotTests {
     #expect(
       CallSpeakerSurfaceReader.scope(
         surface: .zoomApp, capture: copy, family: .zoom, zoomLabels: .builtIn) == .resolved)
+    let knownSelf: String? =
+      layout.hiddenCountPair
+        || ["gs-sbs-gallery-bea", "hs-thumb-bea", "725-collapsed"].contains(layout.file)
+        ? nil : Self.user
     let reading = try #require(
       CallSpeakerSurfaceReader.read(
         surface: .zoomApp, capture: copy, rules: TalkerRulesSnapshot.empty.rules,
-        zoomLabels: .builtIn))
+        zoomLabels: .builtIn, knownSelf: knownSelf))
     #expect(reading.participants.compactMap(\.name) == layout.people)
     #expect(reading.speaking == layout.talking)
     #expect(reading.participantIdentityEstablished == true)
@@ -216,18 +220,19 @@ struct ZoomLayoutSnapshotTests {
     #expect(CallSpeakerAdmission.admission(of: reading, context: context) == .admitted)
   }
 
-  @Test("without the account, the new share signals stay quiet", arguments: shareLayouts)
+  @Test("without (me) or knownSelf, active share signals stay quiet", arguments: shareLayouts)
   func shareLayoutNeedsSelf(layout: ShareLayout) throws {
-    let copy = try shareCapture(layout.file, account: nil)
-    let reading = try #require(
-      CallSpeakerSurfaceReader.read(
-        surface: .zoomApp, capture: copy, rules: TalkerRulesSnapshot.empty.rules,
-        zoomLabels: .builtIn))
-    // Flagged tiles (gallery and thumbnails) still read as before; label and lone-tile readings
-    // need the user's name and are quiet without it.
-    switch reading.talkerSource {
-    case .label, .loneTile: #expect(reading.speaking.isEmpty)
-    case .flag, nil: #expect(reading.speaking == layout.talking)
+    let accounts: [[String]?] = layout.file == "725-collapsed" ? [nil] : [nil, Self.accountTitles]
+    for account in accounts {
+      let copy = try shareCapture(layout.file, account: account)
+      let reading = try #require(
+        CallSpeakerSurfaceReader.read(
+          surface: .zoomApp, capture: copy, rules: TalkerRulesSnapshot.empty.rules,
+          zoomLabels: .builtIn))
+      switch reading.talkerSource {
+      case .label, .loneTile: #expect(reading.speaking.isEmpty)
+      case .flag, nil: #expect(reading.speaking == layout.talking)
+      }
     }
   }
 
