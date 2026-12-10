@@ -1215,7 +1215,7 @@ def decide_severity(data: dict) -> dict:
     if not isinstance(events, list):
         return {"severity": None, "reason": "events not provided as a list"}
     if not events or not all(isinstance(e, dict) and any(
-            _norm_event(e).get(k) for k in ("release", "environment", "level", "dateCreated"))
+            _norm_event(e).get(k) for k in ("release", "environment", "build_type", "level"))
             for e in events):
         # an empty or unreadable sample never replaces an existing priority
         return {"severity": None, "reason": "event sample empty or unreadable"}
