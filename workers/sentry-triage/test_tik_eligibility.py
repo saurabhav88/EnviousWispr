@@ -1387,6 +1387,107 @@ def test_v2_reopen_scores_eligible_partition_with_per_event_level():
     assert "severity" not in decide(flat)
 
 
+# ---- v2 freeze gate: MetricKit hangs (#5299) ----------------------------------
+
+MX = {"type": "mx_hang_diagnostic"}
+
+
+def mxev(*, env="production", release="com.enviouswispr.app@2.6.3", user="u1",
+         build=None, level_tag="error", when=None, meta=None):
+    """A MetricKit hang event: SDK mechanism mx_hang_diagnostic; build tag optional."""
+    mech = dict(MX, meta=meta) if meta is not None else dict(MX)
+    tags = [{"key": "release", "value": release}, {"key": "level", "value": level_tag}]
+    if env is not None:
+        tags.append({"key": "environment", "value": env})
+    if build is not None:
+        tags.append({"key": "app.build_type", "value": build})
+    e = fev(mech=mech, tags=tags, user=user, release=release)
+    if when is not None:
+        e["dateCreated"] = when
+    return e
+
+
+def df2(events, **kw):
+    return df(events, policy_version=2, **kw)
+
+
+def test_v2_metrickit_hang_few_users_routes_with_release():
+    out = df2([mxev(user="a"), mxev(user="b")])
+    assert out["family"] == "route-freeze" and out["verdict"] == "freeze-no-app-frame"
+    assert out["release"] == "com.enviouswispr.app@2.6.3"
+
+
+def test_metrickit_is_not_a_freeze_without_v2():
+    assert df([mxev(build="release")])["verdict"] == "score-as-today"
+    for pv in ("2", True, 2.0, None):
+        assert df([mxev(build="release")], policy_version=pv)["verdict"] == "score-as-today"
+
+
+def test_v2_metrickit_missing_build_type_by_environment():
+    assert df2([mxev(env="development")])["family"] == "digest-freeze"
+    assert df2([mxev(env=None)])["verdict"] == "score-as-today"
+    assert df2([mxev(env="staging")])["verdict"] == "score-as-today"
+    dev_rel = "com.enviouswispr.app@2.6.3-4-gabc123-dev"
+    assert df2([mxev(release=dev_rel)])["verdict"] == "score-as-today"
+
+
+def test_v2_metrickit_vetoes_still_apply():
+    assert df2([mxev(level_tag="fatal")])["verdict"] == "score-as-today"
+    assert df2([mxev(meta={"signal": {"number": 11}})])["verdict"] == "score-as-today"
+    assert df2([mxev(), fev(mech={"type": "generic"})])["verdict"] == "score-as-today"
+    assert df2([mxev()], events_unreadable=True)["verdict"] == "score-as-today"
+
+
+def test_v2_apphang_does_not_get_the_missing_build_exception():
+    tags = [{"key": "release", "value": "com.enviouswispr.app@2.6.3"},
+            {"key": "environment", "value": "production"}, {"key": "level", "value": "error"}]
+    assert df2([fev(tags=tags)])["verdict"] == "score-as-today"
+    assert df2([fev()])["family"] == "route-freeze"   # normal AppHang control
+
+
+def test_v2_metrickit_malformed_build_or_release_scores():
+    bad_build = mxev()
+    bad_build["tags"].append({"key": "app.build_type", "value": True})
+    assert df2([bad_build])["verdict"] == "score-as-today"
+    obj_build = mxev()
+    obj_build["tags"].append({"key": "app.build_type", "value": {"x": 1}})
+    assert df2([obj_build])["verdict"] == "score-as-today"
+    num_rel = mxev()
+    num_rel["tags"] = [t for t in num_rel["tags"] if t["key"] != "release"]
+    num_rel["tags"].append({"key": "release", "value": 123})
+    num_rel["release"] = {"version": 123}
+    assert df2([num_rel])["verdict"] == "score-as-today"
+
+
+def test_v2_freeze_release_comes_from_the_tag():
+    e = mxev(release="com.enviouswispr.app@2.6.3")
+    e["release"] = {"version": "com.enviouswispr.app@2.6.1"}
+    assert df2([e])["release"] == "com.enviouswispr.app@2.6.3"
+
+
+def test_v2_mixed_apphang_and_metrickit_sample():
+    out = df2([fev(user="a"), mxev(user="b")])
+    assert out["family"] == "route-freeze" and out["prod_users"] == 2
+
+
+def test_v2_freeze_release_is_the_newest_event_not_the_highest_version():
+    out = df2([mxev(release="com.enviouswispr.app@2.6.3", when="2026-12-01T00:00:00Z"),
+               mxev(release="com.enviouswispr.app@2.6.2", when="2026-12-08T00:00:00Z",
+                    user="b")])
+    assert out["release"] == "com.enviouswispr.app@2.6.2"
+    assert "release" not in df([fev()])
+
+
+def test_v2_freeze_cli_first_look_and_sampled():
+    one = _cli("--freeze", json.dumps({**V2, "events": [mxev()], "events_truncated": True,
+                                       "issue_level": "error", "issue_user_count": 1}))
+    assert one["family"] == "route-freeze"
+    many = _cli("--freeze", json.dumps({**V2, "events": [mxev(user=u) for u in "abc"],
+                                        "events_truncated": False, "issue_level": "error"}))
+    assert many["family"] == "route-freeze" and many["release"] == "com.enviouswispr.app@2.6.3"
+    assert _cli("--freeze", "not json")["family"] == "score"
+
+
 # ---- self-runner (no pytest dependency in the routine sandbox) --------------
 
 def _run_all():

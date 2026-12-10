@@ -725,6 +725,12 @@ def _tag(event: dict, key: str):
     return None
 
 
+def _has_tag(event: dict, key: str) -> bool:
+    tags = event.get("tags")
+    return isinstance(tags, list) and any(isinstance(t, dict) and t.get("key") == key
+                                          for t in tags)
+
+
 def _is_entry_frame(frame: dict) -> bool:
     """The app entry point (`main` / `EnviousWisprApp.$main` in EnviousWisprApp.swift).
 
@@ -749,13 +755,24 @@ def _has_app_evidence(frame: dict) -> bool:
     return False
 
 
-def _freeze_build(event) -> str | None:
-    """'production', 'development', or None (unrecognised: scores as today)."""
+def _freeze_build(event, v2: bool = False, metrickit: bool = False) -> str | None:
+    """'production', 'development', or None (unrecognised: scores as today).
+
+    v2 (#5299): only a MetricKit hang whose `app.build_type` tag is ABSENT (not
+    malformed) may skip it: environment=production with a non-dev release string is
+    production, environment=development is development, anything else scores as
+    today. Freeze events are full Sentry events, so the raw tags stay the source."""
     release = _tag(event, "release")
     if not (isinstance(release, str) and release.strip()):
         return None
     env = _tag(event, "environment")
     build = _tag(event, "app.build_type")
+    if v2 and metrickit and not _has_tag(event, "app.build_type"):
+        if env == "production":
+            return None if is_development({"release": release}) else "production"
+        if env == "development":
+            return "development"
+        return None
     if env == "production" and build == "release":
         if is_development({"release": release, "environment": "production",
                            "build_type": "release"}):
@@ -787,14 +804,34 @@ def _freeze_user_key(event):
     return None
 
 
-def _freeze_event(event, issue_level):
+_METRICKIT_HANG = "mx_hang_diagnostic"
+
+
+def _is_metrickit_hang(event) -> bool:
+    """Every exception value carries the MetricKit hang mechanism (#5022, #5299)."""
+    entries = event.get("entries") if isinstance(event, dict) else None
+    if not isinstance(entries, list):
+        return False
+    for en in entries:
+        if isinstance(en, dict) and en.get("type") == "exception":
+            data = en.get("data")
+            values = data.get("values") if isinstance(data, dict) else None
+            if isinstance(values, list) and values:
+                return all(isinstance(v, dict) and isinstance(v.get("mechanism"), dict)
+                           and v["mechanism"].get("type") == _METRICKIT_HANG
+                           for v in values)
+    return False
+
+
+def _freeze_event(event, issue_level, v2: bool = False):
     """Classify ONE event. Returns (reason, build, app_frame): `reason` is None when the
     event is provably a freeze (AppHang, no crash signal) from a recognised build;
     otherwise a short reason and the whole set scores as today. `app_frame` is True
     when an in-app frame is present OR the stack cannot prove its absence."""
     if not isinstance(event, dict):
         return "event is not an object", None, True
-    build = _freeze_build(event)
+    hang_mechs = ("AppHang", _METRICKIT_HANG) if v2 else ("AppHang",)
+    build = _freeze_build(event, v2=v2, metrickit=v2 and _is_metrickit_hang(event))
     if build is None:
         return "build is neither a recognised production nor development build", None, True
     # fatal anywhere means crash territory
@@ -818,7 +855,7 @@ def _freeze_event(event, issue_level):
         if not isinstance(v, dict):
             return "exception value is not an object", build, True
         mech = v.get("mechanism")
-        if not isinstance(mech, dict) or mech.get("type") != "AppHang":
+        if not isinstance(mech, dict) or mech.get("type") not in hang_mechs:
             return "not an AppHang", build, True
         meta = mech.get("meta")
         if meta is not None:
@@ -848,6 +885,30 @@ def _valid_count(v):
 
 
 def decide_freeze(data: dict) -> dict:
+    """Freeze gate; see `_decide_freeze_core`. v2 (#5299) adds `release`: the newest
+    event's release (by `dateCreated`; the first event when no time parses), or None
+    when it has none (the routine then falls back to the issue's lastRelease, then
+    the literal `unknown`)."""
+    out = _decide_freeze_core(data)
+    if _policy_v2(data):
+        out["release"] = _newest_release(data.get("events"))
+    return out
+
+
+def _newest_release(events):
+    if not isinstance(events, list):
+        return None
+    evs = [e for e in events if isinstance(e, dict)]
+    if not evs:
+        return None
+    dated = [(_parse_iso(e.get("dateCreated")), i) for i, e in enumerate(evs)]
+    known = [(d, i) for d, i in dated if d is not None]
+    newest = evs[max(known)[1]] if known else evs[0]
+    rel = _tag(newest, "release")  # the release TAG (plan §3.1); no other source
+    return rel if isinstance(rel, str) and rel.strip() else None
+
+
+def _decide_freeze_core(data: dict) -> dict:
     """Freeze gate (#4908; one-freeze-issue rule 2026-12-04). Input (JSON):
     {events: [<full Sentry event>...], events_truncated, events_unreadable,
     issue_level, issue_user_count}. Output: {verdict, family, severity_cap, reason,
@@ -863,9 +924,10 @@ def decide_freeze(data: dict) -> dict:
     if not isinstance(events, list) or not events:
         return _out_freeze("score-as-today", "no events to classify")
     issue_level = data.get("issue_level")
+    v2 = _policy_v2(data)
     prod_keys, prod_anon, prod_events, any_app = set(), 0, 0, False
     for i, e in enumerate(events):
-        why, build, app_frame = _freeze_event(e, issue_level)
+        why, build, app_frame = _freeze_event(e, issue_level, v2=v2)
         if why is not None:
             return _out_freeze("score-as-today", f"event {i}: {why}", len(events))
         if build == "production":
