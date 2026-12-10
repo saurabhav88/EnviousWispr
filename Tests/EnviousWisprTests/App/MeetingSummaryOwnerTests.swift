@@ -1692,7 +1692,7 @@ struct MeetingSummaryOwnerTests {
       refRig.world.finished == [Self.row(.written, .hosted, provider: .claude)],
       "kept summary must be recorded at quit boundary before reference write finishes")
     refGate.open()
-    await Self.eventually("reference write drained") { !refRig.owner.isWriting(refID) }
+    await Self.eventually("reference write drained") { !refRig.owner.savingFirst.contains(refID) && !refRig.owner.isWriting(refID) }
     #expect(refRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
   }
 
