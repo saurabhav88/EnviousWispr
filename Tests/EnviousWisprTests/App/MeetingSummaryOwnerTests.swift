@@ -1739,11 +1739,11 @@ struct MeetingSummaryOwnerTests {
     let keepTask = Task { await rig.owner.keepPreview(id, candidateID: candidate.id) }
     await MeetingWorkAdmission.waitUntil { rig.documents.hasPendingWork }
     rig.documents.forget(id)
-    async let drained: Void = rig.owner.cancelAndWait(id)
+    await rig.owner.cancelAndWait(id)
+    #expect(rig.world.finished.isEmpty, "in-flight keep owns the single cancellation row")
     released = true
     hold.signal()
     #expect(await keepTask.value == false)
-    await drained
     #expect(rig.world.finished == [Self.row(.cancelled, .hosted, provider: .claude)])
 
     let preRig = try Rig()
@@ -1753,7 +1753,9 @@ struct MeetingSummaryOwnerTests {
     preRig.owner.startPreview(preID, with: choice)
     let preCandidate = try await preRig.preview(preID)
     preRig.documents.forget(preID)
+    preRig.world.visible = false
     #expect(await preRig.owner.keepPreview(preID, candidateID: preCandidate.id) == false)
+    #expect(preRig.world.finished == [Self.row(.cancelled, .hosted, provider: .claude)])
     await preRig.owner.cancelAndWait(preID)
     #expect(preRig.world.finished == [Self.row(.cancelled, .hosted, provider: .claude)])
   }
