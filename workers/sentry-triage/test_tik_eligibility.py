@@ -1660,6 +1660,7 @@ def test_v2_prompt_wiring_is_present():
     assert "exactly `absent`, `trusted` or `rejected` → treat as `rejected`" in p
     # severity: Path A after the fetch, provisional on failure, Path B literal only
     assert '{"policy_version": 2, "events_unavailable": true' in p and "never P0" in p
+    assert "A page that FAILS to load" in p and '"state_confirmed": false' in p
     assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
     assert "keep the issue's actual P label" in p
     # digest delivery
