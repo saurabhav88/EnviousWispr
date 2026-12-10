@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tik_eligibility import (  # noqa: E402
     decide, decide_create, decide_freeze, FREEZE_VERDICT_FAMILY, _out_freeze,
     normalize_version, is_development, main,
+    score_severity, decide_severity, _norm_event,
 )
 
 CLOSED = "2026-06-17T06:00:00Z"
@@ -1127,6 +1128,832 @@ def test_freeze_prompt_treats_an_invalid_family_as_score():
     assert "NEVER put event JSON in a command line" in prompt
     assert "--freeze < /tmp/tik-freeze-input.json" in prompt
     assert "echo '{\"events\":[...],\"events_truncated\"" not in prompt.split("**1.5.")[1].split("**3.")[0]
+
+
+# ---- policy_version 2 (#5299) ------------------------------------------------
+#
+# Without the integer policy_version 2 every gate is the legacy gate (the routine
+# clones main before the new prompt is deployed). With it: raw Sentry events,
+# `digest-dev-fatal`, and the shared severity scorer.
+
+V2 = {"policy_version": 2}
+RECENT = ["v2.6.3", "v2.6.2"]
+
+
+def rawev(*, release="com.enviouswispr.app@2.6.3", env="production", build="release",
+          level="error", user="u1", synthetic=None, level_where="tag"):
+    """A raw Sentry event: fields only in tags[] / user.id / release {"version"}."""
+    tags = [{"key": "release", "value": release}, {"key": "environment", "value": env},
+            {"key": "app.build_type", "value": build}]
+    if level_where == "tag":
+        tags.append({"key": "level", "value": level})
+    if synthetic is not None:
+        tags.append({"key": "synthetic", "value": synthetic})
+    e = {"tags": tags, "release": {"version": release},
+         "dateCreated": "2026-12-08T00:00:00Z"}
+    if level_where == "top":
+        e["level"] = level
+    if user is not None:
+        e["user"] = {"id": user}
+    return e
+
+
+def dc2(events, **kw):
+    return decide_create({**V2, "events": events, "events_truncated": False,
+                          "duplicate_check": "none_found", "recent_releases": RECENT, **kw})
+
+
+def test_v2_only_for_integer_two():
+    base = {"events": [cev(level="fatal")], "events_truncated": False,
+            "duplicate_check": "none_found"}
+    for pv in (None, "2", True, False, 2.0, 1, 3, "null"):
+        data = dict(base) if pv is None else {**base, "policy_version": pv}
+        out = decide_create(data)
+        assert out["verdict"] == "create-dev-fatal" and "severity" not in out, pv
+    assert decide_create({**base, **V2})["verdict"] == "digest-dev-fatal"
+
+
+def test_v2_raw_tags_recognise_a_development_build():
+    # a raw event whose environment lives only in tags[] is development, not production
+    out = dc2([rawev(env="development", build="debug", level="error")])
+    assert out["verdict"] == "digest-dev-only"
+
+
+def test_v2_dev_only_fatal_is_digest_and_truncated_is_create():
+    assert dc2([rawev(env="development", build="debug", level="fatal")])["verdict"] == \
+        "digest-dev-fatal"
+    assert dc2([rawev(env="development", build="debug", level="fatal")],
+               events_truncated=True)["verdict"] == "create"
+
+
+def test_v2_conflicting_build_fatal_is_created_not_digested():
+    out = dc2([rawev(env="production", build="debug", level="fatal", user=u) for u in "abc"])
+    assert out["verdict"] == "create"
+
+
+def test_v2_conflicting_build_handled_error_is_created():
+    assert dc2([rawev(env="production", build="debug")])["verdict"] == "create"
+
+
+def test_v2_reopen_conflicting_build_is_manual_review():
+    base = {**V2, "closed_at": CLOSED, "close_class": "fixed",
+            "fix_released_version": "v2.6.2", "fix_merged": True,
+            "latest_release": "v2.6.3", "events_truncated": False}
+    conflict = rawev(env="production", build="debug")
+    assert decide({**base, "events": [conflict]})["verdict"] == "ambiguous"
+    # a proven production event on the fix release still goes to the PRIOR/NEW judgment
+    assert decide({**base, "events": [rawev(), conflict]})["verdict"] == "reopen-eligible"
+    # a pre-fix tail plus an uncertain event cannot prove the hold
+    old = rawev(release="com.enviouswispr.app@2.6.0")
+    assert decide({**base, "events": [old, conflict]})["verdict"] == "ambiguous"
+    # class-driven verdicts stand
+    assert decide({**base, "close_class": "duplicate", "events": [conflict]}
+                  )["verdict"] == "route-to-canonical"
+
+
+def _reopen_base():
+    return {**V2, "closed_at": CLOSED, "close_class": "fixed",
+            "fix_released_version": "v2.6.2", "fix_merged": True,
+            "latest_release": "v2.6.3", "events_truncated": False, "recent_releases": RECENT}
+
+
+def test_v2_reopen_synthetic_post_fix_is_not_a_recurrence():
+    pre = rawev(release="com.enviouswispr.app@2.6.0")
+    out = decide({**_reopen_base(), "events": [rawev(synthetic="true"), pre]})
+    assert out["verdict"] == "hold-prefix-tail"
+
+
+def test_v2_reopen_uncertain_event_does_not_erase_proven_recurrence():
+    old_conflict = rawev(release="com.enviouswispr.app@2.6.0", env="production", build="debug")
+    out = decide({**_reopen_base(), "events": [rawev(user="a"), old_conflict]})
+    assert out["verdict"] == "reopen-eligible"
+    assert out["eligible_count"] == 1 and out["prod_users_recent"] == 1
+    # post-fix evidence only from an unproven build: manual review
+    staging = rawev(env="staging", build="")
+    assert decide({**_reopen_base(), "events": [staging]})["verdict"] == "ambiguous"
+
+
+def test_v2_explicit_debug_build_without_env_is_development():
+    e = {"build_type": "debug", "level": "error", "release": "com.enviouswispr.app@2.6.3",
+         "user_id": "dev", "dateCreated": "2026-12-08T00:00:00Z"}
+    assert dc2([e])["verdict"] == "digest-dev-only"
+
+
+def test_v2_identity_validation_is_the_same_for_every_source():
+    float_id = rawev(level="fatal", user=None)
+    float_id["user_id"] = 1.5
+    nested = rawev(level="fatal", user=None)
+    nested["user"] = {"id": 2.5}
+    assert sev([rawev(level="fatal", user="a"), rawev(level="fatal", user="b"),
+                float_id]) == "P1"
+    assert sev([rawev(level="fatal", user="a"), rawev(level="fatal", user="b"),
+                nested]) == "P1"
+
+
+def test_v2_synthetic_event_does_not_block_a_dev_only_digest():
+    out = dc2([rawev(env="development", build="debug", level="fatal"),
+               rawev(level="fatal", synthetic="true")])
+    assert out["verdict"] == "digest-dev-fatal"
+
+
+def test_v2_digest_needs_the_sample_stated_complete():
+    for trunc in (None, "unknown", "true", True):
+        for level in ("fatal", "error"):
+            out = dc2([rawev(env="development", build="debug", level=level)],
+                      events_truncated=trunc)
+            assert out["verdict"] == "create", (trunc, level)
+    data = {**V2, "events": [rawev(env="development", build="debug")],
+            "duplicate_check": "none_found"}
+    assert decide_create(data)["verdict"] == "create"   # flag missing
+
+
+def test_v2_reopen_release_summary_counts_proven_production_only():
+    out = decide({**_reopen_base(), "events": [rawev(user="a"),
+                                               rawev(env="staging", build="", user="s")]})
+    assert out["verdict"] == "reopen-eligible"
+    assert sum(r["users"] for r in out["observed_production_releases"]) == 1
+
+
+def test_v2_never_emits_create_dev_fatal():
+    for env, build in (("development", "debug"), ("production", "debug"), ("", "debug")):
+        for trunc in (True, False):
+            out = dc2([rawev(env=env, build=build, level="fatal")], events_truncated=trunc)
+            assert out["verdict"] != "create-dev-fatal", (env, build, trunc)
+
+
+def test_severity_p0_needs_proven_production_and_known_recency():
+    staging = [rawev(env="staging", build="", level="fatal", user=u) for u in "abc"]
+    assert sev(staging) == "P2"   # visible, never counted as customer impact
+    out = score_severity([_norm_event(e) for e in staging], RECENT)
+    assert out["prod_users_recent"] == 0 and out["prod_users_all"] == 0
+    # a recent unproven event does not displace older proven production fatals
+    older = [rawev(release="com.enviouswispr.app@2.5.0", level="fatal", user=u) for u in "abc"]
+    assert sev(older + [rawev(env="staging", build="", user="s")]) == "P2"
+    # an invalid identity (tag value true) is no identity
+    bad = rawev(level="fatal", user=None)
+    bad["tags"].append({"key": "user.id", "value": True})
+    assert sev([rawev(level="fatal", user="a"), rawev(level="fatal", user="b"), bad]) == "P1"
+    prod = [rawev(level="fatal", user=u) for u in "abc"]
+    out = score_severity([_norm_event(e) for e in prod], None)
+    assert out["severity"] == "P2" and out["prod_users_recent"] is None
+    # repeat ids count once
+    assert sev([rawev(level="fatal", user="a") for _ in range(5)]) == "P1"
+
+
+def test_v2_unknown_build_scores_as_today():
+    # no environment / build tags at all: not provably development, so it is created
+    e = {"tags": [{"key": "level", "value": "fatal"}], "user": {"id": "u1"}}
+    assert dc2([e])["verdict"] == "create"
+
+
+def test_v2_duplicate_gate_unchanged():
+    assert decide_create({**V2, "events": [rawev()]})["verdict"] == "undecidable"
+    assert decide_create({**V2, "events": [rawev()], "duplicate_check": "open_found"}
+                         )["verdict"] == "refuse-duplicate"
+
+
+def sev(events, recent=RECENT):
+    return score_severity([_norm_event(e) for e in events], recent)["severity"]
+
+
+def test_severity_rows():
+    assert sev([rawev(level="fatal", user="a")]) == "P1"                       # 1-user fatal
+    assert sev([rawev(level="fatal", user=u) for u in "abc"]) == "P0"          # 3-user fatal
+    assert sev([rawev(level="fatal", user=u) for u in "ab"]
+               + [rawev(level="fatal", user=None) for _ in range(5)]) == "P1"  # anon never P0
+    assert sev([rawev(user=str(i)) for i in range(10)]) == "P0"                # 10 users
+    assert sev([rawev(user=str(i)) for i in range(3)]) == "P1"
+    assert sev([rawev(user="a"), rawev(user="b")]) == "P2"
+    assert sev([rawev(user="a")]) == "P3"
+    # zero recent users: all production scored, capped at P2
+    old = [rawev(release="com.enviouswispr.app@2.5.0", level="fatal", user=u) for u in "abc"]
+    assert sev(old) == "P2"
+    # no recent list: every event, capped at P2 (unknown recency is never "recent")
+    assert sev(old, recent=None) == "P2"
+
+
+def test_severity_uses_each_events_own_level():
+    # the fatal is on an old release; the recent cohort has no fatal
+    evs = [rawev(release="com.enviouswispr.app@2.5.0", level="fatal", user="a"),
+           rawev(user="b"), rawev(user="c")]
+    assert sev(evs) == "P2"
+
+
+def test_v2_create_outputs_severity_fields():
+    out = dc2([rawev(level="fatal", user=u) for u in "abc"]
+              + [rawev(env="development", build="debug", level="fatal", user="dev")])
+    assert out["verdict"] == "create" and out["severity"] == "P0"
+    assert out["prod_users_recent"] == 3 and out["prod_users_all"] == 3
+    assert out["prod_events_recent"] == 3
+    assert out["max_prod_release"] == "com.enviouswispr.app@2.6.3"
+
+
+def _cli(mode, payload):
+    args = [sys.executable, str(Path(__file__).resolve().parent / "tik_eligibility.py")]
+    proc = subprocess.run(args + ([mode] if mode else []), input=payload,
+                          capture_output=True, text=True)
+    assert proc.returncode == 0
+    return json.loads(proc.stdout)
+
+
+def test_severity_mode_path_b_sample_and_failures():
+    out = _cli("--severity", json.dumps({**V2, "recent_releases": RECENT,
+                                         "events": [rawev(level="fatal", user=u)
+                                                    for u in "ab"]}))
+    assert out["severity"] == "P1" and out["prod_users_recent"] == 2
+    # without the opt-in the flag is ignored (legacy reopen dispatch, no severity key)
+    assert "severity" not in _cli("--severity", json.dumps({"events": []}))
+    assert "severity" not in _cli("--severity", "not json")
+    # Path A event list unavailable: provisional, never P0
+    def prov(ev):
+        return decide_severity({**V2, "events_unavailable": True, "latest_event": ev})["severity"]
+    assert prov(rawev(level="fatal")) == "P1"
+    assert prov(None) == "P2" and prov({}) == "P2"
+    assert prov(rawev(level="error")) == "P2"
+    assert prov(rawev(level="fatal", release="com.enviouswispr.app@2.6.3-4-gabc-dev")) == "P2"
+    assert prov(rawev(level="fatal", env="development")) == "P2"
+    assert decide_severity({**V2, "events_unavailable": True})["severity"] == "P2"
+
+
+def test_v2_reopen_scores_eligible_partition_with_per_event_level():
+    data = {**V2, "closed_at": CLOSED, "close_class": "fixed",
+            "fix_released_version": "v2.6.2", "fix_merged": True,
+            "latest_release": "v2.6.3", "events_truncated": False,
+            "recent_releases": RECENT,
+            "events": [dict(rawev(level="fatal", user=u), dateCreated="2026-12-08T00:00:00Z")
+                       for u in "abc"]
+                      + [dict(rawev(release="com.enviouswispr.app@2.6.0", user="old"),
+                              dateCreated="2026-12-08T00:00:00Z")]}
+    out = decide(data)
+    assert out["verdict"] == "reopen-eligible" and out["severity"] == "P0"
+    assert out["eligible_user_count"] == 3
+    flat = {k: v for k, v in data.items() if k != "policy_version"}
+    flat["events"] = [ev("com.enviouswispr.app@2.6.3", when="2026-12-08T00:00:00Z")]
+    assert "severity" not in decide(flat)
+
+
+# ---- v2 freeze gate: MetricKit hangs (#5299) ----------------------------------
+
+MX = {"type": "mx_hang_diagnostic"}
+
+
+def mxev(*, env="production", release="com.enviouswispr.app@2.6.3", user="u1",
+         build=None, level_tag="error", when=None, meta=None):
+    """A MetricKit hang event: SDK mechanism mx_hang_diagnostic; build tag optional."""
+    mech = dict(MX, meta=meta) if meta is not None else dict(MX)
+    tags = [{"key": "release", "value": release}, {"key": "level", "value": level_tag}]
+    if env is not None:
+        tags.append({"key": "environment", "value": env})
+    if build is not None:
+        tags.append({"key": "app.build_type", "value": build})
+    e = fev(mech=mech, tags=tags, user=user, release=release)
+    if when is not None:
+        e["dateCreated"] = when
+    return e
+
+
+def df2(events, **kw):
+    return df(events, policy_version=2, **kw)
+
+
+def test_v2_metrickit_hang_few_users_routes_with_release():
+    out = df2([mxev(user="a"), mxev(user="b")])
+    assert out["family"] == "route-freeze" and out["verdict"] == "freeze-no-app-frame"
+    assert out["release"] == "com.enviouswispr.app@2.6.3"
+
+
+def test_metrickit_is_not_a_freeze_without_v2():
+    assert df([mxev(build="release")])["verdict"] == "score-as-today"
+    for pv in ("2", True, 2.0, None):
+        assert df([mxev(build="release")], policy_version=pv)["verdict"] == "score-as-today"
+
+
+def test_v2_metrickit_missing_build_type_by_environment():
+    assert df2([mxev(env="development")])["family"] == "digest-freeze"
+    assert df2([mxev(env=None)])["verdict"] == "score-as-today"
+    assert df2([mxev(env="staging")])["verdict"] == "score-as-today"
+    dev_rel = "com.enviouswispr.app@2.6.3-4-gabc123-dev"
+    assert df2([mxev(release=dev_rel)])["verdict"] == "score-as-today"
+
+
+def test_v2_metrickit_vetoes_still_apply():
+    assert df2([mxev(level_tag="fatal")])["verdict"] == "score-as-today"
+    assert df2([mxev(meta={"signal": {"number": 11}})])["verdict"] == "score-as-today"
+    assert df2([mxev(), fev(mech={"type": "generic"})])["verdict"] == "score-as-today"
+    assert df2([mxev()], events_unreadable=True)["verdict"] == "score-as-today"
+
+
+def test_v2_apphang_does_not_get_the_missing_build_exception():
+    tags = [{"key": "release", "value": "com.enviouswispr.app@2.6.3"},
+            {"key": "environment", "value": "production"}, {"key": "level", "value": "error"}]
+    assert df2([fev(tags=tags)])["verdict"] == "score-as-today"
+    assert df2([fev()])["family"] == "route-freeze"   # normal AppHang control
+
+
+def test_v2_metrickit_malformed_build_or_release_scores():
+    bad_build = mxev()
+    bad_build["tags"].append({"key": "app.build_type", "value": True})
+    assert df2([bad_build])["verdict"] == "score-as-today"
+    obj_build = mxev()
+    obj_build["tags"].append({"key": "app.build_type", "value": {"x": 1}})
+    assert df2([obj_build])["verdict"] == "score-as-today"
+    num_rel = mxev()
+    num_rel["tags"] = [t for t in num_rel["tags"] if t["key"] != "release"]
+    num_rel["tags"].append({"key": "release", "value": 123})
+    num_rel["release"] = {"version": 123}
+    assert df2([num_rel])["verdict"] == "score-as-today"
+
+
+def test_v2_freeze_release_comes_from_the_tag():
+    e = mxev(release="com.enviouswispr.app@2.6.3")
+    e["release"] = {"version": "com.enviouswispr.app@2.6.1"}
+    assert df2([e])["release"] == "com.enviouswispr.app@2.6.3"
+
+
+def test_v2_mixed_apphang_and_metrickit_sample():
+    out = df2([fev(user="a"), mxev(user="b")])
+    assert out["family"] == "route-freeze" and out["prod_users"] == 2
+
+
+def test_v2_freeze_release_is_the_newest_event_not_the_highest_version():
+    out = df2([mxev(release="com.enviouswispr.app@2.6.3", when="2026-12-01T00:00:00Z"),
+               mxev(release="com.enviouswispr.app@2.6.2", when="2026-12-08T00:00:00Z",
+                    user="b")])
+    assert out["release"] == "com.enviouswispr.app@2.6.2"
+    assert "release" not in df([fev()])
+
+
+def test_v2_freeze_cli_first_look_and_sampled():
+    one = _cli("--freeze", json.dumps({**V2, "events": [mxev()], "events_truncated": True,
+                                       "issue_level": "error", "issue_user_count": 1}))
+    assert one["family"] == "route-freeze"
+    many = _cli("--freeze", json.dumps({**V2, "events": [mxev(user=u) for u in "abc"],
+                                        "events_truncated": False, "issue_level": "error"}))
+    assert many["family"] == "route-freeze" and many["release"] == "com.enviouswispr.app@2.6.3"
+    assert _cli("--freeze", "not json")["family"] == "score"
+
+
+# ---- checker modes: --link-route, --stamp-check (#5299) ------------------------
+
+# Shapes of real TIK comments (gh reads 2026-12-09; ids/wording abridged). Each one
+# links a fingerprint in a different wording; the marker plus the exact token is what
+# they share.
+MARK = "<!-- agent:sentry-triage v=4 fingerprint={fp} decision=updated severity=P3 -->"
+HIST_2705 = ("**Linked from new Sentry fingerprint ENVIOUSWISPR-CR (via closed #5015, folded "
+             "here on 2026-11-28):** ...\n\n" + MARK.format(fp="ENVIOUSWISPR-9R"))
+HIST_4930 = ("**Linked from new Sentry fingerprints: this issue appears to track the same "
+             "defect class** ...\n- ENVIOUSWISPR-AQ\n- ENVIOUSWISPR-AS\n- ENVIOUSWISPR-B3\n\n"
+             + MARK.format(fp="ENVIOUSWISPR-AQ"))
+HIST_4898 = ("**Sentry updates routed here, 2026-12-01:** - ENVIOUSWISPR-C9 ... "
+             "- ENVIOUSWISPR-DS ...\n\n" + MARK.format(fp="ENVIOUSWISPR-C9"))
+
+
+def lr(cands, **kw):
+    for c in cands:
+        if isinstance(c, dict) and "comments" not in c and "body" not in c:
+            c["comments"] = [HIST_4898]
+    return _cli("--link-route", json.dumps({**V2, "todays_match": "none",
+                                            "short_id": "ENVIOUSWISPR-DS", "group_id": "7861",
+                                            "extra_search_failed": False,
+                                            "excluded": [4604, 9999], "candidates": cands,
+                                            **kw}))
+
+
+def cand(n, state="open", confirmed=True, same=True):
+    return {"number": n, "state": state, "state_confirmed": confirmed, "same_defect": same}
+
+
+def test_link_route_today_match_bypasses_extras():
+    out = lr([cand(4898)], todays_match="clear")
+    assert out["route"] == "today" and out["target"] is None
+
+
+def test_link_route_one_confirmed_open_extra_is_path_b():
+    out = lr([cand(4898), cand(4898)])   # the same issue found twice
+    assert out["route"] == "path-b" and out["target"] == 4898
+
+
+def test_link_route_closed_multiple_uncertain_stay_path_a():
+    out = lr([cand(4898, "closed")])     # the DS / #5288 shape
+    assert out["route"] == "path-a" and out["references"] == ["Previously linked to #4898 (closed)"]
+    out = lr([cand(10, "open"), cand(11, "closed")])
+    assert out["route"] == "path-a"
+    assert out["references"] == ["Previously linked to #10", "Previously linked to #11 (closed)"]
+    assert lr([cand(10), cand(11)])["route"] == "path-a"
+    assert lr([cand(10, confirmed=False)])["route"] == "path-a"
+    assert lr([cand(10, "open"), cand(10, "closed")])["route"] == "path-a"
+    for failed in (True, None, "unknown", "false"):
+        assert lr([cand(10)], extra_search_failed=failed)["route"] == "path-a", failed
+    no_flag = _cli("--link-route", json.dumps({**V2, "todays_match": "none",
+                                               "candidates": [cand(10)]}))
+    assert no_flag["route"] == "path-a"
+    assert lr([cand(10, same=False)]) == {"route": "path-a", "target": None, "references": [],
+                                          "reason": "no clear extra target; normal filing"}
+    assert lr([cand(4604), cand(9999)])["references"] == []   # trackers excluded
+    assert lr([{"number": True, "state": "open", "state_confirmed": True,
+                "same_defect": True}, None, 5])["route"] == "path-a"
+    assert lr([cand(10)], todays_match=None)["route"] == "path-a"
+
+
+def sc(**kw):
+    return _cli("--stamp-check", json.dumps({**V2, **kw}))
+
+
+STAMP = {"class": "fixed", "fix_commit": "abc1234", "fix_released": "v2.6.3", "canonical": None}
+
+
+def test_stamp_check_states():
+    assert sc(stamp=None)["status"] == "absent"
+    assert sc()["status"] == "rejected"   # field omitted: not proof of "no stamp"
+    ok = dict(stamp=STAMP, stamp_created_at="2026-12-05T00:00:00Z",
+              latest_reopened_at="2026-12-01T00:00:00Z", timeline_readable=True,
+              tag_contains_sha=True)
+    assert sc(**ok)["status"] == "trusted"
+    assert sc(**{**ok, "latest_reopened_at": None})["status"] == "trusted"
+    assert sc(**{**ok, "latest_reopened_at": "2026-12-06T00:00:00Z"})["status"] == "rejected"
+    # written in the same second as the reopen: not strictly before, trusted
+    assert sc(**{**ok, "latest_reopened_at": "2026-12-05T00:00:00Z"})["status"] == "trusted"
+    assert sc(**{**ok, "stamp_created_at": "garbage"})["status"] == "rejected"
+    # unreadable timeline skips only the timing check
+    assert sc(**{**ok, "latest_reopened_at": "2026-12-06T00:00:00Z",
+                 "timeline_readable": False})["status"] == "trusted"
+    assert sc(**{**ok, "timeline_readable": False, "tag_contains_sha": False}
+              )["status"] == "rejected"
+    assert sc(**{**ok, "tag_contains_sha": None})["status"] == "rejected"
+    # no concrete release claimed: nothing to verify
+    assert sc(**{**ok, "stamp": dict(STAMP, fix_released="none"),
+                 "tag_contains_sha": None})["status"] == "trusted"
+    assert sc(**{**ok, "stamp": "class=fixed"})["status"] == "rejected"
+    for bad in ({}, dict(STAMP, fix_commit="none"), dict(STAMP, fix_commit="xyz"),
+                dict(STAMP, fix_released="2.6.3"), dict(STAMP, fix_released=None),
+                dict(STAMP, **{"class": "made-up"})):
+        assert sc(**{**ok, "stamp": bad})["status"] == "rejected", bad
+    unreleased = dict(STAMP, fix_released="none")
+    assert sc(**{**ok, "stamp": unreleased, "tag_contains_sha": None})["status"] == "trusted"
+
+
+def test_link_route_historical_comment_shapes():
+    for sid, body in (("ENVIOUSWISPR-CR", HIST_2705), ("ENVIOUSWISPR-AS", HIST_4930),
+                      ("ENVIOUSWISPR-DS", HIST_4898)):
+        out = lr([dict(cand(1), comments=[body])], short_id=sid)
+        assert out["route"] == "path-b", sid
+    # exact token only: C2 is not C23 / C9 prefix
+    assert lr([dict(cand(1), comments=[HIST_4898])], short_id="ENVIOUSWISPR-C")["route"] == "path-a"
+    assert lr([dict(cand(1), comments=[HIST_4898])], short_id="ENVIOUSWISPR-D")["route"] == "path-a"
+    # no marker (a human comment) and routed-freeze bookkeeping do not count
+    human = "Duplicate of ENVIOUSWISPR-DS, closing."
+    assert lr([dict(cand(1), comments=[human])])["route"] == "path-a"
+    routed = HIST_4898.replace("decision=updated", "decision=routed-freeze")
+    assert lr([dict(cand(1), comments=[routed])])["route"] == "path-a"
+    # body URL evidence by group id or shortId; a different group id does not count
+    url_body = "See https://envious-labs-llc.sentry.io/issues/7861/ for details"
+    assert lr([dict(cand(1), comments=[], body=url_body)])["route"] == "path-b"
+    other = "See https://envious-labs-llc.sentry.io/issues/78610/"
+    assert lr([dict(cand(1), comments=[], body=other)])["route"] == "path-a"
+    assert lr([cand(1)], short_id=None)["route"] == "path-a"
+    # look-alike hosts and paths are not Sentry issue links
+    for fake in ("https://notsentry.io/issues/7861/",
+                 "https://envious-labs-llc.sentry.io/settings/?next=/issues/7861/",
+                 "https://envious-labs-llc.sentry.io/issues/7861bogus/",
+                 "https://sentry.io.evil.example/issues/7861/"):
+        assert lr([dict(cand(1), comments=[], body=fake)])["route"] == "path-a", fake
+    assert lr([dict(cand(1), comments=[],
+                    body="https://sentry.io/organizations/envious/issues/ENVIOUSWISPR-DS/events/x/")]
+              )["route"] == "path-b"
+    # a broken marker is not the routine's marker
+    broken = HIST_4898.replace("<!-- agent:sentry-triage v=4", "<!-- agent:sentry-triage")
+    assert lr([dict(cand(1), comments=[broken])])["route"] == "path-a"
+    unclosed = "ENVIOUSWISPR-DS <!-- agent:sentry-triage v=4 fingerprint=ENVIOUSWISPR-DS"
+    assert lr([dict(cand(1), comments=[unclosed])])["route"] == "path-a"
+    for weak in ("<!-- agent:sentry-triage v=4 -->", "<!-- agent:sentry-triage v=4 garbage -->",
+                 "<!-- agent:sentry-triage v=4 decision=updated -->"):
+        assert lr([dict(cand(1), comments=["ENVIOUSWISPR-DS " + weak])])["route"] == "path-a", weak
+    assert lr([dict(cand(1), comments=[],
+                    body="https://sentry.io/issues/7861events/x/")])["route"] == "path-a"
+
+
+def _prompt() -> str:
+    return (Path(__file__).resolve().parent / "routine-prompt-tik-sentry.md").read_text()
+
+
+def test_v2_prompt_every_helper_call_opts_in():
+    body = _prompt().split("-->", 1)[1]   # skip the history header comment
+    lines = body.splitlines()
+    calls = [i for i, l in enumerate(lines)
+             if "tik_eligibility.py --" in l or "tik_eligibility.py <" in l]
+    assert len(calls) >= 6, calls   # freeze, link-route, create, severity, stamp-check, reopen
+    for i in calls:
+        window = "\n".join(lines[max(0, i - 8):i + 4])
+        assert '"policy_version": 2' in window or "`policy_version: 2`" in window, lines[i]
+
+
+def test_v2_prompt_wiring_is_present():
+    # sentences the scenario drivers below already bind through _rule are not repeated
+    p = _prompt()
+    # Step 0: history for Path C ancestry; recency list for severity
+    assert "git fetch --unshallow --tags origin main" in p
+    assert "RECENT_RELEASES" in p and "caps severity at P2" in p
+    # Step 2 / 2.6b
+    assert "Drop #4604 and the `TIK daily digest` tracker first" in p
+    assert '--link-route < "$LINK_INPUT"' in p
+    assert "does not contain `decision=routed-freeze`" in p
+    assert "exactly `absent`, `trusted` or `rejected` → treat as `rejected`" in p
+    # severity: Path A after the fetch, provisional on failure, Path B literal only
+    assert '{"policy_version": 2, "events_unavailable": true' in p and "never P0" in p
+    assert "A page that FAILS to load" in p and '"state_confirmed": false' in p
+    assert "pass `null` (local tags may be stale" in p and "Step 2.6 search failed for {shortId}" in p
+    assert "label update failed #N {shortId}" in p and "UNDELIVERED: <line>" in p
+    assert "a nonzero exit is a failed lookup, never an empty one" in p
+    assert "in the same update" not in p                         # one label-write order only
+    assert "or whose `verdict` is missing or does not belong to that family" in p
+    for branch in ("- **`manual-review`**", "  5. **UNKNOWN**"):   # receipt before any write
+        line = next(l for l in p.splitlines() if l.startswith(branch))
+        assert line.index("FIRST append") < min(line.index(w) for w in ("post", "add", "label") if w in line)
+    assert "remove it as the LAST write" in p and "a failed comment leaves the label in place" in p
+    assert p.count("`incomplete_results: true`") == 2                 # link search and digest lookup
+    assert "label-remove (stale `tik-needs-review`, #5299), or comment-write failure" in p
+    assert "a `{Pn}` LOWER than the current P label never replaces it" in p   # shared issue
+    assert "a Path C duplicate redirect, when not every page" in p and "linked {shortId} →" not in p
+    assert "only when that is exactly `P0`, `P1`, `P2` or `P3`" in p
+    assert "keep the issue's actual P label" in p
+    # digest delivery
+    assert "TIK daily digest" in p and "DIGEST DELIVERY FAILED" in p
+    assert "dev-build crash {shortId}" in p
+    assert "freeze recurrence {shortId}: closed as duplicate of #4604" in p   # no Path B/C post
+    assert "needs review #N {shortId}" in p
+
+
+def test_v2_prompt_dropped_the_old_rules():
+    p = _prompt()
+    assert "P0 = `level=fatal` OR `userCount>=10`" not in p   # aggregate scoring, #4769
+    assert "post the throttled comment below" not in p          # one #4604 post per fingerprint
+    assert "write top-level helper fields" not in p             # hand-copied tags, #4981
+    # bot-written templates carry no em or en dash
+    inside, block = False, []
+    for line in p.splitlines():
+        if line.lstrip().startswith("```"):
+            if inside:
+                text = "\n".join(block)
+                assert "\u2014" not in text and "\u2013" not in text, text[:60]
+            inside, block = not inside, []
+        elif inside:
+            block.append(line)
+
+
+# ---- scripted prompt scenarios (plan §11) -------------------------------------
+#
+# The routine is prose an agent follows, so these drivers replay the prompt's routing
+# for Step 2.6b, Path C step 2a, the #4604 batch and the digest against the REAL helper
+# CLI. Every branch first asserts that the prompt sentence it replays still exists, so
+# deleting or rewording that sentence fails here. The live behaviour is checked by the
+# shadow run, not by these drivers.
+
+def _rule(text: str) -> None:
+    assert text in _prompt(), f"prompt no longer says: {text[:70]}"
+
+
+def _step26b(sid, gid, cands, *, throttled=False, write_error=None):
+    out = _cli("--link-route", json.dumps({**V2, "todays_match": "none", "short_id": sid,
+                                           "group_id": gid, "extra_search_failed": False,
+                                           "excluded": [4604], "candidates": cands}))
+    digest, writes = [], []
+    route = out.get("route")
+    if route not in ("today", "path-b", "path-a") or (
+            route == "path-b" and not isinstance(out.get("target"), int)):
+        _rule("treat as `path-a` with no references")
+        return "path-a", [], digest, writes
+    if route == "path-b":
+        t = out["target"]
+        _rule("Count the link as made only after that write succeeds")
+        if throttled:
+            _rule("proposed link {shortId} → #{target}: update throttled")
+            digest.append(f"proposed link {sid} → #{t}: update throttled")
+        elif write_error:
+            _rule("proposed link {shortId} → #{target}: write failed (<error>)")
+            digest.append(f"proposed link {sid} → #{t}: write failed ({write_error})")
+        else:
+            writes.append(t)
+        return "path-b", t, digest, writes
+    _rule("Add every entry of `references` as its own References line")
+    return "path-a", out["references"], digest, writes
+
+
+def test_scenario_earlier_link_open_target_routes_to_path_b():
+    route, target, digest, writes = _step26b("ENVIOUSWISPR-DS", "7861",
+                                             [dict(cand(4927), comments=[HIST_4898])])
+    assert (route, target, digest, writes) == ("path-b", 4927, [], [4927])
+
+
+def test_scenario_earlier_link_closed_target_files_with_reference():
+    route, refs, digest, _ = _step26b(
+        "ENVIOUSWISPR-DS", "7861", [dict(cand(4898, state="closed"), comments=[HIST_4898])])
+    assert route == "path-a" and refs == ["Previously linked to #4898 (closed)"]
+    _rule("A closed earlier target is never reopened")
+
+
+def test_scenario_two_open_targets_file_with_two_references():
+    route, refs, _, _ = _step26b("ENVIOUSWISPR-DS", "7861",
+                                 [dict(cand(10), comments=[HIST_4898]),
+                                  dict(cand(11), comments=[HIST_4898])])
+    assert route == "path-a" and len(refs) == 2
+
+
+def test_scenario_same_line_from_a_person_is_ignored():
+    human = "**Sentry updates routed here, 2026-12-01:** - ENVIOUSWISPR-DS"
+    route, refs, _, _ = _step26b("ENVIOUSWISPR-DS", "7861", [dict(cand(10), comments=[human])])
+    assert route == "path-a" and refs == []
+    _rule("the author login is NOT proof")
+
+
+def test_scenario_link_throttled_or_failed_reaches_the_digest():
+    c = [dict(cand(4927), comments=[HIST_4898])]
+    assert _step26b("ENVIOUSWISPR-DS", "7861", c, throttled=True)[2] == [
+        "proposed link ENVIOUSWISPR-DS → #4927: update throttled"]
+    assert _step26b("ENVIOUSWISPR-DS", "7861", c, write_error="HTTP 502")[2] == [
+        "proposed link ENVIOUSWISPR-DS → #4927: write failed (HTTP 502)"]
+
+
+def _step4_manual_review(sid, reason):
+    _rule("This step alone appends the digest line, once per issue")
+    return [f"needs review #1 {sid}: {reason}; next: answer the PRIOR/NEW question"]
+
+
+def test_scenario_step_2a_never_writes_its_own_digest_line():
+    p = _prompt()
+    step2a = p.split("- **Stamp check first (#5299).**")[1].split("**3. Run the helper.**")[0]
+    assert "needs review #N" not in step2a
+    for kw in ({"comments_complete": False}, {"tag_contains_sha": False}):
+        assert len(_path_c_stamp("ENVIOUSWISPR-7D", STAMP, **kw)[1]) == 1
+
+
+def _path_c_stamp(sid, stamp, *, comments_complete=True, tag_contains_sha=None):
+    """Returns (outcome, digest lines, whether a SHA scan ran)."""
+    if not comments_complete:
+        _rule("with the reason `comments could not be read` (step 4 writes the one digest line)")
+        return "manual-review", _step4_manual_review(sid, "comments could not be read"), False
+    _rule('"latest_reopened_at": null, "timeline_readable": false')
+    out = _cli("--stamp-check", json.dumps({**V2, "stamp": stamp,
+                                            "stamp_created_at": "2026-12-05T00:00:00Z",
+                                            "latest_reopened_at": None,
+                                            "timeline_readable": False,
+                                            "tag_contains_sha": tag_contains_sha}))
+    status = out.get("status")
+    if status not in ("absent", "trusted", "rejected"):
+        status = "rejected"
+    if status == "rejected":
+        _rule("do NOT scan any comment for a SHA")
+        _rule("step 4 writes the audit comment and the one digest line")
+        return "manual-review", _step4_manual_review(
+            sid, f"close stamp not trusted ({out.get('reason')})"), False
+    if status == "absent":
+        _rule("`absent` (no stamp at all")
+        return "unstamped", [], True
+    return "trusted", [], False
+
+
+def test_scenario_stamp_release_missing_its_commit_goes_to_review_without_sha_scan():
+    outcome, digest, scanned = _path_c_stamp("ENVIOUSWISPR-7D", STAMP, tag_contains_sha=False)
+    assert outcome == "manual-review" and not scanned and len(digest) == 1
+    assert "v2.6.3 does not contain fix commit abc1234" in digest[0]
+
+
+def test_scenario_each_rejected_stamp_gets_one_digest_line():
+    bad = [({}, None), (dict(STAMP, fix_commit="none"), None), (STAMP, None)]
+    lines = [l for i, (st, tc) in enumerate(bad)
+             for l in _path_c_stamp(f"ENVIOUSWISPR-X{i}", st, tag_contains_sha=tc)[1]]
+    assert len(lines) == 3 and all(l.startswith("needs review #1 ENVIOUSWISPR-X") for l in lines)
+
+
+def test_scenario_unreadable_comments_never_mean_no_stamp():
+    outcome, digest, scanned = _path_c_stamp("ENVIOUSWISPR-7D", None, comments_complete=False)
+    assert outcome == "manual-review" and not scanned and len(digest) == 1
+    assert _path_c_stamp("ENVIOUSWISPR-7D", None) == ("unstamped", [], True)
+    assert _path_c_stamp("ENVIOUSWISPR-7D", STAMP, tag_contains_sha=True)[0] == "trusted"
+
+
+def test_scenario_path_a_fetch_failure_is_provisional_never_p0():
+    _rule("Severity provisional: events unavailable.")
+    def prov(ev):
+        return _cli("--severity", json.dumps({**V2, "events_unavailable": True,
+                                              "latest_event": ev}))["severity"]
+    assert prov(rawev(level="fatal")) == "P1"
+    assert prov(rawev(level="fatal", build="debug")) == "P2"
+    assert prov(None) == "P2"
+
+
+def _freeze_case(sample, *, dup="none_found", open_at_eval=True, open_at_flush=True,
+                 post_ok=True):
+    """Replays Step 1.5 (3)-(6) for one fingerprint. Returns (outcome, posts, digest)."""
+    _rule("the FINAL verdict from the sampled step 2 call, never the first look")
+    fam = df2(sample)["family"]
+    if fam != "route-freeze":
+        return "score", [], []
+    if dup != "none_found":
+        _rule("decide this BEFORE reading #4604")
+        return "undecidable", [], []
+    if not open_at_eval:
+        _rule("#4604 confirmed closed → continue with steps 2-8 with severity capped")
+        return "path-a-p3", [], []
+    batch = ["ENVIOUSWISPR-F1"]
+    _rule("post ONE comment")
+    if open_at_flush and post_ok:
+        return "routed", [batch], []
+    _rule("freeze routing failed {shortId}` to `DEV_DIGEST` for EVERY fingerprint")
+    return "failed", [], [f"freeze routing failed {fp}" for fp in batch]
+
+
+def test_scenario_freeze_batch_outcomes():
+    hangs = [mxev(user="a"), mxev(user="b")]
+    assert _freeze_case(hangs)[0] == "routed"
+    mixed = hangs + [rawev(level="error")]
+    assert _freeze_case(mixed)[0] == "score"            # first look said freeze, sample did not
+    assert _freeze_case(hangs, dup="unknown")[0] == "undecidable"
+    assert _freeze_case(hangs, open_at_eval=False)[0] == "path-a-p3"
+    assert _freeze_case(hangs, open_at_flush=False)[2] == ["freeze routing failed ENVIOUSWISPR-F1"]
+    assert _freeze_case(hangs, post_ok=False)[2] == ["freeze routing failed ENVIOUSWISPR-F1"]
+
+
+def _deliver(digest, trackers, *, post_ok=True, confirm_ok=True):
+    """Returns (comments posted, run-log lines)."""
+    if not digest:
+        _rule("If `DEV_DIGEST` is empty, post nothing.")
+        return [], []
+    exact = [t for t in trackers if t == "TIK daily digest"]
+    _rule("keep only an item whose title is exactly `TIK daily digest`")
+    if len(exact) == 1 and post_ok and confirm_ok:
+        return [digest], ["Step 6.5 not-ticketed digest:"]
+    _rule("log `DIGEST DELIVERY FAILED: <error>` followed by the full block")
+    return ([digest] if len(exact) == 1 and post_ok else []), \
+        ["DIGEST DELIVERY FAILED: x"] + [f"  {l}" for l in digest]
+
+
+def test_scenario_digest_delivery():
+    assert _deliver([], ["TIK daily digest"]) == ([], [])
+    assert _deliver(["dev-build crash X"], ["TIK daily digest"])[0] == [["dev-build crash X"]]
+    for kw in ({"post_ok": False}, {"confirm_ok": False}):
+        log = _deliver(["dev-build crash X"], ["TIK daily digest"], **kw)[1]
+        assert log[0].startswith("DIGEST DELIVERY FAILED") and "  dev-build crash X" in log
+    assert _deliver(["a"], ["TIK daily digest (old)"])[1][0].startswith("DIGEST DELIVERY FAILED")
+    assert _deliver(["a"], ["TIK daily digest"] * 2)[1][0].startswith("DIGEST DELIVERY FAILED")
+
+
+def test_v2_unreadable_build_evidence_proves_nothing():
+    fatal3 = [rawev(level="fatal", user=u) for u in "abc"]
+    assert dc2(fatal3)["severity"] == "P0"                    # control: real proof
+    bad = [dict(e, tags=[t if t["key"] != "app.build_type" else dict(t, value=True)
+                         for t in e["tags"]]) for e in fatal3]
+    assert dc2(bad)["severity"] != "P0"                       # malformed tag is no proof
+    clash = [dict(e, environment="development") for e in fatal3]  # top-level contradicts tag
+    assert dc2(clash)["family"] == "create"
+    mx = mxev(build="release", release="com.enviouswispr.app@2.6.3-4-gabc-dev")
+    assert df2([mx])["family"] == "score"                     # contradiction is not a digest
+    untagged = [dict(e, tags=[t for t in e["tags"] if t["key"] != "app.build_type"])
+                for e in fatal3]
+    assert dc2(untagged)["severity"] != "P0"                  # only MetricKit may lack it
+    top_bad = [dict(e, build_type=True) for e in fatal3]
+    assert dc2(top_bad)["severity"] != "P0"                   # malformed top-level value
+    mx_prod = [mxev(env="production", user=u) for u in "abc"]
+    for e in mx_prod:
+        e["tags"] = [t for t in e["tags"] if t["key"] != "app.build_type"]
+    assert decide_severity({**V2, "events": mx_prod})["prod_users_all"] == 3               # same MetricKit rule as --freeze
+    for bad in ([], [None], [{}], [{"detail": "Service Unavailable"}],
+                [{"eventID": "x", "dateCreated": "2026-12-08T00:00:00Z"}],
+                [{"eventID": "x", "tags": [{"key": "environment", "value": None}]}]):
+        assert decide_severity({**V2, "events": bad})["severity"] is None, bad             # Path B keeps its label
+    meta_only = dc2([{"eventID": "x", "dateCreated": "2026-12-08T00:00:00Z"}])
+    assert meta_only["severity_basis"].startswith("severity provisional")   # Path A too
+    mx_clash = dict(mxev(env="development", build="debug"), environment="production")
+    assert df2([mx_clash])["family"] == "score"
+    assert sc(stamp=dict(STAMP, canonical="#0"), stamp_created_at="2026-12-05T00:00:00Z",
+              latest_reopened_at=None, timeline_readable=False,
+              tag_contains_sha=True)["status"] == "rejected"
+
+
+def test_marker_parse_has_no_slow_input():
+    # the input CodeQL named for the old nested regex; that regex never returns on it
+    evil = "<!-- agent:sentry-triage v=0 fingerprint=- " + "!== " * 40
+    assert lr([dict(cand(1), comments=[evil + "ENVIOUSWISPR-DS"])])["route"] == "path-a"
+
+
+def test_link_and_stamp_edge_shapes():
+    assert lr([dict(cand(1), comments=[HIST_4898.replace("ENVIOUSWISPR-DS", "ENVIOUSWISPR-DS-x")])]
+              )["route"] == "path-a"
+    assert lr([dict(cand(1), comments=[], body="See https://sentry.io/issues/7861/.")]
+              )["route"] == "path-b"
+    assert lr([dict(cand(1), comments=[], body="https://sentry.io:abc/issues/7861/")]
+              )["route"] == "path-a"
+    ok = dict(stamp_created_at="2026-12-05T00:00:00Z", latest_reopened_at=None,
+              timeline_readable=False, tag_contains_sha=True)
+    assert sc(stamp=dict(STAMP, canonical="not an issue"), **ok)["status"] == "rejected"
+    for good in (None, "none", "#none", "#4604", 4604):
+        assert sc(stamp=dict(STAMP, canonical=good), **ok)["status"] == "trusted", good
+
+
+def test_checker_flags_without_opt_in_are_legacy():
+    for flag in ("--link-route", "--stamp-check"):
+        out = _cli(flag, json.dumps({"stamp": None, "candidates": []}))
+        assert "route" not in out and "status" not in out and "verdict" in out
+        assert "verdict" in _cli(flag, "not json")
 
 
 # ---- self-runner (no pytest dependency in the routine sandbox) --------------
