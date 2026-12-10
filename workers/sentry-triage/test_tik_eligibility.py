@@ -1488,6 +1488,95 @@ def test_v2_freeze_cli_first_look_and_sampled():
     assert _cli("--freeze", "not json")["family"] == "score"
 
 
+# ---- checker modes: --link-route, --stamp-check (#5299) ------------------------
+
+def lr(cands, **kw):
+    return _cli("--link-route", json.dumps({**V2, "todays_match": "none",
+                                            "extra_search_failed": False,
+                                            "excluded": [4604, 9999], "candidates": cands,
+                                            **kw}))
+
+
+def cand(n, state="open", confirmed=True, same=True):
+    return {"number": n, "state": state, "state_confirmed": confirmed, "same_defect": same}
+
+
+def test_link_route_today_match_bypasses_extras():
+    out = lr([cand(4898)], todays_match="clear")
+    assert out["route"] == "today" and out["target"] is None
+
+
+def test_link_route_one_confirmed_open_extra_is_path_b():
+    out = lr([cand(4898), cand(4898)])   # the same issue found twice
+    assert out["route"] == "path-b" and out["target"] == 4898
+
+
+def test_link_route_closed_multiple_uncertain_stay_path_a():
+    out = lr([cand(4898, "closed")])     # the DS / #5288 shape
+    assert out["route"] == "path-a" and out["references"] == ["Previously linked to #4898 (closed)"]
+    out = lr([cand(10, "open"), cand(11, "closed")])
+    assert out["route"] == "path-a"
+    assert out["references"] == ["Previously linked to #10", "Previously linked to #11 (closed)"]
+    assert lr([cand(10), cand(11)])["route"] == "path-a"
+    assert lr([cand(10, confirmed=False)])["route"] == "path-a"
+    assert lr([cand(10, "open"), cand(10, "closed")])["route"] == "path-a"
+    for failed in (True, None, "unknown", "false"):
+        assert lr([cand(10)], extra_search_failed=failed)["route"] == "path-a", failed
+    no_flag = _cli("--link-route", json.dumps({**V2, "todays_match": "none",
+                                               "candidates": [cand(10)]}))
+    assert no_flag["route"] == "path-a"
+    assert lr([cand(10, same=False)]) == {"route": "path-a", "target": None, "references": [],
+                                          "reason": "no clear extra target; normal filing"}
+    assert lr([cand(4604), cand(9999)])["references"] == []   # trackers excluded
+    assert lr([{"number": True, "state": "open", "state_confirmed": True,
+                "same_defect": True}, None, 5])["route"] == "path-a"
+    assert lr([cand(10)], todays_match=None)["route"] == "path-a"
+
+
+def sc(**kw):
+    return _cli("--stamp-check", json.dumps({**V2, **kw}))
+
+
+STAMP = {"class": "fixed", "fix_commit": "abc1234", "fix_released": "v2.6.3", "canonical": None}
+
+
+def test_stamp_check_states():
+    assert sc(stamp=None)["status"] == "absent"
+    assert sc()["status"] == "rejected"   # field omitted: not proof of "no stamp"
+    ok = dict(stamp=STAMP, stamp_created_at="2026-12-05T00:00:00Z",
+              latest_reopened_at="2026-12-01T00:00:00Z", timeline_readable=True,
+              tag_contains_sha=True)
+    assert sc(**ok)["status"] == "trusted"
+    assert sc(**{**ok, "latest_reopened_at": None})["status"] == "trusted"
+    assert sc(**{**ok, "latest_reopened_at": "2026-12-06T00:00:00Z"})["status"] == "rejected"
+    # written in the same second as the reopen: not strictly before, trusted
+    assert sc(**{**ok, "latest_reopened_at": "2026-12-05T00:00:00Z"})["status"] == "trusted"
+    assert sc(**{**ok, "stamp_created_at": "garbage"})["status"] == "rejected"
+    # unreadable timeline skips only the timing check
+    assert sc(**{**ok, "latest_reopened_at": "2026-12-06T00:00:00Z",
+                 "timeline_readable": False})["status"] == "trusted"
+    assert sc(**{**ok, "timeline_readable": False, "tag_contains_sha": False}
+              )["status"] == "rejected"
+    assert sc(**{**ok, "tag_contains_sha": None})["status"] == "rejected"
+    # no concrete release claimed: nothing to verify
+    assert sc(**{**ok, "stamp": dict(STAMP, fix_released="none"),
+                 "tag_contains_sha": None})["status"] == "trusted"
+    assert sc(**{**ok, "stamp": "class=fixed"})["status"] == "rejected"
+    for bad in ({}, dict(STAMP, fix_commit="none"), dict(STAMP, fix_commit="xyz"),
+                dict(STAMP, fix_released="2.6.3"), dict(STAMP, fix_released=None),
+                dict(STAMP, **{"class": "made-up"})):
+        assert sc(**{**ok, "stamp": bad})["status"] == "rejected", bad
+    unreleased = dict(STAMP, fix_released="none")
+    assert sc(**{**ok, "stamp": unreleased, "tag_contains_sha": None})["status"] == "trusted"
+
+
+def test_checker_flags_without_opt_in_are_legacy():
+    for flag in ("--link-route", "--stamp-check"):
+        out = _cli(flag, json.dumps({"stamp": None, "candidates": []}))
+        assert "route" not in out and "status" not in out and "verdict" in out
+        assert "verdict" in _cli(flag, "not json")
+
+
 # ---- self-runner (no pytest dependency in the routine sandbox) --------------
 
 def _run_all():

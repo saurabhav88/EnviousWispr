@@ -1313,6 +1313,127 @@ def _decide_v2(data: dict) -> dict:
     return result
 
 
+# ---- checker modes (#5299; founder 2026-12-09 "Move to checker") ----------------
+#
+# Two routing rules the routine used to apply from prose alone. The routine still
+# does every GitHub read and write; these pure functions only decide.
+
+def _issue_number(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
+
+
+def decide_link_route(data: dict) -> dict:
+    """`--link-route`: Step 2.6 extra candidates (G1).
+
+    Input: {policy_version: 2, todays_match: "clear" | "none", extra_search_failed,
+    excluded: [N...], candidates: [{number, state, state_confirmed, same_defect}]}.
+    Candidates are issues the routine already found through a TIK comment or a Sentry
+    URL and re-judged fresh for the same defect. Output: {route, target, references,
+    reason}; route "today" (today's Step 2.6 clear match stands, untouched),
+    "path-b" (exactly one clear extra target, confirmed open, search complete) or
+    "path-a" (normal filing, with `Previously linked to #N` reference lines). A closed
+    extra target never routes: the earlier link does not prove its fix covers this
+    report (#5300 owns that question)."""
+    today = data.get("todays_match")
+    if today == "clear":
+        return {"route": "today", "target": None, "references": [],
+                "reason": "today's Step 2.6 search found a clear match"}
+    if today != "none":
+        return {"route": "path-a", "target": None, "references": [],
+                "reason": "today's Step 2.6 result not stated; normal filing"}
+    excluded = {n for n in (data.get("excluded") or []) if _issue_number(n)} \
+        if isinstance(data.get("excluded"), list) else set()
+    cands = data.get("candidates") if isinstance(data.get("candidates"), list) else []
+    seen = {}
+    for c in cands:
+        if not isinstance(c, dict):
+            continue
+        n = _issue_number(c.get("number"))
+        if n is None or n in excluded or c.get("same_defect") is not True:
+            continue
+        st = c.get("state") if c.get("state_confirmed") is True else None
+        st = st if st in ("open", "closed") else None
+        if n in seen and seen[n] != st:
+            st = None  # the same issue reported in two states: uncertain
+        seen[n] = st
+    label = {"open": "", "closed": " (closed)", None: " (state unknown)"}
+    refs = [f"Previously linked to #{n}{label[st]}" for n, st in sorted(seen.items())]
+    # only an explicit JSON false proves the extra search completed
+    failed = data.get("extra_search_failed") is not False
+    if len(seen) == 1 and not failed:
+        (n, st), = seen.items()
+        if st == "open":
+            return {"route": "path-b", "target": n, "references": [],
+                    "reason": f"one clear extra target #{n}, confirmed open"}
+    why = ("extra search incomplete" if failed else
+           "no clear extra target" if not seen else
+           "several clear extra targets" if len(seen) > 1 else
+           "the extra target is closed" if next(iter(seen.values())) == "closed" else
+           "the extra target's state is not confirmed")
+    return {"route": "path-a", "target": None, "references": refs,
+            "reason": f"{why}; normal filing"}
+
+
+_RELEASE_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+$")
+_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$", re.IGNORECASE)
+
+
+def decide_stamp_check(data: dict) -> dict:
+    """`--stamp-check`: may Path C trust a present `tik-close` stamp (G5)?
+
+    Input: {policy_version: 2, stamp: null | {class, fix_commit, fix_released,
+    canonical}, stamp_created_at, latest_reopened_at (null when never reopened),
+    timeline_readable, tag_contains_sha (true | false | null: `git tag --contains`
+    lists / does not list / could not run for fix_released)}.
+    Output: {status: absent | trusted | rejected, reason}. `rejected` sends the issue
+    straight to manual review: the caller must not rediscover a SHA from the stamp or
+    its comment (Codex r5 R5-3). An unreadable timeline skips only the timing check."""
+    if "stamp" not in data:
+        # only an explicit null says "no stamp"; a malformed request must never open
+        # the unstamped SHA-rediscovery path
+        return {"status": "rejected", "reason": "stamp field missing from the request"}
+    stamp = data.get("stamp")
+    if stamp is None:
+        return {"status": "absent", "reason": "no tik-close stamp"}
+    if not isinstance(stamp, dict):
+        return {"status": "rejected", "reason": "stamp present but unreadable"}
+    if data.get("timeline_readable") is True:
+        reopened = data.get("latest_reopened_at")
+        if reopened is not None:
+            r = _parse_iso(reopened)
+            c = _parse_iso(data.get("stamp_created_at"))
+            if r is None or c is None:
+                return {"status": "rejected",
+                        "reason": "stamp or reopen time unreadable; cannot order them"}
+            if c < r:
+                return {"status": "rejected",
+                        "reason": "stamp was written before the latest reopen"}
+    cls = stamp.get("class")
+    rel = stamp.get("fix_released")
+    sha = stamp.get("fix_commit")
+    rel = rel.strip() if isinstance(rel, str) else rel
+    sha = sha.strip() if isinstance(sha, str) else sha
+    if not (isinstance(cls, str) and cls.strip().lower() in DOCUMENTED_CLASSES):
+        return {"status": "rejected", "reason": "stamp class missing or not documented"}
+    if not (rel == "none" or (isinstance(rel, str) and _RELEASE_TAG_RE.match(rel))):
+        return {"status": "rejected", "reason": "stamp fix-released missing or malformed"}
+    if not (sha == "none" or (isinstance(sha, str) and _SHA_RE.match(sha))):
+        return {"status": "rejected", "reason": "stamp fix-commit missing or malformed"}
+    if rel != "none":
+        if sha == "none":
+            return {"status": "rejected",
+                    "reason": f"stamp claims {rel} with no fix commit to verify"}
+        proof = data.get("tag_contains_sha")
+        if proof is False:
+            return {"status": "rejected",
+                    "reason": f"{rel} does not contain fix commit {sha}"}
+        if proof is not True:
+            return {"status": "rejected",
+                    "reason": f"could not verify that {rel} contains {sha}"}
+    return {"status": "trusted", "reason": "stamp after the latest reopen; release "
+            "verified or not claimed"}
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     create_mode = "--create" in argv  # default (no flag) stays the reopen gate -> decide()
@@ -1322,10 +1443,17 @@ def main(argv=None) -> int:
     # gets the legacy error shape, which carries no `severity`, so Path B keeps its
     # existing label (the prompt accepts only P0-P3 in `severity`).
     severity_mode = "--severity" in argv
+    # #5299 checker modes: same opt-in and legacy fallthrough as --severity
+    link_mode = "--link-route" in argv
+    stamp_mode = "--stamp-check" in argv
     try:
         raw = sys.stdin.read()
         data = json.loads(raw)
-        if severity_mode and _policy_v2(data):
+        if link_mode and _policy_v2(data):
+            result = decide_link_route(data)
+        elif stamp_mode and _policy_v2(data):
+            result = decide_stamp_check(data)
+        elif severity_mode and _policy_v2(data):
             result = decide_severity(data)
         elif freeze_mode:
             result = decide_freeze(data)
