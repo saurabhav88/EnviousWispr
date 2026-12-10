@@ -558,7 +558,6 @@ final class MeetingSummaryOwner {
     }
     switch saved {
     case .saved:
-      await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
       let unchanged =
         currentInputs(
           meetingID, selection: selection, override: candidate.choice, withSources: true)
@@ -567,6 +566,7 @@ final class MeetingSummaryOwner {
         end: unchanged ? .written : .stale, kind: candidate.providerKind,
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
+      await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
       if !documents.isForgotten(meetingID) {

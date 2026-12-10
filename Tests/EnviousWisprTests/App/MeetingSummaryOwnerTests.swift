@@ -118,6 +118,7 @@ struct MeetingSummaryOwnerTests {
     var referencing = false
     var sources: MeetingSummaryReferenceSources?
     var savedReferences: [MeetingSummaryDocument?] = []
+    var beforeSaveReferences: (@MainActor () async -> Void)?
     var borrowAnswers: [MeetingSummaryProviders.BorrowOutcome]?
     var borrows = 0
     var artifactRevision: String?
@@ -238,6 +239,7 @@ struct MeetingSummaryOwnerTests {
           referenceSources: { _ in world.sources },
           writesReferences: { _, _ in world.referencing },
           saveReferences: { _, document in
+            await world.beforeSaveReferences?()
             world.savedReferences.append(document)
             return true
           },
@@ -1676,6 +1678,22 @@ struct MeetingSummaryOwnerTests {
     gate.open()
     await Self.eventually("kept save finished") { keepRig.world.finished.count == 1 }
     #expect(keepRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
+
+    // Once summary save succeeds, telemetry is emitted BEFORE optional reference publishing waits.
+    let refRig = try Rig()
+    let refGate = MeetingDocumentsOwnerTests.DebounceGate()
+    defer { refGate.open() }
+    refRig.world.beforeSaveReferences = { await refGate.wait() }
+    let refID = try refRig.readyMeeting()
+    refRig.owner.startPreview(refID, with: choice)
+    await Self.eventually("parked inside saveReferences") { refGate.waiting == 1 }
+    refRig.owner.prepareForTermination()
+    #expect(
+      refRig.world.finished == [Self.row(.written, .hosted, provider: .claude)],
+      "kept summary must be recorded at quit boundary before reference write finishes")
+    refGate.open()
+    await Self.eventually("reference write drained") { !refRig.owner.isWriting(refID) }
+    #expect(refRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
   }
 
   @Test(
