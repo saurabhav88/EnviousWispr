@@ -204,8 +204,9 @@ struct ZoomLayoutSnapshotTests {
       CallSpeakerSurfaceReader.scope(
         surface: .zoomApp, capture: copy, family: .zoom, zoomLabels: .builtIn) == .resolved)
     let knownSelf: String? =
-      layout.hiddenCountPair || layout.file == "gs-sbs-gallery-bea"
-        || layout.file == "hs-thumb-bea" ? nil : Self.user
+      layout.hiddenCountPair
+        || ["gs-sbs-gallery-bea", "hs-thumb-bea", "725-collapsed"].contains(layout.file)
+        ? nil : Self.user
     let reading = try #require(
       CallSpeakerSurfaceReader.read(
         surface: .zoomApp, capture: copy, rules: TalkerRulesSnapshot.empty.rules,
@@ -219,16 +220,15 @@ struct ZoomLayoutSnapshotTests {
     #expect(CallSpeakerAdmission.admission(of: reading, context: context) == .admitted)
   }
 
-  @Test("without (me) or knownSelf, the new share signals stay quiet", arguments: shareLayouts)
+  @Test("without (me) or knownSelf, active share signals stay quiet", arguments: shareLayouts)
   func shareLayoutNeedsSelf(layout: ShareLayout) throws {
-    for account in [nil, Self.accountTitles] {
+    let accounts: [[String]?] = layout.file == "725-collapsed" ? [nil] : [nil, Self.accountTitles]
+    for account in accounts {
       let copy = try shareCapture(layout.file, account: account)
       let reading = try #require(
         CallSpeakerSurfaceReader.read(
           surface: .zoomApp, capture: copy, rules: TalkerRulesSnapshot.empty.rules,
           zoomLabels: .builtIn))
-      // Flagged tiles (gallery and thumbnails) still read as before; label and lone-tile readings
-      // need an established in-call user name and stay quiet without it (#4949).
       switch reading.talkerSource {
       case .label, .loneTile: #expect(reading.speaking.isEmpty)
       case .flag, nil: #expect(reading.speaking == layout.talking)

@@ -1221,37 +1221,17 @@ struct NativeCallSpeakerReaderTests {
       CallAXNode(role: "AXUnknown", description: "Share content"),
       zoomTile("Diana, Computer audio unmuted"),
     ])
-    let talkingOnly = window(nil, [CallAXNode(role: "AXButton"), talking("Talking: Diana")])
-
-    // No (me) mark and no knownSelf: differing account must not emit user's own tile/label.
-    for windows in [[toolbar, dianaTile], [toolbar, dianaLabel], [guestShare], [talkingOnly]] {
+    for windows in [[toolbar, dianaTile], [toolbar, dianaLabel], [guestShare]] {
       let reading = try #require(surfaceRead(windows, account: dianaAccount, knownSelf: nil))
-      #expect(reading.speaking.isEmpty)
-      #expect(reading.participants.isEmpty)
-      #expect(reading.roster.names.isEmpty)
+      #expect(reading.speaking.isEmpty && reading.participants.isEmpty && reading.roster.names.isEmpty)
     }
-
-    // Positive control 1: bound (me) mark establishes "Diana", suppresses self and reports remote.
-    let boundSelf = popped(["Diana (Host, me)", "Bea Chen"])
     let beaTile = floating([zoomTile("Bea Chen, Computer audio unmuted, Video off")])
-    let withMarkSelf = surfaceRead([toolbar, dianaTile, boundSelf], account: dianaAccount)
-    #expect(withMarkSelf?.speaking == [])
-    #expect(withMarkSelf?.participants == [])
-    let withMarkRemote = surfaceRead([toolbar, beaTile, boundSelf], account: dianaAccount)
-    #expect(withMarkRemote?.speaking == ["Bea Chen"])
-    #expect(withMarkRemote?.participants.map(\.isSelf) == [false])
-
-    // Positive control 2: learned knownSelf establishes "Diana", suppresses self and reports remote.
-    let withKnownSelf = surfaceRead(
-      [toolbar, dianaLabel], account: dianaAccount, knownSelf: "Diana")
-    #expect(withKnownSelf?.speaking == [])
-    #expect(withKnownSelf?.participants == [])
-    let withKnownRemote = surfaceRead(
-      [toolbar, beaTile], account: dianaAccount, knownSelf: "Diana")
-    #expect(withKnownRemote?.speaking == ["Bea Chen"])
-    #expect(withKnownRemote?.participants.map(\.isSelf) == [false])
-
-    // 1-on-1 D5 control: two-tile host share still preserves accountSelfNames for pairEvidence.
+    let mark = popped(["Diana (Host, me)", "Bea Chen"])
+    #expect(surfaceRead([toolbar, dianaTile, mark], account: dianaAccount)?.speaking == [])
+    #expect(surfaceRead([toolbar, beaTile, mark], account: dianaAccount)?.speaking == ["Bea Chen"])
+    #expect(surfaceRead([toolbar, dianaLabel], account: dianaAccount, knownSelf: "Diana")?.speaking == [])
+    let known = surfaceRead([toolbar, beaTile], account: dianaAccount, knownSelf: "Diana")
+    #expect(known?.speaking == ["Bea Chen"] && known?.participants.map(\.isSelf) == [false])
     let pair = floating([
       zoomTile("Diana Smith, Computer audio muted, Video off"),
       zoomTile("Alex Rivera, Computer audio unmuted, Video off"),

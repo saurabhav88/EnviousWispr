@@ -165,8 +165,9 @@ package enum ZoomAppSpeakerReader {
     // a `Talking:` label in the collapsed floating window, or one tile that follows the talker.
     if labelled, let signal = shareSignal(windows: windows, share: share, labels: labels) {
       return shareReading(
-        signal, selfList: selfList, boundMarks: boundMarks, account: account, knownSelf: knownSelf,
-        complete: complete, count: count, listedTwice: listedTwice, countHidden: countHidden)
+        signal, selfList: selfList, boundMarks: boundMarks, account: account,
+        fallbackSelf: share.isSharing ? knownSelf : account.first, complete: complete,
+        count: count, listedTwice: listedTwice, countHidden: countHidden)
     }
     let flagSource: CallSpeakerReading.TalkerSource? =
       participants.contains(where: \.isTalking) ? .flag : nil
@@ -240,21 +241,22 @@ package enum ZoomAppSpeakerReader {
       name: only.tile.name, talking: only.tile.isUnmuted || only.tile.isActiveSpeaker)
   }
 
-  /// A share-layout reading (#4013 share plan §3.0-3.2). It needs the user's own in-call name
-  /// (`identifiedSelf` via a `(me)` mark or learned `knownSelf`, never raw menu-bar account titles;
-  /// #4949): without it the reading is quiet and adds no name, and a signal naming the user is
-  /// quiet too, so the user's own speech never becomes a far-side vote. Lists in the chosen windows
-  /// keep their shared names, self marks and complete-roster facts; the signal alone never makes a
-  /// list complete.
+  /// A share-layout or minimized `Talking:` reading (#4013 share plan §3.0-3.2, #4935, #4949).
+  /// During an active share, `identifiedSelf` uses a `(me)` mark or learned `knownSelf` (never raw
+  /// menu-bar account titles); in non-share minimized `isTalkingOnly`, `ZoomSelfProbe` cannot run,
+  /// so `fallbackSelf` keeps `account.first`. Without a user name the reading is quiet and adds
+  /// no name, and a signal naming the user is quiet too. Lists in the chosen windows keep their
+  /// shared names, self marks and complete-roster facts; the signal alone never makes a list
+  /// complete.
   static func shareReading(
     _ signal: ShareSignal, selfList: [String], boundMarks: [String], account: [String],
-    knownSelf: String?, complete: PanelRows?, count: Int?, listedTwice: Set<String>,
+    fallbackSelf: String?, complete: PanelRows?, count: Int?, listedTwice: Set<String>,
     countHidden: Bool
   ) -> CallSpeakerReading {
     var participants: [CallParticipant] = []
     let source: CallSpeakerReading.TalkerSource
     if let me = identifiedSelf(
-      marks: selfList, boundMarks: boundMarks, account: account, fallback: knownSelf)
+      marks: selfList, boundMarks: boundMarks, account: account, fallback: fallbackSelf)
     {
       switch signal {
       case .label(let name):
@@ -550,10 +552,10 @@ package enum ZoomAppSpeakerReader {
 
   /// The one name the user goes by in this reading, or `nil` when it cannot be told (#4013 share
   /// plan §3.0, review r1 F4; #4949): the panel's `(me)` mark when it names exactly one person,
-  /// else `fallback` (`knownSelf` in `shareReading`, or `accountSelfNames.first` in `follow`). Two
-  /// marks are conflicting evidence: `nil`. A mark and an account that disagree: a mark from a
-  /// bound list row (`boundMarks`) wins, since Zoom's own list said it (#4356 G3); any other mark
-  /// is `nil`.
+  /// else `fallback` (`knownSelf` during a share, or `account.first` in `follow` and non-share
+  /// `isTalkingOnly`). Two marks are conflicting evidence: `nil`. A mark and an account that
+  /// disagree: a mark from a bound list row (`boundMarks`) wins, since Zoom's own list said it
+  /// (#4356 G3); any other mark is `nil`.
   static func identifiedSelf(
     marks: [String], boundMarks: [String] = [], account: [String], fallback: String?
   ) -> String? {
