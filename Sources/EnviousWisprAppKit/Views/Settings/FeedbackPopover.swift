@@ -349,7 +349,7 @@ struct FeedbackForm: View {
         String(
           localized: "feedback.diagnostics.help",
           defaultValue:
-            "Includes recent dictation details and, when available, an ID linking earlier usage reports. No audio or dictated text."
+            "Includes recent dictation and meeting summary details and, when available, an ID linking earlier usage reports. No audio, dictated text, or meeting content."
         )
       )
       .font(.stHelper)

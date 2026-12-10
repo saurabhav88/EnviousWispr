@@ -421,6 +421,7 @@ final class MeetingSummaryOwner {
     let current: String?
     let text: String
     let choice: HistoryPolishChoice
+    fileprivate let providerKind: MeetingSummaryFinishedTelemetry.ProviderKind
     fileprivate let base: MeetingDocumentsManifest.Summary?
     fileprivate let inputs: Inputs
     fileprivate let answer: MeetingSummary.Written
@@ -502,6 +503,11 @@ final class MeetingSummaryOwner {
         == candidate.inputs
     else {
       previews[meetingID] = nil
+      if !documents.isForgotten(meetingID), !terminating {
+        emitAndLogFinished(
+          end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
+          failureReason: nil)
+      }
       return false
     }
     let saved = await documents.publishGeneratedSummary(
@@ -511,9 +517,28 @@ final class MeetingSummaryOwner {
     if case .comparing(let current) = previews[meetingID], current.id == candidateID {
       previews[meetingID] = nil
     }
-    guard case .saved = saved else { return false }
-    await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
-    return true
+    switch saved {
+    case .saved:
+      emitAndLogFinished(
+        end: .written, kind: candidate.providerKind, provider: candidate.choice.provider,
+        failureReason: nil)
+      await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
+      return true
+    case .userEditKept, .notesChanged, .baseChanged:
+      if !documents.isForgotten(meetingID), !terminating {
+        emitAndLogFinished(
+          end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
+          failureReason: nil)
+      }
+      return false
+    case nil:
+      if !documents.isForgotten(meetingID), !Task.isCancelled, !terminating {
+        emitAndLogFinished(
+          end: .problem(.storageFailed), kind: candidate.providerKind,
+          provider: candidate.choice.provider, failureReason: .storageFailed)
+      }
+      return false
+    }
   }
 
   private func start(
@@ -626,13 +651,25 @@ final class MeetingSummaryOwner {
               meetingID, selection: selection, override: written.choice, withSources: true)
               == written.inputs
           previews[meetingID] = unchanged ? .comparing(written) : .failed
+          if !unchanged, !documents.isForgotten(meetingID) {
+            emitAndLogFinished(
+              end: .stale, kind: kind, provider: selection.provider, failureReason: nil)
+          }
         } else if case .problem(.modelLimit(let failure)) = ending.end,
           !Task.isCancelled, !terminating, !documents.isForgotten(meetingID)
         {
           previews[meetingID] = .modelLimit(failure)
           presentLimit(failure, meetingID: meetingID)
+          emitAndLogFinished(
+            end: ending.end, kind: kind, provider: selection.provider,
+            failureReason: ending.failureReason)
         } else {
           previews[meetingID] = Task.isCancelled || terminating ? nil : .failed
+          if !Task.isCancelled, !terminating, !documents.isForgotten(meetingID) {
+            emitAndLogFinished(
+              end: ending.end, kind: kind, provider: selection.provider,
+              failureReason: ending.failureReason)
+          }
         }
       }
       if case .comparing(let candidate)? = previews[meetingID], candidate.id == attempt,
@@ -963,7 +1000,7 @@ final class MeetingSummaryOwner {
       // still writing while the model cleans up.
       pendingCandidates[attempt] = Candidate(
         id: attempt, current: currentSummary, text: text, choice: preview,
-        base: baseSummary, inputs: inputs, answer: answer)
+        providerKind: local ? .local : .hosted, base: baseSummary, inputs: inputs, answer: answer)
       return Ending(end: .preview)
     }
     // Every answer of the checked save also ends the owed mark. The save holds a relaunch.
@@ -1357,66 +1394,9 @@ final class MeetingSummaryOwner {
       return
     }
     if settled {
-      let outcome: MeetingSummaryFinishedTelemetry.Outcome
-      let failureReason: MeetingSummaryFinishedTelemetry.FailureReason?
-      switch end {
-      case .written:
-        outcome = .written
-        failureReason = nil
-      case .preview: return
-      case .stale:
-        outcome = .stale
-        failureReason = nil
-      case .cancelled:
-        outcome = .cancelled
-        failureReason = nil
-      case .nothingToSummarize:
-        outcome = .nothingToSummarize
-        failureReason = nil
-      case .waitingForModelDownload: return
-      case .problem(.noProvider):
-        outcome = .noProvider
-        failureReason = nil
-      // #4353 D9: no cloud model chosen is a setup state like an engine that cannot summarize;
-      // nothing was attempted, so it never reads as a provider failure.
-      case .problem(.notForSummaries), .problem(.notReady), .problem(.ollamaTooOld),
-        .problem(.cloudNoModel):
-        outcome = .unsupported
-        failureReason = nil
-      case .problem(.modelLimit(let limit)):
-        if limit.reason == .tooLong {
-          outcome = .unsupported
-          failureReason = nil
-        } else {
-          outcome = .failed
-          failureReason = .truncated
-        }
-      case .problem(.providerFailed):
-        outcome = .failed
-        failureReason = endingFailureReason ?? .providerFailed
-      case .problem(.notesUnreadable):
-        outcome = .failed
-        failureReason = .notesUnreadable
-      case .problem(.storageFailed):
-        outcome = .failed
-        failureReason = .storageFailed
-      case .problem(.cloudModelUnavailable):
-        outcome = .failed
-        failureReason = .cloudModelUnavailable
-      }
-      // R57, enforced here for every path: `none` exactly with `noProvider`. A provider other
-      // than none never yields `none` (`providerKind`), and none always ends as `noProvider`.
-      let resolvedKind: MeetingSummaryFinishedTelemetry.ProviderKind =
-        outcome == .noProvider ? .none : kind
-      let resolvedProvider: LLMProvider = outcome == .noProvider ? .none : provider
-      deps.emitFinished(
-        MeetingSummaryFinishedTelemetry(
-          outcome: outcome, providerKind: resolvedKind, provider: resolvedProvider,
-          failureReason: failureReason))
-      let reason = failureReason.map { " reason=\($0.rawValue)" } ?? ""
-      deps.log(
-        "meeting summary finished outcome=\(outcome.rawValue) provider=\(resolvedKind.rawValue)\(reason)"
-      )
+      if case .preview = end { return }
+      emitAndLogFinished(
+        end: end, kind: kind, provider: provider, failureReason: endingFailureReason)
     } else {
       deps.log("meeting summary unsettled; stays owed")
     }
@@ -1433,6 +1413,71 @@ final class MeetingSummaryOwner {
     case .written, .preview, .stale, .cancelled, .nothingToSummarize, .waitingForModelDownload:
       activity[meetingID] = nil
     }
+  }
+
+  private func emitAndLogFinished(
+    end: End, kind: MeetingSummaryFinishedTelemetry.ProviderKind, provider: LLMProvider,
+    failureReason endingFailureReason: MeetingSummaryFinishedTelemetry.FailureReason?
+  ) {
+    let outcome: MeetingSummaryFinishedTelemetry.Outcome
+    let failureReason: MeetingSummaryFinishedTelemetry.FailureReason?
+    switch end {
+    case .written:
+      outcome = .written
+      failureReason = nil
+    case .preview, .waitingForModelDownload: return
+    case .stale:
+      outcome = .stale
+      failureReason = nil
+    case .cancelled:
+      outcome = .cancelled
+      failureReason = nil
+    case .nothingToSummarize:
+      outcome = .nothingToSummarize
+      failureReason = nil
+    case .problem(.noProvider):
+      outcome = .noProvider
+      failureReason = nil
+    // #4353 D9: no cloud model chosen is a setup state like an engine that cannot summarize;
+    // nothing was attempted, so it never reads as a provider failure.
+    case .problem(.notForSummaries), .problem(.notReady), .problem(.ollamaTooOld),
+      .problem(.cloudNoModel):
+      outcome = .unsupported
+      failureReason = nil
+    case .problem(.modelLimit(let limit)):
+      if limit.reason == .tooLong {
+        outcome = .unsupported
+        failureReason = nil
+      } else {
+        outcome = .failed
+        failureReason = .truncated
+      }
+    case .problem(.providerFailed):
+      outcome = .failed
+      failureReason = endingFailureReason ?? .providerFailed
+    case .problem(.notesUnreadable):
+      outcome = .failed
+      failureReason = .notesUnreadable
+    case .problem(.storageFailed):
+      outcome = .failed
+      failureReason = .storageFailed
+    case .problem(.cloudModelUnavailable):
+      outcome = .failed
+      failureReason = .cloudModelUnavailable
+    }
+    // R57, enforced here for every path: `none` exactly with `noProvider`. A provider other
+    // than none never yields `none` (`providerKind`), and none always ends as `noProvider`.
+    let resolvedKind: MeetingSummaryFinishedTelemetry.ProviderKind =
+      outcome == .noProvider ? .none : kind
+    let resolvedProvider: LLMProvider = outcome == .noProvider ? .none : provider
+    deps.emitFinished(
+      MeetingSummaryFinishedTelemetry(
+        outcome: outcome, providerKind: resolvedKind, provider: resolvedProvider,
+        failureReason: failureReason))
+    let reason = failureReason.map { " reason=\($0.rawValue)" } ?? ""
+    deps.log(
+      "meeting summary finished outcome=\(outcome.rawValue) provider=\(resolvedKind.rawValue)\(reason)"
+    )
   }
 
   private func presentLimit(_ failure: LimitFailure, meetingID: UUID) {

@@ -189,14 +189,41 @@ final class DiagnosticsDiary: @unchecked Sendable {
   }
 
   /// Reduces one `meeting.summary_finished` row to a diary event (#4443): redaction first, then
-  /// the allowlist and valid closed `outcome`. Pure, so it runs on the caller's actor.
+  /// closed-enum validation of every allowed field. Pure, so it runs on the caller's actor.
   static func meetingSummaryEvent(properties: [String: Any]) -> MeetingSummaryEvent? {
-    let sanitized = ObservabilityBootstrap.sanitizePostHogProperties(properties)
-    let fields = project(source: .meetingSummary, sanitized)
-    guard case .string(let outcome) = fields["outcome"],
-      MeetingSummaryFinishedTelemetry.Outcome(rawValue: outcome) != nil
-    else { return nil }
+    guard let fields = validatedMeetingSummaryFields(properties) else { return nil }
     return MeetingSummaryEvent(fields: fields)
+  }
+
+  /// Validates all 4 meeting summary fields against their closed enums and R57 consistency.
+  static func validatedMeetingSummaryFields(_ properties: [String: Any])
+    -> [String: DiagnosticsScalar]?
+  {
+    let sanitized = ObservabilityBootstrap.sanitizePostHogProperties(properties)
+    let projected = project(source: .meetingSummary, sanitized)
+    guard case .string(let rawOutcome) = projected["outcome"],
+      let outcome = MeetingSummaryFinishedTelemetry.Outcome(rawValue: rawOutcome),
+      case .string(let rawKind) = projected["provider_kind"],
+      let providerKind = MeetingSummaryFinishedTelemetry.ProviderKind(rawValue: rawKind),
+      (outcome == .noProvider) == (providerKind == .none)
+    else { return nil }
+    var fields: [String: DiagnosticsScalar] = [
+      "outcome": .string(outcome.rawValue),
+      "provider_kind": .string(providerKind.rawValue),
+    ]
+    if case .string(let rawProvider) = projected["provider"],
+      let provider = LLMProvider(rawValue: rawProvider),
+      (outcome == .noProvider) == (provider == .none)
+    {
+      fields["provider"] = .string(provider.rawValue)
+    }
+    if outcome == .failed,
+      case .string(let rawReason) = projected["failure_reason"],
+      let reason = MeetingSummaryFinishedTelemetry.FailureReason(rawValue: rawReason)
+    {
+      fields["failure_reason"] = .string(reason.rawValue)
+    }
+    return fields
   }
 
   static func project(source: Source, _ properties: [String: Any]) -> [String: DiagnosticsScalar] {
@@ -239,6 +266,22 @@ final class DiagnosticsDiary: @unchecked Sendable {
       case .int: return true
       case .double(let number): return number.isFinite
       default: return false
+      }
+    case "outcome":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.Outcome(rawValue: raw) != nil
+      }
+    case "provider_kind":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.ProviderKind(rawValue: raw) != nil
+      }
+    case "provider":
+      if case .string(let raw) = value {
+        return LLMProvider(rawValue: raw) != nil
+      }
+    case "failure_reason":
+      if case .string(let raw) = value {
+        return MeetingSummaryFinishedTelemetry.FailureReason(rawValue: raw) != nil
       }
     default:
       if case .string = value { return true }
@@ -493,9 +536,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
         completed: entry.completed.map { revalidate($0, source: .completed) })
     }
     let summaries = (document.meetingSummaries ?? []).compactMap { entry -> MeetingSummaryEntry? in
-      let fields = revalidate(entry.summary, source: .meetingSummary)
-      guard case .string(let outcome) = fields["outcome"],
-        MeetingSummaryFinishedTelemetry.Outcome(rawValue: outcome) != nil
+      guard let fields = validatedMeetingSummaryFields(entry.summary.mapValues(\.propertyValue))
       else { return nil }
       return MeetingSummaryEntry(observedAt: entry.observedAt, summary: fields)
     }

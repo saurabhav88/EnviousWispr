@@ -1514,6 +1514,71 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.owner.activity[id] == .failed(.notesUnreadable))
   }
 
+  @Test(
+    "manual preview failures emit telemetry without counting unaccepted drafts as saved",
+    .tags(.observabilityContract))
+  func previewFailuresEmitTelemetryWithoutCountingUnacceptedDrafts() async throws {
+    let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
+
+    // Failures via startPreview (timedOut, truncated, empty) emit the matching failure reason.
+    for (error, reason) in [
+      (TimeoutError(seconds: 180) as Error, MeetingSummaryFinishedTelemetry.FailureReason.timedOut),
+      (MeetingSummary.Failure.truncated, .truncated),
+      (MeetingSummary.Failure.empty, .empty),
+    ] {
+      let rig = try Rig()
+      let id = try rig.readyMeeting()
+      rig.world.callFailures = [error]
+      rig.owner.startPreview(id, with: choice)
+      await Self.eventually("preview failure settled") { rig.world.finished.count == 1 }
+      #expect(
+        rig.world.finished == [
+          Self.row(.failed, .hosted, provider: .claude, failureReason: reason)
+        ])
+      #expect(
+        rig.world.logs == [
+          "meeting summary finished outcome=failed provider=hosted reason=\(reason.rawValue)"
+        ])
+    }
+
+    // Replacing an existing summary holds `.comparing` without emitting until Keep new.
+    let replaceRig = try Rig()
+    let replaceID = try replaceRig.readyMeeting()
+    _ = try replaceRig.store.saveSummary(
+      "My own summary.", origin: .userEdited, inputs: nil, meeting: replaceID)
+    replaceRig.owner.startPreview(replaceID, with: choice)
+    let candidate = try await replaceRig.preview(replaceID)
+    #expect(replaceRig.world.finished.isEmpty, "unaccepted preview draft never emits")
+    replaceRig.owner.discardPreview(replaceID)
+    #expect(replaceRig.world.finished.isEmpty, "discarding unaccepted preview draft never emits")
+
+    replaceRig.owner.startPreview(replaceID, with: choice)
+    let kept = try await replaceRig.preview(replaceID)
+    #expect(replaceRig.world.finished.isEmpty)
+    #expect(await replaceRig.owner.keepPreview(replaceID, candidateID: kept.id))
+    #expect(
+      replaceRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
+
+    // Fresh meeting's first summary auto-keeps and emits `.written` once.
+    let firstRig = try Rig()
+    let firstID = try firstRig.readyMeeting()
+    firstRig.owner.startPreview(firstID, with: choice)
+    await Self.eventually("first preview kept") { firstRig.world.finished.count == 1 }
+    #expect(firstRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
+
+    // Cancelling an in-flight preview while generating emits nothing.
+    let cancelRig = try Rig()
+    let cancelID = try cancelRig.readyMeeting()
+    cancelRig.world.holdCalls = true
+    cancelRig.owner.startPreview(cancelID, with: choice)
+    await Self.eventually("preview calling") { cancelRig.world.callsWaiting == 1 }
+    cancelRig.owner.discardPreview(cancelID)
+    cancelRig.world.holdCalls = false
+    cancelRig.world.releaseCall()
+    await Self.eventually("cancelled preview stopped") { !cancelRig.owner.isWriting(cancelID) }
+    #expect(cancelRig.world.finished.isEmpty)
+  }
+
   @Test("a provider that cannot write now is reported, and the summary is no longer owed")
   func problems() async throws {
     let cases:

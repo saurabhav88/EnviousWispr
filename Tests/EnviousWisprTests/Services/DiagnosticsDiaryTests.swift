@@ -514,7 +514,7 @@ struct DiagnosticsDiaryTests {
     #expect(decoded.meetingSummaries.isEmpty)
   }
 
-  @Test("Tampered meeting summary entries are revalidated and invalid outcomes dropped")
+  @Test("Tampered meeting summary entries validate every field as a closed enum")
   func meetingSummaryRevalidation() async throws {
     let directory = Self.tempDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -522,17 +522,43 @@ struct DiagnosticsDiaryTests {
     let tampered = """
       {"schema_version":1,"entries":[],"meeting_summaries":[
         {"observed_at":"2026-09-21T14:13:20Z","summary":{"outcome":"failed","provider_kind":"local","provider":"someone@example.com","transcript":"secret","failure_reason":"truncated"}},
-        {"observed_at":"2026-09-21T14:13:21Z","summary":{"outcome":"bogus","provider_kind":"local"}}
+        {"observed_at":"2026-09-21T14:13:21Z","summary":{"outcome":"written","provider_kind":"hosted","provider":"openAI","failure_reason":"truncated"}},
+        {"observed_at":"2026-09-21T14:13:22Z","summary":{"outcome":"failed","provider_kind":"local","provider":"none","failure_reason":"short secret"}},
+        {"observed_at":"2026-09-21T14:13:23Z","summary":{"outcome":"bogus","provider_kind":"local"}},
+        {"observed_at":"2026-09-21T14:13:24Z","summary":{"outcome":"failed","provider_kind":"secret"}},
+        {"observed_at":"2026-09-21T14:13:25Z","summary":{"outcome":"no_provider","provider_kind":"local"}}
       ]}
       """
     try Data(tampered.utf8).write(to: directory.appendingPathComponent("diary.json"))
     let diary = Self.makeDiary(directory, Clock(Self.start))
     let rows = try Self.summaryRecords(await diary.snapshot())
-    #expect(rows.count == 1)
+    #expect(rows.count == 3)
+    // Newest first: 14:13:22Z, 14:13:21Z, 14:13:20Z.
     #expect(
       rows[0]["summary"] as? [String: String] == [
-        "outcome": "failed", "provider_kind": "local", "provider": "[REDACTED]",
-        "failure_reason": "truncated",
+        "outcome": "failed", "provider_kind": "local",
+      ])
+    #expect(
+      rows[1]["summary"] as? [String: String] == [
+        "outcome": "written", "provider_kind": "hosted", "provider": "openAI",
+      ])
+    #expect(
+      rows[2]["summary"] as? [String: String] == [
+        "outcome": "failed", "provider_kind": "local", "failure_reason": "truncated",
+      ])
+
+    let invalidDirect = DiagnosticsDiary.meetingSummaryEvent(properties: [
+      "outcome": "failed", "provider_kind": "secret",
+    ])
+    #expect(invalidDirect == nil)
+    let scrubbedDirect = try #require(
+      DiagnosticsDiary.meetingSummaryEvent(properties: [
+        "outcome": "written", "provider_kind": "hosted", "provider": "secret note",
+        "failure_reason": "empty",
+      ]))
+    #expect(
+      scrubbedDirect.fields == [
+        "outcome": .string("written"), "provider_kind": .string("hosted"),
       ])
   }
 }
