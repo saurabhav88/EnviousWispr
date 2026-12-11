@@ -74,6 +74,24 @@ struct PasteTelemetryPayloadTests {
     #expect(extra["paste.target_element_subrole_status"] as? String == "unavailable")
   }
 
+  @Test(
+    "An ordinary app's skipped subrole reports not_read, never missing (#5312)",
+    .tags(.observabilityContract))
+  func ordinaryAppSkippedSubroleReportsNotRead() {
+    let extra = PasteCascadeExecutor.clipboardOnlyTelemetryExtra(
+      tiersAttempted: ["cgevent"], focus: .textField, targetBundleID: "com.apple.TextEdit",
+      accessibilityTrusted: true,
+      targetDiagnostics: PasteElementDiagnostics(
+        role: "AXTextArea", subrole: nil, roleSource: "captured_target",
+        subroleStatus: "not_read", subroleRead: .unreadable),
+      tierFailures: [:])
+
+    #expect(extra["paste.target_element_role"] as? String == "AXTextArea")
+    #expect(extra["paste.target_element_subrole"] is NSNull)
+    #expect(extra["paste.target_element_role_source"] as? String == "captured_target")
+    #expect(extra["paste.target_element_subrole_status"] as? String == "not_read")
+  }
+
   @Test("AX role diagnostics are capped and scrubbed before telemetry")
   func axRoleDiagnosticsAreCappedAndScrubbed() {
     let longRole = "AX" + String(repeating: "VeryLongRole", count: 20)
@@ -231,8 +249,6 @@ struct PasteTelemetryPayloadTests {
       PasteCascadeExecutor.MenuPasteProbe.depthLimited.focusClassLabel
         == "non_text_menu_depth_limit")
   }
-
-
 
   private func assertNoContentLikeKeys(_ extra: [String: Any]) {
     for key in extra.keys {
