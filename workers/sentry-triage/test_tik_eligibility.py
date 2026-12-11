@@ -1673,7 +1673,7 @@ def test_v3_prompt_wiring_is_present():
     assert "`incomplete_results` was not `true`" in p
     assert '"issue_event_count"' in p
     assert "skipped because the event has no search term" in p and "mv -f /tmp/tik-refs.new /tmp/tik-refs.txt" in p
-    assert "within 10 minutes of the issue's CURRENT `closed_at`" in p and "`state_reason` must be `completed`" in p
+    assert "a `tik-close` stamp at or after `closed_at` and no more than 10 minutes after it" in p and "`state_reason` must be `completed`" in p
     assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
     assert "only when its `class` is `fixed` or `fixed-merged-unreleased`" in p and "receipt pending" in p
     assert "Set the receipts aside" in p and "one of the receipts set aside in item 1" in p
