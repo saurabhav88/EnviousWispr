@@ -531,53 +531,10 @@ public final class HotkeyService {
   /// (`nil` while no listener ingress is live, so config flips during storm cooldown, retry waits,
   /// or refused-removal orphaned-hold checks never bypass their timers, #5060).
   private var installedListenerIncludesMouseClicks: Bool?
-  private struct RecentKeyboardDisconnect {
-    var entryID: UInt64
-    var keyboardType: Int64?
-    var timestamp: TimeInterval
-  }
-
-  /// Maximum gap between an `IOKit` `kIOTerminatedNotification` and the `CGEventTap`
-  /// `IOHIDKeyboardFilter::stopStickyKey()` release reaching `@MainActor` (#5060).
-  private static let stickyDisconnectCoincidenceWindow: TimeInterval = 0.25
-
-  /// Candidate HID keyboards matching the `keyboardType` (`HIDSubinterfaceID`) that latched/locked
-  /// the current Sticky Keys episode, plus recently observed `IOKit` keyboard terminations (#5060).
-  private var stickyCandidateKeyboards: Set<ConnectedKeyboard> = []
-  private var recentKeyboardDisconnects: [RecentKeyboardDisconnect] = []
-  private var consumedDisconnectEntryIDs: Set<UInt64> = []
+  private let stickyDisconnectTracker: StickyKeyboardDisconnectTracker
 
   private func resetStickyDisconnectTracking() {
-    stickyCandidateKeyboards.removeAll()
-    recentKeyboardDisconnects.removeAll()
-    consumedDisconnectEntryIDs.removeAll()
-  }
-
-  private static func matchesStickyKeyboardType(
-    _ deviceKeyboardType: Int64?, eventKeyboardType: Int64?
-  ) -> Bool {
-    guard let deviceKeyboardType, let eventKeyboardType else { return true }
-    return deviceKeyboardType == eventKeyboardType
-  }
-
-  private func matchingConnectedKeyboards(for eventKeyboardType: Int64?) -> Set<ConnectedKeyboard> {
-    effects.connectedKeyboards().filter {
-      Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: eventKeyboardType)
-    }
-  }
-
-  private func handleKeyboardDisconnected(
-    _ keyboard: ConnectedKeyboard, reportedTimestamp: TimeInterval?
-  ) {
-    stickyCandidateKeyboards.remove(keyboard)
-    if consumedDisconnectEntryIDs.remove(keyboard.entryID) != nil {
-      return
-    }
-    let stamp = reportedTimestamp ?? uptime()
-    recentKeyboardDisconnects.removeAll { abs(stamp - $0.timestamp) > 2.0 }
-    recentKeyboardDisconnects.append(
-      RecentKeyboardDisconnect(
-        entryID: keyboard.entryID, keyboardType: keyboard.keyboardType, timestamp: stamp))
+    stickyDisconnectTracker.reset()
   }
 
   /// Discrete mouse clicks are tapped only while Sticky Keys Toggle tap is actively eligible
@@ -755,6 +712,8 @@ public final class HotkeyService {
     self.listenerRetryScheduler = scheduler
     self.stickyKeysReader = stickyKeysReader
     self.stickyPasteAllowanceBox = StickyPasteAllowanceBox(stickyKeysReader: stickyKeysReader)
+    self.stickyDisconnectTracker = StickyKeyboardDisconnectTracker(
+      uptime: uptime, connectedKeyboards: { effects.connectedKeyboards() })
     self.engine = RecordGestureEngine(
       binding: .keyboard(
         keyCode: ShortcutRole.record.defaultKeyCode, modifiers: ShortcutRole.record.defaultModifiers
@@ -1727,7 +1686,8 @@ public final class HotkeyService {
     // The ingress belongs to this installation alone: its own tracker, routes and sweep.
     let ingress = KeyboardListenerIngress(
       installation: generation, engine: engine, reader: effects.keyStateReader, clock: uptime,
-      scheduler: listenerRetryScheduler,
+      scheduler: listenerRetryScheduler, stickyDisconnectTracker: stickyDisconnectTracker,
+      osStickyKeysReader: stickyKeysReader,
       toMain: { [weak self] edge in
         DispatchQueue.main.async { [weak self] in
           MainActor.assumeIsolated { self?.handleListenerEdge(edge) }
@@ -1763,8 +1723,8 @@ public final class HotkeyService {
       installedListenerIncludesMouseClicks = includeMouseClicks
       resetStickyDisconnectTracking()
       if includeMouseClicks {
-        effects.startKeyboardDisconnectMonitor { [weak self] keyboard, stamp in
-          self?.handleKeyboardDisconnected(keyboard, reportedTimestamp: stamp)
+        effects.startKeyboardDisconnectMonitor { [stickyDisconnectTracker] keyboard, stamp in
+          stickyDisconnectTracker.noteKeyboardDisconnected(keyboard, reportedTimestamp: stamp)
         }
       }
       listenerFailureReported = false
@@ -2545,51 +2505,7 @@ public final class HotkeyService {
     case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
-      // #5060 (§3.4, §12): attribute Sticky Keys latch/lock episodes by hardware `keyboardType`
-      // (`HIDSubinterfaceID`) and live `IOHIDEventDriver` termination causality so unplugging the
-      // locking keyboard suppresses its `IOHIDKeyboardFilter::stopStickyKey()` flush while
-      // unplugging an unrelated keyboard preserves the genuine third tap on a remaining keyboard.
-      switch edge.stickyEdgeKind {
-      case .latchFromClear:
-        recentKeyboardDisconnects.removeAll()
-        stickyCandidateKeyboards =
-          edge.isHardwareHID ? matchingConnectedKeyboards(for: edge.keyboardType) : []
-      case .lockOrRepeat:
-        if edge.isHardwareHID {
-          stickyCandidateKeyboards.formUnion(matchingConnectedKeyboards(for: edge.keyboardType))
-        } else {
-          stickyCandidateKeyboards.removeAll()
-        }
-      case .unlockToClear:
-        let candidates = stickyCandidateKeyboards
-        stickyCandidateKeyboards = stickyCandidateKeyboards.filter {
-          !Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: edge.keyboardType)
-        }
-        var keyboardDisconnected = false
-        if edge.isHardwareHID {
-          let currentIDs = Set(effects.connectedKeyboards().map(\.entryID))
-          let matchingCandidates = candidates.filter {
-            Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: edge.keyboardType)
-          }
-          if let vanished = matchingCandidates.first(where: { !currentIDs.contains($0.entryID) }) {
-            if consumedDisconnectEntryIDs.count > 16 { consumedDisconnectEntryIDs.removeAll() }
-            consumedDisconnectEntryIDs.insert(vanished.entryID)
-            keyboardDisconnected = true
-          } else {
-            let eventStamp = edge.timestamp ?? uptime()
-            if let idx = recentKeyboardDisconnects.firstIndex(where: {
-              Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: edge.keyboardType)
-                && abs(eventStamp - $0.timestamp) <= Self.stickyDisconnectCoincidenceWindow
-            }) {
-              recentKeyboardDisconnects.remove(at: idx)
-              keyboardDisconnected = true
-            }
-          }
-        }
-        if !stickyKeysReader() || keyboardDisconnected { return }
-      case nil:
-        break
-      }
+      if edge.isStickyUnlockToggle, !stickyKeysReader() { return }
       // #5005 §3.9 R3-3: a Translate press classified before an eligibility change is stale.
       guard
         engine.translateWorkIsCurrent(

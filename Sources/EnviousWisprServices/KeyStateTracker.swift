@@ -144,6 +144,10 @@ package struct KeyStateTracker: Equatable, Sendable {
     sideMasks[key]?.family ?? 0
   }
 
+  package static func sideBit(forKey key: UInt16) -> UInt64 {
+    sideMasks[key]?.own ?? 0
+  }
+
   /// Clear any tracked physical holds or ambiguity for `flag`'s modifier family when Sticky Keys
   /// Toggle tap takes over that family (#5060).
   package mutating func forgetModifierFamily(_ flag: NSEvent.ModifierFlags) {

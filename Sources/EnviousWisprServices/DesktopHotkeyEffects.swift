@@ -228,7 +228,7 @@ package enum KeyboardListenerStartFailure: String, Error, Sendable {
 
 /// The OS calls hotkey policy needs, and nothing else.
 @MainActor
-package protocol DesktopHotkeyEffects: AnyObject {
+package protocol DesktopHotkeyEffects: AnyObject, Sendable {
   /// Install the process-wide Carbon hotkey handler.
   ///
   /// Contractual: the adapter owns the callback box the C trampoline receives.
@@ -267,8 +267,8 @@ package protocol DesktopHotkeyEffects: AnyObject {
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] { get }
 
   /// Currently connected HID keyboards (`GD_Keyboard` registry entry ID + `HIDSubinterfaceID`),
-  /// read on `@MainActor` without opening any HID device or triggering Input Monitoring (#5060).
-  func connectedKeyboards() -> Set<ConnectedKeyboard>
+  /// read from any thread without opening any HID device or triggering Input Monitoring (#5060).
+  nonisolated func connectedKeyboards() -> Set<ConnectedKeyboard>
 
   /// Watch `IOHIDEventDriver` terminations on `@MainActor` while Sticky Keys Toggle tap is active
   /// so disconnecting an unused keyboard never suppresses a later third tap on a remaining keyboard
@@ -298,7 +298,7 @@ extension DesktopHotkeyEffects {
     installKeyboardListener(includeMouseClicks: false, sink)
   }
 
-  package func connectedKeyboards() -> Set<ConnectedKeyboard> { [] }
+  nonisolated package func connectedKeyboards() -> Set<ConnectedKeyboard> { [] }
   package func startKeyboardDisconnectMonitor(
     _: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
   ) {}

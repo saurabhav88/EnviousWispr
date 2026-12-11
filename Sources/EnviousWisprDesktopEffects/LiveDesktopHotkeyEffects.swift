@@ -195,9 +195,9 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
   }
 
   /// Active HID keyboards (`kHIDPage_GenericDesktop` / `kHIDUsage_GD_Keyboard`, excluding mice,
-  /// trackpads, and consumer-control audio devices), read on `@MainActor` without opening any HID
+  /// trackpads, and consumer-control audio devices), read without opening any HID
   /// device or triggering Input Monitoring (#5060).
-  package func connectedKeyboards() -> Set<ConnectedKeyboard> {
+  nonisolated package func connectedKeyboards() -> Set<ConnectedKeyboard> {
     var iter: io_iterator_t = 0
     guard
       IOServiceGetMatchingServices(
@@ -205,12 +205,10 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
     else { return [] }
     defer { IOObjectRelease(iter) }
     var keyboards: Set<ConnectedKeyboard> = []
-    let activeBox = disconnectMonitor?.box.takeUnretainedValue()
     while case let service = IOIteratorNext(iter), service != 0 {
       defer { IOObjectRelease(service) }
       guard let keyboard = Self.readConnectedKeyboard(service) else { continue }
       keyboards.insert(keyboard)
-      activeBox?.knownKeyboards[keyboard.entryID] = keyboard
     }
     return keyboards
   }
@@ -250,7 +248,7 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
     disconnectMonitor = nil
   }
 
-  fileprivate static func readConnectedKeyboard(_ service: io_service_t) -> ConnectedKeyboard? {
+  nonisolated fileprivate static func readConnectedKeyboard(_ service: io_service_t) -> ConnectedKeyboard? {
     let primaryPage =
       IORegistryEntryCreateCFProperty(
         service, "PrimaryUsagePage" as CFString, kCFAllocatorDefault, 0
@@ -290,7 +288,7 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
     return ConnectedKeyboard(entryID: entryID, keyboardType: subinterfaceID ?? fallbackAltID)
   }
 
-  private static func cfInt64(_ value: Any?) -> Int64? {
+  nonisolated private static func cfInt64(_ value: Any?) -> Int64? {
     if let n = value as? Int64 { return n }
     if let n = value as? Int { return Int64(n) }
     if let n = value as? NSNumber { return n.int64Value }
@@ -429,7 +427,8 @@ private final class KeyboardDisconnectMonitorBox {
       var entryID: UInt64 = 0
       let hasID = IORegistryEntryGetRegistryEntryID(service, &entryID) == KERN_SUCCESS
       if hasID, let known = knownKeyboards.removeValue(forKey: entryID) {
-        callback(known, nil)
+        callback(known.keyboardType == nil
+          ? LiveDesktopHotkeyEffects.readConnectedKeyboard(service) ?? known : known, nil)
       } else if let keyboard = LiveDesktopHotkeyEffects.readConnectedKeyboard(service) {
         knownKeyboards.removeValue(forKey: keyboard.entryID)
         callback(keyboard, nil)

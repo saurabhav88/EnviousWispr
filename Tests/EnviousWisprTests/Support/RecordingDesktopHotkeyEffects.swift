@@ -133,7 +133,7 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   private var keyboardDisconnectHandler:
     (@MainActor (ConnectedKeyboard, TimeInterval?) -> Void)?
 
-  func connectedKeyboards() -> Set<ConnectedKeyboard> {
+  nonisolated func connectedKeyboards() -> Set<ConnectedKeyboard> {
     connectedKeyboardsState.withLock { $0 }
   }
 

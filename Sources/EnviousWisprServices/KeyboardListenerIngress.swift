@@ -262,12 +262,18 @@ package final class KeyboardListenerIngress: Sendable {
   private let scheduler: RecordGestureEngine.Scheduler
   private let toMain: @Sendable (MainEdge) -> Void
   private let observe: @Sendable (Observation) -> Void
+  private let stickyDisconnectTracker: StickyKeyboardDisconnectTracker?
+  /// macOS Sticky Keys switch. Physical Left+Right overlap rules apply only while it is off:
+  /// with it on, another keyboard's latched side also sets the aggregate side bits (#5060).
+  private let osStickyKeysReader: @Sendable () -> Bool
   private let state = OSAllocatedUnfairLock(initialState: State())
 
   package init(
     installation: UInt64, engine: RecordGestureEngine,
     reader: @escaping @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading],
     clock: @escaping RecordGestureEngine.Clock, scheduler: @escaping RecordGestureEngine.Scheduler,
+    stickyDisconnectTracker: StickyKeyboardDisconnectTracker? = nil,
+    osStickyKeysReader: @escaping @Sendable () -> Bool = { false },
     toMain: @escaping @Sendable (MainEdge) -> Void,
     observe: @escaping @Sendable (Observation) -> Void = { _ in },
     afterReconcileCommitForTesting: (@Sendable () -> Void)? = nil,
@@ -282,6 +288,8 @@ package final class KeyboardListenerIngress: Sendable {
     self.scheduler = scheduler
     self.toMain = toMain
     self.observe = observe
+    self.stickyDisconnectTracker = stickyDisconnectTracker
+    self.osStickyKeysReader = osStickyKeysReader
   }
 
   // MARK: - Lifecycle
@@ -303,6 +311,7 @@ package final class KeyboardListenerIngress: Sendable {
     let timers = state.withLock { s -> [RecordGestureEngine.TimerHandle] in
       s.closed = true
       s.stickyPhase = .clear
+      stickyDisconnectTracker?.clearCandidates()
       s.phaseGeneration &+= 1
       s.pending.removeAll()
       Self.forgetSpace(&s)
@@ -449,6 +458,7 @@ package final class KeyboardListenerIngress: Sendable {
         info: StickyKeysModifierPolicy.FamilyInfo
       )? in
       guard !s.closed else { return nil }
+      stickyDisconnectTracker?.clearCandidates()
       if let enabledOverride { s.stickyTapEnabled = enabledOverride }
       s.stickyConfigEpoch &+= 1
       s.phaseGeneration &+= 1
@@ -496,6 +506,7 @@ package final class KeyboardListenerIngress: Sendable {
         }
         return nil
       }
+      stickyDisconnectTracker?.clearCandidates()
       let wasClear = s.stickyPhase == .clear
       s.stickyPhase = .unknown(info)
       s.phaseGeneration &+= 1
@@ -562,6 +573,7 @@ package final class KeyboardListenerIngress: Sendable {
       state.withLock { s in
         s.stickyPhase = .clear
         s.phaseGeneration &+= 1
+        stickyDisconnectTracker?.clearCandidates()
       }
     }
     return .pass
@@ -595,6 +607,31 @@ package final class KeyboardListenerIngress: Sendable {
     let handled = clock()
     let classification = engine.listenerClassification()
     let stickyInfo = Self.stickyRecordKey(classification)
+    let isDedicatedHardware = event.isHardwareHID
+      && stickyInfo.map { ModifierKeyCodes.flag(for: event.keyCode) == $0.flag } == true
+    let source = StickySourceKey(for: event)
+    let familyOnOutsideLock = stickyInfo.map { (event.rawFlags & UInt64($0.flag.rawValue)) != 0 }
+    let isDedicated = stickyInfo.map { ModifierKeyCodes.flag(for: event.keyCode) == $0.flag } == true
+    let osStickyKeysOn = isDedicated && osStickyKeysReader()
+    let activePhase: StickySourcePhase? =
+      isDedicatedHardware
+      ? state.withLock { s in
+        if case .active(_, let sources) = s.stickyPhase { return sources[source] } else { return nil }
+      } : nil
+    // A keyboard's disconnect flush is a release of its own side (or of a locked or
+    // post-key latch). A press of that side is a real tap and never disconnect evidence.
+    let ownSideBit = KeyStateTracker.sideBit(forKey: event.keyCode)
+    let ownSideSet = ownSideBit != 0 && (event.rawFlags & ownSideBit) != 0
+    let flushEligible: Bool
+    switch activePhase {
+    case nil: flushEligible = false
+    case .locked, .pendingPostKeyUnlatch: flushEligible = true
+    case .latched: flushEligible = !ownSideSet || familyOnOutsideLock == false
+    }
+    let disconnectFlush = flushEligible && stickyDisconnectTracker?.consumeDisconnectFlushIfPresent(
+      keyboardType: event.keyboardType, eventTimestamp: event.timestamp) == true
+    let connectedKeyboards = isDedicatedHardware && !disconnectFlush && familyOnOutsideLock == true
+      ? stickyDisconnectTracker?.connectedKeyboardSnapshot() : nil
     let syntheticClearObs =
       stickyInfo.flatMap {
         (event.rawFlags & UInt64($0.flag.rawValue)) == 0
@@ -603,6 +640,9 @@ package final class KeyboardListenerIngress: Sendable {
     resyncOrdinaryIfNeeded(except: nil)
     let disposition = state.withLock { s -> KeyboardEventDisposition in
       guard !s.closed else { return .pass }
+      defer {
+        if case .active = s.stickyPhase {} else { stickyDisconnectTracker?.clearCandidates() }
+      }
       let verifiedClearOnOff = Self.isVerifiedClear(
         event: event, observation: syntheticClearObs, in: s)
       s.inputSequence &+= 1
@@ -635,7 +675,8 @@ package final class KeyboardListenerIngress: Sendable {
       // Dedicated Sticky Keys record family (#5060): skip tracker.ingest so tracker.held stays
       // empty and 5 s reconciliation sweeps never fabricate releases for latched/locked keys.
       let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
-      let bothSidesHeld = (event.rawFlags & info.familySideBits) == info.familySideBits
+      let bothSidesHeld =
+        !osStickyKeysOn && (event.rawFlags & info.familySideBits) == info.familySideBits
       func emitToggle(_ kind: MainEdge.StickyEdgeKind) {
         var edge = mainEdge(.record, info.keyCode, isPress: true, classification.generation)
         edge.translateEligibilityRevision = classification.translateEligibilityRevision
@@ -645,11 +686,20 @@ package final class KeyboardListenerIngress: Sendable {
         edge.isHardwareHID = event.isHardwareHID
         s.pending.append(.main(edge))
       }
-      let source = StickySourceKey(for: event)
       let allFamilyBitsClear = !familyOn && (event.rawFlags & info.familySideBits) == 0
+      let thisSideBit = KeyStateTracker.sideBit(forKey: event.keyCode)
+      let thisSideReleasedWhileOtherHeld = !osStickyKeysOn && thisSideBit != 0
+        && (event.rawFlags & info.familySideBits) != 0
+        && (event.rawFlags & thisSideBit) == 0
       func setSources(_ sources: [StickySourceKey: StickySourcePhase]) {
         s.stickyPhase = sources.isEmpty ? .clear : .active(info: info, sources: sources)
         s.phaseGeneration &+= 1
+        if sources.isEmpty { stickyDisconnectTracker?.clearCandidates() }
+      }
+      func recordHardware(_ resetEpisode: Bool) {
+        guard event.isHardwareHID, let connectedKeyboards else { return }
+        stickyDisconnectTracker?.recordMatchingConnectedKeyboards(
+          connectedKeyboards, keyboardType: event.keyboardType, resetEpisode: resetEpisode)
       }
       func pruneHardwareLatchesIfAllClear(_ sources: inout [StickySourceKey: StickySourcePhase]) {
         guard event.isHardwareHID, allFamilyBitsClear else { return }
@@ -664,23 +714,42 @@ package final class KeyboardListenerIngress: Sendable {
         if !familyOn, verifiedClearOnOff {
           s.stickyPhase = .clear
           s.phaseGeneration &+= 1
+          stickyDisconnectTracker?.clearCandidates()
         }
         return .pass
       case .clear:
         if familyOn {
           setSources([source: .latched(physicalOverlap: bothSidesHeld)])
           emitToggle(.latchFromClear)
+          if !bothSidesHeld { recordHardware(true) }
         }
         return .consume
       case .active(_, var sources):
+        if disconnectFlush, sources[source] != nil {
+          sources.removeValue(forKey: source)
+          setSources(sources)
+          return .consume
+        }
         switch sources[source] {
         case nil:
           if familyOn {
+            if thisSideReleasedWhileOtherHeld { return .consume }
+            if bothSidesHeld {
+              sources[source] = .latched(physicalOverlap: true)
+              for (key, phase) in sources where key.isHardwareHID {
+                if case .latched(physicalOverlap: false) = phase {
+                  sources[key] = .latched(physicalOverlap: true)
+                }
+              }
+              setSources(sources)
+              return .consume
+            }
             let kind: MainEdge.StickyEdgeKind =
               sources.isEmpty ? .latchFromClear : .lockOrRepeat
             sources[source] = .latched(physicalOverlap: bothSidesHeld)
             setSources(sources)
             emitToggle(kind)
+            recordHardware(sources.count == 1)
           } else if allFamilyBitsClear {
             let before = sources
             pruneHardwareLatchesIfAllClear(&sources)
@@ -689,6 +758,7 @@ package final class KeyboardListenerIngress: Sendable {
           return .consume
         case .latched(let physicalOverlap):
           if familyOn {
+            if thisSideReleasedWhileOtherHeld { return .consume }
             // Physical Left+Right overlap while Sticky Keys is off keeps .latched across both the
             // second press and the first side's release without advancing to .locked or duplicating.
             if bothSidesHeld {
@@ -700,6 +770,7 @@ package final class KeyboardListenerIngress: Sendable {
               sources[source] = .locked(repeats: 1)
               setSources(sources)
               emitToggle(.lockOrRepeat)
+              recordHardware(false)
             }
           } else if allFamilyBitsClear {
             sources.removeValue(forKey: source)
@@ -854,6 +925,9 @@ package final class KeyboardListenerIngress: Sendable {
     resyncOrdinaryIfNeeded(except: event.keyCode)
     let (step, strippedBits) = state.withLock { s -> (SpaceStep, UInt64?) in
       guard !s.closed else { return (.none, nil) }
+      defer {
+        if case .active = s.stickyPhase {} else { stickyDisconnectTracker?.clearCandidates() }
+      }
       let verifiedUnflaggedClear = Self.isVerifiedClear(
         event: event, observation: syntheticClearObs, in: s)
       s.ordinarySequence &+= 1
@@ -985,6 +1059,9 @@ package final class KeyboardListenerIngress: Sendable {
       }
     return state.withLock { s -> KeyboardEventDisposition in
       guard !s.closed else { return .pass }
+      defer {
+        if case .active = s.stickyPhase {} else { stickyDisconnectTracker?.clearCandidates() }
+      }
       let verifiedUnflaggedClear = Self.isVerifiedClear(
         event: event, observation: syntheticClearObs, in: s)
       s.stickyEventSequence &+= 1

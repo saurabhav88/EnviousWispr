@@ -37,6 +37,7 @@ struct KeyboardListenerIngressTests {
     let observations = OSAllocatedUnfairLock<[KeyboardListenerIngress.Observation]>(
       initialState: [])
     var effects: [String] = []
+    let osStickyKeys = OSAllocatedUnfairLock(initialState: false)
     private(set) var ingress: KeyboardListenerIngress!
 
     init(mode: RecordingMode = .pushToTalk, bindings: ShortcutBindings? = nil) {
@@ -79,6 +80,7 @@ struct KeyboardListenerIngressTests {
       let afterAccepted = self.afterAccepted
       let beforeMain = self.beforeMain
       let observations = self.observations
+      let osStickyKeys = self.osStickyKeys
       return KeyboardListenerIngress(
         installation: installation, engine: engine,
         reader: { keys in
@@ -95,6 +97,7 @@ struct KeyboardListenerIngressTests {
           return readings.withLock { r in keys.reduce(into: [:]) { $0[$1] = r[$1] ?? .unknown } }
         },
         clock: clock.uptime, scheduler: timers.scheduler,
+        osStickyKeysReader: { osStickyKeys.withLock { $0 } },
         toMain: { edge in
           beforeMain.withLock { $0 }?()
           mainEdges.withLock { $0.append(edge) }
@@ -1562,6 +1565,130 @@ struct KeyboardListenerIngressTests {
 
   // MARK: - Sticky Keys Toggle tap (#5060)
 
+  @Test("Two keyboards sharing Option retire only the disconnected lock")
+  func stickyDisconnectWhileAnotherKeyboardKeepsOptionSet() async throws {
+    let (service, effects) = makeHotkeyService(stickyKeysReader: { true })
+    let left = ModifierKeyCodes.leftOption
+    let flag = ListenerKeyboard.rawFlags([left])
+    effects.keyStates.withLock {
+      $0[left] = .up
+      $0[ModifierKeyCodes.rightOption] = .up
+    }
+    effects.connectedKeyboardsState.withLock {
+      $0 = [ConnectedKeyboard(entryID: 1, keyboardType: 91),
+            ConnectedKeyboard(entryID: 2, keyboardType: 40)]
+    }
+    let (settled, continuation) = AsyncStream<Void>.makeStream()
+    var toggles = 0
+    service.onToggleRecording = { _ in toggles += 1 }
+    service.onQueuedToggleSettledForTesting = { continuation.yield() }
+    service.start()
+    service.stickyKeysModifierTap = true
+    let sink = try #require(effects.keyboardListenerDispositionSink)
+    var iterator = settled.makeAsyncIterator()
+    for (stamp, type) in [(20.0, Int64(40)), (20.1, 40), (20.2, 91)] {
+      #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
+        timestamp: stamp, keyboardType: type)) == .consume)
+      _ = await iterator.next()
+    }
+    #expect(toggles == 3)
+    effects.disconnectKeyboard(entryID: 2, at: 20.3)
+    #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
+      timestamp: 20.31, keyboardType: 40)) == .consume)
+    #expect(toggles == 3)
+    #expect(sink(KeyEventValue(kind: .keyDown, keyCode: Self.letterW, rawFlags: flag,
+      timestamp: 20.4, keyboardType: 91)) == .passStrippingFlags(
+        StickyKeysModifierPolicy.familyInfo(for: .keyboard(keyCode: left, modifiers: []))!.stripBits))
+    _ = sink(KeyEventValue(kind: .keyUp, keyCode: Self.letterW, rawFlags: flag,
+      timestamp: 20.5, keyboardType: 91))
+    #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: 0,
+      timestamp: 20.6, keyboardType: 91)) == .consume)
+    #expect(toggles == 3)
+    #expect(service.stickyPasteAllowanceBox.ignoredFlags().isEmpty)
+    service.stop()
+  }
+
+  @Test("Physical Option overlap across keyboards makes one toggle")
+  func stickyPhysicalOverlapAcrossKeyboards() async throws {
+    let left = ModifierKeyCodes.leftOption
+    let right = ModifierKeyCodes.rightOption
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: left, modifiers: [])
+    bindings.stickyRecordTapEnabled = true
+    let rig = Rig(mode: .toggle, bindings: bindings)
+    rig.readings.withLock { $0 = [left: .up, right: .up] }
+    rig.ingress.setStickyKeysTap(true)
+    let leftFlag = ListenerKeyboard.rawFlags([left])
+    let rightFlag = ListenerKeyboard.rawFlags([right])
+    for (code, flags, stamp, type) in [
+      (left, leftFlag, 30.0, Int64(91)),
+      (right, leftFlag | rightFlag, 30.1, 40),
+      (left, rightFlag, 30.2, 91),
+      (right, UInt64(0), 30.3, 40),
+    ] {
+      #expect(await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: code,
+        rawFlags: flags, timestamp: stamp, keyboardType: type), at: stamp) == .consume)
+    }
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
+      rawFlags: leftFlag, timestamp: 30.4, keyboardType: 91), at: 30.4)
+    #expect(rig.mainEdges.withLock { $0 }.count == 2)
+  }
+
+  @Test("With macOS Sticky Keys on, a tap on a second keyboard still toggles")
+  func stickyOnSecondKeyboardTapIsNotOverlap() async throws {
+    let left = ModifierKeyCodes.leftOption
+    let right = ModifierKeyCodes.rightOption
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: left, modifiers: [])
+    bindings.stickyRecordTapEnabled = true
+    let rig = Rig(mode: .toggle, bindings: bindings)
+    rig.readings.withLock { $0 = [left: .up, right: .up] }
+    rig.osStickyKeys.withLock { $0 = true }
+    rig.ingress.setStickyKeysTap(true)
+    let both = ListenerKeyboard.rawFlags([left]) | ListenerKeyboard.rawFlags([right])
+    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
+      rawFlags: ListenerKeyboard.rawFlags([left]), timestamp: 40.0, keyboardType: 91), at: 40.0)
+    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: right,
+      rawFlags: both, timestamp: 40.1, keyboardType: 40), at: 40.1)
+    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
+      rawFlags: both, timestamp: 40.2, keyboardType: 91), at: 40.2)
+    #expect(rig.mainEdges.withLock { $0 }.count == 3)
+  }
+
+  @Test("A lock tap is not swallowed when an unused keyboard vanished")
+  func stickyLockTapSurvivesUnrelatedVanishedKeyboard() async throws {
+    let (service, effects) = makeHotkeyService(stickyKeysReader: { true })
+    let left = ModifierKeyCodes.leftOption
+    let flag = ListenerKeyboard.rawFlags([left])
+    effects.keyStates.withLock {
+      $0[left] = .up
+      $0[ModifierKeyCodes.rightOption] = .up
+    }
+    effects.connectedKeyboardsState.withLock {
+      $0 = [ConnectedKeyboard(entryID: 1, keyboardType: 40),
+            ConnectedKeyboard(entryID: 2, keyboardType: 40)]
+    }
+    let (settled, continuation) = AsyncStream<Void>.makeStream()
+    var toggles = 0
+    service.onToggleRecording = { _ in toggles += 1 }
+    service.onQueuedToggleSettledForTesting = { continuation.yield() }
+    service.start()
+    service.stickyKeysModifierTap = true
+    let sink = try #require(effects.keyboardListenerDispositionSink)
+    var iterator = settled.makeAsyncIterator()
+    _ = sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
+      timestamp: 50.0, keyboardType: 40))
+    _ = await iterator.next()
+    // Keyboard 2 leaves the registry before its IOKit note reaches main.
+    effects.connectedKeyboardsState.withLock { $0 = [ConnectedKeyboard(entryID: 1, keyboardType: 40)] }
+    #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
+      timestamp: 50.1, keyboardType: 40)) == .consume)
+    _ = await iterator.next()
+    #expect(toggles == 2)
+    service.stop()
+  }
+
   @Test("Sticky Keys 3-tap cycle, fast stop, physical overlap, stripping, and click/gap recovery")
   func stickyKeysIngressStateMachineAndStripping() async throws {
     let leftOpt = ModifierKeyCodes.leftOption
@@ -1980,7 +2107,6 @@ struct KeyboardListenerIngressTests {
         KeyEventValue(
           kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 11.205, keyboardType: 40))
         == .consume)
-    #expect(await edgeIter.next() == true)
     #expect(toggles == 10)
     #expect(pressedTelemetry == 10)
 
