@@ -2,6 +2,7 @@ import AppKit
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprPostProcessing
+import EnviousWisprServices
 import EnviousWisprStorage
 import Foundation
 import Testing
@@ -13,7 +14,7 @@ private final class ModalTestPanel: NSPanel {}
 /// #5194 / #4825 / #4898: Real AppKit modal boundary (`NSApp.runModal(for:)`).
 ///
 /// Proves on `origin/main` (parent RED) that `CenteredRelocationPresenter.showFailure` freezes
-/// `DispatchQueue.main` and `@MainActor` tasks past the 2.0 s AppHang timeout while open, and
+/// `DispatchQueue.main` and `@MainActor` tasks past the AppHang timeout (`ObservabilityBootstrap.appHangTimeout`) while open, and
 /// passes after migrating onto `MainRunLoopModal`. Also owns unit boundary checks that open live
 /// `NSApp.runModal(for:)` windows so the everyday test lane never invokes process-wide modal loops.
 @MainActor
@@ -38,7 +39,7 @@ struct MainRunLoopModalRealBoundaryTests {
   }
 
   @Test(
-    "CenteredRelocationPresenter.showFailure keeps DispatchQueue.main and @MainActor alive across >2.0s open",
+    "CenteredRelocationPresenter.showFailure keeps DispatchQueue.main and @MainActor alive across the AppHang timeout",
     .enabled(if: appKitAvailable))
   func showFailureDoesNotBlockMainQueueOrMainActor() async throws {
     try await assertHeartbeatsDuringModal { presenter in
@@ -47,7 +48,7 @@ struct MainRunLoopModalRealBoundaryTests {
   }
 
   @Test(
-    "CenteredRelocationPresenter.present keeps DispatchQueue.main and @MainActor alive across >2.0s open",
+    "CenteredRelocationPresenter.present keeps DispatchQueue.main and @MainActor alive across the AppHang timeout",
     .enabled(if: appKitAvailable))
   func presentMoveOfferDoesNotBlockMainQueueOrMainActor() async throws {
     try await assertHeartbeatsDuringModal { presenter in
@@ -447,8 +448,9 @@ struct MainRunLoopModalRealBoundaryTests {
     // Arm an independent RunLoop failsafe BEFORE launching presentationTask so that if a
     // regression ever runs a synchronous blocking NSApp.runModal directly on @MainActor, the
     // modal still exits and fails assertions instead of hanging the suite.
-    // deadline-fallback: stop any blocking modal loop after 5.0s
-    let failsafeTimer = Timer(timeInterval: 5.0, repeats: false) { _ in
+    // deadline-fallback: stop any blocking modal loop 3s after the AppHang timeout
+    let hangBound = ObservabilityBootstrap.appHangTimeout
+    let failsafeTimer = Timer(timeInterval: hangBound + 3.0, repeats: false) { _ in
       MainActor.assumeIsolated { NSApp.stopModal() }
     }
     RunLoop.main.add(failsafeTimer, forMode: .modalPanel)
@@ -502,7 +504,7 @@ struct MainRunLoopModalRealBoundaryTests {
     }
     defer { actorTask.cancel() }
 
-    let dismissTimer = Timer(timeInterval: 2.3, repeats: false) { _ in
+    let dismissTimer = Timer(timeInterval: hangBound + 0.3, repeats: false) { _ in
       MainActor.assumeIsolated {
         box.closedAt = ProcessInfo.processInfo.systemUptime - modalStart
         NSApp.stopModal()
@@ -518,7 +520,9 @@ struct MainRunLoopModalRealBoundaryTests {
     }
 
     let openDuration = try #require(box.closedAt)
-    #expect(openDuration >= 2.0, "modal closed too early (\(openDuration)s) to cross 2.0s AppHang bound")
+    #expect(
+      openDuration >= hangBound,
+      "modal closed too early (\(openDuration)s) to cross \(hangBound)s AppHang bound")
     #expect(mainQueueTimes.count >= 4, "expected >=4 DispatchQueue.main ticks while open, got \(mainQueueTimes.count)")
     #expect(mainActorTimes.count >= 4, "expected >=4 @MainActor ticks while open, got \(mainActorTimes.count)")
     #expect(MainRunLoopModal.isActive == false)

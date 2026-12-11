@@ -38,7 +38,7 @@ struct SentryMetricKitHangReportTests {
     return event
   }
 
-  @Test("Options: hang reports only, no raw payload, 2 s tracker still on")
+  @Test("Options: hang reports only, no raw payload, freeze tracker still on")
   func options() {
     let options = Options()
     ObservabilityBootstrap.configureSentryOptions(options, dsn: "https://key@o0.ingest.sentry.io/0")
@@ -161,7 +161,7 @@ struct SentryMetricKitHangReportTests {
     #expect(sent.exceptions?.first?.value == "MXHangDiagnostic hangDuration:7.4 sec")
   }
 
-  @Test("Other events are not repaired: a 2 s AppHang keeps release, dist, user and tags")
+  @Test("Other events are not repaired: a 5 s AppHang keeps release, dist, user and tags")
   func otherEventsUntouched() {
     let event = Self.hangEvent(appVersion: "2.6.1", appBuild: "2.6.1")
     event.exceptions?.first?.mechanism = Mechanism(type: "AppHang")
