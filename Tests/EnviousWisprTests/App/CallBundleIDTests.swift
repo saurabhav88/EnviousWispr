@@ -98,6 +98,15 @@ struct CallBundleIDTests {
         holderPID: 63046, ancestorPIDs: [61785], copies: copies, holderAppPath: yab) == 61785)
   }
 
+  /// #5319 review: Yab's Teams guest lobby is unverified, so Start by itself needs the joined
+  /// proof there, as in Chrome and Brave; Ask is unaffected.
+  @Test("Yab's Teams guest page needs proof of joining before an automatic start")
+  func yabTeamsGuestNeedsJoinedProof() {
+    #expect(
+      CallEvidenceReader.requiresJoinedTeamsGuest(
+        rule: .browser(.yab), family: .teams, room: "teams.live.com/light-meetings/launch?p=code"))
+  }
+
   @Test("A process no app in the catalog owns is not a call app")
   func unknownIsNotCallApp() {
     let path = "/Applications/Some Other App.app/Contents/MacOS/Some Other App"
