@@ -1480,6 +1480,10 @@ def _v3_cohort(data: dict, catalog):
     cnt = data.get("issue_event_count")
     if isinstance(cnt, str) and cnt.strip().isascii() and cnt.strip().isdigit():
         cnt = int(cnt.strip())
+    ids = [e.get("eventID") if isinstance(e, dict) else None for e in raw]
+    if not all(isinstance(i, str) and i.strip() for i in ids) or len(set(ids)) != len(ids):
+        # offset pages can repeat one event and drop another (codex review r11)
+        return None, "an event id is missing or repeated"
     if not (isinstance(cnt, int) and not isinstance(cnt, bool)) or cnt != len(raw):
         return None, "Sentry's event count does not match the events read"
     tags = {t for _, t in catalog}

@@ -2001,6 +2001,9 @@ SHA = "a17bd62be6a84d7d1827ddc9614adbbdb9215922"
 
 
 def dc3(events, **kw):
+    if isinstance(events, list):
+        events = [dict(e, eventID=e.get("eventID", f"ev{i}")) if isinstance(e, dict) else e
+                  for i, e in enumerate(events)]
     base = {**V3, "events": events, "events_truncated": False,
             "issue_event_count": len(events) if isinstance(events, list) else None,
             "duplicate_check": "none_found", "recent_releases": RECENT,
@@ -2315,6 +2318,16 @@ def test_v3_sentry_count_must_match_events_read():
     for cnt in (2, "2", None, "x", True, 1.0):
         assert dc3(evs, issue_event_count=cnt)["verdict"] == "create", cnt
         assert dc3(evs, issue_event_count=cnt, **linked({"v2.5.5": False}))["verdict"] == "create", cnt
+
+
+def test_v3_event_ids_must_be_present_and_unique():
+    a, b = old("2.5.5"), old("2.5.5")
+    a["eventID"] = b["eventID"] = "same"
+    assert dc3([a, b])["verdict"] == "create"
+    assert dc3([a, b], **linked({"v2.5.5": False}))["verdict"] == "create"
+    for bad in ("", 5, None):
+        e = old("2.5.5"); e["eventID"] = bad
+        assert dc3([e])["verdict"] == "create", bad
 
 
 def _run_all():
