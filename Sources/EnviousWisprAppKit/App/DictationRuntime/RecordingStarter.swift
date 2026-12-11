@@ -61,7 +61,7 @@ final class RecordingStarter {
     var holdsMintingGate = false
   }
 
-  /// #5060 — identifiable reservation across the entire idle Toggle start window (`micNeedsAsking`,
+  /// #5060: identifiable reservation across the entire idle Toggle start window (`micNeedsAsking`,
   /// `isSelectedModelInstalled`, `makeSessionConfig`) so a quick second Toggle tap cancels the
   /// in-flight start and releases its engine claim and minting gate immediately rather than getting
   /// refused by the first tap's claim and letting recording start after the user tapped to stop.
@@ -1147,7 +1147,7 @@ final class RecordingStarter {
     // or CoreAudio restart during `isSelectedModelInstalled` or `makeSessionConfig` cancels cleanly
     // (cleaning any armed recovery key) instead of opening the microphone after the reset.
     let toggleEntryLifecycleGeneration = audioCapture.audioLifecycleGeneration
-    // #2648 / #3973 C1 / #5060 — held inside `activeToggleStart` from entry (or the claim below)
+    // #2648 / #3973 C1 / #5060: held inside `activeToggleStart` from entry (or the claim below)
     // until either the mint hands the token to the lifecycle coordinator or `retireToggleStart`
     // releases it on early cancellation or exit.
     let toggleStartID: UInt64? =
