@@ -1669,13 +1669,93 @@ struct KeyboardListenerIngressTests {
     #expect(rig.mainEdges.withLock { $0 }.count == 1)
     #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
 
-    // 4. Clear click clears .locked -> .clear; non-up startup & gap enter .unknown with 0 toggles.
+    // 3b (R5-1): Per-keyboard independent latch — Tap 1 on built-in (91) + Tap 1 on external (40)
+    // toggles twice (start + stop) while keeping BOTH keyboards `.latched` (neither `.locked`), so
+    // ordinary typing + post-key unlatches emit zero spurious toggles.
+    rig.mainEdges.withLock { $0.removeAll() }
     _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503),
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502.4,
+        keyboardType: 91), at: 2.4)
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502.5,
+        keyboardType: 40), at: 2.5)
+    #expect(rig.mainEdges.withLock { $0 }.count == 2)
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .keyDown, keyCode: Self.letterW, rawFlags: leftFlag, timestamp: 502.55,
+          keyboardType: 91), at: 2.55) == .passStrippingFlags(info.stripBits))
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .keyUp, keyCode: Self.letterW, rawFlags: leftFlag, timestamp: 502.56,
+        keyboardType: 91), at: 2.56)
+    // Post-key unlatch on 91 (even while 40 still holds aggregate Option flag) + final unlatch on 40:
+    // zero extra toggles.
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502.57,
+        keyboardType: 91), at: 2.57)
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 502.6, keyboardType: 40),
+      at: 2.6)
+    #expect(rig.mainEdges.withLock { $0 }.count == 2)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+
+    // 4. Clear click clears .locked -> .clear; unverified synthetic input (`!isHardwareHID`) while
+    // hardware modifier still reads `.down` preserves hardware `.locked`, stripping, and 3rd tap,
+    // while synthetic Voice Control Option taps still toggle cleanly (R5-2).
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503, keyboardType: 91),
       at: 3.0)
     _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.1),
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.05,
+        keyboardType: 91), at: 3.05)
+    rig.readings.withLock { $0 = [leftOpt: .down, rightOpt: .up] }
+    rig.mainEdges.withLock { $0.removeAll() }
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 503.07, isHardwareHID: false),
+        at: 3.07) == .pass)
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .keyDown, keyCode: Self.letterW, rawFlags: 0, timestamp: 503.08,
+          isHardwareHID: false), at: 3.08) == .pass)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: leftFlag, timestamp: 503.09),
+        at: 3.09) == .passStrippingFlags(info.stripBits))
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 503.1, keyboardType: 91),
       at: 3.1)
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+    rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
+    // Synthetic Voice Control Option tap (`!isHardwareHID`, down + up) toggles once cleanly.
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.12,
+        isHardwareHID: false), at: 3.12)
+    _ = await rig.answer(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 503.14,
+        isHardwareHID: false), at: 3.14)
+    #expect(rig.mainEdges.withLock { $0 }.count == 2)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+    // Hardware clear click clears `.locked` -> `.clear`.
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.15),
+      at: 3.15)
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.16),
+      at: 3.16)
     #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
     #expect(
       await rig.answer(

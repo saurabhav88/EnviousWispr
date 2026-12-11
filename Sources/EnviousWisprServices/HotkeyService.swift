@@ -2562,7 +2562,9 @@ public final class HotkeyService {
         }
       case .unlockToClear:
         let candidates = stickyCandidateKeyboards
-        stickyCandidateKeyboards.removeAll()
+        stickyCandidateKeyboards = stickyCandidateKeyboards.filter {
+          !Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: edge.keyboardType)
+        }
         var keyboardDisconnected = false
         if edge.isHardwareHID {
           let currentIDs = Set(effects.connectedKeyboards().map(\.entryID))

@@ -335,7 +335,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
       isOurs: event.getIntegerValueField(.eventSourceUserData)
         == SyntheticKeyboardEventMarker.userData,
       keyboardType: isKeyboard ? event.getIntegerValueField(.keyboardEventKeyboardType) : nil,
-      isHardwareHID: isKeyboard && event.getIntegerValueField(.eventSourceUnixProcessID) == 0)
+      isHardwareHID: event.getIntegerValueField(.eventSourceUnixProcessID) == 0)
     return sink(value)
   }
 
