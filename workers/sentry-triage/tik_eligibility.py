@@ -29,6 +29,11 @@ Two pure decision functions for the TIK Sentry-triage routine, sharing the
     development builds only -> `digest-freeze` (no issue); production with no in-app
     frame, or with fewer than 3 production users -> `route-freeze` (comment on #4604,
     never above P3); otherwise, and on any doubt, `score` (its own issue).
+  - `policy_version: 3` (#5300, `--create` second call and `--link-route` only): after
+    a Part 1 `create`, `hold-on-closed` (one earlier bot link to a closed issue whose
+    fix no observed release contains; never a crash) and `digest-old-release` (no
+    crash, every production event older than the second-newest tag). Both are
+    digest lines; anything unknown keeps the Part 1 `create`.
 
 DESIGN INVARIANTS (council 2026-06-21, 2 rounds; Codex grounded review 3 rounds;
 family semantics revised #1431, 2026-07-15):
@@ -459,6 +464,14 @@ CREATE_VERDICT_FAMILY = {
     # not an issue (founder 2026-12-09: "No issue, line in digest"). Replaces
     # `create-dev-fatal` under v2; the legacy path still returns `create-dev-fatal`.
     "digest-dev-fatal": "digest",
+    # #5300 (policy_version 3, `--create` only, after a Part 1 `create`):
+    # `hold-on-closed`: an earlier bot link names one closed issue whose fix commit no
+    # observed production release contains yet; digest line plus a receipt comment on
+    # that closed issue, no new issue (founder 2026-12-10). `digest-old-release`:
+    # every production event is on a release older than the second-newest tag, no
+    # crash; digest line only. Both end as digest lines the founder reads in #5306.
+    "hold-on-closed": "digest",
+    "digest-old-release": "digest",
 }
 
 # Create-path verdicts that SUPPRESS a ticket (do not create). On a truncated event
@@ -537,6 +550,8 @@ def decide_create(data: dict) -> dict:
     event-axis fail-open default is `create`, the duplicate-axis one is
     `undecidable`.
     """
+    if _policy_v3(data):
+        return _decide_create_v3(data)
     if _policy_v2(data):
         return _decide_create_v2(data)
     events = data.get("events") if isinstance(data.get("events"), list) else []
@@ -996,6 +1011,10 @@ def _out_freeze(verdict, reason, event_count=0, prod_users=0):
 #     single user because `level=fatal` alone made P0).
 
 POLICY_V2 = 2
+# #5300 Part 2. Accepted ONLY by `--create` (a second call after a Part 1 `create`)
+# and `--link-route`; every other mode keeps reading 3 as legacy. Version 3 always
+# computes the exact version 2 result first and can change only a `create`.
+POLICY_V3 = 3
 
 # Severity thresholds (founder 2026-12-09: "P0 needs 3+ people"). Identities are
 # distinct observed `user.id` values; an event with no identity is counted as its
@@ -1017,6 +1036,14 @@ def _policy_v2(data) -> bool:
         return False
     v = data.get("policy_version")
     return type(v) is int and v == POLICY_V2
+
+
+def _policy_v3(data) -> bool:
+    """True only for the integer 3 (#5300)."""
+    if not isinstance(data, dict):
+        return False
+    v = data.get("policy_version")
+    return type(v) is int and v == POLICY_V3
 
 
 def _nonempty(v) -> bool:
@@ -1297,6 +1324,203 @@ def _decide_create_v2(data: dict) -> dict:
     return result
 
 
+# ---- policy_version 3: closed-link hold and old-release wait (#5300) ----------
+#
+# Founder 2026-12-10: "The goal is less GitHub issues. Especially the type of GitHub
+# issues that would be immediately closed. I think we can add comment on already
+# closed issues. If it's a new issue or if a solution is pending release then it
+# shouldn't be re-opening things. It should know to wait till the new launch." Two
+# leads decide here, as the founder chose ("Keep my idea", 2026-12-10): one earlier
+# bot link to a closed issue, and release age. Every held report is a digest line.
+# Anything unknown, conflicting or incomplete keeps the Part 1 `create`.
+
+_CANONICAL_TAG_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+_FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_KNOWN_LEVELS = {"fatal", "error", "warning", "info", "debug"}
+
+
+def _tag_catalog(tags):
+    """Distinct canonical `vMAJOR.MINOR.PATCH` tags in NUMERIC order, as
+    [(version tuple, tag)], or None when not a list. Other tags are ignored."""
+    if not isinstance(tags, list):
+        return None
+    seen = {}
+    for t in tags:
+        if isinstance(t, str):
+            m = _CANONICAL_TAG_RE.match(t)
+            if m:
+                seen[tuple(int(x) for x in m.groups())] = t
+    return sorted(seen.items())
+
+
+def _v3_level(raw: dict):
+    """The event's own level, or None when missing, not a string, unrecognized, or
+    the top-level value and the `level` tag disagree (a raw fatal is never masked)."""
+    top = raw.get("level")
+    if top is not None and not isinstance(top, str):
+        return None
+    vals = [top.strip().lower()] if isinstance(top, str) and top.strip() else []
+    if _has_tag(raw, "level"):
+        t = _tag(raw, "level")
+        if not (isinstance(t, str) and t.strip()):
+            return None
+        vals.append(t.strip().lower())
+    if not vals or len(set(vals)) != 1 or vals[0] not in _KNOWN_LEVELS:
+        return None
+    return vals[0]
+
+
+def _v3_release(raw: dict, catalog_tags: set):
+    """The event's release as its catalog tag `vA.B.C`, or None when missing,
+    malformed, contradicted by the `release` tag, or not a tag in the catalog."""
+    top = raw.get("release")
+    if isinstance(top, dict):
+        top = top.get("version")
+    vals = []
+    if top is not None:
+        if not isinstance(top, str):
+            return None
+        vals.append(normalize_version(top))
+    if _has_tag(raw, "release"):
+        t = _tag(raw, "release")
+        vals.append(normalize_version(t) if isinstance(t, str) else None)
+    if not vals or None in vals or len(set(vals)) != 1:
+        return None
+    tag = "v%d.%d.%d" % vals[0]
+    return tag if tag in catalog_tags else None
+
+
+def _v3_cohort(data: dict, catalog):
+    """[(level, release tag)] for every proven-production non-synthetic event, or
+    (None, reason) when the shared v3 eligibility fails (plan §3.0)."""
+    if data.get("events_truncated") is not False:
+        return None, "event list not stated complete (JSON false)"
+    raw = data.get("events")
+    if not isinstance(raw, list) or not raw:
+        return None, "no readable events"
+    tags = {t for _, t in catalog}
+    cohort = []
+    for e in raw:
+        if not isinstance(e, dict):
+            return None, "an event is unreadable"
+        flat = _norm_event(e)
+        if _as_bool(flat.get("synthetic")) or _proven_development(flat):
+            continue
+        if not _proven_production(flat):
+            return None, "an event's build is unknown or conflicting"
+        level, rel = _v3_level(e), _v3_release(e, tags)
+        if level is None:
+            return None, "an event's level is missing or conflicting"
+        if rel is None:
+            return None, "an event's release is missing, conflicting or not a known tag"
+        cohort.append((level, rel))
+    if not cohort:
+        return None, "no production events"
+    return cohort, ""
+
+
+def _keep(result: dict, why: str) -> dict:
+    result["v3_note"] = f"Part 1 create kept: {why}"
+    return result
+
+
+def _vt(tag: str):
+    return tuple(int(x) for x in _CANONICAL_TAG_RE.match(tag).groups())
+
+
+def _decide_create_v3(data: dict) -> dict:
+    """v3 create gate (#5300). Computes the exact v2 result first; only a `create`
+    can become `hold-on-closed` or `digest-old-release`.
+
+    Extra input: refs_ok (true only after Step 0's verified refresh), release_tags
+    (stable tags), link_disposition ("selected" | "none" | "ambiguous", from
+    `--link-route` v3), closed_target, linked_fix {target, fix_sha (40 hex), fix_tag
+    (catalog tag or null), contains {tag: true | false} for every observed release}.
+    A selected link never falls through to the old-release rule."""
+    base = dict(data)
+    base["policy_version"] = POLICY_V2
+    result = _decide_create_v2(base)
+    if result.get("verdict") != "create":
+        return result
+    if data.get("refs_ok") is not True:
+        return _keep(result, "git refs not verified fresh")
+    disp = data.get("link_disposition")
+    if disp not in ("selected", "none"):
+        return _keep(result, "earlier-link search ambiguous or incomplete")
+    catalog = _tag_catalog(data.get("release_tags"))
+    if not catalog:
+        return _keep(result, "release tags unreadable")
+    cohort, why = _v3_cohort(data, catalog)
+    if cohort is None:
+        return _keep(result, why)
+    releases = sorted({r for _, r in cohort}, key=_vt)
+    fatal = any(level == "fatal" for level, _ in cohort)
+    if disp == "selected":
+        return _linked_outcome(result, data, releases, fatal, catalog)
+    if fatal:
+        return _keep(result, "a crash never waits for a newer release")
+    if len(catalog) < 2:
+        return _keep(result, "fewer than two release tags")
+    cutoff = catalog[-2][0]
+    if not all(_vt(r) < cutoff for r in releases):
+        return _keep(result, "seen on one of the two newest releases")
+    newest_two = [catalog[-2][1], catalog[-1][1]]
+    out = _out_create("digest-old-release",
+                      f"only on old releases {', '.join(releases)}; files if seen on "
+                      f"{' or '.join(newest_two)}",
+                      dev_count=result.get("dev_count", 0),
+                      event_count=result.get("event_count", 0))
+    out.update({k: v for k, v in result.items() if k not in out})
+    out.update({"old_releases": releases, "newest_two": newest_two})
+    return out
+
+
+def _linked_outcome(result, data, releases, fatal, catalog) -> dict:
+    target = _issue_number(data.get("closed_target"))
+    fix = data.get("linked_fix")
+    if target is None:
+        return _keep(result, "no closed target")
+    if not isinstance(fix, dict) or _issue_number(fix.get("target")) != target:
+        return _keep(result, f"fix lookup for #{target} missing or for another issue")
+    sha = fix.get("fix_sha")
+    if not (isinstance(sha, str) and _FULL_SHA_RE.match(sha)):
+        return _keep(result, f"no verified fix commit for #{target}")
+    fix_tag = fix.get("fix_tag")
+    tags = {t for _, t in catalog}
+    if fix_tag is not None and fix_tag not in tags:
+        return _keep(result, f"fix tag {fix_tag!r} is not a known release tag")
+    contains = fix.get("contains")
+    if not isinstance(contains, dict) or any(
+            type(contains.get(r)) is not bool for r in releases):
+        return _keep(result, "release-contains-fix answer missing for a release")
+    result["closed_target"] = target
+    if any(contains[r] for r in releases):
+        seen = [r for r in releases if contains[r]]
+        result["link_outcome"] = "file-new-linked"
+        result["link_reference"] = (
+            f"Previously linked to #{target} (closed; fix {sha[:9]} in "
+            f"{fix_tag or 'a release'}, still seen on {', '.join(seen)})")
+        return _keep(result, f"seen on a release that contains the fix for #{target}")
+    if fatal:
+        result["link_outcome"] = "file-new"
+        return _keep(result, "a crash never waits on a closed issue's fix")
+    if fix_tag is not None and any(_vt(r) >= _vt(fix_tag) for r in releases):
+        result["link_outcome"] = "file-new"
+        return _keep(result, f"a release at or after {fix_tag} lacks the fix; "
+                             "not provably before the fix")
+    state = f"in {fix_tag}" if fix_tag else "not released yet"
+    out = _out_create("hold-on-closed",
+                      f"linked to closed #{target}; fix {sha[:9]} {state}; seen only "
+                      f"on {', '.join(releases)}",
+                      dev_count=result.get("dev_count", 0),
+                      event_count=result.get("event_count", 0))
+    out.update({k: v for k, v in result.items() if k not in out})
+    out.update({"closed_target": target, "fix_sha": sha, "fix_tag": fix_tag,
+                "releases": releases,
+                "receipt_key": f"{sha}|{','.join(releases)}|{fix_tag or 'untagged'}"})
+    return out
+
+
 def _severity_input(events):
     """Every non-synthetic event not PROVEN development (the scorer separates proven
     production from unknown evidence itself)."""
@@ -1413,6 +1637,20 @@ def _names_short_id(text: str, short_id: str) -> bool:
                           text))
 
 
+def _comment_link_evidence(c: dict, short_id: str) -> bool:
+    """An earlier comment of this routine naming the shortId (marker plus exact
+    token, not routed-freeze). A `tik-receipt` comment carries no routine marker, so
+    it never counts (#5300)."""
+    comments = c.get("comments") if isinstance(c.get("comments"), list) else []
+    for body in comments:
+        if isinstance(body, str):
+            decisions = _tik_marker_decisions(body)
+            if (decisions and "routed-freeze" not in decisions
+                    and _names_short_id(body, short_id)):
+                return True
+    return False
+
+
 def _link_evidence(c: dict, short_id: str, group_id: str | None) -> bool:
     """Does the candidate carry real earlier-link evidence for this fingerprint?
 
@@ -1446,6 +1684,33 @@ def _link_evidence(c: dict, short_id: str, group_id: str | None) -> bool:
     return False
 
 
+def _link_route_v3(data, seen, by_comment, failed, refs) -> dict:
+    """v3 (#5300): Part 1's `path-a` route plus `closed_target` and
+    `link_disposition`. `selected` needs a complete search, exactly one eligible
+    candidate overall, confirmed closed, with an earlier BOT COMMENT naming this
+    shortId (a Sentry URL alone nominates under Part 1 but never selects). `none`:
+    a complete search found no eligible candidate. Everything else `ambiguous`."""
+    out = {"route": "path-a", "target": None, "references": refs,
+           "closed_target": None, "link_disposition": "ambiguous"}
+    if failed:
+        out["reason"] = "extra search incomplete; normal filing"
+    elif not seen:
+        out.update(link_disposition="none",
+                   reason="no clear extra target; normal filing")
+    elif len(seen) == 1:
+        (n, st), = seen.items()
+        if st == "closed" and n in by_comment:
+            out.update(closed_target=n, link_disposition="selected",
+                       reason=f"one earlier bot link to closed #{n}; check its fix")
+        else:
+            out["reason"] = ("the extra target is closed but linked only by URL"
+                             if st == "closed" else
+                             "the extra target's state is not confirmed") + "; normal filing"
+    else:
+        out["reason"] = "several clear extra targets; normal filing"
+    return out
+
+
 def decide_link_route(data: dict) -> dict:
     """`--link-route`: Step 2.6 extra candidates (G1).
 
@@ -1477,6 +1742,7 @@ def decide_link_route(data: dict) -> dict:
     short_id = short_id.strip()
     cands = data.get("candidates") if isinstance(data.get("candidates"), list) else []
     seen = {}
+    by_comment = set()
     for c in cands:
         if not isinstance(c, dict):
             continue
@@ -1484,6 +1750,8 @@ def decide_link_route(data: dict) -> dict:
         if (n is None or n in excluded or c.get("same_defect") is not True
                 or not _link_evidence(c, short_id, gid)):
             continue
+        if _comment_link_evidence(c, short_id):
+            by_comment.add(n)
         st = c.get("state") if c.get("state_confirmed") is True else None
         st = st if st in ("open", "closed") else None
         if n in seen and seen[n] != st:
@@ -1498,6 +1766,8 @@ def decide_link_route(data: dict) -> dict:
         if st == "open":
             return {"route": "path-b", "target": n, "references": [],
                     "reason": f"one clear extra target #{n}, confirmed open"}
+    if _policy_v3(data):
+        return _link_route_v3(data, seen, by_comment, failed, refs)
     why = ("extra search incomplete" if failed else
            "no clear extra target" if not seen else
            "several clear extra targets" if len(seen) > 1 else
@@ -1586,7 +1856,7 @@ def main(argv=None) -> int:
     try:
         raw = sys.stdin.read()
         data = json.loads(raw)
-        if link_mode and _policy_v2(data):
+        if link_mode and (_policy_v2(data) or _policy_v3(data)):
             result = decide_link_route(data)
         elif stamp_mode and _policy_v2(data):
             result = decide_stamp_check(data)

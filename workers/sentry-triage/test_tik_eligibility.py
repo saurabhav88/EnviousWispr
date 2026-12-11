@@ -1166,7 +1166,7 @@ def dc2(events, **kw):
 def test_v2_only_for_integer_two():
     base = {"events": [cev(level="fatal")], "events_truncated": False,
             "duplicate_check": "none_found"}
-    for pv in (None, "2", True, False, 2.0, 1, 3, "null"):
+    for pv in (None, "2", True, False, 2.0, 1, "3", 3.0, "null"):
         data = dict(base) if pv is None else {**base, "policy_version": pv}
         out = decide_create(data)
         assert out["verdict"] == "create-dev-fatal" and "severity" not in out, pv
@@ -1641,10 +1641,35 @@ def test_v2_prompt_every_helper_call_opts_in():
     lines = body.splitlines()
     calls = [i for i, l in enumerate(lines)
              if "tik_eligibility.py --" in l or "tik_eligibility.py <" in l]
-    assert len(calls) >= 6, calls   # freeze, link-route, create, severity, stamp-check, reopen
+    assert len(calls) >= 7, calls   # freeze, link-route, create x2, severity, stamp-check, reopen
+    v3 = []
     for i in calls:
         window = "\n".join(lines[max(0, i - 8):i + 4])
-        assert '"policy_version": 2' in window or "`policy_version: 2`" in window, lines[i]
+        if "--link-route" in lines[i] or "$CREATE_INPUT_V3" in lines[i]:
+            assert '"policy_version": 3' in window, lines[i]   # #5300: these two only
+            v3.append(i)
+        else:
+            assert '"policy_version": 2' in window or "`policy_version: 2`" in window, lines[i]
+    assert len(v3) == 2, v3
+
+
+def test_v3_prompt_wiring_is_present():
+    p = _prompt()
+    assert "REFS_OK=true" in p and "sort -V" in p and "RECENT_RELEASES` below stays the severity input" in p
+    assert "Ignore `tik-receipt` comments entirely (#5300)" in p
+    assert "a receipt-only search hit is not a candidate" in p
+    assert "**6.6. Closed-link hold and old-release wait (#5300" in p
+    assert "every failure below uses it" in p and "go to Step 7 with the SAVED result" in p
+    assert "no later than the issue's `closed_at` plus 10 minutes" in p
+    assert "re-read `#{closed_target}` state and `closed_at` now, even if the receipt will be throttled" in p
+    assert "Never reopen, relabel or edit the closed issue." in p
+    assert "<!-- tik-receipt key={shortId}|{receipt_key} -->" in p
+    assert "Never put a `sentry-issue-id`, `agent:sentry-triage` or `tik-close` marker in a receipt." in p
+    assert "held on closed #N {shortId}" in p and "old release only {shortId}" in p
+    assert "DIGEST LINE: <line>" in p
+    receipt = p.split("Receipt comment (step 6.6 only", 1)[1].split("```", 2)[1]
+    assert "agent:sentry-triage" not in receipt and "sentry-issue-id" not in receipt
+    assert "\u2014" not in receipt and "\u2013" not in receipt
 
 
 def test_v2_prompt_wiring_is_present():
@@ -1957,6 +1982,198 @@ def test_checker_flags_without_opt_in_are_legacy():
 
 
 # ---- self-runner (no pytest dependency in the routine sandbox) --------------
+
+# ---- policy_version 3 (#5300): closed-link hold and old-release wait ----------
+
+V3 = {"policy_version": 3}
+TAGS = ["v2.5.5", "v2.6.0", "v2.6.1", "v2.6.2", "v2.6.3", "autopilot-checkpoint-1", "v2.10.0-beta"]
+SHA = "a17bd62be6a84d7d1827ddc9614adbbdb9215922"
+
+
+def dc3(events, **kw):
+    base = {**V3, "events": events, "events_truncated": False,
+            "duplicate_check": "none_found", "recent_releases": RECENT,
+            "refs_ok": True, "release_tags": TAGS, "link_disposition": "none"}
+    base.update(kw)
+    return _cli("--create", json.dumps(base))
+
+
+def linked(contains, fix_tag=None, target=4898, sha=SHA):
+    return {"link_disposition": "selected", "closed_target": target,
+            "linked_fix": {"target": target, "fix_sha": sha, "fix_tag": fix_tag,
+                           "contains": contains}}
+
+
+def old(rel="2.5.5", **kw):
+    return rawev(release=f"com.enviouswispr.app@{rel}", **kw)
+
+
+def test_v3_old_release_waits_only_two_releases_behind():
+    out = dc3([old("2.5.5"), old("2.6.0")])
+    assert out["verdict"] == "digest-old-release" and out["family"] == "digest", out
+    assert out["newest_two"] == ["v2.6.2", "v2.6.3"] and out["old_releases"] == ["v2.5.5", "v2.6.0"]
+    assert "severity" in out   # Part 1 severity is still computed
+    assert dc3([old("2.6.1")])["verdict"] == "digest-old-release"
+    for rel in ("2.6.2", "2.6.3"):   # one of the two newest releases files
+        assert dc3([old("2.5.5"), old(rel)])["verdict"] == "create", rel
+
+
+def test_v3_old_release_flips_when_another_release_ships():
+    # founder-accepted: the same unfixed report waits once it is two releases old
+    ev = [old("2.6.2")]
+    assert dc3(ev)["verdict"] == "create"
+    assert dc3(ev, release_tags=TAGS + ["v2.6.4"])["verdict"] == "digest-old-release"
+
+
+def test_v3_tag_order_is_numeric():
+    tags = ["v2.9.0", "v2.10.0", "v2.11.0"]
+    assert dc3([old("2.9.0")], release_tags=tags)["verdict"] == "digest-old-release"
+    assert dc3([old("2.10.0")], release_tags=tags)["verdict"] == "create"
+
+
+def test_v3_old_release_keeps_create_on_any_doubt():
+    cases = {
+        "fatal": [old(level="fatal")],
+        "fatal at top level": [old(level="fatal", level_where="top")],
+        "unknown tag": [old("2.4.9")],
+        "no level": [old(level_where="none")],
+    }
+    for why, ev in cases.items():
+        assert dc3(ev)["verdict"] == "create", why
+    conflict = old()
+    conflict["level"] = "error"
+    conflict["tags"] = [t for t in conflict["tags"] if t["key"] != "level"] + [
+        {"key": "level", "value": "fatal"}]
+    assert dc3([conflict])["verdict"] == "create"
+    numeric = old(level_where="none")
+    numeric["level"] = 7
+    assert dc3([numeric])["verdict"] == "create"
+    rel_conflict = old()
+    rel_conflict["release"] = {"version": "com.enviouswispr.app@2.6.3"}
+    assert dc3([rel_conflict])["verdict"] == "create"
+    assert dc3([old()], events_truncated=None)["verdict"] == "create"
+    assert dc3([old()], events_truncated="false")["verdict"] == "create"
+    assert dc3([old()], refs_ok=None)["verdict"] == "create"
+    assert dc3([old()], release_tags=["v2.6.3"])["verdict"] == "create"
+    assert dc3([old()], release_tags=None)["verdict"] == "create"
+    for disp in ("ambiguous", None, "selected"):
+        assert dc3([old()], link_disposition=disp)["verdict"] == "create", disp
+    unknown_build = old(build="debug")   # production env with a debug build
+    assert dc3([old(), unknown_build])["verdict"] == "create"
+
+
+def test_v3_dev_and_synthetic_events_do_not_block_or_count():
+    ev = [old(), rawev(env="development", build="debug"), old("2.6.3", synthetic="true")]
+    assert dc3(ev)["verdict"] == "digest-old-release"
+
+
+def test_v3_never_changes_a_part1_non_create():
+    assert dc3([old()], duplicate_check="open_found")["verdict"] == "refuse-duplicate"
+    assert dc3([old()], duplicate_check=None)["verdict"] == "undecidable"
+    dev = [rawev(env="development", build="debug", level="fatal")]
+    assert dc3(dev)["verdict"] == "digest-dev-fatal"
+
+
+def test_v3_closed_link_hold_when_no_release_has_the_fix():
+    out = dc3([old("2.6.2"), old("2.6.3")], **linked({"v2.6.2": False, "v2.6.3": False}))
+    assert out["verdict"] == "hold-on-closed" and out["family"] == "digest", out
+    assert out["closed_target"] == 4898 and out["fix_sha"] == SHA and out["fix_tag"] is None
+    assert out["receipt_key"] == f"{SHA}|v2.6.2,v2.6.3|untagged"
+    assert "severity" in out
+
+
+def test_v3_closed_link_files_linked_when_a_release_has_the_fix():
+    out = dc3([old("2.6.2"), old("2.6.3")],
+              **linked({"v2.6.2": False, "v2.6.3": True}, fix_tag="v2.6.3"))
+    assert out["verdict"] == "create" and out["link_outcome"] == "file-new-linked", out
+    assert "still seen on v2.6.3" in out["link_reference"]
+
+
+def test_v3_closed_link_released_fix_holds_only_strictly_before_it():
+    ev = [old("2.6.1")]
+    assert dc3(ev, **linked({"v2.6.1": False}, fix_tag="v2.6.2"))["verdict"] == "hold-on-closed"
+    out = dc3([old("2.6.2")], **linked({"v2.6.2": False}, fix_tag="v2.6.2"))
+    assert out["verdict"] == "create" and out["link_outcome"] == "file-new"
+
+
+def test_v3_closed_link_crash_always_files():
+    for fix_tag in (None, "v2.6.3"):
+        out = dc3([old("2.6.1", level="fatal")], **linked({"v2.6.1": False}, fix_tag=fix_tag))
+        assert out["verdict"] == "create" and out["link_outcome"] == "file-new", fix_tag
+
+
+def test_v3_closed_link_keeps_create_on_bad_lookup_and_never_runs_old_release():
+    ev = [old("2.5.5")]   # old enough for the old-release rule
+    bad = [
+        linked({"v2.5.5": None}),
+        linked({"v2.5.5": "false"}),
+        linked({"v2.5.5": 0}),
+        linked({}),
+        linked({"v2.5.5": False}, sha="a17bd62"),
+        linked({"v2.5.5": False}, fix_tag="v9.9.9"),
+        {"link_disposition": "selected", "closed_target": 4898},
+        {"link_disposition": "selected", "closed_target": 4898, "linked_fix": None},
+        {**linked({"v2.5.5": False}), "closed_target": 1224},
+        {"link_disposition": "selected", "closed_target": None},
+    ]
+    for kw in bad:
+        out = dc3(ev, **kw)
+        assert out["verdict"] == "create" and "v3_note" in out, (kw, out)
+
+
+def test_v3_is_create_and_link_route_only():
+    # every other mode still reads integer 3 as legacy (byte-identical to no version)
+    sev = {"events": [rawev()], "recent_releases": RECENT}
+    assert _cli("--severity", json.dumps({**sev, **V3})) == _cli("--severity", json.dumps(sev))
+    stamp = {"stamp": None}
+    assert _cli("--stamp-check", json.dumps({**stamp, **V3})) == _cli("--stamp-check", json.dumps(stamp))
+
+
+def lr3(cands, **kw):
+    for c in cands:
+        if isinstance(c, dict) and "comments" not in c and "body" not in c:
+            c["comments"] = [HIST_4898]
+    return _cli("--link-route", json.dumps({**V3, "todays_match": "none",
+                                            "short_id": "ENVIOUSWISPR-DS", "group_id": "7861",
+                                            "extra_search_failed": False,
+                                            "excluded": [4604, 9999], "candidates": cands,
+                                            **kw}))
+
+
+def test_v3_link_route_selects_one_bot_linked_closed_issue():
+    out = lr3([cand(4898, state="closed")])
+    assert out["link_disposition"] == "selected" and out["closed_target"] == 4898
+    assert out["route"] == "path-a" and out["references"] == ["Previously linked to #4898 (closed)"]
+
+
+def test_v3_link_route_dispositions():
+    assert lr3([])["link_disposition"] == "none"
+    assert lr3([cand(4898, state="closed")], extra_search_failed=True)["link_disposition"] == "ambiguous"
+    assert lr3([cand(4898, state="closed"), cand(4899)])["link_disposition"] == "ambiguous"
+    assert lr3([cand(4898, state="closed", confirmed=False)])["link_disposition"] == "ambiguous"
+    url_only = dict(cand(4898, state="closed"), comments=[],
+                    body="https://envious-labs-llc.sentry.io/issues/7861/")
+    out = lr3([url_only])
+    assert out["link_disposition"] == "ambiguous" and out["closed_target"] is None
+    assert out["references"] == ["Previously linked to #4898 (closed)"]
+    assert lr3([cand(4898)])["route"] == "path-b"
+
+
+def test_v3_receipt_comment_is_not_link_evidence():
+    receipt = ("TIK receipt: Sentry ENVIOUSWISPR-DS (https://envious-labs-llc.sentry.io/issues/7861/) "
+               "seen again on v2.6.2. Linked to this closed issue; fix a17bd62be not released yet. "
+               "No new issue opened.\n<!-- tik-receipt key=ENVIOUSWISPR-DS|" + SHA + "|v2.6.2|untagged -->")
+    only = dict(cand(4898, state="closed"), comments=[receipt])
+    assert lr3([only])["link_disposition"] == "none"
+    assert lr([dict(cand(4898), comments=[receipt])])["route"] == "path-a"
+    both = dict(cand(4898, state="closed"), comments=[receipt, HIST_4898])
+    assert lr3([both])["link_disposition"] == "selected"
+
+
+def test_v3_link_route_v2_output_unchanged():
+    out = lr([cand(4898, state="closed")])
+    assert "link_disposition" not in out and "closed_target" not in out
+
 
 def _run_all():
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
