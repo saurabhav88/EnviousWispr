@@ -1561,7 +1561,9 @@ def _linked_outcome(result, data, releases, fatal, catalog) -> dict:
     sha = fix.get("fix_sha")
     if not (isinstance(sha, str) and _FULL_SHA_RE.match(sha)):
         return _keep(result, f"no verified fix commit for #{target}")
-    fix_tag = fix.get("fix_tag")
+    if "fix_tag" not in fix:
+        return _keep(result, "fix tag lookup result missing")
+    fix_tag = fix.get("fix_tag")   # null only as the explicit answer "no tag contains it"
     tags = {t for _, t in catalog}
     if fix_tag is not None and fix_tag not in tags:
         return _keep(result, f"fix tag {fix_tag!r} is not a known release tag")
@@ -1821,10 +1823,14 @@ def decide_link_route(data: dict) -> dict:
     cands = data.get("candidates") if isinstance(data.get("candidates"), list) else []
     seen = {}
     by_comment = set()
+    unreadable = False
     for c in cands:
         if not isinstance(c, dict):
+            unreadable = True
             continue
         n = _issue_number(c.get("number"))
+        if n is None:
+            unreadable = True
         if (n is None or n in excluded or c.get("same_defect") is not True
                 or not _link_evidence(c, short_id, gid)):
             continue
@@ -1845,6 +1851,8 @@ def decide_link_route(data: dict) -> dict:
             return {"route": "path-b", "target": n, "references": [],
                     "reason": f"one clear extra target #{n}, confirmed open"}
     if _policy_v3(data):
+        if unreadable and not failed:
+            failed = True   # an unreadable candidate cannot prove an empty search
         return _link_route_v3(data, seen, by_comment, failed, refs)
     why = ("extra search incomplete" if failed else
            "no clear extra target" if not seen else

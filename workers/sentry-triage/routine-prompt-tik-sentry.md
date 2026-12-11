@@ -174,9 +174,9 @@ echo "Step 0: shallow=$(git rev-parse --is-shallow-repository)"
 **`REFS_OK`, `MAIN_SHA` and `RELEASE_TAGS` (#5300 Part 2 inputs).** Set once, right after the block above:
 ```bash
 REFS_OK=false; MAIN_SHA=""; RELEASE_TAGS=""
-if git fetch --tags origin main 2>/dev/null \
+if git fetch --tags origin '+refs/heads/main:refs/remotes/origin/main' 2>/dev/null \
    && [ "$(git rev-parse --is-shallow-repository)" = "false" ] \
-   && MAIN_SHA=$(git rev-parse --verify 'origin/main^{commit}' 2>/dev/null) \
+   && MAIN_SHA=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}' 2>/dev/null) \
    && REMOTE=$(git ls-remote --tags origin 'refs/tags/v*'); then
   # the catalog comes from the tags origin has NOW: a fetch never deletes a local tag
   # that was removed upstream. "<sha> refs/tags/vX.Y.Z^{}" is the peeled commit of an
@@ -430,7 +430,7 @@ python3 workers/sentry-triage/tik_eligibility.py --create < "$CREATE_INPUT"
 ```
 Returns `{verdict, family, reason, dev_count, event_count, severity, severity_basis, prod_users_recent, prod_events_recent, prod_users_all, max_prod_release}`, `family` in `create`/`digest`/`suppress`/`refuse`. A non-zero exit, unparseable output, or a parsed answer whose `family` is not one of those four, or whose `verdict` is missing or is not a verdict this step names for that family → treat as `undecidable` (see Failure handling). A `create` whose `severity` is not exactly P0-P3 → P2 and log `severity check failed for {shortId}`.
 
-- `create` → proceed to Step 7.
+- `create` → proceed to step 6.6 first (it sends the issue on to Step 7 when it keeps the filing).
 - `refuse` (`refuse-duplicate`) → do not create; an open issue already tracks this fingerprint (log one line naming it if the number is known); add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
 - `digest` (`digest-dev-only`) → do not create; append one `DEV_DIGEST` line; add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
 - `digest` (`digest-dev-fatal`, #5299: every real event is a crash on a development build and every page was read) → do not create; append one `DEV_DIGEST` line, exactly: `dev-build crash {shortId}`; add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
@@ -452,7 +452,7 @@ TIK receipt: Sentry {shortId} ([View in Sentry]({permalink})) was seen again on 
 ```
 Never put a `sentry-issue-id`, `agent:sentry-triage` or `tik-close` marker in a receipt.
 
-**7. Create GitHub issue** via `mcp__github__issue_write`, only when Step 1.5 produced an explicit outcome (`score`, or `route-freeze` with #4604 confirmed closed) AND step 6.5 returned `create`, or step 6.5's event fetch failed after `duplicate_check` came back `none_found` (Failure handling: file with the provisional severity, keeping any Step 1.5 P3 cap). Title: `P{n}: {area}: {symptom in plain English}`. Labels: `bug`, one P-tier, `sentry-triage`, `auto-triaged`, one `env-production`/`env-development`.
+**7. Create GitHub issue** via `mcp__github__issue_write`, only when Step 1.5 produced an explicit outcome (`score`, or `route-freeze` with #4604 confirmed closed) AND step 6.5 returned `create` and step 6.6 either did not apply or sent it here, or step 6.5's event fetch failed after `duplicate_check` came back `none_found` (Failure handling: file with the provisional severity, keeping any Step 1.5 P3 cap). Title: `P{n}: {area}: {symptom in plain English}`. Labels: `bug`, one P-tier, `sentry-triage`, `auto-triaged`, one `env-production`/`env-development`.
 
 ```
 ## Summary

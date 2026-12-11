@@ -1668,6 +1668,8 @@ def test_v3_prompt_wiring_is_present():
     assert "held on closed #N {shortId}" in p and "old release only {shortId}" in p
     assert "DIGEST LINE: <line>" in p
     assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
+    assert "proceed to step 6.6 first" in p and "step 6.6 either did not apply or sent it here" in p
+    assert "refs/heads/main:refs/remotes/origin/main" in p
     assert "Set the receipts aside" in p and "one of the receipts set aside in item 1" in p
     receipt = p.split("Receipt comment (step 6.6 only", 1)[1].split("```", 2)[1]
     assert "agent:sentry-triage" not in receipt and "sentry-issue-id" not in receipt
@@ -2227,6 +2229,19 @@ def test_v3_link_route_missing_candidates_is_ambiguous():
                                                "group_id": "7861", "extra_search_failed": False,
                                                "excluded": [4604], "candidates": c}))
         assert out["link_disposition"] == "ambiguous", c
+
+
+def test_v3_review_round3_doubt_keeps_filing():
+    # an omitted fix_tag is not the answer "unreleased"
+    lf = linked({"v2.5.5": False})
+    del lf["linked_fix"]["fix_tag"]
+    assert dc3([old("2.5.5")], **lf)["verdict"] == "create"
+    # an unreadable candidate makes the link search ambiguous
+    for bad in (None, "x", {"number": "abc", "state": "closed"}):
+        out = _cli("--link-route", json.dumps({**V3, "todays_match": "none", "short_id": "ENVIOUSWISPR-DS",
+                                               "group_id": "7861", "extra_search_failed": False,
+                                               "excluded": [4604], "candidates": [bad]}))
+        assert out["link_disposition"] == "ambiguous", bad
 
 
 def _run_all():
