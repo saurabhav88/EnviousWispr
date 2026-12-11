@@ -127,11 +127,35 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   nonisolated let keyStates = OSAllocatedUnfairLock<[UInt16: KeyStateTracker.Reading]>(
     initialState: [:])
 
-  /// Connected HID keyboard registry IDs reported to `HotkeyService` (#5060).
-  nonisolated let connectedKeyboards = OSAllocatedUnfairLock<Set<UInt64>>(initialState: [1])
+  /// Connected HID keyboards reported to `HotkeyService` (#5060).
+  nonisolated let connectedKeyboardsState = OSAllocatedUnfairLock<Set<ConnectedKeyboard>>(
+    initialState: [ConnectedKeyboard(entryID: 1, keyboardType: 91)])
+  private var keyboardDisconnectHandler:
+    (@MainActor (ConnectedKeyboard, TimeInterval?) -> Void)?
 
-  func connectedKeyboardIDs() -> Set<UInt64> {
-    connectedKeyboards.withLock { $0 }
+  func connectedKeyboards() -> Set<ConnectedKeyboard> {
+    connectedKeyboardsState.withLock { $0 }
+  }
+
+  func startKeyboardDisconnectMonitor(
+    _ onDisconnected: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
+  ) {
+    keyboardDisconnectHandler = onDisconnected
+  }
+
+  func stopKeyboardDisconnectMonitor() {
+    keyboardDisconnectHandler = nil
+  }
+
+  func disconnectKeyboard(entryID: UInt64, at timestamp: TimeInterval?) {
+    let removed = connectedKeyboardsState.withLock { keyboards -> ConnectedKeyboard? in
+      guard let match = keyboards.first(where: { $0.entryID == entryID }) else { return nil }
+      keyboards.remove(match)
+      return match
+    }
+    if let removed {
+      keyboardDisconnectHandler?(removed, timestamp)
+    }
   }
 
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] {

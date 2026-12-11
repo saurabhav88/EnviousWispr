@@ -531,10 +531,54 @@ public final class HotkeyService {
   /// (`nil` while no listener ingress is live, so config flips during storm cooldown, retry waits,
   /// or refused-removal orphaned-hold checks never bypass their timers, #5060).
   private var installedListenerIncludesMouseClicks: Bool?
-  /// Connected HID keyboard IDs observed across the current Sticky Keys latch/lock episode so an
-  /// `IOHIDKeyboardFilter::stopStickyKey()` flush on external keyboard disconnect resets cleanly
-  /// without starting recording (#5060).
-  private var stickyLockedKeyboardIDs: Set<UInt64>?
+  private struct RecentKeyboardDisconnect {
+    var entryID: UInt64
+    var keyboardType: Int64?
+    var timestamp: TimeInterval
+  }
+
+  /// Maximum gap between an `IOKit` `kIOTerminatedNotification` and the `CGEventTap`
+  /// `IOHIDKeyboardFilter::stopStickyKey()` release reaching `@MainActor` (#5060).
+  private static let stickyDisconnectCoincidenceWindow: TimeInterval = 0.25
+
+  /// Candidate HID keyboards matching the `keyboardType` (`HIDSubinterfaceID`) that latched/locked
+  /// the current Sticky Keys episode, plus recently observed `IOKit` keyboard terminations (#5060).
+  private var stickyCandidateKeyboards: Set<ConnectedKeyboard> = []
+  private var recentKeyboardDisconnects: [RecentKeyboardDisconnect] = []
+  private var consumedDisconnectEntryIDs: Set<UInt64> = []
+
+  private func resetStickyDisconnectTracking() {
+    stickyCandidateKeyboards.removeAll()
+    recentKeyboardDisconnects.removeAll()
+    consumedDisconnectEntryIDs.removeAll()
+  }
+
+  private static func matchesStickyKeyboardType(
+    _ deviceKeyboardType: Int64?, eventKeyboardType: Int64?
+  ) -> Bool {
+    guard let deviceKeyboardType, let eventKeyboardType else { return true }
+    return deviceKeyboardType == eventKeyboardType
+  }
+
+  private func matchingConnectedKeyboards(for eventKeyboardType: Int64?) -> Set<ConnectedKeyboard> {
+    effects.connectedKeyboards().filter {
+      Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: eventKeyboardType)
+    }
+  }
+
+  private func handleKeyboardDisconnected(
+    _ keyboard: ConnectedKeyboard, reportedTimestamp: TimeInterval?
+  ) {
+    stickyCandidateKeyboards.remove(keyboard)
+    if consumedDisconnectEntryIDs.remove(keyboard.entryID) != nil {
+      return
+    }
+    let stamp = reportedTimestamp ?? uptime()
+    recentKeyboardDisconnects.removeAll { abs(stamp - $0.timestamp) > 2.0 }
+    recentKeyboardDisconnects.append(
+      RecentKeyboardDisconnect(
+        entryID: keyboard.entryID, keyboardType: keyboard.keyboardType, timestamp: stamp))
+  }
 
   /// Discrete mouse clicks are tapped only while Sticky Keys Toggle tap is actively eligible
   /// (`stickyKeysModifierTap && recordingMode == .toggle` on bare Option or Control, #5060).
@@ -551,7 +595,7 @@ public final class HotkeyService {
       removeKeyboardListener(reason: "sticky_keys_tap")
       installKeyboardListener()
     } else {
-      stickyLockedKeyboardIDs = wantsStickyMouseClickTap ? effects.connectedKeyboardIDs() : nil
+      resetStickyDisconnectTracking()
       keyboardListenerIngress?.resetStickyTapForConfigChange()
     }
   }
@@ -1656,7 +1700,8 @@ public final class HotkeyService {
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
     installedListenerIncludesMouseClicks = nil
-    stickyLockedKeyboardIDs = nil
+    resetStickyDisconnectTracking()
+    effects.stopKeyboardDisconnectMonitor()
     // A listener whose earlier removal was refused (its cleanup ran late) is removed now; until
     // that succeeds no second listener is installed, and the removal is retried.
     if keyboardListenerToken != nil { releaseKeyboardListener(reason: "reinstall") }
@@ -1716,7 +1761,12 @@ public final class HotkeyService {
     case .success(let token):
       keyboardListenerToken = token
       installedListenerIncludesMouseClicks = includeMouseClicks
-      stickyLockedKeyboardIDs = includeMouseClicks ? effects.connectedKeyboardIDs() : nil
+      resetStickyDisconnectTracking()
+      if includeMouseClicks {
+        effects.startKeyboardDisconnectMonitor { [weak self] keyboard, stamp in
+          self?.handleKeyboardDisconnected(keyboard, reportedTimestamp: stamp)
+        }
+      }
       listenerFailureReported = false
       listenerAccessibilityWaitReported = false
       listenerLastFailureUntrusted = false
@@ -1736,7 +1786,8 @@ public final class HotkeyService {
       }
     case .failure(let failure):
       installedListenerIncludesMouseClicks = nil
-      stickyLockedKeyboardIDs = nil
+      resetStickyDisconnectTracking()
+      effects.stopKeyboardDisconnectMonitor()
       stickyPasteAllowanceBox.setActiveIngress(nil)
       engine.closeListenerAdmission()
       ingress.close()
@@ -2063,7 +2114,8 @@ public final class HotkeyService {
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
     installedListenerIncludesMouseClicks = nil
-    stickyLockedKeyboardIDs = nil
+    resetStickyDisconnectTracking()
+    effects.stopKeyboardDisconnectMonitor()
     // Unknown until the next installation's first sample.
     secureInputOn = false
     // A bare-modifier action held now (Paste Last, Copy Last) can no longer see its release: the
@@ -2493,20 +2545,45 @@ public final class HotkeyService {
     case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
-      // #5060 (§3.4, §12): track connected HID keyboards across latch/lock and suppress a Sticky
-      // Keys locked-to-clear (`S2 -> S0`) release when macOS Universal Access reports Sticky Keys
-      // off or an external keyboard disconnected (`IOHIDKeyboardFilter::stopStickyKey()`).
+      // #5060 (§3.4, §12): attribute Sticky Keys latch/lock episodes by hardware `keyboardType`
+      // (`HIDSubinterfaceID`) and live `IOHIDEventDriver` termination causality so unplugging the
+      // locking keyboard suppresses its `IOHIDKeyboardFilter::stopStickyKey()` flush while
+      // unplugging an unrelated keyboard preserves the genuine third tap on a remaining keyboard.
       switch edge.stickyEdgeKind {
       case .latchFromClear:
-        stickyLockedKeyboardIDs = effects.connectedKeyboardIDs()
+        recentKeyboardDisconnects.removeAll()
+        stickyCandidateKeyboards =
+          edge.isHardwareHID ? matchingConnectedKeyboards(for: edge.keyboardType) : []
       case .lockOrRepeat:
-        stickyLockedKeyboardIDs =
-          (stickyLockedKeyboardIDs ?? []).union(effects.connectedKeyboardIDs())
+        if edge.isHardwareHID {
+          stickyCandidateKeyboards.formUnion(matchingConnectedKeyboards(for: edge.keyboardType))
+        } else {
+          stickyCandidateKeyboards.removeAll()
+        }
       case .unlockToClear:
-        let currentKeyboards = effects.connectedKeyboardIDs()
-        let keyboardDisconnected =
-          stickyLockedKeyboardIDs.map { !$0.isSubset(of: currentKeyboards) } ?? false
-        stickyLockedKeyboardIDs = nil
+        let candidates = stickyCandidateKeyboards
+        stickyCandidateKeyboards.removeAll()
+        var keyboardDisconnected = false
+        if edge.isHardwareHID {
+          let currentIDs = Set(effects.connectedKeyboards().map(\.entryID))
+          let matchingCandidates = candidates.filter {
+            Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: edge.keyboardType)
+          }
+          if let vanished = matchingCandidates.first(where: { !currentIDs.contains($0.entryID) }) {
+            if consumedDisconnectEntryIDs.count > 16 { consumedDisconnectEntryIDs.removeAll() }
+            consumedDisconnectEntryIDs.insert(vanished.entryID)
+            keyboardDisconnected = true
+          } else {
+            let eventStamp = edge.timestamp ?? uptime()
+            if let idx = recentKeyboardDisconnects.firstIndex(where: {
+              Self.matchesStickyKeyboardType($0.keyboardType, eventKeyboardType: edge.keyboardType)
+                && abs(eventStamp - $0.timestamp) <= Self.stickyDisconnectCoincidenceWindow
+            }) {
+              recentKeyboardDisconnects.remove(at: idx)
+              keyboardDisconnected = true
+            }
+          }
+        }
         if !stickyKeysReader() || keyboardDisconnected { return }
       case nil:
         break

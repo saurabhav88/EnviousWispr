@@ -72,6 +72,9 @@ package final class KeyboardListenerIngress: Sendable {
     }
 
     package var stickyEdgeKind: StickyEdgeKind?
+    package var timestamp: TimeInterval?
+    package var keyboardType: Int64?
+    package var isHardwareHID = true
     package var isStickyUnlockToggle: Bool { stickyEdgeKind == .unlockToClear }
   }
 
@@ -562,6 +565,9 @@ package final class KeyboardListenerIngress: Sendable {
         var edge = mainEdge(.record, info.keyCode, isPress: true, classification.generation)
         edge.translateEligibilityRevision = classification.translateEligibilityRevision
         edge.stickyEdgeKind = kind
+        edge.timestamp = event.timestamp
+        edge.keyboardType = event.keyboardType
+        edge.isHardwareHID = event.isHardwareHID
         s.pending.append(.main(edge))
       }
       switch s.stickyPhase {
@@ -758,7 +764,8 @@ package final class KeyboardListenerIngress: Sendable {
       let effectiveRawFlags = event.rawFlags & ~(strippedBits ?? 0)
       let effectiveEvent = KeyEventValue(
         kind: event.kind, keyCode: event.keyCode, rawFlags: effectiveRawFlags,
-        timestamp: event.timestamp, isAutorepeat: event.isAutorepeat, isOurs: event.isOurs)
+        timestamp: event.timestamp, isAutorepeat: event.isAutorepeat, isOurs: event.isOurs,
+        keyboardType: event.keyboardType, isHardwareHID: event.isHardwareHID)
       let isChord = configuration.bindings.matchesChord(
         keyCode: effectiveEvent.keyCode, rawFlags: effectiveRawFlags, armed: configuration.armed)
       let heldFlags = isFreshSpaceDown ? Self.heldModifierFamilies(effectiveEvent) : []

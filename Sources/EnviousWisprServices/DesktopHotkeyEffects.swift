@@ -113,12 +113,19 @@ package struct KeyEventValue: Sendable, Equatable {
   package let isAutorepeat: Bool
   /// Posted by this app and marked as ours, so policy can pass it through untouched.
   package let isOurs: Bool
+  /// `CGEventField.keyboardEventKeyboardType` (`HIDSubinterfaceID`), when carried by a keyboard
+  /// event (#5060).
+  package let keyboardType: Int64?
+  /// True when the keyboard event originated from HID hardware (`eventSourceUnixProcessID == 0`)
+  /// rather than a user-space synthesizer such as macOS Voice Control (#5060).
+  package let isHardwareHID: Bool
   /// The observed Secure Input state, on `.secureInputChanged` only; nil on every other kind.
   package let secureInput: SecureInputObservation?
 
   package init(
     kind: Kind, keyCode: UInt16, rawFlags: UInt64, timestamp: TimeInterval?,
-    isAutorepeat: Bool = false, isOurs: Bool = false, secureInput: SecureInputObservation? = nil
+    isAutorepeat: Bool = false, isOurs: Bool = false, keyboardType: Int64? = nil,
+    isHardwareHID: Bool = true, secureInput: SecureInputObservation? = nil
   ) {
     self.kind = kind
     self.keyCode = keyCode
@@ -126,6 +133,8 @@ package struct KeyEventValue: Sendable, Equatable {
     self.timestamp = timestamp
     self.isAutorepeat = isAutorepeat
     self.isOurs = isOurs
+    self.keyboardType = keyboardType
+    self.isHardwareHID = isHardwareHID
     self.secureInput = kind == .secureInputChanged ? secureInput : nil
   }
 }
@@ -257,10 +266,17 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// any thread (the listener's, typically); a key it cannot read is `.unknown`.
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] { get }
 
-  /// Currently connected HID keyboard registry entry IDs (`GD_Keyboard`), used on `@MainActor` to
-  /// distinguish a real Sticky Keys third-tap unlock from `IOHIDKeyboardFilter::stopStickyKey()`
-  /// flushing a locked modifier when an external keyboard disconnects (#5060).
-  func connectedKeyboardIDs() -> Set<UInt64>
+  /// Currently connected HID keyboards (`GD_Keyboard` registry entry ID + `HIDSubinterfaceID`),
+  /// read on `@MainActor` without opening any HID device or triggering Input Monitoring (#5060).
+  func connectedKeyboards() -> Set<ConnectedKeyboard>
+
+  /// Watch `IOHIDEventDriver` terminations on `@MainActor` while Sticky Keys Toggle tap is active
+  /// so disconnecting an unused keyboard never suppresses a later third tap on a remaining keyboard
+  /// (#5060).
+  func startKeyboardDisconnectMonitor(
+    _ onDisconnected: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
+  )
+  func stopKeyboardDisconnectMonitor()
 
   /// Release whatever this token identifies.
   ///
@@ -282,5 +298,20 @@ extension DesktopHotkeyEffects {
     installKeyboardListener(includeMouseClicks: false, sink)
   }
 
-  package func connectedKeyboardIDs() -> Set<UInt64> { [] }
+  package func connectedKeyboards() -> Set<ConnectedKeyboard> { [] }
+  package func startKeyboardDisconnectMonitor(
+    _: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
+  ) {}
+  package func stopKeyboardDisconnectMonitor() {}
+}
+
+/// Active HID keyboard identity read from `IORegistry` without Input Monitoring TCC (#5060).
+package struct ConnectedKeyboard: Sendable, Hashable {
+  package let entryID: UInt64
+  package let keyboardType: Int64?
+
+  package init(entryID: UInt64, keyboardType: Int64? = nil) {
+    self.entryID = entryID
+    self.keyboardType = keyboardType
+  }
 }

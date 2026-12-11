@@ -1823,44 +1823,99 @@ struct KeyboardListenerIngressTests {
     // settling a subsequent valid tap under the SAME configuration generation (FIFO on MainActor).
     #expect(pressedTelemetry == 2)
     stickyOS.withLock { $0 = true }
-    effects.connectedKeyboards.withLock { $0 = [1, 2] }
-    #expect(
-      sink(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10.3))
-        == .consume)
-    _ = await iter.next()
-    _ = await edgeIter.next()
-    #expect(toggles == 3)
-    #expect(pressedTelemetry == 3)
-
-    // R3: external keyboard disconnect while `.locked` flushes `S2 -> S0` (`rawFlags == 0`) without
-    // turning Sticky Keys off; treat it as a reset (0 toggles), and confirm a real 3rd tap toggles.
-    #expect(
-      sink(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10.4))
-        == .consume)
-    _ = await iter.next()
-    _ = await edgeIter.next()
-    #expect(toggles == 4)
-    effects.connectedKeyboards.withLock { $0 = [1] }
-    #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.5))
-        == .consume)
-    #expect(await edgeIter.next() == true)
-    #expect(pressedTelemetry == 4)
-    #expect(toggles == 4)
-
-    // Full 3-tap cycle on remaining keyboard [1]: Tap 1, Tap 2, and real Tap 3 all toggle cleanly.
-    for ts in [10.6, 10.7, 10.8] {
-      let flags = ts == 10.8 ? UInt64(0) : leftFlag
+    // R4: locking on built-in keyboard (type 91) and unplugging an unused external keyboard (type
+    // 40) preserves the genuine 3rd tap on built-in (even 10 ms later), and unplugging an unused
+    // same-type external keyboard (id 3, type 40) also preserves a later 3rd tap on id 2 (type 40).
+    effects.connectedKeyboardsState.withLock {
+      $0 = [
+        ConnectedKeyboard(entryID: 1, keyboardType: 91),
+        ConnectedKeyboard(entryID: 2, keyboardType: 40),
+        ConnectedKeyboard(entryID: 3, keyboardType: 40),
+      ]
+    }
+    for ts in [10.3, 10.35] {
       #expect(
-        sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: flags, timestamp: ts))
+        sink(
+          KeyEventValue(
+            kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: ts,
+            keyboardType: 91))
+          == .consume)
+      _ = await iter.next()
+      _ = await edgeIter.next()
+    }
+    #expect(toggles == 4)
+    effects.disconnectKeyboard(entryID: 3, at: 10.40)
+    #expect(
+      sink(
+        KeyEventValue(
+          kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.41, keyboardType: 91))
+        == .consume)
+    _ = await iter.next()
+    _ = await edgeIter.next()
+    #expect(toggles == 5)
+
+    // Same-type unused external disconnect: lock on type 40 with [2:40, 4:40], unplug unused 4 at
+    // 10.50, then tap 3rd time on remaining 2:40 at 10.90 -> toggles cleanly.
+    effects.connectedKeyboardsState.withLock {
+      $0.insert(ConnectedKeyboard(entryID: 4, keyboardType: 40))
+    }
+    for ts in [10.45, 10.48] {
+      #expect(
+        sink(
+          KeyEventValue(
+            kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: ts,
+            keyboardType: 40))
           == .consume)
       _ = await iter.next()
       _ = await edgeIter.next()
     }
     #expect(toggles == 7)
-    #expect(pressedTelemetry == 7)
+    effects.disconnectKeyboard(entryID: 4, at: 10.50)
+    #expect(
+      sink(
+        KeyEventValue(
+          kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.90, keyboardType: 40))
+        == .consume)
+    _ = await iter.next()
+    _ = await edgeIter.next()
+    #expect(toggles == 8)
+
+    // R3: external keyboard (id 2, type 40) owning the Sticky Keys lock disconnects -> flushes
+    // `S2 -> S0` (`rawFlags == 0`) with 0 toggles, and a subsequent 3-tap cycle on built-in (91)
+    // toggles on Tap 1, Tap 2, and real Tap 3.
+    for ts in [11.0, 11.1] {
+      #expect(
+        sink(
+          KeyEventValue(
+            kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: ts,
+            keyboardType: 40))
+          == .consume)
+      _ = await iter.next()
+      _ = await edgeIter.next()
+    }
+    #expect(toggles == 10)
+    effects.disconnectKeyboard(entryID: 2, at: 11.20)
+    #expect(
+      sink(
+        KeyEventValue(
+          kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 11.205, keyboardType: 40))
+        == .consume)
+    #expect(await edgeIter.next() == true)
+    #expect(toggles == 10)
+    #expect(pressedTelemetry == 10)
+
+    for ts in [11.4, 11.5, 11.6] {
+      let flags = ts == 11.6 ? UInt64(0) : leftFlag
+      #expect(
+        sink(
+          KeyEventValue(
+            kind: .flagsChanged, keyCode: leftOpt, rawFlags: flags, timestamp: ts, keyboardType: 91)
+        ) == .consume)
+      _ = await iter.next()
+      _ = await edgeIter.next()
+    }
+    #expect(toggles == 13)
+    #expect(pressedTelemetry == 13)
 
     // Same-family rebind with non-up key enters .unknown without reinstalling mouse-click tap.
     effects.keyStates.withLock { $0[leftOpt] = .down }

@@ -333,7 +333,9 @@ final class LiveKeyboardListener: @unchecked Sendable {
       timestamp: TimeInterval(event.timestamp) / 1_000_000_000,
       isAutorepeat: isKeyboard && event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
       isOurs: event.getIntegerValueField(.eventSourceUserData)
-        == SyntheticKeyboardEventMarker.userData)
+        == SyntheticKeyboardEventMarker.userData,
+      keyboardType: isKeyboard ? event.getIntegerValueField(.keyboardEventKeyboardType) : nil,
+      isHardwareHID: isKeyboard && event.getIntegerValueField(.eventSourceUnixProcessID) == 0)
     return sink(value)
   }
 
