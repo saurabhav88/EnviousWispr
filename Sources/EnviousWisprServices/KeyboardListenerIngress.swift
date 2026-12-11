@@ -441,14 +441,17 @@ package final class KeyboardListenerIngress: Sendable {
     }
   }
 
-  /// The family bits to strip from an ordinary key or click while the family is latched, locked
-  /// or held, or nil. A HID key without the family flag proves the family is up, which repairs a
+  /// The family bits to strip from a HID key, HID modifier or click while the family is latched,
+  /// locked or held, or nil. A HID key without the family flag proves the family is up, which repairs a
   /// phase whose release was missed.
   private static func stickyStripBits(
     _ s: inout State, _ event: KeyEventValue, _ info: StickyKeysModifierPolicy.FamilyInfo,
     repairFromHID: Bool
   ) -> UInt64? {
     guard s.stickyTapEnabled, s.stickyFamily == info else { return nil }
+    // A posted key or modifier (Voice Control) carries only its poster's flags, never the
+    // keyboard's latch (measured): its Option is the poster's own chord, so leave it.
+    guard event.isHardwareHID || event.kind == .mouseClick else { return nil }
     let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
     if !familyOn {
       if repairFromHID, event.isHardwareHID {
