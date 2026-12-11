@@ -1422,7 +1422,10 @@ def _v3_crash_signal(raw: dict) -> bool:
     for e in entries:
         if not isinstance(e, dict):
             return True
-        if e.get("type") != "exception":
+        et = e.get("type")
+        if not isinstance(et, str):
+            return True   # an untyped entry may hold crash data we cannot place
+        if et != "exception":
             continue
         data = e.get("data")
         values = data.get("values") if isinstance(data, dict) else None

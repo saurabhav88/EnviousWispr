@@ -1669,6 +1669,7 @@ def test_v3_prompt_wiring_is_present():
     assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
     assert "proceed to step 6.6 first" in p and "step 6.6 either did not apply or sent it here" in p
     assert "refs/heads/main:refs/remotes/origin/main" in p
+    assert "Step 2.6's own search finished with no error" in p
     assert "within 10 minutes of the issue's CURRENT `closed_at`" in p and "`state_reason` must be `completed`" in p
     assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
     assert "only when its `class` is `fixed` or `fixed-merged-unreleased`" in p and "receipt pending" in p
@@ -2283,6 +2284,19 @@ def test_v3_unreadable_mechanism_fields_keep_filing():
         assert dc3([e])["verdict"] == want, mech
         if want == "create":
             assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", mech
+
+
+def test_v3_untyped_entry_keeps_filing():
+    for et in (None, 5):
+        e = old("2.5.5")
+        e["entries"] = [{"type": et, "data": {"values": [{"mechanism": {"type": "mach", "handled": False}}]}}]
+        if et is None:
+            del e["entries"][0]["type"]
+        assert dc3([e])["verdict"] == "create", et
+        assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", et
+    e = old("2.5.5")
+    e["entries"] = [{"type": "breadcrumbs", "data": {}}]
+    assert dc3([e])["verdict"] == "digest-old-release"
 
 
 def _run_all():
