@@ -1768,16 +1768,18 @@ struct KeyboardListenerIngressTests {
       staleOff, [.sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(132), .mod(leftOpt, 0x100)])
     #expect(Self.toggles(staleOff) == [false, false, true])
 
-    // Sticky Keys turned off while locked: `OFF` clears the lock, its release is no tap, and the
-    // next plain press toggles.
+    // Sticky Keys switched off in System Settings while locked (recorded on macOS 27.3): no `OFF`
+    // arrives, only the flushed release and its echo. The release reaches main as an unlock, which
+    // main drops once the preference reads off; the next plain press, with no transition before
+    // it, shows Sticky Keys is off and toggles.
     let turnedOff = Self.stickyRig(osStickyKeysOn: true)
     await Self.replay(
       turnedOff,
       [
-        .sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(101), .mod(leftOpt, 0x100),
+        .sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(132), .mod(leftOpt, 0x100),
         .mod(rightOpt, 0x80140), .mod(rightOpt, 0x100),
       ])
-    #expect(Self.toggles(turnedOff) == [false, false, false])
+    #expect(Self.toggles(turnedOff) == [false, false, true, false])
     #expect(turnedOff.ingress.snapshotStickyPasteCandidate() == nil)
 
     // Read as on, but Sticky Keys went off while the tap was down (no `OFF` seen): a press with no
