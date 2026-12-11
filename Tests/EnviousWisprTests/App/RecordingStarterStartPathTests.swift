@@ -1948,6 +1948,40 @@ import os
     #expect(fx.kernelDriver.state == .idle, "cancelled pending toggle must not mint recording")
   }
 
+  @Test(
+    "#5060: second toggle during installation check or recovery arm cancels start without busy refusal",
+    arguments: [false, true])
+  func secondToggleDuringModelCheckOrArmCancelsWithoutBusyWarning(holdArm: Bool) async {
+    let (entered, release) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
+    let fx = Self.makeFixture(duringRecoveryArmAsync: {
+      guard holdArm else { return }
+      entered.fire()
+      _ = await release.wait()
+    })
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    fx.starter.isSelectedModelInstalled = {
+      guard !holdArm else { return true }
+      entered.fire()
+      _ = await release.wait()
+      return true
+    }
+    let firstToggle = Task { @MainActor in
+      await fx.starter.toggle(source: .toggleHotkey)
+    }
+    #expect(await entered.wait())
+    #expect(fx.engineLease.currentHolder == .dictation)
+
+    await fx.starter.toggle(source: .toggleHotkey)
+    #expect(!Self.showsSharedEngineBusy(fx.overlay, holder: .dictation))
+    #expect(fx.engineLease.isBusy == false)
+
+    release.fire()
+    await firstToggle.value
+    #expect(fx.kernelDriver.state == .idle)
+    #expect(fx.overlay.renderModel.state.presentation == nil)
+  }
+
   @Test("PR 2A: newer PTT press preempts pending check and owns the new start")
   func newerPTTPreemptsPendingCheck() async {
     let firstSem = DispatchSemaphore(value: 0)

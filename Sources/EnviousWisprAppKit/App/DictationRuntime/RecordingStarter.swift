@@ -51,6 +51,23 @@ final class RecordingStarter {
   private var nextMicCheckID: UInt64 = 0
   private var activeMicCheck: PendingMicCheck?
 
+  private struct InFlightToggleStart {
+    let id: UInt64
+    let startedAt: ContinuousClock.Instant
+    let entryLifecycleGeneration: UInt64
+    let translateRevision: UInt64?
+    var claimedEngineToken: EngineLease.Token?
+    var preAdmittedTicket: UUID?
+    var holdsMintingGate = false
+  }
+
+  /// #5060 — identifiable reservation across the entire idle Toggle start window (`micNeedsAsking`,
+  /// `isSelectedModelInstalled`, `makeSessionConfig`) so a quick second Toggle tap cancels the
+  /// in-flight start and releases its engine claim and minting gate immediately rather than getting
+  /// refused by the first tap's claim and letting recording start after the user tapped to stop.
+  private var nextToggleStartID: UInt64 = 0
+  private var activeToggleStart: InFlightToggleStart?
+
   /// #3960 — true while the microphone prompt from a press is on screen, so a
   /// second press neither asks again nor records.
   private var isAskingForMicrophone = false
@@ -493,7 +510,10 @@ final class RecordingStarter {
     polishIntent: DictationPolishIntent = .configured,
     translateEligibilityRevision: UInt64? = nil
   ) async -> RecordingStartOutcome {
-    await start(
+    if !activeDriver.state.isActive, let current = activeToggleStart {
+      retireToggleStart(id: current.id, minted: false, markEndedDuringStart: true)
+    }
+    return await start(
       preAdmitted: nil, polishIntent: polishIntent,
       translateEligibilityRevision: translateEligibilityRevision)
   }
@@ -537,6 +557,11 @@ final class RecordingStarter {
   ///
   /// Phases and their owners: the run folder's STALE-TRANSLATE-PRESS-ENUMERATION.md (#5005).
   func endStaleTranslateRequest() {
+    if let current = activeToggleStart, let revision = current.translateRevision,
+      !isTranslateStartCurrent(revision)
+    {
+      retireToggleStart(id: current.id, minted: false, markEndedDuringStart: true)
+    }
     guard let tracked = trackedTranslateRequest, !isTranslateStartCurrent(tracked.revision)
     else { return }
     trackedTranslateRequest = nil
@@ -549,6 +574,98 @@ final class RecordingStarter {
       // tracking, and its own press supersedes this wait).
       pendingRequests.cancelPending()
     }
+  }
+
+  private func beginToggleStart(
+    startedAt: ContinuousClock.Instant,
+    entryLifecycleGeneration: UInt64,
+    translateRevision: UInt64?,
+    preAdmitted: PendingDictationRequests.Admission?
+  ) -> UInt64 {
+    if let older = activeToggleStart {
+      retireToggleStart(id: older.id, minted: false)
+    }
+    nextToggleStartID &+= 1
+    let id = nextToggleStartID
+    activeToggleStart = InFlightToggleStart(
+      id: id,
+      startedAt: startedAt,
+      entryLifecycleGeneration: entryLifecycleGeneration,
+      translateRevision: translateRevision,
+      claimedEngineToken: preAdmitted?.token,
+      preAdmittedTicket: preAdmitted?.ticket)
+    return id
+  }
+
+  private func isToggleStartCurrent(_ id: UInt64?) -> Bool {
+    guard let id else { return true }
+    return activeToggleStart?.id == id
+  }
+
+  private func activeToggleStartClaimedToken(for id: UInt64?) -> EngineLease.Token? {
+    guard let id, activeToggleStart?.id == id else { return nil }
+    return activeToggleStart?.claimedEngineToken
+  }
+
+  private func setToggleStartClaimedToken(_ token: EngineLease.Token, for id: UInt64?) {
+    guard let id, activeToggleStart?.id == id else {
+      engineAdmission.release(token)
+      return
+    }
+    activeToggleStart?.claimedEngineToken = token
+  }
+
+  private func takeToggleStartClaimedToken(for id: UInt64?) -> EngineLease.Token? {
+    guard let id, activeToggleStart?.id == id else { return nil }
+    let token = activeToggleStart?.claimedEngineToken
+    activeToggleStart?.claimedEngineToken = nil
+    return token
+  }
+
+  private func markToggleStartMinting(for id: UInt64) -> Bool {
+    guard activeToggleStart?.id == id else { return false }
+    activeToggleStart?.holdsMintingGate = true
+    beginMinting()
+    return true
+  }
+
+  private func retireToggleStart(
+    id: UInt64, minted: Bool, markEndedDuringStart: Bool = false
+  ) {
+    guard let current = activeToggleStart, current.id == id else { return }
+    activeToggleStart = nil
+    if !minted, activeMicCheck?.kind == .toggle {
+      activeMicCheck = nil
+    }
+    if current.holdsMintingGate {
+      endMinting()
+    }
+    if let ticket = current.preAdmittedTicket {
+      if !minted, markEndedDuringStart {
+        pendingRequests.endStarting(ticket)
+      }
+      pendingRequests.finishStarting(ticket, minted: minted)
+    }
+    if let token = current.claimedEngineToken {
+      engineAdmission.release(token)
+    }
+  }
+
+  /// Cancels an in-flight idle Toggle start and frees its held resources immediately. Returns
+  /// `true` when that start was still live (so the second Toggle press acted as its stop), or
+  /// `false` when nothing was starting or an earlier Stop/Cancel/lifecycle reset had already
+  /// invalidated it (so the incoming Toggle press starts fresh).
+  private func cancelActiveToggleStart() -> Bool {
+    guard let current = activeToggleStart else { return false }
+    let alreadyInvalidated =
+      pendingRequests.isClosed
+      || (current.preAdmittedTicket.map { !pendingRequests.isStillStarting($0) } ?? false)
+      || audioCapture.audioLifecycleGeneration != current.entryLifecycleGeneration
+      || (lastUserStopAccess.read().map { $0 > current.startedAt } ?? false)
+      || translateStartIsStale(current.translateRevision)
+    retireToggleStart(
+      id: current.id, minted: false, markEndedDuringStart: !alreadyInvalidated)
+    return !alreadyInvalidated
   }
 
   /// Whether the press that waited for `admission` was ended during its start-up (a release,
@@ -992,11 +1109,13 @@ final class RecordingStarter {
     source: TriggerSource, polishIntent: DictationPolishIntent = .configured,
     translateEligibilityRevision: UInt64? = nil
   ) async {
-    // #3973 C1: a toggle while a press waits for its engine turn ends that wait. It is the
-    // user's second press of the same control, so it means "stop", not another start.
-    // Only while nothing records yet: once a session is running, the toggle is its ordinary stop.
+    // #3973 C1 / #5060: a toggle while a press waits for its engine turn or is still starting up
+    // from idle ends that start. It is the user's second press of the same control, so it means
+    // "stop", not another start. Only while nothing records yet: once a session is running, the
+    // toggle is its ordinary stop.
     if !activeDriver.state.isActive {
       endStaleTranslateRequest()
+      if cancelActiveToggleStart() { return }
       if pendingRequests.cancelPending() { return }
     }
     await toggle(
@@ -1012,19 +1131,6 @@ final class RecordingStarter {
     // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
     let pressOrigin = monotonicNow()
     let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
-    // #2648 — held from the claim below until either the mint hands it to the
-    // lifecycle coordinator or this call ends without minting. Declared out here
-    // because the claim happens inside the start-only gate block and the release
-    // has to cover every exit after it.
-    var claimedEngineToken: EngineLease.Token? = preAdmitted?.token
-    // #3973 C1: whether this call dispatched the recording start (the session owns the turn).
-    var dispatchedStart = false
-    defer {
-      if let preAdmitted {
-        pendingRequests.finishStarting(preAdmitted.ticket, minted: dispatchedStart)
-      }
-      if let claimedEngineToken { engineAdmission.release(claimedEngineToken) }
-    }
     dictationLifecycleCoordinator?.cancelPendingWarning()
     var backend = asrManager.activeBackendType
     var isWK = backend == .whisper
@@ -1032,11 +1138,32 @@ final class RecordingStarter {
     let isStartingFromIdle =
       !(isWK ? whisperKernelDriver.state.isActive : kernelDriver.state.isActive)
     // A waited-for turn was a START; it never becomes a stop of some other session.
-    if preAdmitted != nil, !isStartingFromIdle { return }
+    if let preAdmitted, !isStartingFromIdle {
+      pendingRequests.finishStarting(preAdmitted.ticket, minted: false)
+      engineAdmission.release(preAdmitted.token)
+      return
+    }
     // #4934: snapshot lifecycle generation before Toggle's preflight awaits so sleep, lock, wake,
     // or CoreAudio restart during `isSelectedModelInstalled` or `makeSessionConfig` cancels cleanly
     // (cleaning any armed recovery key) instead of opening the microphone after the reset.
     let toggleEntryLifecycleGeneration = audioCapture.audioLifecycleGeneration
+    // #2648 / #3973 C1 / #5060 — held inside `activeToggleStart` from entry (or the claim below)
+    // until either the mint hands the token to the lifecycle coordinator or `retireToggleStart`
+    // releases it on early cancellation or exit.
+    let toggleStartID: UInt64? =
+      isStartingFromIdle
+      ? beginToggleStart(
+        startedAt: ContinuousClock.now,
+        entryLifecycleGeneration: toggleEntryLifecycleGeneration,
+        translateRevision: translateEligibilityRevision,
+        preAdmitted: preAdmitted)
+      : nil
+    var dispatchedStart = false
+    defer {
+      if let toggleStartID {
+        retireToggleStart(id: toggleStartID, minted: dispatchedStart)
+      }
+    }
     if isStartingFromIdle {
       // #1063 PR2 — recovery hold, same as the PTT path. A toggle that would START
       // while recovery holds the engine mints no session: show the pill and bail.
@@ -1061,15 +1188,11 @@ final class RecordingStarter {
         entryLifecycleGeneration: toggleEntryLifecycleGeneration,
         preAdmitted: preAdmitted,
         releaseLeaseBeforePrompt: {
-          if let token = claimedEngineToken {
-            claimedEngineToken = nil
-            if let preAdmitted {
-              pendingRequests.finishStarting(preAdmitted.ticket, minted: false)
-            }
-            engineAdmission.release(token)
+          if let toggleStartID {
+            retireToggleStart(id: toggleStartID, minted: false)
           }
         })
-      if didHandleAsk { return }
+      if didHandleAsk || !isToggleStartCurrent(toggleStartID) { return }
       backend = asrManager.activeBackendType
       isWK = backend == .whisper
       active = isWK ? whisperKernelDriver : kernelDriver
@@ -1078,13 +1201,16 @@ final class RecordingStarter {
       // reaches here (guarded by `isStartingFromIdle`), so stopping a recording
       // is never refused.
       // #3973 C1: same meeting wait as the PTT path; the toggle then runs again from the top.
-      if claimedEngineToken == nil {
+      if activeToggleStartClaimedToken(for: toggleStartID) == nil {
         // Quit closed dictation admission: a free engine does not let a toggle start through.
-        if pendingRequests.isClosed { return }
+        if pendingRequests.isClosed || !isToggleStartCurrent(toggleStartID) { return }
         switch engineAdmission.claim() {
         case .granted(let token):
-          claimedEngineToken = token
+          setToggleStartClaimedToken(token, for: toggleStartID)
         case .refused(by: .meeting):
+          if let toggleStartID {
+            retireToggleStart(id: toggleStartID, minted: false)
+          }
           let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
           guard
             let admission = await waitForTurn(
@@ -1121,7 +1247,8 @@ final class RecordingStarter {
       let installationGateEntered = ContinuousClock.now
       let installationBudgetStarted = monotonicNow()
       let modelInstalled = await isSelectedModelInstalled()
-      if pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
+      if !isToggleStartCurrent(toggleStartID)
+        || pendingRequests.isClosed || endedDuringStartUp(preAdmitted)
         || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
         || (lastUserStopAccess.read().map { $0 > installationGateEntered } ?? false)
         || translateStartIsStale(translateEligibilityRevision)
@@ -1155,10 +1282,11 @@ final class RecordingStarter {
     }
     // #1171 — committed to a START on `active` (selected == active confirmed in the
     // gates above). Hold the start-window state-gate so the coordinator can't switch
-    // the engine out across the recovery-arm await; released on every exit. Only for
-    // a START (a STOP toggle never minted). Replaces the old re-check-after-await.
-    if isStartingFromIdle { beginMinting() }
-    defer { if isStartingFromIdle { endMinting() } }
+    // the engine out across the recovery-arm await; released on every exit (or early
+    // cancellation) via `retireToggleStart`. Only for a START (a STOP toggle never minted).
+    if let toggleStartID {
+      guard markToggleStartMinting(for: toggleStartID) else { return }
+    }
     accessibilityRefresh()
     let toggleStart = ContinuousClock.now
     do {
@@ -1178,10 +1306,12 @@ final class RecordingStarter {
       // key armed here (a never-started or immediately-discarded session emits no
       // terminal state for the lifecycle coordinator's cleanup to observe).
       if isStartingFromIdle {
-        // #3973 C1, #4934: bail cleanly if ended, stopped, or audio lifecycle reset during arming.
+        // #3973 C1, #4934, #5060: bail cleanly if cancelled by a second toggle, ended, stopped,
+        // or audio lifecycle reset during arming.
         let stoppedDuringArm = lastUserStopAccess.read().map { $0 > toggleStart } ?? false
         // #5005 §3.9: the last Translate check before the session is created.
-        if stoppedDuringArm || endedDuringStartUp(preAdmitted)
+        if !isToggleStartCurrent(toggleStartID)
+          || stoppedDuringArm || endedDuringStartUp(preAdmitted)
           || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
           || translateStartIsStale(translateEligibilityRevision)
         {
@@ -1219,10 +1349,11 @@ final class RecordingStarter {
       // is still running.
       // Same hand-off, same nil-coordinator fault handling as the PTT path: the
       // claim is only cleared here when somebody real took ownership of it.
-      if let token = claimedEngineToken {
-        if let coordinator = dictationLifecycleCoordinator {
+      if let toggleStartID, activeToggleStartClaimedToken(for: toggleStartID) != nil {
+        if let coordinator = dictationLifecycleCoordinator,
+          let token = takeToggleStartClaimedToken(for: toggleStartID)
+        {
           coordinator.acceptEngineToken(token, mintedBy: isWK ? .whisper : .parakeet)
-          claimedEngineToken = nil
         } else {
           Self.reportNilCollaborator(callback: "acceptEngineToken")
         }

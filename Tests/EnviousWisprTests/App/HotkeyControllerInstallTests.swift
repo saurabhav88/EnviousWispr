@@ -25,6 +25,8 @@ import Testing
 
   private static func makeFixture(
     settings: SettingsManager = SettingsManager(),
+    effects: RecordingDesktopHotkeyEffects = RecordingDesktopHotkeyEffects(),
+    stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn },
     duringRecoveryArm: (@MainActor () async -> Void)? = nil
   ) -> (
     controller: HotkeyController,
@@ -49,7 +51,7 @@ import Testing
     // #3973 C1: an answered microphone, so a start press is not turned into macOS's prompt.
     let permissions = PermissionsService(
       microphoneReader: { .authorized }, flagStore: TestDefaults.permissionFlags())
-    let hotkey = HotkeyService(effects: RecordingDesktopHotkeyEffects())
+    let hotkey = HotkeyService(effects: effects, stickyKeysReader: stickyKeysReader)
     let settingsSync = PipelineSettingsSync(
       kernelDriver: pipeline,
       whisperKernelDriver: whisperKernelDriver,
@@ -621,6 +623,83 @@ import Testing
     fx.settings.stickyKeysModifierTap = false
     fx.settingsSync.handleSettingChanged(.stickyKeysModifierTap, settings: fx.settings)
     #expect(fx.hotkeyService.stickyKeysModifierTap == false)
+  }
+
+  /// #5060: a second Sticky Keys tap arriving while the first tap's start is held in
+  /// `isSelectedModelInstalled` or recovery arm cancels that start cleanly and keeps phase parity
+  /// so the third tap starts a fresh recording.
+  @Test(arguments: [false, true])
+  func secondStickyKeysTapDuringStartCancelsAndPreservesThirdTapParity(holdArm: Bool) async throws {
+    let name = "ew.hotkeyControllerInstall.stickyCancel." + UUID().uuidString
+    let suite = TestDefaults.suite(name)!
+    defer { suite.removePersistentDomain(forName: name) }
+    let effects = RecordingDesktopHotkeyEffects()
+    let leftOpt = ModifierKeyCodes.leftOption
+    let rightOpt = ModifierKeyCodes.rightOption
+    effects.keyStates.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
+    let (entered, release) = (AudioUnitLaneTests.Signal(), AudioUnitLaneTests.Signal())
+    let tap2Settled = AudioUnitLaneTests.Signal()
+    let tap1Settled = AudioUnitLaneTests.Signal()
+    let tap3Settled = AudioUnitLaneTests.Signal()
+    var blockCheck = true
+    let fx = Self.makeFixture(
+      settings: SettingsManager(defaults: suite),
+      effects: effects,
+      stickyKeysReader: { true },
+      duringRecoveryArm: {
+        guard holdArm, blockCheck else { return }
+        entered.fire()
+        _ = await release.wait()
+      })
+    fx.asr.activeBackendType = .parakeet
+    fx.asr.isModelLoaded = true
+    fx.settings.recordingMode = .toggle
+    fx.settings.stickyKeysModifierTap = true
+    fx.starter.isSelectedModelInstalled = {
+      guard !holdArm, blockCheck else { return true }
+      entered.fire()
+      _ = await release.wait()
+      return true
+    }
+    var settledCount = 0
+    fx.hotkeyService.onQueuedToggleSettledForTesting = {
+      settledCount += 1
+      switch settledCount {
+      case 1: tap2Settled.fire()
+      case 2: tap1Settled.fire()
+      default: tap3Settled.fire()
+      }
+    }
+    fx.controller.install()
+    fx.controller.startIfEnabled()
+    defer { fx.hotkeyService.stop() }
+    let sink = try #require(effects.keyboardListenerDispositionSink)
+    let optFlags = ListenerKeyboard.rawFlags([leftOpt])
+
+    // Tap 1 (latch) enters startup and claims the engine lease while suspended.
+    #expect(
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: optFlags, timestamp: 1))
+        == .consume)
+    #expect(await entered.wait())
+    #expect(fx.engineLease.currentHolder == .dictation)
+
+    // Tap 2 (lock) cancels Tap 1 immediately and frees the lease; releasing the check mints nothing.
+    #expect(
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: optFlags, timestamp: 2))
+        == .consume)
+    #expect(await tap2Settled.wait())
+    #expect(fx.engineLease.isBusy == false)
+    blockCheck = false
+    release.fire()
+    #expect(await tap1Settled.wait())
+    #expect(fx.kernelDriver.state == .idle)
+
+    // Tap 3 (unlock S2 -> S0) starts a fresh recording cleanly.
+    #expect(
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 3))
+        == .consume)
+    #expect(await tap3Settled.wait())
+    #expect(fx.kernelDriver.state.isActive)
   }
 
   @Test func startIfEnabledHonorsSettingsHotkeyFlag() {
