@@ -1150,7 +1150,7 @@ def rawev(*, release="com.enviouswispr.app@2.6.3", env="production", build="rele
     if synthetic is not None:
         tags.append({"key": "synthetic", "value": synthetic})
     e = {"tags": tags, "release": {"version": release},
-         "dateCreated": "2026-12-08T00:00:00Z"}
+         "dateCreated": "2026-12-08T00:00:00Z", "entries": []}
     if level_where == "top":
         e["level"] = level
     if user is not None:
@@ -1670,6 +1670,7 @@ def test_v3_prompt_wiring_is_present():
     assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
     assert "proceed to step 6.6 first" in p and "step 6.6 either did not apply or sent it here" in p
     assert "refs/heads/main:refs/remotes/origin/main" in p
+    assert "only when its `class` is `fixed` or `fixed-merged-unreleased`" in p and "receipt pending" in p
     assert "Set the receipts aside" in p and "one of the receipts set aside in item 1" in p
     receipt = p.split("Receipt comment (step 6.6 only", 1)[1].split("```", 2)[1]
     assert "agent:sentry-triage" not in receipt and "sentry-issue-id" not in receipt
@@ -2242,6 +2243,30 @@ def test_v3_review_round3_doubt_keeps_filing():
                                                "group_id": "7861", "extra_search_failed": False,
                                                "excluded": [4604], "candidates": [bad]}))
         assert out["link_disposition"] == "ambiguous", bad
+
+
+def test_v3_review_round4_unreadable_keeps_filing():
+    for entries in (None, "x", [{"type": "exception", "data": {"values": []}}]):
+        e = old("2.5.5")
+        if entries is None:
+            del e["entries"]
+        else:
+            e["entries"] = entries
+        assert dc3([e])["verdict"] == "create", entries
+        assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", entries
+    good = {"number": 4898, "state": "closed", "state_confirmed": True, "same_defect": True,
+            "comments": [], "body": ""}
+    for bad in ({**good, "comments": [None]}, {**good, "comments": None}, {**good, "body": 5},
+                {**good, "same_defect": "yes"}, {**good, "state_confirmed": "true"},
+                {**good, "state": "gone"}):
+        out = _cli("--link-route", json.dumps({**V3, "todays_match": "none", "short_id": "ENVIOUSWISPR-DS",
+                                               "group_id": "7861", "extra_search_failed": False,
+                                               "excluded": [4604], "candidates": [bad]}))
+        assert out["link_disposition"] == "ambiguous", bad
+    out = _cli("--link-route", json.dumps({**V3, "todays_match": "none", "short_id": "ENVIOUSWISPR-DS",
+                                           "group_id": "7861", "extra_search_failed": False,
+                                           "excluded": [4604], "candidates": [good]}))
+    assert out["link_disposition"] == "none"
 
 
 def _run_all():

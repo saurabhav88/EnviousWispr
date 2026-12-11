@@ -1417,10 +1417,8 @@ def _v3_crash_signal(raw: dict) -> bool:
     if any(isinstance(v, str) and v.strip().lower() == "fatal" for v in lvls):
         return True
     entries = raw.get("entries")
-    if entries is None:
-        return False
     if not isinstance(entries, list):
-        return True
+        return True   # missing or unreadable entries cannot rule out a crash
     for e in entries:
         if not isinstance(e, dict):
             return True
@@ -1428,7 +1426,7 @@ def _v3_crash_signal(raw: dict) -> bool:
             continue
         data = e.get("data")
         values = data.get("values") if isinstance(data, dict) else None
-        if not isinstance(values, list):
+        if not isinstance(values, list) or not values:
             return True
         for v in values:
             if not isinstance(v, dict):
@@ -1715,6 +1713,25 @@ def _names_short_id(text: str, short_id: str) -> bool:
                           text))
 
 
+def _candidate_readable(c) -> bool:
+    """v3 (#5300): every evidence field a candidate offers is readable. A field the
+    helper cannot read cannot rule a candidate in or out, so the search is not
+    provably empty or single."""
+    if not isinstance(c, dict) or _issue_number(c.get("number")) is None:
+        return False
+    comments = c.get("comments")
+    if not (isinstance(comments, list) and all(isinstance(x, str) for x in comments)):
+        return False
+    if c.get("body") is not None and not isinstance(c.get("body"), str):
+        return False
+    if not isinstance(c.get("same_defect"), bool):
+        return False
+    sc = c.get("state_confirmed")
+    if sc is not None and not isinstance(sc, bool):
+        return False
+    return not (sc is True and c.get("state") not in ("open", "closed"))
+
+
 def _comment_link_evidence(c: dict, short_id: str) -> bool:
     """An earlier comment of this routine naming the shortId (marker plus exact
     token, not routed-freeze). A `tik-receipt` comment carries no routine marker, so
@@ -1825,12 +1842,11 @@ def decide_link_route(data: dict) -> dict:
     by_comment = set()
     unreadable = False
     for c in cands:
-        if not isinstance(c, dict):
+        if not _candidate_readable(c):
             unreadable = True
+        if not isinstance(c, dict):
             continue
         n = _issue_number(c.get("number"))
-        if n is None:
-            unreadable = True
         if (n is None or n in excluded or c.get("same_defect") is not True
                 or not _link_evidence(c, short_id, gid)):
             continue
