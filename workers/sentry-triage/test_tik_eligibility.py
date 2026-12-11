@@ -1671,6 +1671,7 @@ def test_v3_prompt_wiring_is_present():
     assert "refs/heads/main:refs/remotes/origin/main" in p
     assert "Step 2.6's own search, when it ran, finished with no error" in p
     assert "`incomplete_results` was not `true`" in p
+    assert '"issue_event_count"' in p
     assert "skipped because the event has no search term" in p and "mv -f /tmp/tik-refs.new /tmp/tik-refs.txt" in p
     assert "within 10 minutes of the issue's CURRENT `closed_at`" in p and "`state_reason` must be `completed`" in p
     assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
@@ -2001,6 +2002,7 @@ SHA = "a17bd62be6a84d7d1827ddc9614adbbdb9215922"
 
 def dc3(events, **kw):
     base = {**V3, "events": events, "events_truncated": False,
+            "issue_event_count": len(events) if isinstance(events, list) else None,
             "duplicate_check": "none_found", "recent_releases": RECENT,
             "refs_ok": True, "release_tags": TAGS, "link_disposition": "none"}
     base.update(kw)
@@ -2304,6 +2306,15 @@ def test_v3_untyped_entry_keeps_filing():
 def test_v3_release_version_must_be_canonical():
     for rel in ("02.5.5", "2.05.5", "2.5.05", "2.5.\u0665"):
         assert dc3([old(rel)])["verdict"] == "create", rel
+
+
+def test_v3_sentry_count_must_match_events_read():
+    evs = [old("2.5.5")]
+    assert dc3(evs)["verdict"] == "digest-old-release"
+    assert dc3(evs, issue_event_count="1")["verdict"] == "digest-old-release"
+    for cnt in (2, "2", None, "x", True, 1.0):
+        assert dc3(evs, issue_event_count=cnt)["verdict"] == "create", cnt
+        assert dc3(evs, issue_event_count=cnt, **linked({"v2.5.5": False}))["verdict"] == "create", cnt
 
 
 def _run_all():

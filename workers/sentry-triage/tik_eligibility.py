@@ -1475,6 +1475,13 @@ def _v3_cohort(data: dict, catalog):
     raw = data.get("events")
     if not isinstance(raw, list) or not raw:
         return None, "no readable events"
+    # Reading the last page does not prove Sentry returned every event; the Sentry
+    # issue's own `count` must equal the events we hold (codex review r10).
+    cnt = data.get("issue_event_count")
+    if isinstance(cnt, str) and cnt.strip().isascii() and cnt.strip().isdigit():
+        cnt = int(cnt.strip())
+    if not (isinstance(cnt, int) and not isinstance(cnt, bool)) or cnt != len(raw):
+        return None, "Sentry's event count does not match the events read"
     tags = {t for _, t in catalog}
     cohort = []
     for e in raw:
