@@ -1671,6 +1671,7 @@ def test_v3_prompt_wiring_is_present():
     assert "refs/heads/main:refs/remotes/origin/main" in p
     assert "Step 2.6's own search, when it ran, finished with no error" in p
     assert "`incomplete_results` was not `true`" in p
+    assert "Only a `tik-close` stamp counts here" in p and "`author_association` must be `OWNER`, `MEMBER` or `COLLABORATOR`" in p
     assert '"issue_event_count"' in p
     assert "skipped because the event has no search term" in p and "mv -f /tmp/tik-refs.new /tmp/tik-refs.txt" in p
     assert "a `tik-close` stamp at or after `closed_at` and no more than 10 minutes after it" in p and "`state_reason` must be `completed`" in p
