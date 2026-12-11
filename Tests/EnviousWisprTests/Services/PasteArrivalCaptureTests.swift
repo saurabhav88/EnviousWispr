@@ -30,7 +30,8 @@ struct PasteArrivalCaptureTests {
     _ payload: String = "Sarah ", tier: PasteTier = .cgEvent,
     bundle: String? = "com.apple.TextEdit",
     patience: PasteRevealPatience? = nil, origin: String? = nil,
-    landingCheckExpected: Bool = false, log: (@MainActor (String) -> Void)? = nil
+    landingCheckExpected: Bool = false, superseding: PasteArrivalCapture? = nil,
+    log: (@MainActor (String) -> Void)? = nil
   ) throws -> PasteArrivalCapture {
     let reports = self.reports
     // Not `#require`: its expansion wants a Sendable value, and a session holds AX handles.
@@ -39,8 +40,8 @@ struct PasteArrivalCaptureTests {
         .init(
           tier: tier, pid: pid, takeID: "take-1", bundleID: bundle, payload: payload,
           origin: origin, landingCheckExpected: landingCheckExpected),
-        capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax, scheduler: scheduler,
-        patience: patience, report: { reports.list.append($0) }, log: log)
+        superseding: superseding, capturedTarget: nil, restoringCapturedTimeoutTo: 0, ax: ax,
+        scheduler: scheduler, patience: patience, report: { reports.list.append($0) }, log: log)
     else { throw NotPrepared() }
     return session
   }
@@ -1298,14 +1299,15 @@ struct PasteArrivalCaptureTests {
   func witness(
     markerBaseline: String = "", patience: PasteRevealPatience = PasteRevealPatience(),
     origin: String? = nil, landingCheckExpected: Bool = true, bundle: String = Self.antigravity,
-    lines: Lines? = nil
+    superseding: PasteArrivalCapture? = nil, lines: Lines? = nil
   ) throws -> PasteArrivalCapture {
     ax.role = kAXTextAreaRole as String
     ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
     ax.markerReads = [.text(markerBaseline)]
     return try prepare(
       bundle: bundle, patience: patience, origin: origin,
-      landingCheckExpected: landingCheckExpected, log: { lines?.list.append($0) })
+      landingCheckExpected: landingCheckExpected, superseding: superseding,
+      log: { lines?.list.append($0) })
   }
 
   /// The retention verdict, required to be settled already: a regression that leaves it pending
@@ -1554,6 +1556,47 @@ struct PasteArrivalCaptureTests {
     #expect(try await settledVerdict(session) == .absent)
     #expect(try witnessRow(lines).contains("marker=discarded stop=overlap"))
     other.cancel()
+  }
+
+  /// The second capture of one Antigravity paste. `supersedesArmed`: the executor's refresh after a
+  /// suspended clipboard snapshot read, passing the still-armed original. `independentAfterCommit`:
+  /// a different paste prepared after the first was dispatched, passing nothing.
+  enum SecondCapture: String, CaseIterable, CustomTestStringConvertible {
+    case supersedesArmed, independentAfterCommit
+    var testDescription: String { rawValue }
+  }
+
+  @Test(
+    "A refreshed capture replaces its armed original and keeps the witness; a paste after a commit still overlaps",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5311"),
+    arguments: SecondCapture.allCases)
+  func witnessSupersededCaptureLeavesOverlap(_ second: SecondCapture) async throws {
+    let patience = PasteRevealPatience()
+    let firstLines = Lines()
+    let secondLines = Lines()
+    switch second {
+    case .supersedesArmed:
+      let original = try witness(patience: patience, lines: firstLines)
+      let refreshed = try witness(patience: patience, superseding: original, lines: secondLines)
+      #expect(original.phase == .finished, "the armed original leaves before the refreshed witness joins")
+      refreshed.commit()
+      ax.markerReads = [.text("Sarah ")]
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      #expect(try await settledVerdict(refreshed) == .found(.sameField))
+      #expect(try witnessRow(secondLines).contains("marker=supplied_verdict"))
+      #expect(
+        !firstLines.list.contains { $0.hasPrefix("PASTE_MARKER_WITNESS ") },
+        "the replaced original reports nothing")
+      #expect(reports.list.map(\.landing) == [.absent], "one report: the refreshed capture's")
+    case .independentAfterCommit:
+      let committed = try witness(patience: patience, lines: firstLines)
+      committed.commit()
+      let later = try witness(patience: patience, lines: secondLines)
+      later.commit()
+      scheduler.advance(ms: PasteRevealPatience.capMs)
+      #expect(try witnessRow(firstLines).contains("stop=overlap"))
+      #expect(try witnessRow(secondLines).contains("stop=overlap"))
+    }
   }
 
   @Test("An unlisted app with the same shape never reads markers")
