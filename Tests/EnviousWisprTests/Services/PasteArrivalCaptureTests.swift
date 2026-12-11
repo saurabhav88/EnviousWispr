@@ -1570,7 +1570,7 @@ struct PasteArrivalCaptureTests {
     "A refreshed capture replaces its armed original and keeps the witness; a paste after a commit still overlaps",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/5311"),
     arguments: SecondCapture.allCases)
-  func witnessSupersededCaptureLeavesOverlap(_ second: SecondCapture) async throws {
+  func witnessSupersededCaptureLeavesOverlap(second: SecondCapture) async throws {
     let patience = PasteRevealPatience()
     let firstLines = Lines()
     let secondLines = Lines()
