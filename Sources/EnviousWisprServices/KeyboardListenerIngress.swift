@@ -198,8 +198,12 @@ package final class KeyboardListenerIngress: Sendable {
     var stickyFamily: StickyKeysModifierPolicy.FamilyInfo?
     /// Whether macOS Sticky Keys is on: seeded from main's preference read, then kept current by
     /// macOS's own transitions (any `NX_SUBTYPE_STICKYKEYS_*` proves on; `OFF` says off). While on,
-    /// hardware record-family `flagsChanged` only echo transitions and never toggle.
+    /// hardware record-family `flagsChanged` only echo transitions and never toggle. A hardware
+    /// press with no transition before it proves Sticky Keys went off while its `OFF` was missed.
     var osStickyKeysOn = false
+    /// A latch or release transition was seen and its echo `flagsChanged` has not arrived yet
+    /// (macOS posts the transition first; the lock has no echo).
+    var awaitingStickyEcho = false
     var stickyPhase: StickyPhase = .clear
     /// A record-family key held down without Sticky Keys, per input path: HID input carries the
     /// merged hardware state, a posted event (Voice Control) only its poster's flags.
@@ -347,6 +351,7 @@ package final class KeyboardListenerIngress: Sendable {
       if let enabled { s.stickyTapEnabled = enabled }
       if let osStickyKeysOn { s.osStickyKeysOn = osStickyKeysOn }
       Self.setStickyPhase(&s, .clear)
+      s.awaitingStickyEcho = false
       s.hardwareFamilyDown = false
       s.postedFamilyDown = false
       s.stickyFamily = s.stickyTapEnabled ? stickyInfo : nil
@@ -385,16 +390,20 @@ package final class KeyboardListenerIngress: Sendable {
       switch transition {
       case .latched:
         Self.setStickyPhase(&s, .latched)
+        s.awaitingStickyEcho = true
         queueStickyToggle(&s, info, classification, isUnlock: false)
       case .locked:
         Self.setStickyPhase(&s, .locked)
+        s.awaitingStickyEcho = false
         queueStickyToggle(&s, info, classification, isUnlock: false)
       case .released:
         let wasLocked = s.stickyPhase == .locked
         Self.setStickyPhase(&s, .clear)
+        s.awaitingStickyEcho = true
         if wasLocked { queueStickyToggle(&s, info, classification, isUnlock: true) }
       case .reset:
         Self.setStickyPhase(&s, .clear)
+        s.awaitingStickyEcho = false
         s.hardwareFamilyDown = false
       case nil:
         break
@@ -414,7 +423,16 @@ package final class KeyboardListenerIngress: Sendable {
   ) {
     let down = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
     if event.isHardwareHID {
-      guard !s.osStickyKeysOn else { return }
+      if s.osStickyKeysOn {
+        if s.awaitingStickyEcho {
+          s.awaitingStickyEcho = false
+          return
+        }
+        // A press macOS posted no transition for: Sticky Keys is off now (its OFF was missed,
+        // say while the tap was disabled). Handle it as a plain press.
+        guard down else { return }
+        s.osStickyKeysOn = false
+      }
       if down, !s.hardwareFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
       s.hardwareFamilyDown = down
     } else {
@@ -439,7 +457,12 @@ package final class KeyboardListenerIngress: Sendable {
       }
       return nil
     }
-    guard s.stickyPhase != .clear || s.hardwareFamilyDown else { return nil }
+    if s.stickyPhase == .clear, !s.hardwareFamilyDown {
+      // HID input carrying the family flag while Sticky Keys is on: a latch or lock made before
+      // this listener saw its transition (install, tap gap). Treat it as latched, with no toggle.
+      guard event.isHardwareHID, s.osStickyKeysOn else { return nil }
+      setStickyPhase(&s, .latched)
+    }
     return info.stripBits
   }
 

@@ -1768,6 +1768,29 @@ struct KeyboardListenerIngressTests {
       ])
     #expect(Self.toggles(turnedOff) == [false, false, false])
     #expect(turnedOff.ingress.snapshotStickyPasteCandidate() == nil)
+
+    // Read as on, but Sticky Keys went off while the tap was down (no `OFF` seen): a press with no
+    // transition before it is a plain press, so taps keep working.
+    let missedOff = Self.stickyRig(osStickyKeysOn: true)
+    await missedOff.notice(.tapReenabled, at: 0)
+    await Self.replay(
+      missedOff,
+      [
+        .mod(rightOpt, 0x80140), .mod(rightOpt, 0x100), .mod(rightOpt, 0x80140),
+        .mod(rightOpt, 0x100),
+      ], from: 1)
+    #expect(Self.toggles(missedOff) == [false, false])
+
+    // A lock made before the listener started: the first HID key carrying Option shows it, so
+    // Option is stripped and the paste exception holds; its release is no tap (Known limit 1).
+    let preLocked = Self.stickyRig(osStickyKeysOn: true)
+    #expect(
+      await Self.replay(preLocked, [.down(0x80120), .up(0x80120)])
+        == [.passStrippingFlags(Self.optionStrip), .passStrippingFlags(Self.optionStrip)])
+    #expect(preLocked.ingress.snapshotStickyPasteCandidate() != nil)
+    await Self.replay(preLocked, [.sys(132), .mod(leftOpt, 0x100)], from: 2)
+    #expect(Self.toggles(preLocked).isEmpty)
+    #expect(preLocked.ingress.snapshotStickyPasteCandidate() == nil)
   }
 
   @Test("The paste exception, stripping and repair follow the Sticky Keys phase")
