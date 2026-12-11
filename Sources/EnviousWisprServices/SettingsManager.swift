@@ -95,6 +95,8 @@ public final class SettingsManager {
     case quickAddClipboardFallback
     case smartInsertion
     case escapeRecoveryEnabled
+    /// #5060: opt-in Sticky Keys single-modifier Toggle tap for bare Option or Control.
+    case stickyKeysModifierTap
     case wordCorrectionEnabled
     /// #5268: the Dismiss button on the "Switching from another dictation app?" card, one flag per page.
     case switchingCardHiddenOnYourWords
@@ -206,13 +208,14 @@ public final class SettingsManager {
     "pushToTalkKeyCode", "pushToTalkModifiersRaw", "modelUnloadPolicy", "localPolishUnloadPolicy",
     "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "remoteDesktopPasteMode",
     "quickAddClipboardFallback",
-    "smartInsertion", "escapeRecoveryEnabled",
+    "smartInsertion", "escapeRecoveryEnabled", "stickyKeysModifierTap",
     "wordCorrectionEnabled", "switchingCardHiddenYourWords", "switchingCardHiddenSnippets",
     "fillerRemovalEnabled", "emojiFormatterEnabled", "spokenPunctuationEnabled",
     "spokenPunctuationStartWords", "spokenPunctuationEnglishPeriodWord", "casualModeEnabled",
     "crashRecoveryEnabled", "shareUsageMetrics", "sendCrashReports", "contactsSyncOnLaunchEnabled",
     "isDebugModeEnabled", "debugLogLevel",
-    "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling", SettingsManager.translateKeyTargetKey,
+    "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling",
+    SettingsManager.translateKeyTargetKey,
     "selectedInputDeviceUID", "preferredInputDeviceIDOverride", "inputChannelByDeviceUID",
     "useStreamingASR", "livePreviewEnabled", "livePreviewEngine",
     "warmEnginePolicy", "appearancePreference",
@@ -1502,7 +1505,8 @@ public final class SettingsManager {
       recordTranslated: recordTranslatedBinding,
       quickAdd: .keyboard(keyCode: quickAddKeyCode, modifiers: quickAddModifiers),
       pasteLast: .keyboard(keyCode: pasteLastKeyCode, modifiers: pasteLastModifiers),
-      copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers))
+      copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers),
+      stickyRecordTapEnabled: stickyKeysModifierTap && recordingMode == .toggle)
   }
 
   public var toggleKeyCode: UInt16 {
@@ -1625,6 +1629,16 @@ public final class SettingsManager {
     didSet {
       defaults.set(escapeRecoveryEnabled, forKey: "escapeRecoveryEnabled")
       onChange?(.escapeRecoveryEnabled)
+    }
+  }
+
+  /// Sticky Keys single-modifier Toggle tap (#5060): opt-in, OFF by default. Live-synced to
+  /// `HotkeyService.stickyKeysModifierTap` via `HotkeyController.install()` and
+  /// `PipelineSettingsSync`.
+  public var stickyKeysModifierTap: Bool {
+    didSet {
+      defaults.set(stickyKeysModifierTap, forKey: "stickyKeysModifierTap")
+      onChange?(.stickyKeysModifierTap)
     }
   }
 
@@ -2603,6 +2617,9 @@ public final class SettingsManager {
     escapeRecoveryEnabled =
       defaults.object(forKey: "escapeRecoveryEnabled") as? Bool
       ?? SettingsDefaultValues.escapeRecoveryEnabled
+    stickyKeysModifierTap =
+      defaults.object(forKey: "stickyKeysModifierTap") as? Bool
+      ?? SettingsDefaultValues.stickyKeysModifierTap
     wordCorrectionEnabled =
       defaults.object(forKey: "wordCorrectionEnabled") as? Bool
       ?? SettingsDefaultValues.wordCorrectionEnabled

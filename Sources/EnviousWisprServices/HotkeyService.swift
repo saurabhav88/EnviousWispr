@@ -1,6 +1,7 @@
 import Carbon.HIToolbox
 import Cocoa
 import EnviousWisprCore
+import os
 
 /// #1631 — what a push-to-talk start attempt produced, reported back to
 /// `HotkeyService` so it can reconcile the optimistic bookkeeping it stamped on
@@ -43,6 +44,51 @@ package enum HandsFreeLockRequestResult: Equatable, Sendable {
   /// The publication path itself is missing (a nil collaborator). A FAULT, not a
   /// pipeline verdict; kept distinct so telemetry cannot launder it.
   case unavailable
+}
+
+/// Nonisolated, lock-guarded bridge from `HotkeyService`'s active `KeyboardListenerIngress` to
+/// `PasteService.userModifiersHeld()` (#5060).
+///
+/// Snapshots `(ingress, installation)` and `candidate = ingress.snapshotStickyPasteCandidate()`,
+/// reads `stickyKeysReader()` (`StickyKeysStatus.isOn`) off-tap and outside all locks, then
+/// revalidates both active installation identity and unchanged `phaseGeneration` in `.latched` or
+/// `.locked` under lock. Returns `[]` whenever macOS Sticky Keys is off, no listener is active,
+/// phase is `.clear` or `.unknown`, or any state moved during the preference read.
+package final class StickyPasteAllowanceBox: Sendable {
+  private struct Slot: Sendable {
+    var activeIngress: KeyboardListenerIngress?
+    var activeInstallation: UInt64 = 0
+  }
+
+  private let slot = OSAllocatedUnfairLock(initialState: Slot())
+  private let stickyKeysReader: @Sendable () -> Bool
+
+  package init(stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn }) {
+    self.stickyKeysReader = stickyKeysReader
+  }
+
+  package func setActiveIngress(_ ingress: KeyboardListenerIngress?) {
+    slot.withLock { s in
+      s.activeIngress = ingress
+      s.activeInstallation = ingress?.installation ?? 0
+    }
+  }
+
+  package func ignoredFlags() -> CGEventFlags {
+    let (ingress, installation) = slot.withLock { s in
+      (s.activeIngress, s.activeInstallation)
+    }
+    guard let ingress, let candidate = ingress.snapshotStickyPasteCandidate() else {
+      return []
+    }
+    guard stickyKeysReader() else { return [] }
+    let stillActive = slot.withLock { s in
+      s.activeIngress === ingress && s.activeInstallation == installation
+    }
+    guard stillActive else { return [] }
+    return ingress.revalidateStickyPasteIgnoredFlags(
+      requiringPhaseGeneration: candidate.phaseGeneration)
+  }
 }
 
 /// Manages global hotkey registration for dictation recording control.
@@ -612,6 +658,8 @@ public final class HotkeyService {
   /// which is what C2 exists to remove.
   private let effects: any DesktopHotkeyEffects
   private let stickyKeysReader: @Sendable () -> Bool
+  /// Nonisolated Sticky Keys paste-allowance bridge for `PasteService` (#5060).
+  package let stickyPasteAllowanceBox: StickyPasteAllowanceBox
 
   /// `package`, not `public`: `DesktopHotkeyEffects` is `package`, and Swift will
   /// not let a public initializer take a package type. That is the right
@@ -634,6 +682,7 @@ public final class HotkeyService {
     self.uptime = uptime
     self.listenerRetryScheduler = scheduler
     self.stickyKeysReader = stickyKeysReader
+    self.stickyPasteAllowanceBox = StickyPasteAllowanceBox(stickyKeysReader: stickyKeysReader)
     self.engine = RecordGestureEngine(
       binding: .keyboard(
         keyCode: ShortcutRole.record.defaultKeyCode, modifiers: ShortcutRole.record.defaultModifiers
@@ -1574,6 +1623,7 @@ public final class HotkeyService {
     let generation = listenerGeneration
     // Close any previous ingress before replacing or retrying removal (covers direct calls such as
     // `accessibilityLimitCleared()`, #5060).
+    stickyPasteAllowanceBox.setActiveIngress(nil)
     engine.closeListenerAdmission()
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
@@ -1641,6 +1691,7 @@ public final class HotkeyService {
       noteTapResult(trustedTapFailure: false)
       onListenerInstalled?()
       keyboardListenerIngress = ingress
+      stickyPasteAllowanceBox.setActiveIngress(ingress)
       // The new installation's own watchdog covers a hold it never saw down.
       cancelOrphanedHoldCheck()
       ingress.start()
@@ -1651,6 +1702,7 @@ public final class HotkeyService {
           terminal: "none", reason: "installed_after_failures", disableEpisodes: 0, reenables: 0)
       }
     case .failure(let failure):
+      stickyPasteAllowanceBox.setActiveIngress(nil)
       engine.closeListenerAdmission()
       ingress.close()
       listenerInstallFailures += 1
@@ -1971,6 +2023,7 @@ public final class HotkeyService {
     listenerGeneration &+= 1
     // No input from this installation is admitted from now on, even a callback still finishing:
     // the engine refuses it, and its ingress stops acting and retires its sweep.
+    stickyPasteAllowanceBox.setActiveIngress(nil)
     engine.closeListenerAdmission()
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil

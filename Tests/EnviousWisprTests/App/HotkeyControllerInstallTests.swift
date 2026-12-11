@@ -606,6 +606,23 @@ import Testing
     #expect(fx.hotkeyService.recordingMode == newMode)
   }
 
+  /// #5060: `install()` hydrates `stickyKeysModifierTap` from settings and `PipelineSettingsSync`
+  /// forwards live flips to the shared `HotkeyService`.
+  @Test func installAndLiveSyncForwardStickyKeysModifierTap() {
+    let name = "ew.hotkeyControllerInstall.sticky." + UUID().uuidString
+    let suite = TestDefaults.suite(name)!
+    suite.removePersistentDomain(forName: name)
+    defer { suite.removePersistentDomain(forName: name) }
+    let fx = Self.makeFixture(settings: SettingsManager(defaults: suite))
+    fx.settings.stickyKeysModifierTap = true
+    fx.controller.install()
+    #expect(fx.hotkeyService.stickyKeysModifierTap == true)
+
+    fx.settings.stickyKeysModifierTap = false
+    fx.settingsSync.handleSettingChanged(.stickyKeysModifierTap, settings: fx.settings)
+    #expect(fx.hotkeyService.stickyKeysModifierTap == false)
+  }
+
   @Test func startIfEnabledHonorsSettingsHotkeyFlag() {
     let fx = Self.makeFixture()
     // #881 TO-3: assert the gate is actually honored via the observable

@@ -4575,6 +4575,21 @@ package final class WisprBootstrapper {
       || quickAdd.isOpen
   }
 
+  /// Wire `PasteService`'s Sticky Keys modifier allowance to this bootstrapper's `HotkeyService`
+  /// (#5060). Called only from `LiveApplication` so unit tests never mutate process-global
+  /// `PasteService` state.
+  package func installLiveStickyPasteProvider() {
+    let box = hotkeyService.stickyPasteAllowanceBox
+    PasteService.setStickyIgnoredModifierFlagsProvider { [weak box] in
+      box?.ignoredFlags() ?? []
+    }
+  }
+
+  /// Clear `PasteService`'s Sticky Keys modifier allowance on termination (#5060).
+  package static func clearLiveStickyPasteProvider() {
+    PasteService.clearStickyIgnoredModifierFlagsProvider()
+  }
+
   package func applicationWillTerminate() {
     // #4532 W2'': AppKit committed the quit; persist a requested repair restart before teardown.
     AppRelauncher.runTerminationCommit()

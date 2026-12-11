@@ -51,7 +51,7 @@ package final class LiveApplication {
       presentation: DesktopPresentationEffects(application: presentation, panels: presentation),
       relauncher: LiveRelocationRelauncher())
     let sequencer = LaunchSequencer(startImmediately: !relocation.offersFirst) {
-      WisprBootstrapper(
+      let bootstrapper = WisprBootstrapper(
         makeHotkeyEffects: { LiveDesktopHotkeyEffects() },
         presentationEffects: DesktopPresentationEffects(
           application: presentation, panels: presentation),
@@ -73,6 +73,8 @@ package final class LiveApplication {
         // #1413: the two live desktop mutations behind the other-audio hold.
         otherAudioEffects: OtherAudioEffects(
           volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects()))
+      bootstrapper.installLiveStickyPasteProvider()
+      return bootstrapper
     }
     self.relocationPlan = relocation
     self.sequencer = sequencer
@@ -231,6 +233,7 @@ package final class LiveApplication {
     sequencer.applicationShouldTerminate(reply: reply)
   }
   package func applicationWillTerminate() {
+    WisprBootstrapper.clearLiveStickyPasteProvider()
     pendingPreflightClaims.removeAll()
     sequencer.applicationWillTerminate()
   }

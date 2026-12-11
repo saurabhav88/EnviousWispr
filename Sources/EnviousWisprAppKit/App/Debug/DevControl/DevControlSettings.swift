@@ -69,12 +69,14 @@
       .restoreClipboardAfterPaste,
       .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback,
       .smartInsertion,
-      .escapeRecoveryEnabled, .wordCorrectionEnabled, .switchingCardHiddenOnYourWords,
+      .escapeRecoveryEnabled, .stickyKeysModifierTap, .wordCorrectionEnabled,
+      .switchingCardHiddenOnYourWords,
       .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
       .emojiFormatterEnabled, .spokenPunctuation, .casualModeEnabled, .crashRecoveryEnabled,
       .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
       .debugLogLevel, .whisperKitLanguage, .languageMode,
-      .englishSpelling, .translateKeyTarget, .egOneSize, .selectedInputDeviceUID, .preferredInputDeviceIDOverride,
+      .englishSpelling, .translateKeyTarget, .egOneSize, .selectedInputDeviceUID,
+      .preferredInputDeviceIDOverride,
       .inputChannelByDeviceUID, .useStreamingASR, .livePreviewEnabled, .livePreviewEngine,
       .warmEnginePolicy, .appearance, .overlayPillPosition, .recordingPillDesignWithoutWords,
       .recordingPillDesignWithWords, .showBluetoothTips, .showInDock, .showMenuBarUpdateAlert,
@@ -110,6 +112,7 @@
         .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
         .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode,
         .quickAddClipboardFallback, .smartInsertion, .escapeRecoveryEnabled,
+        .stickyKeysModifierTap,
         .wordCorrectionEnabled, .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets,
         .fillerRemovalEnabled, .emojiFormatterEnabled,
         .casualModeEnabled, .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled,
@@ -210,6 +213,7 @@
       case .quickAddClipboardFallback: return settings.quickAddClipboardFallback
       case .smartInsertion: return settings.smartInsertion
       case .escapeRecoveryEnabled: return settings.escapeRecoveryEnabled
+      case .stickyKeysModifierTap: return settings.stickyKeysModifierTap
       case .wordCorrectionEnabled: return settings.wordCorrectionEnabled
       case .switchingCardHiddenOnYourWords: return settings.switchingCardHiddenOnYourWords
       case .switchingCardHiddenOnSnippets: return settings.switchingCardHiddenOnSnippets
@@ -441,6 +445,8 @@
         return set(Codec.bool(value)) { settings.smartInsertion = $0 }
       case .escapeRecoveryEnabled:
         return set(Codec.bool(value)) { settings.escapeRecoveryEnabled = $0 }
+      case .stickyKeysModifierTap:
+        return set(Codec.bool(value)) { settings.stickyKeysModifierTap = $0 }
       case .wordCorrectionEnabled:
         return set(Codec.bool(value)) { settings.wordCorrectionEnabled = $0 }
       case .switchingCardHiddenOnYourWords:
@@ -718,7 +724,8 @@
         .restoreClipboardAfterPaste,
         .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback,
         .smartInsertion,
-        .escapeRecoveryEnabled, .wordCorrectionEnabled, .switchingCardHiddenOnYourWords,
+        .escapeRecoveryEnabled, .stickyKeysModifierTap, .wordCorrectionEnabled,
+        .switchingCardHiddenOnYourWords,
         .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
         .emojiFormatterEnabled, .casualModeEnabled, .crashRecoveryEnabled, .shareUsageMetrics,
         .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
