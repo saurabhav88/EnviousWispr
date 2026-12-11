@@ -1782,6 +1782,18 @@ struct KeyboardListenerIngressTests {
     #expect(Self.toggles(turnedOff) == [false, false, true, false])
     #expect(turnedOff.ingress.snapshotStickyPasteCandidate() == nil)
 
+    // An `OFF` transition (subtype 101), when macOS sends one, clears the lock: the release after
+    // it is no tap, and the next plain press toggles.
+    let offSignal = Self.stickyRig(osStickyKeysOn: true)
+    await Self.replay(
+      offSignal,
+      [
+        .sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(101), .mod(leftOpt, 0x100),
+        .mod(rightOpt, 0x80140), .mod(rightOpt, 0x100),
+      ])
+    #expect(Self.toggles(offSignal) == [false, false, false])
+    #expect(offSignal.ingress.snapshotStickyPasteCandidate() == nil)
+
     // Read as on, but Sticky Keys went off while the tap was down (no `OFF` seen): a press with no
     // transition before it is a plain press, so taps keep working.
     let missedOff = Self.stickyRig(osStickyKeysOn: true)
