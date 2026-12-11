@@ -53,7 +53,7 @@ package struct LocaleInventory: Sendable {
 package struct AppCopies: Sendable {
   /// True while another process with this bundle ID runs.
   package var otherCopyRunning: @Sendable () async -> Bool
-  /// Calls the handler each time a process with this bundle ID exits.
+  /// Signals observed exits for this bundle ID. Multiple exits may share one signal.
   package var observeExits: @Sendable (@escaping @Sendable () -> Void) async -> Void
 
   package init(
@@ -546,7 +546,7 @@ package actor LocaleClaims {
   /// gate Download and Remove wait on.
   ///
   /// Never drops a kept language: a stale or empty reading must not erase what the user asked for.
-  /// While another copy runs this changes nothing and runs again when that copy exits.
+  /// While another copy runs this changes nothing.
   package func reconcileAtLaunch(
     copies: AppCopies, installed: @escaping @Sendable () async -> Set<String>
   ) async {
@@ -561,8 +561,8 @@ package actor LocaleClaims {
     await lock()
     reloadRecord()
     if await sweepLocked(trigger: "launch", retake: false) == .otherCopyRunning {
-      // Deferred: changes nothing now and runs again when that copy exits. The gate still opens;
-      // Download and Remove then meet the copy check themselves.
+      // Deferred: changes nothing now. The gate still opens; Download and Remove then meet the copy
+      // check themselves.
       unlock()
       openLaunchGate()
       return
