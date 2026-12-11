@@ -263,9 +263,10 @@ package final class KeyboardListenerIngress: Sendable {
   private let toMain: @Sendable (MainEdge) -> Void
   private let observe: @Sendable (Observation) -> Void
   private let stickyDisconnectTracker: StickyKeyboardDisconnectTracker?
-  /// macOS Sticky Keys switch. Physical Left+Right overlap rules apply only while it is off:
-  /// with it on, another keyboard's latched side also sets the aggregate side bits (#5060).
-  private let osStickyKeysReader: @Sendable () -> Bool
+  /// Cached macOS Sticky Keys switch, refreshed by main off the tap (#5060). Physical Left+Right
+  /// overlap rules apply only while it is off: with it on, another keyboard's latched side also
+  /// sets the aggregate side bits.
+  private let osStickyKeysCache = OSAllocatedUnfairLock(initialState: false)
   private let state = OSAllocatedUnfairLock(initialState: State())
 
   package init(
@@ -273,7 +274,6 @@ package final class KeyboardListenerIngress: Sendable {
     reader: @escaping @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading],
     clock: @escaping RecordGestureEngine.Clock, scheduler: @escaping RecordGestureEngine.Scheduler,
     stickyDisconnectTracker: StickyKeyboardDisconnectTracker? = nil,
-    osStickyKeysReader: @escaping @Sendable () -> Bool = { false },
     toMain: @escaping @Sendable (MainEdge) -> Void,
     observe: @escaping @Sendable (Observation) -> Void = { _ in },
     afterReconcileCommitForTesting: (@Sendable () -> Void)? = nil,
@@ -289,7 +289,11 @@ package final class KeyboardListenerIngress: Sendable {
     self.toMain = toMain
     self.observe = observe
     self.stickyDisconnectTracker = stickyDisconnectTracker
-    self.osStickyKeysReader = osStickyKeysReader
+  }
+
+  /// Main's latest `StickyKeysStatus.isOn` read; never read on the tap thread (#5060).
+  package func noteOSStickyKeys(_ isOn: Bool) {
+    osStickyKeysCache.withLock { $0 = isOn }
   }
 
   // MARK: - Lifecycle
@@ -612,7 +616,7 @@ package final class KeyboardListenerIngress: Sendable {
     let source = StickySourceKey(for: event)
     let familyOnOutsideLock = stickyInfo.map { (event.rawFlags & UInt64($0.flag.rawValue)) != 0 }
     let isDedicated = stickyInfo.map { ModifierKeyCodes.flag(for: event.keyCode) == $0.flag } == true
-    let osStickyKeysOn = isDedicated && osStickyKeysReader()
+    let osStickyKeysOn = isDedicated && osStickyKeysCache.withLock { $0 }
     let activePhase: StickySourcePhase? =
       isDedicatedHardware
       ? state.withLock { s in
@@ -786,7 +790,9 @@ package final class KeyboardListenerIngress: Sendable {
           }
           return .consume
         case .locked(let repeats):
-          if familyOn {
+          // With macOS Sticky Keys on, a locked source's event without its own side bit is its
+          // unlock even while another keyboard keeps the family flag set.
+          if familyOn, !(osStickyKeysOn && !ownSideSet) {
             sources[source] = .locked(repeats: repeats + 1)
             setSources(sources)
             emitToggle(.lockOrRepeat)
@@ -945,7 +951,7 @@ package final class KeyboardListenerIngress: Sendable {
             strippedBits = info.stripBits
             if event.kind == .keyUp, event.isHardwareHID {
               let source = StickySourceKey(for: event)
-              if case .latched = sources[source] {
+              if case .latched(physicalOverlap: false) = sources[source] {
                 sources[source] = .pendingPostKeyUnlatch
                 s.stickyPhase = .active(info: info, sources: sources)
                 s.phaseGeneration &+= 1

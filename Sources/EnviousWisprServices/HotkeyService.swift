@@ -1687,7 +1687,6 @@ public final class HotkeyService {
     let ingress = KeyboardListenerIngress(
       installation: generation, engine: engine, reader: effects.keyStateReader, clock: uptime,
       scheduler: listenerRetryScheduler, stickyDisconnectTracker: stickyDisconnectTracker,
-      osStickyKeysReader: stickyKeysReader,
       toMain: { [weak self] edge in
         DispatchQueue.main.async { [weak self] in
           MainActor.assumeIsolated { self?.handleListenerEdge(edge) }
@@ -1715,6 +1714,7 @@ public final class HotkeyService {
     let includeMouseClicks = wantsStickyMouseClickTap
     // Seed Sticky Keys tap state and open admission before the adapter call: the tap can deliver
     // an event before `installKeyboardListener` returns (#5060).
+    if includeMouseClicks { ingress.noteOSStickyKeys(stickyKeysReader()) }
     ingress.setStickyKeysTap(includeMouseClicks)
     engine.openListenerAdmission(installation: generation)
     switch effects.installKeyboardListener(includeMouseClicks: includeMouseClicks, sink) {
@@ -2505,7 +2505,11 @@ public final class HotkeyService {
     case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
-      if edge.isStickyUnlockToggle, !stickyKeysReader() { return }
+      if edge.stickyEdgeKind != nil {
+        let stickyKeysOn = stickyKeysReader()
+        keyboardListenerIngress?.noteOSStickyKeys(stickyKeysOn)
+        if edge.isStickyUnlockToggle, !stickyKeysOn { return }
+      }
       // #5005 §3.9 R3-3: a Translate press classified before an eligibility change is stale.
       guard
         engine.translateWorkIsCurrent(

@@ -37,7 +37,6 @@ struct KeyboardListenerIngressTests {
     let observations = OSAllocatedUnfairLock<[KeyboardListenerIngress.Observation]>(
       initialState: [])
     var effects: [String] = []
-    let osStickyKeys = OSAllocatedUnfairLock(initialState: false)
     private(set) var ingress: KeyboardListenerIngress!
 
     init(mode: RecordingMode = .pushToTalk, bindings: ShortcutBindings? = nil) {
@@ -80,7 +79,6 @@ struct KeyboardListenerIngressTests {
       let afterAccepted = self.afterAccepted
       let beforeMain = self.beforeMain
       let observations = self.observations
-      let osStickyKeys = self.osStickyKeys
       return KeyboardListenerIngress(
         installation: installation, engine: engine,
         reader: { keys in
@@ -97,7 +95,6 @@ struct KeyboardListenerIngressTests {
           return readings.withLock { r in keys.reduce(into: [:]) { $0[$1] = r[$1] ?? .unknown } }
         },
         clock: clock.uptime, scheduler: timers.scheduler,
-        osStickyKeysReader: { osStickyKeys.withLock { $0 } },
         toMain: { edge in
           beforeMain.withLock { $0 }?()
           mainEdges.withLock { $0.append(edge) }
@@ -1644,7 +1641,7 @@ struct KeyboardListenerIngressTests {
     bindings.stickyRecordTapEnabled = true
     let rig = Rig(mode: .toggle, bindings: bindings)
     rig.readings.withLock { $0 = [left: .up, right: .up] }
-    rig.osStickyKeys.withLock { $0 = true }
+    rig.ingress.noteOSStickyKeys(true)
     rig.ingress.setStickyKeysTap(true)
     let both = ListenerKeyboard.rawFlags([left]) | ListenerKeyboard.rawFlags([right])
     _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
@@ -1654,6 +1651,30 @@ struct KeyboardListenerIngressTests {
     _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
       rawFlags: both, timestamp: 40.2, keyboardType: 91), at: 40.2)
     #expect(rig.mainEdges.withLock { $0 }.count == 3)
+  }
+
+  @Test("With macOS Sticky Keys on, a keyboard's unlock clears its lock while another holds Option")
+  func stickyOnUnlockWhileOtherKeyboardLatched() async throws {
+    let left = ModifierKeyCodes.leftOption
+    let right = ModifierKeyCodes.rightOption
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: left, modifiers: [])
+    bindings.stickyRecordTapEnabled = true
+    let rig = Rig(mode: .toggle, bindings: bindings)
+    rig.readings.withLock { $0 = [left: .up, right: .up] }
+    rig.ingress.noteOSStickyKeys(true)
+    rig.ingress.setStickyKeysTap(true)
+    let leftFlag = ListenerKeyboard.rawFlags([left])
+    let rightFlag = ListenerKeyboard.rawFlags([right])
+    for (code, flags, stamp, type) in [
+      (left, leftFlag, 60.0, Int64(91)), (left, leftFlag, 60.1, 91),
+      (right, leftFlag | rightFlag, 60.2, 40), (left, rightFlag, 60.3, 91),
+    ] {
+      _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: code,
+        rawFlags: flags, timestamp: stamp, keyboardType: type), at: stamp)
+    }
+    let kinds = rig.mainEdges.withLock { $0 }.map(\.stickyEdgeKind)
+    #expect(kinds == [.latchFromClear, .lockOrRepeat, .lockOrRepeat, .unlockToClear])
   }
 
   @Test("A lock tap is not swallowed when an unused keyboard vanished")
