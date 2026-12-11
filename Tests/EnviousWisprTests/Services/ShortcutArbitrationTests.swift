@@ -74,8 +74,9 @@ struct ShortcutArbitrationTests {
     #expect(armed.contains(.recordTranslated))
     #expect(!unarmed.contains(.recordTranslated))
     #expect(unarmed.contains(.recordUnpolished), "Unpolished never depends on eligibility")
-    #expect(!ShortcutRole.armedRoles(cancelArmed: false, recordTranslatedEligible: true)
-      .contains(.cancel))
+    #expect(
+      !ShortcutRole.armedRoles(cancelArmed: false, recordTranslatedEligible: true)
+        .contains(.cancel))
 
     let bindings = Self.neutral()
     #expect(ShortcutMatcher.mayHoldCarbonChord(.recordTranslated, in: bindings, armed: armed))
@@ -99,7 +100,8 @@ struct ShortcutArbitrationTests {
     // The saved binding itself is untouched; only the armed view drops it.
     #expect(saved.active(recordTranslatedEligible: false).recordTranslated == .unbound)
     #expect(saved.recordTranslated.isBound)
-    #expect(saved.active(recordTranslatedEligible: false).recordUnpolished == saved.recordUnpolished)
+    #expect(
+      saved.active(recordTranslatedEligible: false).recordUnpolished == saved.recordUnpolished)
   }
 
   @Test("The two optional record keys refuse each other's exact keys in both directions")
@@ -300,7 +302,9 @@ struct ShortcutArbitrationTests {
         assigning: ShortcutRole.pasteLast.defaultBinding, to: .pasteLast, in: .shipped) == nil)
   }
 
-  @Test("Duplicates are refused both ways; a prefix clash only against a more severe role", arguments: ShortcutArbitrationTests.orderedPairs.map { [$0.higher, $0.lower] })
+  @Test(
+    "Duplicates are refused both ways; a prefix clash only against a more severe role",
+    arguments: ShortcutArbitrationTests.orderedPairs.map { [$0.higher, $0.lower] })
   func captureRefusesOnlyUpward(_ pair: [ShortcutRole]) {
     let (higher, lower) = (pair[0], pair[1])
     let chord = ShortcutBinding.keyboard(keyCode: 9, modifiers: [.command, .option])
@@ -429,5 +433,107 @@ struct ShortcutArbitrationTests {
         }
       }
     }
+  }
+
+  // MARK: Sticky Keys dedicated record family (#5060)
+
+  @Test("Sticky Keys Toggle tap dedicates both sides of Option or Control to Record symmetrically")
+  func stickyKeysDedicatedRecordFamilyArbitration() {
+    let pairs: [(UInt16, UInt16)] = [
+      (ModifierKeyCodes.rightOption, ModifierKeyCodes.leftOption),
+      (ModifierKeyCodes.leftControl, ModifierKeyCodes.rightControl),
+    ]
+    for kc in [
+      ModifierKeyCodes.leftOption, ModifierKeyCodes.rightOption,
+      ModifierKeyCodes.leftControl, ModifierKeyCodes.rightControl,
+    ] {
+      #expect(StickyKeysModifierPolicy.isSupportedBareModifier(keyCode: kc, modifiers: []))
+      #expect(!StickyKeysModifierPolicy.isSupportedBareModifier(keyCode: kc, modifiers: [.shift]))
+    }
+    for kc in [
+      ModifierKeyCodes.leftCommand, ModifierKeyCodes.rightCommand,
+      ModifierKeyCodes.leftShift, ModifierKeyCodes.rightShift, ModifierKeyCodes.globe,
+    ] {
+      #expect(!StickyKeysModifierPolicy.isSupportedBareModifier(keyCode: kc, modifiers: []))
+    }
+    #expect(!StickyKeysModifierPolicy.isSupportedBareModifier(.unbound))
+
+    // Base bindings whose chords use [.command, .shift] so bare Option/Control collide with no
+    // neutral chord.
+    func base() -> ShortcutBindings {
+      ShortcutBindings(
+        record: .keyboard(keyCode: 0, modifiers: [.command, .shift]),
+        cancel: .keyboard(keyCode: 53, modifiers: []),
+        recordUnpolished: .unbound,
+        recordTranslated: .unbound,
+        quickAdd: .keyboard(keyCode: 2, modifiers: [.command, .shift]),
+        pasteLast: .keyboard(keyCode: 11, modifiers: [.command, .shift]),
+        copyLast: .keyboard(keyCode: 5, modifiers: [.command, .shift]))
+    }
+
+    for (recordKey, oppositeKey) in pairs {
+      let recordBare = ShortcutBinding.keyboard(keyCode: recordKey, modifiers: [])
+      let oppositeBare = ShortcutBinding.keyboard(keyCode: oppositeKey, modifiers: [])
+
+      var sticky = base()
+      sticky.record = recordBare
+      sticky.quickAdd = oppositeBare
+      sticky.stickyRecordTapEnabled = true
+      #expect(sticky.active(recordTranslatedEligible: false).stickyRecordTapEnabled)
+      #expect(
+        ShortcutMatcher.role(
+          forBareModifierKeyCode: oppositeKey, bindings: sticky, armed: Self.allArmed) == .record)
+      #expect(!ShortcutMatcher.ownsItsBinding(.quickAdd, in: sticky))
+      #expect(ShortcutMatcher.displacingRole(of: .quickAdd, in: sticky) == .record)
+      var withoutQuickAdd = base()
+      withoutQuickAdd.record = recordBare
+      withoutQuickAdd.stickyRecordTapEnabled = true
+      #expect(
+        ShortcutMatcher.refusal(assigning: oppositeBare, to: .pasteLast, in: withoutQuickAdd)
+          == .sameAs(.record))
+
+      // Reverse save direction: proposing bare Record when another role holds the opposite side.
+      var reverse = base()
+      reverse.quickAdd = oppositeBare
+      reverse.stickyRecordTapEnabled = true
+      #expect(
+        ShortcutMatcher.refusal(assigning: recordBare, to: .record, in: reverse)
+          == .sameAs(.quickAdd))
+
+      // Off by default: opposite physical sides stay independent.
+      sticky.stickyRecordTapEnabled = false
+      withoutQuickAdd.stickyRecordTapEnabled = false
+      #expect(
+        ShortcutMatcher.role(
+          forBareModifierKeyCode: oppositeKey, bindings: sticky, armed: Self.allArmed) == .quickAdd)
+      #expect(ShortcutMatcher.ownsItsBinding(.quickAdd, in: sticky))
+      #expect(ShortcutMatcher.displacingRole(of: .quickAdd, in: sticky) == nil)
+      #expect(
+        ShortcutMatcher.refusal(assigning: oppositeBare, to: .pasteLast, in: withoutQuickAdd) == nil
+      )
+      #expect(
+        ShortcutMatcher.refusal(
+          assigning: recordBare, to: .record, in: reverse.settingSticky(false)) == nil)
+    }
+
+    // Command is ineligible for Sticky Keys tap, so opposite Command sides never merge.
+    var cmd = base()
+    cmd.record = .keyboard(keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+    cmd.quickAdd = .keyboard(keyCode: ModifierKeyCodes.leftCommand, modifiers: [])
+    cmd.stickyRecordTapEnabled = true
+    #expect(cmd.activeStickyRecordFamily == nil)
+    // Neutral chords above use .command, so clear them to F-keys to test pure Left vs Right Command.
+    cmd.pasteLast = .keyboard(keyCode: 96, modifiers: [])
+    cmd.copyLast = .keyboard(keyCode: 97, modifiers: [])
+    #expect(ShortcutMatcher.ownsItsBinding(.quickAdd, in: cmd))
+    #expect(ShortcutMatcher.displacingRole(of: .quickAdd, in: cmd) == nil)
+  }
+}
+
+extension ShortcutBindings {
+  fileprivate func settingSticky(_ enabled: Bool) -> ShortcutBindings {
+    var copy = self
+    copy.stickyRecordTapEnabled = enabled
+    return copy
   }
 }

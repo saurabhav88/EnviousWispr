@@ -81,17 +81,21 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   var isAccessibilityTrusted: Bool { accessibilityTrusted }
   /// Runs with the sink before a successful install returns, as a live tap can deliver an event
   /// before `installKeyboardListener` returns to its caller.
-  var beforeKeyboardListenerInstallReturns:
-    ((@escaping @Sendable (KeyEventValue) -> Void) -> Void)?
+  var beforeKeyboardListenerInstallReturns: ((@escaping @Sendable (KeyEventValue) -> Void) -> Void)?
 
   /// The same sink with its answer kept (#3517): what the policy decided about each event.
   private(set) var keyboardListenerDispositionSink:
     (@Sendable (KeyEventValue) -> KeyboardEventDisposition)?
+  private(set) var lastKeyboardListenerIncludeMouseClicks = false
+  private(set) var keyboardListenerIncludeMouseClicksHistory: [Bool] = []
 
   func installKeyboardListener(
+    includeMouseClicks: Bool = false,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
     keyboardListenerInstalls += 1
+    lastKeyboardListenerIncludeMouseClicks = includeMouseClicks
+    keyboardListenerIncludeMouseClicksHistory.append(includeMouseClicks)
     guard !failKeyboardListenerInstall else { return .failure(keyboardListenerFailure) }
     let token = DesktopEffectToken()
     keyboardListenerToken = token
@@ -171,7 +175,12 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
 func makeHotkeyService(
   effects: RecordingDesktopHotkeyEffects = RecordingDesktopHotkeyEffects(),
   telemetry: HotkeyTelemetrySink = .noop,
-  uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+  uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+  stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn }
 ) -> (service: HotkeyService, effects: RecordingDesktopHotkeyEffects) {
-  (HotkeyService(effects: effects, telemetry: telemetry, uptime: uptime), effects)
+  (
+    HotkeyService(
+      effects: effects, telemetry: telemetry, uptime: uptime, stickyKeysReader: stickyKeysReader),
+    effects
+  )
 }

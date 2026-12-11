@@ -227,7 +227,8 @@ struct KeyboardListenerIngressTests {
     #expect(rig.ingress.heldKeysForTesting.isEmpty)
   }
 
-  @Test("Secure Input clearing restarts the count and ends nothing itself; entering it does neither")
+  @Test(
+    "Secure Input clearing restarts the count and ends nothing itself; entering it does neither")
   func secureInputClearRestartsConfirmation() async {
     let rig = Rig()
     await rig.key(Self.option, held: [Self.option], at: 0)
@@ -314,7 +315,9 @@ struct KeyboardListenerIngressTests {
   /// Left Option stays held. Right Option's release leaves the Option family on, so the tracker
   /// cannot tell it from a press. It must never become a new press (a second recording), and no
   /// reading ends the hold (#3544 P4 C2): it ends when the family clears.
-  @Test("an aggregate-only release while the other side is held starts nothing; the family clearing stops it")
+  @Test(
+    "an aggregate-only release while the other side is held starts nothing; the family clearing stops it"
+  )
   func ambiguousReleaseIsNotRetriedAsAPress() async {
     let rig = Rig()
     let family = UInt64(NSEvent.ModifierFlags.option.rawValue)
@@ -355,7 +358,8 @@ struct KeyboardListenerIngressTests {
     let ingress = rig.ingress!
     rig.duringRead.withLock {
       $0 = {
-        _ = ingress.receive(KeyEventValue(kind: .tapReenabled, keyCode: 0, rawFlags: 0, timestamp: nil))
+        _ = ingress.receive(
+          KeyEventValue(kind: .tapReenabled, keyCode: 0, rawFlags: 0, timestamp: nil))
       }
     }
     await rig.fireSweeps(at: 5)
@@ -385,7 +389,8 @@ struct KeyboardListenerIngressTests {
       at: t)
   }
 
-  @Test("a record press with an ordinary key already held starts nothing; after its release it starts")
+  @Test(
+    "a record press with an ordinary key already held starts nothing; after its release it starts")
   func heldOrdinaryKeyRefusesStart() async {
     let rig = Rig()
     await ordinary(rig, .keyDown, Self.letterA, at: 0)
@@ -478,7 +483,8 @@ struct KeyboardListenerIngressTests {
     rig.duringRead.withLock {
       $0 = {
         _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: 0, timestamp: 504.6))
-        _ = ingress.receive(KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 504.7))
+        _ = ingress.receive(
+          KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 504.7))
       }
     }
     await rig.fireSweeps(at: 5.1)
@@ -560,7 +566,8 @@ struct KeyboardListenerIngressTests {
     #expect(rig.timers.requestedDeadlines.contains { abs($0 - 501.15) < 1e-6 })
     await rig.fireSweeps(at: 1.2)
     await rig.key(Self.option, held: [Self.option], at: 1.3)
-    #expect(rig.effects == ["start"], "a key read up at the boundary refused a start after the guard")
+    #expect(
+      rig.effects == ["start"], "a key read up at the boundary refused a start after the guard")
   }
 
   @Test(
@@ -739,7 +746,8 @@ struct KeyboardListenerIngressTests {
     rig.duringRead.withLock {
       $0 = {
         _ = ingress.receive(KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: 0, timestamp: 504.6))
-        _ = ingress.receive(KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 504.7))
+        _ = ingress.receive(
+          KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: 0, timestamp: 504.7))
       }
     }
     await rig.fireSweeps(at: 5.1)
@@ -790,7 +798,8 @@ struct KeyboardListenerIngressTests {
   /// pressing the record key and checks the refusal. Literal 57 keeps the fixture parent-compatible.
   @Test(
     "a switched-on Caps Lock read at a recovery boundary never refuses a push-to-talk start",
-    .bug("https://github.com/saurabhav88/EnviousWispr/issues/4642", "Caps Lock blocks push-to-talk"))
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/4642", "Caps Lock blocks push-to-talk")
+  )
   func capsLockAcrossReplacementDoesNotRefuseStart() async {
     let rig = Rig()
     rig.readings.withLock { $0[57] = .down }
@@ -887,7 +896,9 @@ struct KeyboardListenerIngressTests {
     #expect(displaced.effects == ["start", "dismiss"], "a displaced chord was exempt")
   }
 
-  @Test("a fresh ordinary key early in a hold dismisses it once; repeats, our own and shortcut keys never")
+  @Test(
+    "a fresh ordinary key early in a hold dismisses it once; repeats, our own and shortcut keys never"
+  )
   func earlyOrdinaryKeyDismisses() async {
     let rig = Rig()
     await rig.key(Self.option, held: [Self.option], at: 0)
@@ -1062,8 +1073,9 @@ struct KeyboardListenerIngressTests {
     // reconciliation. A group restructures its independent lifetime; @concurrent alone
     // supplies no retained task handle. Main must release and join this worker.
     let blocked = Task.detached {
-      _ = ingress.receive(KeyEventValue(
-        kind: .flagsChanged, keyCode: Self.shift, rawFlags: flags, timestamp: 500.1))
+      _ = ingress.receive(
+        KeyEventValue(
+          kind: .flagsChanged, keyCode: Self.shift, rawFlags: flags, timestamp: 500.1))
     }
     // deadline-fallback: wait for the subject's active drainer to enter delivery.
     let arrived = Self.waitForDrainer(entered)
@@ -1072,8 +1084,9 @@ struct KeyboardListenerIngressTests {
       await rig.fireSweeps(at: 5)
       rig.afterCommit.withLock {
         $0 = {
-          _ = ingress.receive(KeyEventValue(
-            kind: .flagsChanged, keyCode: Self.option, rawFlags: flags, timestamp: 510))
+          _ = ingress.receive(
+            KeyEventValue(
+              kind: .flagsChanged, keyCode: Self.option, rawFlags: flags, timestamp: 510))
           pending.withLock { $0 = ingress.pendingRecordEdgesForTesting }
         }
       }
@@ -1327,7 +1340,8 @@ struct KeyboardListenerIngressTests {
   /// Run `window` between an accepted lock and its suppression finalization, then deliver a Space
   /// press and report what the ingress answered, plus what a later key-up of that press gets.
   private func acceptedLockWithEventInTheWindow(
-    _ window: @escaping @Sendable (KeyboardListenerIngress, HotkeyTestClock, HotkeyTestScheduler) -> Void
+    _ window: @escaping @Sendable (KeyboardListenerIngress, HotkeyTestClock, HotkeyTestScheduler) ->
+      Void
   ) async -> (rig: Rig, answer: KeyboardEventDisposition, keyUp: KeyboardEventDisposition) {
     let rig = Rig()
     await rig.key(Self.option, held: Self.optionHeld, at: 0)
@@ -1341,7 +1355,8 @@ struct KeyboardListenerIngressTests {
     return (rig, answer, keyUp)
   }
 
-  @Test("a reading that proves Space up between acceptance and finalization installs no suppression")
+  @Test(
+    "a reading that proves Space up between acceptance and finalization installs no suppression")
   func readingBetweenAcceptanceAndFinalizationInstallsNothing() async {
     let rig = Rig()
     rig.readings.withLock { $0[49] = .up }
@@ -1360,13 +1375,18 @@ struct KeyboardListenerIngressTests {
     #expect(await rig.space(.keyUp, at: 5.2) == .pass)
   }
 
-  @Test("close, a re-enable, a Secure Input change and a storm between acceptance and finalization install no suppression")
+  @Test(
+    "close, a re-enable, a Secure Input change and a storm between acceptance and finalization install no suppression"
+  )
   func boundariesBetweenAcceptanceAndFinalizationInstallNothing() async {
     let boundaries: [(String, @Sendable (KeyboardListenerIngress) -> Void)] = [
       ("close", { $0.close() }),
       (
         "reenable",
-        { _ = $0.receive(KeyEventValue(kind: .tapReenabled, keyCode: 0, rawFlags: 0, timestamp: nil)) }
+        {
+          _ = $0.receive(
+            KeyEventValue(kind: .tapReenabled, keyCode: 0, rawFlags: 0, timestamp: nil))
+        }
       ),
       (
         "secureInput",
@@ -1379,7 +1399,10 @@ struct KeyboardListenerIngressTests {
       ),
       (
         "storm",
-        { _ = $0.receive(KeyEventValue(kind: .stormStopped, keyCode: 0, rawFlags: 0, timestamp: nil)) }
+        {
+          _ = $0.receive(
+            KeyEventValue(kind: .stormStopped, keyCode: 0, rawFlags: 0, timestamp: nil))
+        }
       ),
     ]
     for (name, boundary) in boundaries {
@@ -1415,7 +1438,8 @@ struct KeyboardListenerIngressTests {
     #expect(rig.effects == ["start", "lockHeld"], "a fresh start ran with Space still down")
     #expect(rig.engine.listenerRefusals[.ordinaryKeyHeld] == 1)
     await rig.key(Self.option, held: [], at: 3.1)
-    #expect(await rig.space(.keyUp, at: 3.2) == .consume, "the consumed press's key-up reached the app")
+    #expect(
+      await rig.space(.keyUp, at: 3.2) == .consume, "the consumed press's key-up reached the app")
     await rig.key(Self.option, held: Self.optionHeld, at: 3.5)
     #expect(rig.effects == ["start", "lockHeld", "start"])
   }
@@ -1429,7 +1453,9 @@ struct KeyboardListenerIngressTests {
     #expect(!rig.engine.snapshot.isLocked)
   }
 
-  @Test("a chord that shares the record key's modifier is never configured, so a Space stays a lock candidate")
+  @Test(
+    "a chord that shares the record key's modifier is never configured, so a Space stays a lock candidate"
+  )
   func chordSharingTheRecordModifierIsNeverExempt() async {
     var bindings = ShortcutBindings.shipped
     bindings.record = .keyboard(keyCode: Self.option, modifiers: [])
@@ -1442,7 +1468,9 @@ struct KeyboardListenerIngressTests {
     #expect(rig.effects == ["start", "lockHeld"])
   }
 
-  @Test("a record release a sweep committed before the Space is applied first, so the Space cannot lock")
+  @Test(
+    "a record release a sweep committed before the Space is applied first, so the Space cannot lock"
+  )
   func pendingReleaseIsAppliedBeforeTheSpace() async {
     let rig = Rig()
     await rig.key(Self.option, held: Self.optionHeld, at: 0)
@@ -1530,5 +1558,268 @@ struct KeyboardListenerIngressTests {
     await toggle.key(Self.command, held: [Self.command], at: 1.0)
     await toggle.key(Self.command, held: [], at: 1.2)
     #expect(toggle.mainEdges.withLock { $0 }.map(\.role) == [.recordTranslated, .recordTranslated])
+  }
+
+  // MARK: - Sticky Keys Toggle tap (#5060)
+
+  @Test("Sticky Keys 3-tap cycle, fast stop, physical overlap, stripping, and click/gap recovery")
+  func stickyKeysIngressStateMachineAndStripping() async throws {
+    let leftOpt = ModifierKeyCodes.leftOption
+    let rightOpt = ModifierKeyCodes.rightOption
+    let info = try #require(
+      StickyKeysModifierPolicy.familyInfo(
+        for: .keyboard(keyCode: rightOpt, modifiers: [])))
+
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: rightOpt, modifiers: [])
+    bindings.stickyRecordTapEnabled = true
+    let rig = Rig(mode: .toggle, bindings: bindings)
+    rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
+    rig.ingress.setStickyKeysTap(true)
+    rig.engine.setCancelArmed(true)
+
+    let leftFlag = ListenerKeyboard.rawFlags([leftOpt])
+    let rightFlag = ListenerKeyboard.rawFlags([rightOpt])
+    let bothFlags = ListenerKeyboard.rawFlags([leftOpt, rightOpt])
+
+    // 1. 3-tap Sticky Keys cycle (rewritten to Left Option 58) + <100 ms fast stop.
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 500),
+        at: 0) == .consume)
+    let cand1 = try #require(rig.ingress.snapshotStickyPasteCandidate())
+    #expect(cand1.cgFlag == .maskAlternate)
+    #expect(
+      rig.ingress.revalidateStickyPasteIgnoredFlags(
+        requiringPhaseGeneration: cand1.phaseGeneration) == .maskAlternate)
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 500.05),
+        at: 0.05) == .consume)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 500.2),
+        at: 0.2) == .consume)
+    #expect(rig.ingress.heldKeysForTesting.isEmpty)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+    #expect(
+      rig.ingress.revalidateStickyPasteIgnoredFlags(
+        requiringPhaseGeneration: cand1.phaseGeneration
+      ).isEmpty)
+    let cycleEdges = rig.mainEdges.withLock { $0 }
+    #expect(cycleEdges.count == 3)
+    #expect(cycleEdges.map(\.isStickyUnlockToggle) == [false, false, true])
+
+    // 2. Normal tap + physical Left+Right overlap (Sticky Keys off) toggles once and settles clear.
+    rig.mainEdges.withLock { $0.removeAll() }
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: rightOpt, rawFlags: rightFlag, timestamp: 501),
+      at: 1.0)
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: bothFlags, timestamp: 501.1),
+      at: 1.1)
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: rightFlag, timestamp: 501.2),
+      at: 1.2)
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: rightOpt, rawFlags: 0, timestamp: 501.3),
+      at: 1.3)
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+
+    // 3. Flag stripping before matchesChord (Quick Add & Escape), marked isOurs, Globe, post-key unlatch.
+    rig.mainEdges.withLock { $0.removeAll() }
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502),
+      at: 2.0)
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+    // Marked synthetic events pass untouched without mutating phase.
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .keyDown, keyCode: 9, rawFlags: leftFlag, timestamp: 502.05, isOurs: true),
+        at: 2.05) == .pass)
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 502.06, isOurs: true),
+        at: 2.06) == .pass)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
+    // Quick Add Control+Shift+W with latched Option strips only Option; independent modifiers stay.
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .keyDown, keyCode: Self.letterW, rawFlags: leftFlag | Self.controlShift,
+          timestamp: 502.1), at: 2.1) == .passStrippingFlags(info.stripBits))
+    // Escape with latched Option strips Option so bare Escape chord matches.
+    #expect(
+      await rig.answer(
+        KeyEventValue(
+          kind: .keyDown, keyCode: Self.escape, rawFlags: leftFlag, timestamp: 502.15),
+        at: 2.15) == .passStrippingFlags(info.stripBits))
+    // Mouse click with latched Option strips Option; post-key unlatch emits zero toggle.
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: leftFlag, timestamp: 502.2),
+        at: 2.2) == .passStrippingFlags(info.stripBits))
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 502.25),
+      at: 2.25)
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+
+    // 4. Clear click clears .locked -> .clear; non-up startup & gap enter .unknown with 0 toggles.
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503),
+      at: 3.0)
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.1),
+      at: 3.1)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 503.2), at: 3.2)
+        == .pass)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+
+    // Enter .locked again, then .tapReenabled -> .unknown: revokes paste/stripping, unmatched up emits 0 toggles.
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 504),
+      at: 4.0)
+    _ = await rig.answer(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 504.1),
+      at: 4.1)
+    rig.mainEdges.withLock { $0.removeAll() }
+    await rig.notice(.tapReenabled, at: 4.2)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: leftFlag, timestamp: 504.25),
+        at: 4.25) == .pass)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 504.3),
+        at: 4.3) == .pass)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 504.4),
+        at: 4.4) == .pass)
+    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
+
+    // Pre-existing down modifier at seeding starts in .unknown until a clear click recovers it.
+    rig.readings.withLock { $0 = [leftOpt: .down, rightOpt: .up] }
+    rig.ingress.resetStickyTapForConfigChange()
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 505),
+        at: 5.0) == .pass)
+    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
+    _ = await rig.answer(
+      KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 505.1), at: 5.1)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 505.2),
+        at: 5.2) == .consume)
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+
+    // C1-01: a family-down arriving while the seeding reader is out advances inputSequence and
+    // voids the stale .up read, keeping .unknown (zero Record actions) until verified clear.
+    rig.mainEdges.withLock { $0.removeAll() }
+    rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
+    let ingress = rig.ingress!
+    rig.duringRead.withLock {
+      $0 = {
+        _ = ingress.receive(
+          KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506))
+      }
+    }
+    rig.ingress.resetStickyTapForConfigChange()
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506.1),
+        at: 6.1) == .pass)
+    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 506.2),
+        at: 6.2) == .pass)
+    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
+    #expect(
+      await rig.answer(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506.3),
+        at: 6.3) == .consume)
+    #expect(rig.mainEdges.withLock { $0 }.count == 1)
+  }
+
+  @Test(
+    "HotkeyService reinstalls listener on sticky switch, resets on rebind, and drops off-OS unlock")
+  func hotkeyServiceStickyLifecycleAndUnlockSuppression() async throws {
+    let stickyOS = OSAllocatedUnfairLock(initialState: true)
+    var pressedTelemetry = 0
+    var sinkTelemetry = HotkeyTelemetrySink.noop
+    sinkTelemetry.pressed = { _, _, _, _, _, _, _ in pressedTelemetry += 1 }
+    let (service, effects) = makeHotkeyService(
+      telemetry: sinkTelemetry, stickyKeysReader: { stickyOS.withLock { $0 } })
+    effects.keyStates.withLock {
+      $0[ModifierKeyCodes.leftOption] = .up
+      $0[ModifierKeyCodes.rightOption] = .up
+    }
+    var toggles = 0
+    let (settledStream, settledCont) = AsyncStream<Void>.makeStream()
+    service.onToggleRecording = { _ in toggles += 1 }
+    service.onQueuedToggleSettledForTesting = { settledCont.yield() }
+    service.start()
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false])
+
+    service.stickyKeysModifierTap = true
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true])
+    let sink = try #require(effects.keyboardListenerDispositionSink)
+    let leftOpt = ModifierKeyCodes.leftOption
+    let leftFlag = ListenerKeyboard.rawFlags([leftOpt])
+
+    // Tap 1 + Tap 2 enter .locked (2 toggles); turning OS Sticky Keys off suppresses Tap 3 unlock.
+    var iter = settledStream.makeAsyncIterator()
+    #expect(
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10))
+        == .consume)
+    _ = await iter.next()
+    #expect(
+      sink(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10.1))
+        == .consume)
+    _ = await iter.next()
+    #expect(toggles == 2)
+    #expect(pressedTelemetry == 2)
+
+    let (edgeStream, edgeCont) = AsyncStream<Bool>.makeStream()
+    service.onListenerEdgeHandledForTesting = { _, current in edgeCont.yield(current) }
+    var edgeIter = edgeStream.makeAsyncIterator()
+    stickyOS.withLock { $0 = false }
+    #expect(
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.2))
+        == .consume)
+    #expect(await edgeIter.next() == true)
+    // C1-02: prove suppression before any rebind by checking synchronous pressed telemetry and
+    // settling a subsequent valid tap under the SAME configuration generation (FIFO on MainActor).
+    #expect(pressedTelemetry == 2)
+    stickyOS.withLock { $0 = true }
+    #expect(
+      sink(
+        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10.3))
+        == .consume)
+    _ = await iter.next()
+    #expect(toggles == 3)
+    #expect(pressedTelemetry == 3)
+
+    // Same-family rebind with non-up key enters .unknown, and disabling tap removes mouse clicks.
+    effects.keyStates.withLock { $0[leftOpt] = .down }
+    service.toggleKeyCode = leftOpt
+    #expect(
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 11))
+        == .pass)
+    service.stickyKeysModifierTap = false
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false])
+    service.stop()
   }
 }

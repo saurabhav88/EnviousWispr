@@ -141,11 +141,12 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
 
   // MARK: - Keyboard listener
 
-  /// Start the keyboard listener's event tap on its own thread (#3544 P2).
+  /// Start the keyboard listener's event tap on its own thread (#3544 P2, #5060).
   package func installKeyboardListener(
+    includeMouseClicks: Bool = false,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
-    let listener = LiveKeyboardListener(sink: sink)
+    let listener = LiveKeyboardListener(includeMouseClicks: includeMouseClicks, sink: sink)
     return listener.start().map { _ in
       let token = DesktopEffectToken()
       resources[token] = .keyboardListener(listener)

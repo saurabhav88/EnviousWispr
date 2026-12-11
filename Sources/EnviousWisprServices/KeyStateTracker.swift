@@ -138,6 +138,21 @@ package struct KeyStateTracker: Equatable, Sendable {
     return .unknown
   }
 
+  /// Both device-dependent side masks (`left | right`) for `key`'s modifier family, or 0 for keys
+  /// without left/right device masks (#5060).
+  package static func familySideBits(forKey key: UInt16) -> UInt64 {
+    sideMasks[key]?.family ?? 0
+  }
+
+  /// Clear any tracked physical holds or ambiguity for `flag`'s modifier family when Sticky Keys
+  /// Toggle tap takes over that family (#5060).
+  package mutating func forgetModifierFamily(_ flag: NSEvent.ModifierFlags) {
+    for key in Array(held.keys) where ModifierKeyCodes.flag(for: key) == flag {
+      held.removeValue(forKey: key)
+      ambiguous.remove(key)
+    }
+  }
+
   private static let sideMasks: [UInt16: (own: UInt64, family: UInt64)] = {
     let control: (left: UInt64, right: UInt64) = (0x0000_0001, 0x0000_2000)
     let shift: (left: UInt64, right: UInt64) = (0x0000_0002, 0x0000_0004)
@@ -178,7 +193,8 @@ package struct KeyStateTracker: Equatable, Sendable {
       ordinaryReadUpAt[event.keyCode] = nil
       ordinaryGuardEnds[event.keyCode] = nil
       return false
-    case .flagsChanged, .tapReenabled, .secureInputChanged, .stormStopped, .accessRevoked:
+    case .flagsChanged, .mouseClick, .tapReenabled, .secureInputChanged, .stormStopped,
+      .accessRevoked:
       return false
     }
   }

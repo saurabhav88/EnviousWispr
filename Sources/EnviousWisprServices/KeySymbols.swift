@@ -1,4 +1,7 @@
 import AppKit
+import CoreFoundation
+import CoreGraphics
+import EnviousWisprCore
 
 /// Modifier key codes that can act as standalone hotkeys.
 /// These are the physical key codes reported by NSEvent / Carbon for each modifier key.
@@ -63,6 +66,104 @@ public enum ModifierKeyCodes {
     flag(for: keyCode) == nil && keyCode != capsLock
   }
 
+}
+
+/// Single eligibility and family-metadata authority for Sticky Keys single-modifier Toggle tap (#5060).
+///
+/// Only bare `Option` (Left `58`, Right `61`) and bare `Control` (Left `59`, Right `62`) are
+/// eligible. `Command` and `Shift` are excluded so Cmd+V paste, system shortcuts, capitalization,
+/// and macOS's 5x-Shift Sticky Keys shortcut are never intercepted; `Globe` is untouched by
+/// `IOHIDKeyboardFilter::processStickyKeys`.
+package enum StickyKeysModifierPolicy {
+  package struct FamilyInfo: Sendable, Equatable {
+    package let keyCode: UInt16
+    package let leftKeyCode: UInt16
+    package let rightKeyCode: UInt16
+    package let flag: NSEvent.ModifierFlags
+    package let cgFlag: CGEventFlags
+    package let familySideBits: UInt64
+    package let stripBits: UInt64
+
+    package init(
+      keyCode: UInt16, leftKeyCode: UInt16, rightKeyCode: UInt16,
+      flag: NSEvent.ModifierFlags, cgFlag: CGEventFlags, familySideBits: UInt64
+    ) {
+      self.keyCode = keyCode
+      self.leftKeyCode = leftKeyCode
+      self.rightKeyCode = rightKeyCode
+      self.flag = flag
+      self.cgFlag = cgFlag
+      self.familySideBits = familySideBits
+      self.stripBits = UInt64(flag.rawValue) | familySideBits
+    }
+  }
+
+  package static func isSupportedBareModifier(
+    keyCode: UInt16, modifiers: NSEvent.ModifierFlags
+  ) -> Bool {
+    guard modifiers.isEmpty else { return false }
+    switch keyCode {
+    case ModifierKeyCodes.leftOption, ModifierKeyCodes.rightOption,
+      ModifierKeyCodes.leftControl, ModifierKeyCodes.rightControl:
+      return true
+    default:
+      return false
+    }
+  }
+
+  package static func isSupportedBareModifier(_ binding: ShortcutBinding) -> Bool {
+    guard case .keyboard(let keyCode, let modifiers) = binding else { return false }
+    return isSupportedBareModifier(keyCode: keyCode, modifiers: modifiers)
+  }
+
+  package static func familyInfo(for binding: ShortcutBinding) -> FamilyInfo? {
+    guard case .keyboard(let keyCode, let modifiers) = binding,
+      isSupportedBareModifier(keyCode: keyCode, modifiers: modifiers)
+    else { return nil }
+    let sideBits = KeyStateTracker.familySideBits(forKey: keyCode)
+    switch keyCode {
+    case ModifierKeyCodes.leftOption, ModifierKeyCodes.rightOption:
+      return FamilyInfo(
+        keyCode: keyCode,
+        leftKeyCode: ModifierKeyCodes.leftOption,
+        rightKeyCode: ModifierKeyCodes.rightOption,
+        flag: .option,
+        cgFlag: .maskAlternate,
+        familySideBits: sideBits)
+    case ModifierKeyCodes.leftControl, ModifierKeyCodes.rightControl:
+      return FamilyInfo(
+        keyCode: keyCode,
+        leftKeyCode: ModifierKeyCodes.leftControl,
+        rightKeyCode: ModifierKeyCodes.rightControl,
+        flag: .control,
+        cgFlag: .maskControl,
+        familySideBits: sideBits)
+    default:
+      return nil
+    }
+  }
+
+  package static func activeRecordFamily(
+    enabled: Bool, mode: RecordingMode, record: ShortcutBinding
+  ) -> NSEvent.ModifierFlags? {
+    guard enabled, mode == .toggle, let info = familyInfo(for: record) else { return nil }
+    return info.flag
+  }
+}
+
+/// Live macOS Universal Access Sticky Keys preference reader (#5060).
+///
+/// Synchronizes `com.apple.universalaccess` before reading `stickyKey`; never call on the
+/// `CGEventTap` callback thread.
+package enum StickyKeysStatus {
+  private static let domain = "com.apple.universalaccess"
+  private static let key = "stickyKey"
+
+  package static var isOn: Bool {
+    let cfDomain = domain as CFString
+    CFPreferencesAppSynchronize(cfDomain)
+    return CFPreferencesCopyAppValue(key as CFString, cfDomain) as? Bool ?? false
+  }
 }
 
 /// Converts key codes and modifiers to human-readable symbols

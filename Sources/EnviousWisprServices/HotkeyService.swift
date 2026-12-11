@@ -293,8 +293,26 @@ public final class HotkeyService {
   // change (diagnostic state only; the settings sync assigns unchanged values freely).
   public var recordingMode: RecordingMode = .toggle {
     didSet {
-      if recordingMode != oldValue { invalidateQuickTapDiagnostics() }
+      let changed = recordingMode != oldValue
+      if changed { invalidateQuickTapDiagnostics() }
       configureEngine()
+      if changed { keyboardListenerIngress?.resetStickyTapForConfigChange() }
+    }
+  }
+
+  /// Opt-in Toggle-mode Sticky Keys single-modifier tap (#5060). Changing it updates the engine's
+  /// `ShortcutBindings.stickyRecordTapEnabled` and, while running, removes and reinstalls the
+  /// keyboard listener so the discrete mouse-click mask and initial Sticky Keys phase seeding match.
+  public var stickyKeysModifierTap = false {
+    didSet {
+      guard stickyKeysModifierTap != oldValue else { return }
+      invalidateQuickTapDiagnostics()
+      configureEngine()
+      reconcileAppShortcutRegistrations()
+      if isEnabled, !isSuspended {
+        removeKeyboardListener(reason: "sticky_keys_tap")
+        installKeyboardListener()
+      }
     }
   }
 
@@ -310,8 +328,10 @@ public final class HotkeyService {
   /// Toggle-mode hotkey key code. Right Option, a bare modifier.
   public var toggleKeyCode: UInt16 = ShortcutRole.record.defaultKeyCode {
     didSet {
-      if toggleKeyCode != oldValue { invalidateQuickTapDiagnostics() }
+      let changed = toggleKeyCode != oldValue
+      if changed { invalidateQuickTapDiagnostics() }
       configureEngine()
+      if changed { keyboardListenerIngress?.resetStickyTapForConfigChange() }
       publishAccessibilityStuck()
     }
   }
@@ -319,8 +339,10 @@ public final class HotkeyService {
   /// Toggle-mode required modifiers — none, because a bare modifier stores empty modifiers.
   public var toggleModifiers: NSEvent.ModifierFlags = ShortcutRole.record.defaultModifiers {
     didSet {
-      if toggleModifiers != oldValue { invalidateQuickTapDiagnostics() }
+      let changed = toggleModifiers != oldValue
+      if changed { invalidateQuickTapDiagnostics() }
       configureEngine()
+      if changed { keyboardListenerIngress?.resetStickyTapForConfigChange() }
       publishAccessibilityStuck()
     }
   }
@@ -589,6 +611,7 @@ public final class HotkeyService {
   /// here would put the choice back inside the module the test target links,
   /// which is what C2 exists to remove.
   private let effects: any DesktopHotkeyEffects
+  private let stickyKeysReader: @Sendable () -> Bool
 
   /// `package`, not `public`: `DesktopHotkeyEffects` is `package`, and Swift will
   /// not let a public initializer take a package type. That is the right
@@ -603,15 +626,18 @@ public final class HotkeyService {
     // Injected one-shot scheduler for the lone-tap stop (#3534, #3544). Same reason as `uptime`:
     // the stop deadline is computed from the release's own time, so a test must control when the
     // wait ends rather than race a real timer.
-    scheduler: @escaping RecordGestureEngine.Scheduler = RecordGestureEngine.liveScheduler
+    scheduler: @escaping RecordGestureEngine.Scheduler = RecordGestureEngine.liveScheduler,
+    stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn }
   ) {
     self.effects = effects
     self.telemetry = telemetry
     self.uptime = uptime
     self.listenerRetryScheduler = scheduler
+    self.stickyKeysReader = stickyKeysReader
     self.engine = RecordGestureEngine(
       binding: .keyboard(
-        keyCode: ShortcutRole.record.defaultKeyCode, modifiers: ShortcutRole.record.defaultModifiers),
+        keyCode: ShortcutRole.record.defaultKeyCode, modifiers: ShortcutRole.record.defaultModifiers
+      ),
       mode: .toggle, clock: uptime, scheduler: scheduler,
       // Carbon chords reach the engine through main, so their lone-tap waits keep the main hop
       // (#3544 P1, P5 D5); the listener's bare-modifier input does not wait on main (P3).
@@ -1223,7 +1249,8 @@ public final class HotkeyService {
         )
       }
       // #1175 (C3): a press that never commits is exactly an under-fire case.
-      emitHotkeyPressed(.ignoredProcessing, trigger: .ptt, windowTiming: afterStopTimer, decidedUnder: press)
+      emitHotkeyPressed(
+        .ignoredProcessing, trigger: .ptt, windowTiming: afterStopTimer, decidedUnder: press)
       refuseAttempt(attemptID)
       engine.forgetHeld(ifNoInputAfter: press.inputSequence)
       return
@@ -1500,7 +1527,8 @@ public final class HotkeyService {
       record: recordBinding, cancel: cancelBinding, recordUnpolished: recordUnpolishedBinding,
       recordTranslated: recordTranslatedBinding,
       quickAdd: quickAddBinding,
-      pasteLast: binding(for: .pasteLast), copyLast: binding(for: .copyLast))
+      pasteLast: binding(for: .pasteLast), copyLast: binding(for: .copyLast),
+      stickyRecordTapEnabled: stickyKeysModifierTap && recordingMode == .toggle)
   }
 
   /// The current record binding, as one value.
@@ -1544,11 +1572,17 @@ public final class HotkeyService {
     listenerRetry = nil
     listenerGeneration &+= 1
     let generation = listenerGeneration
+    // Close any previous ingress before replacing or retrying removal (covers direct calls such as
+    // `accessibilityLimitCleared()`, #5060).
+    engine.closeListenerAdmission()
+    keyboardListenerIngress?.close()
+    keyboardListenerIngress = nil
     // A listener whose earlier removal was refused (its cleanup ran late) is removed now; until
     // that succeeds no second listener is installed, and the removal is retried.
     if keyboardListenerToken != nil { releaseKeyboardListener(reason: "reinstall") }
     guard keyboardListenerToken == nil else {
       scheduleListenerRetry(generation)
+      armOrphanedHoldCheck()
       return
     }
     // A storm stops the installation from the listener's thread; main replaces it.
@@ -1593,10 +1627,11 @@ public final class HotkeyService {
       return disposition
     }
     listenerInstallAttempts += 1
-    // Admission opens before the adapter call: the tap can deliver a press before the call
-    // returns, and the engine must own that press or its hold records nothing.
+    // Seed Sticky Keys tap state and open admission before the adapter call: the tap can deliver
+    // an event before `installKeyboardListener` returns (#5060).
+    ingress.setStickyKeysTap(stickyKeysModifierTap)
     engine.openListenerAdmission(installation: generation)
-    switch effects.installKeyboardListener(sink) {
+    switch effects.installKeyboardListener(includeMouseClicks: stickyKeysModifierTap, sink) {
     case .success(let token):
       keyboardListenerToken = token
       listenerFailureReported = false
@@ -2368,6 +2403,9 @@ public final class HotkeyService {
     case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
+      // #5060 (§3.4, §12): suppress a Sticky Keys locked-to-clear (`S2 -> S0`) release when macOS
+      // Universal Access already reports Sticky Keys off.
+      if edge.isStickyUnlockToggle, !stickyKeysReader() { return }
       // #5005 §3.9 R3-3: a Translate press classified before an eligibility change is stale.
       guard
         engine.translateWorkIsCurrent(
@@ -2424,7 +2462,8 @@ public final class HotkeyService {
         return false
       }
       if let carbonRegistration {
-        guard service.activeOptionalRecordCarbonIDs[carbonRegistration.role] == carbonRegistration.id,
+        guard
+          service.activeOptionalRecordCarbonIDs[carbonRegistration.role] == carbonRegistration.id,
           service.carbonEventIsCurrent(for: carbonRegistration.role)
         else { return false }
       }
@@ -2480,7 +2519,9 @@ public final class HotkeyService {
   /// second press, and a release with no press seen is ignored.
   ///
   /// No `performCleanup()`, as with Quick Add: these never touch the recording path.
-  private func handleLastDictationShortcut(_ role: ShortcutRole, isPress: Bool, hold: AppShortcutHold) {
+  private func handleLastDictationShortcut(
+    _ role: ShortcutRole, isPress: Bool, hold: AppShortcutHold
+  ) {
     switch role {
     case .pasteLast:
       if isPress {

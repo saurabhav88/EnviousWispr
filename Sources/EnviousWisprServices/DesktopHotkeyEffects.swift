@@ -54,14 +54,15 @@ package struct DesktopHotkeyEvent: Sendable {
   }
 }
 
-/// What the keyboard listener's policy decided about one key event (#3517). `pass` is the rule:
-/// the event continues to the system unchanged. `consume` is the one exception, used only for a
-/// Space press the policy accepted as a hands-free lock (and the repeats and key-up of that same
-/// press), so the app being dictated into never receives it. Only key events can be consumed;
-/// modifier changes and recovery notices always pass.
+/// What the keyboard listener's policy decided about one event (#3517, #5060). `pass` is the rule:
+/// the event continues to the system unchanged. `consume` deletes a Space press that locked a held
+/// push-to-talk take (plus its repeats and key-up) or a dedicated Sticky Keys record modifier's
+/// `flagsChanged` while Sticky Keys Toggle tap is active. `passStrippingFlags` clears latched or
+/// locked Sticky Keys record modifier bits in place on ordinary keys and discrete mouse clicks.
 package enum KeyboardEventDisposition: Sendable, Equatable {
   case pass
   case consume
+  case passStrippingFlags(UInt64)
 }
 
 /// One keyboard event as the listener's event tap saw it, already decoded (#3544 P2).
@@ -74,6 +75,11 @@ package struct KeyEventValue: Sendable, Equatable {
     case flagsChanged
     case keyDown
     case keyUp
+    /// Discrete mouse button press or release (`left/right/otherMouseDown/Up`), tapped only while
+    /// Sticky Keys Toggle tap is active (`includeMouseClicks == true`, #5060) so latched/locked
+    /// record modifier flags can be stripped from clicks and clear clicks can reset stale phase
+    /// state. `keyCode` is 0 and `isAutorepeat` is false.
+    case mouseClick
     /// The listener re-enabled its tap after the OS disabled it (callback timeout or user input).
     /// A recovery notice, not a key transition: `keyCode` and `rawFlags` are 0, `isAutorepeat`
     /// and `isOurs` are false, and `timestamp` is when the listener noticed, or nil. Keys may
@@ -234,6 +240,7 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// the policy does only for a Space that locked a held take (#3517); Carbon owns registered
   /// chords (#3544 P5 D5). A failed start carries its reason. The caller owns reporting policy.
   func installKeyboardListener(
+    includeMouseClicks: Bool,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure>
 
@@ -261,4 +268,12 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// nothing owned, so double teardown stays safe.
   @discardableResult
   func remove(_ token: DesktopEffectToken) -> Bool
+}
+
+extension DesktopHotkeyEffects {
+  package func installKeyboardListener(
+    _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
+  ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
+    installKeyboardListener(includeMouseClicks: false, sink)
+  }
 }

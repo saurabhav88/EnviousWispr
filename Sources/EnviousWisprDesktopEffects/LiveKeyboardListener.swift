@@ -1,5 +1,5 @@
-import Carbon.HIToolbox
 import ApplicationServices
+import Carbon.HIToolbox
 import CoreGraphics
 import EnviousWisprServices
 import Foundation
@@ -113,6 +113,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
     #endif
   }
 
+  private let includeMouseClicks: Bool
   private let sink: @Sendable (KeyEventValue) -> KeyboardEventDisposition
   private let isTrusted: @Sendable () -> Bool
   private let canCreateTap: @Sendable () -> Bool
@@ -129,13 +130,33 @@ final class LiveKeyboardListener: @unchecked Sendable {
   private var context: Unmanaged<CallbackContext>?
 
   init(
+    includeMouseClicks: Bool = false,
     sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition,
     isTrusted: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
     canCreateTap: @escaping @Sendable () -> Bool = { LiveKeyboardListener.liveCanCreateTap() }
   ) {
+    self.includeMouseClicks = includeMouseClicks
     self.sink = sink
     self.isTrusted = isTrusted
     self.canCreateTap = canCreateTap
+  }
+
+  private static func eventBit(_ type: CGEventType) -> CGEventMask {
+    CGEventMask(1) << UInt64(type.rawValue)
+  }
+
+  /// Event mask for an installation (#3544, #5060). Discrete mouse clicks are tapped only when
+  /// `includeMouseClicks` is true (`stickyKeysModifierTap` enabled); continuous pointer movement,
+  /// drags, and scroll events are never tapped.
+  static func eventMask(includeMouseClicks: Bool) -> CGEventMask {
+    var mask = eventBit(.flagsChanged) | eventBit(.keyDown) | eventBit(.keyUp)
+    if includeMouseClicks {
+      mask |=
+        eventBit(.leftMouseDown) | eventBit(.leftMouseUp)
+        | eventBit(.rightMouseDown) | eventBit(.rightMouseUp)
+        | eventBit(.otherMouseDown) | eventBit(.otherMouseUp)
+    }
+    return mask
   }
 
   var terminalReason: TerminalReason? { state.withLock { $0.terminalReason } }
@@ -197,9 +218,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
 
   private func run() {
     let context = Unmanaged.passRetained(CallbackContext(listener: self))
-    let mask = CGEventMask(
-      1 << CGEventType.flagsChanged.rawValue | 1 << CGEventType.keyDown.rawValue
-        | 1 << CGEventType.keyUp.rawValue)
+    let mask = Self.eventMask(includeMouseClicks: includeMouseClicks)
     guard
       let tap = CGEvent.tapCreate(
         tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -305,12 +324,14 @@ final class LiveKeyboardListener: @unchecked Sendable {
     // finish its sink call outside the lock; a successful removal waits for worker cleanup, which
     // runs only after this callback returns.
     guard state.withLock({ $0.delivering && !$0.stopRequested }) else { return .pass }
+    let isKeyboard = kind == .flagsChanged || kind == .keyDown || kind == .keyUp
     let value = KeyEventValue(
       kind: kind,
-      keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
+      keyCode: isKeyboard
+        ? UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)) : 0,
       rawFlags: event.flags.rawValue,
       timestamp: TimeInterval(event.timestamp) / 1_000_000_000,
-      isAutorepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+      isAutorepeat: isKeyboard && event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
       isOurs: event.getIntegerValueField(.eventSourceUserData)
         == SyntheticKeyboardEventMarker.userData)
     return sink(value)
@@ -429,8 +450,9 @@ final class LiveKeyboardListener: @unchecked Sendable {
   /// Worker thread, never inside the tap callback. Reports a change only.
   private func sampleSecureInput() {
     let enabled = IsSecureEventInputEnabled()
-    guard let observation = secureInput.sample(
-      enabled: enabled, ownerPID: enabled ? Self.secureInputOwnerPID() : nil)
+    guard
+      let observation = secureInput.sample(
+        enabled: enabled, ownerPID: enabled ? Self.secureInputOwnerPID() : nil)
     else { return }
     guard state.withLock({ $0.delivering && !$0.stopRequested }) else { return }
     _ = sink(
@@ -576,12 +598,17 @@ private func keyboardTapCallback(
   #endif
   switch type {
   case .flagsChanged:
-    // A modifier change is never consumed.
-    _ = listener.deliver(event, kind: .flagsChanged)
+    return applyDisposition(listener.deliver(event, kind: .flagsChanged), to: event)
   case .keyDown:
-    if listener.deliver(event, kind: .keyDown) == .consume { return nil }
+    return applyDisposition(listener.deliver(event, kind: .keyDown), to: event)
   case .keyUp:
-    if listener.deliver(event, kind: .keyUp) == .consume { return nil }
+    return applyDisposition(listener.deliver(event, kind: .keyUp), to: event)
+  case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp:
+    // Discrete clicks are never consumed (#5060); only stripped in place or passed unchanged.
+    if case .passStrippingFlags(let bits) = listener.deliver(event, kind: .mouseClick), bits != 0 {
+      event.flags = CGEventFlags(rawValue: event.flags.rawValue & ~bits)
+    }
+    return Unmanaged.passUnretained(event)
   case .tapDisabledByTimeout, .tapDisabledByUserInput:
     listener.noticeDisable()
   default:
@@ -590,4 +617,20 @@ private func keyboardTapCallback(
   // Pass the event through unless the policy consumed it above; Carbon owns registered chords
   // (#3544 P5 D5).
   return Unmanaged.passUnretained(event)
+}
+
+private func applyDisposition(
+  _ disposition: KeyboardEventDisposition, to event: CGEvent
+) -> Unmanaged<CGEvent>? {
+  switch disposition {
+  case .pass:
+    return Unmanaged.passUnretained(event)
+  case .consume:
+    return nil
+  case .passStrippingFlags(let bits):
+    if bits != 0 {
+      event.flags = CGEventFlags(rawValue: event.flags.rawValue & ~bits)
+    }
+    return Unmanaged.passUnretained(event)
+  }
 }
