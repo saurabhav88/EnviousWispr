@@ -4686,9 +4686,9 @@ extension WisprBootstrapper {
   /// Apple claim list, so no claim changes while one runs. The relocation handoff starts one
   /// (`LiveRelocationRelauncher`), and the parent can stay alive after a failed handoff.
   ///
-  /// Exits are observed before anything counts copies (the reconcile subscribes first), so a copy
-  /// that exits between the two still triggers a re-run. This process is excluded by pid. An
-  /// unknown bundle ID counts as "another copy may run": fail towards changing nothing.
+  /// Exits are observed before anything counts copies (the reconcile subscribes first). This
+  /// process is excluded by pid. An unknown bundle ID counts as "another copy may run": fail
+  /// towards changing nothing.
   nonisolated static let liveAppCopies = AppCopies(
     otherCopyRunning: {
       await MainActor.run {
@@ -4700,35 +4700,23 @@ extension WisprBootstrapper {
       }
     },
     observeExits: { handler in
-      await MainActor.run { WisprBootstrapper.observeCopyExits(handler) }
+      await MainActor.run {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        // Watches the running list itself, not `didTerminateApplicationNotification`: this app is
+        // `LSUIElement`, and such an app was measured (macOS 27.3) to leave `runningApplications`
+        // without that notification. A same-bundle-ID pid that disappears is an exit.
+        let me = ProcessInfo.processInfo.processIdentifier
+        copyExitWatch = RunningApplicationsWatch(
+          matching: { $0.bundleIdentifier == bundleID && $0.processIdentifier != me }
+        ) { previous, now in
+          if !previous.subtracting(now).isEmpty { handler() }
+        }
+        copyExitWatch?.start()
+      }
     })
 
-  /// Starts the other-copy exit watch for `liveAppCopies.observeExits`.
-  @MainActor private static func observeCopyExits(_ handler: @escaping @Sendable () -> Void) {
-    guard let bundleID = Bundle.main.bundleIdentifier else { return }
-    // Watches the running list itself, not `didTerminateApplicationNotification`: this app is
-    // `LSUIElement`, and such an app was measured (macOS 27.3) to leave `runningApplications`
-    // without that notification. A same-bundle-ID pid that disappears is an exit.
-    let me = ProcessInfo.processInfo.processIdentifier
-    @Sendable func others() -> Set<pid_t> {
-      Set(
-        NSWorkspace.shared.runningApplications
-          .filter { $0.bundleIdentifier == bundleID && $0.processIdentifier != me }
-          .map(\.processIdentifier))
-    }
-    let seen = OSAllocatedUnfairLock(initialState: others())
-    copyExitObservation = NSWorkspace.shared.observe(\.runningApplications) { _, _ in
-      let now = others()
-      let exited = seen.withLock { previous -> Bool in
-        defer { previous = now }
-        return !previous.subtracting(now).isEmpty
-      }
-      if exited { handler() }
-    }
-  }
-
   /// Lives for the process; `LocaleClaims` subscribes once.
-  @MainActor private static var copyExitObservation: NSKeyValueObservation?
+  @MainActor private static var copyExitWatch: RunningApplicationsWatch?
 }
 
 // MARK: - Engine switch sequence (#3849)

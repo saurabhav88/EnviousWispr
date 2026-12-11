@@ -4,7 +4,6 @@ import EnviousWisprLLM
 import EnviousWisprServices
 import Foundation
 import Observation
-import os
 
 /// Whether the selected AI Polish model can translate a Record and translate take (#5005 §3.5).
 ///
@@ -87,7 +86,7 @@ final class TranslateKeyEligibility {
   @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
   @ObservationIgnored private var followUp: Task<Void, Never>?
   @ObservationIgnored private var followUpGeneration = 0
-  @ObservationIgnored private var launchObservation: NSKeyValueObservation?
+  @ObservationIgnored private var launchWatch: RunningApplicationsWatch?
   /// The Ollama app's bundle identifier; its launch starts a follow-up.
   nonisolated static let ollamaAppBundleID = "com.electron.ollama"
   /// How many times, and how far apart, a follow-up asks the refresh while the selected hosted
@@ -116,31 +115,16 @@ final class TranslateKeyEligibility {
     guard !observing else { return }
     observing = true
     observeOllamaModels()
-    observeOllamaLaunches()
-    startFollowUp()
-  }
-
-  /// Starts the Ollama app launch watch. Called once, from `start()`.
-  private func observeOllamaLaunches() {
     // Watches the running list itself, not `didLaunchApplicationNotification`: Ollama.app is
     // `LSUIElement`, and macOS sends that notification only for apps that appear in the Dock. A
     // new Ollama pid is a launch.
-    @Sendable func ollamaPIDs() -> Set<pid_t> {
-      Set(
-        NSWorkspace.shared.runningApplications
-          .filter { $0.bundleIdentifier == Self.ollamaAppBundleID }
-          .map(\.processIdentifier))
+    launchWatch = RunningApplicationsWatch(
+      matching: { $0.bundleIdentifier == Self.ollamaAppBundleID }
+    ) { [weak self] previous, now in
+      if !now.subtracting(previous).isEmpty { self?.ollamaAppLaunched() }
     }
-    let seen = OSAllocatedUnfairLock(initialState: ollamaPIDs())
-    launchObservation = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
-      let now = ollamaPIDs()
-      let launched = seen.withLock { previous -> Bool in
-        defer { previous = now }
-        return !now.subtracting(previous).isEmpty
-      }
-      guard launched else { return }
-      Task { @MainActor [weak self] in self?.ollamaAppLaunched() }
-    }
+    launchWatch?.start()
+    startFollowUp()
   }
 
   /// The Ollama app launched: ask about an unresolved hosted model until its server answers. A
