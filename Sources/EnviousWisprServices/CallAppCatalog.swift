@@ -36,7 +36,7 @@ public enum CallAppCatalog {
       case .zen: ["app.zen-browser.zen"]
       case .comet: ["ai.perplexity.comet"]
       case .atlas: ["com.openai.atlas"]
-      case .yab: ["dev.serafim.fast.core", "dev.serafim.fast"]
+      case .yab: ["dev.serafim.fast"]
       }
     }
   }
@@ -114,11 +114,14 @@ public enum CallAppCatalog {
     add(
       .browser(.chrome), ["com.google.chrome.helper.renderer", "com.google.chrome.helper.plugin"])
     add(.browser(.atlas), ["com.openai.atlas.web.helper"])
+    // Yab's pages run in its embedded YabCore app, which holds the microphone, but the window
+    // with the page belongs to the outer Yab app (#5319, Yab 0.51.0). YabCore is a holder only:
+    // listed as a browser app, its windowless process would be chosen as the window owner.
     add(
       .browser(.yab),
       [
-        "dev.serafim.fast.helper", "dev.serafim.fast.helper.renderer",
-        "dev.serafim.fast.helper.gpu",
+        "dev.serafim.fast.core", "dev.serafim.fast.helper.renderer",
+        "dev.serafim.fast.helper.plugin",
       ])
     return table
   }()
@@ -165,7 +168,8 @@ public enum CallMeetingURL {
 
   /// Use the classifier's room key to identify the verified Teams guest route.
   static func isTeamsGuestLaunchRoom(_ room: String) -> Bool {
-    room.lowercased().hasPrefix(personalTeamsHost + teamsGuestLaunchPath + "?" + teamsGuestCodeKey + "=")
+    room.lowercased().hasPrefix(
+      personalTeamsHost + teamsGuestLaunchPath + "?" + teamsGuestCodeKey + "=")
   }
 
   /// Every Teams web host, exact (#4436): personal (`teams.live.com`), commercial and GCC
