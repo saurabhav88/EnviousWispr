@@ -256,6 +256,7 @@ struct SettingsMapRenderingTests {
       "dictionary.yourWords.searching", "dictionary.vocabularyPacks", "dictionary.selfLearning",
       "dictionary.selfLearning.memory", "dictionary.contacts", "dictionary.help",
       "snippets", "snippets.empty", "snippets.searching", "snippets.cardHidden", "keybinds",
+      "keybinds.stickyKeysTap",
     ] + AppSettingsTab.allCases.map { "appSettings.\($0.rawValue)" } + [
       "appSettings.permissions.denied", "appSettings.privacy.restartNeeded",
       "appSettings.appearance.languageChange", "transcribeFile",
@@ -276,7 +277,7 @@ struct SettingsMapRenderingTests {
     case "dictionary": return try await dictionary(label)
     case "snippets": return try await snippets(label)
     case "keybinds":
-      let list = try await keybindsRender()
+      let list = try await keybindsRender(label)
       return Rendered(
         list: list, destination: .keybinds, alwaysOnThisPage: alwaysShown(on: .keybinds))
     case "appSettings": return try await appSettings(label)
@@ -750,8 +751,11 @@ struct SettingsMapRenderingTests {
       alwaysOnThisPage: alwaysShown(on: .snippets))
   }
 
-  static func keybindsRender() async throws -> [SettingsMapRegistration] {
+  static func keybindsRender(_ label: String = "keybinds") async throws -> [SettingsMapRegistration]
+  {
     let home = try Home()
+    let stickyKeysAvailable = label == "keybinds.stickyKeysTap"
+    if stickyKeysAvailable { home.settings.recordingMode = .toggle }
     let audio = RouterTestAudioCapture()
     let asr = RouterTestASRManager()
     let store = TranscriptStore(directory: home.directory.appending(path: "history"))
@@ -763,7 +767,9 @@ struct SettingsMapRenderingTests {
     let runtime = DictationSettingsRenderHarness.idleRuntime(
       settings: home.settings, audio: audio, asr: asr, recording: recording, store: store)
     return try await registrations(
-      AnyView(KeybindsSettingsView().environment(home.settings).environment(runtime)))
+      AnyView(
+        KeybindsSettingsView(stickyKeysReader: { stickyKeysAvailable })
+          .environment(home.settings).environment(runtime)))
   }
 
   static func appSettings(_ label: String, withTabStrip: Bool = false) async throws -> Rendered {

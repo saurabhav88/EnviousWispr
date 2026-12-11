@@ -346,6 +346,14 @@ struct SettingsArrivalFocusTests {
       "keybinds", [.recordKeybind, .recordUnpolishedKeybind, .recordingMode, .escapeRecovery],
       [.sectionKeybindsRecording, .recordTranslatedKeybind]
     ),
+    (
+      "keybinds.stickyKeysTap",
+      [
+        .recordKeybind, .stickyKeysRecordTap, .recordUnpolishedKeybind, .recordingMode,
+        .escapeRecovery,
+      ],
+      [.sectionKeybindsRecording, .recordTranslatedKeybind]
+    ),
     ("dictation.microphone", [.inputDevice, .micReadiness, .silentMicWarning, .bluetoothGuideLearnMore], [.sectionMicrophone, .bluetoothGuide]),
     (
       "dictation.engine.switchesOn",
@@ -587,5 +595,88 @@ struct SettingsArrivalFocusTests {
     TranslationMovedCopy.acknowledge(settings)
     #expect(!settings.showsTranslationMovedNotice)
     #expect(Self.bannerHeight(settings) == 0)
+  }
+
+  // MARK: - Sticky Keys Toggle row visibility and arrival (#5060 §3.5)
+
+  @Test("Sticky Keys row visibility, status notes, and visible/fallback search arrival")
+  func stickyKeysRecordTapVisibilityAndArrival() async throws {
+    let name = "ew.stickyKeysVisibility.\(UUID().uuidString)"
+    let defaults = try #require(TestDefaults.suite(name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let settings = SettingsManager(defaults: defaults)
+
+    #expect(!KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: false))
+    #expect(!KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: true))
+    #expect(KeybindsSettingsVisibility.stickyTapNote(settings: settings, stickyKeysOn: false) == nil)
+
+    settings.recordingMode = .toggle
+    #expect(!KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: false))
+    #expect(KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: true))
+    #expect(
+      KeybindsSettingsVisibility.stickyTapNote(settings: settings, stickyKeysOn: true)
+        == .suggestEnable)
+
+    settings.toggleKeyCode = ModifierKeyCodes.rightCommand
+    #expect(!KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: true))
+
+    settings.stickyKeysModifierTap = true
+    #expect(KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: false))
+    #expect(
+      KeybindsSettingsVisibility.stickyTapNote(settings: settings, stickyKeysOn: true)
+        == .needsBareOptionOrControl)
+    settings.toggleKeyCode = ModifierKeyCodes.leftControl
+    #expect(KeybindsSettingsVisibility.stickyTapNote(settings: settings, stickyKeysOn: true) == nil)
+    #expect(
+      KeybindsSettingsVisibility.stickyTapNote(settings: settings, stickyKeysOn: false)
+        == .stickyKeysCurrentlyOff)
+    settings.recordingMode = .pushToTalk
+    #expect(KeybindsSettingsVisibility.showsStickyKeysTap(settings: settings, stickyKeysOn: false))
+    #expect(
+      KeybindsSettingsVisibility.stickyTapNote(settings: settings, stickyKeysOn: true)
+        == .needsToggleMode)
+
+    let request = try #require(SettingsSearchRequest(entryID: "stickyKeysRecordTap"))
+    #expect(
+      request.ladder.map(\.id)
+        == [.stickyKeysRecordTap, .recordKeybind, .sectionKeybindsRecording])
+
+    let hiddenRecorder = Recorder()
+    var sawFallback = false
+    try await Self.arrive(
+      at: "stickyKeysRecordTap", recorder: hiddenRecorder,
+      content: {
+        Button("Start / stop recording") {}
+          .settingsArrivalFocusControl()
+          .settingsMapRegistration(.recordKeybind)
+      },
+      until: { event in
+        if case .request(.some) = event { sawFallback = true }
+        return sawFallback && event == .request(nil)
+      })
+    #expect(
+      hiddenRecorder.events.contains(
+        .request(SettingsArrivalFocusRequest(token: 1, target: .recordKeybind, kind: .control))))
+
+    let visibleRecorder = Recorder()
+    var sawVisible = false
+    try await Self.arrive(
+      at: "stickyKeysRecordTap", recorder: visibleRecorder,
+      content: {
+        Button("Start / stop recording") {}
+          .settingsArrivalFocusControl()
+          .settingsMapRegistration(.recordKeybind)
+        Button("Sticky Keys: one tap starts and stops") {}
+          .settingsArrivalFocusControl()
+          .settingsMapRegistration(.stickyKeysRecordTap)
+      },
+      until: { event in
+        if case .request(.some) = event { sawVisible = true }
+        return sawVisible && event == .request(nil)
+      })
+    #expect(
+      visibleRecorder.events.contains(
+        .request(
+          SettingsArrivalFocusRequest(token: 1, target: .stickyKeysRecordTap, kind: .control))))
   }
 }

@@ -33695,6 +33695,28 @@
         }
       }
     },
+    "Lets a bare Option or Control key work with macOS Sticky Keys when Recording mode is Toggle and Start / stop recording is set to Option or Control. While this switch is on, both the left and right keys of that modifier act as your recording key, so another shortcut on the opposite side becomes inactive. If Option or Control was already latched or locked before EnviousWispr started listening, tap it once or twice to clear it first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ermöglicht die Nutzung einer einzelnen Option- oder Control-Taste mit der macOS-Einfingerbedienung, wenn „Aufnahmemodus“ auf „Umschalten“ und „Aufnahme starten / stoppen“ auf Option oder Control steht. Solange dieser Schalter aktiv ist, gelten sowohl die linke als auch die rechte Taste dieses Modifikators als deine Aufnahmetaste, sodass ein anderes Tastenkürzel auf der gegenüberliegenden Seite inaktiv wird. War Option oder Control bereits gehalten oder eingerastet, bevor EnviousWispr zugehört hat, tippe die Taste ein- oder zweimal an, um sie zuerst freizugeben."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet d’utiliser une touche Option ou Contrôle seule avec les Touches à auto-maintien de macOS lorsque « Mode d’enregistrement » est réglé sur « Activer ou désactiver » et « Démarrer/arrêter l’enregistrement » sur Option ou Contrôle. Tant que cette option est activée, les touches gauche et droite de ce modificateur servent toutes deux de touche d’enregistrement, ce qui désactive tout autre raccourci attribué au côté opposé. Si Option ou Contrôle était déjà maintenue ou verrouillée avant qu’EnviousWispr ne commence à écouter, appuyez dessus une ou deux fois pour la relâcher d’abord."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite usar una tecla Opción o Control sola con las Teclas fáciles de macOS cuando «Modo de grabación» está en «Interruptor» e «Iniciar o detener la grabación» usa Opción o Control. Mientras este ajuste está activado, tanto la tecla izquierda como la derecha de ese modificador actúan como tu tecla de grabación, por lo que cualquier otro atajo en el lado opuesto queda inactivo. Si Opción o Control ya estaba fijada o bloqueada antes de que EnviousWispr empezara a escuchar, púlsala una o dos veces para liberarla primero."
+          }
+        }
+      }
+    },
     "Let’s try that again" : {
       "localizations" : {
         "de" : {
@@ -55489,6 +55511,50 @@
         }
       }
     },
+    "Standing by: set Start / stop recording above to a single Option or Control key to use this." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Bereitschaft: Lege für „Aufnahme starten / stoppen“ oben eine einzelne Option- oder Control-Taste fest, um diese Funktion zu nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera: asigna una sola tecla Opción o Control en «Iniciar o detener la grabación» arriba para usar esta opción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente : choisissez une seule touche Option ou Contrôle dans « Démarrer/arrêter l’enregistrement » ci-dessus pour utiliser cette option."
+          }
+        }
+      }
+    },
+    "Standing by: switch Recording mode above to Toggle to use this." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Bereitschaft: Stelle „Aufnahmemodus“ oben auf „Umschalten“, um diese Funktion zu nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera: cambia «Modo de grabación» arriba a «Interruptor» para usar esta opción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente : passez « Mode d’enregistrement » ci-dessus sur « Activer ou désactiver » pour utiliser cette option."
+          }
+        }
+      }
+    },
     "Standup" : {
       "comment" : "Dictionary Help tour: the title of a sample note about a short daily team meeting.",
       "localizations" : {
@@ -56228,6 +56294,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paso 2 de 2"
+          }
+        }
+      }
+    },
+    "Sticky Keys: one tap starts and stops" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfingerbedienung: Ein Tippen startet und stoppt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclas fáciles: una pulsación inicia y detiene"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touches à auto-maintien : un appui démarre et arrête"
           }
         }
       }
@@ -66413,6 +66501,28 @@
         }
       }
     },
+    "Use a single Option or Control key in Toggle mode with macOS Sticky Keys." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende eine einzelne Option- oder Control-Taste im Modus „Umschalten“ mit der macOS-Einfingerbedienung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa una sola tecla Opción o Control en el modo «Interruptor» con las Teclas fáciles de macOS."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez une seule touche Option ou Contrôle en mode « Activer ou désactiver » avec les Touches à auto-maintien de macOS."
+          }
+        }
+      }
+    },
     "Use at least %lld letters. The last start word was kept." : {
       "comment" : "Start word row: refusal shown when the word is too short.",
       "localizations" : {
@@ -75430,6 +75540,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "larga"
+          }
+        }
+      }
+    },
+    "macOS Sticky Keys is currently off. Both sides of your recording key still start and stop recording while this switch is on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die macOS-Einfingerbedienung ist derzeit aus. Beide Seiten deiner Aufnahmetaste starten und stoppen weiterhin die Aufnahme, solange dieser Schalter aktiv ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las Teclas fáciles de macOS están desactivadas en este momento. Ambos lados de tu tecla de grabación siguen iniciando y deteniendo la grabación mientras esta opción esté activada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Touches à auto-maintien de macOS sont actuellement désactivées. Les deux côtés de votre touche d’enregistrement continuent de démarrer et d’arrêter l’enregistrement tant que cette option est activée."
+          }
+        }
+      }
+    },
+    "macOS Sticky Keys is on. Turn this on so one tap starts and stops recording." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die macOS-Einfingerbedienung ist aktiv. Schalte diese Option ein, damit ein Tippen die Aufnahme startet und stoppt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las Teclas fáciles de macOS están activadas. Activa esta opción para iniciar y detener la grabación con una sola pulsación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Touches à auto-maintien de macOS sont activées. Activez cette option pour démarrer et arrêter l’enregistrement d’un seul appui."
           }
         }
       }

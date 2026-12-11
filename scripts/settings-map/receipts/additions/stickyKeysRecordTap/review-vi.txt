@@ -1,0 +1,13 @@
+{
+  "language": "vi",
+  "title": "nhấn một lần để bắt đầu hoặc dừng ghi âm với Phím bấm dính",
+  "words": [
+    "Phím bấm dính",
+    "phím dính",
+    "Sticky Keys"
+  ],
+  "phrases": [
+    "nhấn riêng Option hoặc Control để bắt đầu và dừng ghi âm khi dùng Phím bấm dính",
+    "nhấn alt hoặc ctrl để ghi âm mà phím không bị kẹt sau khi thả"
+  ]
+}

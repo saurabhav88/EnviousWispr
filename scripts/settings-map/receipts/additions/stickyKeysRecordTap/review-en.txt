@@ -1,0 +1,9 @@
+{
+  "language": "en",
+  "words": ["Sticky Keys"],
+  "phrases": [
+    "start and stop recording with Sticky Keys",
+    "tap Option or Control to toggle dictation with Sticky Keys",
+    "keep Option or Control from staying stuck after dictation"
+  ]
+}

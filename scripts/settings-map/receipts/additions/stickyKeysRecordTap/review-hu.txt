@@ -1,0 +1,12 @@
+{
+  "language": "hu",
+  "title": "beragadó billentyűk: egy lenyomás indítja, a következő leállítja a diktálást",
+  "words": [
+    "beragadó billentyűk",
+    "sticky keys"
+  ],
+  "phrases": [
+    "hogyan indítsam és állítsam le a diktálást beragadó billentyűkkel",
+    "diktálás után ne maradjon beragadva az Alt vagy a Ctrl"
+  ]
+}

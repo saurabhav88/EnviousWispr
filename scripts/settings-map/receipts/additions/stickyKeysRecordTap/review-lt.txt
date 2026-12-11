@@ -1,0 +1,12 @@
+{
+  "language": "lt",
+  "title": "lipnieji klavišai diktuojant",
+  "words": [
+    "lipnieji klavišai",
+    "Sticky Keys"
+  ],
+  "phrases": [
+    "su lipniaisiais klavišais pradėti diktuoti vienu Option paspaudimu ir baigti kitu",
+    "kaip padaryti, kad paspaudus Ctrl diktuojant jis neliktų aktyvus"
+  ]
+}

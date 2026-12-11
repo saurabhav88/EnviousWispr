@@ -1,0 +1,9 @@
+{
+  "language": "tr",
+  "title": "Yapışkan Tuşlar ile kaydı tek basışta başlat ve durdur",
+  "words": ["Yapışkan Tuşlar", "Sticky Keys"],
+  "phrases": [
+    "Yapışkan Tuşlar açıkken tek tuşla dikteyi başlatıp durdurma",
+    "Option veya Ctrl takılı kalmadan dikteyi başlatıp durdurma"
+  ]
+}

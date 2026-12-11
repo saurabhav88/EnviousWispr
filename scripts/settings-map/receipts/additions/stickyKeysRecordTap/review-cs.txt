@@ -1,0 +1,12 @@
+{
+  "language": "cs",
+  "title": "spustit a zastavit diktování stiskem s funkcí Jedním prstem",
+  "words": [
+    "Jedním prstem",
+    "sticky keys"
+  ],
+  "phrases": [
+    "spustit a zastavit diktování klávesou Option nebo Control s funkcí Jedním prstem",
+    "po zastavení diktování zůstává Alt nebo Ctrl aktivní"
+  ]
+}

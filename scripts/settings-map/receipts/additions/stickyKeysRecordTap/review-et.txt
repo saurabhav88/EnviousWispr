@@ -1,0 +1,13 @@
+{
+  "language": "et",
+  "title": "kleepklahvid: üks vajutus alustab dikteerimist, järgmine lõpetab",
+  "words": [
+    "kleepklahvid",
+    "kleepuvad klahvid",
+    "Sticky Keys"
+  ],
+  "phrases": [
+    "kuidas kleepklahvidega dikteerimist alustada ja lõpetada",
+    "Option või Control jääb pärast dikteerimist lukku"
+  ]
+}

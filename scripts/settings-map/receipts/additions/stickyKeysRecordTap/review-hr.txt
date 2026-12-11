@@ -1,0 +1,9 @@
+{
+  "language": "hr",
+  "title": "zadržane tipke: jedan pritisak za početak, drugi za kraj",
+  "words": ["zadržane tipke", "ljepljive tipke", "sticky keys"],
+  "phrases": [
+    "pokretanje i zaustavljanje diktiranja uz zadržane tipke",
+    "diktiranje bez zaglavljivanja tipke Option ili Control"
+  ]
+}

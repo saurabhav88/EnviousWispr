@@ -1,0 +1,9 @@
+{
+  "language": "mt",
+  "title": "Sticky Keys għad-dettatura b’għafsa waħda",
+  "words": ["Sticky Keys"],
+  "phrases": [
+    "ibda u waqqaf id-dettatura b’għafsa waħda fuq Option jew Control bi Sticky Keys",
+    "Option jew Control jibqa’ attiv wara d-dettatura bi Sticky Keys"
+  ]
+}

@@ -631,6 +631,13 @@ enum SettingsMap {
       parent: .sectionKeybindsRecording, destination: .keybinds, dictionaryTab: nil,
       visibility: .always, target: .recordKeybind, fallbacks: []),
     SettingsMapNode(
+      id: .stickyKeysRecordTap, structure: .item, item: .setting,
+      title: .resource(KeybindsSettingsCopy.stickyTapTitle),
+      description: .resource(KeybindsSettingsCopy.stickyTapShort),
+      parent: .sectionKeybindsRecording, destination: .keybinds, dictionaryTab: nil,
+      visibility: .stickyKeysTapAvailable, target: .stickyKeysRecordTap,
+      fallbacks: [.recordKeybind]),
+    SettingsMapNode(
       id: .recordUnpolishedKeybind, structure: .item, item: .setting,
       title: .resource(KeybindsSettingsCopy.recordUnpolishedTitle),
       description: .resource(KeybindsSettingsCopy.recordUnpolishedShort),

@@ -989,6 +989,23 @@
    "section.keybindsShortcuts"
   ]
  },
+ "keybinds.stickyKeysTap": {
+  "exempt": {},
+  "mapped": [
+   "cancelKeybind",
+   "copyLastKeybind",
+   "escapeRecovery",
+   "pasteLastKeybind",
+   "quickAddKeybind",
+   "recordKeybind",
+   "recordTranslatedKeybind",
+   "recordUnpolishedKeybind",
+   "recordingMode",
+   "section.keybindsRecording",
+   "section.keybindsShortcuts",
+   "stickyKeysRecordTap"
+  ]
+ },
  "meetings.callApps": {
   "exempt": {},
   "mapped": [

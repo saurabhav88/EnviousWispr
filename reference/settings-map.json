@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 337,
-    "searchable" : 309,
-    "vocabularyBlocks" : 9888
+    "nodes" : 338,
+    "searchable" : 310,
+    "vocabularyBlocks" : 9920
   },
   "fingerprints" : {
-    "mapSHA256" : "2c2ef2f6dd877eb6e8a01b17f4fcbf9c4e4fe13b17f634e2e4e8e6859f6d3e17",
+    "mapSHA256" : "682a2652d379d6cc97e10c50cb36247cc2267718a16c043cc1c3fb91ef47de22",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "620ab5b61d855e96e3a1f073339ba9298cdd1244393a01111e8c53f42f41de76"
+    "vocabularySHA256" : "3a4bd2a65e22602746497ee1b9f7278bd9d3c017865007a64f6b4d2454eb971f"
   },
   "interfaceLanguages" : [
     "en",
@@ -35629,6 +35629,409 @@
             "听写快捷键",
             "录音快捷键",
             "录音热键"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.keybinds",
+        "section.keybindsRecording"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Verwende eine einzelne Option- oder Control-Taste im Modus „Umschalten“ mit der macOS-Einfingerbedienung.",
+        "en" : "Use a single Option or Control key in Toggle mode with macOS Sticky Keys.",
+        "es" : "Usa una sola tecla Opción o Control en el modo «Interruptor» con las Teclas fáciles de macOS.",
+        "fr" : "Utilisez une seule touche Option ou Contrôle en mode « Activer ou désactiver » avec les Touches à auto-maintien de macOS.",
+        "key" : "Use a single Option or Control key in Toggle mode with macOS Sticky Keys.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "keybinds"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+        "recordKeybind"
+      ],
+      "id" : "stickyKeysRecordTap",
+      "kind" : "setting",
+      "parent" : "section.keybindsRecording",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "stickyKeysRecordTap",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Einfingerbedienung: Ein Tippen startet und stoppt",
+        "en" : "Sticky Keys: one tap starts and stops",
+        "es" : "Teclas fáciles: una pulsación inicia y detiene",
+        "fr" : "Touches à auto-maintien : un appui démarre et arrête",
+        "key" : "Sticky Keys: one tap starts and stops",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "stickyKeysTapAvailable",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "بدء الإملاء وإيقافه بضغطة واحدة مع المفاتيح اللاصقة",
+            "الإملاء بضغطة على option أو control من دون ما يظل المفتاح مفعّل"
+          ],
+          "title" : "المفاتيح اللاصقة: ضغطة لبدء الإملاء وأخرى لإيقافه",
+          "words" : [
+            "المفاتيح اللاصقة",
+            "ثبات المفاتيح",
+            "sticky keys"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "как да започвам и спирам диктовката с лепкави клавиши",
+            "диктовка с едно натискане на alt или ctrl, без клавишът да остава заключен"
+          ],
+          "title" : "лепкави клавиши: начало и край на записа с по едно натискане",
+          "words" : [
+            "лепкави клавиши",
+            "залепващи клавиши",
+            "sticky keys"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "spustit a zastavit diktování klávesou Option nebo Control s funkcí Jedním prstem",
+            "po zastavení diktování zůstává Alt nebo Ctrl aktivní"
+          ],
+          "title" : "spustit a zastavit diktování stiskem s funkcí Jedním prstem",
+          "words" : [
+            "Jedním prstem",
+            "sticky keys"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "start og stop diktering med ét tryk med klæbetaster",
+            "start og stop diktering uden at alt eller ctrl hænger fast"
+          ],
+          "title" : "Start og stop diktering med Klæbetaster",
+          "words" : [
+            "sticky keys"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "starte und stoppe das Diktat bei aktiver Einfingerbedienung mit je einem Druck auf die Wahltaste oder die ctrl-Taste",
+            "verhindere, dass die Wahltaste oder die ctrl-Taste beim Diktieren mit Einfingerbedienung eingerastet bleibt"
+          ],
+          "words" : [
+            "Einfingerbedienung",
+            "Sticky Keys",
+            "eingerastete Taste"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "υπαγόρευση με ένα πάτημα στο Option ή το Control όταν είναι ενεργά τα ασύγχρονα πλήκτρα",
+            "το Alt ή το Ctrl μένει πατημένο μετά την υπαγόρευση"
+          ],
+          "title" : "ασύγχρονα πλήκτρα: ένα πάτημα για έναρξη και άλλο ένα για διακοπή",
+          "words" : [
+            "ασύγχρονα πλήκτρα",
+            "sticky keys"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "start and stop recording with Sticky Keys",
+            "tap Option or Control to toggle dictation with Sticky Keys",
+            "keep Option or Control from staying stuck after dictation"
+          ],
+          "words" : [
+            "Sticky Keys"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "pulsa Opción o Control una vez para empezar o parar el dictado con teclas fáciles",
+            "evita que la tecla Opción o Control se quede activada al pulsarla para dictar"
+          ],
+          "words" : [
+            "teclas fáciles",
+            "Sticky Keys"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kuidas kleepklahvidega dikteerimist alustada ja lõpetada",
+            "Option või Control jääb pärast dikteerimist lukku"
+          ],
+          "title" : "kleepklahvid: üks vajutus alustab dikteerimist, järgmine lõpetab",
+          "words" : [
+            "kleepklahvid",
+            "kleepuvad klahvid",
+            "Sticky Keys"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "sanelun aloitus ja lopetus pelkällä Option- tai Control-näppäimellä, kun alas jäävät näppäimet ovat käytössä",
+            "alt tai ctrl jää päälle sanelun jälkeen"
+          ],
+          "title" : "aloita ja lopeta sanelu painalluksella, kun alas jäävät näppäimet ovat käytössä",
+          "words" : [
+            "alas jäävät näppäimet",
+            "tahmanäppäimet",
+            "sticky keys"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "démarrez et arrêtez la dictée avec les touches à auto-maintien",
+            "appuyez sur Option ou Ctrl pour démarrer ou arrêter la dictée sans que la touche reste verrouillée"
+          ],
+          "words" : [
+            "touches à auto-maintien",
+            "touches rémanentes",
+            "sticky keys"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "स्टिकी कीज़ के साथ option या control एक बार दबाकर डिक्टेशन शुरू या बंद करना",
+            "डिक्टेशन बंद करने के बाद option या control दबा हुआ रह जाता है"
+          ],
+          "title" : "स्टिकी कीज़ के साथ एक बार दबाकर रिकॉर्डिंग शुरू या बंद करें",
+          "words" : [
+            "स्टिकी कीज़",
+            "sticky keys"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "pokretanje i zaustavljanje diktiranja uz zadržane tipke",
+            "diktiranje bez zaglavljivanja tipke Option ili Control"
+          ],
+          "title" : "zadržane tipke: jedan pritisak za početak, drugi za kraj",
+          "words" : [
+            "zadržane tipke",
+            "ljepljive tipke",
+            "sticky keys"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "hogyan indítsam és állítsam le a diktálást beragadó billentyűkkel",
+            "diktálás után ne maradjon beragadva az Alt vagy a Ctrl"
+          ],
+          "title" : "beragadó billentyűk: egy lenyomás indítja, a következő leállítja a diktálást",
+          "words" : [
+            "beragadó billentyűk",
+            "sticky keys"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "avviare e fermare la dettatura con Tasti singoli premendo solo Opzione o Ctrl",
+            "alt o ctrl resta bloccato dopo aver premuto il tasto della dettatura"
+          ],
+          "title" : "avvia e ferma la dettatura con un tocco usando Tasti singoli",
+          "words" : [
+            "Tasti singoli",
+            "Sticky Keys"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "複合キーを使いながらOptionかControlを押すたびに録音を開始・停止したい",
+            "録音を止めたあともOptionキーが押しっぱなしになる"
+          ],
+          "title" : "複合キー使用時は1回押すたびに録音を開始・停止",
+          "words" : [
+            "複合キー",
+            "Sticky Keys",
+            "スティッキーキー",
+            "修飾キーの固定"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "고정 키를 켠 상태에서 Option 키만 눌러 받아쓰기 시작하고 끝내기",
+            "고정 키를 쓰면 녹음이 끝난 뒤에도 Control 키가 눌린 상태로 남아요"
+          ],
+          "title" : "고정 키 사용 시 한 번씩 눌러 녹음 시작·종료",
+          "words" : [
+            "고정키",
+            "sticky keys"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "su lipniaisiais klavišais pradėti diktuoti vienu Option paspaudimu ir baigti kitu",
+            "kaip padaryti, kad paspaudus Ctrl diktuojant jis neliktų aktyvus"
+          ],
+          "title" : "lipnieji klavišai diktuojant",
+          "words" : [
+            "lipnieji klavišai",
+            "Sticky Keys"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "sākt un beigt diktēšanu ar pielipīgajiem taustiņiem",
+            "pēc diktēšanas Option vai Control paliek nospiests"
+          ],
+          "title" : "pielipīgie taustiņi: viens spiediens sāk diktēšanu, nākamais to beidz",
+          "words" : [
+            "pielipīgie taustiņi",
+            "sticky keys"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "ibda u waqqaf id-dettatura b’għafsa waħda fuq Option jew Control bi Sticky Keys",
+            "Option jew Control jibqa’ attiv wara d-dettatura bi Sticky Keys"
+          ],
+          "title" : "Sticky Keys għad-dettatura b’għafsa waħda",
+          "words" : [
+            "Sticky Keys"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "opname starten en stoppen met plaktoetsen",
+            "dicteren met plaktoetsen en alleen de Option- of Control-toets",
+            "alt of ctrl blijft hangen na het dicteren"
+          ],
+          "title" : "plaktoetsen: één keer drukken om te starten, nog eens om te stoppen",
+          "words" : [
+            "plaktoetsen",
+            "sticky keys"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jak zacząć i zakończyć dyktowanie samym klawiszem alt lub ctrl przy włączonych klawiszach trwałych",
+            "alt lub ctrl zostaje wciśnięty po zakończeniu dyktowania"
+          ],
+          "title" : "klawisze trwałe: naciśnij Option lub Control, aby rozpocząć lub zatrzymać dyktowanie",
+          "words" : [
+            "klawisze trwałe",
+            "sticky keys"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "iniciar e parar o ditado com Option ou Control usando teclas de ação conjunta",
+            "Option ou Control fica travado depois de ditar"
+          ],
+          "title" : "iniciar e parar o ditado com um toque usando teclas de ação conjunta",
+          "words" : [
+            "teclas de ação conjunta",
+            "sticky keys"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "pornesc și opresc dictarea cu Option sau Control când am tastele persistente activate",
+            "tasta Option sau Control rămâne blocată după ce opresc dictarea"
+          ],
+          "title" : "dictare cu taste persistente folosind Option sau Control",
+          "words" : [
+            "taste persistente",
+            "sticky keys"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "как начать и остановить диктовку с залипанием клавиш",
+            "Option или Control залипает после нажатия для диктовки"
+          ],
+          "title" : "начало и остановка записи одним нажатием при залипании клавиш",
+          "words" : [
+            "залипание клавиш",
+            "sticky keys"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "spustiť a zastaviť diktovanie klávesom Option alebo Control pri zapnutých lepkavých klávesoch",
+            "aby po diktovaní nezostal aktívny Option ani Control"
+          ],
+          "title" : "lepkavé klávesy: jedno stlačenie spustí diktovanie, ďalšie ho zastaví",
+          "words" : [
+            "lepkavé klávesy",
+            "sticky keys"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "narekovanje z lepljivimi tipkami",
+            "tipka Option ali Control po narekovanju ostane pritisnjena"
+          ],
+          "title" : "lepljive tipke: en pritisk za začetek snemanja, drugi za konec",
+          "words" : [
+            "lepljive tipke",
+            "sticky keys"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "starta och stoppa diktering med tröga tangenter",
+            "alt eller ctrl fastnar efter diktering"
+          ],
+          "title" : "tröga tangenter: ett tryck startar, nästa stoppar",
+          "words" : [
+            "sticky keys"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Yapışkan Tuşlar açıkken tek tuşla dikteyi başlatıp durdurma",
+            "Option veya Ctrl takılı kalmadan dikteyi başlatıp durdurma"
+          ],
+          "title" : "Yapışkan Tuşlar ile kaydı tek basışta başlat ve durdur",
+          "words" : [
+            "Yapışkan Tuşlar",
+            "Sticky Keys"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "почати й зупинити диктування із залипанням клавіш",
+            "Option залипає після диктування",
+            "Ctrl залипає після диктування"
+          ],
+          "title" : "залипання клавіш: одне натискання для початку чи зупинки запису",
+          "words" : [
+            "залипання клавіш",
+            "липкі клавіші",
+            "Sticky Keys"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "nhấn riêng Option hoặc Control để bắt đầu và dừng ghi âm khi dùng Phím bấm dính",
+            "nhấn alt hoặc ctrl để ghi âm mà phím không bị kẹt sau khi thả"
+          ],
+          "title" : "nhấn một lần để bắt đầu hoặc dừng ghi âm với Phím bấm dính",
+          "words" : [
+            "Phím bấm dính",
+            "phím dính",
+            "Sticky Keys"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "开启粘滞键后，单按 Option 或 Control 开始或停止录音",
+            "切换式录音时，按完 Option 或 Control 后键还卡着"
+          ],
+          "title" : "粘滞键兼容：按一下开始，再按一下停止",
+          "words" : [
+            "粘滞键",
+            "黏滯鍵",
+            "sticky keys"
           ]
         }
       }

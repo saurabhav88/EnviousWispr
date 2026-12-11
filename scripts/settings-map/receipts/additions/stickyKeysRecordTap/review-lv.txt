@@ -1,0 +1,12 @@
+{
+  "language": "lv",
+  "title": "pielipīgie taustiņi: viens spiediens sāk diktēšanu, nākamais to beidz",
+  "words": [
+    "pielipīgie taustiņi",
+    "sticky keys"
+  ],
+  "phrases": [
+    "sākt un beigt diktēšanu ar pielipīgajiem taustiņiem",
+    "pēc diktēšanas Option vai Control paliek nospiests"
+  ]
+}

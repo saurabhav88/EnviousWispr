@@ -1,0 +1,13 @@
+{
+  "language": "fi",
+  "title": "aloita ja lopeta sanelu painalluksella, kun alas jäävät näppäimet ovat käytössä",
+  "words": [
+    "alas jäävät näppäimet",
+    "tahmanäppäimet",
+    "sticky keys"
+  ],
+  "phrases": [
+    "sanelun aloitus ja lopetus pelkällä Option- tai Control-näppäimellä, kun alas jäävät näppäimet ovat käytössä",
+    "alt tai ctrl jää päälle sanelun jälkeen"
+  ]
+}

@@ -155,6 +155,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case recordingModePushToTalk = "recordingMode.pushToTalk"
   case recordingModeToggle = "recordingMode.toggle"
   case recordKeybind = "recordKeybind"
+  case stickyKeysRecordTap = "stickyKeysRecordTap"
   case recordUnpolishedKeybind = "recordUnpolishedKeybind"
   // #5005: the Record and translate keybind row, registered even while its key is greyed.
   case recordTranslatedKeybind = "recordTranslatedKeybind"

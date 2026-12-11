@@ -346,6 +346,9 @@
   "mac-ctl-recording-keybind": [
    "recordKeybind"
   ],
+  "mac-ctl-sticky-keys-record-tap": [
+   "stickyKeysRecordTap"
+  ],
   "mac-ctl-record-unpolished-keybind": [
    "recordUnpolishedKeybind"
   ],
@@ -785,6 +788,11 @@
    "kind": "control",
    "parent": "mac-sec-kb-recording",
    "label": "Record and translate"
+  },
+  "mac-ctl-sticky-keys-record-tap": {
+   "kind": "control",
+   "parent": "mac-sec-kb-recording",
+   "label": "Sticky Keys: one tap starts and stops"
   },
   "mac-ctl-fix-learned-words": {
    "kind": "control",

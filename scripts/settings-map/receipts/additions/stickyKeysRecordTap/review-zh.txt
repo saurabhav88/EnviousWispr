@@ -1,0 +1,13 @@
+{
+  "language": "zh",
+  "title": "粘滞键兼容：按一下开始，再按一下停止",
+  "words": [
+    "粘滞键",
+    "黏滯鍵",
+    "sticky keys"
+  ],
+  "phrases": [
+    "开启粘滞键后，单按 Option 或 Control 开始或停止录音",
+    "切换式录音时，按完 Option 或 Control 后键还卡着"
+  ]
+}

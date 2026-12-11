@@ -1,0 +1,13 @@
+{
+  "language": "nl",
+  "title": "plaktoetsen: één keer drukken om te starten, nog eens om te stoppen",
+  "words": [
+    "plaktoetsen",
+    "sticky keys"
+  ],
+  "phrases": [
+    "opname starten en stoppen met plaktoetsen",
+    "dicteren met plaktoetsen en alleen de Option- of Control-toets",
+    "alt of ctrl blijft hangen na het dicteren"
+  ]
+}

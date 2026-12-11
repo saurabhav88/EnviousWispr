@@ -1,0 +1,11 @@
+{
+  "language": "de",
+  "words": [
+    "Einfingerbedienung",
+    "Sticky Keys"
+  ],
+  "phrases": [
+    "starte und stoppe das Diktat bei aktiver Einfingerbedienung mit je einem Druck auf die Wahltaste oder die ctrl-Taste",
+    "verhindere, dass die Wahltaste oder die ctrl-Taste beim Diktieren mit Einfingerbedienung eingerastet bleibt"
+  ]
+}

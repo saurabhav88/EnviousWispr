@@ -92,6 +92,7 @@ enum SettingsMapVisibility: Sendable {
   case snippetsListed
   case wordsListed
   case searchHasQuery
+  case stickyKeysTapAvailable
 }
 
 /// One node of the Settings Map.

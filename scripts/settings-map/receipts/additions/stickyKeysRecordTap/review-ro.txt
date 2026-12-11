@@ -1,0 +1,12 @@
+{
+  "language": "ro",
+  "title": "dictare cu taste persistente folosind Option sau Control",
+  "words": [
+    "taste persistente",
+    "sticky keys"
+  ],
+  "phrases": [
+    "pornesc și opresc dictarea cu Option sau Control când am tastele persistente activate",
+    "tasta Option sau Control rămâne blocată după ce opresc dictarea"
+  ]
+}

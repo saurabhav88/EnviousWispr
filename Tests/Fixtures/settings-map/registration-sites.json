@@ -54,6 +54,7 @@
  "KeybindsSettingsView.swift | KeybindSettingsRow | map .id(.recordUnpolishedKeybind)",
  "KeybindsSettingsView.swift | SettingsRow | map .id(.escapeRecovery)",
  "KeybindsSettingsView.swift | SettingsRow | map .id(.recordingMode)",
+ "KeybindsSettingsView.swift | SettingsRow | map .id(.stickyKeysRecordTap)",
  "KeybindsSettingsView.swift | SettingsRow | map map",
  "KeybindsSettingsView.swift | SettingsSectionHeading | map .id(.sectionKeybindsRecording)",
  "KeybindsSettingsView.swift | SettingsSectionHeading | map .id(.sectionKeybindsShortcuts)",
