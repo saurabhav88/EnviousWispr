@@ -1670,6 +1670,7 @@ def test_v3_prompt_wiring_is_present():
     assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
     assert "proceed to step 6.6 first" in p and "step 6.6 either did not apply or sent it here" in p
     assert "refs/heads/main:refs/remotes/origin/main" in p
+    assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
     assert "only when its `class` is `fixed` or `fixed-merged-unreleased`" in p and "receipt pending" in p
     assert "Set the receipts aside" in p and "one of the receipts set aside in item 1" in p
     receipt = p.split("Receipt comment (step 6.6 only", 1)[1].split("```", 2)[1]
