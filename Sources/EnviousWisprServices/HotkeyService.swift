@@ -342,23 +342,21 @@ public final class HotkeyService {
       let changed = recordingMode != oldValue
       if changed { invalidateQuickTapDiagnostics() }
       configureEngine()
-      if changed { keyboardListenerIngress?.resetStickyTapForConfigChange() }
+      if changed { reconcileAppShortcutRegistrations() }
+      syncStickyKeysListenerForConfigChange(changed: changed)
     }
   }
 
   /// Opt-in Toggle-mode Sticky Keys single-modifier tap (#5060). Changing it updates the engine's
-  /// `ShortcutBindings.stickyRecordTapEnabled` and, while running, removes and reinstalls the
-  /// keyboard listener so the discrete mouse-click mask and initial Sticky Keys phase seeding match.
+  /// `ShortcutBindings.stickyRecordTapEnabled` and reconciles the keyboard listener's discrete
+  /// mouse-click mask (`wantsStickyMouseClickTap`) only when an installation is currently live.
   public var stickyKeysModifierTap = false {
     didSet {
       guard stickyKeysModifierTap != oldValue else { return }
       invalidateQuickTapDiagnostics()
       configureEngine()
       reconcileAppShortcutRegistrations()
-      if isEnabled, !isSuspended {
-        removeKeyboardListener(reason: "sticky_keys_tap")
-        installKeyboardListener()
-      }
+      syncStickyKeysListenerForConfigChange(changed: true)
     }
   }
 
@@ -377,7 +375,8 @@ public final class HotkeyService {
       let changed = toggleKeyCode != oldValue
       if changed { invalidateQuickTapDiagnostics() }
       configureEngine()
-      if changed { keyboardListenerIngress?.resetStickyTapForConfigChange() }
+      if changed { reconcileAppShortcutRegistrations() }
+      syncStickyKeysListenerForConfigChange(changed: changed)
       publishAccessibilityStuck()
     }
   }
@@ -388,7 +387,8 @@ public final class HotkeyService {
       let changed = toggleModifiers != oldValue
       if changed { invalidateQuickTapDiagnostics() }
       configureEngine()
-      if changed { keyboardListenerIngress?.resetStickyTapForConfigChange() }
+      if changed { reconcileAppShortcutRegistrations() }
+      syncStickyKeysListenerForConfigChange(changed: changed)
       publishAccessibilityStuck()
     }
   }
@@ -527,6 +527,29 @@ public final class HotkeyService {
   /// This installation's ingress (tracker, routes, reconciliation, watchdog); nil while none is
   /// installed.
   private var keyboardListenerIngress: KeyboardListenerIngress?
+  /// Whether the currently live keyboard listener installation includes discrete mouse clicks
+  /// (`nil` while no listener ingress is live, so config flips during storm cooldown, retry waits,
+  /// or refused-removal orphaned-hold checks never bypass their timers, #5060).
+  private var installedListenerIncludesMouseClicks: Bool?
+
+  /// Discrete mouse clicks are tapped only while Sticky Keys Toggle tap is actively eligible
+  /// (`stickyKeysModifierTap && recordingMode == .toggle` on bare Option or Control, #5060).
+  private var wantsStickyMouseClickTap: Bool {
+    bindings.activeStickyRecordFamily != nil
+  }
+
+  private func syncStickyKeysListenerForConfigChange(changed: Bool) {
+    guard changed else { return }
+    if isEnabled, !isSuspended,
+      let installed = installedListenerIncludesMouseClicks,
+      installed != wantsStickyMouseClickTap
+    {
+      removeKeyboardListener(reason: "sticky_keys_tap")
+      installKeyboardListener()
+    } else {
+      keyboardListenerIngress?.resetStickyTapForConfigChange()
+    }
+  }
 
   /// One `registrationFailed(event_tap)` per run of failed installs, not one per retry.
   private var listenerFailureReported = false
@@ -1627,6 +1650,7 @@ public final class HotkeyService {
     engine.closeListenerAdmission()
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
+    installedListenerIncludesMouseClicks = nil
     // A listener whose earlier removal was refused (its cleanup ran late) is removed now; until
     // that succeeds no second listener is installed, and the removal is retried.
     if keyboardListenerToken != nil { releaseKeyboardListener(reason: "reinstall") }
@@ -1677,13 +1701,15 @@ public final class HotkeyService {
       return disposition
     }
     listenerInstallAttempts += 1
+    let includeMouseClicks = wantsStickyMouseClickTap
     // Seed Sticky Keys tap state and open admission before the adapter call: the tap can deliver
     // an event before `installKeyboardListener` returns (#5060).
-    ingress.setStickyKeysTap(stickyKeysModifierTap)
+    ingress.setStickyKeysTap(includeMouseClicks)
     engine.openListenerAdmission(installation: generation)
-    switch effects.installKeyboardListener(includeMouseClicks: stickyKeysModifierTap, sink) {
+    switch effects.installKeyboardListener(includeMouseClicks: includeMouseClicks, sink) {
     case .success(let token):
       keyboardListenerToken = token
+      installedListenerIncludesMouseClicks = includeMouseClicks
       listenerFailureReported = false
       listenerAccessibilityWaitReported = false
       listenerLastFailureUntrusted = false
@@ -1702,6 +1728,7 @@ public final class HotkeyService {
           terminal: "none", reason: "installed_after_failures", disableEpisodes: 0, reenables: 0)
       }
     case .failure(let failure):
+      installedListenerIncludesMouseClicks = nil
       stickyPasteAllowanceBox.setActiveIngress(nil)
       engine.closeListenerAdmission()
       ingress.close()
@@ -2027,6 +2054,7 @@ public final class HotkeyService {
     engine.closeListenerAdmission()
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
+    installedListenerIncludesMouseClicks = nil
     // Unknown until the next installation's first sample.
     secureInputOn = false
     // A bare-modifier action held now (Paste Last, Copy Last) can no longer see its release: the

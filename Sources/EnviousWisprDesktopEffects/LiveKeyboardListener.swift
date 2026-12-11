@@ -146,8 +146,8 @@ final class LiveKeyboardListener: @unchecked Sendable {
   }
 
   /// Event mask for an installation (#3544, #5060). Discrete mouse clicks are tapped only when
-  /// `includeMouseClicks` is true (`stickyKeysModifierTap` enabled); continuous pointer movement,
-  /// drags, and scroll events are never tapped.
+  /// `includeMouseClicks` is true (Sticky Keys Toggle tap active on bare Option or Control);
+  /// continuous pointer movement, drags, and scroll events are never tapped.
   static func eventMask(includeMouseClicks: Bool) -> CGEventMask {
     var mask = eventBit(.flagsChanged) | eventBit(.keyDown) | eventBit(.keyUp)
     if includeMouseClicks {

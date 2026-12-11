@@ -399,6 +399,17 @@ package final class RecordGestureEngine: Sendable {
       s.mode = mode
       let leftPushToTalk = previousMode == .pushToTalk && mode != .pushToTalk
       var work = TimerWork()
+      // #5060: when Sticky Keys Toggle tap takes over `.record` (e.g. switching `.pushToTalk -> .toggle`
+      // while `stickyKeysModifierTap` is enabled on bare Option/Control), settle any active bare
+      // `.record` PTT hold immediately so listener replacement cannot strand `s.owned` or emit a
+      // delayed watchdog `.holdStop` into a later Toggle session.
+      let wasStickyToggleActive =
+        previousMode == .toggle && previousBindings.activeStickyRecordFamily != nil
+      let isStickyToggleActive =
+        mode == .toggle && bindings.activeStickyRecordFamily != nil
+      if !wasStickyToggleActive, isStickyToggleActive {
+        Self.settleRemovedAttempt(&s, role: .record, includeBareBinding: true, into: &work)
+      }
       for role in ShortcutRole.optionalRecordRoles
       where leftPushToTalk || previousBindings[role] != bindings[role] {
         Self.settleRemovedAttempt(&s, role: role, includeBareBinding: true, into: &work)

@@ -1723,8 +1723,8 @@ struct KeyboardListenerIngressTests {
         at: 5.2) == .consume)
     #expect(rig.mainEdges.withLock { $0 }.count == 1)
 
-    // C1-01: a family-down arriving while the seeding reader is out advances inputSequence and
-    // voids the stale .up read, keeping .unknown (zero Record actions) until verified clear.
+    // C1-01 / R2: a family-down or flagged click arriving while the seeding reader is out advances
+    // stickyEventSequence and voids the stale .up read, keeping .unknown until verified clear.
     rig.mainEdges.withLock { $0.removeAll() }
     rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
     let ingress = rig.ingress!
@@ -1750,6 +1750,25 @@ struct KeyboardListenerIngressTests {
         KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506.3),
         at: 6.3) == .consume)
     #expect(rig.mainEdges.withLock { $0 }.count == 1)
+
+    // R2: discrete mouse clicks never advance modifier inputSequence, so Push-to-Talk two-sweep
+    // missed-release recovery still stops cleanly even if mouse clicks arrive between sweeps.
+    let pttRig = Rig(mode: .pushToTalk, bindings: bindings)
+    pttRig.ingress.setStickyKeysTap(true)
+    await pttRig.key(rightOpt, held: [rightOpt], at: 0)
+    pttRig.readings.withLock { $0[rightOpt] = .up }
+    await pttRig.fireSweeps(at: 5)
+    _ = await pttRig.answer(
+      KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 507), at: 6)
+    await pttRig.fireSweeps(at: 10)
+    #expect(pttRig.effects == ["start", "holdStop"])
+    // Active PTT hold on `.record` settles immediately when Sticky Keys Toggle tap takes over.
+    pttRig.readings.withLock { $0[rightOpt] = .down }
+    await pttRig.key(rightOpt, held: [rightOpt], at: 11)
+    #expect(pttRig.engine.ownedListenerPress != nil)
+    pttRig.engine.configureAndSettleOptionalIfChanged(bindings: bindings, mode: .toggle)
+    #expect(pttRig.engine.ownedListenerPress == nil)
+    #expect(pttRig.effects == ["start", "holdStop", "start", "holdStop"])
   }
 
   @Test(
@@ -1812,14 +1831,52 @@ struct KeyboardListenerIngressTests {
     #expect(toggles == 3)
     #expect(pressedTelemetry == 3)
 
-    // Same-family rebind with non-up key enters .unknown, and disabling tap removes mouse clicks.
+    // Same-family rebind with non-up key enters .unknown without reinstalling mouse-click tap.
     effects.keyStates.withLock { $0[leftOpt] = .down }
     service.toggleKeyCode = leftOpt
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true])
     #expect(
       sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 11))
         == .pass)
-    service.stickyKeysModifierTap = false
+
+    // R2: switching to Push-to-Talk drops mouse-click tapping (`includeMouseClicks == false`), and
+    // flipping `stickyKeysModifierTap` while in Push-to-Talk performs zero unnecessary reinstalls.
+    effects.keyStates.withLock { $0[leftOpt] = .up; $0[ModifierKeyCodes.rightOption] = .up }
+    service.recordingMode = .pushToTalk
     #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false])
+    service.stickyKeysModifierTap = false
+    service.stickyKeysModifierTap = true
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false])
+
+    // R3-refuter: holding `.record` in Push-to-Talk and switching back to Toggle with Sticky Keys
+    // tap enabled settles the active PTT hold immediately and reinstalls mouse-click tapping.
+    let (stopStream, stopCont) = AsyncStream<Void>.makeStream()
+    var pttStops = 0
+    service.onStartRecording = { _ in .recording("ptt-session") }
+    service.onStopRecording = {
+      pttStops += 1
+      stopCont.yield()
+    }
+    var stopIter = stopStream.makeAsyncIterator()
+    let pttSink = try #require(effects.keyboardListenerDispositionSink)
+    _ = pttSink(
+      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 12))
+    service.recordingMode = .toggle
+    _ = await stopIter.next()
+    #expect(pttStops == 1)
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false, true])
+
+    service.stickyKeysModifierTap = false
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false, true, false])
+
+    // R3-refuter: config flips while no listener is installed (`installed == nil`) never trigger
+    // spurious reinstall attempts.
+    service.stop()
+    effects.failKeyboardListenerInstall = true
+    service.start()
+    let attemptsAfterFailedStart = effects.keyboardListenerIncludeMouseClicksHistory.count
+    service.stickyKeysModifierTap = true
+    #expect(effects.keyboardListenerIncludeMouseClicksHistory.count == attemptsAfterFailedStart)
     service.stop()
   }
 }

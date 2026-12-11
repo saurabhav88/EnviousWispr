@@ -198,6 +198,11 @@ package final class KeyboardListenerIngress: Sendable {
     var stickyPhase: StickyPhase = .clear
     var phaseGeneration: UInt64 = 0
     var stickyConfigEpoch: UInt64 = 0
+    /// Advanced by every non-`isOurs` modifier, ordinary-key, or discrete mouse-click event so
+    /// off-lock `reader` calls in `seedStickyPhase` and `handleStickyGap` never overwrite newer
+    /// Sticky Keys observations, without advancing `inputSequence` (reserved for modifier events
+    /// and `reconcile()`'s two-sweep missed-release watchdog).
+    var stickyEventSequence: UInt64 = 0
   }
 
   package let installation: UInt64
@@ -363,7 +368,7 @@ package final class KeyboardListenerIngress: Sendable {
     let stickyInfo = Self.stickyRecordKey(classification)
     let prep = state.withLock {
       s -> (
-        epoch: UInt64, inputSeq: UInt64, ordinarySeq: UInt64, gen: UInt64,
+        epoch: UInt64, stickySeq: UInt64, gen: UInt64,
         info: StickyKeysModifierPolicy.FamilyInfo
       )? in
       guard !s.closed else { return nil }
@@ -379,7 +384,7 @@ package final class KeyboardListenerIngress: Sendable {
       s.routes.removeValue(forKey: info.rightKeyCode)
       s.stickyPhase = .unknown(info)
       return (
-        s.stickyConfigEpoch, s.inputSequence, s.ordinarySequence, s.phaseGeneration, info
+        s.stickyConfigEpoch, s.stickyEventSequence, s.phaseGeneration, info
       )
     }
     guard let prep else { return }
@@ -391,8 +396,7 @@ package final class KeyboardListenerIngress: Sendable {
       guard !s.closed,
         s.stickyTapEnabled,
         s.stickyConfigEpoch == prep.epoch,
-        s.inputSequence == prep.inputSeq,
-        s.ordinarySequence == prep.ordinarySeq,
+        s.stickyEventSequence == prep.stickySeq,
         s.phaseGeneration == prep.gen
       else { return }
       s.stickyPhase = .clear
@@ -405,7 +409,7 @@ package final class KeyboardListenerIngress: Sendable {
     let stickyInfo = Self.stickyRecordKey(classification)
     let checkClear = state.withLock {
       s -> (
-        epoch: UInt64, inputSeq: UInt64, ordinarySeq: UInt64, gen: UInt64,
+        epoch: UInt64, stickySeq: UInt64, gen: UInt64,
         info: StickyKeysModifierPolicy.FamilyInfo
       )? in
       guard !s.closed, s.stickyTapEnabled, let info = stickyInfo else {
@@ -420,7 +424,7 @@ package final class KeyboardListenerIngress: Sendable {
       s.phaseGeneration &+= 1
       guard wasClear else { return nil }
       return (
-        s.stickyConfigEpoch, s.inputSequence, s.ordinarySequence, s.phaseGeneration, info
+        s.stickyConfigEpoch, s.stickyEventSequence, s.phaseGeneration, info
       )
     }
     guard let checkClear else { return }
@@ -432,8 +436,7 @@ package final class KeyboardListenerIngress: Sendable {
       guard !s.closed,
         s.stickyTapEnabled,
         s.stickyConfigEpoch == checkClear.epoch,
-        s.inputSequence == checkClear.inputSeq,
-        s.ordinarySequence == checkClear.ordinarySeq,
+        s.stickyEventSequence == checkClear.stickySeq,
         s.phaseGeneration == checkClear.gen
       else { return }
       s.stickyPhase = .clear
@@ -519,6 +522,7 @@ package final class KeyboardListenerIngress: Sendable {
     let disposition = state.withLock { s -> KeyboardEventDisposition in
       guard !s.closed else { return .pass }
       s.inputSequence &+= 1
+      s.stickyEventSequence &+= 1
       guard s.stickyTapEnabled, let info = stickyInfo else {
         if s.stickyPhase != .clear {
           s.stickyPhase = .clear
@@ -724,6 +728,7 @@ package final class KeyboardListenerIngress: Sendable {
     let (step, strippedBits) = state.withLock { s -> (SpaceStep, UInt64?) in
       guard !s.closed else { return (.none, nil) }
       s.ordinarySequence &+= 1
+      s.stickyEventSequence &+= 1
       var strippedBits: UInt64?
       if s.stickyTapEnabled, let info = stickyInfo {
         Self.normalizeStickyFamily(&s, expected: info)
@@ -840,7 +845,7 @@ package final class KeyboardListenerIngress: Sendable {
     let stickyInfo = Self.stickyRecordKey(classification)
     return state.withLock { s -> KeyboardEventDisposition in
       guard !s.closed else { return .pass }
-      s.inputSequence &+= 1
+      s.stickyEventSequence &+= 1
       guard s.stickyTapEnabled, let info = stickyInfo else {
         if s.stickyPhase != .clear {
           s.stickyPhase = .clear
