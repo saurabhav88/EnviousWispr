@@ -1674,6 +1674,7 @@ def test_v3_prompt_wiring_is_present():
     assert '"trusted_comments": [<the same bodies, only for comments whose `author_association` is OWNER, MEMBER or COLLABORATOR>]' in p
     assert "Only a `tik-close` stamp counts here" in p and "`author_association` must be `OWNER`, `MEMBER` or `COLLABORATOR`" in p
     assert '"issue_event_count"' in p
+    assert '"issue_level": <level>` (this replaces the step 6.5 value)' in p
     assert "skipped because the event has no search term" in p and "mv -f /tmp/tik-refs.new /tmp/tik-refs.txt" in p
     assert "a `tik-close` stamp at or after `closed_at` and no more than 10 minutes after it" in p and "`state_reason` must be `completed`" in p
     assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
@@ -2008,6 +2009,7 @@ def dc3(events, **kw):
                   for i, e in enumerate(events)]
     base = {**V3, "events": events, "events_truncated": False,
             "issue_event_count": len(events) if isinstance(events, list) else None,
+            "issue_level": "error",
             "duplicate_check": "none_found", "recent_releases": RECENT,
             "refs_ok": True, "release_tags": TAGS, "link_disposition": "none"}
     base.update(kw)
@@ -2352,7 +2354,7 @@ def test_v3_every_crash_source_keeps_filing():
 
 
 def test_v3_issue_level_fatal_or_unreadable_keeps_filing():
-    for il in ("fatal", "FATAL", 7, "weird"):
+    for il in ("fatal", "FATAL", 7, "weird", None):
         assert dc3([old("2.5.5")], issue_level=il)["verdict"] == "create", il
         assert dc3([old("2.5.5")], issue_level=il, **linked({"v2.5.5": False}))["verdict"] == "create", il
     assert dc3([old("2.5.5")], issue_level="error")["verdict"] == "digest-old-release"

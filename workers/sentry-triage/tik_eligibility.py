@@ -1569,8 +1569,8 @@ def _decide_create_v3(data: dict) -> dict:
         return _keep(result, why)
     releases = sorted({r for _, r in cohort}, key=_vt)
     il = data.get("issue_level")
-    if il is not None and not (isinstance(il, str) and il.strip().lower() in _KNOWN_LEVELS):
-        return _keep(result, "Sentry issue level unreadable")
+    if not (isinstance(il, str) and il.strip().lower() in _KNOWN_LEVELS):
+        return _keep(result, "Sentry issue level missing or unreadable")
     # the Sentry issue's own level counts as crash evidence too, as in the freeze gate
     fatal = any(level == "fatal" for level, _ in cohort) or (
         isinstance(il, str) and il.strip().lower() == "fatal")
