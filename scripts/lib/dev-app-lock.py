@@ -210,16 +210,20 @@ CLAUDE_VERSION_PATH = re.compile(
 
 
 # #3952: the Claude desktop app (Code tab) runs one Claude Code process per
-# session from its own bundle, e.g. ~/Library/Application Support/Claude/
-# claude-code/2.1.299/4fa9694b7975/claude.app/Contents/MacOS/claude (measured
-# 2026-10-20). "Application Support" has a space, so the first-word rule below
-# reads it as `Application` and the session ran as a founder run that took no
-# lock, letting peers quit its app mid-test. The outer app
-# (/Applications/Claude.app/...) and its `disclaimer` helper are hosts, not
-# sessions, and stay unrecognized.
+# session from its own bundle under ~/Library/Application Support/Claude/.
+# Measured layouts: claude-code/2.1.299/4fa9694b7975/claude.app/Contents/MacOS/
+# claude (2026-10-20) and claude-code-fixed/a/claude.app/Contents/MacOS/claude
+# (2026-12-10; slots `a` and `b`). "Application Support" has a space, so the
+# first-word rule below reads it as `Application` and the session ran as a
+# founder run that took no lock, letting peers quit its app mid-test. The outer
+# app (/Applications/Claude.app/...) and its `disclaimer` helper are hosts, not
+# sessions, and stay unrecognized. A `claude` binary anywhere else under that
+# folder is a layout this file has not seen: agent_kind refuses it (Undecided)
+# instead of calling it a founder run, so the next move fails loudly.
+CLAUDE_DESKTOP_ROOT = os.path.expanduser("~/Library/Application Support/Claude/")
 CLAUDE_DESKTOP_PATH = re.compile(
-    re.escape(os.path.expanduser("~/Library/Application Support/Claude/claude-code/"))
-    + r"\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?/[A-Za-z0-9]+"
+    re.escape(CLAUDE_DESKTOP_ROOT)
+    + r"claude-code(?:-[a-z]+)?(?:/[A-Za-z0-9][A-Za-z0-9.+-]*){1,3}"
     + re.escape("/claude.app/Contents/MacOS/claude"))
 
 
@@ -241,6 +245,9 @@ def agent_kind(comm):
     """
     if "claude" in AGENT_NAMES and CLAUDE_DESKTOP_PATH.fullmatch(comm):
         return "claude"
+    if ("claude" in AGENT_NAMES and comm.startswith(CLAUDE_DESKTOP_ROOT)
+            and comm.rsplit("/", 1)[-1] == "claude"):
+        raise Undecided(f"unrecognised Claude desktop session path {comm!r}")
     if ANTIGRAVITY_SERVER.fullmatch(comm):
         return "antigravity"
     if comm.rsplit("/", 1)[-1].startswith("language_serv"):
