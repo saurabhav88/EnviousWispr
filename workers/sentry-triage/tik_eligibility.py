@@ -1568,7 +1568,12 @@ def _decide_create_v3(data: dict) -> dict:
     if cohort is None:
         return _keep(result, why)
     releases = sorted({r for _, r in cohort}, key=_vt)
-    fatal = any(level == "fatal" for level, _ in cohort)
+    il = data.get("issue_level")
+    if il is not None and not (isinstance(il, str) and il.strip().lower() in _KNOWN_LEVELS):
+        return _keep(result, "Sentry issue level unreadable")
+    # the Sentry issue's own level counts as crash evidence too, as in the freeze gate
+    fatal = any(level == "fatal" for level, _ in cohort) or (
+        isinstance(il, str) and il.strip().lower() == "fatal")
     if disp == "selected":
         return _linked_outcome(result, data, releases, fatal, catalog)
     if fatal:

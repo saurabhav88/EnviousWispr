@@ -2348,6 +2348,13 @@ def test_v3_every_crash_source_keeps_filing():
     assert dc3([ok])["verdict"] == "digest-old-release"
 
 
+def test_v3_issue_level_fatal_or_unreadable_keeps_filing():
+    for il in ("fatal", "FATAL", 7, "weird"):
+        assert dc3([old("2.5.5")], issue_level=il)["verdict"] == "create", il
+        assert dc3([old("2.5.5")], issue_level=il, **linked({"v2.5.5": False}))["verdict"] == "create", il
+    assert dc3([old("2.5.5")], issue_level="error")["verdict"] == "digest-old-release"
+
+
 def _run_all():
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
