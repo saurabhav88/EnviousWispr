@@ -1401,7 +1401,8 @@ def _v3_level(raw: dict):
     return v if isinstance(v, str) and v in _KNOWN_LEVELS else None
 
 
-_STABLE_RELEASE_RE = re.compile(r"^(?:com\.enviouswispr\.app@)?v?(\d+)\.(\d+)\.(\d+)$")
+_STABLE_RELEASE_RE = re.compile(
+    r"^(?:com\.enviouswispr\.app@)?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 
 
 _CRASH_MECHANISMS = {"mach", "signal", "nsexception", "cpp_exception"}
