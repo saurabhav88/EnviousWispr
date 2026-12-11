@@ -1695,7 +1695,10 @@ struct KeyboardListenerIngressTests {
         case .sys: #expect(answer == .pass, "\(name): a Sticky Keys transition was consumed")
         case .mod(let key, _), .posted(let key, _):
           let isFamily = ModifierKeyCodes.flag(for: key) == ModifierKeyCodes.flag(for: record)
-          #expect(answer == (isFamily ? .consume : .pass), "\(name): modifier \(key)")
+          // Another modifier during the latch (S6 Shift) loses Option like typing does.
+          let other: KeyboardEventDisposition =
+            name.hasPrefix("S6") ? .passStrippingFlags(Self.optionStrip) : .pass
+          #expect(answer == (isFamily ? .consume : other), "\(name): modifier \(key)")
         case .down, .up:
           #expect(answer == .passStrippingFlags(Self.optionStrip), "\(name): typing kept Option")
         case .click: break
@@ -1780,8 +1783,16 @@ struct KeyboardListenerIngressTests {
       rig.ingress.revalidateStickyPasteIgnoredFlags(
         requiringPhaseGeneration: candidate.phaseGeneration) == .maskAlternate)
     #expect(
-      await Self.replay(rig, [.click(0x80120), .click(0x100)], from: 1)
-        == [.passStrippingFlags(Self.optionStrip), .pass])
+      await Self.replay(
+        rig,
+        [
+          .click(0x80120), .click(0x100), .mod(ModifierKeyCodes.leftShift, 0xA0122),
+          .mod(ModifierKeyCodes.leftShift, 0x80120),
+        ], from: 1)
+        == [
+          .passStrippingFlags(Self.optionStrip), .pass, .passStrippingFlags(Self.optionStrip),
+          .passStrippingFlags(Self.optionStrip),
+        ])
     // A HID key without Option proves the family is up: the missed release is repaired, with no
     // toggle, and the old candidate no longer revalidates.
     #expect(await Self.replay(rig, [.down(0x100)], from: 2) == [.pass])

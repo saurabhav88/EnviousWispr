@@ -548,7 +548,12 @@ package final class KeyboardListenerIngress: Sendable {
         route(&s, edge, classification, into: &actions)
       }
       s.pending.append(contentsOf: actions)
-      return .pass
+      // Another modifier (Shift, say) while the family is latched, locked or held carries the
+      // family flag the consumed family event never showed apps; strip it there too.
+      guard let info = stickyInfo,
+        let bits = Self.stickyStripBits(&s, event, info, repairFromHID: false)
+      else { return .pass }
+      return .passStrippingFlags(bits)
     }
     drain()
     armSweepIfNeeded()
