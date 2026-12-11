@@ -1353,21 +1353,55 @@ def _tag_catalog(tags):
     return sorted(seen.items())
 
 
+_MISSING = object()
+_BAD = object()
+# Every source v3 reads for one field: the top-level key and EVERY tag of these
+# names (a tag list can repeat a key). Codex review r1-r2 found the same class three
+# times (a second tag, a malformed top-level value, a suffix stripped before the
+# comparison), so v3 checks the whole class once: all sources present for a field
+# must be readable strings and must agree, before any normalization (#5300).
+_V3_SOURCES = {"level": ("level",), "release": ("release",), "environment": ("environment",),
+               "build_type": ("app.build_type", "build_type"), "synthetic": ("synthetic",)}
+
+
+def _v3_field(raw: dict, key: str):
+    """The one agreed raw string for `key`, `_MISSING` when no source has it, or
+    `_BAD` when a present source is not a nonempty string or two sources disagree
+    (compared after strip; case-insensitively except the release)."""
+    vals = []
+    top = raw.get(key)
+    if key == "release" and isinstance(top, dict):
+        top = top.get("version")
+        top = _BAD if top is None else top   # a release object without a version
+    if top is not None:
+        vals.append(top)
+    tags = raw.get("tags")
+    if tags is not None and not isinstance(tags, list):
+        return _BAD
+    for t in tags or []:
+        if not isinstance(t, dict):
+            return _BAD
+        if t.get("key") in _V3_SOURCES[key]:
+            vals.append(t.get("value"))
+    if not vals:
+        return _MISSING
+    if any(not (isinstance(v, str) and v.strip()) for v in vals):
+        return _BAD
+    norm = {v.strip() if key == "release" else v.strip().lower() for v in vals}
+    return norm.pop() if len(norm) == 1 else _BAD
+
+
+def _v3_consistent(raw: dict) -> bool:
+    return all(_v3_field(raw, k) is not _BAD for k in _V3_SOURCES)
+
+
 def _v3_level(raw: dict):
-    """The event's own level, or None when missing, not a string, unrecognized, or
-    the top-level value and the `level` tag disagree (a raw fatal is never masked)."""
-    top = raw.get("level")
-    if top is not None and not isinstance(top, str):
-        return None
-    vals = [top.strip().lower()] if isinstance(top, str) and top.strip() else []
-    if _has_tag(raw, "level"):
-        t = _tag(raw, "level")
-        if not (isinstance(t, str) and t.strip()):
-            return None
-        vals.append(t.strip().lower())
-    if not vals or len(set(vals)) != 1 or vals[0] not in _KNOWN_LEVELS:
-        return None
-    return vals[0]
+    """The event's own level, or None when missing, conflicting or unrecognized."""
+    v = _v3_field(raw, "level")
+    return v if isinstance(v, str) and v in _KNOWN_LEVELS else None
+
+
+_STABLE_RELEASE_RE = re.compile(r"^(?:com\.enviouswispr\.app@)?v?(\d+)\.(\d+)\.(\d+)$")
 
 
 _CRASH_MECHANISMS = {"mach", "signal", "nsexception", "cpp_exception"}
@@ -1378,9 +1412,10 @@ def _v3_crash_signal(raw: dict) -> bool:
     exception value with `handled: false`, a crash mechanism type, or `signal` /
     `mach_exception` crash metadata (judged by key presence, as the freeze gate does).
     Unreadable exception data counts as a crash: it cannot prove the absence of one."""
-    for lvl in (raw.get("level"), _tag(raw, "level")):
-        if isinstance(lvl, str) and lvl.strip().lower() == "fatal":
-            return True
+    lvls = [raw.get("level")] + [t.get("value") for t in raw.get("tags") or []
+                                 if isinstance(t, dict) and t.get("key") == "level"]
+    if any(isinstance(v, str) and v.strip().lower() == "fatal" for v in lvls):
+        return True
     entries = raw.get("entries")
     if entries is None:
         return False
@@ -1417,22 +1452,13 @@ def _v3_crash_signal(raw: dict) -> bool:
 
 def _v3_release(raw: dict, catalog_tags: set):
     """The event's release as its catalog tag `vA.B.C`, or None when missing,
-    malformed, contradicted by the `release` tag, or not a tag in the catalog."""
-    top = raw.get("release")
-    vals = []
-    if top is not None:
-        # a present release source must be readable; a malformed one is never absent
-        if isinstance(top, dict):
-            top = top.get("version")
-        if not isinstance(top, str):
-            return None
-        vals.append(normalize_version(top))
-    if _has_tag(raw, "release"):
-        t = _tag(raw, "release")
-        vals.append(normalize_version(t) if isinstance(t, str) else None)
-    if not vals or None in vals or len(set(vals)) != 1:
+    conflicting, not a plain stable version (a `-dev` or `-N-g<hash>` build is not
+    one), or not a tag in the catalog."""
+    v = _v3_field(raw, "release")
+    m = _STABLE_RELEASE_RE.match(v) if isinstance(v, str) else None
+    if not m:
         return None
-    tag = "v%d.%d.%d" % vals[0]
+    tag = "v%d.%d.%d" % tuple(int(x) for x in m.groups())
     return tag if tag in catalog_tags else None
 
 
@@ -1449,6 +1475,8 @@ def _v3_cohort(data: dict, catalog):
     for e in raw:
         if not isinstance(e, dict):
             return None, "an event is unreadable"
+        if not _v3_consistent(e):
+            return None, "an event's level, release, build or synthetic sources conflict"
         flat = _norm_event(e)
         if _as_bool(flat.get("synthetic")) or _proven_development(flat):
             continue
@@ -1742,6 +1770,8 @@ def _link_route_v3(data, seen, by_comment, failed, refs) -> dict:
            "closed_target": None, "link_disposition": "ambiguous"}
     if failed:
         out["reason"] = "extra search incomplete; normal filing"
+    elif not isinstance(data.get("candidates"), list):
+        out["reason"] = "candidate list missing; normal filing"
     elif not seen:
         out.update(link_disposition="none",
                    reason="no clear extra target; normal filing")

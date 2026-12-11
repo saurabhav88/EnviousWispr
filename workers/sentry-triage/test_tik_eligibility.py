@@ -2199,6 +2199,36 @@ def test_v3_malformed_release_source_is_not_absent():
         assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", rel
 
 
+def test_v3_every_source_of_a_field_must_agree():
+    def with_tags(*extra, rel="2.5.5"):
+        e = old(rel)
+        e["tags"] = e["tags"] + [{"key": k, "value": v} for k, v in extra]
+        return e
+    cases = {
+        "second level tag fatal": with_tags(("level", "fatal")),
+        "second level tag warning": with_tags(("level", "warning")),
+        "release tag with dev suffix": with_tags(("release", "com.enviouswispr.app@2.5.5-dev")),
+        "second environment tag": with_tags(("environment", "development")),
+        "build_type tag disagrees": with_tags(("build_type", "debug")),
+        "level tag not a string": with_tags(("level", 7)),
+    }
+    for why, e in cases.items():
+        assert dc3([e])["verdict"] == "create", why
+        assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", why
+    dev_rel = old("2.5.5-3-gabc123")
+    assert dc3([dev_rel])["verdict"] == "create"
+    same = with_tags(("level", "ERROR"))   # agreeing duplicates are fine
+    assert dc3([same])["verdict"] == "digest-old-release"
+
+
+def test_v3_link_route_missing_candidates_is_ambiguous():
+    for c in (None, "x", {}):
+        out = _cli("--link-route", json.dumps({**V3, "todays_match": "none", "short_id": "ENVIOUSWISPR-DS",
+                                               "group_id": "7861", "extra_search_failed": False,
+                                               "excluded": [4604], "candidates": c}))
+        assert out["link_disposition"] == "ambiguous", c
+
+
 def _run_all():
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

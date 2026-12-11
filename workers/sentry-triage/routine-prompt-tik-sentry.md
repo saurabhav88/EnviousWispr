@@ -177,11 +177,18 @@ REFS_OK=false; MAIN_SHA=""; RELEASE_TAGS=""
 if git fetch --tags origin main 2>/dev/null \
    && [ "$(git rev-parse --is-shallow-repository)" = "false" ] \
    && MAIN_SHA=$(git rev-parse --verify 'origin/main^{commit}' 2>/dev/null) \
-   && TAG_LIST=$(git tag -l 'v*'); then
-  RELEASE_TAGS=$(printf '%s\n' "$TAG_LIST" | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -V)
+   && REMOTE=$(git ls-remote --tags origin 'refs/tags/v*'); then
+  # the catalog comes from the tags origin has NOW: a fetch never deletes a local tag
+  # that was removed upstream. "<sha> refs/tags/vX.Y.Z^{}" is the peeled commit of an
+  # annotated tag; a lightweight tag has only the plain line.
+  RELEASE_TAGS=$(printf '%s\n' "$REMOTE" | awk '{sub("refs/tags/","",$2); sub(/\^\{\}$/,"",$2); print $2}' \
+    | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/' | sort -uV)
   OK=true; : > /tmp/tik-release-tags.txt
   for T in $RELEASE_TAGS; do
+    R=$(printf '%s\n' "$REMOTE" | awk -v t="refs/tags/$T^{}" '$2==t{print $1}')
+    [ -n "$R" ] || R=$(printf '%s\n' "$REMOTE" | awk -v t="refs/tags/$T" '$2==t{print $1}')
     C=$(git rev-parse --verify "$T^{commit}" 2>/dev/null) || { OK=false; break; }
+    [ "$C" = "$R" ] || { OK=false; break; }   # local tag must match origin's commit
     printf '%s %s\n' "$T" "$C" >> /tmp/tik-release-tags.txt
   done
   [ -n "$RELEASE_TAGS" ] && [ "$OK" = true ] && REFS_OK=true
@@ -190,7 +197,7 @@ printf '%s\n%s\n' "$REFS_OK" "$MAIN_SHA" > /tmp/tik-refs.txt
 echo "Step 0: REFS_OK=$REFS_OK MAIN_SHA=$MAIN_SHA tags=$(wc -l < /tmp/tik-release-tags.txt 2>/dev/null)"
 ```
 Shell variables do not survive between tool calls, so step 6.6 reads this snapshot back from the two files: `/tmp/tik-refs.txt` (line 1 `REFS_OK`, line 2 `MAIN_SHA`) and `/tmp/tik-release-tags.txt` (one `vX.Y.Z <commit id>` per line, numeric order). A missing or unreadable file counts as `REFS_OK=false`. Never rebuild them later in the run.
-`REFS_OK` is `true` only when this fetch succeeded, the clone is not shallow, and `origin/main` and every stable tag resolve to commits. Any failure leaves it `false`, even when local tags still read; then Path A step 6.6 does not run. `RELEASE_TAGS` is the numeric-order stable-tag catalog for step 6.6 only; `RECENT_RELEASES` below stays the severity input. These refs are this run's one snapshot: step 6.6 uses `MAIN_SHA` and the saved tag commit ids, never a later fetch.
+`REFS_OK` is `true` only when this fetch succeeded, the clone is not shallow, `origin/main` resolves, and every stable tag origin lists now resolves locally to the same commit origin reports. Any failure leaves it `false`, even when local tags still read; then Path A step 6.6 does not run. `RELEASE_TAGS` is the numeric-order stable-tag catalog for step 6.6 only; `RECENT_RELEASES` below stays the severity input. These refs are this run's one snapshot: step 6.6 uses `MAIN_SHA` and the saved tag commit ids, never a later fetch.
 
 Ensures `git show v{tag}:{file}` works in Path A, and `git merge-base --is-ancestor`, `git tag --contains`/`git tag -l 'v*'` work in Path C (#1585: a shallow clone made real merged SHAs look unresolvable). A failure is logged, never fatal; Path C then reaches manual review as before. Fallback-to-HEAD logic handles tag misses.
 
