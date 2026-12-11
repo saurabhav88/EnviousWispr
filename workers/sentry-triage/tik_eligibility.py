@@ -1769,6 +1769,9 @@ def _candidate_readable(c) -> bool:
         return False
     if c.get("body") is not None and not isinstance(c.get("body"), str):
         return False
+    tc = c.get("trusted_comments")
+    if tc is not None and not (isinstance(tc, list) and all(isinstance(x, str) for x in tc)):
+        return False
     if not isinstance(c.get("same_defect"), bool):
         return False
     sc = c.get("state_confirmed")
@@ -1781,7 +1784,10 @@ def _comment_link_evidence(c: dict, short_id: str) -> bool:
     """An earlier comment of this routine naming the shortId (marker plus exact
     token, not routed-freeze). A `tik-receipt` comment carries no routine marker, so
     it never counts (#5300)."""
-    comments = c.get("comments") if isinstance(c.get("comments"), list) else []
+    # v3 reads only comments whose author GitHub reports as OWNER, MEMBER or
+    # COLLABORATOR (the routine posts as the founder); anyone can type a marker
+    # into a public comment (codex review r16).
+    comments = c.get("trusted_comments") if isinstance(c.get("trusted_comments"), list) else []
     for body in comments:
         if isinstance(body, str):
             decisions = _tik_marker_decisions(body)

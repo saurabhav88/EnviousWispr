@@ -1671,6 +1671,7 @@ def test_v3_prompt_wiring_is_present():
     assert "refs/heads/main:refs/remotes/origin/main" in p
     assert "Step 2.6's own search, when it ran, finished with no error" in p
     assert "`incomplete_results` was not `true`" in p
+    assert '"trusted_comments": [<the same bodies, only for comments whose `author_association` is OWNER, MEMBER or COLLABORATOR>]' in p
     assert "Only a `tik-close` stamp counts here" in p and "`author_association` must be `OWNER`, `MEMBER` or `COLLABORATOR`" in p
     assert '"issue_event_count"' in p
     assert "skipped because the event has no search term" in p and "mv -f /tmp/tik-refs.new /tmp/tik-refs.txt" in p
@@ -2148,6 +2149,8 @@ def lr3(cands, **kw):
     for c in cands:
         if isinstance(c, dict) and "comments" not in c and "body" not in c:
             c["comments"] = [HIST_4898]
+        if isinstance(c, dict) and "trusted_comments" not in c and isinstance(c.get("comments"), list):
+            c["trusted_comments"] = list(c["comments"])
     return _cli("--link-route", json.dumps({**V3, "todays_match": "none",
                                             "short_id": "ENVIOUSWISPR-DS", "group_id": "7861",
                                             "extra_search_failed": False,
@@ -2353,6 +2356,13 @@ def test_v3_issue_level_fatal_or_unreadable_keeps_filing():
         assert dc3([old("2.5.5")], issue_level=il)["verdict"] == "create", il
         assert dc3([old("2.5.5")], issue_level=il, **linked({"v2.5.5": False}))["verdict"] == "create", il
     assert dc3([old("2.5.5")], issue_level="error")["verdict"] == "digest-old-release"
+
+
+def test_v3_untrusted_comment_author_never_selects():
+    out = lr3([dict(cand(4898, state="closed"), comments=[HIST_4898], trusted_comments=[])])
+    assert out["link_disposition"] == "ambiguous" and out["closed_target"] is None
+    out = lr3([dict(cand(4898, state="closed"), comments=[HIST_4898], trusted_comments=[5])])
+    assert out["link_disposition"] == "ambiguous"
 
 
 def _run_all():
