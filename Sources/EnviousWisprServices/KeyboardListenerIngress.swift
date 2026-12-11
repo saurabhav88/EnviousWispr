@@ -496,7 +496,7 @@ package final class KeyboardListenerIngress: Sendable {
       // Keys may have moved while the tap was off: the next two sweeps decide. A consumed Space's
       // key-up may have been lost with them, so its suppression ends here (fail open).
       forgetSpaceLocked()
-      handleStickyGap()
+      handleStickyGap(eventsLost: true)
       restartConfirmation()
       requestOrdinaryResync()
       resyncOrdinaryIfNeeded(except: nil)
@@ -509,7 +509,7 @@ package final class KeyboardListenerIngress: Sendable {
     case .secureInputChanged:
       // Leaving Secure Input: key-ups may have been hidden (plan A2). Entering changes nothing
       // for modifiers; for ordinary keys both edges are boundaries, read now.
-      handleStickyGap()
+      handleStickyGap(eventsLost: false)
       guard let enabled = event.secureInput?.enabled else { return .pass }
       forgetSpaceLocked()
       if !enabled { restartConfirmation() }
@@ -529,12 +529,12 @@ package final class KeyboardListenerIngress: Sendable {
   }
 
   /// Family key-ups may have been missed in a gap: forget held family keys, so the next press
-  /// toggles (#5060). The Sticky Keys phase stays: macOS's next transition corrects it.
-  private func handleStickyGap() {
+  /// toggles (#5060). The Sticky Keys phase stays: macOS's next transition corrects it (most gaps
+  /// miss no tap, Known limit 2c). Only a disabled tap loses events: an echo due then was lost
+  /// with them, while a Secure Input change mid-tap still delivers its echo.
+  private func handleStickyGap(eventsLost: Bool) {
     state.withLock { s in
-      // An echo due before the gap was lost with it; the phase stays (most gaps miss no tap,
-      // Known limit 2c).
-      s.awaitingStickyEcho = false
+      if eventsLost { s.awaitingStickyEcho = false }
       s.hardwareFamilyDown = false
       s.postedFamilyDown = false
     }
