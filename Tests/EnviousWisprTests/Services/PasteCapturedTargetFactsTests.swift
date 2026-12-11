@@ -50,9 +50,11 @@ struct PasteCapturedTargetFactsTests {
 
   @Test("A remote desktop app keeps the role, role, subrole reads")
   func forwardingKeepsAllThreeReads() {
+    let text: (AXError, CFTypeRef?) = (.success, "AXTextField" as CFString)
     let group: (AXError, CFTypeRef?) = (.success, "AXGroup" as CFString)
-    let got = facts(forwarding: true, [group, group, (.success, "AXUnknown" as CFString)])
+    let got = facts(forwarding: true, [text, group, (.success, "AXUnknown" as CFString)])
     #expect(got.asked == [role, role, subrole])
+    #expect(got.isText)
     #expect(got.diagnostics.role == "AXGroup" && got.diagnostics.subroleStatus == "present")
     #expect(got.diagnostics.subroleRead == .present("AXUnknown"))
   }
