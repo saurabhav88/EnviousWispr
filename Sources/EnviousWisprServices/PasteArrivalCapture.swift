@@ -531,11 +531,15 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// tier this session does not observe. Never enables manual accessibility: the baseline is what
   /// the destination exposes as it is. A spent budget or an incomplete count is recorded and only
   /// ever weakens the later verdict; it never delays the write.
+  /// - Parameter superseding: the capture this one replaces for the same take (#5311): the
+  ///   clipboard snapshot read suspended, so the executor prepares again. An armed one is finished,
+  ///   silently, before this capture's marker witness joins, so it never counts as a concurrent
+  ///   paste. A committed one is untouched and still overlaps.
   /// - Parameter restoringCapturedTimeoutTo: the messaging timeout `capturedTarget` carried
   ///   before preparation, put back once preparation ends (the delivery path's own handle; an
   ///   observer may not change what it observes).
   package static func prepare(
-    _ context: Context, capturedTarget: AXUIElement?,
+    _ context: Context, superseding: PasteArrivalCapture? = nil, capturedTarget: AXUIElement?,
     restoringCapturedTimeoutTo restoreSeconds: Double,
     ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling,
     patience: PasteRevealPatience?,
@@ -543,6 +547,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     log: (@MainActor (String) -> Void)? = nil
   ) -> PasteArrivalCapture? {
     guard observedTiers.contains(context.tier) else { return nil }
+    superseding?.cancelUnlessCommitted()
     let budget = PasteLandingPrepareBudget(scheduler: scheduler, ax: ax)
     let application = ax.applicationElement(pid: context.pid)
     let rawSwitchTokenBefore = ax.destinationSwitchToken(pid: context.pid, budget: budget)

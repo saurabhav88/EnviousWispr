@@ -805,7 +805,8 @@ struct PasteServiceClipboardContractTests {
       preSnapshotBoardCount: count1,
       preSnapshotGeneration: gen1,
       preSnapshotBoardID: ObjectIdentifier(board),
-      initialPayload: payload)
+      initialPayload: payload,
+      original: nil)
     if case .refused(_, let isWindowRefusal) = switchedResult {
       #expect(isWindowRefusal)
     } else {
@@ -833,12 +834,48 @@ struct PasteServiceClipboardContractTests {
       preSnapshotBoardCount: count2,
       preSnapshotGeneration: gen2,
       preSnapshotBoardID: ObjectIdentifier(board),
-      initialPayload: payload)
+      initialPayload: payload,
+      original: nil)
     if case .suppressed = newerCopyResult {
       // Expected newer-copy suppression
     } else {
       Issue.record("Expected newer copy suppression, got \(newerCopyResult)")
     }
+  }
+
+  @MainActor
+  @Test(
+    "A capture that did not suspend proceeds with the exact original arrival capture",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5311"))
+  func postCaptureRevalidationKeepsOriginalWhenNotSuspended() {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let ax = PastedRegionFakeAX()
+    let scheduler = PastedRegionFakeScheduler()
+    let app = NSRunningApplication.current
+    let executor = PasteCascadeExecutor(
+      pasteboard: board, policy: .baseline, revealPatience: nil, landingAX: ax,
+      landingScheduler: scheduler)
+    let request = PasteDeliveryRequest(
+      legacyText: "dictation", repairedText: nil, caretContext: nil,
+      candidateDeletesDictatedText: false, targetApp: app, targetElement: nil,
+      targetElementIsRetried: false, restoreClipboardAfterPaste: true,
+      keepDictationsOutOfClipboardHistory: false, terminalBudget: nil)
+    let original = PasteArrivalCapture.editOnly(
+      pid: app.processIdentifier, bundleID: nil, payload: "dictation", ax: ax,
+      scheduler: scheduler)
+    let result = executor.revalidateDestinationAfterSnapshotCapture(
+      capture: .unavailableOnStableBoard, captureSuspended: false, tier: .cgEvent,
+      stage: "cgevent", app: app, target: .window(AXUIElementCreateApplication(1)),
+      request: request, tier1BoundTheTarget: false, bundleId: "test",
+      requireCapturedFocus: false, checkOmnibox: false, preSnapshotBoardCount: 0,
+      preSnapshotGeneration: 0, preSnapshotBoardID: ObjectIdentifier(board),
+      initialPayload: ("dictation", .legacy), original: original)
+    guard case .proceed(_, .none, let arrival?) = result else {
+      Issue.record("Expected .proceed with no fresh gate and a capture, got \(result)")
+      return
+    }
+    #expect(arrival === original, "the tier commits the capture it prepared")
   }
 
   @MainActor

@@ -717,15 +717,18 @@ internal final class PasteCascadeExecutor {
   /// `tier1BoundTheTarget`: whether Tier 1 already installed its 0.5 s bound on
   /// `request.targetElement` (`PasteService.insertViaAccessibility(boundMessagingTimeout:)`, the
   /// only other setter of that handle's timeout). That is the value put back after preparation;
-  /// otherwise `0`, the global default the handle had.
+  /// otherwise `0`, the global default the handle had. `superseding`: see
+  /// `PasteArrivalCapture.prepare` (#5311).
   private func prepareArrivalCapture(
     tier: PasteTier, app: NSRunningApplication, payloadText: String,
-    request: PasteDeliveryRequest, tier1BoundTheTarget: Bool
+    request: PasteDeliveryRequest, tier1BoundTheTarget: Bool,
+    superseding: PasteArrivalCapture? = nil
   ) -> PasteArrivalCapture? {
     PasteArrivalCapture.prepare(
       Self.arrivalContext(
         tier: tier, pid: app.processIdentifier, bundleID: app.bundleIdentifier,
         payload: payloadText, request: request),
+      superseding: superseding,
       capturedTarget: request.targetElement,
       restoringCapturedTimeoutTo: tier1BoundTheTarget ? PasteService.axMessagingTimeoutSeconds : 0,
       ax: landingAX, scheduler: landingScheduler, patience: revealPatience)
@@ -1393,15 +1396,13 @@ internal final class PasteCascadeExecutor {
               preSnapshotBoardCount: preSnapshotBoardCount,
               preSnapshotGeneration: preSnapshotGeneration,
               preSnapshotBoardID: preSnapshotBoardID,
-              initialPayload: payload)
+              initialPayload: payload,
+              original: arrivalCapture)
             {
-            case .proceed(let refreshedPayload, let refreshedGate, let refreshedArrival):
+            case .proceed(let refreshedPayload, let refreshedGate, let proceedArrival):
               payload = refreshedPayload
               if let refreshedGate { effectiveGate = refreshedGate }
-              if let refreshedArrival {
-                arrivalCapture?.cancelUnlessCommitted()
-                arrivalCapture = refreshedArrival
-              }
+              arrivalCapture = proceedArrival
             case .suppressed(let failureReason):
               clipboardSuppressedByNewerWrite = true
               clipboardFallbackReason = .suppressedByNewerWrite
@@ -1661,14 +1662,12 @@ internal final class PasteCascadeExecutor {
               preSnapshotBoardCount: preSnapshotBoardCount,
               preSnapshotGeneration: preSnapshotGeneration,
               preSnapshotBoardID: preSnapshotBoardID,
-              initialPayload: payload)
+              initialPayload: payload,
+              original: arrivalCapture)
             {
-            case .proceed(let refreshedPayload, _, let refreshedArrival):
+            case .proceed(let refreshedPayload, _, let proceedArrival):
               payload = refreshedPayload
-              if let refreshedArrival {
-                arrivalCapture?.cancelUnlessCommitted()
-                arrivalCapture = refreshedArrival
-              }
+              arrivalCapture = proceedArrival
             case .suppressed(let failureReason):
               clipboardSuppressedByNewerWrite = true
               clipboardFallbackReason = .suppressedByNewerWrite
@@ -2509,6 +2508,11 @@ internal final class PasteCascadeExecutor {
   /// arrival baseline, re-runs the synchronous destination gate + omnibox check + front check, and
   /// re-verifies cancellation, board identity, delivery generation, and `changeCount` right before
   /// recording attempted tiers or mutating the clipboard.
+  ///
+  /// `original`: the tier's arrival capture prepared before the snapshot. `.proceed` carries the
+  /// capture the tier must commit: `original` when the capture did not suspend, the refreshed one
+  /// when it did. The refreshed one supersedes `original` (#5311), so an armed original never
+  /// counts as a concurrent paste against its own take.
   enum PostCaptureRevalidationResult {
     case proceed(
       payload: (text: String, kind: PasteService.PastePayloadKind),
@@ -2533,7 +2537,8 @@ internal final class PasteCascadeExecutor {
     preSnapshotBoardCount: Int,
     preSnapshotGeneration: UInt64,
     preSnapshotBoardID: ObjectIdentifier,
-    initialPayload: (text: String, kind: PasteService.PastePayloadKind)
+    initialPayload: (text: String, kind: PasteService.PastePayloadKind),
+    original: PasteArrivalCapture?
   ) -> PostCaptureRevalidationResult {
     switch capture {
     case .changedDuringRead:
@@ -2545,7 +2550,7 @@ internal final class PasteCascadeExecutor {
         return .proceed(
           payload: initialPayload,
           gate: nil,
-          arrivalCapture: nil)
+          arrivalCapture: original)
       }
       let refreshedPayload = PasteService.payloadAtCommitBoundary(
         legacy: request.legacyText,
@@ -2555,9 +2560,34 @@ internal final class PasteCascadeExecutor {
         candidateDeletesDictatedText: request.candidateDeletesDictatedText,
         requireCaretUnchanged: request.targetElementIsRetried,
         terminalBudget: request.terminalBudget)
+      #if DEBUG
+        // #5311 Live UAT: ties a marker-witness row to a refreshed capture by take ID. The phase is
+        // read before `prepare` finishes an armed original.
+        let supersededPhase: String? =
+          switch original?.phase {
+          case nil: "none"
+          case .armed?: "armed"
+          case .watching?, .shadowing?: "committed"
+          // Not expected: both callers pass their own uncommitted capture. No trace line rather
+          // than a value the trace does not define.
+          case .finished?: nil
+          }
+      #endif
       let refreshedArrival = prepareArrivalCapture(
         tier: tier, app: app, payloadText: refreshedPayload.text, request: request,
-        tier1BoundTheTarget: tier1BoundTheTarget)
+        tier1BoundTheTarget: tier1BoundTheTarget, superseding: original)
+      #if DEBUG
+        let refreshTake = request.takeID ?? "none"
+        let refreshTier = tier.rawValue
+        if let supersededPhase {
+          Task {
+            await AppLogger.shared.log(
+              "PASTE_CAPTURE_REFRESH take=\(refreshTake) tier=\(refreshTier) "
+                + "superseded=\(supersededPhase)",
+              level: .info, category: "PasteTiming")
+          }
+        }
+      #endif
       let freshGate = evaluateDispatchGate(
         app: app, target: target, element: request.targetElement,
         tier1BoundTheTarget: tier1BoundTheTarget, takeID: request.takeID, bundleId: bundleId,
