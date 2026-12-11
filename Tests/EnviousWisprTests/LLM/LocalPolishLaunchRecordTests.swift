@@ -601,7 +601,10 @@ struct LocalPolishLaunchRecordTests {
     await manager.stop()
   }
 
-  @Test("a startup death keeps its repair eligibility before watch registration", arguments: [0, SIGBUS, SIGTERM])
+  // Use SIGALRM rather than SIGBUS: both take the same `.crashPolicy` branch, but SIGBUS
+  // writes a macOS Python crash report and pops a "Python quit unexpectedly" dialog on every
+  // test run. `EGOneOutsideStopRecoveryTests.classificationAllowlist` covers SIGBUS directly.
+  @Test("a startup death keeps its repair eligibility before watch registration", arguments: [0, SIGALRM, SIGTERM])
   func diesWhileRegistrationIsPending(signal: Int32) async throws {
     let fixture = try Fixture()
     defer { fixture.cleanup() }
