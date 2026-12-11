@@ -174,6 +174,7 @@ echo "Step 0: shallow=$(git rev-parse --is-shallow-repository)"
 **`REFS_OK`, `MAIN_SHA` and `RELEASE_TAGS` (#5300 Part 2 inputs).** Set once, right after the block above:
 ```bash
 REFS_OK=false; MAIN_SHA=""; RELEASE_TAGS=""
+rm -f /tmp/tik-refs.txt /tmp/tik-release-tags.txt   # a missing file reads as REFS_OK=false
 if git fetch --tags origin '+refs/heads/main:refs/remotes/origin/main' 2>/dev/null \
    && [ "$(git rev-parse --is-shallow-repository)" = "false" ] \
    && MAIN_SHA=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}' 2>/dev/null) \
@@ -183,17 +184,22 @@ if git fetch --tags origin '+refs/heads/main:refs/remotes/origin/main' 2>/dev/nu
   # annotated tag; a lightweight tag has only the plain line.
   RELEASE_TAGS=$(printf '%s\n' "$REMOTE" | awk '{sub("refs/tags/","",$2); sub(/\^\{\}$/,"",$2); print $2}' \
     | awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | sort -uV)   # the helper's canonical form only
-  OK=true; : > /tmp/tik-release-tags.txt
+  OK=true; : > /tmp/tik-release-tags.new || OK=false
   for T in $RELEASE_TAGS; do
     R=$(printf '%s\n' "$REMOTE" | awk -v t="refs/tags/$T^{}" '$2==t{print $1}')
     [ -n "$R" ] || R=$(printf '%s\n' "$REMOTE" | awk -v t="refs/tags/$T" '$2==t{print $1}')
     C=$(git rev-parse --verify "$T^{commit}" 2>/dev/null) || { OK=false; break; }
     [ "$C" = "$R" ] || { OK=false; break; }   # local tag must match origin's commit
-    printf '%s %s\n' "$T" "$C" >> /tmp/tik-release-tags.txt
+    printf '%s %s\n' "$T" "$C" >> /tmp/tik-release-tags.new || { OK=false; break; }
   done
-  [ -n "$RELEASE_TAGS" ] && [ "$OK" = true ] && REFS_OK=true
+  [ -n "$RELEASE_TAGS" ] && [ "$OK" = true ] \
+    && mv -f /tmp/tik-release-tags.new /tmp/tik-release-tags.txt && REFS_OK=true
 fi
-printf '%s\n%s\n' "$REFS_OK" "$MAIN_SHA" > /tmp/tik-refs.txt
+# publish REFS_OK=true only when both files were written; any failure leaves them absent
+if [ "$REFS_OK" = true ] && printf '%s\n%s\n' "$REFS_OK" "$MAIN_SHA" > /tmp/tik-refs.new \
+   && mv -f /tmp/tik-refs.new /tmp/tik-refs.txt; then :; else
+  REFS_OK=false; rm -f /tmp/tik-refs.txt /tmp/tik-release-tags.txt
+fi
 echo "Step 0: REFS_OK=$REFS_OK MAIN_SHA=$MAIN_SHA tags=$(wc -l < /tmp/tik-release-tags.txt 2>/dev/null)"
 ```
 Shell variables do not survive between tool calls, so step 6.6 reads this snapshot back from the two files: `/tmp/tik-refs.txt` (line 1 `REFS_OK`, line 2 `MAIN_SHA`) and `/tmp/tik-release-tags.txt` (one `vX.Y.Z <commit id>` per line, numeric order). A missing or unreadable file counts as `REFS_OK=false`. Never rebuild them later in the run.
@@ -437,7 +443,7 @@ Returns `{verdict, family, reason, dev_count, event_count, severity, severity_ba
 - `digest` (`undecidable`) → do not create; append one `DEV_DIGEST` line, exactly: `could not check duplicates for {shortId}`; add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
 - `suppress` (`suppress-synthetic`) → do not create; log one line; add shortId to `WRITTEN_THIS_RUN`; skip Steps 7-8.
 
-**6.6. Closed-link hold and old-release wait (#5300, founder 2026-12-10).** Runs only when step 6.5 returned `create`, the step 6.5 fetch succeeded, `REFS_OK` read from `/tmp/tik-refs.txt` is `true`, `link_disposition` is `selected` or `none`, and Step 2.6's own search finished with no error, `incomplete_results` was not `true`, and every result it found was read (a total above the page read, a failure or a partial result leaves the search incomplete even when Step 2.6b finds nothing). Otherwise go to Step 7 with the step 6.5 result. Keep the step 6.5 result, severity and any Step 1.5 cap as the SAVED result: every failure below uses it.
+**6.6. Closed-link hold and old-release wait (#5300, founder 2026-12-10).** Runs only when step 6.5 returned `create`, the step 6.5 fetch succeeded, `REFS_OK` read from `/tmp/tik-refs.txt` is `true`, `link_disposition` is `selected` or `none`, and Step 2.6's own search, when it ran, finished with no error, `incomplete_results` was not `true`, and every result it found was read (a total above the page read, a failure or a partial result leaves the search incomplete even when Step 2.6b finds nothing). A Step 2.6 search skipped because the event has no search term (no function, filename, type or culprit) does not block this step. Otherwise go to Step 7 with the step 6.5 result. Keep the step 6.5 result, severity and any Step 1.5 cap as the SAVED result: every failure below uses it.
 1. **Fix lookup, only when `link_disposition` is `selected`.** Read `#{closed_target}` (`mcp__github__issue_read` methods `get` and `get_comments`, every page). Set the receipts aside (`created_at` and the `tik-receipt key=...` value of each) for the throttle in item 4, then drop them from everything below. Not closed, or any read failure → `linked_fix: null`. Otherwise find its fix commit with Path C step 2a-2b's rules, READ ONLY (no Path C write, no reopen helper): the newest `tik-close` stamp that `--stamp-check` (policy 2) calls `trusted` gives `fix-commit` only when its `class` is `fixed` or `fixed-merged-unreleased` and, when it names a release, that release is in `/tmp/tik-release-tags.txt` and `git merge-base --is-ancestor <sha> <that tag's saved commit id>` exits 0 (the `tag_contains_sha` you pass to `--stamp-check` here comes from that saved commit id; a tag missing from the saved list is unknown → `linked_fix: null`) (any other class, such as `duplicate` or `not-a-bug` → `linked_fix: null`); with no stamp at all, a bare SHA in the closing comment. The stamp or SHA comment must be the newest such comment on the issue, no comment after it may carry `decision=reopened` or start `**Reopening`, its `created_at` must be within 10 minutes of the issue's CURRENT `closed_at` (either side: an older stamp belongs to an earlier close, and a later reopen and reclose moves `closed_at`), and the issue's `state_reason` must be `completed` (any letter case; `not_planned`, `duplicate` or missing → the latest close does not claim a fix); otherwise `linked_fix: null`. Expand the SHA to 40 characters (`git rev-parse --verify "<sha>^{commit}"`) and require `git merge-base --is-ancestor <sha> "$MAIN_SHA"` exit 0, else `linked_fix: null`. `fix_tag` = the first tag in `/tmp/tik-release-tags.txt` order for which `git merge-base --is-ancestor <sha> <that tag's saved commit id>` exits 0, or `null` when none does (a nonzero exit other than 1 → `linked_fix: null`). For every distinct production release in the saved pages, map `com.enviouswispr.app@A.B.C` to `vA.B.C` and run `git merge-base --is-ancestor <sha> <that tag's saved commit id>` and record `contains["vA.B.C"]` = `true` for exit 0, `false` for exit 1, and leave the key out for any other exit or a tag not in the saved list. Then `linked_fix` = `{"target": closed_target, "fix_sha": <40 hex>, "fix_tag": ..., "contains": {...}}`.
 2. **Second helper call.** Write the step 6.5 input again with `"policy_version": 3` plus `"refs_ok": true`, `"release_tags": <the tag names from /tmp/tik-release-tags.txt, as a JSON list>`, `"link_disposition": ...`, `"closed_target": ...` and `"linked_fix": ...` (`null` when not looked up), and run `python3 workers/sentry-triage/tik_eligibility.py --create < "$CREATE_INPUT_V3"`. A non-zero exit, unparseable output, or a `verdict` other than `create`, `hold-on-closed` or `digest-old-release` → log `step 6.6 failed for {shortId}` and go to Step 7 with the SAVED result.
 3. `create` → Step 7 with the SAVED severity and cap. If it carries `link_reference`, use that line instead of the plain `Previously linked to #N (closed)` reference.

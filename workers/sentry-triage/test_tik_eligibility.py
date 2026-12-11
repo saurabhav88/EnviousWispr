@@ -1669,8 +1669,9 @@ def test_v3_prompt_wiring_is_present():
     assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
     assert "proceed to step 6.6 first" in p and "step 6.6 either did not apply or sent it here" in p
     assert "refs/heads/main:refs/remotes/origin/main" in p
-    assert "Step 2.6's own search finished with no error" in p
+    assert "Step 2.6's own search, when it ran, finished with no error" in p
     assert "`incomplete_results` was not `true`" in p
+    assert "skipped because the event has no search term" in p and "mv -f /tmp/tik-refs.new /tmp/tik-refs.txt" in p
     assert "within 10 minutes of the issue's CURRENT `closed_at`" in p and "`state_reason` must be `completed`" in p
     assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
     assert "only when its `class` is `fixed` or `fixed-merged-unreleased`" in p and "receipt pending" in p
