@@ -64,9 +64,15 @@ package final class KeyboardListenerIngress: Sendable {
     /// The Record and translate eligibility revision the press was classified under (#5005 §3.9
     /// R3-3): a Translate press is stale once eligibility has changed, even if it is back on.
     package var translateEligibilityRevision: UInt64 = 0
-    /// True when this toggle edge came from a Sticky Keys locked-to-clear (`S2 -> S0`) release
-    /// (#5060). Main suppresses it when Universal Access already reports Sticky Keys off.
-    package var isStickyUnlockToggle = false
+    /// Sticky Keys Toggle phase transition that produced this main-thread toggle edge (#5060).
+    package enum StickyEdgeKind: Sendable, Equatable {
+      case latchFromClear
+      case lockOrRepeat
+      case unlockToClear
+    }
+
+    package var stickyEdgeKind: StickyEdgeKind?
+    package var isStickyUnlockToggle: Bool { stickyEdgeKind == .unlockToClear }
   }
 
   /// Closed 4-state Sticky Keys phase machine for an eligible bare Option/Control Toggle record
@@ -552,10 +558,10 @@ package final class KeyboardListenerIngress: Sendable {
       // empty and 5 s reconciliation sweeps never fabricate releases for latched/locked keys.
       let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
       let bothSidesHeld = (event.rawFlags & info.familySideBits) == info.familySideBits
-      func emitToggle(isStickyUnlockToggle: Bool = false) {
+      func emitToggle(_ kind: MainEdge.StickyEdgeKind) {
         var edge = mainEdge(.record, info.keyCode, isPress: true, classification.generation)
         edge.translateEligibilityRevision = classification.translateEligibilityRevision
-        edge.isStickyUnlockToggle = isStickyUnlockToggle
+        edge.stickyEdgeKind = kind
         s.pending.append(.main(edge))
       }
       switch s.stickyPhase {
@@ -569,7 +575,7 @@ package final class KeyboardListenerIngress: Sendable {
         if familyOn {
           s.stickyPhase = .latched(info: info, physicalOverlap: bothSidesHeld)
           s.phaseGeneration &+= 1
-          emitToggle()
+          emitToggle(.latchFromClear)
         }
         return .consume
       case .latched(_, let physicalOverlap):
@@ -584,7 +590,7 @@ package final class KeyboardListenerIngress: Sendable {
           } else if !physicalOverlap {
             s.stickyPhase = .locked(info: info, repeats: 1)
             s.phaseGeneration &+= 1
-            emitToggle()
+            emitToggle(.lockOrRepeat)
           }
           return .consume
         } else {
@@ -598,11 +604,11 @@ package final class KeyboardListenerIngress: Sendable {
         if familyOn {
           s.stickyPhase = .locked(info: info, repeats: repeats + 1)
           s.phaseGeneration &+= 1
-          emitToggle()
+          emitToggle(.lockOrRepeat)
         } else {
           s.stickyPhase = .clear
           s.phaseGeneration &+= 1
-          emitToggle(isStickyUnlockToggle: true)
+          emitToggle(.unlockToClear)
         }
         return .consume
       }

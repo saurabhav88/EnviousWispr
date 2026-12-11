@@ -127,6 +127,13 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   nonisolated let keyStates = OSAllocatedUnfairLock<[UInt16: KeyStateTracker.Reading]>(
     initialState: [:])
 
+  /// Connected HID keyboard registry IDs reported to `HotkeyService` (#5060).
+  nonisolated let connectedKeyboards = OSAllocatedUnfairLock<Set<UInt64>>(initialState: [1])
+
+  func connectedKeyboardIDs() -> Set<UInt64> {
+    connectedKeyboards.withLock { $0 }
+  }
+
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] {
     let states = keyStates
     return { keys in

@@ -2,6 +2,8 @@ import AppKit
 import Carbon
 import EnviousWisprServices
 import Foundation
+import IOKit
+import IOKit.hid
 
 /// The Carbon and event-tap calls that actually reach the desktop (#2455 C2, #3544).
 ///
@@ -189,6 +191,49 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
       }
       return answers
     }
+  }
+
+  /// Active HID keyboard `IORegistry` entry IDs (`kHIDPage_GenericDesktop` / `kHIDUsage_GD_Keyboard`,
+  /// excluding mice, trackpads, and consumer-control audio devices), read on `@MainActor` without
+  /// opening any HID device or triggering Input Monitoring (#5060).
+  package func connectedKeyboardIDs() -> Set<UInt64> {
+    var iter: io_iterator_t = 0
+    guard
+      IOServiceGetMatchingServices(
+        kIOMainPortDefault, IOServiceMatching("IOHIDEventDriver"), &iter) == KERN_SUCCESS
+    else { return [] }
+    defer { IOObjectRelease(iter) }
+    var ids: Set<UInt64> = []
+    while case let service = IOIteratorNext(iter), service != 0 {
+      defer { IOObjectRelease(service) }
+      let primaryPage =
+        IORegistryEntryCreateCFProperty(
+          service, "PrimaryUsagePage" as CFString, kCFAllocatorDefault, 0
+        )?.takeRetainedValue() as? Int
+      let primaryUsage =
+        IORegistryEntryCreateCFProperty(
+          service, "PrimaryUsage" as CFString, kCFAllocatorDefault, 0
+        )?.takeRetainedValue() as? Int
+      let isKeyboard: Bool
+      if primaryPage == kHIDPage_GenericDesktop && primaryUsage == kHIDUsage_GD_Keyboard {
+        isKeyboard = true
+      } else {
+        let pairs =
+          IORegistryEntryCreateCFProperty(
+            service, "DeviceUsagePairs" as CFString, kCFAllocatorDefault, 0
+          )?.takeRetainedValue() as? [[String: Any]] ?? []
+        isKeyboard = pairs.contains {
+          ($0["DeviceUsagePage"] as? Int) == kHIDPage_GenericDesktop
+            && ($0["DeviceUsage"] as? Int) == kHIDUsage_GD_Keyboard
+        }
+      }
+      guard isKeyboard else { continue }
+      var entryID: UInt64 = 0
+      if IORegistryEntryGetRegistryEntryID(service, &entryID) == KERN_SUCCESS {
+        ids.insert(entryID)
+      }
+    }
+    return ids
   }
 
   // MARK: - Teardown

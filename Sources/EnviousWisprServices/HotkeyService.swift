@@ -531,6 +531,10 @@ public final class HotkeyService {
   /// (`nil` while no listener ingress is live, so config flips during storm cooldown, retry waits,
   /// or refused-removal orphaned-hold checks never bypass their timers, #5060).
   private var installedListenerIncludesMouseClicks: Bool?
+  /// Connected HID keyboard IDs observed across the current Sticky Keys latch/lock episode so an
+  /// `IOHIDKeyboardFilter::stopStickyKey()` flush on external keyboard disconnect resets cleanly
+  /// without starting recording (#5060).
+  private var stickyLockedKeyboardIDs: Set<UInt64>?
 
   /// Discrete mouse clicks are tapped only while Sticky Keys Toggle tap is actively eligible
   /// (`stickyKeysModifierTap && recordingMode == .toggle` on bare Option or Control, #5060).
@@ -547,6 +551,7 @@ public final class HotkeyService {
       removeKeyboardListener(reason: "sticky_keys_tap")
       installKeyboardListener()
     } else {
+      stickyLockedKeyboardIDs = wantsStickyMouseClickTap ? effects.connectedKeyboardIDs() : nil
       keyboardListenerIngress?.resetStickyTapForConfigChange()
     }
   }
@@ -1651,6 +1656,7 @@ public final class HotkeyService {
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
     installedListenerIncludesMouseClicks = nil
+    stickyLockedKeyboardIDs = nil
     // A listener whose earlier removal was refused (its cleanup ran late) is removed now; until
     // that succeeds no second listener is installed, and the removal is retried.
     if keyboardListenerToken != nil { releaseKeyboardListener(reason: "reinstall") }
@@ -1710,6 +1716,7 @@ public final class HotkeyService {
     case .success(let token):
       keyboardListenerToken = token
       installedListenerIncludesMouseClicks = includeMouseClicks
+      stickyLockedKeyboardIDs = includeMouseClicks ? effects.connectedKeyboardIDs() : nil
       listenerFailureReported = false
       listenerAccessibilityWaitReported = false
       listenerLastFailureUntrusted = false
@@ -1729,6 +1736,7 @@ public final class HotkeyService {
       }
     case .failure(let failure):
       installedListenerIncludesMouseClicks = nil
+      stickyLockedKeyboardIDs = nil
       stickyPasteAllowanceBox.setActiveIngress(nil)
       engine.closeListenerAdmission()
       ingress.close()
@@ -2055,6 +2063,7 @@ public final class HotkeyService {
     keyboardListenerIngress?.close()
     keyboardListenerIngress = nil
     installedListenerIncludesMouseClicks = nil
+    stickyLockedKeyboardIDs = nil
     // Unknown until the next installation's first sample.
     secureInputOn = false
     // A bare-modifier action held now (Paste Last, Copy Last) can no longer see its release: the
@@ -2484,9 +2493,24 @@ public final class HotkeyService {
     case .record, .recordUnpolished, .recordTranslated:
       // Toggle mode only; push-to-talk record goes to the engine on the listener's thread.
       guard edge.isPress, recordingMode == .toggle else { return }
-      // #5060 (§3.4, §12): suppress a Sticky Keys locked-to-clear (`S2 -> S0`) release when macOS
-      // Universal Access already reports Sticky Keys off.
-      if edge.isStickyUnlockToggle, !stickyKeysReader() { return }
+      // #5060 (§3.4, §12): track connected HID keyboards across latch/lock and suppress a Sticky
+      // Keys locked-to-clear (`S2 -> S0`) release when macOS Universal Access reports Sticky Keys
+      // off or an external keyboard disconnected (`IOHIDKeyboardFilter::stopStickyKey()`).
+      switch edge.stickyEdgeKind {
+      case .latchFromClear:
+        stickyLockedKeyboardIDs = effects.connectedKeyboardIDs()
+      case .lockOrRepeat:
+        stickyLockedKeyboardIDs =
+          (stickyLockedKeyboardIDs ?? []).union(effects.connectedKeyboardIDs())
+      case .unlockToClear:
+        let currentKeyboards = effects.connectedKeyboardIDs()
+        let keyboardDisconnected =
+          stickyLockedKeyboardIDs.map { !$0.isSubset(of: currentKeyboards) } ?? false
+        stickyLockedKeyboardIDs = nil
+        if !stickyKeysReader() || keyboardDisconnected { return }
+      case nil:
+        break
+      }
       // #5005 §3.9 R3-3: a Translate press classified before an eligibility change is stale.
       guard
         engine.translateWorkIsCurrent(

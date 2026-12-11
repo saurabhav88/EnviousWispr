@@ -257,6 +257,11 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// any thread (the listener's, typically); a key it cannot read is `.unknown`.
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] { get }
 
+  /// Currently connected HID keyboard registry entry IDs (`GD_Keyboard`), used on `@MainActor` to
+  /// distinguish a real Sticky Keys third-tap unlock from `IOHIDKeyboardFilter::stopStickyKey()`
+  /// flushing a locked modifier when an external keyboard disconnects (#5060).
+  func connectedKeyboardIDs() -> Set<UInt64>
+
   /// Release whatever this token identifies.
   ///
   /// Returns `false` when the framework REFUSED to release it, in which case the
@@ -276,4 +281,6 @@ extension DesktopHotkeyEffects {
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
     installKeyboardListener(includeMouseClicks: false, sink)
   }
+
+  package func connectedKeyboardIDs() -> Set<UInt64> { [] }
 }
