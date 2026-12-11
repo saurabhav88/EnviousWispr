@@ -205,6 +205,11 @@ package final class KeyboardListenerIngress: Sendable {
     /// (macOS posts the transition first; the lock has no echo).
     var awaitingStickyEcho = false
     var stickyPhase: StickyPhase = .clear
+    /// False from install until a transition from a certain state (a latch from clear, a release,
+    /// `ON`/`OFF`, or a HID key without the flag) proves the phase. Until then a
+    /// lock or release clears a latch or lock made unseen, as the Keybinds help says, and never
+    /// toggles.
+    var stickyPhaseKnown = false
     /// A record-family key held down without Sticky Keys, per input path: HID input carries the
     /// merged hardware state, a posted event (Voice Control) only its poster's flags.
     var hardwareFamilyDown = false
@@ -351,6 +356,7 @@ package final class KeyboardListenerIngress: Sendable {
       if let enabled { s.stickyTapEnabled = enabled }
       if let osStickyKeysOn { s.osStickyKeysOn = osStickyKeysOn }
       Self.setStickyPhase(&s, .clear)
+      s.stickyPhaseKnown = false
       s.awaitingStickyEcho = false
       s.hardwareFamilyDown = false
       s.postedFamilyDown = false
@@ -390,19 +396,22 @@ package final class KeyboardListenerIngress: Sendable {
       switch transition {
       case .latched:
         Self.setStickyPhase(&s, .latched)
+        s.stickyPhaseKnown = true
         s.awaitingStickyEcho = true
         queueStickyToggle(&s, info, classification, isUnlock: false)
       case .locked:
         Self.setStickyPhase(&s, .locked)
         s.awaitingStickyEcho = false
-        queueStickyToggle(&s, info, classification, isUnlock: false)
+        if s.stickyPhaseKnown { queueStickyToggle(&s, info, classification, isUnlock: false) }
       case .released:
-        let wasLocked = s.stickyPhase == .locked
+        let toggles = s.stickyPhase == .locked && s.stickyPhaseKnown
         Self.setStickyPhase(&s, .clear)
+        s.stickyPhaseKnown = true
         s.awaitingStickyEcho = true
-        if wasLocked { queueStickyToggle(&s, info, classification, isUnlock: true) }
+        if toggles { queueStickyToggle(&s, info, classification, isUnlock: true) }
       case .reset:
         Self.setStickyPhase(&s, .clear)
+        s.stickyPhaseKnown = true
         s.awaitingStickyEcho = false
         s.hardwareFamilyDown = false
       case nil:
@@ -456,6 +465,7 @@ package final class KeyboardListenerIngress: Sendable {
     if !familyOn {
       if repairFromHID {
         if s.stickyPhase != .clear { setStickyPhase(&s, .clear) }
+        s.stickyPhaseKnown = true
         s.hardwareFamilyDown = false
       }
       return nil
@@ -522,6 +532,9 @@ package final class KeyboardListenerIngress: Sendable {
   /// toggles (#5060). The Sticky Keys phase stays: macOS's next transition corrects it.
   private func handleStickyGap() {
     state.withLock { s in
+      // An echo due before the gap was lost with it; the phase stays (most gaps miss no tap,
+      // Known limit 2c).
+      s.awaitingStickyEcho = false
       s.hardwareFamilyDown = false
       s.postedFamilyDown = false
     }

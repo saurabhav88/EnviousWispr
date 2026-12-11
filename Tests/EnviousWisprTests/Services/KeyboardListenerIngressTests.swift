@@ -1802,6 +1802,20 @@ struct KeyboardListenerIngressTests {
     await Self.replay(preLocked, [.sys(132), .mod(leftOpt, 0x100)], from: 2)
     #expect(Self.toggles(preLocked).isEmpty)
     #expect(preLocked.ingress.snapshotStickyPasteCandidate() == nil)
+
+    // A latch made before the listener started: the two taps that clear it (lock, then release)
+    // start nothing, as the Keybinds help says; the next tap starts recording.
+    let preLatched = Self.stickyRig(osStickyKeysOn: true)
+    await Self.replay(
+      preLatched, [.sys(122), .sys(132), .mod(leftOpt, 0x100), .sys(112), .mod(leftOpt, 0x80120)])
+    #expect(Self.toggles(preLatched) == [false])
+
+    // A missed release echo does not outlive a gap: after it, a plain press toggles.
+    let echoGap = Self.stickyRig(osStickyKeysOn: true)
+    await Self.replay(echoGap, [.sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(132)])
+    await echoGap.notice(.tapReenabled, at: 1)
+    await Self.replay(echoGap, [.mod(rightOpt, 0x80140), .mod(rightOpt, 0x100)], from: 2)
+    #expect(Self.toggles(echoGap) == [false, false, true, false])
   }
 
   @Test("The paste exception, stripping and repair follow the Sticky Keys phase")
