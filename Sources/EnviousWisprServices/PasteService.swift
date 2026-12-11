@@ -143,26 +143,80 @@ public enum PasteService {
     "AXSearchField",
   ]
 
+  /// One live Accessibility attribute read of `element`. The default copier of
+  /// `capturedTargetFacts`, so tests can script and count the reads (#5312).
+  package static func liveCopyAttribute(
+    _ element: AXUIElement, _ attribute: CFString
+  ) -> (AXError, CFTypeRef?) {
+    var value: CFTypeRef?
+    let err = AXUIElementCopyAttributeValue(element, attribute, &value)
+    return (err, value)
+  }
+
   /// Check if an AX element has a text input role (AXTextField, AXTextArea, etc.).
   public static func isTextFieldRole(_ element: AXUIElement) -> Bool {
-    var roleRef: CFTypeRef?
-    let err = AXUIElementCopyAttributeValue(
-      element, kAXRoleAttribute as CFString, &roleRef
-    )
-    guard err == .success, let role = roleRef as? String else { return false }
+    isTextRole(readRawRole(element, copyAttribute: liveCopyAttribute))
+  }
+
+  /// What the paste path reads from the captured element before it classifies focus: the
+  /// text-role decision and the privacy-safe diagnostics. The one owner of that acquisition
+  /// (#5312); `isTextFieldRole` and this share `readRawRole` and `isTextRole`.
+  ///
+  /// Ordinary apps: ONE role read decides and reports (#5312, Sentry ENVIOUSWISPR-CG: each extra
+  /// read of a busy app's element can hold the main thread). The subrole is not read; it only
+  /// changes routing inside `classifyPasteFocus`'s keystroke-forwarding branch.
+  /// Keystroke-forwarding apps (remote desktop, Screen Sharing, VMs): today's reads in today's
+  /// order. The second role read is load-bearing there: when read 1 fails and read 2 returns
+  /// `AXSharedScreen`, the classifier can still choose `.remoteSession`.
+  package static func capturedTargetFacts(
+    _ element: AXUIElement,
+    keystrokeForwarding: Bool,
+    copyAttribute: (AXUIElement, CFString) -> (AXError, CFTypeRef?) =
+      PasteService.liveCopyAttribute
+  ) -> (roleIsTextField: Bool, diagnostics: PasteElementDiagnostics) {
+    let decidingRole = readRawRole(element, copyAttribute: copyAttribute)
+    let roleIsTextField = isTextRole(decidingRole)
+    guard keystrokeForwarding else {
+      return (roleIsTextField, ordinaryDiagnostics(decidingRole))
+    }
+    let diagnostics = capturedElementDiagnostics(element, copyAttribute: copyAttribute)
+    return (roleIsTextField, diagnostics)
+  }
+
+  /// Ordinary-app report from the deciding role read. `not_read`: the subrole was skipped on
+  /// purpose, distinct from `missing` (read, absent) and `unavailable` (read failed).
+  private static func ordinaryDiagnostics(
+    _ read: (error: AXError, value: CFTypeRef?)
+  ) -> PasteElementDiagnostics {
+    guard
+      read.error == .success,
+      let role = PasteElementDiagnostics.sanitizedAXAttribute(read.value as? String)
+    else {
+      return .unavailable
+    }
+    return PasteElementDiagnostics(
+      role: role, subrole: nil, roleSource: "captured_target", subroleStatus: "not_read",
+      subroleRead: .unreadable)
+  }
+
+  private static func readRawRole(
+    _ element: AXUIElement, copyAttribute: (AXUIElement, CFString) -> (AXError, CFTypeRef?)
+  ) -> (error: AXError, value: CFTypeRef?) {
+    let (err, value) = copyAttribute(element, kAXRoleAttribute as CFString)
+    return (err, value)
+  }
+
+  private static func isTextRole(_ read: (error: AXError, value: CFTypeRef?)) -> Bool {
+    guard read.error == .success, let role = read.value as? String else { return false }
     return textRoles.contains(role)
   }
 
   /// Reads privacy-safe role metadata from the captured AX element handle.
   /// This is queried at paste time, not snapshotted at recording start.
-  public static func capturedElementDiagnostics(_ element: AXUIElement?) -> PasteElementDiagnostics
-  {
-    guard let element else { return .missing }
-
-    var roleRef: CFTypeRef?
-    let roleErr = AXUIElementCopyAttributeValue(
-      element, kAXRoleAttribute as CFString, &roleRef
-    )
+  private static func capturedElementDiagnostics(
+    _ element: AXUIElement, copyAttribute: (AXUIElement, CFString) -> (AXError, CFTypeRef?)
+  ) -> PasteElementDiagnostics {
+    let (roleErr, roleRef) = readRawRole(element, copyAttribute: copyAttribute)
     guard
       roleErr == .success,
       let role = PasteElementDiagnostics.sanitizedAXAttribute(roleRef as? String)
@@ -170,10 +224,7 @@ public enum PasteService {
       return .unavailable
     }
 
-    var subroleRef: CFTypeRef?
-    let subroleErr = AXUIElementCopyAttributeValue(
-      element, kAXSubroleAttribute as CFString, &subroleRef
-    )
+    let (subroleErr, subroleRef) = copyAttribute(element, kAXSubroleAttribute as CFString)
     let subrole =
       subroleErr == .success
       ? PasteElementDiagnostics.sanitizedAXAttribute(subroleRef as? String)

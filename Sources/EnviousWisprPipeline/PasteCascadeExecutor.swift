@@ -294,7 +294,7 @@ internal enum PasteFocusClassification: Equatable {
 }
 
 /// Pure classification helper. Extracted for unit testing — the live cascade
-/// provides the inputs from `request.targetElement` and `isTextFieldRole`.
+/// provides the inputs from `request.targetElement` and `PasteService.capturedTargetFacts`.
 ///
 /// #729: when the focused element is non-text AND the target app is a known
 /// web-wrapper packager (Pake / Tauri), classify as `.missing` instead of
@@ -1012,8 +1012,35 @@ internal final class PasteCascadeExecutor {
         elementPresent: true, roleIsTextField: false, targetBundleID: nil)
       targetDiagnostics = .unavailable
     } else if let element = request.targetElement {
-      let roleIsTextField = PasteService.isTextFieldRole(element)
-      targetDiagnostics = PasteService.capturedElementDiagnostics(element)
+      #if DEBUG
+        // #5312 Live UAT: the pre-classification read block on the monotonic clock, with the
+        // copier calls it made and their AXError results. PIDs are read after the block so they
+        // are not timed; the log write is queued, never awaited here.
+        var probeResults: [Int32] = []
+        let probeStart = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        let targetFacts = PasteService.capturedTargetFacts(
+          element, keystrokeForwarding: isRemoteDesktopTarget,
+          copyAttribute: { probed, attribute in
+            let reply = PasteService.liveCopyAttribute(probed, attribute)
+            probeResults.append(reply.0.rawValue)
+            return reply
+          })
+        let probeEnd = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        var probeElementPid: pid_t = -1
+        if AXUIElementGetPid(element, &probeElementPid) != .success { probeElementPid = -1 }
+        let probeLine =
+          "PASTE_TARGET_READS take=\(request.takeID ?? "none") start=\(probeStart) end=\(probeEnd) "
+          + "ms=\(String(format: "%.3f", Double(probeEnd - probeStart) / 1_000_000)) "
+          + "calls=\(probeResults.count) "
+          + "results=\(probeResults.map(String.init).joined(separator: ",")) "
+          + "elementPid=\(probeElementPid) targetPid=\(request.targetApp?.processIdentifier ?? -1)"
+        Task { await AppLogger.shared.log(probeLine, level: .info, category: "PasteTiming") }
+      #else
+        let targetFacts = PasteService.capturedTargetFacts(
+          element, keystrokeForwarding: isRemoteDesktopTarget)
+      #endif
+      let roleIsTextField = targetFacts.roleIsTextField
+      targetDiagnostics = targetFacts.diagnostics
       let screenSharingState: PasteService.ScreenSharingClipboardState
       if SelectionAcquisition.isScreenSharing(targetBundleID),
         !roleIsTextField,
