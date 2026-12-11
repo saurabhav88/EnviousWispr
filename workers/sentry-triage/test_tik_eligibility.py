@@ -2330,6 +2330,23 @@ def test_v3_event_ids_must_be_present_and_unique():
         assert dc3([e])["verdict"] == "create", bad
 
 
+def test_v3_every_crash_source_keeps_filing():
+    def thr(crashed):
+        e = old("2.5.5")
+        e["entries"] = [{"type": "threads", "data": {"values": [{"crashed": False}, {"crashed": crashed}]}}]
+        return e
+    def tag(k, v):
+        e = old("2.5.5"); e["tags"] = e["tags"] + [{"key": k, "value": v}]
+        return e
+    for e in (thr(True), thr("true"), thr(None), tag("handled", "no"), tag("handled", None),
+              tag("mechanism", "signal"), tag("mechanism", 3)):
+        assert dc3([e])["verdict"] == "create", e
+        assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", e
+    ok = thr(False)
+    ok["tags"] = ok["tags"] + [{"key": "handled", "value": "yes"}, {"key": "mechanism", "value": "generic"}]
+    assert dc3([ok])["verdict"] == "digest-old-release"
+
+
 def _run_all():
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

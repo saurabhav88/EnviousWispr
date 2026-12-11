@@ -1409,7 +1409,8 @@ _CRASH_MECHANISMS = {"mach", "signal", "nsexception", "cpp_exception"}
 
 
 def _v3_crash_signal(raw: dict) -> bool:
-    """True when the event is, or may be, a crash: a fatal level anywhere, an
+    """True when the event is, or may be, a crash: a fatal level anywhere, a
+    `handled` tag other than yes, a crash `mechanism` tag, a crashed thread, an
     exception value with `handled: false`, a crash mechanism type, or `signal` /
     `mach_exception` crash metadata (judged by key presence, as the freeze gate does).
     Unreadable exception data counts as a crash: it cannot prove the absence of one."""
@@ -1417,6 +1418,18 @@ def _v3_crash_signal(raw: dict) -> bool:
                                  if isinstance(t, dict) and t.get("key") == "level"]
     if any(isinstance(v, str) and v.strip().lower() == "fatal" for v in lvls):
         return True
+    # Every place Sentry records a crash, checked together (codex review r1-r12
+    # found them one at a time): event and tag level, the `handled` and `mechanism`
+    # tags, each exception mechanism, and each thread's `crashed` flag. In the 872
+    # saved backtest events `crashed: true` and tag `handled: no` matched exactly.
+    for t in raw.get("tags") or []:
+        if not isinstance(t, dict):
+            return True
+        k, v = t.get("key"), t.get("value")
+        if k == "handled" and not (isinstance(v, str) and v.strip().lower() == "yes"):
+            return True
+        if k == "mechanism" and (not isinstance(v, str) or v.strip().lower() in _CRASH_MECHANISMS):
+            return True
     entries = raw.get("entries")
     if not isinstance(entries, list):
         return True   # missing or unreadable entries cannot rule out a crash
@@ -1426,6 +1439,15 @@ def _v3_crash_signal(raw: dict) -> bool:
         et = e.get("type")
         if not isinstance(et, str):
             return True   # an untyped entry may hold crash data we cannot place
+        if et == "threads":
+            data = e.get("data")
+            threads = data.get("values") if isinstance(data, dict) else None
+            if not isinstance(threads, list):
+                return True
+            for th in threads:
+                if not isinstance(th, dict) or th.get("crashed", False) is not False:
+                    return True   # crashed, or an unreadable flag
+            continue
         if et != "exception":
             continue
         data = e.get("data")
