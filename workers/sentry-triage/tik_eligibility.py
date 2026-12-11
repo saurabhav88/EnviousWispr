@@ -1436,9 +1436,12 @@ def _v3_crash_signal(raw: dict) -> bool:
                 continue
             if not isinstance(mech, dict):
                 return True
-            if mech.get("handled") is False:
-                return True
+            h = mech.get("handled")
+            if h is False or (h is not None and not isinstance(h, bool)):
+                return True   # unhandled, or an unreadable answer
             t = mech.get("type")
+            if t is not None and not isinstance(t, str):
+                return True
             if isinstance(t, str) and t.strip().lower() in _CRASH_MECHANISMS:
                 return True
             meta = mech.get("meta")

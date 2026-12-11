@@ -1660,7 +1660,6 @@ def test_v3_prompt_wiring_is_present():
     assert "a receipt-only search hit is not a candidate" in p
     assert "**6.6. Closed-link hold and old-release wait (#5300" in p
     assert "every failure below uses it" in p and "go to Step 7 with the SAVED result" in p
-    assert "no later than the issue's `closed_at` plus 10 minutes" in p
     assert "re-read `#{closed_target}` state and `closed_at` now, even if the receipt will be throttled" in p
     assert "Never reopen, relabel or edit the closed issue." in p
     assert "<!-- tik-receipt key={shortId}|{receipt_key} -->" in p
@@ -1670,6 +1669,7 @@ def test_v3_prompt_wiring_is_present():
     assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
     assert "proceed to step 6.6 first" in p and "step 6.6 either did not apply or sent it here" in p
     assert "refs/heads/main:refs/remotes/origin/main" in p
+    assert "within 10 minutes of the issue's CURRENT `closed_at`" in p and "`state_reason` must be `completed`" in p
     assert "a tag missing from the saved list is unknown" in p and "the helper's canonical form only" in p
     assert "only when its `class` is `fixed` or `fixed-merged-unreleased`" in p and "receipt pending" in p
     assert "Set the receipts aside" in p and "one of the receipts set aside in item 1" in p
@@ -2273,6 +2273,16 @@ def test_v3_review_round4_unreadable_keeps_filing():
 def test_v3_release_tag_list_must_be_clean():
     for tags in (TAGS + ["v2.7.0-beta"], TAGS + [None], TAGS + ["2.7.0"]):
         assert dc3([old("2.5.5")], release_tags=tags)["verdict"] == "create", tags
+
+
+def test_v3_unreadable_mechanism_fields_keep_filing():
+    for mech in ({"type": "generic", "handled": "false"}, {"type": "generic", "handled": 0},
+                 {"type": 5}, {"type": "generic", "handled": None}):
+        e = fev(release="com.enviouswispr.app@2.5.5", mech=mech)
+        want = "digest-old-release" if mech.get("handled", 1) is None else "create"
+        assert dc3([e])["verdict"] == want, mech
+        if want == "create":
+            assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", mech
 
 
 def _run_all():
