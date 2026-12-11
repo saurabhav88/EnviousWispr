@@ -1667,6 +1667,8 @@ def test_v3_prompt_wiring_is_present():
     assert "Never put a `sentry-issue-id`, `agent:sentry-triage` or `tik-close` marker in a receipt." in p
     assert "held on closed #N {shortId}" in p and "old release only {shortId}" in p
     assert "DIGEST LINE: <line>" in p
+    assert "/tmp/tik-refs.txt" in p and "/tmp/tik-release-tags.txt" in p and "Never rebuild them later in the run." in p
+    assert "Set the receipts aside" in p and "one of the receipts set aside in item 1" in p
     receipt = p.split("Receipt comment (step 6.6 only", 1)[1].split("```", 2)[1]
     assert "agent:sentry-triage" not in receipt and "sentry-issue-id" not in receipt
     assert "\u2014" not in receipt and "\u2013" not in receipt
@@ -2173,6 +2175,28 @@ def test_v3_receipt_comment_is_not_link_evidence():
 def test_v3_link_route_v2_output_unchanged():
     out = lr([cand(4898, state="closed")])
     assert "link_disposition" not in out and "closed_target" not in out
+
+
+def test_v3_native_crash_metadata_never_waits():
+    mach = fev(release="com.enviouswispr.app@2.5.5", mech={"type": "mach", "meta": {"mach_exception": {}}})
+    assert dc3([mach])["verdict"] == "create"
+    assert dc3([mach], **linked({"v2.5.5": False}))["link_outcome"] == "file-new"
+    for mech in ({"type": "generic", "handled": False}, {"type": "nsexception"},
+                 {"type": "generic", "meta": {"signal": {"number": 6}}}, {"type": "generic", "meta": "x"}):
+        assert dc3([fev(release="com.enviouswispr.app@2.5.5", mech=mech)])["verdict"] == "create", mech
+    handled = fev(release="com.enviouswispr.app@2.5.5", mech={"type": "generic", "handled": True})
+    assert dc3([handled])["verdict"] == "digest-old-release"
+    bad = fev(release="com.enviouswispr.app@2.5.5")
+    bad["entries"] = "x"
+    assert dc3([bad])["verdict"] == "create"
+
+
+def test_v3_malformed_release_source_is_not_absent():
+    for rel in ({"version": None}, {"version": 5}, {}, 7):
+        e = old("2.5.5")
+        e["release"] = rel
+        assert dc3([e])["verdict"] == "create", rel
+        assert dc3([e], **linked({"v2.5.5": False}))["verdict"] == "create", rel
 
 
 def _run_all():

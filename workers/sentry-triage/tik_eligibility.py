@@ -1370,14 +1370,60 @@ def _v3_level(raw: dict):
     return vals[0]
 
 
+_CRASH_MECHANISMS = {"mach", "signal", "nsexception", "cpp_exception"}
+
+
+def _v3_crash_signal(raw: dict) -> bool:
+    """True when the event is, or may be, a crash: a fatal level anywhere, an
+    exception value with `handled: false`, a crash mechanism type, or `signal` /
+    `mach_exception` crash metadata (judged by key presence, as the freeze gate does).
+    Unreadable exception data counts as a crash: it cannot prove the absence of one."""
+    for lvl in (raw.get("level"), _tag(raw, "level")):
+        if isinstance(lvl, str) and lvl.strip().lower() == "fatal":
+            return True
+    entries = raw.get("entries")
+    if entries is None:
+        return False
+    if not isinstance(entries, list):
+        return True
+    for e in entries:
+        if not isinstance(e, dict):
+            return True
+        if e.get("type") != "exception":
+            continue
+        data = e.get("data")
+        values = data.get("values") if isinstance(data, dict) else None
+        if not isinstance(values, list):
+            return True
+        for v in values:
+            if not isinstance(v, dict):
+                return True
+            mech = v.get("mechanism")
+            if mech is None:
+                continue
+            if not isinstance(mech, dict):
+                return True
+            if mech.get("handled") is False:
+                return True
+            t = mech.get("type")
+            if isinstance(t, str) and t.strip().lower() in _CRASH_MECHANISMS:
+                return True
+            meta = mech.get("meta")
+            if meta is not None and (not isinstance(meta, dict)
+                                     or "signal" in meta or "mach_exception" in meta):
+                return True
+    return False
+
+
 def _v3_release(raw: dict, catalog_tags: set):
     """The event's release as its catalog tag `vA.B.C`, or None when missing,
     malformed, contradicted by the `release` tag, or not a tag in the catalog."""
     top = raw.get("release")
-    if isinstance(top, dict):
-        top = top.get("version")
     vals = []
     if top is not None:
+        # a present release source must be readable; a malformed one is never absent
+        if isinstance(top, dict):
+            top = top.get("version")
         if not isinstance(top, str):
             return None
         vals.append(normalize_version(top))
@@ -1413,6 +1459,8 @@ def _v3_cohort(data: dict, catalog):
             return None, "an event's level is missing or conflicting"
         if rel is None:
             return None, "an event's release is missing, conflicting or not a known tag"
+        if _v3_crash_signal(e):
+            level = "fatal"   # any crash signal is treated as a crash
         cohort.append((level, rel))
     if not cohort:
         return None, "no production events"
