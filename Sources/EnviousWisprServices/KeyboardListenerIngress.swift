@@ -441,20 +441,20 @@ package final class KeyboardListenerIngress: Sendable {
     }
   }
 
-  /// The family bits to strip from a HID key, HID modifier or click while the family is latched,
-  /// locked or held, or nil. A HID key without the family flag proves the family is up, which repairs a
+  /// The family bits to strip from a HID key, modifier or click while the family is latched, locked
+  /// or held, or nil. A HID key without the family flag proves the family is up, which repairs a
   /// phase whose release was missed.
   private static func stickyStripBits(
     _ s: inout State, _ event: KeyEventValue, _ info: StickyKeysModifierPolicy.FamilyInfo,
     repairFromHID: Bool
   ) -> UInt64? {
     guard s.stickyTapEnabled, s.stickyFamily == info else { return nil }
-    // A posted key or modifier (Voice Control) carries only its poster's flags, never the
-    // keyboard's latch (measured): its Option is the poster's own chord, so leave it.
-    guard event.isHardwareHID || event.kind == .mouseClick else { return nil }
+    // A posted event (Voice Control, a utility's Control-click) carries only its poster's flags,
+    // never the keyboard's latch (measured for keys): its modifier is the poster's own, so leave it.
+    guard event.isHardwareHID else { return nil }
     let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
     if !familyOn {
-      if repairFromHID, event.isHardwareHID {
+      if repairFromHID {
         if s.stickyPhase != .clear { setStickyPhase(&s, .clear) }
         s.hardwareFamilyDown = false
       }
@@ -463,7 +463,7 @@ package final class KeyboardListenerIngress: Sendable {
     if s.stickyPhase == .clear, !s.hardwareFamilyDown {
       // HID input carrying the family flag while Sticky Keys is on: a latch or lock made before
       // this listener saw its transition (install, tap gap). Treat it as latched, with no toggle.
-      guard event.isHardwareHID, s.osStickyKeysOn else { return nil }
+      guard s.osStickyKeysOn else { return nil }
       setStickyPhase(&s, .latched)
     }
     return info.stripBits

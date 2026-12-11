@@ -1575,6 +1575,7 @@ struct KeyboardListenerIngressTests {
     case postedDown(UInt64)
     case up(UInt64)
     case click(UInt64)
+    case postedClick(UInt64)
   }
 
   /// Option family strip bits: `.maskAlternate` plus both side bits.
@@ -1620,6 +1621,9 @@ struct KeyboardListenerIngressTests {
         value = KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: flags, timestamp: 500 + t)
       case .click(let flags):
         value = KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: flags, timestamp: 500 + t)
+      case .postedClick(let flags):
+        value = KeyEventValue(
+          kind: .mouseClick, keyCode: 0, rawFlags: flags, timestamp: 500 + t, isHardwareHID: false)
       }
       answers.append(await rig.answer(value, at: t))
     }
@@ -1685,7 +1689,7 @@ struct KeyboardListenerIngressTests {
         "Posted Option tap between a keyboard lock and unlock", ModifierKeyCodes.rightOption,
         [
           .sys(112), .mod(leftOpt, 0x80120), .sys(122), .posted(leftOpt, 0x2008_0000),
-          .posted(leftOpt, 0x2000_0000), .postedDown(0x2008_0000), .sys(132),
+          .posted(leftOpt, 0x2000_0000), .postedDown(0x2008_0000), .postedClick(0x2008_0000), .sys(132),
           .mod(leftOpt, 0x100),
         ],
         [false, false, false, true]
@@ -1706,7 +1710,8 @@ struct KeyboardListenerIngressTests {
           #expect(answer == (isFamily ? .consume : other), "\(name): modifier \(key)")
         case .down, .up:
           #expect(answer == .passStrippingFlags(Self.optionStrip), "\(name): typing kept Option")
-        case .postedDown: #expect(answer == .pass, "\(name): a posted chord lost its Option")
+        case .postedDown, .postedClick:
+          #expect(answer == .pass, "\(name): a posted chord lost its Option")
         case .click: break
         }
       }
