@@ -467,6 +467,12 @@ def main():
             ("desktop app session",
              os.path.expanduser("~/Library/Application Support/Claude/claude-code/"
                                 "2.1.299/4fa9694b7975/claude.app/Contents/MacOS/claude"), "claude"),
+            ("desktop app session, fixed-slot layout (measured 2026-12-10)",
+             os.path.expanduser("~/Library/Application Support/Claude/claude-code-fixed/"
+                                "a/claude.app/Contents/MacOS/claude"), "claude"),
+            ("unknown desktop layout cannot decide",
+             os.path.expanduser("~/Library/Application Support/Claude/some-new-layout/"
+                                "x/claude"), "undecided"),
             ("desktop app disclaimer helper is a host",
              "/Applications/Claude.app/Contents/Helpers/disclaimer", None),
             ("desktop-shaped path outside the user's Application Support",
@@ -483,8 +489,12 @@ def main():
                  f"LOCK_DIR = {n_lock!r}"),
                 ('PS = "/bin/ps"', f"PS = {name_ps!r}")])
             rc, out = run_tool(n_tool, "claim", "--label", "n")
-            ok = (rc == 0 and f"claimed by {want} session" in out) if want else \
-                (rc == 0 and "founder run" in out)
+            if want == "undecided":
+                ok = rc == 2 and "unrecognised Claude desktop session path" in out
+            elif want:
+                ok = rc == 0 and f"claimed by {want} session" in out
+            else:
+                ok = rc == 0 and "founder run" in out
             check(f"{label} -> {want or 'founder run'}", ok, out)
 
         print("#3952: a hold waiting on the founder is released after the wait")
