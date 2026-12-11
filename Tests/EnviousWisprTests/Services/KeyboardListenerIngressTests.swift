@@ -1677,6 +1677,30 @@ struct KeyboardListenerIngressTests {
     #expect(kinds == [.latchFromClear, .lockOrRepeat, .lockOrRepeat, .unlockToClear])
   }
 
+  @Test("With macOS Sticky Keys on, a latch cleared by another keyboard's typing never toggles")
+  func stickyOnCrossKeyboardUnlatchIsRelease() async throws {
+    let left = ModifierKeyCodes.leftOption
+    let right = ModifierKeyCodes.rightOption
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: left, modifiers: [])
+    bindings.stickyRecordTapEnabled = true
+    let rig = Rig(mode: .toggle, bindings: bindings)
+    rig.readings.withLock { $0 = [left: .up, right: .up] }
+    rig.ingress.noteOSStickyKeys(true)
+    rig.ingress.setStickyKeysTap(true)
+    let leftFlag = ListenerKeyboard.rawFlags([left])
+    let rightFlag = ListenerKeyboard.rawFlags([right])
+    // Lock Right on keyboard 40, latch Left on keyboard 91, then macOS clears 91's latch.
+    for (code, flags, stamp, type) in [
+      (right, rightFlag, 70.0, Int64(40)), (right, rightFlag, 70.1, 40),
+      (left, leftFlag | rightFlag, 70.2, 91), (left, rightFlag, 70.3, 91),
+    ] {
+      _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: code,
+        rawFlags: flags, timestamp: stamp, keyboardType: type), at: stamp)
+    }
+    #expect(rig.mainEdges.withLock { $0 }.count == 3)
+  }
+
   @Test("A lock tap is not swallowed when an unused keyboard vanished")
   func stickyLockTapSurvivesUnrelatedVanishedKeyboard() async throws {
     let (service, effects) = makeHotkeyService(stickyKeysReader: { true })

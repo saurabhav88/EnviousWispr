@@ -679,6 +679,11 @@ package final class KeyboardListenerIngress: Sendable {
       // Dedicated Sticky Keys record family (#5060): skip tracker.ingest so tracker.held stays
       // empty and 5 s reconciliation sweeps never fabricate releases for latched/locked keys.
       let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
+      // With macOS Sticky Keys on, another keyboard can keep the family flag set, so this
+      // keyboard's own side bit decides whether the event sets or clears its source: a lock's
+      // unlock, or a latch macOS cleared when another keyboard typed (#5060).
+      let ownSideReleased = osStickyKeysOn && ownSideBit != 0 && !ownSideSet
+      let sourceOn = familyOn && !ownSideReleased
       let bothSidesHeld =
         !osStickyKeysOn && (event.rawFlags & info.familySideBits) == info.familySideBits
       func emitToggle(_ kind: MainEdge.StickyEdgeKind) {
@@ -722,7 +727,7 @@ package final class KeyboardListenerIngress: Sendable {
         }
         return .pass
       case .clear:
-        if familyOn {
+        if sourceOn {
           setSources([source: .latched(physicalOverlap: bothSidesHeld)])
           emitToggle(.latchFromClear)
           if !bothSidesHeld { recordHardware(true) }
@@ -736,7 +741,7 @@ package final class KeyboardListenerIngress: Sendable {
         }
         switch sources[source] {
         case nil:
-          if familyOn {
+          if sourceOn {
             if thisSideReleasedWhileOtherHeld { return .consume }
             if bothSidesHeld {
               sources[source] = .latched(physicalOverlap: true)
@@ -761,7 +766,7 @@ package final class KeyboardListenerIngress: Sendable {
           }
           return .consume
         case .latched(let physicalOverlap):
-          if familyOn {
+          if sourceOn {
             if thisSideReleasedWhileOtherHeld { return .consume }
             // Physical Left+Right overlap while Sticky Keys is off keeps .latched across both the
             // second press and the first side's release without advancing to .locked or duplicating.
@@ -776,7 +781,7 @@ package final class KeyboardListenerIngress: Sendable {
               emitToggle(.lockOrRepeat)
               recordHardware(false)
             }
-          } else if allFamilyBitsClear {
+          } else if allFamilyBitsClear || ownSideReleased {
             sources.removeValue(forKey: source)
             pruneHardwareLatchesIfAllClear(&sources)
             setSources(sources)
@@ -790,9 +795,7 @@ package final class KeyboardListenerIngress: Sendable {
           }
           return .consume
         case .locked(let repeats):
-          // With macOS Sticky Keys on, a locked source's event without its own side bit is its
-          // unlock even while another keyboard keeps the family flag set.
-          if familyOn, !(osStickyKeysOn && !ownSideSet) {
+          if sourceOn {
             sources[source] = .locked(repeats: repeats + 1)
             setSources(sources)
             emitToggle(.lockOrRepeat)
