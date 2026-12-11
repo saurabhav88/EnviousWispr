@@ -226,8 +226,11 @@ public enum CallEvidenceReader {
     readsTeamsGuestJoin(in: rule) && family == .teams && CallMeetingURL.isTeamsGuestLaunchRoom(room)
   }
 
+  /// Browsers whose Teams guest page needs the joined proof before an automatic start. Brave and
+  /// Chrome were verified live (#4094). Yab (Chromium inside YabCore, #5319) is unverified and
+  /// listed so its guest lobby fails closed: Ask still shows, Start by itself waits for proof.
   static func readsTeamsGuestJoin(in rule: CallAppCatalog.Rule) -> Bool {
-    rule == .browser(.brave) || rule == .browser(.chrome)
+    rule == .browser(.brave) || rule == .browser(.chrome) || rule == .browser(.yab)
   }
 
   private static func validOwner(_ owner: AppRun, pid: Int32, rule: CallAppCatalog.Rule) -> Bool {

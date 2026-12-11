@@ -75,6 +75,38 @@ struct CallBundleIDTests {
     #expect(Self.name("", path) == "us.zoom.xos")
   }
 
+  /// #5319: Yab 0.51.0 nests YabCore.app, which runs Chromium and holds the microphone, inside
+  /// yab.app, which owns the window with the page. Paths and ids from a live Jitsi call.
+  @Test("Yab's YabCore holds the microphone, and the outer Yab window is the one read")
+  func yabCoreIsHolderOnly() {
+    let yab = "/Applications/yab.app"
+    let core = yab + "/Contents/Frameworks/YabCore.app"
+    #expect(
+      CallSourceDiscovery.callBundleID(
+        bundle: "dev.serafim.fast.core", executablePath: core + "/Contents/MacOS/YabCore",
+        bundleIDAt: { $0 == yab ? "dev.serafim.fast" : nil }) == "dev.serafim.fast")
+    #expect(CallAppCatalog.rule(forBundleID: "dev.serafim.fast.core") == .browser(.yab))
+    // Running apps a Yab call shows: the outer app (pid 61785) and YabCore (63046, the holder,
+    // started by the outer app). Only browser apps are window-owner candidates.
+    let running: [(pid: Int32, bundle: String, path: String)] = [
+      (61785, "dev.serafim.fast", yab), (63046, "dev.serafim.fast.core", core),
+    ]
+    let copies = running.filter { CallAppCatalog.Browser.yab.appBundleIDs.contains($0.bundle) }
+      .map { (pid: $0.pid, bundlePath: Optional($0.path)) }
+    #expect(
+      CallEvidenceReader.chooseBrowserCopy(
+        holderPID: 63046, ancestorPIDs: [61785], copies: copies, holderAppPath: yab) == 61785)
+  }
+
+  /// #5319 review: Yab's Teams guest lobby is unverified, so Start by itself needs the joined
+  /// proof there, as in Chrome and Brave; Ask is unaffected.
+  @Test("Yab's Teams guest page needs proof of joining before an automatic start")
+  func yabTeamsGuestNeedsJoinedProof() {
+    #expect(
+      CallEvidenceReader.requiresJoinedTeamsGuest(
+        rule: .browser(.yab), family: .teams, room: "teams.live.com/light-meetings/launch?p=code"))
+  }
+
   @Test("A process no app in the catalog owns is not a call app")
   func unknownIsNotCallApp() {
     let path = "/Applications/Some Other App.app/Contents/MacOS/Some Other App"
