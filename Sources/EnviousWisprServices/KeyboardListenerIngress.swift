@@ -64,53 +64,17 @@ package final class KeyboardListenerIngress: Sendable {
     /// The Record and translate eligibility revision the press was classified under (#5005 §3.9
     /// R3-3): a Translate press is stale once eligibility has changed, even if it is back on.
     package var translateEligibilityRevision: UInt64 = 0
-    /// Sticky Keys Toggle phase transition that produced this main-thread toggle edge (#5060).
-    package enum StickyEdgeKind: Sendable, Equatable {
-      case latchFromClear
-      case lockOrRepeat
-      case unlockToClear
-    }
-
-    package var stickyEdgeKind: StickyEdgeKind?
-    package var timestamp: TimeInterval?
-    package var keyboardType: Int64?
-    package var isHardwareHID = true
-    package var isStickyUnlockToggle: Bool { stickyEdgeKind == .unlockToClear }
+    /// True when this Toggle press is the Sticky Keys unlock tap (#5060): main drops it if Sticky
+    /// Keys is already off, because turning Sticky Keys off also releases a locked modifier.
+    package var isStickyUnlockToggle = false
   }
 
-  private struct StickySourceKey: Sendable, Hashable {
-    let isHardwareHID: Bool
-    let keyboardType: Int64?
-
-    init(isHardwareHID: Bool, keyboardType: Int64?) {
-      self.isHardwareHID = isHardwareHID
-      self.keyboardType = keyboardType
-    }
-
-    init(for event: KeyEventValue) {
-      self.init(
-        isHardwareHID: event.isHardwareHID,
-        keyboardType: event.isHardwareHID ? event.keyboardType : nil)
-    }
-
-    static let virtual = StickySourceKey(isHardwareHID: false, keyboardType: nil)
-  }
-
-  private enum StickySourcePhase: Sendable, Equatable {
-    case latched(physicalOverlap: Bool)
-    case pendingPostKeyUnlatch
-    case locked(repeats: Int)
-  }
-
-  /// Closed Sticky Keys phase machine for an eligible bare Option/Control Toggle record key
-  /// (#5060), tracking per-keyboard (`HIDSubinterfaceID`) and virtual (`!isHardwareHID`) latch and
-  /// lock state independently to match macOS's per-service `IOHIDKeyboardFilter`.
+  /// macOS Sticky Keys state of the dedicated record family, as macOS's own transitions report it
+  /// (#5060). `.latched` and `.locked` strip the family's flags and allow the paste exception.
   private enum StickyPhase: Sendable, Equatable {
     case clear
-    case active(
-      info: StickyKeysModifierPolicy.FamilyInfo,
-      sources: [StickySourceKey: StickySourcePhase])
-    case unknown(StickyKeysModifierPolicy.FamilyInfo)
+    case latched
+    case locked
   }
 
   /// A decision already committed on the listener's side that field health reports (#3544 P6).
@@ -230,14 +194,20 @@ package final class KeyboardListenerIngress: Sendable {
     var suppressedSpace: UInt64?
     var nextActionToken: UInt64 = 0
     var stickyTapEnabled = false
+    /// The record family this installation dedicated, captured when the tap was configured.
+    var stickyFamily: StickyKeysModifierPolicy.FamilyInfo?
+    /// Whether macOS Sticky Keys is on: seeded from main's preference read, then kept current by
+    /// macOS's own transitions (any `NX_SUBTYPE_STICKYKEYS_*` proves on; `OFF` says off). While on,
+    /// hardware record-family `flagsChanged` only echo transitions and never toggle.
+    var osStickyKeysOn = false
     var stickyPhase: StickyPhase = .clear
+    /// A record-family key held down without Sticky Keys, per input path: HID input carries the
+    /// merged hardware state, a posted event (Voice Control) only its poster's flags.
+    var hardwareFamilyDown = false
+    var postedFamilyDown = false
+    /// Advanced on every Sticky Keys phase change so a paste candidate read outside the lock can be
+    /// revalidated.
     var phaseGeneration: UInt64 = 0
-    var stickyConfigEpoch: UInt64 = 0
-    /// Advanced by every non-`isOurs` modifier, ordinary-key, or discrete mouse-click event so
-    /// off-lock `reader` calls in `seedStickyPhase` and `handleStickyGap` never overwrite newer
-    /// Sticky Keys observations, without advancing `inputSequence` (reserved for modifier events
-    /// and `reconcile()`'s two-sweep missed-release watchdog).
-    var stickyEventSequence: UInt64 = 0
   }
 
   package let installation: UInt64
@@ -262,18 +232,12 @@ package final class KeyboardListenerIngress: Sendable {
   private let scheduler: RecordGestureEngine.Scheduler
   private let toMain: @Sendable (MainEdge) -> Void
   private let observe: @Sendable (Observation) -> Void
-  private let stickyDisconnectTracker: StickyKeyboardDisconnectTracker?
-  /// Cached macOS Sticky Keys switch, refreshed by main off the tap (#5060). Physical Left+Right
-  /// overlap rules apply only while it is off: with it on, another keyboard's latched side also
-  /// sets the aggregate side bits.
-  private let osStickyKeysCache = OSAllocatedUnfairLock(initialState: false)
   private let state = OSAllocatedUnfairLock(initialState: State())
 
   package init(
     installation: UInt64, engine: RecordGestureEngine,
     reader: @escaping @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading],
     clock: @escaping RecordGestureEngine.Clock, scheduler: @escaping RecordGestureEngine.Scheduler,
-    stickyDisconnectTracker: StickyKeyboardDisconnectTracker? = nil,
     toMain: @escaping @Sendable (MainEdge) -> Void,
     observe: @escaping @Sendable (Observation) -> Void = { _ in },
     afterReconcileCommitForTesting: (@Sendable () -> Void)? = nil,
@@ -288,12 +252,6 @@ package final class KeyboardListenerIngress: Sendable {
     self.scheduler = scheduler
     self.toMain = toMain
     self.observe = observe
-    self.stickyDisconnectTracker = stickyDisconnectTracker
-  }
-
-  /// Main's latest `StickyKeysStatus.isOn` read; never read on the tap thread (#5060).
-  package func noteOSStickyKeys(_ isOn: Bool) {
-    osStickyKeysCache.withLock { $0 = isOn }
   }
 
   // MARK: - Lifecycle
@@ -314,9 +272,7 @@ package final class KeyboardListenerIngress: Sendable {
   package func close() {
     let timers = state.withLock { s -> [RecordGestureEngine.TimerHandle] in
       s.closed = true
-      s.stickyPhase = .clear
-      stickyDisconnectTracker?.clearCandidates()
-      s.phaseGeneration &+= 1
+      Self.setStickyPhase(&s, .clear)
       s.pending.removeAll()
       Self.forgetSpace(&s)
       s.sweepPending = nil
@@ -332,54 +288,40 @@ package final class KeyboardListenerIngress: Sendable {
 
   // MARK: - Sticky Keys Toggle tap (#5060)
 
-  /// Enable or disable Sticky Keys Toggle tap for this installation and seed its initial phase
-  /// against `reader` outside every lock. Non-up modifier readings enter `.unknown` (no toggles,
-  /// no stripping, no paste candidate) until a verified clear event arrives.
-  package func setStickyKeysTap(_ enabled: Bool) {
-    seedStickyPhase(enabledOverride: enabled)
+  /// Enable or disable Sticky Keys Toggle tap for this installation. `osStickyKeysOn` is main's
+  /// preference read at install; macOS's own transitions keep it current from then on.
+  package func setStickyKeysTap(_ enabled: Bool, osStickyKeysOn: Bool = false) {
+    configureStickyKeysTap(enabled: enabled, osStickyKeysOn: osStickyKeysOn)
   }
 
-  /// Re-seed Sticky Keys phase after a recording mode change or record keybind change (including
-  /// same-family `Left <-> Right` rebinds).
+  /// Start the dedicated family over after a recording mode or record key change.
   package func resetStickyTapForConfigChange() {
-    seedStickyPhase(enabledOverride: nil)
+    configureStickyKeysTap(enabled: nil, osStickyKeysOn: nil)
   }
 
-  /// Snapshot the active Sticky Keys record modifier flag and phase generation before an off-lock
-  /// `StickyKeysStatus.isOn` read (#5060). Returns nil when closed, disabled, in `.clear` or
-  /// `.unknown`, or when the current classification no longer matches the phase's family.
+  /// Snapshot the latched or locked record family before an off-lock `StickyKeysStatus.isOn`
+  /// read (#5060). Nil when closed, disabled, clear, or the configuration moved on.
   package func snapshotStickyPasteCandidate() -> (cgFlag: CGEventFlags, phaseGeneration: UInt64)? {
-    let classification = engine.listenerClassification()
-    let stickyInfo = Self.stickyRecordKey(classification)
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
     return state.withLock { s in
-      guard !s.closed, s.stickyTapEnabled, let info = stickyInfo else { return nil }
-      switch s.stickyPhase {
-      case .active(let phaseInfo, let sources) where phaseInfo == info && !sources.isEmpty:
-        return (info.cgFlag, s.phaseGeneration)
-      case .clear, .unknown, .active:
-        return nil
-      }
+      guard !s.closed, s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info,
+        s.stickyPhase != .clear
+      else { return nil }
+      return (info.cgFlag, s.phaseGeneration)
     }
   }
 
-  /// Revalidate a Sticky Keys paste candidate after `StickyKeysStatus.isOn` returned true outside
-  /// all locks (#5060). Returns `info.cgFlag` iff still open, enabled on the same family in
-  /// `.latched` or `.locked`, and `phaseGeneration` has not moved since `snapshotStickyPasteCandidate()`.
+  /// Revalidate a paste candidate after `StickyKeysStatus.isOn` returned true outside all locks
+  /// (#5060): `cgFlag` iff nothing changed since `snapshotStickyPasteCandidate()`.
   package func revalidateStickyPasteIgnoredFlags(
     requiringPhaseGeneration expectedGeneration: UInt64
   ) -> CGEventFlags {
-    let classification = engine.listenerClassification()
-    let stickyInfo = Self.stickyRecordKey(classification)
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
     return state.withLock { s in
       guard !s.closed, s.stickyTapEnabled, s.phaseGeneration == expectedGeneration,
-        let info = stickyInfo
+        let info = stickyInfo, s.stickyFamily == info, s.stickyPhase != .clear
       else { return [] }
-      switch s.stickyPhase {
-      case .active(let phaseInfo, let sources) where phaseInfo == info && !sources.isEmpty:
-        return info.cgFlag
-      case .clear, .unknown, .active:
-        return []
-      }
+      return info.cgFlag
     }
   }
 
@@ -393,147 +335,112 @@ package final class KeyboardListenerIngress: Sendable {
     return StickyKeysModifierPolicy.familyInfo(for: classification.configuration.bindings.record)
   }
 
-  private static func normalizeStickyFamily(
-    _ s: inout State, expected info: StickyKeysModifierPolicy.FamilyInfo
-  ) {
-    switch s.stickyPhase {
-    case .clear:
-      break
-    case .active(let current, _), .unknown(let current):
-      if current != info {
-        s.stickyPhase = .unknown(info)
-        s.phaseGeneration &+= 1
-      }
-    }
+  private static func setStickyPhase(_ s: inout State, _ phase: StickyPhase) {
+    s.stickyPhase = phase
+    s.phaseGeneration &+= 1
   }
 
-  /// Hardware HID events directly carry WindowServer's combined HID modifier state; synthetic
-  /// user-space events (`!isHardwareHID`) may be posted from a `.privateState` `CGEventSource`
-  /// with empty flags while hardware Sticky Keys remains locked, so require a corroborating `.up`
-  /// modifier read outside `state.withLock` before clearing hardware Sticky Keys state (#5060).
-  private struct SyntheticClearObservation {
-    var readBothUp: Bool
-    var epoch: UInt64
-    var stickySeq: UInt64
-  }
-
-  private func observeSyntheticHardwareClear(
-    for event: KeyEventValue, info: StickyKeysModifierPolicy.FamilyInfo?
-  ) -> SyntheticClearObservation? {
-    guard !event.isHardwareHID, let info else { return nil }
-    let fence = state.withLock { s in (s.stickyConfigEpoch, s.stickyEventSequence) }
-    let readings = reader([info.leftKeyCode, info.rightKeyCode])
-    let bothUp = readings[info.leftKeyCode] == .up && readings[info.rightKeyCode] == .up
-    return SyntheticClearObservation(readBothUp: bothUp, epoch: fence.0, stickySeq: fence.1)
-  }
-
-  private static func isVerifiedClear(
-    event: KeyEventValue, observation: SyntheticClearObservation?, in s: State
-  ) -> Bool {
-    if event.isHardwareHID { return true }
-    guard let observation else { return false }
-    return observation.readBothUp
-      && s.stickyConfigEpoch == observation.epoch
-      && s.stickyEventSequence == observation.stickySeq
-  }
-
-  private static func applyUnflaggedInputToStickyPhase(
-    _ s: inout State, verifiedHardwareClear: Bool
-  ) {
-    if verifiedHardwareClear {
-      if s.stickyPhase != .clear {
-        s.stickyPhase = .clear
-        s.phaseGeneration &+= 1
-      }
-    } else if case .active(let info, var sources) = s.stickyPhase,
-      sources.removeValue(forKey: .virtual) != nil
-    {
-      s.stickyPhase = sources.isEmpty ? .clear : .active(info: info, sources: sources)
-      s.phaseGeneration &+= 1
-    }
-  }
-
-  private func seedStickyPhase(enabledOverride: Bool?) {
-    let classification = engine.listenerClassification()
-    let stickyInfo = Self.stickyRecordKey(classification)
-    let prep = state.withLock {
-      s -> (
-        epoch: UInt64, stickySeq: UInt64, gen: UInt64,
-        info: StickyKeysModifierPolicy.FamilyInfo
-      )? in
-      guard !s.closed else { return nil }
-      stickyDisconnectTracker?.clearCandidates()
-      if let enabledOverride { s.stickyTapEnabled = enabledOverride }
-      s.stickyConfigEpoch &+= 1
-      s.phaseGeneration &+= 1
-      guard s.stickyTapEnabled, let info = stickyInfo else {
-        s.stickyPhase = .clear
-        return nil
-      }
+  private func configureStickyKeysTap(enabled: Bool?, osStickyKeysOn: Bool?) {
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
+    state.withLock { s in
+      guard !s.closed else { return }
+      if let enabled { s.stickyTapEnabled = enabled }
+      if let osStickyKeysOn { s.osStickyKeysOn = osStickyKeysOn }
+      Self.setStickyPhase(&s, .clear)
+      s.hardwareFamilyDown = false
+      s.postedFamilyDown = false
+      s.stickyFamily = s.stickyTapEnabled ? stickyInfo : nil
+      guard let info = s.stickyFamily else { return }
+      // The family is dedicated from now on: forget any hold the ordinary path was tracking.
       s.tracker.forgetModifierFamily(info.flag)
       s.routes.removeValue(forKey: info.leftKeyCode)
       s.routes.removeValue(forKey: info.rightKeyCode)
-      s.stickyPhase = .unknown(info)
-      return (
-        s.stickyConfigEpoch, s.stickyEventSequence, s.phaseGeneration, info
-      )
-    }
-    guard let prep else { return }
-    let answers = reader([prep.info.leftKeyCode, prep.info.rightKeyCode])
-    let bothUp =
-      answers[prep.info.leftKeyCode] == .up && answers[prep.info.rightKeyCode] == .up
-    guard bothUp else { return }
-    state.withLock { s in
-      guard !s.closed,
-        s.stickyTapEnabled,
-        s.stickyConfigEpoch == prep.epoch,
-        s.stickyEventSequence == prep.stickySeq,
-        s.phaseGeneration == prep.gen
-      else { return }
-      s.stickyPhase = .clear
-      s.phaseGeneration &+= 1
     }
   }
 
-  private func handleStickyGap() {
+  /// The dedicated family's Toggle press, queued for main.
+  private func queueStickyToggle(
+    _ s: inout State, _ info: StickyKeysModifierPolicy.FamilyInfo,
+    _ classification: RecordGestureEngine.ListenerClassification, isUnlock: Bool
+  ) {
+    var edge = mainEdge(.record, info.keyCode, isPress: true, classification.generation)
+    edge.translateEligibilityRevision = classification.translateEligibilityRevision
+    edge.isStickyUnlockToggle = isUnlock
+    s.pending.append(.main(edge))
+  }
+
+  /// One macOS Sticky Keys transition (#5060). Each physical tap of the record family produces
+  /// exactly one: latch, lock, then the unlock release. A release that typing caused follows a
+  /// latch, not a lock, and is no tap. Never consumed.
+  private func ingestStickyKeysTransition(_ event: KeyEventValue) -> KeyboardEventDisposition {
+    guard !event.isOurs, let subtype = event.stickyKeysSubtype else { return .pass }
     let classification = engine.listenerClassification()
     let stickyInfo = Self.stickyRecordKey(classification)
-    let checkClear = state.withLock {
-      s -> (
-        epoch: UInt64, stickySeq: UInt64, gen: UInt64,
-        info: StickyKeysModifierPolicy.FamilyInfo
-      )? in
-      guard !s.closed, s.stickyTapEnabled, let info = stickyInfo else {
-        if s.stickyPhase != .clear {
-          s.stickyPhase = .clear
-          s.phaseGeneration &+= 1
-        }
-        return nil
-      }
-      stickyDisconnectTracker?.clearCandidates()
-      let wasClear = s.stickyPhase == .clear
-      s.stickyPhase = .unknown(info)
-      s.phaseGeneration &+= 1
-      guard wasClear else { return nil }
-      return (
-        s.stickyConfigEpoch, s.stickyEventSequence, s.phaseGeneration, info
-      )
-    }
-    guard let checkClear else { return }
-    let answers = reader([checkClear.info.leftKeyCode, checkClear.info.rightKeyCode])
-    let bothUp =
-      answers[checkClear.info.leftKeyCode] == .up && answers[checkClear.info.rightKeyCode] == .up
-    guard bothUp else { return }
     state.withLock { s in
-      guard !s.closed,
-        s.stickyTapEnabled,
-        s.stickyConfigEpoch == checkClear.epoch,
-        s.stickyEventSequence == checkClear.stickySeq,
-        s.phaseGeneration == checkClear.gen
-      else { return }
-      s.stickyPhase = .clear
-      s.phaseGeneration &+= 1
+      guard !s.closed, s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info else {
+        return
+      }
+      let transition = StickyKeysModifierPolicy.stickyTransition(subtype: subtype, family: info.flag)
+      s.osStickyKeysOn = subtype != StickyKeysModifierPolicy.stickyKeysOffSubtype
+      switch transition {
+      case .latched:
+        Self.setStickyPhase(&s, .latched)
+        queueStickyToggle(&s, info, classification, isUnlock: false)
+      case .locked:
+        Self.setStickyPhase(&s, .locked)
+        queueStickyToggle(&s, info, classification, isUnlock: false)
+      case .released:
+        let wasLocked = s.stickyPhase == .locked
+        Self.setStickyPhase(&s, .clear)
+        if wasLocked { queueStickyToggle(&s, info, classification, isUnlock: true) }
+      case .reset:
+        Self.setStickyPhase(&s, .clear)
+        s.hardwareFamilyDown = false
+      case nil:
+        break
+      }
     }
+    drain()
+    return .pass
+  }
+
+  /// A dedicated record-family `flagsChanged` (#5060), always consumed. With macOS Sticky Keys on,
+  /// a HID one only echoes a transition `ingestStickyKeysTransition` already handled. Otherwise a
+  /// press toggles when no key of the family was down on that input path, so a Left+Right overlap
+  /// or a second press while one is held never toggles twice.
+  private func ingestStickyFamilyModifier(
+    _ s: inout State, _ event: KeyEventValue, _ info: StickyKeysModifierPolicy.FamilyInfo,
+    _ classification: RecordGestureEngine.ListenerClassification
+  ) {
+    let down = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
+    if event.isHardwareHID {
+      guard !s.osStickyKeysOn else { return }
+      if down, !s.hardwareFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
+      s.hardwareFamilyDown = down
+    } else {
+      if down, !s.postedFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
+      s.postedFamilyDown = down
+    }
+  }
+
+  /// The family bits to strip from an ordinary key or click while the family is latched, locked
+  /// or held, or nil. A HID key without the family flag proves the family is up, which repairs a
+  /// phase whose release was missed.
+  private static func stickyStripBits(
+    _ s: inout State, _ event: KeyEventValue, _ info: StickyKeysModifierPolicy.FamilyInfo,
+    repairFromHID: Bool
+  ) -> UInt64? {
+    guard s.stickyTapEnabled, s.stickyFamily == info else { return nil }
+    let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
+    if !familyOn {
+      if repairFromHID, event.isHardwareHID {
+        if s.stickyPhase != .clear { setStickyPhase(&s, .clear) }
+        s.hardwareFamilyDown = false
+      }
+      return nil
+    }
+    guard s.stickyPhase != .clear || s.hardwareFamilyDown else { return nil }
+    return info.stripBits
   }
 
   // MARK: - Input (listener thread)
@@ -547,6 +454,8 @@ package final class KeyboardListenerIngress: Sendable {
       return ingest(event)
     case .mouseClick:
       return ingestMouseClick(event)
+    case .stickyKeysTransition:
+      return ingestStickyKeysTransition(event)
     case .tapReenabled:
       // Keys may have moved while the tap was off: the next two sweeps decide. A consumed Space's
       // key-up may have been lost with them, so its suppression ends here (fail open).
@@ -575,12 +484,21 @@ package final class KeyboardListenerIngress: Sendable {
     case .stormStopped, .accessRevoked:
       forgetSpaceLocked()
       state.withLock { s in
-        s.stickyPhase = .clear
-        s.phaseGeneration &+= 1
-        stickyDisconnectTracker?.clearCandidates()
+        Self.setStickyPhase(&s, .clear)
+        s.hardwareFamilyDown = false
+        s.postedFamilyDown = false
       }
     }
     return .pass
+  }
+
+  /// Family key-ups may have been missed in a gap: forget held family keys, so the next press
+  /// toggles (#5060). The Sticky Keys phase stays: macOS's next transition corrects it.
+  private func handleStickyGap() {
+    state.withLock { s in
+      s.hardwareFamilyDown = false
+      s.postedFamilyDown = false
+    }
   }
 
   /// End any Space suppression and forget the physical Space press (recovery boundaries).
@@ -611,203 +529,26 @@ package final class KeyboardListenerIngress: Sendable {
     let handled = clock()
     let classification = engine.listenerClassification()
     let stickyInfo = Self.stickyRecordKey(classification)
-    let isDedicatedHardware = event.isHardwareHID
-      && stickyInfo.map { ModifierKeyCodes.flag(for: event.keyCode) == $0.flag } == true
-    let source = StickySourceKey(for: event)
-    let familyOnOutsideLock = stickyInfo.map { (event.rawFlags & UInt64($0.flag.rawValue)) != 0 }
-    let isDedicated = stickyInfo.map { ModifierKeyCodes.flag(for: event.keyCode) == $0.flag } == true
-    let osStickyKeysOn = isDedicated && osStickyKeysCache.withLock { $0 }
-    let activePhase: StickySourcePhase? =
-      isDedicatedHardware
-      ? state.withLock { s in
-        if case .active(_, let sources) = s.stickyPhase { return sources[source] } else { return nil }
-      } : nil
-    // A keyboard's disconnect flush is a release of its own side (or of a locked or
-    // post-key latch). A press of that side is a real tap and never disconnect evidence.
-    let ownSideBit = KeyStateTracker.sideBit(forKey: event.keyCode)
-    let ownSideSet = ownSideBit != 0 && (event.rawFlags & ownSideBit) != 0
-    let flushEligible: Bool
-    switch activePhase {
-    case nil: flushEligible = false
-    case .locked, .pendingPostKeyUnlatch: flushEligible = true
-    case .latched: flushEligible = !ownSideSet || familyOnOutsideLock == false
-    }
-    let disconnectFlush = flushEligible && stickyDisconnectTracker?.consumeDisconnectFlushIfPresent(
-      keyboardType: event.keyboardType, eventTimestamp: event.timestamp) == true
-    let connectedKeyboards = isDedicatedHardware && !disconnectFlush && familyOnOutsideLock == true
-      ? stickyDisconnectTracker?.connectedKeyboardSnapshot() : nil
-    let syntheticClearObs =
-      stickyInfo.flatMap {
-        (event.rawFlags & UInt64($0.flag.rawValue)) == 0
-          ? observeSyntheticHardwareClear(for: event, info: $0) : nil
-      }
     resyncOrdinaryIfNeeded(except: nil)
     let disposition = state.withLock { s -> KeyboardEventDisposition in
       guard !s.closed else { return .pass }
-      defer {
-        if case .active = s.stickyPhase {} else { stickyDisconnectTracker?.clearCandidates() }
-      }
-      let verifiedClearOnOff = Self.isVerifiedClear(
-        event: event, observation: syntheticClearObs, in: s)
       s.inputSequence &+= 1
-      s.stickyEventSequence &+= 1
-      guard s.stickyTapEnabled, let info = stickyInfo else {
-        if s.stickyPhase != .clear {
-          s.stickyPhase = .clear
-          s.phaseGeneration &+= 1
-        }
-        let update = s.tracker.ingest(
-          event, handled: handled, configuration: classification.configuration)
-        var actions: [Action] = []
-        for edge in update.edges {
-          route(&s, edge, classification, into: &actions)
-        }
-        s.pending.append(contentsOf: actions)
-        return .pass
-      }
-      Self.normalizeStickyFamily(&s, expected: info)
-      guard ModifierKeyCodes.flag(for: event.keyCode) == info.flag else {
-        let update = s.tracker.ingest(
-          event, handled: handled, configuration: classification.configuration)
-        var actions: [Action] = []
-        for edge in update.edges {
-          route(&s, edge, classification, into: &actions)
-        }
-        s.pending.append(contentsOf: actions)
-        return .pass
-      }
-      // Dedicated Sticky Keys record family (#5060): skip tracker.ingest so tracker.held stays
-      // empty and 5 s reconciliation sweeps never fabricate releases for latched/locked keys.
-      let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
-      // With macOS Sticky Keys on, another keyboard can keep the family flag set, so this
-      // keyboard's own side bit decides whether the event sets or clears its source: a lock's
-      // unlock, or a latch macOS cleared when another keyboard typed (#5060).
-      let ownSideReleased = osStickyKeysOn && ownSideBit != 0 && !ownSideSet
-      let sourceOn = familyOn && !ownSideReleased
-      let bothSidesHeld =
-        !osStickyKeysOn && (event.rawFlags & info.familySideBits) == info.familySideBits
-      func emitToggle(_ kind: MainEdge.StickyEdgeKind) {
-        var edge = mainEdge(.record, info.keyCode, isPress: true, classification.generation)
-        edge.translateEligibilityRevision = classification.translateEligibilityRevision
-        edge.stickyEdgeKind = kind
-        edge.timestamp = event.timestamp
-        edge.keyboardType = event.keyboardType
-        edge.isHardwareHID = event.isHardwareHID
-        s.pending.append(.main(edge))
-      }
-      let allFamilyBitsClear = !familyOn && (event.rawFlags & info.familySideBits) == 0
-      let thisSideBit = KeyStateTracker.sideBit(forKey: event.keyCode)
-      let thisSideReleasedWhileOtherHeld = !osStickyKeysOn && thisSideBit != 0
-        && (event.rawFlags & info.familySideBits) != 0
-        && (event.rawFlags & thisSideBit) == 0
-      func setSources(_ sources: [StickySourceKey: StickySourcePhase]) {
-        s.stickyPhase = sources.isEmpty ? .clear : .active(info: info, sources: sources)
-        s.phaseGeneration &+= 1
-        if sources.isEmpty { stickyDisconnectTracker?.clearCandidates() }
-      }
-      func recordHardware(_ resetEpisode: Bool) {
-        guard event.isHardwareHID, let connectedKeyboards else { return }
-        stickyDisconnectTracker?.recordMatchingConnectedKeyboards(
-          connectedKeyboards, keyboardType: event.keyboardType, resetEpisode: resetEpisode)
-      }
-      func pruneHardwareLatchesIfAllClear(_ sources: inout [StickySourceKey: StickySourcePhase]) {
-        guard event.isHardwareHID, allFamilyBitsClear else { return }
-        sources = sources.filter { key, phase in
-          if !key.isHardwareHID { return true }
-          if case .locked = phase { return true }
-          return false
-        }
-      }
-      switch s.stickyPhase {
-      case .unknown:
-        if !familyOn, verifiedClearOnOff {
-          s.stickyPhase = .clear
-          s.phaseGeneration &+= 1
-          stickyDisconnectTracker?.clearCandidates()
-        }
-        return .pass
-      case .clear:
-        if sourceOn {
-          setSources([source: .latched(physicalOverlap: bothSidesHeld)])
-          emitToggle(.latchFromClear)
-          if !bothSidesHeld { recordHardware(true) }
-        }
+      // Dedicated Sticky Keys record family (#5060): never tracked as a hold, so reconciliation
+      // sweeps never fabricate releases for a latched or locked key.
+      if s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info,
+        ModifierKeyCodes.flag(for: event.keyCode) == info.flag
+      {
+        ingestStickyFamilyModifier(&s, event, info, classification)
         return .consume
-      case .active(_, var sources):
-        if disconnectFlush, sources[source] != nil {
-          sources.removeValue(forKey: source)
-          setSources(sources)
-          return .consume
-        }
-        switch sources[source] {
-        case nil:
-          if sourceOn {
-            if thisSideReleasedWhileOtherHeld { return .consume }
-            if bothSidesHeld {
-              sources[source] = .latched(physicalOverlap: true)
-              for (key, phase) in sources where key.isHardwareHID {
-                if case .latched(physicalOverlap: false) = phase {
-                  sources[key] = .latched(physicalOverlap: true)
-                }
-              }
-              setSources(sources)
-              return .consume
-            }
-            let kind: MainEdge.StickyEdgeKind =
-              sources.isEmpty ? .latchFromClear : .lockOrRepeat
-            sources[source] = .latched(physicalOverlap: bothSidesHeld)
-            setSources(sources)
-            emitToggle(kind)
-            recordHardware(sources.count == 1)
-          } else if allFamilyBitsClear {
-            let before = sources
-            pruneHardwareLatchesIfAllClear(&sources)
-            if sources != before { setSources(sources) }
-          }
-          return .consume
-        case .latched(let physicalOverlap):
-          if sourceOn {
-            if thisSideReleasedWhileOtherHeld { return .consume }
-            // Physical Left+Right overlap while Sticky Keys is off keeps .latched across both the
-            // second press and the first side's release without advancing to .locked or duplicating.
-            if bothSidesHeld {
-              if !physicalOverlap {
-                sources[source] = .latched(physicalOverlap: true)
-                setSources(sources)
-              }
-            } else if !physicalOverlap {
-              sources[source] = .locked(repeats: 1)
-              setSources(sources)
-              emitToggle(.lockOrRepeat)
-              recordHardware(false)
-            }
-          } else if allFamilyBitsClear || ownSideReleased {
-            sources.removeValue(forKey: source)
-            pruneHardwareLatchesIfAllClear(&sources)
-            setSources(sources)
-          }
-          return .consume
-        case .pendingPostKeyUnlatch:
-          if !bothSidesHeld {
-            sources.removeValue(forKey: source)
-            pruneHardwareLatchesIfAllClear(&sources)
-            setSources(sources)
-          }
-          return .consume
-        case .locked(let repeats):
-          if sourceOn {
-            sources[source] = .locked(repeats: repeats + 1)
-            setSources(sources)
-            emitToggle(.lockOrRepeat)
-          } else {
-            sources.removeValue(forKey: source)
-            pruneHardwareLatchesIfAllClear(&sources)
-            setSources(sources)
-            emitToggle(.unlockToClear)
-          }
-          return .consume
-        }
       }
+      let update = s.tracker.ingest(
+        event, handled: handled, configuration: classification.configuration)
+      var actions: [Action] = []
+      for edge in update.edges {
+        route(&s, edge, classification, into: &actions)
+      }
+      s.pending.append(contentsOf: actions)
+      return .pass
     }
     drain()
     armSweepIfNeeded()
@@ -921,11 +662,6 @@ package final class KeyboardListenerIngress: Sendable {
     let classification = engine.listenerClassification()
     let configuration = classification.configuration
     let stickyInfo = Self.stickyRecordKey(classification)
-    let syntheticClearObs =
-      stickyInfo.flatMap {
-        (event.rawFlags & $0.stripBits) == 0
-          ? observeSyntheticHardwareClear(for: event, info: $0) : nil
-      }
     let isFreshSpaceDown =
       event.kind == .keyDown && !event.isAutorepeat && event.keyCode == Self.spaceKeyCode
     // Read outside `state.withLock` (lock ordering: never acquire engine lock under ingress lock)
@@ -934,43 +670,16 @@ package final class KeyboardListenerIngress: Sendable {
     resyncOrdinaryIfNeeded(except: event.keyCode)
     let (step, strippedBits) = state.withLock { s -> (SpaceStep, UInt64?) in
       guard !s.closed else { return (.none, nil) }
-      defer {
-        if case .active = s.stickyPhase {} else { stickyDisconnectTracker?.clearCandidates() }
-      }
-      let verifiedUnflaggedClear = Self.isVerifiedClear(
-        event: event, observation: syntheticClearObs, in: s)
       s.ordinarySequence &+= 1
-      s.stickyEventSequence &+= 1
-      var strippedBits: UInt64?
-      if s.stickyTapEnabled, let info = stickyInfo {
-        Self.normalizeStickyFamily(&s, expected: info)
-        if (event.rawFlags & info.stripBits) == 0 {
-          Self.applyUnflaggedInputToStickyPhase(&s, verifiedHardwareClear: verifiedUnflaggedClear)
-        } else {
-          switch s.stickyPhase {
-          case .clear, .unknown:
-            strippedBits = nil
-          case .active(_, var sources):
-            strippedBits = info.stripBits
-            if event.kind == .keyUp, event.isHardwareHID {
-              let source = StickySourceKey(for: event)
-              if case .latched(physicalOverlap: false) = sources[source] {
-                sources[source] = .pendingPostKeyUnlatch
-                s.stickyPhase = .active(info: info, sources: sources)
-                s.phaseGeneration &+= 1
-              }
-            }
-          }
-        }
-      } else if s.stickyPhase != .clear {
-        s.stickyPhase = .clear
-        s.phaseGeneration &+= 1
+      // A latched, locked or held record family is stripped so typing stays plain (#5060).
+      let strippedBits = stickyInfo.flatMap {
+        Self.stickyStripBits(&s, event, $0, repairFromHID: true)
       }
       let effectiveRawFlags = event.rawFlags & ~(strippedBits ?? 0)
       let effectiveEvent = KeyEventValue(
         kind: event.kind, keyCode: event.keyCode, rawFlags: effectiveRawFlags,
         timestamp: event.timestamp, isAutorepeat: event.isAutorepeat, isOurs: event.isOurs,
-        keyboardType: event.keyboardType, isHardwareHID: event.isHardwareHID)
+        isHardwareHID: event.isHardwareHID)
       let isChord = configuration.bindings.matchesChord(
         keyCode: effectiveEvent.keyCode, rawFlags: effectiveRawFlags, armed: configuration.armed)
       let heldFlags = isFreshSpaceDown ? Self.heldModifierFamilies(effectiveEvent) : []
@@ -1054,44 +763,16 @@ package final class KeyboardListenerIngress: Sendable {
     }
   }
 
-  /// Discrete mouse click handling (#5060). Clears `.unknown`, `.latched`, and `.locked` to
-  /// `.clear` when the dedicated modifier bits are absent; strips `info.stripBits` in `.latched`
-  /// or `.locked` when set; never consumes clicks.
+  /// Discrete mouse click handling (#5060): strips a latched, locked or held record family in
+  /// place; never consumes clicks and never changes the Sticky Keys phase.
   private func ingestMouseClick(_ event: KeyEventValue) -> KeyboardEventDisposition {
     guard !event.isOurs else { return .pass }
-    let classification = engine.listenerClassification()
-    let stickyInfo = Self.stickyRecordKey(classification)
-    let syntheticClearObs =
-      stickyInfo.flatMap {
-        (event.rawFlags & $0.stripBits) == 0
-          ? observeSyntheticHardwareClear(for: event, info: $0) : nil
-      }
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
     return state.withLock { s -> KeyboardEventDisposition in
-      guard !s.closed else { return .pass }
-      defer {
-        if case .active = s.stickyPhase {} else { stickyDisconnectTracker?.clearCandidates() }
-      }
-      let verifiedUnflaggedClear = Self.isVerifiedClear(
-        event: event, observation: syntheticClearObs, in: s)
-      s.stickyEventSequence &+= 1
-      guard s.stickyTapEnabled, let info = stickyInfo else {
-        if s.stickyPhase != .clear {
-          s.stickyPhase = .clear
-          s.phaseGeneration &+= 1
-        }
-        return .pass
-      }
-      Self.normalizeStickyFamily(&s, expected: info)
-      if (event.rawFlags & info.stripBits) == 0 {
-        Self.applyUnflaggedInputToStickyPhase(&s, verifiedHardwareClear: verifiedUnflaggedClear)
-        return .pass
-      }
-      switch s.stickyPhase {
-      case .clear, .unknown:
-        return .pass
-      case .active:
-        return .passStrippingFlags(info.stripBits)
-      }
+      guard !s.closed, let info = stickyInfo,
+        let bits = Self.stickyStripBits(&s, event, info, repairFromHID: false)
+      else { return .pass }
+      return .passStrippingFlags(bits)
     }
   }
 

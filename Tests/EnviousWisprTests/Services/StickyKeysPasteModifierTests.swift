@@ -71,12 +71,18 @@ struct StickyKeysPasteModifierTests {
 
     let box = service.stickyPasteAllowanceBox
     let sink = try #require(effects.keyboardListenerDispositionSink)
-    let leftOptFlags = ListenerKeyboard.rawFlags([leftOpt])
+    // macOS Sticky Keys transitions as recorded on macOS 27.3: Option is `ALTERNATE` (112 latch,
+    // 122 lock, 132 release), Control is `CONTROL` (111, 121, 131).
+    func transition(_ subtype: Int, at t: TimeInterval) {
+      _ = sink(
+        KeyEventValue(
+          kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: t,
+          stickyKeysSubtype: subtype))
+    }
     #expect(box.ignoredFlags().isEmpty)
 
     // Latched and locked grant .maskAlternate only while Sticky Keys is on; independent Shift still blocks.
-    _ = sink(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftOptFlags, timestamp: 1))
+    transition(112, at: 1)
     #expect(box.ignoredFlags() == .maskAlternate)
     #expect(
       !PasteService.evaluateUserModifiersHeld(
@@ -89,29 +95,24 @@ struct StickyKeysPasteModifierTests {
     stickyOS.withLock { $0 = false }
     #expect(box.ignoredFlags().isEmpty)
     stickyOS.withLock { $0 = true }
-    _ = sink(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftOptFlags, timestamp: 2))
+    transition(122, at: 2)
     #expect(box.ignoredFlags() == .maskAlternate)
 
-    // Mid-read clear click invalidates phaseGeneration before revalidation returns.
+    // A release arriving during the off-lock read invalidates phaseGeneration before revalidation.
     duringStickyRead.withLock {
-      $0 = { _ = sink(KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 2.1)) }
+      $0 = {
+        _ = sink(
+          KeyEventValue(
+            kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: 2.1,
+            stickyKeysSubtype: 132))
+      }
     }
     #expect(box.ignoredFlags().isEmpty)
-
-    // Gap (.tapReenabled -> .unknown) revokes allowance.
-    _ = sink(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftOptFlags, timestamp: 3))
-    #expect(box.ignoredFlags() == .maskAlternate)
-    _ = sink(KeyEventValue(kind: .tapReenabled, keyCode: 0, rawFlags: 0, timestamp: nil))
-    #expect(box.ignoredFlags().isEmpty)
-    _ = sink(KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 3.1))
 
     // Control family grants .maskControl and marked synthetic remote Ctrl+V passes untouched.
     service.toggleKeyCode = rightCtrl
     let leftCtrlFlags = ListenerKeyboard.rawFlags([leftCtrl])
-    _ = sink(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftCtrl, rawFlags: leftCtrlFlags, timestamp: 4))
+    transition(111, at: 4)
     #expect(box.ignoredFlags() == .maskControl)
     #expect(
       sink(
@@ -128,8 +129,9 @@ struct StickyKeysPasteModifierTests {
     service.start()
     let reinstalledSink = try #require(effects.keyboardListenerDispositionSink)
     _ = reinstalledSink(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftCtrl, rawFlags: leftCtrlFlags, timestamp: 4.5)
-    )
+      KeyEventValue(
+        kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: 4.5,
+        stickyKeysSubtype: 111))
     #expect(box.ignoredFlags() == .maskControl)
 
     // Direct reinstall (`accessibilityLimitCleared`) with refused removal or failed install clears box.

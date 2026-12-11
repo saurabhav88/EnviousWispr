@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import CoreGraphics
@@ -113,7 +114,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
     #endif
   }
 
-  private let includeMouseClicks: Bool
+  private let stickyKeysTap: Bool
   private let sink: @Sendable (KeyEventValue) -> KeyboardEventDisposition
   private let isTrusted: @Sendable () -> Bool
   private let canCreateTap: @Sendable () -> Bool
@@ -130,12 +131,12 @@ final class LiveKeyboardListener: @unchecked Sendable {
   private var context: Unmanaged<CallbackContext>?
 
   init(
-    includeMouseClicks: Bool = false,
+    stickyKeysTap: Bool = false,
     sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition,
     isTrusted: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
     canCreateTap: @escaping @Sendable () -> Bool = { LiveKeyboardListener.liveCanCreateTap() }
   ) {
-    self.includeMouseClicks = includeMouseClicks
+    self.stickyKeysTap = stickyKeysTap
     self.sink = sink
     self.isTrusted = isTrusted
     self.canCreateTap = canCreateTap
@@ -145,16 +146,21 @@ final class LiveKeyboardListener: @unchecked Sendable {
     CGEventMask(1) << UInt64(type.rawValue)
   }
 
-  /// Event mask for an installation (#3544, #5060). Discrete mouse clicks are tapped only when
-  /// `includeMouseClicks` is true (Sticky Keys Toggle tap active on bare Option or Control);
-  /// continuous pointer movement, drags, and scroll events are never tapped.
-  static func eventMask(includeMouseClicks: Bool) -> CGEventMask {
+  /// `NX_SYSDEFINED` (`IOLLEvent.h`), which carries macOS Sticky Keys transitions; `CGEventType`
+  /// has no case for it.
+  static let systemDefinedEventType: UInt32 = 14
+
+  /// Event mask for an installation (#3544, #5060). Discrete mouse clicks and macOS Sticky Keys
+  /// transitions are tapped only when `stickyKeysTap` is true (Sticky Keys Toggle tap active
+  /// on bare Option or Control); pointer movement, drags, and scroll events are never tapped.
+  static func eventMask(stickyKeysTap: Bool) -> CGEventMask {
     var mask = eventBit(.flagsChanged) | eventBit(.keyDown) | eventBit(.keyUp)
-    if includeMouseClicks {
+    if stickyKeysTap {
       mask |=
         eventBit(.leftMouseDown) | eventBit(.leftMouseUp)
         | eventBit(.rightMouseDown) | eventBit(.rightMouseUp)
         | eventBit(.otherMouseDown) | eventBit(.otherMouseUp)
+        | CGEventMask(1) << UInt64(systemDefinedEventType)
     }
     return mask
   }
@@ -218,7 +224,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
 
   private func run() {
     let context = Unmanaged.passRetained(CallbackContext(listener: self))
-    let mask = Self.eventMask(includeMouseClicks: includeMouseClicks)
+    let mask = Self.eventMask(stickyKeysTap: stickyKeysTap)
     guard
       let tap = CGEvent.tapCreate(
         tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -319,7 +325,9 @@ final class LiveKeyboardListener: @unchecked Sendable {
 
   // MARK: - Callback paths (worker thread)
 
-  fileprivate func deliver(_ event: CGEvent, kind: KeyEventValue.Kind) -> KeyboardEventDisposition {
+  fileprivate func deliver(
+    _ event: CGEvent, kind: KeyEventValue.Kind, stickyKeysSubtype: Int? = nil
+  ) -> KeyboardEventDisposition {
     // Removal closes admission under the lock. An event admitted just before removal may still
     // finish its sink call outside the lock; a successful removal waits for worker cleanup, which
     // runs only after this callback returns.
@@ -334,8 +342,8 @@ final class LiveKeyboardListener: @unchecked Sendable {
       isAutorepeat: isKeyboard && event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
       isOurs: event.getIntegerValueField(.eventSourceUserData)
         == SyntheticKeyboardEventMarker.userData,
-      keyboardType: isKeyboard ? event.getIntegerValueField(.keyboardEventKeyboardType) : nil,
-      isHardwareHID: event.getIntegerValueField(.eventSourceUnixProcessID) == 0)
+      isHardwareHID: event.getIntegerValueField(.eventSourceUnixProcessID) == 0,
+      stickyKeysSubtype: stickyKeysSubtype)
     return sink(value)
   }
 
@@ -611,6 +619,14 @@ private func keyboardTapCallback(
       event.flags = CGEventFlags(rawValue: event.flags.rawValue & ~bits)
     }
     return Unmanaged.passUnretained(event)
+  case CGEventType(rawValue: LiveKeyboardListener.systemDefinedEventType):
+    // A macOS Sticky Keys transition (#5060); other system-defined events (media keys) are not
+    // ours. Never consumed. `NSEvent(cgEvent:)` reads the subtype; no CGEvent field carries it.
+    if let subtype = NSEvent(cgEvent: event).map({ Int($0.subtype.rawValue) }),
+      StickyKeysModifierPolicy.stickyKeysSubtypes.contains(subtype)
+    {
+      _ = listener.deliver(event, kind: .stickyKeysTransition, stickyKeysSubtype: subtype)
+    }
   case .tapDisabledByTimeout, .tapDisabledByUserInput:
     listener.noticeDisable()
   default:

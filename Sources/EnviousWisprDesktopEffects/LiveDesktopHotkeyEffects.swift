@@ -2,8 +2,6 @@ import AppKit
 import Carbon
 import EnviousWisprServices
 import Foundation
-import IOKit
-import IOKit.hid
 
 /// The Carbon and event-tap calls that actually reach the desktop (#2455 C2, #3544).
 ///
@@ -42,7 +40,6 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
   }
 
   private var resources: [DesktopEffectToken: Resource] = [:]
-  private var disconnectMonitor: DisconnectMonitorHandle?
 
   package init() {}
 
@@ -146,10 +143,10 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
 
   /// Start the keyboard listener's event tap on its own thread (#3544 P2, #5060).
   package func installKeyboardListener(
-    includeMouseClicks: Bool = false,
+    stickyKeysTap: Bool = false,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
-    let listener = LiveKeyboardListener(includeMouseClicks: includeMouseClicks, sink: sink)
+    let listener = LiveKeyboardListener(stickyKeysTap: stickyKeysTap, sink: sink)
     return listener.start().map { _ in
       let token = DesktopEffectToken()
       resources[token] = .keyboardListener(listener)
@@ -192,107 +189,6 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
       }
       return answers
     }
-  }
-
-  /// Active HID keyboards (`kHIDPage_GenericDesktop` / `kHIDUsage_GD_Keyboard`, excluding mice,
-  /// trackpads, and consumer-control audio devices), read without opening any HID
-  /// device or triggering Input Monitoring (#5060).
-  nonisolated package func connectedKeyboards() -> Set<ConnectedKeyboard> {
-    var iter: io_iterator_t = 0
-    guard
-      IOServiceGetMatchingServices(
-        kIOMainPortDefault, IOServiceMatching("IOHIDEventDriver"), &iter) == KERN_SUCCESS
-    else { return [] }
-    defer { IOObjectRelease(iter) }
-    var keyboards: Set<ConnectedKeyboard> = []
-    while case let service = IOIteratorNext(iter), service != 0 {
-      defer { IOObjectRelease(service) }
-      guard let keyboard = Self.readConnectedKeyboard(service) else { continue }
-      keyboards.insert(keyboard)
-    }
-    return keyboards
-  }
-
-  package func startKeyboardDisconnectMonitor(
-    _ onDisconnected: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
-  ) {
-    stopKeyboardDisconnectMonitor()
-    guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
-    IONotificationPortSetDispatchQueue(port, .main)
-    let box = Unmanaged.passRetained(KeyboardDisconnectMonitorBox(onDisconnected))
-    var matchedIter: io_iterator_t = 0
-    let matchStatus = IOServiceAddMatchingNotification(
-      port, kIOFirstMatchNotification, IOServiceMatching("IOHIDEventDriver"),
-      liveKeyboardMatchedCallback, box.toOpaque(), &matchedIter)
-    var terminatedIter: io_iterator_t = 0
-    let termStatus = IOServiceAddMatchingNotification(
-      port, kIOTerminatedNotification, IOServiceMatching("IOHIDEventDriver"),
-      liveKeyboardTerminatedCallback, box.toOpaque(), &terminatedIter)
-    guard matchStatus == KERN_SUCCESS, termStatus == KERN_SUCCESS else {
-      if matchedIter != 0 { IOObjectRelease(matchedIter) }
-      if terminatedIter != 0 { IOObjectRelease(terminatedIter) }
-      IONotificationPortDestroy(port)
-      box.release()
-      return
-    }
-    disconnectMonitor = DisconnectMonitorHandle(
-      port: port, matchedIterator: matchedIter, terminatedIterator: terminatedIter, box: box)
-    let retainedBox = box.takeUnretainedValue()
-    retainedBox.handleMatched(matchedIter)
-    while case let service = IOIteratorNext(terminatedIter), service != 0 {
-      IOObjectRelease(service)
-    }
-  }
-
-  package func stopKeyboardDisconnectMonitor() {
-    disconnectMonitor = nil
-  }
-
-  nonisolated fileprivate static func readConnectedKeyboard(_ service: io_service_t) -> ConnectedKeyboard? {
-    let primaryPage =
-      IORegistryEntryCreateCFProperty(
-        service, "PrimaryUsagePage" as CFString, kCFAllocatorDefault, 0
-      )?.takeRetainedValue() as? Int
-    let primaryUsage =
-      IORegistryEntryCreateCFProperty(
-        service, "PrimaryUsage" as CFString, kCFAllocatorDefault, 0
-      )?.takeRetainedValue() as? Int
-    let isKeyboard: Bool
-    if primaryPage == kHIDPage_GenericDesktop && primaryUsage == kHIDUsage_GD_Keyboard {
-      isKeyboard = true
-    } else {
-      let pairs =
-        IORegistryEntryCreateCFProperty(
-          service, "DeviceUsagePairs" as CFString, kCFAllocatorDefault, 0
-        )?.takeRetainedValue() as? [[String: Any]] ?? []
-      isKeyboard = pairs.contains {
-        ($0["DeviceUsagePage"] as? Int) == kHIDPage_GenericDesktop
-          && ($0["DeviceUsage"] as? Int) == kHIDUsage_GD_Keyboard
-      }
-    }
-    guard isKeyboard else { return nil }
-    var entryID: UInt64 = 0
-    guard IORegistryEntryGetRegistryEntryID(service, &entryID) == KERN_SUCCESS else { return nil }
-    let serviceProps =
-      IORegistryEntryCreateCFProperty(
-        service, "HIDEventServiceProperties" as CFString, kCFAllocatorDefault, 0
-      )?.takeRetainedValue() as? [String: Any]
-    let subinterfaceID = cfInt64(serviceProps?["HIDSubinterfaceID"])
-    let fallbackAltID =
-      subinterfaceID == nil
-      ? cfInt64(
-        IORegistryEntryCreateCFProperty(
-          service, "alt_handler_id" as CFString, kCFAllocatorDefault, 0
-        )?.takeRetainedValue())
-      : nil
-    return ConnectedKeyboard(entryID: entryID, keyboardType: subinterfaceID ?? fallbackAltID)
-  }
-
-  nonisolated private static func cfInt64(_ value: Any?) -> Int64? {
-    if let n = value as? Int64 { return n }
-    if let n = value as? Int { return Int64(n) }
-    if let n = value as? NSNumber { return n.int64Value }
-    return nil
   }
 
   // MARK: - Teardown
@@ -375,88 +271,4 @@ private func liveCarbonHotkeyHandler(
   let box = Unmanaged<CarbonHandlerBox>.fromOpaque(userData).takeUnretainedValue()
   MainActor.assumeIsolated { box.callback(value) }
   return noErr
-}
-
-private final class DisconnectMonitorHandle {
-  nonisolated(unsafe) let port: IONotificationPortRef
-  let matchedIterator: io_iterator_t
-  let terminatedIterator: io_iterator_t
-  nonisolated(unsafe) let box: Unmanaged<KeyboardDisconnectMonitorBox>
-
-  init(
-    port: IONotificationPortRef,
-    matchedIterator: io_iterator_t,
-    terminatedIterator: io_iterator_t,
-    box: Unmanaged<KeyboardDisconnectMonitorBox>
-  ) {
-    self.port = port
-    self.matchedIterator = matchedIterator
-    self.terminatedIterator = terminatedIterator
-    self.box = box
-  }
-
-  deinit {
-    if matchedIterator != 0 { IOObjectRelease(matchedIterator) }
-    if terminatedIterator != 0 { IOObjectRelease(terminatedIterator) }
-    IONotificationPortDestroy(port)
-    box.release()
-  }
-}
-
-@MainActor
-private final class KeyboardDisconnectMonitorBox {
-  var knownKeyboards: [UInt64: ConnectedKeyboard] = [:]
-  let callback: @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
-
-  init(_ callback: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void) {
-    self.callback = callback
-  }
-
-  func handleMatched(_ iterator: io_iterator_t) {
-    while case let service = IOIteratorNext(iterator), service != 0 {
-      defer { IOObjectRelease(service) }
-      if let keyboard = LiveDesktopHotkeyEffects.readConnectedKeyboard(service) {
-        knownKeyboards[keyboard.entryID] = keyboard
-      }
-    }
-  }
-
-  func handleTerminated(_ iterator: io_iterator_t) {
-    while case let service = IOIteratorNext(iterator), service != 0 {
-      defer { IOObjectRelease(service) }
-      var entryID: UInt64 = 0
-      let hasID = IORegistryEntryGetRegistryEntryID(service, &entryID) == KERN_SUCCESS
-      if hasID, let known = knownKeyboards.removeValue(forKey: entryID) {
-        callback(known.keyboardType == nil
-          ? LiveDesktopHotkeyEffects.readConnectedKeyboard(service) ?? known : known, nil)
-      } else if let keyboard = LiveDesktopHotkeyEffects.readConnectedKeyboard(service) {
-        knownKeyboards.removeValue(forKey: keyboard.entryID)
-        callback(keyboard, nil)
-      }
-    }
-  }
-}
-
-private func liveKeyboardMatchedCallback(
-  _ refcon: UnsafeMutableRawPointer?,
-  _ iterator: io_iterator_t
-) {
-  guard let refcon else {
-    while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
-    return
-  }
-  let box = Unmanaged<KeyboardDisconnectMonitorBox>.fromOpaque(refcon).takeUnretainedValue()
-  MainActor.assumeIsolated { box.handleMatched(iterator) }
-}
-
-private func liveKeyboardTerminatedCallback(
-  _ refcon: UnsafeMutableRawPointer?,
-  _ iterator: io_iterator_t
-) {
-  guard let refcon else {
-    while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
-    return
-  }
-  let box = Unmanaged<KeyboardDisconnectMonitorBox>.fromOpaque(refcon).takeUnretainedValue()
-  MainActor.assumeIsolated { box.handleTerminated(iterator) }
 }

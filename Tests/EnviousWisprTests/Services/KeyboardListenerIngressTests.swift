@@ -1562,449 +1562,257 @@ struct KeyboardListenerIngressTests {
 
   // MARK: - Sticky Keys Toggle tap (#5060)
 
-  @Test("Two keyboards sharing Option retire only the disconnected lock")
-  func stickyDisconnectWhileAnotherKeyboardKeepsOptionSet() async throws {
-    let (service, effects) = makeHotkeyService(stickyKeysReader: { true })
-    let left = ModifierKeyCodes.leftOption
-    let flag = ListenerKeyboard.rawFlags([left])
-    effects.keyStates.withLock {
-      $0[left] = .up
-      $0[ModifierKeyCodes.rightOption] = .up
-    }
-    effects.connectedKeyboardsState.withLock {
-      $0 = [ConnectedKeyboard(entryID: 1, keyboardType: 91),
-            ConnectedKeyboard(entryID: 2, keyboardType: 40)]
-    }
-    let (settled, continuation) = AsyncStream<Void>.makeStream()
-    var toggles = 0
-    service.onToggleRecording = { _ in toggles += 1 }
-    service.onQueuedToggleSettledForTesting = { continuation.yield() }
-    service.start()
-    service.stickyKeysModifierTap = true
-    let sink = try #require(effects.keyboardListenerDispositionSink)
-    var iterator = settled.makeAsyncIterator()
-    for (stamp, type) in [(20.0, Int64(40)), (20.1, 40), (20.2, 91)] {
-      #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
-        timestamp: stamp, keyboardType: type)) == .consume)
-      _ = await iterator.next()
-    }
-    #expect(toggles == 3)
-    effects.disconnectKeyboard(entryID: 2, at: 20.3)
-    #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
-      timestamp: 20.31, keyboardType: 40)) == .consume)
-    #expect(toggles == 3)
-    #expect(sink(KeyEventValue(kind: .keyDown, keyCode: Self.letterW, rawFlags: flag,
-      timestamp: 20.4, keyboardType: 91)) == .passStrippingFlags(
-        StickyKeysModifierPolicy.familyInfo(for: .keyboard(keyCode: left, modifiers: []))!.stripBits))
-    _ = sink(KeyEventValue(kind: .keyUp, keyCode: Self.letterW, rawFlags: flag,
-      timestamp: 20.5, keyboardType: 91))
-    #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: 0,
-      timestamp: 20.6, keyboardType: 91)) == .consume)
-    #expect(toggles == 3)
-    #expect(service.stickyPasteAllowanceBox.ignoredFlags().isEmpty)
-    service.stop()
+  /// One event recorded from macOS 27.3 with Sticky Keys on a real HID keyboard (run
+  /// 20261211-091817-5060-sticky-keys-build-676e, `capture/scenarios-sticky-on.json` and
+  /// `capture/scenarios-sys.json`). `sys` is an `NX_SYSDEFINED` Sticky Keys subtype, `mod` a HID
+  /// `flagsChanged`, `posted` a `flagsChanged` a process posted (as Voice Control does), `down` and
+  /// `up` the `a` key, `click` a mouse click.
+  private enum Recorded: Sendable {
+    case sys(Int)
+    case mod(UInt16, UInt64)
+    case posted(UInt16, UInt64)
+    case down(UInt64)
+    case up(UInt64)
+    case click(UInt64)
   }
 
-  @Test("Physical Option overlap across keyboards makes one toggle")
-  func stickyPhysicalOverlapAcrossKeyboards() async throws {
-    let left = ModifierKeyCodes.leftOption
-    let right = ModifierKeyCodes.rightOption
+  /// Option family strip bits: `.maskAlternate` plus both side bits.
+  nonisolated private static let optionStrip: UInt64 = 0x80060
+
+  private static func stickyRig(
+    record: UInt16 = ModifierKeyCodes.rightOption, osStickyKeysOn: Bool
+  ) -> Rig {
     var bindings = ShortcutBindings.shipped
-    bindings.record = .keyboard(keyCode: left, modifiers: [])
+    bindings.record = .keyboard(keyCode: record, modifiers: [])
     bindings.stickyRecordTapEnabled = true
     let rig = Rig(mode: .toggle, bindings: bindings)
-    rig.readings.withLock { $0 = [left: .up, right: .up] }
-    rig.ingress.setStickyKeysTap(true)
-    let leftFlag = ListenerKeyboard.rawFlags([left])
-    let rightFlag = ListenerKeyboard.rawFlags([right])
-    for (code, flags, stamp, type) in [
-      (left, leftFlag, 30.0, Int64(91)),
-      (right, leftFlag | rightFlag, 30.1, 40),
-      (left, rightFlag, 30.2, 91),
-      (right, UInt64(0), 30.3, 40),
-    ] {
-      #expect(await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: code,
-        rawFlags: flags, timestamp: stamp, keyboardType: type), at: stamp) == .consume)
-    }
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
-      rawFlags: leftFlag, timestamp: 30.4, keyboardType: 91), at: 30.4)
-    #expect(rig.mainEdges.withLock { $0 }.count == 2)
+    rig.ingress.setStickyKeysTap(true, osStickyKeysOn: osStickyKeysOn)
+    return rig
   }
 
-  @Test("With macOS Sticky Keys on, a tap on a second keyboard still toggles")
-  func stickyOnSecondKeyboardTapIsNotOverlap() async throws {
-    let left = ModifierKeyCodes.leftOption
-    let right = ModifierKeyCodes.rightOption
-    var bindings = ShortcutBindings.shipped
-    bindings.record = .keyboard(keyCode: left, modifiers: [])
-    bindings.stickyRecordTapEnabled = true
-    let rig = Rig(mode: .toggle, bindings: bindings)
-    rig.readings.withLock { $0 = [left: .up, right: .up] }
-    rig.ingress.noteOSStickyKeys(true)
-    rig.ingress.setStickyKeysTap(true)
-    let both = ListenerKeyboard.rawFlags([left]) | ListenerKeyboard.rawFlags([right])
-    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
-      rawFlags: ListenerKeyboard.rawFlags([left]), timestamp: 40.0, keyboardType: 91), at: 40.0)
-    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: right,
-      rawFlags: both, timestamp: 40.1, keyboardType: 40), at: 40.1)
-    _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: left,
-      rawFlags: both, timestamp: 40.2, keyboardType: 91), at: 40.2)
-    #expect(rig.mainEdges.withLock { $0 }.count == 3)
+  /// Replays `events` in order and returns each answer.
+  @discardableResult
+  private static func replay(
+    _ rig: Rig, _ events: [Recorded], from start: TimeInterval = 0
+  ) async -> [KeyboardEventDisposition] {
+    var answers: [KeyboardEventDisposition] = []
+    for (index, recorded) in events.enumerated() {
+      let t = start + Double(index) * 0.05
+      let value: KeyEventValue
+      switch recorded {
+      case .sys(let subtype):
+        value = KeyEventValue(
+          kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: 500 + t,
+          stickyKeysSubtype: subtype)
+      case .mod(let key, let flags):
+        value = KeyEventValue(kind: .flagsChanged, keyCode: key, rawFlags: flags, timestamp: 500 + t)
+      case .posted(let key, let flags):
+        value = KeyEventValue(
+          kind: .flagsChanged, keyCode: key, rawFlags: flags, timestamp: 500 + t,
+          isHardwareHID: false)
+      case .down(let flags):
+        value = KeyEventValue(kind: .keyDown, keyCode: 0, rawFlags: flags, timestamp: 500 + t)
+      case .up(let flags):
+        value = KeyEventValue(kind: .keyUp, keyCode: 0, rawFlags: flags, timestamp: 500 + t)
+      case .click(let flags):
+        value = KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: flags, timestamp: 500 + t)
+      }
+      answers.append(await rig.answer(value, at: t))
+    }
+    return answers
   }
 
-  @Test("With macOS Sticky Keys on, a keyboard's unlock clears its lock while another holds Option")
-  func stickyOnUnlockWhileOtherKeyboardLatched() async throws {
-    let left = ModifierKeyCodes.leftOption
-    let right = ModifierKeyCodes.rightOption
-    var bindings = ShortcutBindings.shipped
-    bindings.record = .keyboard(keyCode: left, modifiers: [])
-    bindings.stickyRecordTapEnabled = true
-    let rig = Rig(mode: .toggle, bindings: bindings)
-    rig.readings.withLock { $0 = [left: .up, right: .up] }
-    rig.ingress.noteOSStickyKeys(true)
-    rig.ingress.setStickyKeysTap(true)
-    let leftFlag = ListenerKeyboard.rawFlags([left])
-    let rightFlag = ListenerKeyboard.rawFlags([right])
-    for (code, flags, stamp, type) in [
-      (left, leftFlag, 60.0, Int64(91)), (left, leftFlag, 60.1, 91),
-      (right, leftFlag | rightFlag, 60.2, 40), (left, rightFlag, 60.3, 91),
-    ] {
-      _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: code,
-        rawFlags: flags, timestamp: stamp, keyboardType: type), at: stamp)
+  /// Each Toggle press queued for main, as whether it was the Sticky Keys unlock tap.
+  private static func toggles(_ rig: Rig) -> [Bool] {
+    rig.mainEdges.withLock { $0 }.map { edge in
+      #expect(edge.role == .record && edge.isPress)
+      return edge.isStickyUnlockToggle
     }
-    let kinds = rig.mainEdges.withLock { $0 }.map(\.stickyEdgeKind)
-    #expect(kinds == [.latchFromClear, .lockOrRepeat, .lockOrRepeat, .unlockToClear])
   }
 
-  @Test("With macOS Sticky Keys on, a latch cleared by another keyboard's typing never toggles")
-  func stickyOnCrossKeyboardUnlatchIsRelease() async throws {
-    let left = ModifierKeyCodes.leftOption
-    let right = ModifierKeyCodes.rightOption
-    var bindings = ShortcutBindings.shipped
-    bindings.record = .keyboard(keyCode: left, modifiers: [])
-    bindings.stickyRecordTapEnabled = true
-    let rig = Rig(mode: .toggle, bindings: bindings)
-    rig.readings.withLock { $0 = [left: .up, right: .up] }
-    rig.ingress.noteOSStickyKeys(true)
-    rig.ingress.setStickyKeysTap(true)
-    let leftFlag = ListenerKeyboard.rawFlags([left])
-    let rightFlag = ListenerKeyboard.rawFlags([right])
-    // Lock Right on keyboard 40, latch Left on keyboard 91, then macOS clears 91's latch.
-    for (code, flags, stamp, type) in [
-      (right, rightFlag, 70.0, Int64(40)), (right, rightFlag, 70.1, 40),
-      (left, leftFlag | rightFlag, 70.2, 91), (left, rightFlag, 70.3, 91),
-    ] {
-      _ = await rig.answer(KeyEventValue(kind: .flagsChanged, keyCode: code,
-        rawFlags: flags, timestamp: stamp, keyboardType: type), at: stamp)
+  @Test("Recorded Sticky Keys sequences toggle once per physical tap of the record key")
+  func stickyRecordedTapsToggleOncePerTap() async {
+    let leftOpt = ModifierKeyCodes.leftOption
+    let leftCtl = ModifierKeyCodes.leftControl
+    let leftShift = ModifierKeyCodes.leftShift
+    // (scenario, record key, recorded events, expected toggles as unlock flags)
+    let scenarios: [(String, UInt16, [Recorded], [Bool])] = [
+      (
+        "S1 three Right Option taps: latch, lock, unlock", ModifierKeyCodes.rightOption,
+        [.sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(132), .mod(leftOpt, 0x100)],
+        [false, false, true]
+      ),
+      (
+        "S3 latch then typing: the typed release is no tap", ModifierKeyCodes.rightOption,
+        [
+          .sys(112), .mod(leftOpt, 0x80120), .down(0x80120), .up(0x80120), .sys(132),
+          .mod(leftOpt, 0x100),
+        ],
+        [false]
+      ),
+      (
+        "S4 lock, typing, unlock", ModifierKeyCodes.rightOption,
+        [
+          .sys(112), .mod(leftOpt, 0x80120), .sys(122), .down(0x80120), .up(0x80120), .sys(132),
+          .mod(leftOpt, 0x100),
+        ],
+        [false, false, true]
+      ),
+      (
+        "S6 Option latch, then a Shift latch and typing", ModifierKeyCodes.rightOption,
+        [
+          .sys(112), .mod(leftOpt, 0x80120), .sys(110), .mod(leftShift, 0xa0122), .down(0xa0122),
+          .up(0xa0122), .sys(130), .mod(leftShift, 0x80120), .sys(132), .mod(leftOpt, 0x100),
+        ],
+        [false]
+      ),
+      (
+        "S8 Right then Left Option: macOS counts the second as the lock",
+        ModifierKeyCodes.rightOption,
+        [.sys(112), .mod(leftOpt, 0x80120), .sys(122)],
+        [false, false]
+      ),
+      (
+        "S10 three Right Control taps", ModifierKeyCodes.rightControl,
+        [.sys(111), .mod(leftCtl, 0x40101), .sys(121), .sys(131), .mod(leftCtl, 0x100)],
+        [false, false, true]
+      ),
+      (
+        "Posted Option tap between a keyboard lock and unlock", ModifierKeyCodes.rightOption,
+        [
+          .sys(112), .mod(leftOpt, 0x80120), .sys(122), .posted(leftOpt, 0x2008_0000),
+          .posted(leftOpt, 0x2000_0000), .sys(132), .mod(leftOpt, 0x100),
+        ],
+        [false, false, false, true]
+      ),
+    ]
+    for (name, record, events, expected) in scenarios {
+      let rig = Self.stickyRig(record: record, osStickyKeysOn: true)
+      let answers = await Self.replay(rig, events)
+      #expect(Self.toggles(rig) == expected, "\(name)")
+      for (recorded, answer) in zip(events, answers) {
+        switch recorded {
+        case .sys: #expect(answer == .pass, "\(name): a Sticky Keys transition was consumed")
+        case .mod(let key, _), .posted(let key, _):
+          let isFamily = ModifierKeyCodes.flag(for: key) == ModifierKeyCodes.flag(for: record)
+          #expect(answer == (isFamily ? .consume : .pass), "\(name): modifier \(key)")
+        case .down, .up:
+          #expect(answer == .passStrippingFlags(Self.optionStrip), "\(name): typing kept Option")
+        case .click: break
+        }
+      }
+      #expect(rig.ingress.heldKeysForTesting.isEmpty, "\(name)")
     }
-    #expect(rig.mainEdges.withLock { $0 }.count == 3)
   }
 
-  @Test("A lock tap is not swallowed when an unused keyboard vanished")
-  func stickyLockTapSurvivesUnrelatedVanishedKeyboard() async throws {
-    let (service, effects) = makeHotkeyService(stickyKeysReader: { true })
-    let left = ModifierKeyCodes.leftOption
-    let flag = ListenerKeyboard.rawFlags([left])
-    effects.keyStates.withLock {
-      $0[left] = .up
-      $0[ModifierKeyCodes.rightOption] = .up
-    }
-    effects.connectedKeyboardsState.withLock {
-      $0 = [ConnectedKeyboard(entryID: 1, keyboardType: 40),
-            ConnectedKeyboard(entryID: 2, keyboardType: 40)]
-    }
-    let (settled, continuation) = AsyncStream<Void>.makeStream()
-    var toggles = 0
-    service.onToggleRecording = { _ in toggles += 1 }
-    service.onQueuedToggleSettledForTesting = { continuation.yield() }
-    service.start()
-    service.stickyKeysModifierTap = true
-    let sink = try #require(effects.keyboardListenerDispositionSink)
-    var iterator = settled.makeAsyncIterator()
-    _ = sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
-      timestamp: 50.0, keyboardType: 40))
-    _ = await iterator.next()
-    // Keyboard 2 leaves the registry before its IOKit note reaches main.
-    effects.connectedKeyboardsState.withLock { $0 = [ConnectedKeyboard(entryID: 1, keyboardType: 40)] }
-    #expect(sink(KeyEventValue(kind: .flagsChanged, keyCode: left, rawFlags: flag,
-      timestamp: 50.1, keyboardType: 40)) == .consume)
-    _ = await iterator.next()
-    #expect(toggles == 2)
-    service.stop()
-  }
-
-  @Test("Sticky Keys 3-tap cycle, fast stop, physical overlap, stripping, and click/gap recovery")
-  func stickyKeysIngressStateMachineAndStripping() async throws {
+  @Test("Without Sticky Keys a press toggles once, even with both Option keys or typing")
+  func stickyOffPressesToggleOnce() async {
     let leftOpt = ModifierKeyCodes.leftOption
     let rightOpt = ModifierKeyCodes.rightOption
-    let info = try #require(
-      StickyKeysModifierPolicy.familyInfo(
-        for: .keyboard(keyCode: rightOpt, modifiers: [])))
+    let scenarios: [(String, [Recorded], [KeyboardEventDisposition])] = [
+      ("tap", [.mod(rightOpt, 0x80140), .mod(rightOpt, 0x100)], [.consume, .consume]),
+      (
+        "Left and Right overlap",
+        [
+          .mod(rightOpt, 0x80140), .mod(leftOpt, 0x80160), .mod(leftOpt, 0x80140),
+          .mod(rightOpt, 0x100),
+        ],
+        [.consume, .consume, .consume, .consume]
+      ),
+      (
+        "hold Right, type, tap Left, release Right",
+        [
+          .mod(rightOpt, 0x80140), .down(0x80140), .up(0x80140), .mod(leftOpt, 0x80160),
+          .mod(leftOpt, 0x80140), .mod(rightOpt, 0x100), .down(0x100),
+        ],
+        [
+          .consume, .passStrippingFlags(Self.optionStrip), .passStrippingFlags(Self.optionStrip),
+          .consume, .consume, .consume, .pass,
+        ]
+      ),
+      (
+        "posted tap", [.posted(leftOpt, 0x2008_0000), .posted(leftOpt, 0x2000_0000)],
+        [.consume, .consume]
+      ),
+    ]
+    for (name, events, expectedAnswers) in scenarios {
+      let rig = Self.stickyRig(osStickyKeysOn: false)
+      let answers = await Self.replay(rig, events)
+      #expect(Self.toggles(rig) == [false], "\(name)")
+      #expect(answers == expectedAnswers, "\(name)")
+    }
+  }
 
+  @Test("macOS Sticky Keys transitions correct a stale on/off reading")
+  func stickyTransitionsCorrectStaleReading() async {
+    let leftOpt = ModifierKeyCodes.leftOption
+    let rightOpt = ModifierKeyCodes.rightOption
+    // Read as off, but Sticky Keys is on: the first transition proves it, so the echoing
+    // `flagsChanged` never adds a second toggle.
+    let staleOff = Self.stickyRig(osStickyKeysOn: false)
+    await Self.replay(
+      staleOff, [.sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(132), .mod(leftOpt, 0x100)])
+    #expect(Self.toggles(staleOff) == [false, false, true])
+
+    // Sticky Keys turned off while locked: `OFF` clears the lock, its release is no tap, and the
+    // next plain press toggles.
+    let turnedOff = Self.stickyRig(osStickyKeysOn: true)
+    await Self.replay(
+      turnedOff,
+      [
+        .sys(112), .mod(leftOpt, 0x80120), .sys(122), .sys(101), .mod(leftOpt, 0x100),
+        .mod(rightOpt, 0x80140), .mod(rightOpt, 0x100),
+      ])
+    #expect(Self.toggles(turnedOff) == [false, false, false])
+    #expect(turnedOff.ingress.snapshotStickyPasteCandidate() == nil)
+  }
+
+  @Test("The paste exception, stripping and repair follow the Sticky Keys phase")
+  func stickyPhaseDrivesPasteStripAndRepair() async throws {
+    let leftOpt = ModifierKeyCodes.leftOption
+    let rightOpt = ModifierKeyCodes.rightOption
+    let rig = Self.stickyRig(osStickyKeysOn: true)
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+    await Self.replay(rig, [.sys(112), .mod(leftOpt, 0x80120)])
+    let candidate = try #require(rig.ingress.snapshotStickyPasteCandidate())
+    #expect(candidate.cgFlag == .maskAlternate)
+    #expect(
+      rig.ingress.revalidateStickyPasteIgnoredFlags(
+        requiringPhaseGeneration: candidate.phaseGeneration) == .maskAlternate)
+    #expect(
+      await Self.replay(rig, [.click(0x80120), .click(0x100)], from: 1)
+        == [.passStrippingFlags(Self.optionStrip), .pass])
+    // A HID key without Option proves the family is up: the missed release is repaired, with no
+    // toggle, and the old candidate no longer revalidates.
+    #expect(await Self.replay(rig, [.down(0x100)], from: 2) == [.pass])
+    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
+    #expect(
+      rig.ingress.revalidateStickyPasteIgnoredFlags(
+        requiringPhaseGeneration: candidate.phaseGeneration
+      ).isEmpty)
+    #expect(Self.toggles(rig) == [false])
+
+    // A gap may hide a release: the next press after it still toggles.
+    let off = Self.stickyRig(osStickyKeysOn: false)
+    await Self.replay(off, [.mod(rightOpt, 0x80140)])
+    await off.notice(.tapReenabled, at: 1)
+    await Self.replay(off, [.mod(rightOpt, 0x80140), .mod(rightOpt, 0x100)], from: 2)
+    #expect(Self.toggles(off) == [false, false])
+
+    // Turning the tap off returns the family to the ordinary path.
+    off.ingress.setStickyKeysTap(false)
+    await Self.replay(off, [.sys(112)], from: 3)
+    #expect(Self.toggles(off) == [false, false])
+  }
+
+  @Test("Sticky Keys Toggle tap leaves push-to-talk recovery alone and settles a held take")
+  func stickyTapAndPushToTalk() async {
+    let rightOpt = ModifierKeyCodes.rightOption
     var bindings = ShortcutBindings.shipped
     bindings.record = .keyboard(keyCode: rightOpt, modifiers: [])
     bindings.stickyRecordTapEnabled = true
-    let rig = Rig(mode: .toggle, bindings: bindings)
-    rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
-    rig.ingress.setStickyKeysTap(true)
-    rig.engine.setCancelArmed(true)
-
-    let leftFlag = ListenerKeyboard.rawFlags([leftOpt])
-    let rightFlag = ListenerKeyboard.rawFlags([rightOpt])
-    let bothFlags = ListenerKeyboard.rawFlags([leftOpt, rightOpt])
-
-    // 1. 3-tap Sticky Keys cycle (rewritten to Left Option 58) + <100 ms fast stop.
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 500),
-        at: 0) == .consume)
-    let cand1 = try #require(rig.ingress.snapshotStickyPasteCandidate())
-    #expect(cand1.cgFlag == .maskAlternate)
-    #expect(
-      rig.ingress.revalidateStickyPasteIgnoredFlags(
-        requiringPhaseGeneration: cand1.phaseGeneration) == .maskAlternate)
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 500.05),
-        at: 0.05) == .consume)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 500.2),
-        at: 0.2) == .consume)
-    #expect(rig.ingress.heldKeysForTesting.isEmpty)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-    #expect(
-      rig.ingress.revalidateStickyPasteIgnoredFlags(
-        requiringPhaseGeneration: cand1.phaseGeneration
-      ).isEmpty)
-    let cycleEdges = rig.mainEdges.withLock { $0 }
-    #expect(cycleEdges.count == 3)
-    #expect(cycleEdges.map(\.isStickyUnlockToggle) == [false, false, true])
-
-    // 2. Normal tap + physical Left+Right overlap (Sticky Keys off) toggles once and settles clear.
-    rig.mainEdges.withLock { $0.removeAll() }
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: rightOpt, rawFlags: rightFlag, timestamp: 501),
-      at: 1.0)
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: bothFlags, timestamp: 501.1),
-      at: 1.1)
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: rightFlag, timestamp: 501.2),
-      at: 1.2)
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: rightOpt, rawFlags: 0, timestamp: 501.3),
-      at: 1.3)
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-
-    // 3. Flag stripping before matchesChord (Quick Add & Escape), marked isOurs, Globe, post-key unlatch.
-    rig.mainEdges.withLock { $0.removeAll() }
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502),
-      at: 2.0)
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-    // Marked synthetic events pass untouched without mutating phase.
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .keyDown, keyCode: 9, rawFlags: leftFlag, timestamp: 502.05, isOurs: true),
-        at: 2.05) == .pass)
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 502.06, isOurs: true),
-        at: 2.06) == .pass)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
-    // Quick Add Control+Shift+W with latched Option strips only Option; independent modifiers stay.
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .keyDown, keyCode: Self.letterW, rawFlags: leftFlag | Self.controlShift,
-          timestamp: 502.1), at: 2.1) == .passStrippingFlags(info.stripBits))
-    // Escape with latched Option strips Option so bare Escape chord matches.
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .keyDown, keyCode: Self.escape, rawFlags: leftFlag, timestamp: 502.15),
-        at: 2.15) == .passStrippingFlags(info.stripBits))
-    // Mouse click with latched Option strips Option; post-key unlatch emits zero toggle.
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: leftFlag, timestamp: 502.2),
-        at: 2.2) == .passStrippingFlags(info.stripBits))
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 502.25),
-      at: 2.25)
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-
-    // 3b (R5-1): Per-keyboard independent latch — Tap 1 on built-in (91) + Tap 1 on external (40)
-    // toggles twice (start + stop) while keeping BOTH keyboards `.latched` (neither `.locked`), so
-    // ordinary typing + post-key unlatches emit zero spurious toggles.
-    rig.mainEdges.withLock { $0.removeAll() }
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502.4,
-        keyboardType: 91), at: 2.4)
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502.5,
-        keyboardType: 40), at: 2.5)
-    #expect(rig.mainEdges.withLock { $0 }.count == 2)
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .keyDown, keyCode: Self.letterW, rawFlags: leftFlag, timestamp: 502.55,
-          keyboardType: 91), at: 2.55) == .passStrippingFlags(info.stripBits))
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .keyUp, keyCode: Self.letterW, rawFlags: leftFlag, timestamp: 502.56,
-        keyboardType: 91), at: 2.56)
-    // Post-key unlatch on 91 (even while 40 still holds aggregate Option flag) + final unlatch on 40:
-    // zero extra toggles.
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 502.57,
-        keyboardType: 91), at: 2.57)
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 502.6, keyboardType: 40),
-      at: 2.6)
-    #expect(rig.mainEdges.withLock { $0 }.count == 2)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-
-    // 4. Clear click clears .locked -> .clear; unverified synthetic input (`!isHardwareHID`) while
-    // hardware modifier still reads `.down` preserves hardware `.locked`, stripping, and 3rd tap,
-    // while synthetic Voice Control Option taps still toggle cleanly (R5-2).
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503, keyboardType: 91),
-      at: 3.0)
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.05,
-        keyboardType: 91), at: 3.05)
-    rig.readings.withLock { $0 = [leftOpt: .down, rightOpt: .up] }
-    rig.mainEdges.withLock { $0.removeAll() }
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 503.07, isHardwareHID: false),
-        at: 3.07) == .pass)
-    #expect(
-      await rig.answer(
-        KeyEventValue(
-          kind: .keyDown, keyCode: Self.letterW, rawFlags: 0, timestamp: 503.08,
-          isHardwareHID: false), at: 3.08) == .pass)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: leftFlag, timestamp: 503.09),
-        at: 3.09) == .passStrippingFlags(info.stripBits))
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 503.1, keyboardType: 91),
-      at: 3.1)
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-    rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
-    // Synthetic Voice Control Option tap (`!isHardwareHID`, down + up) toggles once cleanly.
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.12,
-        isHardwareHID: false), at: 3.12)
-    _ = await rig.answer(
-      KeyEventValue(
-        kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 503.14,
-        isHardwareHID: false), at: 3.14)
-    #expect(rig.mainEdges.withLock { $0 }.count == 2)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-    // Hardware clear click clears `.locked` -> `.clear`.
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.15),
-      at: 3.15)
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 503.16),
-      at: 3.16)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() != nil)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 503.2), at: 3.2)
-        == .pass)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-
-    // Enter .locked again, then .tapReenabled -> .unknown: revokes paste/stripping, unmatched up emits 0 toggles.
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 504),
-      at: 4.0)
-    _ = await rig.answer(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 504.1),
-      at: 4.1)
-    rig.mainEdges.withLock { $0.removeAll() }
-    await rig.notice(.tapReenabled, at: 4.2)
-    #expect(rig.ingress.snapshotStickyPasteCandidate() == nil)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: leftFlag, timestamp: 504.25),
-        at: 4.25) == .pass)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 504.3),
-        at: 4.3) == .pass)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 504.4),
-        at: 4.4) == .pass)
-    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
-
-    // Pre-existing down modifier at seeding starts in .unknown until a clear click recovers it.
-    rig.readings.withLock { $0 = [leftOpt: .down, rightOpt: .up] }
-    rig.ingress.resetStickyTapForConfigChange()
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 505),
-        at: 5.0) == .pass)
-    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
-    _ = await rig.answer(
-      KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 505.1), at: 5.1)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 505.2),
-        at: 5.2) == .consume)
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-
-    // C1-01 / R2: a family-down or flagged click arriving while the seeding reader is out advances
-    // stickyEventSequence and voids the stale .up read, keeping .unknown until verified clear.
-    rig.mainEdges.withLock { $0.removeAll() }
-    rig.readings.withLock { $0 = [leftOpt: .up, rightOpt: .up] }
-    let ingress = rig.ingress!
-    rig.duringRead.withLock {
-      $0 = {
-        _ = ingress.receive(
-          KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506))
-      }
-    }
-    rig.ingress.resetStickyTapForConfigChange()
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506.1),
-        at: 6.1) == .pass)
-    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 506.2),
-        at: 6.2) == .pass)
-    #expect(rig.mainEdges.withLock { $0 }.isEmpty)
-    #expect(
-      await rig.answer(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 506.3),
-        at: 6.3) == .consume)
-    #expect(rig.mainEdges.withLock { $0 }.count == 1)
-
-    // R2: discrete mouse clicks never advance modifier inputSequence, so Push-to-Talk two-sweep
-    // missed-release recovery still stops cleanly even if mouse clicks arrive between sweeps.
+    // Clicks never advance the modifier input sequence, so the two-sweep missed-release recovery
+    // still stops push-to-talk when clicks arrive between sweeps.
     let pttRig = Rig(mode: .pushToTalk, bindings: bindings)
     pttRig.ingress.setStickyKeysTap(true)
     await pttRig.key(rightOpt, held: [rightOpt], at: 0)
@@ -2014,7 +1822,7 @@ struct KeyboardListenerIngressTests {
       KeyEventValue(kind: .mouseClick, keyCode: 0, rawFlags: 0, timestamp: 507), at: 6)
     await pttRig.fireSweeps(at: 10)
     #expect(pttRig.effects == ["start", "holdStop"])
-    // Active PTT hold on `.record` settles immediately when Sticky Keys Toggle tap takes over.
+    // An active push-to-talk hold on Record settles at once when Sticky Keys Toggle tap takes over.
     pttRig.readings.withLock { $0[rightOpt] = .down }
     await pttRig.key(rightOpt, held: [rightOpt], at: 11)
     #expect(pttRig.engine.ownedListenerPress != nil)
@@ -2023,8 +1831,7 @@ struct KeyboardListenerIngressTests {
     #expect(pttRig.effects == ["start", "holdStop", "start", "holdStop"])
   }
 
-  @Test(
-    "HotkeyService reinstalls listener on sticky switch, resets on rebind, and drops off-OS unlock")
+  @Test("HotkeyService taps Sticky Keys events only when eligible and drops an unlock once it is off")
   func hotkeyServiceStickyLifecycleAndUnlockSuppression() async throws {
     let stickyOS = OSAllocatedUnfairLock(initialState: true)
     var pressedTelemetry = 0
@@ -2032,161 +1839,71 @@ struct KeyboardListenerIngressTests {
     sinkTelemetry.pressed = { _, _, _, _, _, _, _ in pressedTelemetry += 1 }
     let (service, effects) = makeHotkeyService(
       telemetry: sinkTelemetry, stickyKeysReader: { stickyOS.withLock { $0 } })
-    effects.keyStates.withLock {
-      $0[ModifierKeyCodes.leftOption] = .up
-      $0[ModifierKeyCodes.rightOption] = .up
-    }
     var toggles = 0
     let (settledStream, settledCont) = AsyncStream<Void>.makeStream()
     service.onToggleRecording = { _ in toggles += 1 }
     service.onQueuedToggleSettledForTesting = { settledCont.yield() }
     service.start()
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false])
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false])
 
     service.stickyKeysModifierTap = true
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true])
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false, true])
     let sink = try #require(effects.keyboardListenerDispositionSink)
     let leftOpt = ModifierKeyCodes.leftOption
-    let leftFlag = ListenerKeyboard.rawFlags([leftOpt])
+    func transition(_ subtype: Int, at t: TimeInterval) -> KeyboardEventDisposition {
+      sink(
+        KeyEventValue(
+          kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: t,
+          stickyKeysSubtype: subtype))
+    }
 
-    // Tap 1 + Tap 2 enter .locked (2 toggles); turning OS Sticky Keys off suppresses Tap 3 unlock.
+    // Latch and lock toggle twice; the latch's own `flagsChanged` is consumed without a toggle.
     var iter = settledStream.makeAsyncIterator()
-    #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10))
-        == .consume)
+    #expect(transition(112, at: 10) == .pass)
     _ = await iter.next()
     #expect(
-      sink(
-        KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 10.1))
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0x80120, timestamp: 10))
         == .consume)
+    #expect(transition(122, at: 10.1) == .pass)
     _ = await iter.next()
     #expect(toggles == 2)
     #expect(pressedTelemetry == 2)
 
+    // Sticky Keys already off: the unlock release is dropped on main.
     let (edgeStream, edgeCont) = AsyncStream<Bool>.makeStream()
     service.onListenerEdgeHandledForTesting = { _, current in edgeCont.yield(current) }
     var edgeIter = edgeStream.makeAsyncIterator()
     stickyOS.withLock { $0 = false }
-    #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.2))
-        == .consume)
+    #expect(transition(132, at: 10.2) == .pass)
     #expect(await edgeIter.next() == true)
-    // C1-02: prove suppression before any rebind by checking synchronous pressed telemetry and
-    // settling a subsequent valid tap under the SAME configuration generation (FIFO on MainActor).
     #expect(pressedTelemetry == 2)
+    #expect(toggles == 2)
+
+    // On again: a full cycle toggles three times.
     stickyOS.withLock { $0 = true }
-    // R4: locking on built-in keyboard (type 91) and unplugging an unused external keyboard (type
-    // 40) preserves the genuine 3rd tap on built-in (even 10 ms later), and unplugging an unused
-    // same-type external keyboard (id 3, type 40) also preserves a later 3rd tap on id 2 (type 40).
-    effects.connectedKeyboardsState.withLock {
-      $0 = [
-        ConnectedKeyboard(entryID: 1, keyboardType: 91),
-        ConnectedKeyboard(entryID: 2, keyboardType: 40),
-        ConnectedKeyboard(entryID: 3, keyboardType: 40),
-      ]
-    }
-    for ts in [10.3, 10.35] {
-      #expect(
-        sink(
-          KeyEventValue(
-            kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: ts,
-            keyboardType: 91))
-          == .consume)
+    for (subtype, t) in [(112, 11.0), (122, 11.1), (132, 11.2)] {
+      #expect(transition(subtype, at: t) == .pass)
       _ = await iter.next()
       _ = await edgeIter.next()
     }
-    #expect(toggles == 4)
-    effects.disconnectKeyboard(entryID: 3, at: 10.40)
-    #expect(
-      sink(
-        KeyEventValue(
-          kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.41, keyboardType: 91))
-        == .consume)
-    _ = await iter.next()
-    _ = await edgeIter.next()
     #expect(toggles == 5)
 
-    // Same-type unused external disconnect: lock on type 40 with [2:40, 4:40], unplug unused 4 at
-    // 10.50, then tap 3rd time on remaining 2:40 at 10.90 -> toggles cleanly.
-    effects.connectedKeyboardsState.withLock {
-      $0.insert(ConnectedKeyboard(entryID: 4, keyboardType: 40))
-    }
-    for ts in [10.45, 10.48] {
-      #expect(
-        sink(
-          KeyEventValue(
-            kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: ts,
-            keyboardType: 40))
-          == .consume)
-      _ = await iter.next()
-      _ = await edgeIter.next()
-    }
-    #expect(toggles == 7)
-    effects.disconnectKeyboard(entryID: 4, at: 10.50)
-    #expect(
-      sink(
-        KeyEventValue(
-          kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 10.90, keyboardType: 40))
-        == .consume)
+    // A same-family rebind keeps the tap installed and starts the family over.
+    service.toggleKeyCode = leftOpt
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false, true])
+    #expect(transition(112, at: 12) == .pass)
     _ = await iter.next()
     _ = await edgeIter.next()
-    #expect(toggles == 8)
+    #expect(toggles == 6)
 
-    // R3: external keyboard (id 2, type 40) owning the Sticky Keys lock disconnects -> flushes
-    // `S2 -> S0` (`rawFlags == 0`) with 0 toggles, and a subsequent 3-tap cycle on built-in (91)
-    // toggles on Tap 1, Tap 2, and real Tap 3.
-    for ts in [11.0, 11.1] {
-      #expect(
-        sink(
-          KeyEventValue(
-            kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: ts,
-            keyboardType: 40))
-          == .consume)
-      _ = await iter.next()
-      _ = await edgeIter.next()
-    }
-    #expect(toggles == 10)
-    effects.disconnectKeyboard(entryID: 2, at: 11.20)
-    #expect(
-      sink(
-        KeyEventValue(
-          kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 11.205, keyboardType: 40))
-        == .consume)
-    #expect(toggles == 10)
-    #expect(pressedTelemetry == 10)
-
-    for ts in [11.4, 11.5, 11.6] {
-      let flags = ts == 11.6 ? UInt64(0) : leftFlag
-      #expect(
-        sink(
-          KeyEventValue(
-            kind: .flagsChanged, keyCode: leftOpt, rawFlags: flags, timestamp: ts, keyboardType: 91)
-        ) == .consume)
-      _ = await iter.next()
-      _ = await edgeIter.next()
-    }
-    #expect(toggles == 13)
-    #expect(pressedTelemetry == 13)
-
-    // Same-family rebind with non-up key enters .unknown without reinstalling mouse-click tap.
-    effects.keyStates.withLock { $0[leftOpt] = .down }
-    service.toggleKeyCode = leftOpt
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true])
-    #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 11))
-        == .pass)
-
-    // R2: switching to Push-to-Talk drops mouse-click tapping (`includeMouseClicks == false`), and
-    // flipping `stickyKeysModifierTap` while in Push-to-Talk performs zero unnecessary reinstalls.
-    effects.keyStates.withLock { $0[leftOpt] = .up; $0[ModifierKeyCodes.rightOption] = .up }
+    // Push-to-Talk drops the tap; flipping the switch there reinstalls nothing.
     service.recordingMode = .pushToTalk
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false])
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false, true, false])
     service.stickyKeysModifierTap = false
     service.stickyKeysModifierTap = true
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false])
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false, true, false])
 
-    // R3-refuter: holding `.record` in Push-to-Talk and switching back to Toggle with Sticky Keys
-    // tap enabled settles the active PTT hold immediately and reinstalls mouse-click tapping.
+    // A Push-to-Talk hold on Record settles when switching back to Toggle with the tap on.
     let (stopStream, stopCont) = AsyncStream<Void>.makeStream()
     var pttStops = 0
     service.onStartRecording = { _ in .recording("ptt-session") }
@@ -2197,23 +1914,24 @@ struct KeyboardListenerIngressTests {
     var stopIter = stopStream.makeAsyncIterator()
     let pttSink = try #require(effects.keyboardListenerDispositionSink)
     _ = pttSink(
-      KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: leftFlag, timestamp: 12))
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: leftOpt, rawFlags: ListenerKeyboard.rawFlags([leftOpt]),
+        timestamp: 13))
     service.recordingMode = .toggle
     _ = await stopIter.next()
     #expect(pttStops == 1)
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false, true])
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false, true, false, true])
 
     service.stickyKeysModifierTap = false
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory == [false, true, false, true, false])
+    #expect(effects.keyboardListenerStickyKeysTapHistory == [false, true, false, true, false])
 
-    // R3-refuter: config flips while no listener is installed (`installed == nil`) never trigger
-    // spurious reinstall attempts.
+    // Config flips while no listener is installed never trigger a reinstall attempt.
     service.stop()
     effects.failKeyboardListenerInstall = true
     service.start()
-    let attemptsAfterFailedStart = effects.keyboardListenerIncludeMouseClicksHistory.count
+    let attemptsAfterFailedStart = effects.keyboardListenerStickyKeysTapHistory.count
     service.stickyKeysModifierTap = true
-    #expect(effects.keyboardListenerIncludeMouseClicksHistory.count == attemptsAfterFailedStart)
+    #expect(effects.keyboardListenerStickyKeysTapHistory.count == attemptsAfterFailedStart)
     service.stop()
   }
 }

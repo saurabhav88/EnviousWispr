@@ -143,6 +143,53 @@ package enum StickyKeysModifierPolicy {
     }
   }
 
+  /// What one macOS Sticky Keys transition (`NX_SUBTYPE_STICKYKEYS_*`, `IOLLEvent.h`) means for
+  /// a record family (#5060). macOS reports Sticky Keys per modifier family, already merged across
+  /// left and right keys, so the subtype is the whole truth: Option is `ALTERNATE`, Control is
+  /// `CONTROL`. Measured on macOS 27.3 (run 20261211-091817-5060, `capture/ENUMERATION.md`):
+  /// three taps give `DOWN`, `LOCK`, `UP`; a latch released by typing gives `DOWN`, `UP`.
+  package enum StickyTransition: Sendable, Equatable {
+    /// The family latched: a tap from clear (`*_DOWN`).
+    case latched
+    /// The family locked: a second tap (`*_LOCK`). No `flagsChanged` accompanies it.
+    case locked
+    /// The family released (`*_UP`): the unlock tap from a lock, or a latch that typing or a
+    /// click used up.
+    case released
+    /// Sticky Keys itself turned on or off (`ON`, `OFF`); every family is clear.
+    case reset
+  }
+
+  /// `NX_SUBTYPE_STICKYKEYS_*` subtypes span `ON` (100) through `FN_UP` (134).
+  package static let stickyKeysSubtypes = 100...134
+  package static let stickyKeysOffSubtype = 101
+  private static let stickyKeysOn = 100
+  private static let stickyDown = 110
+  private static let stickyLock = 120
+  private static let stickyUp = 130
+  /// Offset of a family within each `DOWN`/`LOCK`/`UP` block: `SHIFT` 0, `CONTROL` 1,
+  /// `ALTERNATE` 2, `COMMAND` 3, `FN` 4.
+  private static func stickyFamilyOffset(_ flag: NSEvent.ModifierFlags) -> Int? {
+    switch flag {
+    case .control: return 1
+    case .option: return 2
+    default: return nil
+    }
+  }
+
+  package static func stickyTransition(
+    subtype: Int, family flag: NSEvent.ModifierFlags
+  ) -> StickyTransition? {
+    if subtype == stickyKeysOn || subtype == stickyKeysOffSubtype { return .reset }
+    guard let offset = stickyFamilyOffset(flag) else { return nil }
+    switch subtype {
+    case stickyDown + offset: return .latched
+    case stickyLock + offset: return .locked
+    case stickyUp + offset: return .released
+    default: return nil
+    }
+  }
+
   package static func activeRecordFamily(
     enabled: Bool, mode: RecordingMode, record: ShortcutBinding
   ) -> NSEvent.ModifierFlags? {

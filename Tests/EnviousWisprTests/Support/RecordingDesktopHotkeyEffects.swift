@@ -81,21 +81,22 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   var isAccessibilityTrusted: Bool { accessibilityTrusted }
   /// Runs with the sink before a successful install returns, as a live tap can deliver an event
   /// before `installKeyboardListener` returns to its caller.
-  var beforeKeyboardListenerInstallReturns: ((@escaping @Sendable (KeyEventValue) -> Void) -> Void)?
+  var beforeKeyboardListenerInstallReturns:
+    ((@escaping @Sendable (KeyEventValue) -> Void) -> Void)?
 
   /// The same sink with its answer kept (#3517): what the policy decided about each event.
   private(set) var keyboardListenerDispositionSink:
     (@Sendable (KeyEventValue) -> KeyboardEventDisposition)?
-  private(set) var lastKeyboardListenerIncludeMouseClicks = false
-  private(set) var keyboardListenerIncludeMouseClicksHistory: [Bool] = []
+  private(set) var lastKeyboardListenerStickyKeysTap = false
+  private(set) var keyboardListenerStickyKeysTapHistory: [Bool] = []
 
   func installKeyboardListener(
-    includeMouseClicks: Bool = false,
+    stickyKeysTap: Bool = false,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
     keyboardListenerInstalls += 1
-    lastKeyboardListenerIncludeMouseClicks = includeMouseClicks
-    keyboardListenerIncludeMouseClicksHistory.append(includeMouseClicks)
+    lastKeyboardListenerStickyKeysTap = stickyKeysTap
+    keyboardListenerStickyKeysTapHistory.append(stickyKeysTap)
     guard !failKeyboardListenerInstall else { return .failure(keyboardListenerFailure) }
     let token = DesktopEffectToken()
     keyboardListenerToken = token
@@ -126,37 +127,6 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   /// Answers for `keyStateReader`; keys not listed read `.unknown`.
   nonisolated let keyStates = OSAllocatedUnfairLock<[UInt16: KeyStateTracker.Reading]>(
     initialState: [:])
-
-  /// Connected HID keyboards reported to `HotkeyService` (#5060).
-  nonisolated let connectedKeyboardsState = OSAllocatedUnfairLock<Set<ConnectedKeyboard>>(
-    initialState: [ConnectedKeyboard(entryID: 1, keyboardType: 91)])
-  private var keyboardDisconnectHandler:
-    (@MainActor (ConnectedKeyboard, TimeInterval?) -> Void)?
-
-  nonisolated func connectedKeyboards() -> Set<ConnectedKeyboard> {
-    connectedKeyboardsState.withLock { $0 }
-  }
-
-  func startKeyboardDisconnectMonitor(
-    _ onDisconnected: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
-  ) {
-    keyboardDisconnectHandler = onDisconnected
-  }
-
-  func stopKeyboardDisconnectMonitor() {
-    keyboardDisconnectHandler = nil
-  }
-
-  func disconnectKeyboard(entryID: UInt64, at timestamp: TimeInterval?) {
-    let removed = connectedKeyboardsState.withLock { keyboards -> ConnectedKeyboard? in
-      guard let match = keyboards.first(where: { $0.entryID == entryID }) else { return nil }
-      keyboards.remove(match)
-      return match
-    }
-    if let removed {
-      keyboardDisconnectHandler?(removed, timestamp)
-    }
-  }
 
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] {
     let states = keyStates

@@ -674,19 +674,24 @@ import Testing
     fx.controller.startIfEnabled()
     defer { fx.hotkeyService.stop() }
     let sink = try #require(effects.keyboardListenerDispositionSink)
-    let optFlags = ListenerKeyboard.rawFlags([leftOpt])
+    // macOS Sticky Keys transitions as recorded on macOS 27.3 (`NX_SUBTYPE_STICKYKEYS_ALTERNATE_*`).
+    func transition(_ subtype: Int, at t: TimeInterval) -> KeyboardEventDisposition {
+      sink(
+        KeyEventValue(
+          kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: t,
+          stickyKeysSubtype: subtype))
+    }
 
     // Tap 1 (latch) enters startup and claims the engine lease while suspended.
+    #expect(transition(112, at: 1) == .pass)
     #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: optFlags, timestamp: 1))
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0x80120, timestamp: 1))
         == .consume)
     #expect(await entered.wait())
     #expect(fx.engineLease.currentHolder == .dictation)
 
     // Tap 2 (lock) cancels Tap 1 immediately and frees the lease; releasing the check mints nothing.
-    #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: optFlags, timestamp: 2))
-        == .consume)
+    #expect(transition(122, at: 2) == .pass)
     #expect(await tap2Settled.wait())
     #expect(fx.engineLease.isBusy == false)
     blockCheck = false
@@ -694,9 +699,10 @@ import Testing
     #expect(await tap1Settled.wait())
     #expect(fx.kernelDriver.state == .idle)
 
-    // Tap 3 (unlock S2 -> S0) starts a fresh recording cleanly.
+    // Tap 3 (unlock) starts a fresh recording cleanly.
+    #expect(transition(132, at: 3) == .pass)
     #expect(
-      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0, timestamp: 3))
+      sink(KeyEventValue(kind: .flagsChanged, keyCode: leftOpt, rawFlags: 0x100, timestamp: 3))
         == .consume)
     #expect(await tap3Settled.wait())
     #expect(fx.kernelDriver.state.isActive)

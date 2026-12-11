@@ -76,10 +76,14 @@ package struct KeyEventValue: Sendable, Equatable {
     case keyDown
     case keyUp
     /// Discrete mouse button press or release (`left/right/otherMouseDown/Up`), tapped only while
-    /// Sticky Keys Toggle tap is active (`includeMouseClicks == true`, #5060) so latched/locked
-    /// record modifier flags can be stripped from clicks and clear clicks can reset stale phase
-    /// state. `keyCode` is 0 and `isAutorepeat` is false.
+    /// Sticky Keys Toggle tap is active (`stickyKeysTap == true`, #5060) so a latched or
+    /// locked record modifier can be stripped from clicks. `keyCode` is 0, `isAutorepeat` false.
     case mouseClick
+    /// A macOS Sticky Keys transition (`NX_SYSDEFINED` with an `NX_SUBTYPE_STICKYKEYS_*` subtype,
+    /// `IOLLEvent.h`), tapped only while Sticky Keys Toggle tap is active (#5060). macOS posts one
+    /// per Sticky Keys state change, including the lock tap that has no `flagsChanged`; the
+    /// subtype is in `stickyKeysSubtype`. `keyCode` is 0. Never consumed.
+    case stickyKeysTransition
     /// The listener re-enabled its tap after the OS disabled it (callback timeout or user input).
     /// A recovery notice, not a key transition: `keyCode` and `rawFlags` are 0, `isAutorepeat`
     /// and `isOurs` are false, and `timestamp` is when the listener noticed, or nil. Keys may
@@ -113,19 +117,19 @@ package struct KeyEventValue: Sendable, Equatable {
   package let isAutorepeat: Bool
   /// Posted by this app and marked as ours, so policy can pass it through untouched.
   package let isOurs: Bool
-  /// `CGEventField.keyboardEventKeyboardType` (`HIDSubinterfaceID`), when carried by a keyboard
-  /// event (#5060).
-  package let keyboardType: Int64?
-  /// True when the keyboard event originated from HID hardware (`eventSourceUnixProcessID == 0`)
-  /// rather than a user-space synthesizer such as macOS Voice Control (#5060).
+  /// True when the event came from the HID system (`eventSourceUnixProcessID == 0`) rather than
+  /// a process that posted it, such as macOS Voice Control (#5060). Only HID events pass through
+  /// macOS Sticky Keys; a posted event carries the poster's own flags.
   package let isHardwareHID: Bool
+  /// The `NX_SUBTYPE_STICKYKEYS_*` subtype, on `.stickyKeysTransition` only; nil otherwise.
+  package let stickyKeysSubtype: Int?
   /// The observed Secure Input state, on `.secureInputChanged` only; nil on every other kind.
   package let secureInput: SecureInputObservation?
 
   package init(
     kind: Kind, keyCode: UInt16, rawFlags: UInt64, timestamp: TimeInterval?,
-    isAutorepeat: Bool = false, isOurs: Bool = false, keyboardType: Int64? = nil,
-    isHardwareHID: Bool = true, secureInput: SecureInputObservation? = nil
+    isAutorepeat: Bool = false, isOurs: Bool = false, isHardwareHID: Bool = true,
+    stickyKeysSubtype: Int? = nil, secureInput: SecureInputObservation? = nil
   ) {
     self.kind = kind
     self.keyCode = keyCode
@@ -133,8 +137,8 @@ package struct KeyEventValue: Sendable, Equatable {
     self.timestamp = timestamp
     self.isAutorepeat = isAutorepeat
     self.isOurs = isOurs
-    self.keyboardType = keyboardType
     self.isHardwareHID = isHardwareHID
+    self.stickyKeysSubtype = kind == .stickyKeysTransition ? stickyKeysSubtype : nil
     self.secureInput = kind == .secureInputChanged ? secureInput : nil
   }
 }
@@ -228,7 +232,7 @@ package enum KeyboardListenerStartFailure: String, Error, Sendable {
 
 /// The OS calls hotkey policy needs, and nothing else.
 @MainActor
-package protocol DesktopHotkeyEffects: AnyObject, Sendable {
+package protocol DesktopHotkeyEffects: AnyObject {
   /// Install the process-wide Carbon hotkey handler.
   ///
   /// Contractual: the adapter owns the callback box the C trampoline receives.
@@ -249,7 +253,7 @@ package protocol DesktopHotkeyEffects: AnyObject, Sendable {
   /// the policy does only for a Space that locked a held take (#3517); Carbon owns registered
   /// chords (#3544 P5 D5). A failed start carries its reason. The caller owns reporting policy.
   func installKeyboardListener(
-    includeMouseClicks: Bool,
+    stickyKeysTap: Bool,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure>
 
@@ -265,18 +269,6 @@ package protocol DesktopHotkeyEffects: AnyObject, Sendable {
   /// Reads whether keys are down right now, for reconciling after the tap was off. Callable from
   /// any thread (the listener's, typically); a key it cannot read is `.unknown`.
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] { get }
-
-  /// Currently connected HID keyboards (`GD_Keyboard` registry entry ID + `HIDSubinterfaceID`),
-  /// read from any thread without opening any HID device or triggering Input Monitoring (#5060).
-  nonisolated func connectedKeyboards() -> Set<ConnectedKeyboard>
-
-  /// Watch `IOHIDEventDriver` terminations on `@MainActor` while Sticky Keys Toggle tap is active
-  /// so disconnecting an unused keyboard never suppresses a later third tap on a remaining keyboard
-  /// (#5060).
-  func startKeyboardDisconnectMonitor(
-    _ onDisconnected: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
-  )
-  func stopKeyboardDisconnectMonitor()
 
   /// Release whatever this token identifies.
   ///
@@ -295,23 +287,6 @@ extension DesktopHotkeyEffects {
   package func installKeyboardListener(
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
-    installKeyboardListener(includeMouseClicks: false, sink)
-  }
-
-  nonisolated package func connectedKeyboards() -> Set<ConnectedKeyboard> { [] }
-  package func startKeyboardDisconnectMonitor(
-    _: @escaping @MainActor (ConnectedKeyboard, TimeInterval?) -> Void
-  ) {}
-  package func stopKeyboardDisconnectMonitor() {}
-}
-
-/// Active HID keyboard identity read from `IORegistry` without Input Monitoring TCC (#5060).
-package struct ConnectedKeyboard: Sendable, Hashable {
-  package let entryID: UInt64
-  package let keyboardType: Int64?
-
-  package init(entryID: UInt64, keyboardType: Int64? = nil) {
-    self.entryID = entryID
-    self.keyboardType = keyboardType
+    installKeyboardListener(stickyKeysTap: false, sink)
   }
 }
