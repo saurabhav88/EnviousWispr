@@ -1991,7 +1991,7 @@ def test_checker_flags_without_opt_in_are_legacy():
 # ---- policy_version 3 (#5300): closed-link hold and old-release wait ----------
 
 V3 = {"policy_version": 3}
-TAGS = ["v2.5.5", "v2.6.0", "v2.6.1", "v2.6.2", "v2.6.3", "autopilot-checkpoint-1", "v2.10.0-beta"]
+TAGS = ["v2.5.5", "v2.6.0", "v2.6.1", "v2.6.2", "v2.6.3"]
 SHA = "a17bd62be6a84d7d1827ddc9614adbbdb9215922"
 
 
@@ -2267,6 +2267,11 @@ def test_v3_review_round4_unreadable_keeps_filing():
                                            "group_id": "7861", "extra_search_failed": False,
                                            "excluded": [4604], "candidates": [good]}))
     assert out["link_disposition"] == "none"
+
+
+def test_v3_release_tag_list_must_be_clean():
+    for tags in (TAGS + ["v2.7.0-beta"], TAGS + [None], TAGS + ["2.7.0"]):
+        assert dc3([old("2.5.5")], release_tags=tags)["verdict"] == "create", tags
 
 
 def _run_all():

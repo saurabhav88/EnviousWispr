@@ -1341,15 +1341,15 @@ _KNOWN_LEVELS = {"fatal", "error", "warning", "info", "debug"}
 
 def _tag_catalog(tags):
     """Distinct canonical `vMAJOR.MINOR.PATCH` tags in NUMERIC order, as
-    [(version tuple, tag)], or None when not a list. Other tags are ignored."""
+    [(version tuple, tag)], or None when not a list or any entry is not one."""
     if not isinstance(tags, list):
         return None
     seen = {}
     for t in tags:
-        if isinstance(t, str):
-            m = _CANONICAL_TAG_RE.match(t)
-            if m:
-                seen[tuple(int(x) for x in m.groups())] = t
+        m = _CANONICAL_TAG_RE.match(t) if isinstance(t, str) else None
+        if not m:
+            return None   # step 0 passes only stable tags; anything else is a broken list
+        seen[tuple(int(x) for x in m.groups())] = t
     return sorted(seen.items())
 
 
