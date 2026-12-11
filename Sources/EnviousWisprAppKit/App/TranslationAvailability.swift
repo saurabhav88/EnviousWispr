@@ -116,6 +116,12 @@ final class TranslateKeyEligibility {
     guard !observing else { return }
     observing = true
     observeOllamaModels()
+    observeOllamaLaunches()
+    startFollowUp()
+  }
+
+  /// Starts the Ollama app launch watch. Called once, from `start()`.
+  private func observeOllamaLaunches() {
     // Watches the running list itself, not `didLaunchApplicationNotification`: Ollama.app is
     // `LSUIElement`, and macOS sends that notification only for apps that appear in the Dock. A
     // new Ollama pid is a launch.
@@ -135,7 +141,6 @@ final class TranslateKeyEligibility {
       guard launched else { return }
       Task { @MainActor [weak self] in self?.ollamaAppLaunched() }
     }
-    startFollowUp()
   }
 
   /// The Ollama app launched: ask about an unresolved hosted model until its server answers. A

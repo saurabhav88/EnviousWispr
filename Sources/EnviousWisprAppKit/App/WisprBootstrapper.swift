@@ -4700,29 +4700,32 @@ extension WisprBootstrapper {
       }
     },
     observeExits: { handler in
-      await MainActor.run {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return }
-        // Watches the running list itself, not `didTerminateApplicationNotification`: this app is
-        // `LSUIElement`, and such an app was measured (macOS 27.3) to leave `runningApplications`
-        // without that notification. A same-bundle-ID pid that disappears is an exit.
-        let me = ProcessInfo.processInfo.processIdentifier
-        @Sendable func others() -> Set<pid_t> {
-          Set(
-            NSWorkspace.shared.runningApplications
-              .filter { $0.bundleIdentifier == bundleID && $0.processIdentifier != me }
-              .map(\.processIdentifier))
-        }
-        let seen = OSAllocatedUnfairLock(initialState: others())
-        copyExitObservation = NSWorkspace.shared.observe(\.runningApplications) { _, _ in
-          let now = others()
-          let exited = seen.withLock { previous -> Bool in
-            defer { previous = now }
-            return !previous.subtracting(now).isEmpty
-          }
-          if exited { handler() }
-        }
-      }
+      await MainActor.run { WisprBootstrapper.observeCopyExits(handler) }
     })
+
+  /// Starts the other-copy exit watch for `liveAppCopies.observeExits`.
+  @MainActor private static func observeCopyExits(_ handler: @escaping @Sendable () -> Void) {
+    guard let bundleID = Bundle.main.bundleIdentifier else { return }
+    // Watches the running list itself, not `didTerminateApplicationNotification`: this app is
+    // `LSUIElement`, and such an app was measured (macOS 27.3) to leave `runningApplications`
+    // without that notification. A same-bundle-ID pid that disappears is an exit.
+    let me = ProcessInfo.processInfo.processIdentifier
+    @Sendable func others() -> Set<pid_t> {
+      Set(
+        NSWorkspace.shared.runningApplications
+          .filter { $0.bundleIdentifier == bundleID && $0.processIdentifier != me }
+          .map(\.processIdentifier))
+    }
+    let seen = OSAllocatedUnfairLock(initialState: others())
+    copyExitObservation = NSWorkspace.shared.observe(\.runningApplications) { _, _ in
+      let now = others()
+      let exited = seen.withLock { previous -> Bool in
+        defer { previous = now }
+        return !previous.subtracting(now).isEmpty
+      }
+      if exited { handler() }
+    }
+  }
 
   /// Lives for the process; `LocaleClaims` subscribes once.
   @MainActor private static var copyExitObservation: NSKeyValueObservation?
