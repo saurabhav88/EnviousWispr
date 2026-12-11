@@ -311,6 +311,13 @@ public enum ObservabilityBootstrap {
   /// The one Sentry configuration the app ships, applied inside `SentrySDK.start`'s closure.
   /// Writes options only: it starts nothing and sends nothing, so a test can read exactly what
   /// `start` receives. Used only when "Send crash reports" is ON at launch (#3269).
+  /// Seconds the main thread must stay stuck before Sentry sends a freeze report.
+  /// 5 s since founder 2026-12-11 (#4604): at 2 s most reports were short stalls from a busy Mac,
+  /// not our code; a 5 s freeze is the kind that makes a person force quit. Stalls between
+  /// 2 s and 5 s are no longer reported by this tracker; MetricKit hang reports (#5022) still
+  /// carry real lengths where Apple delivers them.
+  public static let appHangTimeout: TimeInterval = 5.0
+
   static func configureSentryOptions(_ options: Options, dsn: String) {
     options.dsn = dsn
     options.releaseName = sentryReleaseName(
@@ -338,21 +345,21 @@ public enum ObservabilityBootstrap {
     options.tracesSampleRate = NSNumber(value: 0)
 
     // Freeze reports (#4599, founder 2026-11-15): a user who opted in to crash reports also
-    // sends one event when the main thread stops answering for 2 s. Opted-out users never
-    // start Sentry (#3269), so no hang tracker runs for them. On macOS the SDK captures the
-    // event at once from its watchdog thread while the app is still stuck (delivery before a
-    // force quit is not guaranteed); the event (main-thread stack plus thread list) goes through
-    // `beforeSend` like every error. It needs no swizzling or auto breadcrumbs, which stay off.
-    // The SDK skips hang tracking while a debugger is attached.
+    // sends one event when the main thread stops answering for `appHangTimeout` seconds.
+    // Opted-out users never start Sentry (#3269), so no hang tracker runs for them. On macOS
+    // the SDK captures the event at once from its watchdog thread while the app is still stuck
+    // (delivery before a force quit is not guaranteed); the event (main-thread stack plus
+    // thread list) goes through `beforeSend` like every error. It needs no swizzling or auto
+    // breadcrumbs, which stay off. The SDK skips hang tracking while a debugger is attached.
     // DEPRECATED in the SDK: `enableAppHangTracking` is removed in sentry-cocoa v10
     // (pinned fork revision 1095075123a2e0f98c6b5dc4e881537840bfe723, `Sources/Swift/Options.swift`
     // lines 647-653). A v10 bump must replace it; Sentry points to its MetricKit integration.
     options.enableAppHangTracking = true
-    options.appHangTimeoutInterval = 2.0
+    options.appHangTimeoutInterval = appHangTimeout
 
     // #5022: Apple's own hang reports (MetricKit), which carry the real freeze length. Hang
     // reports only: no CPU, disk-write, crash or launch diagnostics. Apple decides which hangs it
-    // reports on macOS and samples devices, so the 2 s tracker above stays on for comparison;
+    // reports on macOS and samples devices, so the freeze tracker above stays on for comparison;
     // step 2 adds the hang-time histogram and retires it. Since 9.31.0 the SDK keeps the
     // current scope off reports from an earlier run; `processSentryEvent` fixes the two fields
     // it still gets wrong for us (release, user). No raw payload attachment (it skips redaction).

@@ -235,7 +235,7 @@ struct SentryEventSanitizerTests {
     mainThread.stacktrace = SentryStacktrace(frames: [mainFrame], registers: [:])
     mainThread.current = NSNumber(value: true)
 
-    let exception = Exception(value: "App hanging for at least 2000 ms.", type: "App Hanging")
+    let exception = Exception(value: "App hanging for at least 5000 ms.", type: "App Hanging")
     exception.mechanism = Mechanism(type: "AppHang")
     exception.stacktrace = mainThread.stacktrace
     let event = Event(level: .error)
@@ -248,7 +248,7 @@ struct SentryEventSanitizerTests {
 
     let sanitized = ObservabilityBootstrap.sanitizeSentryEvent(event)
 
-    #expect(sanitized.exceptions?.first?.value == "App hanging for at least 2000 ms.")
+    #expect(sanitized.exceptions?.first?.value == "App hanging for at least 5000 ms.")
     #expect(sanitized.exceptions?.first?.type == "App Hanging")
     #expect(sanitized.exceptions?.first?.mechanism?.type == "AppHang")
     #expect(sanitized.exceptions?.first?.stacktrace?.snapshot == true)
