@@ -951,14 +951,25 @@ done
 # starts it here. Either way this run waits for it before any receipt.
 PHASE_START=$SECONDS
 [ -n "$EW_EVAL_PID" ] || ew_eval_compile_start
+# While waiting, forward the compile's new log lines every few seconds: a backup-Mac
+# run counts this run's output as its liveness signal (remote-lane.py stops a silent
+# stream), and the compile's own output reached only its log until now.
+eval_lines_shown=0
+while kill -0 "$EW_EVAL_PID" 2>/dev/null; do
+  eval_lines_now="$(wc -l < "$LOG_DIR/eval-packages.log" | tr -d ' ')" || eval_lines_now="$eval_lines_shown"
+  if [ "$eval_lines_now" -gt "$eval_lines_shown" ]; then
+    sed -n "$((eval_lines_shown + 1)),${eval_lines_now}p" "$LOG_DIR/eval-packages.log" | sed 's/^/    eval: /'
+    eval_lines_shown="$eval_lines_now"
+  fi
+  sleep 2
+done
 if wait "$EW_EVAL_PID"; then eval_rc=0; else eval_rc=$?; fi
 EW_EVAL_PID=""
+sed -n "$((eval_lines_shown + 1)),\$p" "$LOG_DIR/eval-packages.log" | sed 's/^/    eval: /'
 echo "==> phase eval compile wait: $((SECONDS - PHASE_START))s (compile took $((SECONDS - EVAL_STARTED))s)"
 if [ "$eval_rc" -eq 0 ]; then
-  tail -1 "$LOG_DIR/eval-packages.log"
   echo "==> eval packages verdict: PASS"
 else
-  tail -40 "$LOG_DIR/eval-packages.log"
   echo "==> eval packages verdict: FAIL (exit $eval_rc; log: $LOG_DIR/eval-packages.log)"
   exit 1
 fi

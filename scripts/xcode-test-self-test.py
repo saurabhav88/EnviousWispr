@@ -62,8 +62,9 @@ class RunnerContract(unittest.TestCase):
                                    f"if grep -q '^{prefix}'; then v=true; else v=false; fi\n"
                                    f"printf '{key}=%s\\n' \"$v\" >>\"$GITHUB_OUTPUT\"\n")
         (ci / 'compile-eval-packages.sh').write_text(
-            '#!/usr/bin/env bash\necho eval >> "$TRACE"\n'
+            '#!/usr/bin/env bash\n'
             'trap \'echo eval-stopped >> "$TRACE"; exit 143\' TERM\n'
+            'echo eval >> "$TRACE"\necho eval-compiling\n'
             'while [ -n "${EVAL_HOLD:-}" ] && [ -e "$EVAL_HOLD" ]; do sleep 0.05; done\n'
             'echo eval-done >> "$TRACE"\nexit "${EVAL_RC:-0}"\n')
         # #4618: the push preflight's boundaries. Each records itself and answers
@@ -409,6 +410,9 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertLess(out.index('in the background'), out.index('phase debug build+test:'))
         self.assertLess(out.index('phase eval compile wait:'), out.index('validation receipt: issued'))
         self.assertIn('eval-done', trace)
+        # The compile's own output reaches the run's output, once, after the wait starts.
+        self.assertEqual(out.count('    eval: eval-compiling'), 1)
+        self.assertLess(out.index('phase debug build+test:'), out.index('    eval: eval-compiling'))
         self.assertTrue(Path(self.receipt_data()['result_bundle']).is_dir())
 
     def test_a_run_records_its_host_and_outcome_in_the_test_run_log(self):
