@@ -5,7 +5,7 @@ The cloud model list is `website/public/cloud-models.json`, with a byte-identica
 | Script | Job |
 |---|---|
 | `validate-list.py` | Validates a list document against the shared fixtures in `fixtures/`, the same ones `CloudModelListTests` runs through the Swift parser. `--same A B` also requires the two copies to be byte-identical. |
-| `propose.py` | The weekly routine's only owner of permitted automated list changes. It only adds rows for new models; it never hides, un-hides or edits a row (founder decision 14). `generate` writes a proposal and `check` verifies one. Both call the same permission engine. |
+| `propose.py` | The weekly routine's only owner of permitted automated list changes. It adds rows for new models and hides a listed row whose provider retired it (complete catalog lacks it and one test call answered HTTP 404, #5339); it never deletes, un-hides or otherwise edits a row. `generate` writes a proposal and `check` verifies one. Both call the same permission engine. |
 
 Engineering changes to the list (a recommendation, a request edit, a label, hiding a row) are ordinary reviewed PRs. They are outside `propose.py`'s policy. The workflow decides which PRs are routine PRs (#4353 PR 5, chunk 7).
 

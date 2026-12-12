@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "updated": "2026-11-04",
+  "models": [
+    {
+      "provider": "openAI",
+      "id": "gpt-a",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "omit",
+        "temperature": "include"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-p",
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "Retired on purpose",
+      "request": {
+        "openAIEffort": "omit",
+        "temperature": "include"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true
+    },
+    {
+      "provider": "claude",
+      "id": "claude-a",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "claudeShape": "thinkingDisabled"
+      },
+      "supportsChatCompletions": false,
+      "allowsFileBatch": true
+    },
+    {
+      "provider": "gemini",
+      "id": "gemini-a",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "geminiThinking": "none"
+      },
+      "supportsChatCompletions": false,
+      "allowsFileBatch": true
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-new",
+      "released": "2026-10-01",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "omit",
+        "temperature": "include"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 6
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-searched",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "none",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 5
+    }
+  ]
+}

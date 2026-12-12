@@ -1,6 +1,6 @@
 # Cloud model routine, Stage 2 (#4353 PR 5)
 
-Stage 1 is `.github/workflows/cloud-models-sweep.yml`. Each week it tests new OpenAI, Claude and Gemini models through the shipped app connectors and opens one list-only PR, from the routine's GitHub App, with the rows that passed. Stage 2 is a separate Claude Code cloud routine (Sonnet 5.5). It checks that PR against the run's own evidence, merges it when every gate passes and keeps one durable record per Stage 1 run. This is not a Worker; nothing here is deployed with `wrangler`.
+Stage 1 is `.github/workflows/cloud-models-sweep.yml`. Each week it tests new OpenAI, Claude and Gemini models through the shipped app connectors and opens one list-only PR, from the routine's GitHub App, with the rows that passed and the rows it hides. Stage 2 is a separate Claude Code cloud routine (Sonnet 5.5). It checks that PR against the run's own evidence, merges it when every gate passes and keeps one durable record per Stage 1 run. This is not a Worker; nothing here is deployed with `wrangler`.
 
 | Piece | Where |
 |---|---|
@@ -11,7 +11,7 @@ Stage 1 is `.github/workflows/cloud-models-sweep.yml`. Each week it tests new Op
 | List validator | `scripts/cloud-models/validate-list.py` |
 | Trust boundaries, artifacts, App identity | `scripts/cloud-models/README.md` |
 
-The routine only adds rows for new models. It never hides, un-hides or edits a row (founder decision 14): each user's menu comes from their own key, so a retired model leaves it by itself.
+The routine adds rows for new models and hides a listed row when, in the same run, the provider's complete catalog lacks it and one test call answers HTTP 404 (#5339, superseding founder decision 14 for hiding). A hidden row loses Recommended and gets the reason "<Provider> no longer offers this model (checked <date>)." The routine never deletes, un-hides or otherwise edits a row. A user with a hidden model saved keeps it; the app's "no longer works" card handles it.
 
 ## Status: ACTIVATION IN PROGRESS
 

@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import Foundation
 import Testing
 
@@ -18,6 +19,13 @@ import Testing
 @Suite("AIPolishModelClassifier — recommended-for-cleanup classifier")
 struct AIPolishClassifierTests {
 
+  /// A fixed visible, recommended Luna row, so the weekly routine hiding Luna in the live list
+  /// (#5339) cannot break the two lookups below; they test the lookup, not the live list.
+  static let lunaList: CloudModelList? = {
+    let json = #"{"schema": 1, "updated": "2026-12-12", "models": [{"provider": "openAI", "id": "gpt-5.6-luna", "recommended": true, "hidden": false, "request": {"openAIEffort": "none", "temperature": "omit"}, "supportsChatCompletions": true, "allowsFileBatch": true}]}"#
+    return try? CloudModelList.validated(from: Data(json.utf8)).get()
+  }()
+
   // MARK: - Positives (must return true)
 
   /// Product Outcome (#2602). Luna is OpenAI's cheapest and fastest model, it is
@@ -27,8 +35,8 @@ struct AIPolishClassifierTests {
   /// #4353 D6: the named fast tier is now the cloud model list's `recommended` field.
   @Test("A named cheap-tier codename is recommended even with no tier word")
   @MainActor
-  func namedCodenameIsRecommended() {
-    let seed = CloudModelListSeed.current
+  func namedCodenameIsRecommended() throws {
+    let seed = try #require(Self.lunaList)
     #expect(CloudModelPresentation.isRecommended("gpt-5.6-luna", provider: .openAI, list: seed))
     // Case is normalized like every other id.
     #expect(CloudModelPresentation.isRecommended("GPT-5.6-Luna", provider: .openAI, list: seed))
@@ -41,8 +49,8 @@ struct AIPolishClassifierTests {
   /// under "Recommended". Since #4353 D6 the list's dated-base lookup carries it.
   @Test("A dated snapshot of a named id is still recommended")
   @MainActor
-  func datedSnapshotOfNamedIDIsRecommended() {
-    let seed = CloudModelListSeed.current
+  func datedSnapshotOfNamedIDIsRecommended() throws {
+    let seed = try #require(Self.lunaList)
     for id in ["gpt-5.6-luna-2026-07-09", "gpt-5.6-luna-20260709", "gpt-5.6-luna-2024-02-29"] {
       #expect(CloudModelPresentation.isRecommended(id, provider: .openAI, list: seed), "\(id)")
     }

@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -389,6 +390,55 @@ class Publication(Case):
         self.assertEqual(github.writes(), [])
 
 
+class Hides(Case):
+    """#5339: evidenced hides travel through publication, verify-run and the BASE check."""
+
+    def built(self, adds):
+        return self.receipt(build=lambda r: (r.retire(), adds and r.fallback_pass()), outcome="success")
+
+    def test_hide_only_and_mixed_publish_verify_and_title(self):
+        for adds, title in ((False, "hide 1 model(s)"), (True, "add 1 model(s), hide 1 model(s)")):
+            with self.subTest(adds=adds):
+                _, out = self.stage(self.built(adds))
+                body = (out / "pr-body.md").read_text()
+                self.assertIn("- `openAI/gpt-a`", body)
+                self.assertEqual("New models that passed" in body, adds)
+                summary, github = self.publish()
+                post = [c for c in github.writes() if c[1].endswith("/pulls")][0][2]
+                self.assertEqual(post["title"], f"Cloud model list: {title} (routine run 101)")
+                branch = f"refs/heads/{workflow.branch_name('101', '1')}"
+                self.assertEqual(git(self.remote, "log", "-1", "--format=%s", branch),
+                                 f"chore(cloud-models): {title} from routine run 101")
+                listed = json.loads(git(self.remote, "show", f"{branch}:{propose.PUBLIC}"))
+                self.assertTrue(listed["models"][0]["hidden"])
+                routes = self.run_routes(archive=zip_of({f.name: f.read_bytes() for f in out.iterdir()}))
+                result = workflow.verify_run(FakeGitHub(routes), "101", "1", self.repo, self.root / f"v{adds}")
+                self.assertEqual((result["status"], result["receipt"]["added"], result["receipt"]["outcome"],
+                                  result["evidence"]["proposal"]), ("verified", int(adds), "success", True))
+                git(self.remote, "branch", "-D", workflow.branch_name("101", "1"))
+
+    def test_frozen_pre_change_evidence_replays_byte_for_byte(self):
+        frozen = ROOT / "scripts/cloud-models/fixtures/routine-before-5339"
+        for name in ("add", "nochange"):
+            with self.subTest(name=name):
+                files = {f.name: f.read_bytes() for f in (frozen / name).iterdir()}
+                repo = self.root / f"frozen-{name}"
+                repo.mkdir()
+                git(repo, "init", "-q", "-b", "main")
+                identity = {f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER") for what, value in
+                            (("NAME", "routine-fixture"), ("EMAIL", "fixture@example.invalid"),
+                             ("DATE", "2026-11-01T00:00:00Z"))}
+                with unittest.mock.patch.dict(os.environ, identity):
+                    self.commit = propose_test.commit_list(repo, files.pop("base-list.json"))
+                context = json.loads(files["context.json"])
+                self.assertEqual(self.commit, context["sourceSHA"])
+                result = workflow.verify_run(FakeGitHub(self.run_routes(archive=zip_of(files))), "101", "1",
+                                             repo, self.root / f"w-{name}")
+                self.assertEqual((result["status"], result["reason"]), ("verified", "evidence-verified"))
+                self.assertEqual(workflow.pr_body(json.loads(files["result.json"]), context),
+                                 files["pr-body.md"])
+
+
 class Outcomes(Case):
     def test_all_search_results_reach_existing_tracker_once_per_attempt(self):
         github = FakeGitHub()
@@ -470,9 +520,9 @@ class Identity(Case):
 
 
 class HeadAndBase(Case):
-    def routine_pr(self):
+    def routine_pr(self, built=None):
         """Stage, publish to the bare remote, and return (event, github, pr checkout)."""
-        _, out = self.stage()
+        _, out = self.stage(built)
         self.publish()
         branch = workflow.branch_name("101", "1")
         pr = self.root / "pr"
@@ -523,6 +573,25 @@ class HeadAndBase(Case):
         event["pull_request"]["head"]["sha"] = git(pr, "rev-parse", "HEAD")
         self.refused(lambda: workflow.check_pr(event, github, BOT, self.repo, pr, self.root / "w3"),
                      "other than the two list copies")
+
+
+    def test_hide_pr_passes_and_altered_bytes_or_a_moved_base_list_are_refused(self):
+        event, github, pr = self.routine_pr(self.receipt(build=lambda r: r.retire(), outcome="success"))
+        self.assertIn("matches", workflow.check_pr(event, github, BOT, self.repo, pr, self.root / "w1"))
+        changed = propose_test.commit_list(self.repo, propose_test.list_bytes(updated="2026-11-02"), "edit")
+        git(pr, "fetch", "-q", str(self.repo), "main")
+        moved = copy.deepcopy(event)
+        moved["pull_request"]["base"]["sha"] = changed
+        self.refused(lambda: workflow.check_pr(moved, github, BOT, self.repo, pr, self.root / "w2"),
+                     "changed since the run")
+        listed = json.loads((pr / propose.PUBLIC).read_text())
+        listed["models"][0]["hiddenReason"] = "edited"
+        for relative in (propose.PUBLIC, propose.BUNDLED):
+            (pr / relative).write_bytes(propose.encode_list(listed))
+        git(pr, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qam", "edit")
+        event["pull_request"]["head"]["sha"] = git(pr, "rev-parse", "HEAD")
+        self.refused(lambda: workflow.check_pr(event, github, BOT, self.repo, pr, self.root / "w3"),
+                     "proposal refused")
 
 
 class Ownership(Case):
@@ -1068,7 +1137,7 @@ class Canaries(Case):
                      "pr-body.md contains a routine key")
 
 
-GROUPS = (Events, Scoping, SweepRun, Binding, Artifacts, Publication, Outcomes, Identity,
+GROUPS = (Events, Scoping, SweepRun, Binding, Artifacts, Publication, Hides, Outcomes, Identity,
           HeadAndBase, Ownership, FailureReports, Pagination, Unauthorized, Redirects, VerifyRun,
           Canaries)
 
