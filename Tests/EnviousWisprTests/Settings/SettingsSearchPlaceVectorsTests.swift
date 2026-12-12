@@ -255,8 +255,13 @@ struct SettingsSearchPlaceVectorsTests {
           }
         }.max() ?? -1
       }
-      let drift = zip(scores.values, reference).map { abs($0 - $1) }.max() ?? 0
-      #expect(drift <= 1e-5, "\(want.query) [\(want.snapshot)] sgemv drifts \(drift) from the reference")
+      // Every pair is checked: max() would skip a NaN.
+      let off = zip(scores.values, reference).enumerated().filter { _, pair in
+        !(pair.0.isFinite && pair.1.isFinite && abs(pair.0 - pair.1) <= 1e-5)
+      }
+      #expect(
+        scores.values.count == reference.count && off.isEmpty,
+        "\(want.query) [\(want.snapshot)] sgemv differs from the reference at \(off.prefix(3).map { ids[$0.offset] })")
       #expect(
         fnv1a(reference) == want.scoreBits,
         "\(want.query) [\(want.snapshot)] score bits 0x\(String(fnv1a(reference), radix: 16))")
