@@ -56,17 +56,20 @@ struct CloudModelRoutineProposalTests {
   /// A fresh folder with the receipt and the caller's context written in.
   struct Inputs {
     let folder: URL
+    var repo = CloudModelRoutineProposalTests.repoRoot
     var receipt: URL { folder.appendingPathComponent("receipt.json") }
     var context: URL { folder.appendingPathComponent("context.json") }
     var result: URL { folder.appendingPathComponent("result.json") }
     var output: URL { folder.appendingPathComponent("out") }
   }
 
-  static func inputs(_ receipt: CloudModelRoutineReceipt, sourceSHA: String) throws -> Inputs {
+  static func inputs(
+    _ receipt: CloudModelRoutineReceipt, sourceSHA: String, repo: URL = repoRoot
+  ) throws -> Inputs {
     let folder = TestTemporaryDirectory.url.appendingPathComponent(
       "cloud-model-proposal-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let inputs = Inputs(folder: folder)
+    let inputs = Inputs(folder: folder, repo: repo)
     let bytes = try receipt.encoded(refusing: Array(H.keys.values.values))
     try bytes.write(to: inputs.receipt)
     var context = environment(sourceSHA: sourceSHA).reduce(into: [String: Any]()) {
@@ -89,7 +92,7 @@ struct CloudModelRoutineProposalTests {
 
   static func common(_ inputs: Inputs, base: String) -> [String] {
     [
-      "--repo", repoRoot.path, "--base", base, "--receipt", inputs.receipt.path,
+      "--repo", inputs.repo.path, "--base", base, "--receipt", inputs.receipt.path,
       "--context", inputs.context.path, "--result", inputs.result.path,
     ]
   }
@@ -245,74 +248,125 @@ struct CloudModelRoutineProposalTests {
     return vendors
   }
 
-  static func operations(_ receipt: CloudModelRoutineReceipt, base: String) throws -> (
-    String?, [String]
-  ) {
-    let inputs = try Self.inputs(receipt, sourceSHA: base)
-    let generated = try Self.generate(inputs, base: base)
-    #expect(generated.status == 0, "\(generated.output)")
-    let result = try Self.result(inputs)
-    let operations = try #require(result["operations"] as? [[String: Any]])
-    return (result["outcome"] as? String, operations.map { "\($0["op"]!) \($0["id"]!)" })
+  /// A throwaway repository whose one commit holds the fixed retirement list in both copies, in
+  /// the canonical form, so Python checks the real base binding without the live seed.
+  struct Fixed {
+    typealias P = CloudModelRoutineProposalTests
+    let repo: URL
+    let base: String
+    let list: CloudModelList
+
+    func run(_ transports: CloudModelRoutine.Transports) async -> CloudModelRoutineReceipt {
+      await CloudModelRoutine.run(
+        keys: H.keys, list: list, observedAt: H.observedAt, transports: transports,
+        provenance: .from(environment: P.environment(sourceSHA: base)))
+    }
+
+    func inputs(_ receipt: CloudModelRoutineReceipt) throws -> Inputs {
+      try P.inputs(receipt, sourceSHA: base, repo: repo)
+    }
+
+    func operations(_ receipt: CloudModelRoutineReceipt) throws -> (String?, [String]) {
+      let inputs = try inputs(receipt)
+      let generated = try P.generate(inputs, base: base)
+      #expect(generated.status == 0, "\(generated.output)")
+      let result = try P.result(inputs)
+      let operations = try #require(result["operations"] as? [[String: Any]])
+      return (result["outcome"] as? String, operations.map { "\($0["op"]!) \($0["id"]!)" })
+    }
+  }
+
+  static func fixed() throws -> Fixed {
+    let repo = TestTemporaryDirectory.url.appendingPathComponent(
+      "cloud-model-fixed-\(UUID().uuidString)", isDirectory: true)
+    let paths = [
+      "website/public/cloud-models.json", "Sources/EnviousWispr/Resources/cloud-models.json",
+    ].map { repo.appendingPathComponent($0) }
+    for file in paths {
+      try FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(H.retirementListJSON.utf8).write(to: file)
+    }
+    let canonical = """
+      import json, sys
+      for p in sys.argv[1:]:
+          d = json.load(open(p))
+          open(p, "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\\n")
+      """
+    let git = [
+      "-C", repo.path, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+      "-c", "user.name=t", "-c", "user.email=t@example.com",
+    ]
+    for (tool, arguments) in [
+      ("python3", ["-c", canonical] + paths.map(\.path)), ("git", git + ["init", "-q"]),
+      ("git", git + ["add", "."]), ("git", git + ["commit", "-qm", "fixed list"]),
+    ] {
+      let ran = try run(tool, arguments)
+      try #require(ran.status == 0, "\(tool) \(arguments.last ?? ""): \(ran.output)")
+    }
+    let head = try run("git", ["-C", repo.path, "rev-parse", "HEAD"])
+    return Fixed(
+      repo: repo, base: head.output.trimmingCharacters(in: .whitespacesAndNewlines),
+      list: try #require(H.list(try Data(contentsOf: paths[0]))))
   }
 
   @Test("a real retirement receipt: a 404 hides the row; partial keeps it; failure drops all")
   func retirementRoundTrip() async throws {
-    let base = try Self.head()
-    let run = { (vendors: H.Vendors) in
-      await CloudModelRoutine.run(
-        keys: H.keys, list: H.seed, observedAt: H.observedAt, transports: vendors.transports,
-        provenance: .from(environment: Self.environment(sourceSHA: base)))
-    }
-    let vendors = Self.retiring(H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"]))
-    let receipt = await run(vendors)
+    let fixed = try Self.fixed()
+    let omitting = { H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"], list: fixed.list) }
+    let receipt = await fixed.run(Self.retiring(omitting()).transports)
     #expect(receipt.schema == 2 && receipt.outcome == "success")
-    let inputs = try Self.inputs(receipt, sourceSHA: base)
-    #expect(try Self.generate(inputs, base: base).status == 0)
-    let list = try #require(try? CloudModelList.validated(from: try Self.publicList(inputs)).get())
+    let inputs = try fixed.inputs(receipt)
+    #expect(try Self.generate(inputs, base: fixed.base).status == 0)
+    let list = try #require(H.list(try Self.publicList(inputs)))
     let row = try #require(list.models.first { $0.id == "gpt-4.1-mini" })
     #expect(row.hidden && !row.recommended)
     #expect(row.hiddenReason == "OpenAI no longer offers this model (checked 2026-11-04).")
-    #expect(try Self.check(inputs, base: base).status == 0)
+    #expect(try Self.check(inputs, base: fixed.base).status == 0)
 
     // A new Claude model's key rejection makes the run partial; the hide stays.
-    let partial = Self.retiring(H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"]))
+    let partial = Self.retiring(omitting())
     let hiding = partial.responder
     partial.responder = { provider, request, count in
       provider == .claude ? (401, "{}") : hiding(provider, request, count)
     }
-    let (outcome, operations) = try Self.operations(await run(partial), base: base)
+    let (outcome, operations) = try fixed.operations(await fixed.run(partial.transports))
     #expect(outcome == "partial" && operations.contains("hide gpt-4.1-mini"))
     partial.catalog(H.geminiModels, status: 500, json: "{}")
-    let failed = try Self.operations(await run(partial), base: base)
+    let failed = try fixed.operations(await fixed.run(partial.transports))
     #expect(failed.0 == "failure" && failed.1.isEmpty)
   }
 
   @Test("a 404 whose request lost a listed OpenAI parameter hides nothing in Swift or Python")
   func retirementParameterMismatch() async throws {
-    let base = try Self.head()
+    let fixed = try Self.fixed()
     let vendors = Self.retiring(
-      H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"], newModels: false))
+      H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"], newModels: false, list: fixed.list))
     var transports = vendors.transports
     transports.requestEdit = { request in
       var edited = request
-      guard var body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data()))
-        as? [String: Any], body["model"] as? String == "gpt-4.1-mini" else { return request }
+      guard
+        var body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data()))
+          as? [String: Any], body["model"] as? String == "gpt-4.1-mini"
+      else { return request }
       body["temperature"] = nil
       edited.httpBody = try? JSONSerialization.data(withJSONObject: body)
       return edited
     }
-    let receipt = await CloudModelRoutine.run(
-      keys: H.keys, list: H.seed, observedAt: H.observedAt, transports: transports,
-      provenance: .from(environment: Self.environment(sourceSHA: base)))
-    let probe = try #require(receipt.physicalRequests.first { $0.id.call.phase == .retirement })
-    #expect(probe.id.attempt == 1 && probe.sentOpenAIParams.isEmpty)
+    let receipt = await fixed.run(transports)
+    // Exactly one send for this pair across every phase.
+    let sent = receipt.physicalRequests.filter {
+      $0.id.call.provider == .openAI && $0.id.call.model == "gpt-4.1-mini"
+    }
+    #expect(sent.count == 1)
+    let probe = try #require(sent.first)
+    #expect(probe.id.call.phase == .retirement && probe.id.attempt == 1)
+    #expect(probe.sentOpenAIParams.isEmpty)
     #expect(receipt.calls.first { $0.id == probe.id }?.outcome == .replied(status: 404))
     #expect(receipt.outcome == "nochange")
-    let (outcome, operations) = try Self.operations(receipt, base: base)
+    let (outcome, operations) = try fixed.operations(receipt)
     #expect(outcome == "nochange" && operations.isEmpty)
   }
-
   @Test("a receipt without GitHub provenance is refused and writes nothing")
   func missingProvenanceRefused() async throws {
     let base = try Self.head()

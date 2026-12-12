@@ -17,6 +17,21 @@ struct CloudModelRoutineHarnessTests {
   static let observedAt = Date(timeIntervalSince1970: 1_793_750_400)  // 2026-11-04 00:00 UTC
   static var seed: CloudModelList { CloudModelListSeed.current! }
 
+  /// #5339: a fixed list for retirement tests, so a routine PR that hides one of these rows in
+  /// the live seed cannot break them. One row per request shape the probe must handle.
+  static let retirementListJSON = """
+    {"schema": 1, "updated": "2026-12-12", "models": [
+    {"provider": "openAI", "id": "gpt-4.1-mini", "recommended": true, "hidden": false, "request": {"openAIEffort": "omit", "temperature": "include"}, "supportsChatCompletions": true, "allowsFileBatch": true},
+    {"provider": "openAI", "id": "gpt-4o", "recommended": false, "hidden": false, "request": {"openAIEffort": "omit", "temperature": "include"}, "supportsChatCompletions": true, "allowsFileBatch": true},
+    {"provider": "openAI", "id": "gpt-5.2-pro", "recommended": false, "hidden": false, "request": {"openAIEffort": "low", "temperature": "omit"}, "supportsChatCompletions": false, "allowsFileBatch": true},
+    {"provider": "claude", "id": "claude-opus-4-1", "recommended": false, "hidden": false, "request": {"claudeShape": "thinkingDisabled"}, "supportsChatCompletions": false, "allowsFileBatch": true},
+    {"provider": "gemini", "id": "gemini-2.5-pro", "recommended": false, "hidden": false, "request": {"geminiThinking": {"budget": 128}}, "supportsChatCompletions": false, "allowsFileBatch": true}]}
+    """
+  static func list(_ bytes: Data) -> CloudModelList? {
+    guard case .success(let list) = CloudModelList.validated(from: bytes) else { return nil }
+    return list
+  }
+
   // MARK: - Scripted vendors
 
   /// Catalog replies by URL; polish replies from a responder that sees the provider and the
@@ -109,10 +124,12 @@ struct CloudModelRoutineHarnessTests {
 
   /// Every listed id present except `omitting`, plus excluded ids and one new model per
   /// provider (OpenAI's also with a dated copy, which yields to it) unless `newModels` is false.
-  static func vendorsWithNewModels(omitting: Set<String> = [], newModels: Bool = true) -> Vendors {
+  static func vendorsWithNewModels(
+    omitting: Set<String> = [], newModels: Bool = true, list: CloudModelList = seed
+  ) -> Vendors {
     let vendors = Vendors()
     let listed = { (provider: LLMProvider) in
-      seed.models.filter { $0.provider == provider && !omitting.contains($0.id) }.map(\.id)
+      list.models.filter { $0.provider == provider && !omitting.contains($0.id) }.map(\.id)
     }
     let fresh = { (rows: [[String: Any]]) in newModels ? rows : [] }
     let openAI: [[String: Any]] =
@@ -309,7 +326,8 @@ struct CloudModelRoutineHarnessTests {
 
   @Test("retirement probe: one send, only a literal 404 qualifies, a pre-send refusal sends none")
   func retirementProbe() async throws {
-    let vendors = Self.vendorsWithNewModels()
+    let list = try #require(Self.list(Data(Self.retirementListJSON.utf8)))
+    let vendors = Vendors()
     vendors.responder = { provider, request, count in
       let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
       if body.contains("\"gpt-4.1-mini\"") { return (404, "{}") }
@@ -329,7 +347,7 @@ struct CloudModelRoutineHarnessTests {
     ]
     for (id, provider, qualifies, sends) in probes {
       let qualified = await CloudModelRoutine.probeRetirement(
-        id, provider: provider, keychain: Self.keys.keychain, list: Self.seed, meter: meter,
+        id, provider: provider, keychain: Self.keys.keychain, list: list, meter: meter,
         transports: vendors.transports)
       #expect(qualified == qualifies, "\(id)")
       #expect(meter.requestEvidence.filter { $0.id.call.model == id }.count == sends, "\(id)")
