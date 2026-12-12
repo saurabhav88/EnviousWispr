@@ -347,13 +347,11 @@ def parse_receipt(data):
     expected = ("failure" if failed else "partial" if unfinished
                 else "success" if proposes else "nochange")
     # Schema 2: a qualifying hide can also make `success`, and qualification needs the
-    # recorded base, so `plan` finishes this check once the receipt is bound to it.
-    deferred = schema == 2 and expected in ("success", "nochange")
-    if receipt["outcome"] != expected and not (
-            deferred and receipt["outcome"] in ("success", "nochange")):
+    # recorded base, so `plan` checks the outcome once the receipt is bound to it.
+    if schema == 1 and receipt["outcome"] != expected:
         raise Refused("receipt.outcome contradicts its own evidence")
     return {"raw": receipt, "observed": observed, "providers": parsed, "calls": calls,
-            "physical": physical, "deferred": deferred}
+            "physical": physical, "deferred": schema == 2 and (failed, unfinished)}
 
 
 def parse_candidate(value, path, provider):
@@ -693,8 +691,11 @@ def plan(base_bytes, receipt, context, receipt_sha):
                 additions.append(addition_row(provider, candidate, receipt, rows))
 
     hides = retirement_hides(receipt, base)
-    if receipt["deferred"] and instrument != ("success" if additions or hides else "nochange"):
-        raise Refused("receipt.outcome contradicts its own evidence")
+    if receipt["deferred"]:
+        failed, unfinished = receipt["deferred"]
+        if instrument != ("failure" if failed else "partial" if unfinished
+                          else "success" if additions or hides else "nochange"):
+            raise Refused("receipt.outcome contradicts its own evidence")
 
     if instrument == "failure":
         result_ops, document = [], base

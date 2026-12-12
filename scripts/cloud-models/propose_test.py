@@ -185,9 +185,7 @@ class Receipt:
         failed = bool(self.failed)
         unfinished = any(c["outcome"] not in ("pass", "passViaSearch")
                          for items in self.candidates.values() for c in items)
-        proposes = any("row" in c for items in self.candidates.values() for c in items) or (
-            self.schema == 2 and any(c["id"]["call"]["phase"] == "retirement"
-                                     and c["outcome"] == {"replied": {"status": 404}} for c in self.calls))
+        proposes = any("row" in c for items in self.candidates.values() for c in items)
         outcome = self.outcome or ("failure" if failed else "partial" if unfinished
                                    else "success" if proposes else "nochange")
         return {
@@ -798,46 +796,42 @@ class Retirements(Case):
         return self.result()
 
     def test_hide_changes_only_three_fields(self):
-        receipt = self.receipt()
+        self.base = list_bytes([row("openAI", "gpt-a", OPENAI_FALLBACK, recommended=True, chat=True)]
+                               + BASE_MODELS[1:])
+        self.commit = commit_list(self.repo, self.base, "recommended")
+        receipt = self.receipt("success")
         receipt.retire()
         result = self.hide(receipt)
         self.assertEqual(result["operations"], [{"op": "hide", "provider": "openAI", "id": "gpt-a"}])
-        self.assertEqual((result["outcome"], result["proposal"]), ("success", True))
-        document = self.generated_list()
-        self.assertEqual(document["models"][0], row(
+        self.assertEqual(self.generated_list()["models"], [row(
             "openAI", "gpt-a", OPENAI_FALLBACK, hidden=True, chat=True,
-            reason="OpenAI no longer offers this model (checked 2026-11-04)."))
-        self.assertEqual(document["models"][1:], BASE_MODELS[1:])
+            reason="OpenAI no longer offers this model (checked 2026-11-04).")] + BASE_MODELS[1:])
         self.assertEqual(self.check()[0], 0)
 
     def test_partial_keeps_the_hide_and_failure_drops_everything(self):
         receipt = self.receipt()
         receipt.retire()
         receipt.failed_candidate()
-        self.assertEqual(self.hide(receipt)["outcome"], "partial")
-        self.assertEqual(len(self.result()["operations"]), 1)
+        self.assertEqual(len(self.hide(receipt)["operations"]), 1)
+        receipt = self.receipt()
+        receipt.retire()
+        receipt.fallback_pass()
         receipt.failed.add("gemini")
-        result = self.hide(receipt)
-        self.assertEqual((result["outcome"], result["operations"]), ("failure", []))
+        self.assertEqual(self.hide(receipt)["operations"], [])
 
     def test_a_non_qualifying_probe_hides_nothing(self):
-        cases = {
-            "403": dict(status=403), "200": dict(status=200), "no reply": dict(status=None),
-            "params": dict(params=[]),
-        }
-        for name, edit in cases.items():
+        for name, edit in {"400": dict(status=400), "403": dict(status=403), "200": dict(status=200),
+                           "no reply": dict(status=None), "params": dict(params=[]),
+                           "second exchange": {}}.items():
             with self.subTest(name):
                 receipt = self.receipt("nochange")
                 receipt.retire(**edit)
+                if name == "second exchange":
+                    receipt.send("openAI", "gpt-a", "openAI:low/omit", "screening", 0)
                 self.assertEqual(self.hide(receipt)["operations"], [])
-        receipt = self.receipt("nochange")
-        receipt.retire()
-        receipt.send("openAI", "gpt-a", "openAI:low/omit", "screening", 0)
-        self.assertEqual(self.hide(receipt)["operations"], [], "a second exchange in another phase")
-        built = receipt.build()
-        built["outcome"] = "success"
+        receipt.outcome = "success"
         (self.root / "result.json").unlink()
-        self.refused(built, "contradicts its own evidence")
+        self.refused(receipt, "contradicts its own evidence")
 
     def test_a_non_chat_openai_row_is_never_hidden(self):
         self.base = list_bytes([row("openAI", "gpt-a", OPENAI_FALLBACK)])
@@ -847,25 +841,21 @@ class Retirements(Case):
         self.assertEqual(self.hide(receipt)["operations"], [])
 
     def test_impossible_probes_are_refused(self):
-        cases = {
-            "input 0 with the listed setting": dict(index=1),
-            "listed setting": dict(label="openAI:low/omit"),
-            "visible row": dict(model="gpt-p"),
-            "visible row of": dict(model="gpt-missing"),
-        }
-        for needle, edit in cases.items():
+        for needle, edit in {"input 0 with the listed setting": dict(index=1),
+                             "listed setting": dict(label="openAI:low/omit"),
+                             "visible row": dict(model="gpt-p"),
+                             "visible row of": dict(model="gpt-missing"),
+                             "failed catalog": dict(model="gemini-a", provider="gemini",
+                                                    label="gemini:none"),
+                             "schema 1 has no retirement phase": {}}.items():
             with self.subTest(needle):
-                receipt = self.receipt()
+                receipt = self.receipt("success")
                 receipt.retire(**edit)
+                if needle == "failed catalog":
+                    receipt.failed.add("gemini")
+                if needle.startswith("schema 1"):
+                    receipt.schema = 1
                 self.refused(receipt, needle)
-        receipt = self.receipt()
-        receipt.retire(model="gemini-a", provider="gemini", label="gemini:none")
-        receipt.failed.add("gemini")
-        self.refused(receipt, "failed catalog")
-        receipt = self.receipt()
-        receipt.retire()
-        receipt.schema = 1
-        self.refused(receipt, "schema 1 has no retirement phase")
 
 
 CATEGORIES = (InputsAndTrust, Additions, OutcomesAndCheck, Retirements)
