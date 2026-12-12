@@ -2,6 +2,8 @@
 # #3729 (founder Option A, 2026-10-16): merging the release PR is the "go". This script is
 # the whole decision and action for .github/workflows/release-tag.yml.
 #
+#   release-tag-guard.sh resolve (PULLS_FILE, SHA, BASE_REPO; prints release=true|false and the
+#                                 PR fields below as KEY=VALUE lines for $GITHUB_OUTPUT)
 #   release-tag-guard.sh check   (env below; prints version=<V> for $GITHUB_OUTPUT)
 #   release-tag-guard.sh tag     (env below; creates and pushes the annotated tag)
 #   release-tag-guard.sh --self-test
@@ -15,6 +17,15 @@
 #   MERGE_SHA      the recorded merge commit; the tag points here, never at current main
 #   REPO_DIR       a checkout that contains MERGE_SHA (default .)
 #   REMOTE         push remote for `tag` (default origin)
+#
+# resolve (#5333): the workflow runs on every push to main, because GitHub blocks
+# pull_request_target on public repositories by default since 2026-12-02. PULLS_FILE holds the
+# JSON of GET repos/{BASE_REPO}/commits/{SHA}/pulls. resolve keeps the PRs merged into main whose
+# merge_commit_sha is SHA: none, one whose head branch is not release/v*, or one from another
+# repository (a fork) prints release=false (an ordinary merge or a direct push; nothing to tag).
+# Two or more fail. Otherwise it prints
+# release=true and pr_merged, head_repo, base_ref, head_ref, merge_sha for check and tag, which
+# re-check every field.
 #
 # check requires, AT MERGE_SHA: both Info.plist versions and currentContentVersion equal
 # the branch version, .github/release-notes/v<V>.md filled in, and v<V>.probes valid
@@ -65,6 +76,49 @@ guard_check() {
   fi
   rm -rf "$tmp"
   echo "version=$version"
+}
+
+guard_resolve() {
+  [[ "${SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { fail "commit '${SHA:-}' is not a full SHA"; return 1; }
+  [ -n "${BASE_REPO:-}" ] || { fail "BASE_REPO is not set"; return 1; }
+  [ -r "${PULLS_FILE:-}" ] || { fail "PULLS_FILE '${PULLS_FILE:-}' is not readable"; return 1; }
+  python3 - "$PULLS_FILE" "$SHA" "$BASE_REPO" <<'RESOLVE'
+import json, re, sys
+path, sha, base_repo = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, encoding="utf-8") as f:
+        pulls = json.load(f)
+    if not isinstance(pulls, list):
+        raise ValueError("not a JSON list")
+    merged = [p for p in pulls
+              if p.get("merged_at") and p.get("merge_commit_sha") == sha
+              and (p.get("base") or {}).get("ref") == "main"]
+    if len(merged) > 1:
+        raise ValueError(f"{len(merged)} merged PRs claim commit {sha}")
+    if (not merged or not str(merged[0]["head"]["ref"]).startswith("release/v")
+            or ((merged[0]["head"].get("repo") or {}).get("full_name") or "") != base_repo):
+        print("release=false")
+        sys.exit(0)
+    p = merged[0]
+    fields = {
+        "pr_merged": "true",
+        "head_repo": (p["head"].get("repo") or {}).get("full_name") or "",
+        "base_ref": p["base"]["ref"],
+        "head_ref": p["head"]["ref"],
+        "merge_sha": p["merge_commit_sha"],
+    }
+    for k, v in fields.items():
+        if not re.fullmatch(r"[A-Za-z0-9._/-]*", str(v)):
+            raise ValueError(f"unexpected characters in {k}")
+except SystemExit:
+    raise
+except Exception as e:  # unreadable, wrong shape or ambiguous: refuse, never guess
+    print(f"::error::release-tag: cannot resolve the release PR: {e}")
+    sys.exit(1)
+print("release=true")
+for k, v in fields.items():
+    print(f"{k}={v}")
+RESOLVE
 }
 
 # Reads one string key from an XML plist without macOS tools (the job runs on ubuntu).
@@ -153,6 +207,42 @@ PY
   run "invalid probes refused" 1 check MERGE_SHA="$badprobe"
   noprobe="$(write_release 1.2.3 ok missing)"
   run "missing probes refused" 1 check MERGE_SHA="$noprobe"
+  pulls() { # writes a one-PR commits/{sha}/pulls reply: head-ref, merge-sha, merged(true|false), head-repo
+    python3 - "$tmp/pulls.json" "$@" <<'PULLS'
+import json, sys
+out, ref, sha, merged, repo = sys.argv[1:6]
+json.dump([{"number": 1, "merged_at": "2026-12-12T00:00:00Z" if merged == "true" else None,
+            "merge_commit_sha": sha, "base": {"ref": "main"},
+            "head": {"ref": ref, "repo": {"full_name": repo}}}], open(out, "w"))
+PULLS
+  }
+  resolve() { # name, want-rc, want-line
+    local name="$1" want="$2" line="$3"
+    (export SHA="$good" BASE_REPO=o/r PULLS_FILE="$tmp/pulls.json"; guard_resolve) >"$tmp/log" 2>&1
+    local got=$?
+    if [ "$got" -eq "$want" ] && { [ -z "$line" ] || grep -qx "$line" "$tmp/log"; }; then echo "ok   $name"
+    else echo "FAIL $name (rc $got, want $want, line '$line')"; sed 's/^/     /' "$tmp/log"; fails=$((fails + 1)); fi
+  }
+  pulls release/v1.2.3 "$good" true o/r
+  resolve "resolve: merged release PR is a release" 0 "release=true"
+  grep -qx "head_ref=release/v1.2.3" "$tmp/log" && grep -qx "merge_sha=$good" "$tmp/log" && grep -qx "head_repo=o/r" "$tmp/log" \
+    && echo "ok   resolve: prints the PR fields" || { echo "FAIL resolve: prints the PR fields"; fails=$((fails + 1)); }
+  pulls fix/x "$good" true o/r
+  resolve "resolve: ordinary merge is not a release" 0 "release=false"
+  pulls release/v1.2.3 "$good" false o/r
+  resolve "resolve: unmerged PR is not a release" 0 "release=false"
+  pulls release/v1.2.3 "$good" true fork/r
+  resolve "resolve: fork PR is not a release" 0 "release=false"
+  pulls release/v1.2.3 "$skel" true o/r
+  resolve "resolve: PR merged as another commit is not a release" 0 "release=false"
+  printf '[]' > "$tmp/pulls.json"
+  resolve "resolve: direct push is not a release" 0 "release=false"
+  python3 -c 'import json,sys; p={"merged_at":"x","merge_commit_sha":sys.argv[2],"base":{"ref":"main"},"head":{"ref":"release/v1.2.3","repo":{"full_name":"o/r"}}}; json.dump([p,p],open(sys.argv[1],"w"))' "$tmp/pulls.json" "$good"
+  resolve "resolve: two PRs for one commit refused" 1 ""
+  printf '{"message":"Not Found"}' > "$tmp/pulls.json"
+  resolve "resolve: error reply refused" 1 ""
+  pulls 'release/v1.2.3;x' "$good" true o/r
+  resolve "resolve: odd characters refused" 1 ""
   run "tag created at the merge commit" 0 tag
   local peeled
   peeled="$(git -C "$repo" ls-remote "$origin" 'refs/tags/v1.2.3^{}' | awk '{print $1}')"
@@ -170,8 +260,9 @@ PY
 }
 
 case "${1:-}" in
+  resolve) guard_resolve ;;
   check) guard_check ;;
   tag) guard_tag ;;
   --self-test) self_test ;;
-  *) echo "usage: release-tag-guard.sh check | tag | --self-test" >&2; exit 2 ;;
+  *) echo "usage: release-tag-guard.sh resolve | check | tag | --self-test" >&2; exit 2 ;;
 esac
