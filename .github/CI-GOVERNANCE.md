@@ -46,7 +46,7 @@ requires exactly one status check:
     the PR template lists the shapes)
 - Restrict deletions and block force pushes enabled
 
-The drift checks run inside `build-check` (see "Drift detector" below). Strict
+The drift checks run in the `quick-checks` job, which `build-check` requires (see "Drift detector" below). Strict
 "branches up to date before merging" is OFF, so a moved `main` needs no rebase.
 
 Direct pushes to `main` are allowed for the release bot (appcast updates) but
