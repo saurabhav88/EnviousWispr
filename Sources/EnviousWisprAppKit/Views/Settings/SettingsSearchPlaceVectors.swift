@@ -146,8 +146,10 @@ struct SettingsSearchPlaceVectors: Sendable {
     let entryIDs: [String]
     let dimension: Int
     let rowCount: Int
-    private let matrix: [Float]
-    private let rowsByEntry: [[Int32]]
+    // Internal, not private: SettingsSearchPlaceVectorsTests recomputes every score from these in a
+    // fixed order, because Accelerate's sgemv sums in a different order on M1 and M5 (enviousm1).
+    let matrix: [Float]
+    let rowsByEntry: [[Int32]]
 
     fileprivate init(
       entryIDs: [String], dimension: Int, matrix: [Float], rowsByEntry: [[Int32]]
