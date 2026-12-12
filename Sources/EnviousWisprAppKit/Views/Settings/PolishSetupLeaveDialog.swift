@@ -151,9 +151,22 @@ struct PolishSetupLeaveCard: View {
   static let accessibilityID = "polishSetup.leaveCard"
 
   let content: PolishSetupLeaveDialogContent
+  let polishScope: PolishSetupScope?
   let onAnswer: (PolishSetupLeaveButton, Press) -> Void
   /// Escape on a notice: close it, answer nothing.
   let onClose: () -> Void
+
+  private var cardIdentifier: String {
+    #if DEBUG
+      // Runtime UAT needs the source of a modal when its two scopes share the same copy.
+      switch polishScope {
+      case .dictation: return Self.accessibilityID + ".dictation"
+      case .meetingSummary: return Self.accessibilityID + ".meetingSummary"
+      case nil: break
+      }
+    #endif
+    return Self.accessibilityID
+  }
 
   var body: some View {
     ZStack {
@@ -183,7 +196,7 @@ struct PolishSetupLeaveCard: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityIdentifier(Self.accessibilityID)
+        .accessibilityIdentifier(cardIdentifier)
       }
     }
     .transition(.opacity)

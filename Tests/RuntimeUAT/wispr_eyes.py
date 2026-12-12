@@ -230,7 +230,7 @@ def _ui_terms(text, pid=None):
                            "Send feedback: your message is waiting": "feedback.help.waiting",
                            # #3454: the menu item's key is the format "Open %@" (the app name).
                            "Open EnviousWispr": "Open %@"}.get(text, text))
-        if isinstance(shown, str):
+        if isinstance(shown, str) and text == "Open EnviousWispr":
             shown = shown.replace("%@", "EnviousWispr")
         if isinstance(shown, str) and shown not in terms:
             terms.append(shown)
@@ -746,10 +746,14 @@ def nav(page, tab=None, leave_answer=None):
     sidebar's driver. Returns True, or False (with the reason printed) when the window did
     not land on the route.
 
-    #3438: leaving AI Polish while its model is not set up asks first. The answer is the
-    caller's, never chosen here: pass `leave_answer` ("leave_anyway", "ok", ("go_back",
-    "<Provider>"), or a staying answer, which returns False after the stay is observed).
-    With none, the question stays on screen and this returns False naming it."""
+    Leaving unfinished AI Polish (#3438) or EnviousMeet > Summaries (#4333) can ask first. The
+    answer is the caller's, never chosen here: pass `leave_answer` ("leave_anyway", "ok",
+    ("go_back", "<Provider>"), or a staying answer, which returns False after the stay is
+    observed, or True when the requested route is that place). It is used once per call. With
+    none, the question stays on screen and this returns False naming it. A question already on
+    screen from a Dev build older than #4333 returns False asking for a rebuild, and an answer
+    whose result stays hidden by open Settings search results returns False and leaves the search
+    as it was."""
     _sn.validate_route(page, tab)   # a route error is the caller's, raised before any app check
     _ensure_connected()
     try:
@@ -4027,7 +4031,8 @@ def _self_test():
     global _pid, _TABLES, _app
     _saved_pid, _saved_tables, _saved_app = _pid, _TABLES, _app
     _pid, _TABLES = -1, (-1, [{"Selected": "Ausgewählt", "Fast": "Schnell",
-                               "Transcription": "Transkription", "feedback.title": "Feedback senden"}])
+                               "Transcription": "Transkription", "feedback.title": "Feedback senden",
+                               "Open %@": "%@ öffnen", "Go back to %@": "Zurück zu %@"}])
     _de_tree = _el("AXApplication", children=[_el("AXWindow", children=[
         _el("AXButton", title="Transkription"),
         _el("AXButton", value="Ausgewählt", desc="Schnell"),
@@ -4049,6 +4054,10 @@ def _self_test():
          _ui_terms("Send feedback"), ["Send feedback", "Feedback senden"]),
         ("English still matches alongside the translation",
          _ui_terms("Fast"), ["Fast", "Schnell"]),
+        ("the Open menu label includes the app name",
+         _ui_terms("Open EnviousWispr"), ["Open EnviousWispr", "EnviousWispr öffnen"]),
+        ("the provider button preserves its provider placeholder",
+         _ui_terms("Go back to %@"), ["Go back to %@", "Zurück zu %@"]),
         ("a card is named by its whole label", _names_card("Schnell", "Schnell"), True),
         ("a pill card's 'Name. Summary' label names it",
          _names_card("Kapsel. Eine kleine Kapsel.", "Kapsel"), True),

@@ -315,13 +315,19 @@ def current_tab(ax, root, page):
     return chosen[0] if len(chosen) == 1 else None
 
 
-# ── Leaving AI Polish (#3438) ────────────────────────────────────────────────
+# ── Leaving an unfinished setup: AI Polish (#3438) and EnviousMeet Summaries (#4333) ──────────
 #
-# Leaving AI Polish while its chosen model is not set up asks first. An ACTIONABLE question has
-# "Leave anyway" (and "Finish setup" or "Pick another model", optionally "Go back to <provider>"
-# or "Open System Settings"); an INFORMATIONAL notice (still downloading, being checked, Apple
-# Intelligence not ready) has only "OK" and one of three known messages. The navigator never
-# answers on its own: a caller performing an approved scenario passes `leave_answer`.
+# Leaving AI Polish, or EnviousMeet's Summaries tab, while its chosen engine is not set up asks
+# first. An ACTIONABLE question has "Leave anyway" (and "Finish setup" or "Pick another model",
+# optionally "Go back to <provider>" or "Open System Settings"); an INFORMATIONAL notice (still
+# downloading, being checked, Apple Intelligence not ready) has only "OK" and one of its known
+# messages. The navigator never answers on its own: a caller performing an approved scenario
+# passes `leave_answer`, and it is used at most once per `navigate` call.
+#
+# #4333: the two places share one card and some of its words (the Apple Intelligence titles), so
+# the words cannot say which place a card guards. A DEBUG build names it in the card's identifier
+# (`PolishSetupLeaveCard.cardIdentifier`). When the navigator's own press raised the card, the
+# place it pressed away from names it instead. The route matrix this follows is #3435 plan §3.4.
 
 LEAVE_ANSWERS = ("leave_anyway", "finish_setup", "pick_another", "open_system_settings", "ok")
 _LEAVE_LABELS = {
@@ -329,11 +335,12 @@ _LEAVE_LABELS = {
     "pick_another": "Pick another model", "open_system_settings": "Open System Settings",
     "ok": "OK",
 }
-# Answers that keep the person on AI Polish. They are never a navigation success.
+# Answers that keep the person in the guarded place. They are never a navigation success.
 _STAYING_ANSWERS = ("finish_setup", "pick_another", "open_system_settings")
 # The actionable question's own titles: its "Leave anyway" counts only beside one of these.
 _ACTIONABLE_TITLES = (
     "Finish AI polish setup",
+    "Finish summary setup",
     "Apple Intelligence isn't available",
     "Apple Intelligence is turned off",
     "Apple Intelligence wasn't enabled",
@@ -342,37 +349,53 @@ _INFORMATIONAL_MESSAGES = (
     "The download is still in progress. Until setup finishes, text is pasted without AI polish.",
     "Until this check finishes, text is pasted without AI polish.",
     "Until it is ready, text is pasted without AI polish.",
+    "The download is still in progress. Until setup finishes, EnviousMeet can't write meeting "
+    "summaries.",
+    "Until this check finishes, EnviousMeet can't write meeting summaries.",
+    "Until it is ready, EnviousMeet can't write meeting summaries.",
 )
+# The place each scope guards, as (page, tab). `PolishSetupScope.contains` in the app.
+GUARDED_PLACES = {"dictation": ("AI Polish", None), "meetingSummary": ("EnviousMeet", "Summaries")}
+
+
+def _place_name(scope):
+    page, tab = GUARDED_PLACES[scope]
+    return f"{page} > {tab}" if tab else page
 
 
 class LeaveDialogRequired(NavigationError):
-    """Leaving AI Polish asked a question and the caller gave no `leave_answer`. Nothing was
-    pressed; the question is still on screen."""
+    """Leaving a guarded place asked a question and the caller gave no `leave_answer` (or had
+    already used it in this call). Nothing was pressed; the question is still on screen."""
 
-    def __init__(self, kind):
-        super().__init__(f"leaving AI Polish asked an {kind} question; pass leave_answer")
-        self.kind = kind
+    def __init__(self, kind, scope=None, used=False):
+        where = f"leaving {_place_name(scope)}" if scope else "leaving a guarded place"
+        why = ("leave_answer was already used once in this call" if used
+               else "pass leave_answer")
+        super().__init__(f"{where} asked an {kind} question; {why}")
+        self.kind, self.scope = kind, scope
 
 
 class LeaveDeclined(NavigationError):
-    """The caller answered with a choice that stays on AI Polish, and the stay was observed.
-    Not a navigation success: the requested page was not reached."""
+    """The caller answered with a choice that stays in the guarded place, and the stay was
+    observed. Not a navigation success: the requested route was not reached."""
 
-    def __init__(self, answer):
-        super().__init__(f"answered {answer!r}: stayed on AI Polish (observed)")
+    def __init__(self, answer, scope="dictation"):
+        self.place = _place_name(scope)
+        super().__init__(f"answered {answer!r}: stayed on {self.place} (observed)")
         self.answer = answer
 
 
 # #4473: the leave question is the app's own card over the Settings window, found by its
-# identifier (`PolishSetupLeaveCard.accessibilityID`). Sheets and dialogs still count, so an
-# older build's alert is answered the same way.
+# identifier (`PolishSetupLeaveCard.accessibilityID`). #4333: a DEBUG build appends the scope.
+# Sheets and dialogs still count, so an older build's alert is answered the same way.
 LEAVE_CARD_ID = "polishSetup.leaveCard"
+_CARD_SCOPES = {LEAVE_CARD_ID + "." + s: s for s in GUARDED_PLACES}
 
 
 def _sheet_roots(ax, root):
     return [e for e in ax.walk(root)
             if ax.role(e) == "AXSheet"
-            or ax.text(e, "AXIdentifier") == LEAVE_CARD_ID
+            or ax.text(e, "AXIdentifier") in (LEAVE_CARD_ID, *_CARD_SCOPES)
             or (ax.role(e) == "AXWindow" and ax.text(e, "AXSubrole") in ("AXDialog", "AXSystemDialog"))]
 
 
@@ -386,21 +409,46 @@ def _has_text(ax, region, english):
 
 
 def leave_dialog(ax, root):
-    """The AI Polish leave question on screen, as (kind, sheet), or None when there is none.
-    Only a sheet holding the question's own controls counts; any other alert is ignored. Two
-    matching sheets refuse."""
+    """The leave question on screen, as (kind, sheet, scope), or None when there is none.
+    `scope` is "dictation" or "meetingSummary" from the card's identifier, None when the card
+    does not say. Only a sheet holding the question's own controls counts; any other alert is
+    ignored. Two matching sheets refuse."""
     found = []
     for sheet in _sheet_roots(ax, root):
+        scope = _CARD_SCOPES.get(ax.text(sheet, "AXIdentifier"))
         buttons = [e for e in ax.walk(sheet) if ax.role(e) == "AXButton"]
         if (any(_labelled(ax, b, "Leave anyway") for b in buttons)
                 and any(_has_text(ax, sheet, title) for title in _ACTIONABLE_TITLES)):
-            found.append(("actionable", sheet))
+            found.append(("actionable", sheet, scope))
         elif (any(_labelled(ax, b, "OK") for b in buttons)
               and any(_has_text(ax, sheet, m) for m in _INFORMATIONAL_MESSAGES)):
-            found.append(("informational", sheet))
+            found.append(("informational", sheet, scope))
     if len(found) > 1:
-        raise NavigationError(f"{len(found)} AI Polish leave questions on screen; refusing to choose")
+        raise NavigationError(f"{len(found)} leave questions on screen; refusing to choose")
     return found[0] if found else None
+
+
+def search_open(ax, root):
+    """Whether the Settings search field holds a query (its results hide the sidebar and the
+    page from accessibility, `searchPanelBlocksBackground`). Found by its placeholder."""
+    placeholders = tuple(t.casefold() for t in ax.terms("Search settings"))
+    return any(ax.role(e) == "AXTextField"
+               and ax.text(e, "AXPlaceholderValue").casefold().startswith(placeholders)
+               and ax.text(e, "AXValue")
+               for e in ax.walk(root))
+
+
+def search_results_shown(ax, root):
+    """Whether open search results are observed hiding the sidebar: the field holds a query AND
+    no sidebar page row is in the tree. A kept query with its panel dismissed leaves the sidebar
+    in place, so a sidebar that is present but unreadable is never taken for the panel."""
+    if not search_open(ax, root):
+        return False
+    try:
+        sidebar(ax, root)   # one region holding every page row; a page-named result is not it
+    except NavigationError:
+        return True
+    return False
 
 
 def _leave_label(ax, answer):
@@ -413,12 +461,15 @@ def _leave_label(ax, answer):
     return _LEAVE_LABELS[answer]
 
 
-def _answer_leave_dialog(ax, root_of, page, kind, expected_sheet, leave_answer, timeout,
-                         page_selected):
+def _answer_leave_dialog(ax, root_of, kind, scope, expected_sheet, leave_answer, timeout,
+                         left, stayed, unobserved=None, seen_scope=None):
     """Press the caller's answer inside the leave question navigation met (`expected_sheet`),
-    then OBSERVE the result. A question replaced meanwhile is never answered."""
-    if leave_answer is None:
-        raise LeaveDialogRequired(kind)
+    then OBSERVE the result: `left()` for a leaving answer, `stayed()` for a staying one.
+    Returns "left" or "stayed". A question replaced meanwhile is never answered.
+    `unobserved()`, when given, may raise a better error once the press was made and its
+    outcome was not observed; errors before the press are never replaced. `seen_scope` is the
+    scope the card showed when first met (None for an unsuffixed card): the recheck requires
+    exactly it, so a card that changed its scope is never answered."""
     label = _leave_label(ax, leave_answer)
     if kind == "informational" and leave_answer != "ok":
         raise NavigationError(f"the informational notice offers only OK, not {leave_answer!r}")
@@ -426,10 +477,11 @@ def _answer_leave_dialog(ax, root_of, page, kind, expected_sheet, leave_answer, 
         raise NavigationError("the question needs an answer; OK is only on the informational notice")
     found = leave_dialog(ax, root_of())
     if found is None:
-        raise NavigationError("the AI Polish leave question went away before it was answered")
-    live_kind, sheet = found
-    if live_kind != kind or not ax.same(sheet, expected_sheet):
-        raise NavigationError("the AI Polish leave question changed before it was answered")
+        raise NavigationError("the leave question went away before it was answered")
+    live_kind, sheet, live_scope = found
+    if (live_kind != kind or live_scope != seen_scope
+            or not ax.same(sheet, expected_sheet)):
+        raise NavigationError("the leave question changed before it was answered")
     if isinstance(leave_answer, tuple):
         # "Go back to %@" is translated as a template; fill each shown form with the provider.
         provider = leave_answer[1]
@@ -443,19 +495,19 @@ def _answer_leave_dialog(ax, root_of, page, kind, expected_sheet, leave_answer, 
         button = unique_control(ax, sheet, label)
     pressed = ax.press(button)
     answer = leave_answer[0] if isinstance(leave_answer, tuple) else leave_answer
-
-    def question_gone():
-        return leave_dialog(ax, root_of()) is None
+    staying = answer in _STAYING_ANSWERS
     try:
-        wait_until(ax, question_gone, timeout, "the AI Polish leave question closed")
-        if answer in _STAYING_ANSWERS:
-            wait_until(ax, lambda: page_selected("AI Polish"), timeout, "still on AI Polish")
+        wait_until(ax, lambda: leave_dialog(ax, root_of()) is None, timeout,
+                   "the leave question closed")
+        if staying:
+            wait_until(ax, stayed, timeout, f"still on {_place_name(scope)}")
         else:
-            wait_until(ax, lambda: page_selected(page), timeout, f"page {page!r} selected")
+            wait_until(ax, left, timeout, "the answer's destination")
     except NavigationError as e:
+        if unobserved is not None:
+            unobserved()
         raise NavigationError(f"{e} (the press itself reported {pressed!r})") from None
-    if answer in _STAYING_ANSWERS:
-        raise LeaveDeclined(answer)
+    return "stayed" if staying else "left"
 
 
 def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug_build=None,
@@ -467,74 +519,214 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
     report success and do nothing, so success is the row (and tab) reading Selected afterwards.
     With no `tab`, the page keeps whichever tab the app remembers; `shown_tab` reports it.
 
-    #3438: leaving AI Polish may ask first. Without `leave_answer` that is
-    `LeaveDialogRequired` (nothing pressed). With one, it is pressed inside that question
-    only and its result observed: "leave_anyway", "ok" and ("go_back", "<Provider>") must
-    reach `page` (a caller checks the restored provider itself); "finish_setup",
-    "pick_another" and "open_system_settings" must be seen staying, then raise `LeaveDeclined`.
+    Leaving AI Polish (#3438) or EnviousMeet > Summaries (#4333) may ask first (#3435 plan §3.4
+    route matrix). Without `leave_answer` that is `LeaveDialogRequired` (nothing pressed). With
+    one, it is pressed inside that question only, once per call, and its result observed:
+    "leave_anyway", "ok" and ("go_back", "<Provider>") must reach the route (a caller checks the
+    restored provider itself); "finish_setup", "pick_another" and "open_system_settings" must be
+    seen staying, then raise `LeaveDeclined`, unless the requested route IS the guarded place.
+    A question already on screen whose card does not name its place refuses (rebuild the Dev
+    app); an answer whose result stays hidden by open Settings search results for the whole wait
+    refuses and leaves the search alone.
     """
     validate_route(page, tab, debug_build)
     if leave_answer is not None:
         _leave_label(ax, leave_answer)  # an unknown answer refuses before any press
+    answers = {"left": leave_answer, "used": False}
 
     def side_row():
         root = root_of()
         return root, sidebar(ax, root)
 
-    def page_selected(name):
-        _, side2 = side_row()
-        return selection_state(ax, ax.get_attr(unique_control(ax, side2, name), "AXValue")) is True
+    def page_state(name, side2=None):
+        """True, False, or None when the row's value says neither (unreadable). `side2` is a
+        sidebar already read; without it the tree is read again."""
+        if side2 is None:
+            _, side2 = side_row()
+        return selection_state(ax, ax.get_attr(unique_control(ax, side2, name), "AXValue"))
 
-    try:
-        root, side = side_row()
-    except NavigationError:
-        # #4473: the leave question is a card that is modal to accessibility, so the sidebar is
-        # not in the tree while it is up. A question already on screen is answered as the caller
-        # says (never opened over, never chosen here); its destination is the app's pending one,
-        # and landing on `page` is still observed below.
-        pending = leave_dialog(ax, root_of())
-        if pending is not None:
+    def page_selected(name):
+        return page_state(name) is True
+
+    def in_place(scope, side2=None):
+        """Whether the window shows `scope`'s guarded place; raises when it cannot tell, so an
+        unreadable row is never taken as proof the place was left."""
+        guard_page, guard_tab = GUARDED_PLACES[scope]
+        state = page_state(guard_page, side2)
+        if state is None:
+            raise NavigationError(f"cannot tell whether {guard_page!r} is selected")
+        if state is False:
+            return False
+        if guard_tab is None:
+            return True
+        shown = current_tab(ax, root_of(), guard_page)
+        if shown is None:
+            raise NavigationError(f"cannot tell which {guard_page!r} tab is selected")
+        return shown == guard_tab
+
+    def scope_here(side2=None):
+        """The guarded place the window shows before a press, or None (the pre-press place).
+        Reads the rows from `side2` when given (the sidebar the press is about to use)."""
+        for scope in GUARDED_PLACES:
             try:
-                _answer_leave_dialog(ax, root_of, page, pending[0], pending[1], leave_answer,
-                                     timeout, page_selected)
-            except LeaveDeclined:
-                if page != "AI Polish":
+                if in_place(scope, side2):
+                    return scope
+            except NavigationError:
+                continue   # EnviousMeet showing its setup has no Summaries tab to leave
+        return None
+
+    def answer(kind, sheet, scope, left, seen_scope):
+        """Answer the question met for `scope` with the caller's answer, used once."""
+        given = answers["left"]
+        if given is None:
+            raise LeaveDialogRequired(kind, scope, used=answers["used"])
+        answers["left"], answers["used"] = None, True
+        def hidden_by_search():
+            # Search never ends the wait early: a tree that is still settling is waited out.
+            # Only once the answer was pressed and the whole wait failed, with the question
+            # gone, does a held query with no sidebar explain it (§3.4 r8); the search is
+            # never touched.
+            root2 = root_of()
+            if leave_dialog(ax, root2) is None and search_results_shown(ax, root2):
+                what = "stay" if given in _STAYING_ANSWERS else "departure"
+                raise NavigationError(
+                    f"answered {given!r}: the question closed, but {what} not observable while "
+                    "search results are open (Settings search was left as it was)")
+        outcome = _answer_leave_dialog(ax, root_of, kind, scope, sheet, given, timeout,
+                                       left, lambda: in_place(scope), hidden_by_search,
+                                       seen_scope)
+        return outcome, given
+
+    def met_after_press(met):
+        """The question a press raised, kept in `met`; a question no guarded place explains
+        is recorded too and refused after the wait (matrix row O4). A refusal to read the
+        questions (two on screen, row X) is kept too, so a later poll never answers one."""
+        try:
+            found = leave_dialog(ax, root_of())
+        except NavigationError as error:
+            met["error"] = error
+            return True
+        if found is not None:
+            met["card"] = found
+            return True
+        return False
+
+    def landed(met, selected):
+        """After a press: a question first (it may sit beside a readable sidebar on an older
+        build), then the requested selection."""
+        if met_after_press(met):
+            return True
+        return selected()
+
+    def own_card(met, pressed_scope, what):
+        kind, sheet, card_scope = met["card"]
+        if pressed_scope is None:
+            raise NavigationError(f"pressing {what} raised a {kind} leave question although it "
+                                  "left no guarded place; refusing to answer it")
+        if card_scope not in (None, pressed_scope):
+            raise NavigationError(f"pressing {what} left {_place_name(pressed_scope)} but the "
+                                  f"question guards {_place_name(card_scope)}; refusing to answer")
+        return kind, sheet, card_scope
+
+    def request_is(scope):
+        guard_page, guard_tab = GUARDED_PLACES[scope]
+        return page == guard_page and tab in (None, guard_tab)
+
+    # A question already on screen is checked before any route check or press (§3.4 rows P0,
+    # P1, P2), even when the sidebar is readable beside it. #4473: the card is modal to
+    # accessibility on current builds, so the sidebar is usually absent while it is up. It is
+    # answered as the caller says (never opened over, never chosen here). Its pending
+    # destination is the app's, never predicted: after a leaving answer the guarded place must
+    # be left (or, when the request IS that place, the request observed: the app can retarget a
+    # pending card), then the request's own presses run below.
+    def pending_now():
+        try:
+            root0 = root_of()
+        except NavigationError:
+            return None
+        return leave_dialog(ax, root0)
+
+    def answer_pending(pending):
+        kind, sheet, scope = pending
+        if scope is None:
+            raise NavigationError(
+                f"a {kind} leave question is already on screen and this Dev build's leave "
+                "card does not say which setup it guards; rebuild the Dev app from this tree")
+
+        def pending_left():
+            here = in_place(scope)
+            return not here or request_is(scope)
+        outcome, given = answer(kind, sheet, scope, pending_left, scope)
+        if outcome == "stayed" and not request_is(scope):
+            raise LeaveDeclined(given, scope)
+
+    def sidebar_back():
+        """After an answer the tree can take a moment to show the sidebar again; the read
+        that found it is the one used."""
+        got = {}
+
+        def read():
+            got["tree"] = side_row()
+            return True
+        wait_until(ax, read, timeout, "the Settings sidebar")
+        return got["tree"]
+
+    pending = pending_now()
+    if pending is None:
+        try:
+            root, side = side_row()
+        except NavigationError:
+            # A question may have appeared since the first look; it hides the sidebar.
+            # Opening Settings now would replace its pending destination, so it is answered.
+            pending = pending_now()
+            if pending is None:
+                if open_settings is None:
                     raise
-        elif open_settings is None:
-            raise
+                open_settings()
+                # Open EnviousWispr asks for History, which can raise a leave question when
+                # the window shows a guarded place behind open search results: answer it.
+                got = {}
+
+                def opened():
+                    try:
+                        got["card"] = pending_now()
+                    except NavigationError as error:   # two questions: never narrowed later
+                        got["error"] = error
+                        return True
+                    if got["card"] is None:
+                        got["tree"] = side_row()
+                    return True
+                wait_until(ax, opened, timeout, "the Settings sidebar")
+                if "error" in got:
+                    raise got["error"]
+                pending = got["card"]
+                if pending is None:
+                    root, side = got["tree"]
         else:
-            open_settings()
-            wait_until(ax, lambda: side_row() is not None, timeout, "the Settings sidebar")
-        root, side = side_row()
+            # Or it appeared beside a readable sidebar (an older build's sheet).
+            pending = leave_dialog(ax, root)
+    if pending is not None:
+        answer_pending(pending)
+        root, side = sidebar_back()
 
     row = unique_control(ax, side, page)
     if selection_state(ax, ax.get_attr(row, "AXValue")) is not True:
-        # Only a press that LEAVES AI Polish can raise its question; nothing else is consumed.
-        leaving_ai_polish = page != "AI Polish" and page_selected("AI Polish")
+        before = scope_here(side)   # the place this press leaves, if it guards one
         pressed = ax.press(row)
-        asked = {}
+        met = {}
 
-        def page_landed():
-            try:
-                if page_selected(page):
-                    return True
-            except NavigationError:
-                # The sidebar is hidden while the leave card is up (#4473); look for the card.
-                if not leaving_ai_polish:
-                    raise
-            if leaving_ai_polish:
-                found = leave_dialog(ax, root_of())
-                if found is not None:
-                    asked["kind"], asked["sheet"] = found
-                    return True
-            return False
         try:
-            wait_until(ax, page_landed, timeout, f"page {page!r} selected")
+            wait_until(ax, lambda: landed(met, lambda: page_selected(page)), timeout,
+                       f"page {page!r} selected")
         except NavigationError as e:
             raise NavigationError(f"{e} (the press itself reported {pressed!r})") from None
-        if "kind" in asked:
-            _answer_leave_dialog(ax, root_of, page, asked["kind"], asked["sheet"], leave_answer,
-                                 timeout, page_selected)
+        if "error" in met:
+            raise met["error"]
+        if "card" in met:
+            kind, sheet, seen = own_card(met, before, f"page {page!r}")
+            outcome, given = answer(kind, sheet, before, lambda: page_selected(page), seen)
+            if outcome == "stayed":
+                raise LeaveDeclined(given, before)
 
     if page not in TABS:
         return Route(page, None, None)
@@ -592,17 +784,27 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         root2, buttons2 = visible_buttons()
         return root2, buttons2[tab]
 
+    def tab_selected():
+        _, b = strip_and_tab()
+        return selection_state(ax, ax.get_attr(b, "AXValue")) is True
+
     button = buttons[tab]
     if selection_state(ax, ax.get_attr(button, "AXValue")) is not True:
+        before = scope_here()   # #4333: a tab press can leave EnviousMeet > Summaries
         pressed = ax.press(button)
+        met = {}
 
-        def tab_landed():
-            _, b = strip_and_tab()
-            return selection_state(ax, ax.get_attr(b, "AXValue")) is True
         try:
-            wait_until(ax, tab_landed, timeout, f"tab {tab!r} selected")
+            wait_until(ax, lambda: landed(met, tab_selected), timeout, f"tab {tab!r} selected")
         except NavigationError as e:
             raise NavigationError(f"{e} (the press itself reported {pressed!r})") from None
+        if "error" in met:
+            raise met["error"]
+        if "card" in met:
+            kind, sheet, seen = own_card(met, before, f"tab {tab!r}")
+            outcome, given = answer(kind, sheet, before, tab_selected, seen)
+            if outcome == "stayed":
+                raise LeaveDeclined(given, before)
     # Selected is not enough: no OTHER tab may read Selected too.
     wait_until(ax, lambda: current_tab(ax, visible_buttons()[0], page) == tab, timeout,
                f"exactly tab {tab!r} selected")

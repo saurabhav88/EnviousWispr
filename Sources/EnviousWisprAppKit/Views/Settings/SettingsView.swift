@@ -163,6 +163,7 @@ struct UnifiedWindowView: View {
       if let question = leaveQuestion {
         PolishSetupLeaveCard(
           content: question.content,
+          polishScope: pendingLeave?.scope,
           onAnswer: { button, press in
             if pendingSpeechLeave != nil {
               if let action = SpeechSetupLeaveGuard.answer(button, press: press) {

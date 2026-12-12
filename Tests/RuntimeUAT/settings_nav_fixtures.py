@@ -82,6 +82,30 @@ class FakeSettings:
         # #3438: leaving AI Polish asks first. None, "actionable" or "informational".
         self.leave_question = None
         self.leave_title = "Finish AI polish setup"
+        # #4333: which places guard an unfinished engine ("dictation" = AI Polish,
+        # "meetingSummary" = EnviousMeet > Summaries), and how the question is drawn: None (an
+        # older build's AXSheet beside the sidebar), "card" (the app's card with its scope
+        # suffix, modal: the window shows nothing else) or "plain" (the card, no suffix).
+        self.guards = {"dictation"}
+        self.card = None
+        self.meet_tab = "General"
+        self.asking_tab = None          # the tab the person tried to reach, if any
+        self.asking_scope = None        # the place the question guards
+        self.search_query = ""          # open Settings search results hide sidebar and page
+        self.search_dismissed = False   # the query is kept but its results panel is closed
+        self.search_results = []        # result rows shown in the open panel (buttons)
+        self.card_on_any_press = False  # a question no guarded place explains (row O4)
+        self.answer_keeps_place = False # an answer closes the card but the place stays
+        self.blank_sidebar_reads = 0    # sidebar values unreadable for this many reads after
+        self.absent_sidebar_reads = 0   # sidebar missing from the tree for this many reads after
+        self.root_reads = 0             # tree reads so far
+        self.ask_at_read = None         # the app raises a question toward History on this read
+        self.dismiss_at_read = None     # the person closes the question on this read
+        self.flicker_sidebar_reads = 0  # after an answer, every other read lacks the sidebar
+        self.card_and_land = False      # a press both lands AND shows a question beside it
+        self.duplicate_reads = 0        # two questions on this many reads, then one
+        self.drop_suffix_at_read = None # the card stops naming its place on this read
+        self.info_message = 0           # which informational message (download, check, ready)
         self.go_back_provider = None    # offers "Go back to <provider>" when set
         self.provider = "OpenAI"
         self.asking = None              # the page the person tried to reach
@@ -113,6 +137,8 @@ class FakeSettings:
             return False
         if self.tab_selection == "two":
             return tab in (self.remembered_tab, "Engine")
+        if self.page == "EnviousMeet":
+            return tab == self.meet_tab
         return tab == (self.app_tab if self.page == "App Settings" else self.remembered_tab)
 
     def named(self, role, english, value="", frame=None, press=None):
@@ -131,71 +157,134 @@ class FakeSettings:
 
     def _select_page(self, page):
         def change():
-            if self.page == "AI Polish" and page != "AI Polish" and self.leave_question:
-                self.asking = page   # the question appears; the page does not change
-                self.question_id += 1
-                self.reads_while_asking = 0
+            here = self._guarded_here()
+            if (here and self.leave_question) or self.card_on_any_press:
+                self._ask(page, None, here)   # the question appears; the page does not change
+                if self.card_and_land:
+                    self.page = page
                 return
             self.page = page
         return self._act(f"page:{page}", change)
+
+    def _guarded_here(self):
+        if self.page == "AI Polish" and "dictation" in self.guards:
+            return "dictation"
+        if (self.page == "EnviousMeet" and self.meet_tab == "Summaries"
+                and "meetingSummary" in self.guards):
+            return "meetingSummary"
+        return None
+
+    def _ask(self, page, tab, scope):
+        self.asking, self.asking_tab, self.asking_scope = page, tab, scope
+        self.question_id += 1
+        self.reads_while_asking = 0
 
     def _leave(self, name, change):
         return self._act(f"leave:{name}", change)
 
     def leave_sheet(self):
-        target = self.asking
+        target, target_tab = self.asking, self.asking_tab
 
-        def go(page_after):
+        def go(page_after, tab_after=None, commits=True):
             def change():
-                self.asking = None
+                self.asking = self.asking_tab = None
+                if self.answer_keeps_place:
+                    return
+                if commits:
+                    self.search_query = ""   # every committed navigation ends the search
                 self.page = page_after
+                if tab_after is not None:
+                    self.meet_tab = tab_after
             return change
+        summary = self.asking_scope == "meetingSummary"
         if self.leave_question == "informational":
+            # PolishSetupLeaveDialog.swift: the download, the check and the getting-ready forms.
+            start = ("The download is still in progress. Until setup finishes, ",
+                     "Until this check finishes, ", "Until it is ready, ")[self.info_message]
             return self._identified(el("AXSheet", children=[
-                el("AXStaticText", value=self.t(
-                    "The download is still in progress. Until setup finishes, text is pasted "
-                    "without AI polish.")),
-                self.named("AXButton", "OK", press=self._leave("ok", go(target)))]))
+                el("AXStaticText", value=self.t(start + (
+                    "EnviousMeet can't write meeting summaries." if summary
+                    else "text is pasted without AI polish."))),
+                self.named("AXButton", "OK", press=self._leave("ok", go(target, target_tab)))]))
+        stay = (go("EnviousMeet", "Summaries", commits=False) if summary
+                else go("AI Polish", commits=False))
         buttons = [self.named("AXButton", "Finish setup",
-                              press=self._leave("finish_setup", go("AI Polish")))]
+                              press=self._leave("finish_setup", stay))]
         if self.go_back_provider:
             def back():
                 self.provider = self.go_back_provider
-                go(target)()
+                go(target, target_tab)()
             label = self.t("Go back to %@").replace("%@", self.go_back_provider)
             buttons.append(el("AXButton", desc=label, press=self._leave("go_back", back)))
         buttons.append(self.named("AXButton", "Leave anyway",
-                                  press=self._leave("leave_anyway", go(target))))
+                                  press=self._leave("leave_anyway", go(target, target_tab))))
         return self._identified(el("AXSheet", children=[
             el("AXStaticText", value=self.t(self.leave_title))] + buttons))
 
     def _identified(self, sheet):
         sheet["_question"] = self.question_id
+        if self.card:
+            # #4473: the app's card is a group, not a sheet; #4333 adds the scope in DEBUG.
+            sheet["AXRole"] = "AXGroup"
+            sheet["AXIdentifier"] = sn.LEAVE_CARD_ID + (
+                f".{self.asking_scope}" if self.card == "card" and self.asking_scope else "")
         return sheet
 
     def _select_tab(self, tab):
         def change():
             if self.page == "App Settings": self.app_tab = tab
+            elif self.page == "EnviousMeet":
+                here = self._guarded_here()
+                if (here and self.leave_question and tab != "Summaries") or self.card_on_any_press:
+                    self._ask("EnviousMeet", tab, here)
+                else:
+                    self.meet_tab = tab
             else: self.remembered_tab = tab
         return self._act(f"tab:{tab}", change)
 
     # ---- tree ---------------------------------------------------------------
     def root(self):
+        self.root_reads += 1
+        if self.root_reads == self.ask_at_read:
+            self._ask("History", None, self._guarded_here())
+        if self.root_reads == self.dismiss_at_read:
+            self.asking = self.asking_tab = None
+        if self.root_reads == self.drop_suffix_at_read:
+            self.card = "plain"
         window_children = []
         if self.open:
             window_children = [self.sidebar_tree(), self.content_tree()] + self.window_popovers()
+            if self.blank_sidebar_reads > 0 and self.asking is None:
+                self.blank_sidebar_reads -= 1
+            if self.absent_sidebar_reads > 0 and self.asking is None:
+                self.absent_sidebar_reads -= 1
+                window_children = []   # the tree is still settling: only the search field
+            if self.flicker_sidebar_reads > 0 and self.asking is None:
+                self.flicker_sidebar_reads -= 1
+                if self.flicker_sidebar_reads % 2:
+                    window_children = window_children[1:]   # the sidebar is not back yet
             if self.long_list_rows:
                 decoy = [self.named("AXButton", page, value=self.sel(False)) for page in sn.PAGES]
                 rows = [el("AXRow", children=[el("AXCell", children=decoy)])]
                 rows += [el("AXRow", children=[el("AXStaticText", value=f"dictation {i}")])
                          for i in range(1, self.long_list_rows)]
                 window_children.append(el("AXOutline", children=rows))
+            if self.search_query:
+                field = el("AXTextField", value=self.search_query)
+                field["AXPlaceholderValue"] = "Search settings"
+                # `searchPanelBlocksBackground`: open results hide the sidebar and the page.
+                results = [self.named("AXButton", r) for r in self.search_results]
+                window_children = ([field] + results if not self.search_dismissed
+                                   else [field] + window_children)
             if self.asking is not None:
                 self.reads_while_asking += 1
                 if self.reads_while_asking == self.replace_question_at_read:
                     self.question_id += 1   # a different question took its place
+                if self.card:
+                    window_children = []    # the card is modal to accessibility (#4473)
                 window_children.append(self.leave_sheet())
-                if self.duplicate_question:
+                if self.duplicate_question or self.duplicate_reads > 0:
+                    self.duplicate_reads = max(0, self.duplicate_reads - 1)
                     window_children.append(self.leave_sheet())
             if self.unrelated_leave_sheet:
                 window_children.append(el("AXSheet", children=[
@@ -215,8 +304,10 @@ class FakeSettings:
         rows = []
         for page in sn.PAGES:
             activity = "Dictionary enrichment in progress" if page == "Dictionary" else None
-            row = self.named("AXButton", page, value=self.sel(page == self.page, activity),
-                             press=self._select_page(page))
+            value = self.sel(page == self.page, activity)
+            if self.blank_sidebar_reads > 0 and self.asking is None:
+                value = ""
+            row = self.named("AXButton", page, value=value, press=self._select_page(page))
             if page == "EnviousMeet":
                 # #4346: the real row is spoken with its BETA tag, "EnviousMeet, Beta".
                 key = "AXDescription" if self.description_only else "AXTitle"
@@ -1697,7 +1788,7 @@ def leave_raising_cases():
 
     def replaced_question():
         f = _on_ai_polish("actionable")
-        f.replace_question_at_read = 3   # after navigation met it, before the answer
+        f.replace_question_at_read = 2   # after navigation met it (read 1), at the recheck
         try:
             _nav(f, "History", leave_answer="leave_anyway")
         finally:
@@ -1821,6 +1912,270 @@ def leave_valued_cases():
     f.leave_question = "actionable"
     rows.append(("#3438 moving between other pages never meets the question",
                  _nav(f, "Keybinds").page, "Keybinds"))
+    return rows + leave_matrix_rows()
+
+
+# ── The leave route matrix (#3435 plan §3.4, #4333) ─────────────────────────────
+# One row per (matrix row x answer class): leaving ("leave_anyway"), staying ("finish_setup")
+# and no answer. Cards are drawn as the app draws them: modal groups carrying the scope suffix.
+
+def _outcome(fn):
+    """What `navigate` concluded, as a comparable tuple."""
+    try:
+        r = fn()
+        return ("route", r.page, r.tab, r.shown_tab)
+    except sn.LeaveDeclined as e:
+        return ("declined", e.place)
+    except sn.LeaveDialogRequired as e:
+        return ("required", e.scope, "already used" in str(e))
+    except sn.NavigationError as e:
+        for why in ("does not say which setup", "stay not observable while search results are open",
+                    "departure not observable while search results are open",
+                    "left no guarded place", "leave questions on screen"):
+            if why in str(e):
+                return ("refused", why)
+        return ("refused", str(e))
+
+
+def _summaries(question="actionable", card="card"):
+    """On EnviousMeet > Summaries with its summary engine unfinished."""
+    f = FakeSettings()
+    f.page, f.meet_tab, f.leave_question, f.card = "EnviousMeet", "Summaries", question, card
+    f.guards = {"meetingSummary"}
+    f.leave_title = "Finish summary setup"
+    return f
+
+
+def _pending(f, page, tab=None):
+    """The question is already on screen, raised by the app's own navigation toward `page`."""
+    f._ask(page, tab, f._guarded_here())
+    return f
+
+
+ANSWERS = (("leaving", "leave_anyway"), ("staying", "finish_setup"), ("no answer", None))
+
+
+def leave_matrix_rows():
+    rows = []
+    declined_meet = ("declined", "EnviousMeet > Summaries")
+    required_meet = ("required", "meetingSummary", False)
+    # O1: AI Polish's own card (suffixed, modal), a sidebar press away.
+    for name, answer in ANSWERS:
+        f = _on_ai_polish("actionable")
+        f.card = "card"
+        want = {"leave_anyway": ("route", "History", None, None),
+                "finish_setup": ("declined", "AI Polish"),
+                None: ("required", "dictation", False)}[answer]
+        rows.append((f"§3.4 O1 card, {name}", _outcome(lambda: _nav(f, "History",
+                     leave_answer=answer)), want))
+    # O2: EnviousMeet > Summaries, a sidebar press to another page.
+    for name, answer in ANSWERS:
+        f = _summaries()
+        want = {"leave_anyway": ("route", "History", None, None),
+                "finish_setup": declined_meet, None: required_meet}[answer]
+        rows.append((f"§3.4 O2 Summaries to History, {name}",
+                     _outcome(lambda: _nav(f, "History", leave_answer=answer)), want))
+    # O3: a tab press from Summaries to another EnviousMeet tab.
+    for name, answer in ANSWERS:
+        f = _summaries()
+        want = {"leave_anyway": ("route", "EnviousMeet", "General", "General"),
+                "finish_setup": declined_meet, None: required_meet}[answer]
+        rows.append((f"§3.4 O3 Summaries to General, {name}",
+                     _outcome(lambda: _nav(f, "EnviousMeet", "General", leave_answer=answer)),
+                     want))
+    # #4333 as reported: a card with no scope suffix (any build since #4473) raised by the
+    # navigator's own press; the place it pressed away from names it.
+    f = _summaries(card="plain")
+    rows.append(("§3.4 O2 #4333: an unsuffixed Summaries card after the navigator's press",
+                 _outcome(lambda: _nav(f, "History", leave_answer="leave_anyway")),
+                 ("route", "History", None, None)))
+    # Each informational summary notice (download, check, getting ready) takes OK and leaves.
+    for index, form in enumerate(("download", "check", "getting ready")):
+        f = _summaries("informational")
+        f.info_message = index
+        rows.append((f"§3.4 O2 the summary {form} notice: OK reaches the page",
+                     _outcome(lambda: _nav(f, "History", leave_answer="ok")),
+                     ("route", "History", None, None)))
+    # O4: a question after a press that left no guarded place is never answered (refused
+    # before the answer is consulted, so one answer covers the row).
+    f = FakeSettings()
+    f.card, f.leave_question, f.card_on_any_press = "card", "actionable", True
+    rows.append(("§3.4 O4 unexplained question",
+                 (_outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "left no guarded place"), False)))
+    # P1: a Summaries question already on screen; the request is elsewhere.
+    for name, answer in ANSWERS:
+        f = _pending(_summaries(), "History")
+        want = {"leave_anyway": ("route", "Keybinds", None, None),
+                "finish_setup": declined_meet, None: required_meet}[answer]
+        rows.append((f"§3.4 P1 pending Summaries question, request Keybinds, {name}",
+                     _outcome(lambda: _nav(f, "Keybinds", leave_answer=answer)), want))
+    # r8: a stay behind open search results is not observable; the search is left alone.
+    for row, page, tab in (("P1", "Keybinds", None), ("P2", "EnviousMeet", "Summaries")):
+        f = _pending(_summaries(), "History")
+        f.search_query = "keyboard"
+        got = _outcome(lambda: _nav(f, page, tab, leave_answer="finish_setup"))
+        rows.append((f"§3.4 {row} r8: Finish setup behind open search results",
+                     (got, f.search_query, f.presses), (("refused",
+                      "stay not observable while search results are open"), "keyboard", ["leave:finish_setup"])))
+    # Review r2: a kept query whose results panel is closed hides nothing; an unreadable
+    # sidebar after Finish setup is waited out, never taken for the search panel.
+    f = _pending(_summaries(), "History")
+    f.search_query, f.search_dismissed = "keyboard", True
+    f.answer_keeps_place, f.blank_sidebar_reads = True, 2
+    rows.append(("§3.4 P2 a dismissed search panel does not block observing the stay",
+                 _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer="finish_setup")),
+                 ("route", "EnviousMeet", "Summaries", "Summaries")))
+    # Review r3: the same with the sidebar briefly absent from the tree (query still held).
+    f = _pending(_summaries(), "History")
+    f.search_query, f.search_dismissed = "keyboard", True
+    f.answer_keeps_place, f.absent_sidebar_reads = True, 6
+    rows.append(("§3.4 P2 a settling tree with a kept query is waited out, not taken for search",
+                 _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer="finish_setup")),
+                 ("route", "EnviousMeet", "Summaries", "Summaries")))
+    # Review r5: a search result named like a page is not the sidebar.
+    f = _pending(_summaries(), "History")
+    f.search_query, f.search_results = "dictionary", ["Dictionary"]
+    rows.append(("§3.4 P1 r8: a page-named search result is not taken for the sidebar",
+                 _outcome(lambda: _nav(f, "Keybinds", leave_answer="finish_setup")),
+                 ("refused", "stay not observable while search results are open")))
+    # Review r5/r6: Open EnviousWispr over search results on Summaries raises the Summaries
+    # question (it asks for History); it is answered once, the committed navigation ends the
+    # search, and the request is reached. Two questions on the first read refuse.
+    f = _summaries()
+    f.search_query = "keyboard"
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
+                                open_settings=lambda: f._ask("History", None, f._guarded_here())))
+    rows.append(("§3.4 a question raised by Open EnviousWispr is answered",
+                 (got, [p for p in f.presses if p.startswith("leave:")], f.search_query),
+                 (("route", "Keybinds", None, None), ["leave:leave_anyway"], "")))
+    f = _summaries()
+    f.search_query, f.duplicate_reads = "keyboard", 1
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
+                                open_settings=lambda: f._ask("History", None, f._guarded_here())))
+    rows.append(("§3.4 X two questions after Open EnviousWispr refuse",
+                 (got, any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "leave questions on screen"), False)))
+    # r7: a pending AI Polish question whose title names no place (Apple Intelligence), toward a
+    # page with a remembered tab; the request is another tab of that page. Never predicted.
+    f = _on_ai_polish("actionable")
+    f.card, f.leave_title, f.app_tab = "card", "Apple Intelligence is turned off", "Privacy"
+    _pending(f, "App Settings")
+    rows.append(("§3.4 P1 r7: pending card, request another tab of its destination",
+                 _outcome(lambda: _nav(f, "App Settings", "Appearance", leave_answer="leave_anyway")),
+                 ("route", "App Settings", "Appearance", "Appearance")))
+    # P2: the request is the guarded place itself; a stay is then the route.
+    for name, answer in ANSWERS:
+        f = _pending(_summaries(), "History")
+        want = {"leave_anyway": ("route", "EnviousMeet", "Summaries", "Summaries"),
+                "finish_setup": ("route", "EnviousMeet", "Summaries", "Summaries"),
+                None: required_meet}[answer]
+        rows.append((f"§3.4 P2 pending Summaries question, request Summaries, {name}",
+                     _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer=answer)),
+                     want))
+    f = _pending(_summaries(), "History")
+    rows.append(("§3.4 P2 page-only EnviousMeet: a stay keeps Summaries shown",
+                 _outcome(lambda: _nav(f, "EnviousMeet", leave_answer="finish_setup")),
+                 ("route", "EnviousMeet", None, "Summaries")))
+    f = _on_ai_polish("actionable")
+    f.card = "card"
+    _pending(f, "History")
+    rows.append(("§3.4 P2 pending AI Polish question, request AI Polish, staying",
+                 _outcome(lambda: _nav(f, "AI Polish", leave_answer="finish_setup")),
+                 ("route", "AI Polish", None, None)))
+    # Review r1: an older build's question sheet BESIDE a readable sidebar is still checked
+    # first, so an already-selected request never reports success with the question open.
+    f = _pending(_summaries(card=None), "History")
+    rows.append(("§3.4 P0 a pending sheet beside the sidebar is checked before the route",
+                 (_outcome(lambda: _nav(f, "EnviousMeet", "Summaries")), f.presses),
+                 (("refused", "does not say which setup"), [])))
+    # Review r1: after a leaving answer, an unreadable sidebar is never proof of departure.
+    f = _pending(_summaries(), "History")
+    f.answer_keeps_place, f.blank_sidebar_reads = True, 2
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway"))
+    rows.append(("§3.4 P1 an unreadable sidebar after Leave anyway does not count as left",
+                 (got[0], f.presses), ("refused", ["leave:leave_anyway"])))
+    # Review r1: the app retargeted the pending card to the guarded place itself.
+    f = _on_ai_polish("actionable")
+    f.card = "card"
+    _pending(f, "AI Polish")
+    rows.append(("§3.4 P2 a card retargeted to AI Polish: Leave anyway reaches AI Polish",
+                 _outcome(lambda: _nav(f, "AI Polish", leave_answer="leave_anyway")),
+                 ("route", "AI Polish", None, None)))
+    # Review r4: a question appearing between the first look and the sidebar read is answered,
+    # never opened over (Open EnviousWispr would replace its pending destination).
+    f = _summaries()
+    f.ask_at_read = 2
+    opened = []
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
+                                open_settings=lambda: opened.append(True)))
+    rows.append(("§3.4 P1 a question appearing before the sidebar read is answered, not opened over",
+                 (got, opened), (("route", "Keybinds", None, None), [])))
+    # Review r4: a question closed by the person before the press is never reported answered.
+    f = _pending(_summaries(), "History")
+    f.search_query, f.dismiss_at_read = "keyboard", 2
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="finish_setup"))
+    rows.append(("§3.4 P1 a question closed before the press is not reported as answered",
+                 (got[0], "not observable" in str(got[1]), [p for p in f.presses if "leave:" in p]),
+                 ("refused", False, [])))
+    # Matrix G1: an older build's sheet appearing beside a readable sidebar between the first
+    # look and the sidebar read is seen, never left on screen behind a success.
+    f = _summaries(card=None)
+    f.ask_at_read = 2
+    rows.append(("§3.4 P0 a sheet appearing beside the sidebar after the first look refuses",
+                 _outcome(lambda: _nav(f, "EnviousMeet", "Summaries")),
+                 ("refused", "does not say which setup")))
+    # Matrix G3: after an answer the sidebar comes back over several reads; it is waited for.
+    f = _pending(_summaries(), "History")
+    f.flicker_sidebar_reads = 8
+    rows.append(("§3.4 P1 the sidebar coming back slowly after an answer is waited for",
+                 _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")),
+                 ("route", "Keybinds", None, None)))
+    # Matrix G2: a question beside a landed page after an unguarded press is still refused,
+    # and two questions on the first look after a press are never narrowed to one later.
+    f = FakeSettings()
+    f.leave_question, f.card_on_any_press, f.card_and_land = "actionable", True, True
+    rows.append(("§3.4 O4 a question beside the landed page after an unguarded press refuses",
+                 (_outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "left no guarded place"), False)))
+    f = _summaries()
+    f.duplicate_reads = 1
+    rows.append(("§3.4 X two questions on the first look after a press refuse",
+                 (_outcome(lambda: _nav(f, "History", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "leave questions on screen"), False)))
+    # Gate r1: a card that stops naming its place between first look and the press is a
+    # changed question, never answered.
+    f = _pending(_summaries(), "History")
+    f.drop_suffix_at_read = 2
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway"))
+    rows.append(("§3.4 a card whose place changed before the press is not answered",
+                 (got[0], "changed before it was answered" in str(got[1]), f.presses),
+                 ("refused", True, [])))
+    # P0: a pending card that does not name its place (a Dev build older than #4333); refused
+    # before the answer is consulted.
+    f = _pending(_summaries(card="plain"), "History")
+    rows.append(("§3.4 P0 unsuffixed pending card",
+                 (_outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")), f.presses),
+                 (("refused", "does not say which setup"), [])))
+    # One answer per call: after P1's answer, a second question from the follow-up press
+    # (AI Polish's answer lands on EnviousMeet > Summaries, also unfinished) is not answered.
+    f = _on_ai_polish("actionable")
+    f.card, f.meet_tab, f.guards = "card", "Summaries", {"dictation", "meetingSummary"}
+    _pending(f, "EnviousMeet")
+    rows.append(("§3.4 leave_answer is used once per call",
+                 (_outcome(lambda: _nav(f, "EnviousMeet", "General", leave_answer="leave_anyway")),
+                  [p for p in f.presses if p.startswith("leave:")]),
+                 (("required", "meetingSummary", True), ["leave:leave_anyway"])))
+    # X: two cards on screen refuse.
+    f = _summaries()
+    f.duplicate_question = True
+    rows.append(("§3.4 X two Summaries questions refuse",
+                 (_outcome(lambda: _nav(f, "History", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "leave questions on screen"), False)))
     return rows
 
 
