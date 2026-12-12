@@ -54,6 +54,121 @@ enum WhatsNewContent {
   }
 
   static let entries: [Entry] = [
+    // MARK: - v2.6.3
+
+    // All v2.6.3 entries: founder wording 2026-12-11 (walked through one by one); Codex verified the
+    // drafts clause by clause (run 20261211-195423-release-v2-6-3-notes-7a84, rounds 1-3).
+    // #5005 / PRs #5284, #5294, #5295. 100 targets: LanguagePickerContent.swift; cloud gate:
+    // TranslationAvailability.swift.
+    Entry(
+      id: "record-and-translate",
+      icon: "globe",
+      title: "Introducing \"Record and translate\"",
+      description:
+        "Speak in one language and paste in another, in any of 100 languages. Set your key in Settings > Keybinds. It works with Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish.",
+      version: "2.6.3"
+    ),
+
+    // #4443 / PR #5290. 16 GiB gate: LLMProvider.isEGMSupported; Gemma 4 12B + egm-12b-biz-dpo-v2 adapter.
+    Entry(
+      id: "introducing-eg-m",
+      icon: "sparkles",
+      title: "Introducing \"EG-M\"",
+      description:
+        "A dedicated, custom-tuned local model for high-quality call summaries. It is now the main summary model in EnviousMeet on Macs with 16 GB or more memory.",
+      version: "2.6.3"
+    ),
+
+    // #5044 / PR #5094. Imported files and EnviousMeet sessions only (SubtitleExporter, HistoryDeliveryActions).
+    Entry(
+      id: "subtitle-export",
+      icon: "captions.bubble",
+      title: "Introducing subtitle export",
+      description:
+        "Turn transcribed files and meetings into SRT or WebVTT subtitles for your videos. In History, open the transcript or meeting, then choose More > Export subtitles.",
+      version: "2.6.3"
+    ),
+
+    // #1070 / PRs #5067, #5077, #5090. Third-party paste is opt-in (Remote desktop paste, default Off).
+    Entry(
+      id: "remote-desktop-paste",
+      icon: "display.2",
+      title: "Dictate into remote desktops",
+      description:
+        "Paste your dictations into remote desktops and virtual machines. Apple Screen Sharing can paste for you when its Shared Clipboard is on. For other apps, try Remote desktop paste in Settings > Dictation Settings > Clipboard.",
+      version: "2.6.3"
+    ),
+
+    // #5109 / PR #5121. "Basic cleanup" = filler removal, custom words and formatting still run.
+    Entry(
+      id: "record-without-ai-polish",
+      icon: "text.badge.minus",
+      title: "Your words, without the AI rewrite",
+      description:
+        "Keep your own wording when you need it. A second record key skips AI Polish for that one dictation, and basic cleanup still runs. Set it up in Settings > Keybinds.",
+      version: "2.6.3"
+    ),
+
+    // #5007, #5268 / PRs #5263, #5273, #5275, #5277. Founder wording; repair "Tab" -> "Page" (Dictionary is a Settings page).
+    Entry(
+      id: "redesigned-dictionary",
+      icon: "book",
+      title: "Redesigned Dictionary Page",
+      description:
+        "The dictionary page got a facelift to match the improvements in the rest of the application.",
+      version: "2.6.3"
+    ),
+
+    // #1698 / PR #5088. CSV only (no .xlsx); repair "customer words" -> "custom words" (dictation).
+    Entry(
+      id: "custom-words-csv",
+      icon: "tablecells",
+      title: "New import and export options",
+      description: "We now support CSV for importing and exporting custom words in the dictionary.",
+      version: "2.6.3"
+    ),
+
+    // #1677 / PRs #5068, #5147. Path: DictationTab.engine label "Engine"; settings map spokenPunctuation.
+    Entry(
+      id: "spoken-punctuation-pl-ru-pt",
+      icon: "textformat",
+      title: "Spoken punctuation in Polish, Russian and Portuguese",
+      description:
+        "Say the start word, then a comma, period or other mark, in three more languages. You can turn this feature on in Settings > Dictation Settings > Engine > Spoken punctuation.",
+      version: "2.6.3"
+    ),
+
+    // #5075 / PR #5108 (Self-Learning is the Add word default). Founder wording; dictation repair of a garbled clause.
+    Entry(
+      id: "add-word-self-learning",
+      icon: "text.badge.plus",
+      title: "Manually Add Words to Self-Learning Dictionary",
+      description:
+        "Forgot to fix a word before hitting Enter? You can now highlight the misspelling and add it directly to the dictionary as part of the Self-Learning system.",
+      version: "2.6.3"
+    ),
+
+    // #5060 / PR #5324. Switch shows only in Toggle mode with a single Option or Control record key.
+    Entry(
+      id: "sticky-keys-one-tap",
+      icon: "keyboard",
+      title: "Works with Sticky Keys",
+      description:
+        "Use macOS Sticky Keys? One tap of Option or Control can now start and stop recording. Turn it on in Settings > Keybinds, with Recording mode set to Toggle.",
+      version: "2.6.3"
+    ),
+
+    // Founder-approved roll-up: #4930 and related freeze fixes; #4532/#4923 permission repair;
+    // #1454 Apple Intelligence card; #5123/#5130 Live Preview language claims.
+    Entry(
+      id: "steadier-more-helpful-app",
+      icon: "checkmark.seal",
+      title: "A steadier, more helpful app",
+      description:
+        "Fewer freezes, step-by-step help when a permission stops your dictation key, clearer Apple Intelligence notices, and Live Preview now asks macOS to keep your downloaded languages.",
+      version: "2.6.3"
+    ),
+
     // MARK: - v2.6.2
 
     // #3142 French and Spanish slices: founder 2026-11-26 merged the two cards into one; his wording, verbatim apart from
@@ -62,20 +177,20 @@ enum WhatsNewContent {
       id: "enviouswispr-in-french",
       icon: "globe",
       title: "Now in French and Spanish",
-      description: "The EnviousWispr app is now available in French and Spanish, natively. Choose Français or Español in Settings > App Settings > Appearance > Language, then relaunch to apply.",
+      description:
+        "The EnviousWispr app is now available in French and Spanish, natively. Choose Français or Español in Settings > App Settings > Appearance > Language, then relaunch to apply.",
       version: "2.6.2"
     ),
-
 
     // #4799 / PR #4812; save names #5001 / PR #5008. Title by the founder 2026-11-26.
     Entry(
       id: "history-save-audio",
       icon: "square.and.arrow.down",
       title: "Better audio exporting capabilities",
-      description: "Save your dictation and meeting recordings as audio files. In History, open the ··· menu and choose Save audio…. Saved dictations are named with the app and the time.",
+      description:
+        "Save your dictation and meeting recordings as audio files. In History, open the ··· menu and choose Save audio…. Saved dictations are named with the app and the time.",
       version: "2.6.2"
     ),
-
 
     // #5006 / PR #5020 (and #4768). Founder wording 2026-11-26; repair: "after two dismisses" -> "after you undo or
     // delete the same fix twice" (closing the pill keeps the word; LearnFromEditsSettingsPresentation.memoryHelp).
@@ -83,7 +198,8 @@ enum WhatsNewContent {
       id: "blocked-words-list",
       icon: "hand.raised",
       title: "More control over your Self-Learning Dictionary",
-      description: "The Self-Learning Dictionary blocks a word after you undo or delete the same fix twice. You can now unblock those words yourself in Settings > Dictionary > Learn from....",
+      description:
+        "The Self-Learning Dictionary blocks a word after you undo or delete the same fix twice. You can now unblock those words yourself in Settings > Dictionary > Learn from....",
       version: "2.6.2"
     ),
 
@@ -100,7 +216,8 @@ enum WhatsNewContent {
       id: "silent-microphone-keeps-recording",
       icon: "mic.slash",
       title: "Fixed a bug with dictations ending on their own",
-      description: "We found out that certain microphones emit dead silence between speech, and that could trick the app into ending a dictation prematurely. We've now fixed this.",
+      description:
+        "We found out that certain microphones emit dead silence between speech, and that could trick the app into ending a dictation prematurely. We've now fixed this.",
       version: "2.6.2"
     ),
 
@@ -109,7 +226,8 @@ enum WhatsNewContent {
       id: "paste-dictations-automatically",
       icon: "doc.on.clipboard",
       title: "Paste it yourself if you prefer",
-      description: "Turn off Paste dictations automatically in Settings > Dictation Settings > Clipboard, and each dictation goes to your clipboard for you to paste with Cmd+V.",
+      description:
+        "Turn off Paste dictations automatically in Settings > Dictation Settings > Clipboard, and each dictation goes to your clipboard for you to paste with Cmd+V.",
       version: "2.6.2"
     ),
 
@@ -118,7 +236,8 @@ enum WhatsNewContent {
       id: "meeting-custom-words",
       icon: "person.2.wave.2",
       title: "Custom Words in meeting transcripts",
-      description: "Finished EnviousMeet transcripts now use your Custom Words, so names and terms you added are spelled your way more often.",
+      description:
+        "Finished EnviousMeet transcripts now use your Custom Words, so names and terms you added are spelled your way more often.",
       version: "2.6.2"
     ),
 
@@ -127,7 +246,8 @@ enum WhatsNewContent {
       id: "meeting-audio-smaller",
       icon: "externaldrive",
       title: "Meeting recordings take less space",
-      description: "Finished meeting recordings now use much less disk space on your Mac. Playback and everything else work as before.",
+      description:
+        "Finished meeting recordings now use much less disk space on your Mac. Playback and everything else work as before.",
       version: "2.6.2"
     ),
 
@@ -136,7 +256,8 @@ enum WhatsNewContent {
       id: "meeting-speaker-labels",
       icon: "person.wave.2",
       title: "Better speaker labels in calls",
-      description: "Speaker labels group voices better and find names in more Zoom and Teams calls.",
+      description:
+        "Speaker labels group voices better and find names in more Zoom and Teams calls.",
       version: "2.6.2"
     ),
 
@@ -145,7 +266,8 @@ enum WhatsNewContent {
       id: "unload-polish-model",
       icon: "memorychip",
       title: "Free memory from the polish model",
-      description: "With EG-1 or S1-mini, choose Unload polish model after in Settings > AI Polish to free its memory when you are not dictating.",
+      description:
+        "With EG-1 or S1-mini, choose Unload polish model after in Settings > AI Polish to free its memory when you are not dictating.",
       version: "2.6.2"
     ),
 
@@ -155,7 +277,8 @@ enum WhatsNewContent {
       id: "parakeet-ultra-after-update",
       icon: "waveform",
       title: "Fixed a bug with dictation models not working",
-      description: "2.6.1 introduced a bug where some users were no longer able to use the Parakeet dictation engine. We've now addressed this.",
+      description:
+        "2.6.1 introduced a bug where some users were no longer able to use the Parakeet dictation engine. We've now addressed this.",
       version: "2.6.2"
     ),
 
@@ -164,7 +287,8 @@ enum WhatsNewContent {
       id: "steadier-whisper-and-settings",
       icon: "checkmark.seal",
       title: "Fixed freezes and other bugs",
-      description: "Closing the main window no longer quits the app. We also fixed a few freezes and a case where Whisper could get stuck.",
+      description:
+        "Closing the main window no longer quits the app. We also fixed a few freezes and a case where Whisper could get stuck.",
       version: "2.6.2"
     ),
 

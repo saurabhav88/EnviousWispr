@@ -194,6 +194,17 @@ On our own benchmark of 1,890 real dictation-cleanup cases, EG-1 passed 93.7%, a
 
 EnviousWispr ships often. A few of the user-facing improvements from recent releases:
 
+- **Introducing "Record and translate".** Speak in one language and paste in another, in any of 100 languages. Set your key in Settings > Keybinds. It works with Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish. (v2.6.3)
+- **Introducing "EG-M".** A dedicated, custom-tuned local model for high-quality call summaries. It is now the main summary model in EnviousMeet on Macs with 16 GB or more memory. (v2.6.3)
+- **Introducing subtitle export.** Turn transcribed files and meetings into SRT or WebVTT subtitles for your videos. In History, open the transcript or meeting, then choose More > Export subtitles. (v2.6.3)
+- **Dictate into remote desktops.** Paste your dictations into remote desktops and virtual machines. Apple Screen Sharing can paste for you when its Shared Clipboard is on. For other apps, try Remote desktop paste in Settings > Dictation Settings > Clipboard. (v2.6.3)
+- **Your words, without the AI rewrite.** Keep your own wording when you need it. A second record key skips AI Polish for that one dictation, and basic cleanup still runs. Set it up in Settings > Keybinds. (v2.6.3)
+- **Redesigned Dictionary Page.** The dictionary page got a facelift to match the improvements in the rest of the application. (v2.6.3)
+- **New import and export options.** We now support CSV for importing and exporting custom words in the dictionary. (v2.6.3)
+- **Spoken punctuation in Polish, Russian and Portuguese.** Say the start word, then a comma, period or other mark, in three more languages. You can turn this feature on in Settings > Dictation Settings > Engine > Spoken punctuation. (v2.6.3)
+- **Manually Add Words to Self-Learning Dictionary.** Forgot to fix a word before hitting Enter? You can now highlight the misspelling and add it directly to the dictionary as part of the Self-Learning system. (v2.6.3)
+- **Works with Sticky Keys.** Use macOS Sticky Keys? One tap of Option or Control can now start and stop recording. Turn it on in Settings > Keybinds, with Recording mode set to Toggle. (v2.6.3)
+- **A steadier, more helpful app.** Fewer freezes, step-by-step help when a permission stops your dictation key, clearer Apple Intelligence notices, and Live Preview now asks macOS to keep your downloaded languages. (v2.6.3)
 - **Now in French and Spanish.** The EnviousWispr app is now available in French and Spanish, natively. Choose Français or Español in Settings > App Settings > Appearance > Language, then relaunch to apply. (v2.6.2)
 - **Better audio exporting capabilities.** Save your dictation and meeting recordings as audio files. In History, open the ··· menu and choose Save audio…. Saved dictations are named with the app and the time. (v2.6.2)
 - **More control over your Self-Learning Dictionary.** The Self-Learning Dictionary blocks a word after you undo or delete the same fix twice. You can now unblock those words yourself in Settings > Dictionary > Learn from.... (v2.6.2)

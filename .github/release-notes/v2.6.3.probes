@@ -1,0 +1,26 @@
+# release-probes v2.6.3: one exact on-screen string per new feature (each absent at v2.6.2).
+# One exact on-screen string per line, longer than 15 bytes, that only exists if a new
+# feature in this release reached the Release build. release.yml fails the build if one is
+# missing (scripts/ci/check-release-probes.sh). Lines starting with # are ignored.
+# Record and translate key (#5005): Settings > Keybinds > Recording row subtitle.
+Optional. Translates one dictation into the language you choose.
+# EG-M summary model (#4443): its card line in Settings > EnviousMeet > Summaries.
+Our model for writing meeting summaries on this Mac.
+# Subtitle export (#5044): the speaker names checkbox.
+Include speaker names
+# Remote desktop paste (#1070): Settings > Dictation Settings > Clipboard row subtitle.
+Paste into virtual machines and remote desktops.
+# Record without AI Polish key (#5109): Settings > Keybinds row subtitle.
+Optional. Skips AI Polish for one dictation.
+# Your Words CSV export (#1698): the export file format choice.
+Spreadsheet to edit (.csv)
+# Sticky Keys one-tap Toggle (#5060): Settings > Keybinds switch.
+Sticky Keys: one tap starts and stops
+# Add word Self-Learning or Hard swap (#5075): Self-Learning choice line.
+Changes it only when the sentence fits.
+# Dictionary Help tab tour (#5268): its title.
+Teach EnviousWispr your words
+# EnviousMeet Transcription tab (#5282): Transcription model row line.
+The model that writes the full transcript after a meeting.
+# Shortcut not responding repair (#4532): its notice.
+Your dictation shortcut stopped responding. Fix Now restarts EnviousWispr to repair it.
