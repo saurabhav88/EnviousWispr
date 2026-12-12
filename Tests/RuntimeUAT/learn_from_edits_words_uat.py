@@ -141,6 +141,13 @@ def replay_word(path, word, index):
 
 
 def main():
+    if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
+        return _main()  # usage only: argparse prints it and exits before any change
+    with d.audio_lease("learn_from_edits_words_uat"):
+        return _main()
+
+
+def _main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-dir", required=True)
     parser.add_argument("--export", required=True)
@@ -219,6 +226,9 @@ def main():
         except Exception as error:
             audio_restored = False
             print(f"    (audio restore failed: {error})")
+        finally:
+            if route is not None:
+                route.close()
         try:
             d.stop_app()
             app_stopped = True

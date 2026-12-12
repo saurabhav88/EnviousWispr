@@ -54,6 +54,22 @@ def main():
         print(__doc__)
         return 2
     sys.path.insert(0, str(RUNTIME_UAT))
+    import audio_route_lease
+    try:
+        # #4312: before the output folder, the app or the UI: no other harness may switch the
+        # Mac's audio, or lose its focus to this one, while this one holds the output. The
+        # original output is kept in memory only, so a SIGKILL here still leaves no journal.
+        held = audio_route_lease.acquire("m5-speed-card")
+    except (audio_route_lease.RouteBusy, RuntimeError) as busy:
+        print(f"refusing to run: {busy}", file=sys.stderr)
+        return 2
+    try:
+        return _main(argv)
+    finally:
+        held.release()
+
+
+def _main(argv):
     sys.path.insert(0, str(HERE))
     import ctypes
     import ui_helpers as ui
@@ -209,6 +225,11 @@ def main():
         time.sleep(0.5)  # settle: let the card finish collapsing before the next recording starts
         return record
 
+    return _timed_run(out, pid, expected_executable, row_index, repeats, timed_press, load_tools)
+
+
+def _timed_run(out, pid, expected_executable, row_index, repeats, timed_press, load_tools):
+    import audio_route_lease
     previous_output = subprocess.run(["SwitchAudioSource", "-c", "-t", "output"], capture_output=True,
                                      text=True).stdout.strip()
     if not previous_output:
@@ -218,7 +239,8 @@ def main():
               "output_during_run": SILENT_OUTPUT, "output_restored_to": previous_output}
     try:
         # The switch sits inside the try, so the finally restores the output whatever happens next.
-        subprocess.run(["SwitchAudioSource", "-t", "output", "-s", SILENT_OUTPUT], check=True, capture_output=True)
+        subprocess.run(["SwitchAudioSource", "-t", "output", "-s", SILENT_OUTPUT], check=True, capture_output=True,
+                       pass_fds=audio_route_lease.held_fds())
         now = subprocess.run(["SwitchAudioSource", "-c", "-t", "output"], capture_output=True, text=True).stdout.strip()
         if now != SILENT_OUTPUT:
             raise RuntimeError(f"sound output is {now!r}, not {SILENT_OUTPUT!r}; refusing to play")
@@ -228,7 +250,8 @@ def main():
             report["play"].append(timed_press("play", "Play", "Pause", "Pause", rep))
             print(json.dumps({"rep": rep, "edits": report["edits"][-1], "play": report["play"][-1]}), flush=True)
     finally:
-        subprocess.run(["SwitchAudioSource", "-t", "output", "-s", previous_output], capture_output=True)
+        subprocess.run(["SwitchAudioSource", "-t", "output", "-s", previous_output], capture_output=True,
+                       pass_fds=audio_route_lease.held_fds())
         report["output_after"] = subprocess.run(["SwitchAudioSource", "-c", "-t", "output"], capture_output=True,
                                                 text=True).stdout.strip()
         if report["output_after"] != previous_output:   # loud on every exit path, including an exception

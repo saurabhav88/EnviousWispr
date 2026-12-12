@@ -225,13 +225,13 @@ def take(label, base, bundle=CHROME, route=None, expected_takes=1, expect_landin
     hold = {"entered": False, "completed": False}
     if own:
         route = AudioRoute()
-        route.install_restore_handlers()
     else:
         # Fail closed: stuck until a stop is CONFIRMED below, so an interrupt anywhere (even while
         # stopping) leaves the flag up, and the caller neither types nor restores the microphone.
         TAKE_STUCK["stuck"] = True
     try:
         if own:
+            route.install_restore_handlers()  # inside the try (#4312): a failure still restores
             route.apply()
         u.require_front(bundle, f"{label}: before the take")
         # #3764: the gate proves the BlackHole capture and the frontmost app; this harness checks
@@ -2508,6 +2508,25 @@ def main():
     if screen_is_locked():
         print("ABORT: the screen is locked")
         return 2
+    wanted = sys.argv[1:] or PHASES
+    unknown = [a for a in wanted if a not in PHASES]
+    if unknown:
+        print(f"unknown phase(s) {unknown}; choose from {', '.join(PHASES)}")
+        return 2
+    import audio_route_lease
+    try:
+        # #4312: one owner of the Mac's audio for the whole run, before the clipboard is saved.
+        held = audio_route_lease.acquire("paste_landing_uat")
+    except (audio_route_lease.RouteBusy, RuntimeError) as busy:
+        print(f"ABORT: {busy}")
+        return 3
+    try:
+        return _main(wanted)
+    finally:
+        held.release()
+
+
+def _main(wanted):
     from silent_audio import AlertSink
     w._INPUT_WARN = False
     w.connect()
@@ -2515,11 +2534,6 @@ def main():
         snapshot = u.pasteboard_snapshot()
     except u.Aborted as e:
         print(f"ABORT: {e}")
-        return 2
-    wanted = sys.argv[1:] or PHASES
-    unknown = [a for a in wanted if a not in PHASES]
-    if unknown:
-        print(f"unknown phase(s) {unknown}; choose from {', '.join(PHASES)}")
         return 2
     from silent_audio import AudioRoute
     try:
@@ -2529,8 +2543,20 @@ def main():
     except Exception as e:
         print(f"ABORT: {e!r}")
         return 2
-    sink = AlertSink()
-    if not sink.apply():
+    try:
+        sink = AlertSink()
+    except BaseException:
+        route.restore()  # never applied: frees its lease entry only
+        raise
+    try:
+        switched = sink.apply()
+    except BaseException:
+        # A partial switch is put back, and both lease entries are released.
+        sink.restore()
+        route.restore()
+        raise
+    if not switched:
+        route.restore()
         print(f"ABORT: alert and output devices did not switch to BlackHole (restored: {sink.restore()})")
         return 2
     try:
@@ -2585,6 +2611,7 @@ def main():
         if route is None:
             pass  # never built, so never applied: nothing of the microphone's to put back
         elif TAKE_STUCK["stuck"]:
+            route.abandon()  # the journal stays for recovery (#4312)
             u.record("microphone restored", "FAIL", "a take may still be live; the virtual route is "
                      "left in place. Recover: quit the dev app, then "
                      "`python3 Tests/RuntimeUAT/silent_audio.py restore`.")

@@ -63,6 +63,7 @@ produce a verdict), 3 restore unverified (overrides everything).
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -1486,7 +1487,75 @@ def audio_route():
     spec.loader.exec_module(band)
     if os.path.realpath(band.w.__file__) != os.path.realpath(w.__file__):
         raise Aborted(f"the route helper loaded {band.w.__file__}, not this run's {w.__file__}")
-    return band.AudioRoute()
+    # The helper is gitignored and cannot pass `held_fds()` itself: its device switches go through
+    # a `subprocess` stand-in that does, so a switch still running when this run is killed keeps
+    # the route held until it exits (#4312). Only this loaded copy of the helper is affected.
+    band.subprocess = _SwitchesHoldLease(band.SWITCH)
+    return LeasedRoute(band.AudioRoute)
+
+
+class _SwitchesHoldLease:
+    """`subprocess` for the band helper: `run` of its device switcher gets the lease's held
+    descriptors; everything else is the real module."""
+
+    def __init__(self, switch):
+        self._switch = switch
+
+    def run(self, argv, *args, **kwargs):
+        if argv and argv[0] == self._switch:
+            import audio_route_lease
+            kwargs.setdefault("pass_fds", audio_route_lease.held_fds())
+        return subprocess.run(argv, *args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(subprocess, name)
+
+
+class LeaseRefused(Aborted):
+    """The audio route could not be held: nothing was changed (#4312)."""
+
+
+@contextlib.contextmanager
+def audio_lease(label):
+    """The caller's outer hold on the Mac's audio (#4312), taken before the run's first app or
+    settings change and released after every restore. Another owner raises Aborted (exit 2)
+    before anything moved."""
+    import audio_route_lease
+    try:
+        held = audio_route_lease.acquire(label)
+    except (audio_route_lease.RouteBusy, RuntimeError) as busy:
+        raise LeaseRefused(str(busy)) from None
+    try:
+        yield held
+    finally:
+        held.release()
+
+
+class LeasedRoute:
+    """A reusable route that holds one lease entry from construction to `close()` (#4312): its
+    `apply()` and `restore()` may repeat inside that scope (the bench restores and reapplies per
+    arm). `close()` releases exactly once; each caller runs it in its outermost `finally`."""
+
+    def __init__(self, build):
+        import audio_route_lease
+        try:
+            self._entry = audio_route_lease.acquire("learn_from_edits band route")
+        except (audio_route_lease.RouteBusy, RuntimeError) as busy:
+            raise Aborted(str(busy)) from None
+        try:
+            self._route = build()
+        except BaseException:
+            self._entry.release()
+            raise
+
+    def apply(self):
+        return self._route.apply()
+
+    def restore(self):
+        return self._route.restore()
+
+    def close(self):
+        self._entry.release()
 
 
 # --- main -------------------------------------------------------------------
@@ -1526,6 +1595,13 @@ def parse_only(raw):
     return chosen
 
 def main():
+    if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
+        return _main()  # usage only: argparse prints it and exits before any change
+    with audio_lease("learn_from_edits_uat"):
+        return _main()
+
+
+def _main():
     global run_dir
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-dir", required=True)
@@ -1648,6 +1724,9 @@ def main():
                 audio_restored = True
         except Exception as error:
             record("audio-restore", "FAIL", str(error))
+        finally:
+            if route is not None:
+                route.close()
         app_stopped = False
         try:
             stop_app()
@@ -1712,6 +1791,98 @@ def main():
     return exit_code
 
 
+def _lease_self_test():
+    """#4312 offline rows for the Learn callers' audio hold: no app, no device. The lock file is
+    temporary and the other holder is a real second process."""
+    import tempfile
+    import audio_route_lease as lease
+    failures = []
+
+    def check(name, cond):
+        print(f"  {'PASS' if cond else 'FAIL'}  {name}")
+        if not cond:
+            failures.append(name)
+
+    class Band:
+        def __init__(self):
+            self.calls = []
+
+        def apply(self):
+            self.calls.append("apply")
+
+        def restore(self):
+            self.calls.append("restore")
+            return True
+
+    saved = lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL
+    with tempfile.TemporaryDirectory(prefix="ew-learn-lease-") as folder:
+        lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL = (
+            os.path.join(folder, n) for n in ("lock", "route.json", "alert.json", "sounds.json"))
+        try:
+            with audio_lease("self-test"):
+                band = Band()
+                route = LeasedRoute(lambda: band)
+                for step in ("apply", "restore", "apply", "restore", "restore"):
+                    getattr(route, step)()
+                inside = lease.depth()
+                route.close()
+                route.close()
+                check("the bench sequence apply, restore, apply, restore, restore keeps one entry",
+                      inside == 2 and band.calls == ["apply", "restore", "apply", "restore", "restore"])
+                check("close releases the band route exactly once", lease.depth() == 1)
+
+                def boom():
+                    raise RuntimeError("helper failed")
+                try:
+                    LeasedRoute(boom)
+                except RuntimeError:
+                    pass
+                check("a band route that fails to build releases its entry", lease.depth() == 1)
+            check("the caller's outer hold is released after the run", lease.depth() == 0)
+
+            seen = []
+            stand_in = _SwitchesHoldLease("/opt/homebrew/bin/SwitchAudioSource")
+            real_run = subprocess.run
+            subprocess.run = lambda argv, *a, **k: seen.append((argv[0], k.get("pass_fds")))
+            try:
+                with audio_lease("self-test"):
+                    stand_in.run(["/opt/homebrew/bin/SwitchAudioSource", "-c"])
+                    stand_in.run(["/usr/bin/osascript", "-e", "x"])
+                    fds = lease.held_fds()
+            finally:
+                subprocess.run = real_run
+            check("the band helper's device switches hold the route; its other commands do not",
+                  seen == [("/opt/homebrew/bin/SwitchAudioSource", fds), ("/usr/bin/osascript", None)]
+                  and fds != () and stand_in.DEVNULL == subprocess.DEVNULL)
+
+            holder = subprocess.Popen(
+                [sys.executable, "-c", "import fcntl, os, sys, time\n"
+                 "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)\n"
+                 "fcntl.flock(fd, fcntl.LOCK_EX); os.write(fd, b'other-harness')\n"
+                 "print('held', flush=True); time.sleep(60)\n", lease.LOCK_PATH],
+                stdout=subprocess.PIPE, text=True)
+            try:
+                held = lease.read_ready_line(holder) == "held"
+                ran = []
+                try:
+                    with audio_lease("self-test"):
+                        ran.append("run")  # stands in for the word list, judge and app changes
+                    refused = False
+                except Aborted as error:
+                    refused = "other-harness" in str(error)
+                check("another owner refuses the run before any word, setting or app change",
+                      held and refused and ran == [] and lease.depth() == 0)
+            finally:
+                holder.kill()
+                holder.wait()
+        finally:
+            lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL = saved
+    print("PASS" if not failures else "FAIL")
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--self-test"]:
+    sys.exit(_lease_self_test())
 if __name__ == "__main__":
     try:
         sys.exit(main())

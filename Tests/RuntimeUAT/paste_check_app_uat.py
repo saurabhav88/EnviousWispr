@@ -206,7 +206,45 @@ def main():
     clips = saved_clips(args.seed) if args.source == "saved" else []
     if args.source == "saved" and len(clips) < args.takes:
         print(f"SETUP: only {len(clips)} usable saved dictations for {args.takes} takes")
+        _refusal_receipt(args)
         return 2
+    import audio_route_lease
+    try:
+        # #4312: one owner of the Mac's audio for the whole run, before the clipboard is saved.
+        held = audio_route_lease.acquire("paste_check_app_uat")
+    except (audio_route_lease.RouteBusy, RuntimeError, OSError) as busy:
+        print(f"SETUP: {busy}")
+        _refusal_receipt(args)
+        return 2  # a setup refusal, as uat_catalog documents for paste-check-app
+    try:
+        return _run(args, clips)
+    finally:
+        held.release()
+
+
+def _refusal_receipt(args):
+    """A refused run's receipt: no takes, setup failed, the clipboard never touched. It goes to
+    its own per-attempt file: a refused run holds no lock, so it never writes the report another
+    run may be writing. Exit 2 is the verdict; a report already in the folder is not this run's."""
+    if not args.run_dir:
+        return
+    try:
+        _write_refusal(args)
+    except OSError as error:
+        # Best effort: the setup verdict is exit 2 whether or not the receipt can be written.
+        print(f"SETUP: the refusal receipt could not be written: {error!r}")
+
+
+def _write_refusal(args):
+    if args.run_dir:
+        name = f"paste-check-app.refused-{os.getpid()}-{int(time.time())}.json"
+        with open(os.path.join(args.run_dir, name), "w") as fh:
+            json.dump({"app": args.app, "source": args.source, "seed": args.seed,
+                       "sentence": args.sentence if args.source == "tts" else None,
+                       "clipboard_restored": True, "setup_failed": True, "rows": []}, fh, indent=2)
+
+
+def _run(args, clips):
     w._INPUT_WARN = False
     w.connect()
     try:

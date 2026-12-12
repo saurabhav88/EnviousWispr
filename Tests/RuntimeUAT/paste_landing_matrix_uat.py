@@ -291,6 +291,21 @@ def main():
     handled = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT, signal.SIGTSTP)
     for signum in handled:
         signal.signal(signum, interrupt)
+    import audio_route_lease
+    try:
+        # #4312: one owner of the Mac's audio for the whole run, before the clipboard is saved.
+        held = audio_route_lease.acquire("paste_landing_matrix_uat")
+    except (audio_route_lease.RouteBusy, RuntimeError) as busy:
+        print(f"ABORT: {busy}")
+        return 3
+    try:
+        return _run(args, requested, handled)
+    finally:
+        held.release()
+
+
+def _run(args, requested, handled):
+    import signal
     from silent_audio import AlertSink, AudioRoute
     w._INPUT_WARN = False
     w.connect()
@@ -306,7 +321,12 @@ def main():
     except Exception as e:
         print(f"ABORT: {e!r}")
         return 2
-    rows, unstaged, sink = [], [], AlertSink()
+    rows, unstaged = [], []
+    try:
+        sink = AlertSink()
+    except BaseException:
+        route.restore()  # never applied: frees its lease entry only
+        raise
     try:
         if not sink.apply():
             raise u.Aborted("the alert and output devices did not switch to BlackHole")
@@ -354,6 +374,7 @@ def main():
                 if cleanup_check("every matrix take stopped", not p.TAKE_STUCK["stuck"]):
                     cleanup_check("microphone and app device restored", route.restore())
                 else:
+                    route.abandon()  # the journal stays for recovery (#4312)
                     print("    the virtual microphone is LEFT in place: quit the dev app, then run "
                           "`python3 Tests/RuntimeUAT/silent_audio.py restore`")
         except BaseException as exc:
