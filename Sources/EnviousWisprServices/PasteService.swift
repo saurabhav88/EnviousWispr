@@ -3034,7 +3034,7 @@ public enum PasteService {
     return !held.intersection(effectiveMask).isEmpty
   }
 
-  /// Evaluates the Sticky Keys ignored-flags provider FIRST, then samples session modifier flags
+  /// Evaluates the Sticky Keys ignored-flags provider FIRST, then samples modifier flags
   /// immediately after (#5060). Exposed `package` so unit tests can prove call ordering and
   /// mid-read invalidation without mutating process-global paste state.
   package static func evaluateUserModifiersHeld(
@@ -3046,14 +3046,19 @@ public enum PasteService {
     return userModifiersHeld(in: held, ignoring: ignored)
   }
 
-  /// Whether any user modifier key (Command, Control, Option, Shift) is currently held, ignoring
-  /// an active Sticky Keys latched/locked Option or Control record modifier revalidated against
-  /// live Universal Access Sticky Keys status (#5060).
+  /// Whether any user modifier key (Command, Control, Option, Shift) is currently held on the
+  /// physical keyboard, ignoring an active Sticky Keys latched/locked Option or Control record
+  /// modifier revalidated against live Universal Access Sticky Keys status (#5060).
+  ///
+  /// Reads `hidSystemState`, not `combinedSessionState` (#5326): a session-level synthetic chord
+  /// that carries a modifier flag without a matching release (an accessibility helper posting
+  /// Control+Space) leaves that modifier set in the combined table for seconds, which turned every
+  /// paste into clipboard-only. The physical table still reports a modifier a person is holding.
   public static func userModifiersHeld() -> Bool {
     let provider = stickyIgnoredFlagsProviderLock.withLock { $0 }
     return evaluateUserModifiersHeld(
       ignoredFlagsProvider: provider,
-      sampleFlags: { CGEventSource.flagsState(.combinedSessionState) })
+      sampleFlags: { CGEventSource.flagsState(.hidSystemState) })
   }
 
   public enum PasteDispatchResult: Sendable {
