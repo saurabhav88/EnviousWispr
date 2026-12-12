@@ -55,6 +55,14 @@ class ShipContract(unittest.TestCase):
             fingerprint = remote_ship.fingerprint(src, tree)
             commit, ref, _ = remote_ship.make_bundle(src, tree, "testrun", Path(tmp) / "t.bundle")
             git(dst, "fetch", "-q", str(Path(tmp) / "t.bundle"), f"{ref}:{ref}")
+            # Left over on the other Mac from an earlier run: the generated project
+            # (kept; ensure-generated.sh judges it) and stray files (removed).
+            kept = ["EnviousWispr.xcodeproj/project.pbxproj", "EnviousWispr.xcworkspace/contents",
+                    "Derived/InfoPlists/x.plist"]
+            stray = ["Sources/Stray.swift", "stray.txt", "Sources/EnviousWispr.xcodeproj/project.pbxproj"]
+            for name in kept + stray:
+                (dst / name).parent.mkdir(parents=True, exist_ok=True)
+                (dst / name).write_text("left over\n")
             remote_job.prepare_checkout(dst, {"commit": commit, "tree": tree, "mode": "filtered",
                                               "fingerprint": fingerprint})
             remote_ship.drop_ref(src, ref)
@@ -65,12 +73,32 @@ class ShipContract(unittest.TestCase):
             self.assertTrue((dst / "Sources/New.swift").exists())
             self.assertFalse((dst / "Sources/Gone.swift").exists())
             self.assertFalse((dst / "ignored.txt").exists())
+            for name in kept:
+                self.assertTrue((dst / name).exists(), name)
+            for name in stray:
+                self.assertFalse((dst / name).exists(), name)
             self.assertEqual(remote_ship.fingerprint(dst, tree), fingerprint)
             # This checkout: same index bytes, no temporary ref, same status.
             self.assertEqual(hashlib.sha256((src / ".git/index").read_bytes()).digest(),
                              hashlib.sha256(index).digest())
             self.assertEqual(git(src, "for-each-ref", "refs/ew-remote/"), "")
             self.assertEqual(git(src, "status", "--porcelain"), status)
+
+
+class LaneCopy(unittest.TestCase):
+    def test_results_leave_out_result_bundles_and_only_the_test_home_caches(self):
+        import shutil
+        with tempfile.TemporaryDirectory(prefix="ew-lane-") as tmp:
+            src, out = Path(tmp) / "lane", Path(tmp) / "out"
+            files = ["a.log", "x.xcresult/Info.plist", "test-home.ab/Library/Caches/big.bin",
+                     "test-home.ab/Library/Logs/app.log", "other/Library/Caches/keep.txt"]
+            for name in files:
+                (src / name).parent.mkdir(parents=True, exist_ok=True)
+                (src / name).write_text("1")
+            shutil.copytree(src, out, ignore=remote_job.lane_ignore)
+            copied = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
+            self.assertEqual(copied, ["a.log", "other/Library/Caches/keep.txt",
+                                      "test-home.ab/Library/Logs/app.log"])
 
 
 class VerifyStep(unittest.TestCase):

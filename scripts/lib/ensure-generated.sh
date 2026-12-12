@@ -170,6 +170,7 @@ ew_ensure_generated() {
     # A measurement authority fails CLOSED: an unreadable key regenerates rather
     # than reusing a project we cannot vouch for.
     echo "==> Generating Xcode project (could not compute input key)"
+    rm -f "$stamp"
     ew_run_tuist_generate "$root" || return $?
     return 0
   fi
@@ -189,6 +190,11 @@ ew_ensure_generated() {
     return 0
   fi
 
+  # The old stamp goes BEFORE the generate. A generate that stops halfway leaves a
+  # partial project; with the old stamp still there, a later run of the OLD inputs
+  # (another branch on a backup Mac, which keeps the project between runs) would
+  # reuse that partial project as current.
+  rm -f "$stamp"
   ew_run_tuist_generate "$root" || return $?
   mkdir -p "$(dirname "$stamp")"
   printf '%s\n' "$current" > "$stamp"

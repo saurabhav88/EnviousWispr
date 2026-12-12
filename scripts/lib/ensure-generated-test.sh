@@ -221,6 +221,18 @@ broken_count="$(ew_ensure_generated "$FIXTURE" >/dev/null 2>&1; generate_count)"
 eval "$_real_impl"
 check "a BROKEN key computation regenerates (fails closed)" 1 "$broken_count"
 
+# A generate that stops halfway must not leave the OLD stamp behind: a later run
+# of the old inputs would otherwise reuse the partial project as current.
+new_fixture; settle
+printf 'manifest changed\n' > "$FIXTURE/Project.swift"
+_real_gen="$(declare -f ew_run_tuist_generate)"
+ew_run_tuist_generate() { printf 'x\n' >> "$COUNT_FILE"; return 1; }
+ew_ensure_generated "$FIXTURE" >/dev/null 2>&1 || true
+eval "$_real_gen"
+printf 'manifest\n' > "$FIXTURE/Project.swift"
+: > "$COUNT_FILE"
+check "a FAILED generate, then the old inputs again, regenerates" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
 # --- Mutation control -------------------------------------------------------
 # A suite that cannot fail is indistinguishable from one that was deleted. Break
 # the key deliberately and require the no-change twin to go RED. If this control
@@ -240,8 +252,8 @@ fi
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 # Fail closed on an empty run: zero assertions is not a pass.
-if [ "$((PASS + FAIL))" -lt 26 ]; then
-  printf 'ERROR: expected at least 26 assertions, ran %s — the harness did not run fully\n' "$((PASS + FAIL))"
+if [ "$((PASS + FAIL))" -lt 27 ]; then
+  printf 'ERROR: expected at least 27 assertions, ran %s — the harness did not run fully\n' "$((PASS + FAIL))"
   exit 1
 fi
 [ "$FAIL" -eq 0 ] || exit 1
