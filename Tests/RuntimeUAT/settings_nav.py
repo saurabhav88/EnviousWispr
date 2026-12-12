@@ -462,12 +462,14 @@ def _leave_label(ax, answer):
 
 
 def _answer_leave_dialog(ax, root_of, kind, scope, expected_sheet, leave_answer, timeout,
-                         left, stayed, unobserved=None):
+                         left, stayed, unobserved=None, seen_scope=None):
     """Press the caller's answer inside the leave question navigation met (`expected_sheet`),
     then OBSERVE the result: `left()` for a leaving answer, `stayed()` for a staying one.
     Returns "left" or "stayed". A question replaced meanwhile is never answered.
     `unobserved()`, when given, may raise a better error once the press was made and its
-    outcome was not observed; errors before the press are never replaced."""
+    outcome was not observed; errors before the press are never replaced. `seen_scope` is the
+    scope the card showed when first met (None for an unsuffixed card): the recheck requires
+    exactly it, so a card that changed its scope is never answered."""
     label = _leave_label(ax, leave_answer)
     if kind == "informational" and leave_answer != "ok":
         raise NavigationError(f"the informational notice offers only OK, not {leave_answer!r}")
@@ -477,7 +479,7 @@ def _answer_leave_dialog(ax, root_of, kind, scope, expected_sheet, leave_answer,
     if found is None:
         raise NavigationError("the leave question went away before it was answered")
     live_kind, sheet, live_scope = found
-    if (live_kind != kind or live_scope not in (None, scope)
+    if (live_kind != kind or live_scope != seen_scope
             or not ax.same(sheet, expected_sheet)):
         raise NavigationError("the leave question changed before it was answered")
     if isinstance(leave_answer, tuple):
@@ -573,7 +575,7 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
                 continue   # EnviousMeet showing its setup has no Summaries tab to leave
         return None
 
-    def answer(kind, sheet, scope, left):
+    def answer(kind, sheet, scope, left, seen_scope):
         """Answer the question met for `scope` with the caller's answer, used once."""
         given = answers["left"]
         if given is None:
@@ -586,11 +588,13 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
             # never touched.
             root2 = root_of()
             if leave_dialog(ax, root2) is None and search_results_shown(ax, root2):
+                what = "stay" if given in _STAYING_ANSWERS else "departure"
                 raise NavigationError(
-                    f"answered {given!r}: the question closed, but the place is not observable "
-                    "while Settings search results are open (the search was left as it was)")
+                    f"answered {given!r}: the question closed, but {what} not observable while "
+                    "search results are open (Settings search was left as it was)")
         outcome = _answer_leave_dialog(ax, root_of, kind, scope, sheet, given, timeout,
-                                       left, lambda: in_place(scope), hidden_by_search)
+                                       left, lambda: in_place(scope), hidden_by_search,
+                                       seen_scope)
         return outcome, given
 
     def met_after_press(met):
@@ -622,7 +626,7 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         if card_scope not in (None, pressed_scope):
             raise NavigationError(f"pressing {what} left {_place_name(pressed_scope)} but the "
                                   f"question guards {_place_name(card_scope)}; refusing to answer")
-        return kind, sheet
+        return kind, sheet, card_scope
 
     def request_is(scope):
         guard_page, guard_tab = GUARDED_PLACES[scope]
@@ -652,7 +656,7 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         def pending_left():
             here = in_place(scope)
             return not here or request_is(scope)
-        outcome, given = answer(kind, sheet, scope, pending_left)
+        outcome, given = answer(kind, sheet, scope, pending_left, scope)
         if outcome == "stayed" and not request_is(scope):
             raise LeaveDeclined(given, scope)
 
@@ -719,8 +723,8 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         if "error" in met:
             raise met["error"]
         if "card" in met:
-            kind, sheet = own_card(met, before, f"page {page!r}")
-            outcome, given = answer(kind, sheet, before, lambda: page_selected(page))
+            kind, sheet, seen = own_card(met, before, f"page {page!r}")
+            outcome, given = answer(kind, sheet, before, lambda: page_selected(page), seen)
             if outcome == "stayed":
                 raise LeaveDeclined(given, before)
 
@@ -797,8 +801,8 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         if "error" in met:
             raise met["error"]
         if "card" in met:
-            kind, sheet = own_card(met, before, f"tab {tab!r}")
-            outcome, given = answer(kind, sheet, before, tab_selected)
+            kind, sheet, seen = own_card(met, before, f"tab {tab!r}")
+            outcome, given = answer(kind, sheet, before, tab_selected, seen)
             if outcome == "stayed":
                 raise LeaveDeclined(given, before)
     # Selected is not enough: no OTHER tab may read Selected too.
