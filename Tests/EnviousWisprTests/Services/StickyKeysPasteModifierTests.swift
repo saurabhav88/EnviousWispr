@@ -16,7 +16,7 @@ import os
 @Suite(.tags(.productOutcome, .localParallel), .timeLimit(.minutes(1)))
 struct StickyKeysPasteModifierTests {
 
-  @Test("userModifiersHeld ignores only Option/Control and samples session flags after provider")
+  @Test("userModifiersHeld ignores only Option/Control and samples modifier flags after provider")
   func pasteGateClampsIgnoredFlagsAndSamplesAfterProvider() {
     #expect(!PasteService.userModifiersHeld(in: [], ignoring: []))
     #expect(PasteService.userModifiersHeld(in: .maskAlternate, ignoring: []))
