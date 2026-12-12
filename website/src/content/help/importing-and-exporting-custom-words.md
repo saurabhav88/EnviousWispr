@@ -71,7 +71,7 @@ Each row is one word. These are the columns:
 
 Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **notes** column for your own notes; EnviousWispr ignores it. Any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
 
-To put a semicolon inside a spelling, write `\;`. To put a backslash, write `\\`.
+To put a semicolon inside a spelling, write `\;`. To put a backslash inside a spelling, type the backslash twice.
 
 **Lists made for other dictation apps also import.** In a file with a **word** column and a **replacement** column, **replacement** is the right word and **word** is the misheard spelling, which becomes its alias. A row with an empty **replacement** is a plain word. If your list has two columns and no first row naming them, with the misheard spelling first, add the line `word,replacement` at the top.
 
