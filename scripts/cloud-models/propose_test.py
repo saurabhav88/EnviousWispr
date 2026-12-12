@@ -77,6 +77,7 @@ class Receipt:
         self.schema = 1
         self.excluded_ids = []
         self.identity_count = None
+        self.dispositions = {}
 
     def send(self, provider, model, label, phase, index, status=200, params=None, attempts=1):
         for attempt in range(1, attempts + 1):
@@ -180,7 +181,7 @@ class Receipt:
             item = {"provider": provider, "catalog": "complete",
                     "identityCount": self.identity_count or len(self.excluded_ids),
                     "excludedModels": [{"id": i, "reason": "nonChat"} for i in self.excluded_ids],
-                    "excluded": {}, "dispositions": {},
+                    "excluded": {}, "dispositions": dict(self.dispositions),
                     "candidates": self.candidates[provider]}
             if provider in self.failed:
                 item.update(catalog="failed", catalogFailure="transient", candidates=[],
@@ -858,7 +859,8 @@ class Retirements(Case):
                                                     label="gemini:none"),
                              "schema 1 has no retirement phase": {},
                              "recorded catalog still lists": {}, "more than 5": {},
-                             "do not match identityCount": {}}.items():
+                             "do not match identityCount": {}, "identities are malformed": {},
+                             "malformed": {}}.items():
             with self.subTest(needle):
                 receipt = self.receipt("success")
                 receipt.retire(**edit)
@@ -868,6 +870,10 @@ class Retirements(Case):
                     receipt.schema = 1
                 if needle.startswith("recorded"):  # a dated copy still in the catalog
                     receipt.excluded_ids = ["openAI-ignored", "GPT-A-2026-01-02"]
+                if needle == "identities are malformed":  # an empty id cannot stand in for one
+                    receipt.excluded_ids = [""]
+                if needle == "malformed":
+                    receipt.dispositions, receipt.identity_count = {"": "listed"}, 1
                 if needle.startswith("do not match"):
                     receipt.identity_count = 1
                 if needle == "more than 5":

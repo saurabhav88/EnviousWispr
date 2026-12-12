@@ -343,10 +343,11 @@ def parse_receipt(data):
         # schema-2 hide reads this population, so it must account for every identity.
         dispositions = item["dispositions"]
         excluded = array(item["excludedModels"], f"{path}.excludedModels")
-        if not isinstance(dispositions, dict) or not all(
-                isinstance(e, dict) and isinstance(e.get("id"), str) for e in excluded):
+        if not isinstance(dispositions, dict) or not all(isinstance(e, dict) for e in excluded):
             raise Refused(f"{path} catalog identities are malformed")
-        identities = set(dispositions) | {e["id"] for e in excluded}
+        identities = set(dispositions) | {e.get("id") for e in excluded}
+        if not all(isinstance(i, str) and i for i in identities):
+            raise Refused(f"{path} catalog identities are malformed")
         if schema == 2 and complete and len(identities) != item["identityCount"]:
             raise Refused(f"{path} catalog identities do not match identityCount")
         parsed[provider] = {"complete": complete, "candidates": candidates,
