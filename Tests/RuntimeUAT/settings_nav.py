@@ -536,19 +536,21 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         root = root_of()
         return root, sidebar(ax, root)
 
-    def page_state(name):
-        """True, False, or None when the row's value says neither (unreadable)."""
-        _, side2 = side_row()
+    def page_state(name, side2=None):
+        """True, False, or None when the row's value says neither (unreadable). `side2` is a
+        sidebar already read; without it the tree is read again."""
+        if side2 is None:
+            _, side2 = side_row()
         return selection_state(ax, ax.get_attr(unique_control(ax, side2, name), "AXValue"))
 
     def page_selected(name):
         return page_state(name) is True
 
-    def in_place(scope):
+    def in_place(scope, side2=None):
         """Whether the window shows `scope`'s guarded place; raises when it cannot tell, so an
         unreadable row is never taken as proof the place was left."""
         guard_page, guard_tab = GUARDED_PLACES[scope]
-        state = page_state(guard_page)
+        state = page_state(guard_page, side2)
         if state is None:
             raise NavigationError(f"cannot tell whether {guard_page!r} is selected")
         if state is False:
@@ -560,11 +562,12 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
             raise NavigationError(f"cannot tell which {guard_page!r} tab is selected")
         return shown == guard_tab
 
-    def scope_here():
-        """The guarded place the window shows before a press, or None (the pre-press place)."""
+    def scope_here(side2=None):
+        """The guarded place the window shows before a press, or None (the pre-press place).
+        Reads the rows from `side2` when given (the sidebar the press is about to use)."""
         for scope in GUARDED_PLACES:
             try:
-                if in_place(scope):
+                if in_place(scope, side2):
                     return scope
             except NavigationError:
                 continue   # EnviousMeet showing its setup has no Summaries tab to leave
@@ -704,7 +707,7 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
 
     row = unique_control(ax, side, page)
     if selection_state(ax, ax.get_attr(row, "AXValue")) is not True:
-        before = scope_here()   # the place this press leaves, if it guards one
+        before = scope_here(side)   # the place this press leaves, if it guards one
         pressed = ax.press(row)
         met = {}
 
