@@ -751,8 +751,9 @@ def nav(page, tab=None, leave_answer=None):
     ("go_back", "<Provider>"), or a staying answer, which returns False after the stay is
     observed, or True when the requested route is that place). It is used once per call. With
     none, the question stays on screen and this returns False naming it. A question already on
-    screen from a Dev build older than #4333 returns False asking for a rebuild, and a stay
-    hidden by open Settings search results returns False and leaves the search as it was."""
+    screen from a Dev build older than #4333 returns False asking for a rebuild, and an answer
+    whose result stays hidden by open Settings search results returns False and leaves the search
+    as it was."""
     _sn.validate_route(page, tab)   # a route error is the caller's, raised before any app check
     _ensure_connected()
     try:

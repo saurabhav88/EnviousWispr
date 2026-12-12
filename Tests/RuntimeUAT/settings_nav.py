@@ -519,7 +519,8 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
     restored provider itself); "finish_setup", "pick_another" and "open_system_settings" must be
     seen staying, then raise `LeaveDeclined`, unless the requested route IS the guarded place.
     A question already on screen whose card does not name its place refuses (rebuild the Dev
-    app); a stay hidden by open Settings search results refuses and leaves the search alone.
+    app); an answer whose result stays hidden by open Settings search results for the whole wait
+    refuses and leaves the search alone.
     """
     validate_route(page, tab, debug_build)
     if leave_answer is not None:
@@ -564,30 +565,26 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
                 continue   # EnviousMeet showing its setup has no Summaries tab to leave
         return None
 
-    def stayed(scope, seen):
-        def check():
-            try:
-                return in_place(scope)
-            except NavigationError:
-                if search_results_shown(ax, root_of()):
-                    seen["search"] = True
-                    return True
-                raise
-        return check
-
     def answer(kind, sheet, scope, left):
         """Answer the question met for `scope` with the caller's answer, used once."""
         given = answers["left"]
         if given is None:
             raise LeaveDialogRequired(kind, scope, used=answers["used"])
         answers["left"], answers["used"] = None, True
-        seen = {}
-        outcome = _answer_leave_dialog(ax, root_of, kind, scope, sheet, given, timeout,
-                                       left, stayed(scope, seen))
-        if seen:
-            raise NavigationError(
-                f"answered {given!r}: the question closed, but the stay is not observable while "
-                "Settings search results are open (the search was left as it was)")
+        try:
+            outcome = _answer_leave_dialog(ax, root_of, kind, scope, sheet, given, timeout,
+                                           left, lambda: in_place(scope))
+        except NavigationError:
+            # Search never ends the wait early: a tree that is still settling is waited out.
+            # Only once the whole wait failed, with the question gone, does a held query with
+            # no sidebar in the tree explain it (§3.4 r8); nothing here touches the search.
+            root2 = root_of()
+            if leave_dialog(ax, root2) is None and search_results_shown(ax, root2):
+                raise NavigationError(
+                    f"answered {given!r}: the question closed, but the place is not observable "
+                    "while Settings search results are open (the search was left as it was)"
+                    ) from None
+            raise
         return outcome, given
 
     def met_after_press(met):

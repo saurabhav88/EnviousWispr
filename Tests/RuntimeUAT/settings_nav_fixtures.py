@@ -96,6 +96,7 @@ class FakeSettings:
         self.card_on_any_press = False  # a question no guarded place explains (row O4)
         self.answer_keeps_place = False # an answer closes the card but the place stays
         self.blank_sidebar_reads = 0    # sidebar values unreadable for this many reads after
+        self.absent_sidebar_reads = 0   # sidebar missing from the tree for this many reads after
         self.go_back_provider = None    # offers "Go back to <provider>" when set
         self.provider = "OpenAI"
         self.asking = None              # the page the person tried to reach
@@ -232,6 +233,9 @@ class FakeSettings:
             window_children = [self.sidebar_tree(), self.content_tree()] + self.window_popovers()
             if self.blank_sidebar_reads > 0 and self.asking is None:
                 self.blank_sidebar_reads -= 1
+            if self.absent_sidebar_reads > 0 and self.asking is None:
+                self.absent_sidebar_reads -= 1
+                window_children = []   # the tree is still settling: only the search field
             if self.long_list_rows:
                 decoy = [self.named("AXButton", page, value=self.sel(False)) for page in sn.PAGES]
                 rows = [el("AXRow", children=[el("AXCell", children=decoy)])]
@@ -1989,6 +1993,13 @@ def leave_matrix_rows():
     f.search_query, f.search_dismissed = "keyboard", True
     f.answer_keeps_place, f.blank_sidebar_reads = True, 2
     rows.append(("§3.4 P2 a dismissed search panel does not block observing the stay",
+                 _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer="finish_setup")),
+                 ("route", "EnviousMeet", "Summaries", "Summaries")))
+    # Review r3: the same with the sidebar briefly absent from the tree (query still held).
+    f = _pending(_summaries(), "History")
+    f.search_query, f.search_dismissed = "keyboard", True
+    f.answer_keeps_place, f.absent_sidebar_reads = True, 6
+    rows.append(("§3.4 P2 a settling tree with a kept query is waited out, not taken for search",
                  _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer="finish_setup")),
                  ("route", "EnviousMeet", "Summaries", "Summaries")))
     # r7: a pending AI Polish question whose title names no place (Apple Intelligence), toward a
