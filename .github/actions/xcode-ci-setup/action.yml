@@ -52,11 +52,13 @@ inputs:
     required: true
   drop-compilation-cache:
     description: >-
-      'true' only for cache-warm.yml's warm job, the one cache writer: the
-      restored compilation store is deleted right after the restore, before
-      the validation below, so the saved cache holds one build's objects
-      (keeping every old object had grown it to 18 GB by 2026-12-12). The
-      package checkouts stay restored. Every other caller keeps the store.
+      'true' only for cache-warm.yml's warm job when it can save (a main
+      push): the restored compilation store is deleted right after the
+      restore, before the validation below, so the saved cache holds one
+      build's objects (keeping every old object had grown it to 18 GB by
+      2026-12-12). An exact hit keeps its store (that key is never saved
+      again). The package checkouts stay restored. Every other caller keeps
+      the store.
     required: false
     default: 'false'
 
@@ -318,6 +320,7 @@ runs:
       env:
         DD: ${{ inputs.derived-data-path }}
         DROP: ${{ inputs.drop-compilation-cache }}
+        HIT: ${{ steps.xcode-cache.outputs.cache-hit }}
       run: |
         set -euo pipefail
         case "$DROP" in
@@ -325,6 +328,10 @@ runs:
           true) ;;
           *) echo "::error::drop-compilation-cache must be 'true' or 'false', got '$DROP'"; exit 1 ;;
         esac
+        if [ "$HIT" = true ]; then
+          echo "==> compilation cache kept (exact hit: this key is never saved again)"
+          exit 0
+        fi
         CAS="$GITHUB_WORKSPACE/$DD/CompilationCache.noindex"
         if [ -e "$CAS" ]; then
           echo "==> dropping the restored compilation cache ($(du -sh "$CAS" | cut -f1))"

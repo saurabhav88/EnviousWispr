@@ -203,11 +203,16 @@ jobs:
           # bundle so embedded frameworks are scanned too — dyld loads those at startup, and a
           # strong post-baseline import inside one aborts the process just as surely.
           # A failed diff runs the self-test: every doubt answers "run it".
+          # The self-test reads THIS build's binary (it requires AVFoundation strongly
+          # loaded), so the project's link settings are inputs too: the manifests, the
+          # Tuist helpers and the Release build script.
           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- \
             scripts/ci/check-weak-linked-symbols.sh scripts/ci/check-weak-linked-symbols-test.sh \
-            .github/actions/xcode-ci-setup/action.yml .github/workflows/pr-check.yml)" || changed="diff failed"
+            .github/actions/xcode-ci-setup/action.yml .github/workflows/pr-check.yml \
+            Project.swift Package.swift Package.resolved Tuist.swift Workspace.swift Tuist \
+            scripts/ci/build-for-testing-release.sh)" || changed="diff failed"
           if [ -n "$changed" ]; then
-            echo "==> linkage checker or toolchain inputs changed; running its self-test:"
+            echo "==> linkage checker, toolchain or link-setting inputs changed; running its self-test:"
             printf '%s\n' "$changed" | sed 's/^/    /'
             ./scripts/ci/check-weak-linked-symbols-test.sh "$APP/Contents/MacOS/EnviousWispr"
           else
