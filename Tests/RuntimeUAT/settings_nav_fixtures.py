@@ -92,6 +92,7 @@ class FakeSettings:
         self.asking_tab = None          # the tab the person tried to reach, if any
         self.asking_scope = None        # the place the question guards
         self.search_query = ""          # open Settings search results hide sidebar and page
+        self.search_dismissed = False   # the query is kept but its results panel is closed
         self.card_on_any_press = False  # a question no guarded place explains (row O4)
         self.answer_keeps_place = False # an answer closes the card but the place stays
         self.blank_sidebar_reads = 0    # sidebar values unreadable for this many reads after
@@ -238,9 +239,11 @@ class FakeSettings:
                          for i in range(1, self.long_list_rows)]
                 window_children.append(el("AXOutline", children=rows))
             if self.search_query:
-                # `searchPanelBlocksBackground`: the results hide the sidebar and the page.
-                window_children = [el("AXTextField", value=self.search_query)]
-                window_children[0]["AXPlaceholderValue"] = "Search settings"
+                field = el("AXTextField", value=self.search_query)
+                field["AXPlaceholderValue"] = "Search settings"
+                # `searchPanelBlocksBackground`: open results hide the sidebar and the page.
+                window_children = ([field] if not self.search_dismissed
+                                   else [field] + window_children)
             if self.asking is not None:
                 self.reads_while_asking += 1
                 if self.reads_while_asking == self.replace_question_at_read:
@@ -1980,6 +1983,14 @@ def leave_matrix_rows():
         rows.append((f"§3.4 {row} r8: Finish setup behind open search results",
                      (got, f.search_query, f.presses), (("refused",
                       "not observable while Settings search"), "keyboard", ["leave:finish_setup"])))
+    # Review r2: a kept query whose results panel is closed hides nothing; an unreadable
+    # sidebar after Finish setup is waited out, never taken for the search panel.
+    f = _pending(_summaries(), "History")
+    f.search_query, f.search_dismissed = "keyboard", True
+    f.answer_keeps_place, f.blank_sidebar_reads = True, 2
+    rows.append(("§3.4 P2 a dismissed search panel does not block observing the stay",
+                 _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer="finish_setup")),
+                 ("route", "EnviousMeet", "Summaries", "Summaries")))
     # r7: a pending AI Polish question whose title names no place (Apple Intelligence), toward a
     # page with a remembered tab; the request is another tab of that page. Never predicted.
     f = _on_ai_polish("actionable")

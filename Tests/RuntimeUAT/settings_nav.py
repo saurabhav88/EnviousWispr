@@ -438,6 +438,18 @@ def search_open(ax, root):
                for e in ax.walk(root))
 
 
+def search_results_shown(ax, root):
+    """Whether open search results are observed hiding the sidebar: the field holds a query AND
+    no sidebar page row is in the tree. A kept query with its panel dismissed leaves the sidebar
+    in place, so a sidebar that is present but unreadable is never taken for the panel."""
+    if not search_open(ax, root):
+        return False
+    pages = {t.casefold() for p in PAGES for t in ax.terms(p)}
+    return not any(ax.role(e) == "AXButton"
+                   and any(n.casefold() in pages for n in ax.label_names(e))
+                   for e in ax.walk(root))
+
+
 def _leave_label(ax, answer):
     """English label for `answer`; ("go_back", "<Provider>") becomes "Go back to <Provider>"."""
     if isinstance(answer, tuple) and len(answer) == 2 and answer[0] == "go_back":
@@ -557,7 +569,7 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
             try:
                 return in_place(scope)
             except NavigationError:
-                if search_open(ax, root_of()):
+                if search_results_shown(ax, root_of()):
                     seen["search"] = True
                     return True
                 raise
