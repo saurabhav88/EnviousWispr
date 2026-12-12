@@ -681,11 +681,17 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
                 got = {}
 
                 def opened():
-                    got["card"] = pending_now()
+                    try:
+                        got["card"] = pending_now()
+                    except NavigationError as error:   # two questions: never narrowed later
+                        got["error"] = error
+                        return True
                     if got["card"] is None:
                         got["tree"] = side_row()
                     return True
                 wait_until(ax, opened, timeout, "the Settings sidebar")
+                if "error" in got:
+                    raise got["error"]
                 pending = got["card"]
                 if pending is None:
                     root, side = got["tree"]

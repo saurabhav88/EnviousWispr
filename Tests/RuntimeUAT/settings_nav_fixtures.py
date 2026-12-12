@@ -183,11 +183,13 @@ class FakeSettings:
     def leave_sheet(self):
         target, target_tab = self.asking, self.asking_tab
 
-        def go(page_after, tab_after=None):
+        def go(page_after, tab_after=None, commits=True):
             def change():
                 self.asking = self.asking_tab = None
                 if self.answer_keeps_place:
                     return
+                if commits:
+                    self.search_query = ""   # every committed navigation ends the search
                 self.page = page_after
                 if tab_after is not None:
                     self.meet_tab = tab_after
@@ -200,7 +202,8 @@ class FakeSettings:
                         "EnviousMeet can't write meeting summaries." if summary
                         else "text is pasted without AI polish."))),
                 self.named("AXButton", "OK", press=self._leave("ok", go(target, target_tab)))]))
-        stay = go("EnviousMeet", "Summaries") if summary else go("AI Polish")
+        stay = (go("EnviousMeet", "Summaries", commits=False) if summary
+                else go("AI Polish", commits=False))
         buttons = [self.named("AXButton", "Finish setup",
                               press=self._leave("finish_setup", stay))]
         if self.go_back_provider:
@@ -2028,15 +2031,23 @@ def leave_matrix_rows():
     rows.append(("§3.4 P1 r8: a page-named search result is not taken for the sidebar",
                  _outcome(lambda: _nav(f, "Keybinds", leave_answer="finish_setup")),
                  ("refused", "not observable while Settings search")))
-    # Review r5: Open EnviousWispr over search results on Summaries raises the Summaries
-    # question (it asks for History); it is answered, never waited past.
+    # Review r5/r6: Open EnviousWispr over search results on Summaries raises the Summaries
+    # question (it asks for History); it is answered once, the committed navigation ends the
+    # search, and the request is reached. Two questions on the first read refuse.
     f = _summaries()
     f.search_query = "keyboard"
     got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
                                 open_settings=lambda: f._ask("History", None, f._guarded_here())))
     rows.append(("§3.4 a question raised by Open EnviousWispr is answered",
-                 (got, [p for p in f.presses if p.startswith("leave:")]),
-                 (("refused", "not observable while Settings search"), ["leave:leave_anyway"])))
+                 (got, [p for p in f.presses if p.startswith("leave:")], f.search_query),
+                 (("route", "Keybinds", None, None), ["leave:leave_anyway"], "")))
+    f = _summaries()
+    f.search_query, f.duplicate_reads = "keyboard", 1
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
+                                open_settings=lambda: f._ask("History", None, f._guarded_here())))
+    rows.append(("§3.4 X two questions after Open EnviousWispr refuse",
+                 (got, any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "leave questions on screen"), False)))
     # r7: a pending AI Polish question whose title names no place (Apple Intelligence), toward a
     # page with a remembered tab; the request is another tab of that page. Never predicted.
     f = _on_ai_polish("actionable")
