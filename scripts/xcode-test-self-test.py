@@ -62,11 +62,7 @@ class RunnerContract(unittest.TestCase):
                                    f"if grep -q '^{prefix}'; then v=true; else v=false; fi\n"
                                    f"printf '{key}=%s\\n' \"$v\" >>\"$GITHUB_OUTPUT\"\n")
         (ci / 'compile-eval-packages.sh').write_text(
-            '#!/usr/bin/env bash\n'
-            'trap \'echo eval-stopped >> "$TRACE"; exit 143\' TERM\n'
-            'echo eval >> "$TRACE"\necho eval-compiling\n'
-            'while [ -n "${EVAL_HOLD:-}" ] && [ -e "$EVAL_HOLD" ]; do sleep 0.05; done\n'
-            'echo eval-done >> "$TRACE"\nexit "${EVAL_RC:-0}"\n')
+            '#!/usr/bin/env bash\necho eval >> "$TRACE"\nexit "${EVAL_RC:-0}"\n')
         # #4618: the push preflight's boundaries. Each records itself and answers
         # with the real owner's exit contract (0 pass, 1 fail, 2 could not run).
         (ci / 'fast-checks.sh').write_text(
@@ -107,9 +103,6 @@ a = p.parse_args()
 root = Path(os.environ['FIXTURE_ROOT'])
 trace = Path(os.environ['TRACE'])
 with trace.open('a') as f: f.write('groups\\n')
-deadline = time.time() + 30
-while os.environ.get('WAIT_FOR_EVAL') and 'eval' not in trace.read_text().split() and time.time() < deadline:
-    time.sleep(0.01)
 def stop(sig, frame):
     held = (root / '.derivedData/Test/.ew-validation.lock').exists()
     with trace.open('a') as f: f.write('groups-stopped:lock=' + str(int(held)) + '\\n')
@@ -237,7 +230,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                      'MUTATE_STAGE', 'TOOLCHAIN_FLAG', 'PLANT_RECEIPT', 'GROUP_RC', 'BUILD_RC',
                      'FASTCHECKS_RC', 'FASTCHECKS_SELFTEST_RC', 'MAP_RC', 'CATALOG_RC', 'L10N_DIGEST', 'EW_ALLOW_NO_RECEIPT',
                      'EW_REMOTE_CHILD', 'WRITE_RETRY', 'EW_TEST_RUN_ID', 'EW_LANE_RETRY_EVIDENCE',
-                     'EW_REMOTE_RESULTS_FILE', 'WAIT_FOR_EVAL', 'EVAL_HOLD'):
+                     'EW_REMOTE_RESULTS_FILE'):
             self.env.pop(name, None)
         self.sentinel = self.root / 'derived/keep-cache'
         self.sentinel.parent.mkdir()
@@ -403,16 +396,8 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertEqual(self.tests, [])
         trace = self.trace()
         self.assertLess(trace.index('groups'), trace.index('verdict:Debug lane:required=unset'))
-        # The eval compile starts after the build, beside the tests, and the run
-        # waits for it before any receipt.
-        out = result.stdout
-        self.assertLess(out.index('phase debug build:'), out.index('eval runner package scripts/eval (Release) in the background'))
-        self.assertLess(out.index('in the background'), out.index('phase debug build+test:'))
-        self.assertLess(out.index('phase eval compile wait:'), out.index('validation receipt: issued'))
-        self.assertIn('eval-done', trace)
-        # The compile's own output reaches the run's output, once, after the wait starts.
-        self.assertEqual(out.count('    eval: eval-compiling'), 1)
-        self.assertLess(out.index('phase debug build+test:'), out.index('    eval: eval-compiling'))
+        self.assertLess(trace.index('verdict:Debug lane:required=unset'), trace.index('eval'))
+        self.assertIn('validation receipt: issued', result.stdout)
         self.assertTrue(Path(self.receipt_data()['result_bundle']).is_dir())
 
     def test_a_run_records_its_host_and_outcome_in_the_test_run_log(self):
@@ -467,21 +452,10 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertNotIn('groups', self.trace())
 
     def test_group_failure_cannot_publish_seed_or_receipt(self):
-        hold = self.root / 'eval-hold'
-        hold.write_text('')
-        self.run_runner('--grouped', execution=None, rc=1, GROUP_RC='1', WAIT_FOR_EVAL='1', EVAL_HOLD=str(hold))
+        self.run_runner('--grouped', execution=None, rc=1, GROUP_RC='1')
         self.assertFalse(self.receipt.exists())
-        trace = self.trace()
-        self.assertNotIn('publish', trace)
-        # The background eval compile started beside the tests and was stopped by
-        # the failing run: it never finished and never outlived the run.
-        self.assertIn('eval', trace)
-        self.assertIn('eval-stopped', trace)
-        self.assertNotIn('eval-done', trace)
-
-    def test_a_failed_background_eval_compile_fails_the_grouped_run(self):
-        result = self.run_runner('--grouped', execution=None, rc=1, EVAL_RC='1')
-        self.assert_no_receipt(result, 'eval packages verdict: FAIL')
+        self.assertNotIn('publish', self.trace())
+        self.assertNotIn('eval', self.trace())
 
     def test_conflicting_execution_options_stop_before_setup(self):
         self.run_runner('--grouped', rc=2)

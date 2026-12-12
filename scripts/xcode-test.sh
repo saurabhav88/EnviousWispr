@@ -142,13 +142,6 @@ ew_record_run() {  # $1 = the exit status this run ends with
 }
 ew_exit_trap() {
   local rc=$? hung=0
-  # A run that ends before it waits for its background eval compile stops it first,
-  # so no swift build outlives the run (or its validation lock).
-  if [ -n "${EW_EVAL_PID:-}" ]; then
-    kill -TERM "$EW_EVAL_PID" 2>/dev/null || true
-    wait "$EW_EVAL_PID" 2>/dev/null || true
-    EW_EVAL_PID=""
-  fi
   ew_hung_exit || hung=$?
   if [ "$hung" -ne 0 ]; then ew_record_run "$hung" || true; else ew_record_run "$rc" || true; fi
   ew_validation_cleanup
@@ -746,23 +739,6 @@ ew_catalog_preflight() {  # $1 = the Dev derived-data folder this run just built
   esac
 }
 
-# Starts the eval package compile in the background at low priority; the caller
-# waits on EW_EVAL_PID. Output goes to its log only, so it never interleaves with
-# the test output; the wait prints its result.
-EW_EVAL_PID=""
-EVAL_STARTED=$SECONDS
-ew_eval_compile_start() {
-  [ "$FULL_VALIDATION" = 1 ] && [ -z "$EW_EVAL_PID" ] || return 0
-  echo "==> eval packages: compiling the eval runner package scripts/eval (Release) in the background"
-  EVAL_STARTED=$SECONDS
-  # The watchdog itself is the background job (not a shell function wrapping it), so
-  # EW_EVAL_PID names the process that stops the compile's whole group on TERM.
-  python3 "$WATCHDOG" run --phase "eval compile" -- \
-    nice -n 10 bash "$PROJECT_ROOT/scripts/ci/compile-eval-packages.sh" \
-    > "$LOG_DIR/eval-packages.log" 2>&1 &
-  EW_EVAL_PID=$!
-}
-
 run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $4=derived data $5=logfile $6=bundle $7...=extra build settings
   local scheme="$1" config="$2" xcode_config="$3" derived="$4" log="$5" bundle="$6"; shift 6
   # xcodebuild refuses to overwrite an existing bundle. Scoped to a path that
@@ -816,9 +792,6 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
       2>&1 | tee "$LOG_DIR/xcode-build-debug.log"
     echo "==> phase debug build: $((SECONDS - build_start))s"
     [ "$catalog_preflight" = 0 ] || ew_catalog_preflight "$derived"
-    # The Debug tests leave most cores idle once the worker groups finish; the eval
-    # compile uses them instead of running after the tests (about 95 s per full run).
-    [ "$config" != Debug ] || ew_eval_compile_start
     # Background only inside this supervised runner so the shell can handle a
     # signal to its OWN PID while waiting, forward it, and wait for cleanup.
     python3 "$PROJECT_ROOT/scripts/local-test-groups.py" \
@@ -945,32 +918,15 @@ for lane_dd in "${LANE_DERIVED_DATA[@]}"; do
 done
 
 [ "$FULL_VALIDATION" = 1 ] || exit 0
-# The standalone eval packages compile only in a full run (the PR check stopped in
-# #3729 PR-B): Release, in their own persistent .build directory, held to tracked pins.
-# A grouped Debug lane already started the compile beside its tests; any other run
-# starts it here. Either way this run waits for it before any receipt.
+# The standalone eval packages compile only here (the PR check stopped in #3729 PR-B):
+# serially, Release, each in its own persistent .build directory, held to tracked pins.
 PHASE_START=$SECONDS
-[ -n "$EW_EVAL_PID" ] || ew_eval_compile_start
-# While waiting, forward the compile's new log lines every few seconds: a backup-Mac
-# run counts this run's output as its liveness signal (remote-lane.py stops a silent
-# stream), and the compile's own output reached only its log until now.
-eval_lines_shown=0
-while kill -0 "$EW_EVAL_PID" 2>/dev/null; do
-  eval_lines_now="$(wc -l < "$LOG_DIR/eval-packages.log" | tr -d ' ')" || eval_lines_now="$eval_lines_shown"
-  if [ "$eval_lines_now" -gt "$eval_lines_shown" ]; then
-    sed -n "$((eval_lines_shown + 1)),${eval_lines_now}p" "$LOG_DIR/eval-packages.log" | sed 's/^/    eval: /'
-    eval_lines_shown="$eval_lines_now"
-  fi
-  sleep 2
-done
-if wait "$EW_EVAL_PID"; then eval_rc=0; else eval_rc=$?; fi
-EW_EVAL_PID=""
-sed -n "$((eval_lines_shown + 1)),\$p" "$LOG_DIR/eval-packages.log" | sed 's/^/    eval: /'
-echo "==> phase eval compile wait: $((SECONDS - PHASE_START))s (compile started $((SECONDS - EVAL_STARTED))s before this line)"
-if [ "$eval_rc" -eq 0 ]; then
+echo "==> eval packages: compiling the eval runner package scripts/eval (Release)"
+if ew_watch "eval compile" bash "$PROJECT_ROOT/scripts/ci/compile-eval-packages.sh" 2>&1 | tee "$LOG_DIR/eval-packages.log"; then
+  echo "==> phase eval compile: $((SECONDS - PHASE_START))s"
   echo "==> eval packages verdict: PASS"
 else
-  echo "==> eval packages verdict: FAIL (exit $eval_rc; log: $LOG_DIR/eval-packages.log)"
+  echo "==> eval packages verdict: FAIL (log: $LOG_DIR/eval-packages.log)"
   exit 1
 fi
 
