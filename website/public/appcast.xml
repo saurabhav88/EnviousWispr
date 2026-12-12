@@ -805,5 +805,19 @@
       />
     </item>
 
+        <item>
+      <title>Version 2.6.3</title>
+      <pubDate>Sat, 12 Dec 2026 08:49:24 +0000</pubDate>
+      <sparkle:version>2.6.3</sparkle:version>
+      <sparkle:shortVersionString>2.6.3</sparkle:shortVersionString>
+                <sparkle:minimumAutoupdateVersion>2.1.0</sparkle:minimumAutoupdateVersion>
+      <enclosure
+        url="https://github.com/saurabhav88/EnviousWispr/releases/download/v2.6.3/EnviousWispr-2.6.3.dmg"
+        length="262929363"
+        type="application/octet-stream"
+        sparkle:edSignature="NvMIKu7p8k5dHscl/5abX5ruqEIv38AISZdJ7qij0QQu0zCEipXjJxl/uPycpybFP/7RECrJFarSsBXI/cWWAw=="
+      />
+    </item>
+
     </channel>
 </rss>
