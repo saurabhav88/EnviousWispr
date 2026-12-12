@@ -77335,6 +77335,666 @@
         }
       }
     },
+    "whatsNew.record-and-translate.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry record-and-translate).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Record and translate\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Aufnehmen und übersetzen“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Enregistrer et traduire »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Grabar y traducir”"
+          }
+        }
+      }
+    },
+    "whatsNew.record-and-translate.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry record-and-translate).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speak in one language and paste in another, in any of 100 languages. Set your key in Settings > Keybinds. It works with Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprich in einer Sprache und füge den Text in einer anderen ein. Du kannst aus 100 Sprachen wählen. Lege dein Tastenkürzel unter Einstellungen > Tastenkürzel fest. Das funktioniert mit Claude, OpenAI, Gemini oder einem Ollama-Cloud-Modell in der KI-Nachbearbeitung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parlez dans une langue et collez le texte dans une autre, parmi 100 langues. Choisissez votre raccourci dans Réglages > Raccourcis clavier. Fonctionne avec Claude, OpenAI, Gemini ou un modèle cloud Ollama dans Retouche IA."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habla en un idioma y pega el texto en otro. Puedes elegir entre 100 idiomas. Elige tu atajo en Ajustes > Atajos de teclado. Funciona con Claude, OpenAI, Gemini o un modelo en la nube de Ollama en Pulido con IA."
+          }
+        }
+      }
+    },
+    "whatsNew.introducing-eg-m.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry introducing-eg-m).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"EG-M\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „EG-M“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « EG-M »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “EG-M”"
+          }
+        }
+      }
+    },
+    "whatsNew.introducing-eg-m.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry introducing-eg-m).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A dedicated, custom-tuned local model for high-quality call summaries. It is now the main summary model in EnviousMeet on Macs with 16 GB or more memory."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein eigenes, speziell abgestimmtes lokales Modell für hochwertige Zusammenfassungen von Gesprächen. Es ist jetzt das Hauptmodell für Zusammenfassungen in EnviousMeet auf Macs mit mindestens 16 GB Arbeitsspeicher."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un modèle local dédié, spécialement ajusté pour des résumés d’appels de qualité. C’est désormais le principal modèle de résumé d’EnviousMeet sur les Mac dotés d’au moins 16 Go de mémoire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un modelo local dedicado y ajustado a medida para generar resúmenes de alta calidad a partir de llamadas. Ahora es el modelo principal de resúmenes de EnviousMeet en los Mac con 16 GB de memoria o más."
+          }
+        }
+      }
+    },
+    "whatsNew.subtitle-export.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry subtitle-export).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing subtitle export"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: Untertitel exportieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez l’export de sous-titres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos la exportación de subtítulos"
+          }
+        }
+      }
+    },
+    "whatsNew.subtitle-export.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry subtitle-export).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn transcribed files and meetings into SRT or WebVTT subtitles for your videos. In History, open the transcript or meeting, then choose More > Export subtitles."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mach aus transkribierten Dateien und Meetings SRT- oder WebVTT-Untertitel für deine Videos. Öffne im Verlauf das Transkript oder Meeting und wähle dann Weitere Aktionen > Untertitel exportieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transformez vos transcriptions de fichiers et de réunions en sous-titres SRT ou WebVTT pour vos vidéos. Dans l’Historique, ouvrez la transcription ou la réunion, puis choisissez Autres actions > Exporter les sous-titres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte archivos transcritos y reuniones en subtítulos SRT o WebVTT para tus videos. En el Historial, abre la transcripción o la reunión y elige Más acciones > Exportar subtítulos."
+          }
+        }
+      }
+    },
+    "whatsNew.remote-desktop-paste.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry remote-desktop-paste).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictate into remote desktops"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktieren in Remote-Desktops"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictez dans vos bureaux à distance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dicta en escritorios remotos"
+          }
+        }
+      }
+    },
+    "whatsNew.remote-desktop-paste.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry remote-desktop-paste).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste your dictations into remote desktops and virtual machines. Apple Screen Sharing can paste for you when its Shared Clipboard is on. For other apps, try Remote desktop paste in Settings > Dictation Settings > Clipboard."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge deine Diktate in Remote-Desktops und virtuelle Maschinen ein. Die Bildschirmfreigabe von Apple übernimmt das Einfügen für dich, wenn die geteilte Zwischenablage aktiviert ist. Bei anderen Apps kannst du „Einfügen im Remote-Desktop“ unter Einstellungen > Diktateinstellungen > Zwischenablage ausprobieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez vos dictées dans les bureaux à distance et les machines virtuelles. Le Partage d’écran d’Apple peut coller le texte à votre place lorsque le presse-papiers partagé est activé. Pour les autres apps, essayez « Collage sur bureau à distance » dans Réglages > Réglages de dictée > Presse-papiers."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega tus dictados en escritorios remotos y máquinas virtuales. Compartir Pantalla de Apple puede pegar el texto por ti si el portapapeles compartido está activado. Para otras apps, prueba “Pegado en escritorio remoto” en Ajustes > Ajustes del dictado > Portapapeles."
+          }
+        }
+      }
+    },
+    "whatsNew.record-without-ai-polish.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry record-without-ai-polish).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your words, without the AI rewrite"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Worte, ohne KI-Umformulierung"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos mots, sans réécriture par l’IA"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus palabras, sin que la IA las reescriba"
+          }
+        }
+      }
+    },
+    "whatsNew.record-without-ai-polish.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry record-without-ai-polish).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep your own wording when you need it. A second record key skips AI Polish for that one dictation, and basic cleanup still runs. Set it up in Settings > Keybinds."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalte bei Bedarf deinen eigenen Wortlaut. Mit einer zweiten Aufnahmetaste überspringst du die KI-Nachbearbeitung nur für dieses Diktat. Die grundlegende Bereinigung läuft trotzdem. Richte die Taste unter Einstellungen > Tastenkürzel ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardez votre propre formulation quand vous en avez besoin. Utilisez une deuxième touche d’enregistrement pour ignorer la Retouche IA le temps d’une dictée. Le nettoyage de base s’applique quand même. Configurez cette touche dans Réglages > Raccourcis clavier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva tus propias palabras cuando lo necesites. Una segunda tecla de grabación omite el Pulido con IA solo en ese dictado, y la limpieza básica se sigue aplicando. Configúrala en Ajustes > Atajos de teclado."
+          }
+        }
+      }
+    },
+    "whatsNew.redesigned-dictionary.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry redesigned-dictionary).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redesigned Dictionary Page"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu gestaltete Wörterbuch-Seite"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page Dictionnaire repensée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página Diccionario rediseñada"
+          }
+        }
+      }
+    },
+    "whatsNew.redesigned-dictionary.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry redesigned-dictionary).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dictionary page got a facelift to match the improvements in the rest of the application."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wörterbuch-Seite hat ein neues Design bekommen, passend zu den Verbesserungen im Rest der App."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page Dictionnaire fait peau neuve pour s’harmoniser avec les améliorations apportées au reste de l’application."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página Diccionario estrena diseño, en línea con las mejoras del resto de la aplicación."
+          }
+        }
+      }
+    },
+    "whatsNew.custom-words-csv.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry custom-words-csv).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New import and export options"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Import- und Exportoptionen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelles options d’import et d’export"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevas opciones de importación y exportación"
+          }
+        }
+      }
+    },
+    "whatsNew.custom-words-csv.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry custom-words-csv).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We now support CSV for importing and exporting custom words in the dictionary."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir unterstützen jetzt CSV zum Importieren und Exportieren eigener Wörter im Wörterbuch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous prenons désormais en charge le format CSV pour importer et exporter vos mots personnalisés dans le Dictionnaire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora admitimos CSV para importar y exportar palabras personalizadas en el Diccionario."
+          }
+        }
+      }
+    },
+    "whatsNew.spoken-punctuation-pl-ru-pt.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry spoken-punctuation-pl-ru-pt).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoken punctuation in Polish, Russian and Portuguese"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprochene Satzzeichen auf Polnisch, Russisch und Portugiesisch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponctuation dictée en polonais, russe et portugais"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntuación por voz en polaco, ruso y portugués"
+          }
+        }
+      }
+    },
+    "whatsNew.spoken-punctuation-pl-ru-pt.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry spoken-punctuation-pl-ru-pt).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say the start word, then a comma, period or other mark, in three more languages. You can turn this feature on in Settings > Dictation Settings > Engine > Spoken punctuation."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag das Startwort und dann ein Komma, einen Punkt oder ein anderes Zeichen, jetzt in drei weiteren Sprachen. Du kannst diese Funktion unter Einstellungen > Diktateinstellungen > Engine > Gesprochene Satzzeichen einschalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites le mot de début, puis une virgule, un point ou un autre signe, dans trois langues de plus. Vous pouvez activer cette fonction dans Réglages > Réglages de dictée > Moteur > Ponctuation dictée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tres idiomas más, di la palabra de inicio y luego una coma, un punto u otro signo. Puedes activar esta función en Ajustes > Ajustes del dictado > Motor > Puntuación por voz."
+          }
+        }
+      }
+    },
+    "whatsNew.add-word-self-learning.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry add-word-self-learning).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manually Add Words to Self-Learning Dictionary"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter manuell zum selbstlernenden Wörterbuch hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez des mots manuellement au Dictionnaire autoapprenant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade palabras manualmente al Diccionario de autoaprendizaje"
+          }
+        }
+      }
+    },
+    "whatsNew.add-word-self-learning.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry add-word-self-learning).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgot to fix a word before hitting Enter? You can now highlight the misspelling and add it directly to the dictionary as part of the Self-Learning system."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergessen, ein Wort zu korrigieren, bevor du die Eingabetaste gedrückt hast? Du kannst den Schreibfehler jetzt markieren und direkt zum Wörterbuch hinzufügen. Das ist Teil der Funktion „Selbstlernen“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez oublié de corriger un mot avant d’appuyer sur Entrée ? Vous pouvez maintenant sélectionner le mot mal orthographié et l’ajouter directement au Dictionnaire, dans le cadre de l’Autoapprentissage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidaste corregir una palabra antes de pulsar Retorno? Ahora puedes seleccionar la palabra mal escrita y añadirla directamente al Diccionario como parte del Autoaprendizaje."
+          }
+        }
+      }
+    },
+    "whatsNew.sticky-keys-one-tap.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry sticky-keys-one-tap).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works with Sticky Keys"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktioniert mit der Einfingerbedienung"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatible avec les Touches à auto-maintien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatible con Teclas fáciles"
+          }
+        }
+      }
+    },
+    "whatsNew.sticky-keys-one-tap.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry sticky-keys-one-tap).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use macOS Sticky Keys? One tap of Option or Control can now start and stop recording. Turn it on in Settings > Keybinds, with Recording mode set to Toggle."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzt du die macOS-Einfingerbedienung? Ein kurzer Druck auf die Option- oder die Control-Taste kann die Aufnahme jetzt starten und stoppen. Aktiviere die Funktion unter Einstellungen > Tastenkürzel und stelle „Aufnahmemodus“ auf „Umschalten“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous utilisez les Touches à auto-maintien de macOS ? Une simple pression sur la touche Option ou sur la touche Contrôle suffit désormais pour démarrer ou arrêter l’enregistrement. Activez cette option dans Réglages > Raccourcis clavier, avec « Mode d’enregistrement » réglé sur « Activer ou désactiver »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usas las Teclas fáciles de macOS? Ahora puedes iniciar y detener la grabación con una sola pulsación de Opción o Control. Activa esta opción en Ajustes > Atajos de teclado y selecciona “Interruptor” en “Modo de grabación”."
+          }
+        }
+      }
+    },
+    "whatsNew.steadier-more-helpful-app.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry steadier-more-helpful-app).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A steadier, more helpful app"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine stabilere, hilfreichere App"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une app plus stable et plus utile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una app más estable y útil"
+          }
+        }
+      }
+    },
+    "whatsNew.steadier-more-helpful-app.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry steadier-more-helpful-app).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fewer freezes, step-by-step help when a permission stops your dictation key, clearer Apple Intelligence notices, and Live Preview now asks macOS to keep your downloaded languages."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger Hänger, Schritt-für-Schritt-Hilfe, wenn deine Diktiertaste wegen einer fehlenden Berechtigung nicht funktioniert, und klarere Hinweise zu Apple Intelligence. Die Live-Vorschau bittet macOS jetzt, deine heruntergeladenen Sprachen zu behalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins de blocages, une aide pas à pas lorsqu’un problème d’autorisation empêche votre touche de dictée de fonctionner, des messages plus clairs sur Apple Intelligence, et l’Aperçu en direct demande désormais à macOS de conserver les langues téléchargées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos bloqueos, ayuda paso a paso cuando un permiso impide que funcione tu tecla de dictado y avisos más claros sobre Apple Intelligence. Ahora la Vista previa en tiempo real pide a macOS que conserve los idiomas que descargaste."
+          }
+        }
+      }
+    },
     "whatsNew.enviouswispr-in-french.title" : {
       "comment" : "Settings > What's New: the title of one feature announcement (entry enviouswispr-in-french).",
       "extractionState" : "manual",
