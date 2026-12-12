@@ -345,11 +345,14 @@ def parse_receipt(data):
         excluded = array(item["excludedModels"], f"{path}.excludedModels")
         if not isinstance(dispositions, dict) or not all(isinstance(e, dict) for e in excluded):
             raise Refused(f"{path} catalog identities are malformed")
-        identities = set(dispositions) | {e.get("id") for e in excluded}
-        if not all(isinstance(i, str) and i for i in identities):
+        listed = list(dispositions) + [e.get("id") for e in excluded]
+        if not all(isinstance(i, str) and i for i in listed):
             raise Refused(f"{path} catalog identities are malformed")
-        if schema == 2 and complete and len(identities) != item["identityCount"]:
-            raise Refused(f"{path} catalog identities do not match identityCount")
+        identities = set(listed)
+        # One entry per identity, no overlap, and every tested candidate is a selected one.
+        if schema == 2 and complete and (len(listed) != len(identities) or len(listed) != item[
+                "identityCount"] or any(dispositions.get(c["id"]) != "selected" for c in candidates)):
+            raise Refused(f"{path} catalog identities do not match identityCount or list an identity twice")
         parsed[provider] = {"complete": complete, "candidates": candidates,
                             "identities": identities}
 

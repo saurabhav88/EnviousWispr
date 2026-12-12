@@ -178,10 +178,11 @@ class Receipt:
     def build(self):
         providers = []
         for provider in propose.PROVIDERS:
+            dispositions = {c["id"]: "selected" for c in self.candidates[provider]} | self.dispositions
             item = {"provider": provider, "catalog": "complete",
-                    "identityCount": self.identity_count or len(self.excluded_ids),
+                    "identityCount": self.identity_count or len(dispositions) + len(self.excluded_ids),
                     "excludedModels": [{"id": i, "reason": "nonChat"} for i in self.excluded_ids],
-                    "excluded": {}, "dispositions": dict(self.dispositions),
+                    "excluded": {}, "dispositions": dispositions,
                     "candidates": self.candidates[provider]}
             if provider in self.failed:
                 item.update(catalog="failed", catalogFailure="transient", candidates=[],
@@ -860,7 +861,7 @@ class Retirements(Case):
                              "schema 1 has no retirement phase": {},
                              "recorded catalog still lists": {}, "more than 5": {},
                              "do not match identityCount": {}, "identities are malformed": {},
-                             "malformed": {}}.items():
+                             "malformed": {}, "an identity twice": {}}.items():
             with self.subTest(needle):
                 receipt = self.receipt("success")
                 receipt.retire(**edit)
@@ -874,6 +875,8 @@ class Retirements(Case):
                     receipt.excluded_ids = [""]
                 if needle == "malformed":
                     receipt.dispositions, receipt.identity_count = {"": "listed"}, 1
+                if needle == "an identity twice":  # overlap that a matching count would hide
+                    receipt.dispositions, receipt.excluded_ids = {"gpt-z": "listed"}, ["gpt-z"]
                 if needle.startswith("do not match"):
                     receipt.identity_count = 1
                 if needle == "more than 5":
