@@ -65,7 +65,10 @@ XCODE_CONFIGURATIONS = {"Dev", "Debug"}
 
 # #5106: optional. A run that passed only after the group supervisor's one isolated
 # retry names the retried cases (space-separated identifiers, 1 or 2); the count is derived.
-OPTIONAL = {"flaky_retried": int, "flaky_cases": list, "flaky_run_id": str, "tested_on": str}
+OPTIONAL = {"flaky_retried": int, "flaky_cases": list, "flaky_run_id": str, "tested_on": str,
+            # The eval compile was not run again: identical inputs passed at this UTC time
+            # (scripts/lib/eval-compile-cache.py).
+            "eval_reused_from": str}
 
 
 class Ineligible(Exception):

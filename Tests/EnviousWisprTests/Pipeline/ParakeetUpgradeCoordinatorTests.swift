@@ -850,6 +850,7 @@ struct ParakeetUpgradePolicyTests {
     defaults.set(enabled, forKey: DeliveryFlags.key("enabled", family: .parakeet))
     let controller = ModelDeliveryController(
       defaults: TestDefaults.suite(suite)!, availableDiskBytes: { _ in diskBytes })
+    await controller.setBackoffSleepForTesting { _ in }  // no real retry pauses
     if v3 {
       try install(v3Files, into: v3Registration.installDirectory)
       #expect(await controller.admitIfComplete(v3Registration))

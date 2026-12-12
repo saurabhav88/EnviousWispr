@@ -853,6 +853,7 @@ import Testing
     try Data("corrupt".utf8).write(to: broken)
     let controller = ModelDeliveryController(
       defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    await controller.setBackoffSleepForTesting(Self.noBackoff)
     let gate = controller.meetingModelUseGate
     try await gate.beginUse(gateKey(registration))
     let attempt = Task { await controller.ensureModelAvailable(registration) }

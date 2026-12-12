@@ -167,6 +167,10 @@ public actor LocalPolishProcessManager {
     /// The queue the launch folder's watch registers on (#4493); nil is the connection's own.
     /// Tests park registration with an inactive queue.
     var watchQueue: DispatchQueue?
+    /// The pause between readiness requests. The app keeps 500 ms; a test launch home (a fake
+    /// helper that answers within milliseconds) polls every 20 ms, so each fake start does not
+    /// sit out a whole pause.
+    var readinessPollInterval: Duration = .milliseconds(500)
     #if DEBUG
       var onReadinessPollForTesting: (@Sendable (Int32) -> Void)?
     #endif
@@ -183,12 +187,13 @@ public actor LocalPolishProcessManager {
       self.makeLaunch = makeLaunch
     }
 
-    /// The same configuration with its launch folders in `home` (tests; the app keeps
-    /// `.userCache`).
+    /// The same configuration with its launch folders in `home` and 20 ms readiness polling
+    /// (tests; the app keeps `.userCache` and 500 ms).
     // periphery:ignore - test seam: tests put their launches in the test folder
     func inLaunchHome(_ home: LocalPolishLaunchHome) -> Configuration {
       var copy = self
       copy.launchHome = home
+      copy.readinessPollInterval = .milliseconds(20)
       return copy
     }
 
@@ -666,6 +671,7 @@ public actor LocalPolishProcessManager {
     let healthy = await Self.awaitServerUp(
       endpoint: endpoint,
       budgetSeconds: configuration.readinessBudgetSeconds,
+      pollInterval: configuration.readinessPollInterval,
       processIsAlive: { [weak proc] in
         let alive = proc?.isRunning == true
         #if DEBUG
@@ -1029,6 +1035,7 @@ public actor LocalPolishProcessManager {
 
   static func awaitServerUp(
     endpoint: LocalPolishEndpoint, budgetSeconds: Int,
+    pollInterval: Duration = .milliseconds(500),
     processIsAlive: @escaping @Sendable () -> Bool = { true }
   ) async -> Bool {
     let deadline = ContinuousClock.now + .seconds(budgetSeconds)
@@ -1042,7 +1049,7 @@ public actor LocalPolishProcessManager {
       {
         return true
       }
-      try? await Task.sleep(for: .milliseconds(500))
+      try? await Task.sleep(for: pollInterval)
     }
     return false
   }

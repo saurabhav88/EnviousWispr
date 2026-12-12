@@ -106,7 +106,7 @@ struct SetupFilmScreenTests {
     #expect(light != dark)
   }
 
-  @Test("offscreen film update and software raster timing receipt on this Mac")
+  @Test("offscreen film update timing receipt on this Mac")
   func frameTiming() throws {
     // A receipt, not a gate: a millisecond bound on a loaded Mac is decided by load, so the
     // numbers are written for review and only a gross failure (over 100 ms per frame on
@@ -126,14 +126,13 @@ struct SetupFilmScreenTests {
     }
     let host = Self.host(frameView(0), dark: false)
     _ = try Self.png(host)  // warm up fonts and symbols
-    // Two parts per frame: the update (SwiftUI diff and layout, what every display frame pays)
-    // and a software raster of the whole window (offscreen only; a live window composites on
-    // the GPU instead). Per scene, so a slow scene is named.
+    // The update per frame (SwiftUI diff, layout and draw: what every display frame pays), per
+    // scene, so a slow scene is named. A software raster is not timed: a live window
+    // composites on the GPU, and the raster was most of this test's time.
     func ms(_ d: Duration) -> Double {
       Double(d.components.seconds) * 1000 + Double(d.components.attoseconds) / 1e15
     }
     var update: [FilmScene: [Double]] = [:]
-    var raster: [FilmScene: [Double]] = [:]
     var t = 0.0
     while t < FilmScript.length {
       let scene = FilmScript.scenes[FilmScript.locate(t).index].scene
@@ -141,11 +140,7 @@ struct SetupFilmScreenTests {
       host.rootView = frameView(t)
       host.layoutSubtreeIfNeeded()
       host.window?.displayIfNeeded()
-      let updated = ContinuousClock.now
-      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-      host.cacheDisplay(in: host.bounds, to: rep)
-      update[scene, default: []].append(ms(updated - begin))
-      raster[scene, default: []].append(ms(ContinuousClock.now - updated))
+      update[scene, default: []].append(ms(ContinuousClock.now - begin))
       t += 0.1
     }
     func stats(_ v: [Double]) -> String {
@@ -158,8 +153,7 @@ struct SetupFilmScreenTests {
     var report = "film frame timing (ms per frame, sampled every 0.1 s, one window 460x734)\n"
     for spec in FilmScript.scenes {
       report +=
-        "\(spec.scene.rawValue): update \(stats(update[spec.scene] ?? [0])) | software raster "
-        + "\(stats(raster[spec.scene] ?? [0]))\n"
+        "\(spec.scene.rawValue): update \(stats(update[spec.scene] ?? [0]))\n"
     }
     let all = update.values.flatMap { $0 }
     report += "all scenes update: \(stats(all))\n"

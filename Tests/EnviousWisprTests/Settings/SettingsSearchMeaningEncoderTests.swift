@@ -222,40 +222,4 @@ struct SettingsSearchMeaningEncoderTests {
     #expect(all.isEmpty == false && scoring.isEmpty == false)
   }
 
-  @Test("print where the cold load goes, phase by phase, for this machine")
-  func printLoadPhases() async throws {
-    func milliseconds(_ body: () async throws -> Void) async rethrows -> Double {
-      let start = DispatchTime.now().uptimeNanoseconds
-      try await body()
-      return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
-    }
-    let assets = SettingsSearchMeaningAssetsTests.assets()
-    var manifest: SettingsSearchMeaningAssets.Manifest?
-    let manifestMs = try await milliseconds {
-      let loaded = try assets.loadManifest()
-      try assets.verifyLoadedFiles(loaded)
-      manifest = loaded
-    }
-    let readyManifest = try #require(manifest)
-    var tokenizerMs = 0.0
-    var tokenizer: SettingsSearchUnigramTokenizer?
-    tokenizerMs = try await milliseconds {
-      tokenizer = try SettingsSearchUnigramTokenizer(
-        data: Data(
-          contentsOf: assets.url(readyManifest.tokenizer.file), options: .alwaysMapped))
-    }
-    let vectorsMs = try await milliseconds {
-      _ = try SettingsSearchPlaceVectors.load(assets: assets, manifest: readyManifest)
-    }
-    let encoderMs = try await milliseconds {
-      _ = try await CoreMLQueryEncoder.load(assets: assets, manifest: readyManifest)
-    }
-    print(
-      """
-      cold load phases on this Mac: manifest + tokenizer file hash \(manifestMs) ms, tokenizer parse \
-      \(tokenizerMs) ms, place vectors (hash, decode, convert) \(vectorsMs) ms, \
-      Core ML model + tokenizer parse \(encoderMs) ms
-      """)
-    #expect(tokenizer != nil)
-  }
 }

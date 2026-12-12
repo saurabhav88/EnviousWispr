@@ -91,6 +91,9 @@ member_ci_self_tests() {
   # self-test ran here too until #3729 removed the hourly schedule and the
   # guard with it.)
   python3 scripts/ci/ci-metrics.py --self-test
+  # The local full run reuses a passed eval compile only for identical inputs; a key that
+  # missed an input would reuse a stale PASS with nothing red.
+  PYTHONDONTWRITEBYTECODE=1 python3 scripts/lib/eval-compile-cache-test.py
   # #2580. `actions/cache` hashes the PATH LIST into a cache version, and
   # a restore matches on version BEFORE key — so two lists that differ in
   # any way describe caches that can never see each other, with nothing

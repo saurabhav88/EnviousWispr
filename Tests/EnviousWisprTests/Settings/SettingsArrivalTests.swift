@@ -1261,9 +1261,9 @@ struct SettingsArrivalTests {
     scrolledAfter: CGFloat
   ) {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
-    for index in 0..<200 {
-      try await #require(words.add(CustomWord(canonical: "Arrivalword\(index)")) == nil)
-    }
+    // One write for all 200 (200 single adds each saved the file and were most of this time).
+    let added = await words.addBatch((0..<200).map { CustomWord(canonical: "Arrivalword\($0)") })
+    try #require(added?.count == 200)
     let box = RevealBox()
     let environment: (AnyView) -> AnyView = { view in
       (try? SettingsMapRenderingTests.dictionaryEnvironment(view, home: home, words: words))

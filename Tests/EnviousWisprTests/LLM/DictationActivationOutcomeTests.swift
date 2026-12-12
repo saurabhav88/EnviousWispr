@@ -625,7 +625,8 @@ struct DictationActivationOutcomeTests {
 
   enum StartupObserver: CaseIterable, Sendable { case outcome, void }
 
-  // The live child waits for the test, crossing two normal 500 ms readiness-poll intervals.
+  // The live child waits for the test, crossing two readiness-poll intervals (20 ms in a test
+  // launch home).
   @Test("cancelling a caller leaves its selected startup paced and owned", arguments: StartupObserver.allCases)
   func cancellingStartupObservation(observer: StartupObserver) async throws {
     let receivedPoll = ReleaseRecorder()
@@ -664,8 +665,9 @@ struct DictationActivationOutcomeTests {
     try #require(await receivedPoll.reach(3))
     let observations = polls.withLock { Array($0.prefix(3)) }
     #expect(observations.allSatisfy { $0.0 == pid })
-    #expect(observations[0].1.duration(to: observations[1].1) >= .milliseconds(500))
-    #expect(observations[1].1.duration(to: observations[2].1) >= .milliseconds(500))
+    let interval = Duration.milliseconds(20)  // the test launch home's readiness pause
+    #expect(observations[0].1.duration(to: observations[1].1) >= interval)
+    #expect(observations[1].1.duration(to: observations[2].1) >= interval)
     try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
     try #require(await settled.reach(1))
     let endpoint = try #require(await rig.runtime.activeEndpoint())

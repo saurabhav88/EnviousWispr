@@ -362,10 +362,18 @@ struct AudioEventRouterTests {
         AudioUnitLaneTests.Signal(), DispatchSemaphore(value: 0), AudioUnitLaneTests.Signal()
       )
       defer { releaseOutput.signal() }
+      // Only the first output Add hangs: the restart registers the listeners again, and a second
+      // parked Add would sit out the whole guard at the end of the test.
+      let parked = OSAllocatedUnfairLock(initialState: false)
       recorder.onAdd = { selector in
-        if selector == kAudioHardwarePropertyDefaultOutputDevice {
+        if selector == kAudioHardwarePropertyDefaultOutputDevice,
+          parked.withLock({ first in defer { first = true }; return !first })
+        {
           outputBlocked.fire()
-          _ = releaseOutput.wait(timeout: .now() + 5)  // deadline-fallback: released by test
+          // deadline-fallback: released by test
+          if releaseOutput.wait(timeout: .now() + 5) == .timedOut {
+            Issue.record("the blocked output Add was never released")
+          }
         }
         return noErr
       }

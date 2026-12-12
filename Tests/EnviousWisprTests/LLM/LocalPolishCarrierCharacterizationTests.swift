@@ -136,7 +136,15 @@ struct LocalPolishCarrierCharacterizationTests {
       text.contains(
         #"LocalPolishHelperRequest(method: .get, path: "/health", timeout: .seconds(2))"#))
     #expect(Self.count("Task.sleep(", in: text) == 1)
-    #expect(text.contains("try? await Task.sleep(for: .milliseconds(500))"))
+    #expect(text.contains("try? await Task.sleep(for: pollInterval)"))
+    #expect(text.contains("pollInterval: Duration = .milliseconds(500),"))
+    // The app's configuration keeps the 500 ms pause; only a test launch home shortens it.
+    let fixture = try EGOneAdapterLifecycleTests.Fixture()
+    defer { fixture.cleanup() }
+    let test = fixture.configuration()
+    let app = LocalPolishProcessManager.Configuration(spec: test.spec, makeLaunch: test.makeLaunch)
+    #expect(app.readinessPollInterval == .milliseconds(500))
+    #expect(test.readinessPollInterval == .milliseconds(20))
   }
 
   // MARK: - 3. EnviousDecode word check

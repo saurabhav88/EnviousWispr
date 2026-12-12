@@ -916,6 +916,31 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         result = self.run_runner(TOOLCHAIN_FLAG=str(self.root / 'toolchain-swapped'))
         self.assert_no_receipt(result, 'an input changed during the run')
 
+    def stub_eval_cache(self, passed_at=''):
+        # A recorded key boundary: `key` names one key; `check` answers from PASSED_AT.
+        (self.root / 'scripts/lib/eval-compile-cache.py').write_text(
+            'import os, sys\n'
+            'open(os.environ["TRACE"], "a").write("eval-cache:" + sys.argv[1] + "\\n")\n'
+            'if sys.argv[1] == "key": print("k" * 64)\n'
+            'elif sys.argv[1] == "check":\n'
+            f'    print({passed_at!r}) if {bool(passed_at)!r} else sys.exit(1)\n')
+
+    def test_identical_eval_inputs_reuse_the_pass_and_name_it_in_the_receipt(self):
+        self.stub_eval_cache('2026-12-12T18:00:00Z')
+        result = self.run_runner()
+        self.assertNotIn('eval', self.trace())
+        self.assertIn('eval-cache:check', self.trace())
+        self.assertIn('eval packages verdict: PASS (reused from 2026-12-12T18:00:00Z)', result.stdout)
+        self.assertEqual(self.receipt_data()['eval_reused_from'], '2026-12-12T18:00:00Z')
+
+    def test_new_eval_inputs_compile_and_record_the_pass(self):
+        self.stub_eval_cache()
+        self.run_runner()
+        trace = self.trace()
+        self.assertLess(trace.index('eval-cache:check'), trace.index('eval'))
+        self.assertLess(trace.index('eval'), trace.index('eval-cache:record'))
+        self.assertNotIn('eval_reused_from', self.receipt_data())
+
     def test_failed_eval_compile_fails_and_issues_no_receipt(self):
         result = self.run_runner(rc=1, EVAL_RC='1')
         self.assert_no_receipt(result, 'eval packages verdict: FAIL')

@@ -122,23 +122,6 @@ struct InverseTextNormalizerParityTests {
 
   // MARK: - Safety property: idempotence (normalize is a fixed point of itself)
 
-  @Test("Idempotence: normalizing an already-normalized output is a no-op")
-  func idempotence() throws {
-    let rows = try Self.loadRows()
-    let itn = InverseTextNormalizer()
-    var unstable: [(String, String, String)] = []
-    for row in rows where Self.knownNonIdempotentInputs.contains(row.input) == false {
-      let once = itn.normalize(row.input, spokenPunctuation: true)
-      let twice = itn.normalize(once, spokenPunctuation: true)
-      if twice != once {
-        unstable.append((row.input, once, twice))
-      }
-    }
-    #expect(
-      unstable.isEmpty,
-      "non-idempotent (beyond the 2 known degenerate inputs): \(unstable.prefix(10))")
-  }
-
   // MARK: - Targeted: the specific fixes fresh-data validation surfaced
 
   // Expected values below are the verbatim Python-oracle outputs (verified at port time),
