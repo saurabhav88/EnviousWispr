@@ -241,6 +241,9 @@ struct ModelDeliveryHomeTests {
       manifestBundle: fixture.bundle, appSupportOverride: fixture.root,
       deliveryFlagDefaults: flags,
       retiredV3Progress: .init(write: { _, _, _ in }, clear: {}))
+    // #5297: a fetch here fails against the fixture's refused loopback sources. Without
+    // this the test waited out production backoff (about 6 s) inside a 30 s deadline.
+    await home.controller.setBackoffSleepForTesting { _ in }
     await beforeUpgrade?(home)
     let coordinator = home.installParakeetUpgrade(
       parakeetSelection: ParakeetSelectionProvider(), isOnboardingComplete: { onboarding })
@@ -1506,7 +1509,17 @@ private enum ParakeetHomeFixture {
     try FileManager.default.createDirectory(at: bundleURL, withIntermediateDirectories: true)
 
     func write(_ resource: String, name: String) throws -> DeliveryManifest {
-      let data = try ManifestFixture.manifestJSON(files: ManifestFixture.smallFiles) {
+      // #5297: loopback port 0 fails at once (URLError.cannotConnectToHost, about 13 ms):
+      // nothing can listen on port 0, so no local service can hold the fetch open. The
+      // shared `.invalid.example` hosts need a real DNS answer, which a busy or offline
+      // Mac can take seconds to give.
+      let data = try ManifestFixture.manifestJSON(
+        files: ManifestFixture.smallFiles,
+        sources: [
+          ["id": "our_copy", "baseURL": "https://127.0.0.1:0/mirror/"],
+          ["id": "backup", "baseURL": "https://127.0.0.1:0/upstream/"],
+        ]
+      ) {
         var identity = $0["identity"] as! [String: Any]
         identity["name"] = name
         $0["identity"] = identity
