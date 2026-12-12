@@ -91,19 +91,38 @@ function cycler(items, onShow, ms, holder) {
   var v = document.getElementById('heroVideo');
   if (!v) return;
   var mq = window.matchMedia('(prefers-color-scheme: light)');
+  var started = false, near = false;
   function pick() {
     var forced = document.documentElement.getAttribute('data-theme');
     var light = forced ? forced === 'light' : mq.matches;
+    var poster = light ? '/meetings/enviousmeet-poster.jpg' : '/meetings/enviousmeet-poster-dark.jpg';
+    if (v.getAttribute('poster') !== poster) v.setAttribute('poster', poster);
+    if (!started) return;
     var src = light ? '/meetings/enviousmeet-demo.mp4' : '/meetings/enviousmeet-demo-dark.mp4';
     if (v.getAttribute('src') !== src) {
-      v.setAttribute('poster', light ? '/meetings/enviousmeet-poster.jpg' : '/meetings/enviousmeet-poster-dark.jpg');
-      v.setAttribute('src', src); v.load(); if (!reduce) v.play().catch(function () {});
+      v.setAttribute('src', src); v.load(); if (near && !reduce && !saveData) v.play().catch(function () {});
     }
   }
+  /* The clip (2.4 MB) loads only once the video is near the screen. With reduced motion, or with the
+     browser's data saver on, it gets controls and preload="none" keeps it from downloading until the
+     visitor presses play. */
+  var saveData = !!(navigator.connection && navigator.connection.saveData);
+  function start() { if (started) return; started = true; pick(); }
   pick();
   if (mq.addEventListener) mq.addEventListener('change', pick);
   new MutationObserver(pick).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  if (reduce) { v.removeAttribute('autoplay'); v.pause(); v.controls = true; }
+  if (reduce || saveData) { v.controls = true; start(); }
+  else if ('IntersectionObserver' in window) {
+    /* The observer stays connected: the clip pauses off screen and resumes on return, as a native
+       autoplay video does in Safari. A theme switch while it is off screen swaps the file but only
+       plays it once it is near the screen again. */
+    new IntersectionObserver(function (es) {
+      near = es.some(function (e) { return e.isIntersecting; });
+      if (near && !started) start();
+      else if (near) v.play().catch(function () {});
+      else if (started) v.pause();
+    }, { rootMargin: '200px 0px' }).observe(v);
+  } else { near = true; start(); }
 })();
 
 /* phones: scale the lotus to the screen */
