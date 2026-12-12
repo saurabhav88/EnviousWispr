@@ -34,8 +34,9 @@ permissions:
   pull-requests: read
 
 concurrency:
-  # One group per commit, never cancelled, so a pending tag is not discarded by a later push.
-  group: release-tag-${{ inputs.sha || github.sha }}
+  # One group per ref and commit, never cancelled, so a pending tag is not discarded by a later
+  # push, and a branch rehearsal can never replace a queued main run for the same commit.
+  group: release-tag-${{ github.ref }}-${{ inputs.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:

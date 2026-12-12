@@ -21,8 +21,9 @@
 # resolve (#5333): the workflow runs on every push to main, because GitHub blocks
 # pull_request_target on public repositories by default since 2026-12-02. PULLS_FILE holds the
 # JSON of GET repos/{BASE_REPO}/commits/{SHA}/pulls. resolve keeps the PRs merged into main whose
-# merge_commit_sha is SHA: none, or one whose head branch is not release/v*, prints release=false
-# (an ordinary merge or a direct push; nothing to tag). Two or more fail. Otherwise it prints
+# merge_commit_sha is SHA: none, one whose head branch is not release/v*, or one from another
+# repository (a fork) prints release=false (an ordinary merge or a direct push; nothing to tag).
+# Two or more fail. Otherwise it prints
 # release=true and pr_merged, head_repo, base_ref, head_ref, merge_sha for check and tag, which
 # re-check every field.
 #
@@ -81,9 +82,9 @@ guard_resolve() {
   [[ "${SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { fail "commit '${SHA:-}' is not a full SHA"; return 1; }
   [ -n "${BASE_REPO:-}" ] || { fail "BASE_REPO is not set"; return 1; }
   [ -r "${PULLS_FILE:-}" ] || { fail "PULLS_FILE '${PULLS_FILE:-}' is not readable"; return 1; }
-  python3 - "$PULLS_FILE" "$SHA" <<'RESOLVE'
+  python3 - "$PULLS_FILE" "$SHA" "$BASE_REPO" <<'RESOLVE'
 import json, re, sys
-path, sha = sys.argv[1], sys.argv[2]
+path, sha, base_repo = sys.argv[1], sys.argv[2], sys.argv[3]
 try:
     with open(path, encoding="utf-8") as f:
         pulls = json.load(f)
@@ -94,7 +95,8 @@ try:
               and (p.get("base") or {}).get("ref") == "main"]
     if len(merged) > 1:
         raise ValueError(f"{len(merged)} merged PRs claim commit {sha}")
-    if not merged or not str(merged[0]["head"]["ref"]).startswith("release/v"):
+    if (not merged or not str(merged[0]["head"]["ref"]).startswith("release/v")
+            or ((merged[0]["head"].get("repo") or {}).get("full_name") or "") != base_repo):
         print("release=false")
         sys.exit(0)
     p = merged[0]
@@ -229,6 +231,8 @@ PULLS
   resolve "resolve: ordinary merge is not a release" 0 "release=false"
   pulls release/v1.2.3 "$good" false o/r
   resolve "resolve: unmerged PR is not a release" 0 "release=false"
+  pulls release/v1.2.3 "$good" true fork/r
+  resolve "resolve: fork PR is not a release" 0 "release=false"
   pulls release/v1.2.3 "$skel" true o/r
   resolve "resolve: PR merged as another commit is not a release" 0 "release=false"
   printf '[]' > "$tmp/pulls.json"
