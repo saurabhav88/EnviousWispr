@@ -16,7 +16,7 @@ Your custom words are the names and specialised words you have taught EnviousWis
 Importing adds new words to your list without changing the words you already have.
 
 1. **Open the import tool.** Click **Import** on the **Your Words** tab.
-2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or a plain-text `.txt`, `.text`, `.md` or `.list` file with one word per line. Save plain-text lists as UTF-8.
+2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or a plain-text `.txt`, `.text`, `.md` or `.list` file with one word per line. Save plain-text lists and CSV files as UTF-8.
 3. **Review the list.** Check the words it found.
 4. **Add them.** Confirm, and the words join your list. They are ordinary custom words and behave like any others.
 
@@ -54,7 +54,7 @@ To use the file on another Mac, install EnviousWispr there, open **Settings** > 
 
 ### Edit your words in a spreadsheet
 
-Export with **Spreadsheet to edit (.csv)**, add rows in Numbers or Excel, save the file as CSV, then import it with **Import** > **Open a file**. Words you already have are left as they are, so import adds only the new rows. To change a word you already have, edit it on **Your Words**.
+Export with **Spreadsheet to edit (.csv)**, add rows in Numbers or Excel, save the file as CSV in UTF-8 (in Excel, choose the CSV UTF-8 format), then import it with **Import** > **Open a file**. Words you already have are left as they are, so import adds only the new rows. To change a word you already have, edit it on **Your Words**.
 
 Each row is one word. These are the columns:
 

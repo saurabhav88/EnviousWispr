@@ -31,7 +31,7 @@ Choose **Toggle** if you would rather not hold a key while you talk, or if you k
 
 ### Use Toggle with macOS Sticky Keys
 
-If you use macOS Sticky Keys and your recording keybind is a single Option or Control key, turn on **Sticky Keys: one tap starts and stops** in **Keybinds**. Each tap of that key then starts or stops recording. To make the switch appear the first time, turn on Sticky Keys, choose **Toggle** for **Recording mode** and set your recording keybind to a single Option or Control key. Once you turn it on, it stays visible. See [Customizing Your Keybind](/help/customizing-your-keybind/) for what changes while it is on.
+If you use macOS Sticky Keys and your recording keybind is a single Option or Control key, turn on **Sticky Keys: one tap starts and stops** in **Keybinds**. Each tap of that key then starts or stops recording. To make the switch appear the first time, turn on Sticky Keys, choose **Toggle** for **Recording mode** and set your recording keybind to a single Option or Control key. While it is on, it stays visible. See [Customizing Your Keybind](/help/customizing-your-keybind/) for what changes while it is on.
 
 ### Cancel a recording in Toggle mode
 

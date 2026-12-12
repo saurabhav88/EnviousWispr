@@ -47,7 +47,7 @@ With macOS Sticky Keys on, a tap of Option or Control latches the key instead of
 2. **Choose Option or Control.** Set **Start / stop recording** to a single Option or Control key, left or right.
 3. **Turn on the switch.** Turn on **Sticky Keys: one tap starts and stops**, which appears below **Start / stop recording**.
 
-The switch is off unless you turn it on. To make it appear the first time, turn on macOS Sticky Keys, choose **Toggle** for **Recording mode** and set **Start / stop recording** to a single Option or Control key. Once you turn it on, it stays on the page, and a note under it says what to change if your mode or keybind no longer fits.
+The switch is off unless you turn it on. To make it appear the first time, turn on macOS Sticky Keys, choose **Toggle** for **Recording mode** and set **Start / stop recording** to a single Option or Control key. While it is on, it stays on the page, and a note under it says what to change if your mode or keybind no longer fits.
 
 While the switch is on:
 

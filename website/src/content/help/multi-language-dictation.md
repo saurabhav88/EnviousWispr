@@ -52,7 +52,7 @@ What to expect:
 ### Mix languages, translate, and other limits
 
 - **Keep to one language per sentence.** Auto-detect handles one language at a time and struggles when you switch languages in the middle of a sentence.
-- **Translation has its own key.** AI Polish cleans up grammar and filler words, but it does not translate. Dictating in French with your normal record key returns French text. To translate, use **Record and translate**, described below.
+- **Translation has its own key.** AI Polish cleans up grammar and filler words, and it is told not to translate. When you dictate in French with your normal record key, AI Polish is told to keep your text in French. To translate, use **Record and translate**, described below.
 
 ### Translate a dictation into another language
 

@@ -57,7 +57,7 @@ This needs macOS 26 or later with Apple Intelligence switched on, and it all hap
 
 ### My custom words stopped working
 
-Automatic dictionary corrections run only while **Enable Dictionary** is on. It is the switch in **Settings** > **Dictionary** > **Your Words** > **Enable Dictionary**. Turn it on and your words apply again. If AI Polish is on, it can still use the spellings you added while dictionary corrections are paused.
+Automatic dictionary corrections run only while **Enable Dictionary** is on. It is the switch in **Settings** > **Dictionary** > **Your Words** > **Enable Dictionary**. Turn it on and your words apply again. If AI Polish uses a cloud provider or an Ollama model other than EG-1 and S1-mini, it can still use the spellings you added while dictionary corrections are paused.
 
 ### Do my words reach AI Polish?
 

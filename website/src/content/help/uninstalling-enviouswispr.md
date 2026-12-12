@@ -21,7 +21,7 @@ Removing EnviousWispr takes two parts: deleting the application, and deleting th
 The support files can add up to a few gigabytes. To clear them:
 
 1. **Open the Go to Folder box.** In Finder, press **Shift+Cmd+G**.
-2. **Delete the support folder.** Paste `~/Library/Application Support/EnviousWispr` into the box, press Enter, and move that folder to the Trash. It holds your dictation history, your EnviousMeet recordings and their audio, transcripts, notes and summaries, your custom words, your snippets, and models EnviousWispr downloaded: Parakeet, Whisper, the Live Preview model, EG-1, EG-M, S1-mini, and the word-check models. Any recording that Escape Recovery was still holding for you sits in there too, and goes with it. If EnviousWispr used its fallback model folder, also check `~/EnviousWispr` for downloaded models.
+2. **Delete the support folder.** Paste `~/Library/Application Support/EnviousWispr` into the box, press Enter, and move that folder to the Trash. It holds your dictation history, your EnviousMeet recordings and their audio, transcripts, notes and summaries, your custom words, your snippets, and models EnviousWispr downloaded: Parakeet, Whisper, the Live Preview model, EG-1, EG-M, S1-mini, the speaker models EnviousMeet uses to tell voices apart, the model that spots your corrections, and the word-check models. Any recording that Escape Recovery was still holding for you sits in there too, and goes with it. If EnviousWispr used its fallback model folder, also check `~/EnviousWispr` for downloaded models.
 3. **Delete the preferences file.** Press **Shift+Cmd+G** again, paste `~/Library/Preferences`, press Enter, and move `com.enviouswispr.app.plist` to the Trash. That file stores your settings.
 
 ### Remove an older Parakeet copy
