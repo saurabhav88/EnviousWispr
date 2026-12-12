@@ -25,7 +25,7 @@ In System Settings, the list is **Privacy & Security** > **Accessibility** on ma
 
 ### Accessibility stopped working after it was on
 
-macOS can turn a permission off while an app is running, and a system update sometimes does exactly that. EnviousWispr notices and warns you. It shows the **Auto-paste needs Accessibility** notice the first time in each launch that the missing permission blocks automatic paste, a **Paste needs Accessibility permission.** banner above your History, and a warning in the menu bar menu. The banner's **Fix Now** and the menu warning open **App Settings** > **Permissions**. Then follow the steps above.
+macOS can turn a permission off while an app is running, and a system update sometimes does exactly that. EnviousWispr notices and warns you. It can show the **Auto-paste needs Accessibility** notice once per launch, a **Paste needs Accessibility permission.** banner above your History, and a warning in the menu bar menu. If you dismissed the warning, a blocked paste shows **Copied** instead, and the banner and menu warning stay hidden until macOS turns the permission off again. The banner's **Fix Now** and the menu warning open **App Settings** > **Permissions**. Then follow the steps above.
 
 ### The switch is on but nothing pastes
 
@@ -40,7 +40,7 @@ Open **App Settings** > **Permissions** and look at the **Accessibility** row. I
 
 Sometimes Accessibility reads as allowed but your keybind no longer responds. The menu bar menu then shows **Shortcut not responding: fix Accessibility**, which opens **App Settings** > **Permissions**.
 
-1. **Click Fix Now.** Click it in the **Accessibility** row, or on the banner above your History. EnviousWispr tries one restart to repair the shortcut. If you are dictating or a meeting is recording, it waits until you finish. If it cannot restart, it opens the permission list in System Settings.
+1. **Click Fix Now.** Click it in the **Accessibility** row, or on the banner above your History. EnviousWispr tries one restart to repair the shortcut. If EnviousWispr is busy, for example recording a dictation, processing a meeting or transcribing a file, it waits until that work finishes. It does not show a waiting message. If it cannot restart, it opens the permission list in System Settings.
 2. **If it still does not respond.** The note under the row changes to tell you to turn EnviousWispr off and on again. Click **Fix Now** to open the permission list in System Settings. Turn EnviousWispr off, then turn it on again.
 
 ### macOS 27.3: Accessibility is set to Choose Apps
