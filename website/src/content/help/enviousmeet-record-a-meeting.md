@@ -4,9 +4,9 @@ description: "Record a call or an in-person meeting on your Mac and get a transc
 category: "features"
 section: "EnviousMeet"
 order: 10
-keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcript language", "long meeting summary"]
+keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcription model", "transcription tab", "transcript language", "long meeting summary"]
 related: ["enviousmeet-when-a-call-starts", "transcript-history", "transcribe-a-file-speaker-labels", "ai-polish-and-cloud-data", "privacy-overview"]
-updated: 2026-12-11
+updated: 2026-12-12
 deflection: "show_but_always_send"
 ---
 EnviousMeet records a call or a meeting on your Mac and writes a transcript that shows who said what. No bot joins your call. The audio stays on your Mac, and the transcript is written on your Mac.
@@ -22,7 +22,7 @@ Open EnviousWispr and click **EnviousMeet** in the sidebar. The first time, the 
 3. **Permissions.** Allow **Microphone** and, on macOS 14.2 or later, **Call sound** to continue. macOS may ask about call sound during your first recording. **Calendar** is optional and has **Not now**. Below macOS 14.2, call sound is not available, and only your microphone is recorded.
 4. **You're all set!** Click **Open EnviousMeet**. If something is still off, the screen lists it under "Not allowed yet".
 
-Finishing setup also starts the **Speaker labels** download, which live speaker labels use (see below). It has two parts of about 199 MB each: one for live labels and one for finished calls. If you have the live part and the finished-calls part is missing after an update, EnviousWispr can download it by itself when EnviousMeet is idle, and never starts it while a meeting is being recorded or transcribed. **Cancel** or **Remove** on the **Models** tab stops that until you press **Download** again.
+Finishing setup also starts the **Speaker labels** download, which live speaker labels use (see below). It has two parts of about 199 MB each: one for live labels and one for finished calls. If you have the live part and the finished-calls part is missing after an update, EnviousWispr can download it by itself when EnviousMeet is idle, and never starts it while a meeting is being recorded or transcribed. **Cancel** or **Remove** on the **Transcription** tab stops that until you press **Download** again.
 
 ### What you agree to before you record
 
@@ -80,20 +80,24 @@ While a meeting records, the page tells you what is happening:
 
 Live words show what is said into your microphone and in the call while a meeting records. They are a preview: the full transcript is written after the meeting and does not depend on them.
 
-On the **Models** tab of the EnviousMeet page, choose the engine under **Live Preview** and its language under **Live Preview language**.
+On the **Transcription** tab of the EnviousMeet page, **During the call** has two rows. **Live Preview** sets the engine: click **Change** to open a window with the Apple and Universal cards, and pick one. **Live Preview language** sets the language it listens for: click **Change** to open the language window.
 
 | Engine | What it needs |
 | --- | --- |
 | **Apple** | This Mac's own speech recognition. Needs macOS 26 and a download for each language. |
-| **Universal** | Works on any Mac that runs EnviousWispr. Needs one download. |
+| **Universal** | Works on any Mac that runs EnviousWispr. Needs one download. Listens for 99 languages; Cantonese is not one of them. |
 
 **Download.** Choosing Universal starts its download. During a meeting, the download waits until the meeting is recorded and transcribed. Apple language downloads are unavailable until recording and transcription finish; start the download then. Downloads already running continue. If Universal is not downloaded yet, an installed Apple language can show live words meanwhile. Until live words are ready, a meeting records without them.
 
-**Live speaker labels.** With live words and call sound working, and the **Speaker labels** download ready (its card is on the **Models** tab), call words first show under **Speaker**. Words the speaker model can assign move into numbered blocks such as **Speaker 1** and **Speaker 2**, and show names from supported call apps when there is enough evidence. Words it cannot assign stay under **Speaker**, and similar or overlapping voices can share a label. Your microphone is labeled **You**. A Speaker labels download that finishes during a meeting is used from the next meeting. Older meetings change only when you use **Transcribe again with**.
+**Choose a language.** With Universal, the language window lists its 99 languages. If Universal is not downloaded yet, choosing a language also starts its download. With Apple, the window shows **Installed (N of M)** first: the Apple languages kept on this Mac for EnviousWispr, out of the number macOS allows. Dictation shares this list. Below it, **Select your language** lists the languages you can use now, and **Needs a download** lists the others; choosing one of those starts its download. Each installed language has **Remove**, which asks first because dictation uses the same list. When the list is full, a language that needs a download asks you to remove an installed language first. For other languages, the window offers Universal.
 
-### Choose the transcript engine and language
+**Live speaker labels.** With live words and call sound working, and the **Speaker labels** download ready (its card is on the **Transcription** tab), call words first show under **Speaker**. Words the speaker model can assign move into numbered blocks such as **Speaker 1** and **Speaker 2**, and show names from supported call apps when there is enough evidence. Words it cannot assign stay under **Speaker**, and similar or overlapping voices can share a label. Your microphone is labeled **You**. A Speaker labels download that finishes during a meeting is used from the next meeting. Older meetings change only when you use **Transcribe again with**.
 
-On the **Models** tab, **Transcript engine** offers Parakeet and, once downloaded, Whisper Large v3 Turbo. Parakeet is shared with dictation, and dictation goes first. The transcript language row sets the language of the full transcript. With **Auto**, no language is set. A change applies to the next meeting and to a new **Transcribe again**.
+### Choose the transcription model and language
+
+On the **Transcription** tab, **After the call** has two rows. **Transcription model** is the model that writes the full transcript after a meeting: Parakeet or Whisper Large v3 Turbo. To choose one, click **Change** on that row and pick a card. A model that is not downloaded yet has a button on its card to download it. Each downloaded model's card has **Remove**. Parakeet is shared with dictation, and dictation goes first.
+
+**Transcript language** sets the language of the full transcript. Click **Change** to choose one. With **Auto**, no language is set. On Parakeet, languages it cannot write are listed under **Needs Whisper**, and choosing one switches the transcription model to Whisper. If a chosen language does not fit the model, the row says so and offers **Switch to Whisper** or **Use Auto**. A change applies to the next meeting and to a new **Transcribe again**.
 
 ### My transcript shows repeated lines
 
@@ -109,7 +113,7 @@ Your meetings are on the **Meetings** tab of **History**. Click **Open** on a me
 - **If a change cannot be saved.** History says **Your notes could not be saved.** or **Your summary changes could not be saved.** Click **Try again**. Your typing stays in the app until a save works.
 - **Audio.** Each recording keeps its audio for the period set in **Keep meeting audio** in **Settings** > **App Settings** > **Recordings**, or until you delete it. **Delete recording, keep text** in the **···** menu removes only the audio and keeps the transcript and notes. **Delete meeting** removes everything. To save space, EnviousWispr keeps a smaller copy of a finished meeting's audio on your Mac and removes the full-size recording files once it has checked the copy. Playback, **Save audio…** and **Transcribe again with** use the smaller copy.
 - **Save the meeting's audio.** While the meeting still keeps its recording, click **···** on the meeting card or the meeting page and choose **Save audio…** when it appears. EnviousWispr saves one M4A file with what it recorded, your microphone and the call sound when it was captured, as you hear it in playback, and shows it in Finder.
-- **Transcribe again with** in the **···** menu writes the transcript again from the kept audio, with any ready transcript engine. It asks you first, because the new text replaces the transcript, including speaker names. Your current transcript stays until the new one is ready.
+- **Transcribe again with** in the **···** menu writes the transcript again from the kept audio, with any ready transcription model. It asks you first, because the new text replaces the transcript, including speaker names. Your current transcript stays until the new one is ready.
 
 ### How meetings are named
 

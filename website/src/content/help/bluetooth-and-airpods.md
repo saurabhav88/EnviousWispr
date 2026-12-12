@@ -4,9 +4,9 @@ description: "What to expect when you dictate with AirPods or a Bluetooth headse
 category: "audio-and-microphone"
 section: "Input Configuration"
 order: 2
-keywords: ["airpods", "air pods", "bluetooth", "wireless headphones", "headphones", "earbuds", "sounds muffled", "quality drops", "music stops", "beats", "headset", "music sounds worse", "first word missing", "bluetooth tips", "built-in microphone instead"]
+keywords: ["airpods", "air pods", "bluetooth", "wireless headphones", "headphones", "earbuds", "sounds muffled", "quality drops", "music stops", "beats", "headset", "music sounds worse", "first word missing", "bluetooth tips", "built-in microphone instead", "voiceover", "keyboard only", "menu bar"]
 related: ["choosing-your-microphone"]
-updated: 2026-09-29
+updated: 2026-12-12
 deflection: "show_but_always_send"
 ---
 AirPods and Bluetooth headsets work with EnviousWispr. Expect two side effects: your headset's sound quality drops while the microphone is in use, and the microphone needs a moment to wake up after it has been idle.
@@ -54,6 +54,8 @@ When a Bluetooth microphone is your input, EnviousWispr shows a short reminder o
 3. Switch off **Show Bluetooth tips**.
 
 The guide itself stays on the **Microphone** tab.
+
+While the **Bluetooth mic detected** card is on screen, its choices, **Got it** and **Adjust settings**, are also in the EnviousWispr menu bar menu, near the top. To reach that menu with the keyboard, press **Control-F8** (or **Fn-Control-F8**) to move to the status menus, then move to the EnviousWispr icon and open its menu. With VoiceOver, press **VO-M-M**.
 
 ### My headset disconnected during a recording
 

@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 5
 keywords: ["self-learning dictionary", "learn from my edits", "learn from edits", "undo", "auto-learned", "correction", "misheard word", "custom words", "on-device", "local classifier", "word check", "Envious Word Check", "checked by", "learn-only", "privacy", "which apps", "VS Code", "Cursor", "code editor", "Screen Reader Optimized", "word not learned", "remove a learned word", "turn off learning", "wrong word added to dictionary", "learned again", "fixed the same word twice", "blocked", "stop learning a word", "forget learning memory", "look-alike", "different misspelling", "misheard differently"]
 related: ["adding-custom-words", "how-custom-word-correction-works", "adding-a-word-from-your-selection", "privacy-overview", "model-downloads-and-management"]
-updated: 2026-12-08
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 When a check on your Mac agrees your edit was a correction, the word joins **Your Words** with the mishearing attached, without opening Settings.
@@ -59,7 +59,7 @@ If your edit was a real correction and nothing was learned, check these:
 - **You stopped without moving on.** If the only sign you were done was a pause or a switch to another app, the correction model has to be surer before it saves the word, because a half-typed word looks the same. Moving the cursor off the word right after your fix counts as done. Dictating again within a minute and before you leave that app does too, and so does sending the text in most apps (when sending clears or closes the text box): the usual check then applies.
 - **The text went to the clipboard.** EnviousWispr only follows text it pasted itself.
 - **You want the word now.** Add it yourself in **Settings** > **Dictionary** > **Your Words**. See [Adding custom words](/help/adding-custom-words/).
-- **The correction model is not ready.** Open **Settings** > **Dictionary** > **Learn from...**. The **Learn new words** line shows a short status word: **Ready**, **Off**, **Not ready** or **Not available**. When you need to act, for example to start, cancel or retry the download, the line keeps its button. Other reasons are inside the **?** next to the title. EnviousWispr normally starts the download after first-run setup and your speech model finish. The model is about 300 MB. It runs on your Mac's own chip and answers in a fraction of a second.
+- **The correction model is not ready.** Open **Settings** > **Dictionary** > **Self-Learning**. The **Learn new words** line shows a short status word: **Ready**, **Off**, **Not ready** or **Not available**. When you need to act, for example to start, cancel or retry the download, the line keeps its button. Other reasons are inside the **?** next to the title. EnviousWispr normally starts the download after first-run setup and your speech model finish. The model is about 300 MB. It runs on your Mac's own chip and answers in a fraction of a second.
 
 ### Which apps it works in
 
@@ -91,9 +91,9 @@ A learned word never replaces text on its own. When a later dictation contains a
 
 If learned words are not being applied, check these:
 
-- **Enable Dictionary is off.** Learning goes on while **Learn new words** is on and ready, but learned fixes are paused. In **Learn from...**, **Fix words it learned** says **Paused** and shows **Dictionary is off in Your Words.** Switch **Enable Dictionary** on in **Settings** > **Dictionary**.
-- **Fix words it learned is off.** Words are still learned and saved, and words you added yourself still work, but learned corrections are not applied. Switch on **Fix words it learned** in **Settings** > **Dictionary** > **Learn from...**.
-- **Fix words it learned is not Ready.** Look at **Fix words it learned** in **Settings** > **Dictionary** > **Learn from...**. It says **Ready** when a word check is in use; click the **?** to see which one, for example **Available with Envious Word Check**. While the check is downloading, or if it could not download or is not ready, it says **Not ready**, or **Not available** when your polish choice cannot check learned words. New words are still learned and saved, and they start fixing dictations once the check is ready. When a download failed, or Envious Word Check could not load, a **Try again** button appears.
+- **Enable Dictionary is off.** Learning goes on while **Learn new words** is on and ready, but learned fixes are paused. On the **Self-Learning** tab, **Fix words it learned** says **Paused**. Switch on **Settings** > **Dictionary** > **Your Words** > **Enable Dictionary**, or click **Turn on** in the **Dictionary is off** note at the top of the **Vocabulary Packs**, **Self-Learning** or **Contacts** tab.
+- **Fix words it learned is off.** Words are still learned and saved, and words you added yourself still work, but learned corrections are not applied. Switch on **Fix words it learned** in **Settings** > **Dictionary** > **Self-Learning**.
+- **Fix words it learned is not Ready.** Look at **Fix words it learned** in **Settings** > **Dictionary** > **Self-Learning**. It says **Ready** when a word check is in use; click the **?** to see which one, for example **Available with Envious Word Check**. While the check is downloading, or if it could not download or is not ready, it says **Not ready**, or **Not available** when your polish choice cannot check learned words. New words are still learned and saved, and they start fixing dictations once the check is ready. When a download failed, or Envious Word Check could not load, a **Try again** button appears.
 - **The check ran out of time.** If the word check cannot answer in time, your text arrives exactly as it would have without it. That costs at most about two and a half seconds for a dictation. For Transcribe a File, each part of a long file can wait up to about 1.2 seconds more, and a little more when a part is in a different language. A very short dictation after a quiet stretch may reach the check while it is still loading, and is then left as it would be without the check.
 
 The word check works in every dictation language, for dictation and for Transcribe a File.
@@ -127,7 +127,7 @@ Every word check runs locally, including when you use cloud polish. The word che
 
 EnviousWispr keeps a small memory on your Mac of the fixes the correction model said no to and the fixes you said no to. It stays on your Mac, next to your dictionary, and is never sent anywhere. A fix that is not blocked is forgotten after 90 days without being seen again. A blocked fix stays blocked until you clear it.
 
-1. Open **Settings** > **Dictionary** > **Learn from...**.
+1. Open **Settings** > **Dictionary** > **Self-Learning**.
 2. When the memory holds something, a **Learning memory** row shows how many fixes are blocked, for example **2 blocked**. Click it to open the **Blocked words** window.
 3. Each blocked fix shows what was heard and the word it was fixed to. Type in **Search blocked words** to find one.
 4. To let one fix be learned again, click **Remove** beside it. While the window is open, **Undo** puts back the last one you removed.
@@ -137,7 +137,7 @@ Remove and Forget all change only this memory. Words already in Your Words stay 
 
 ### Turn off learning from my edits
 
-1. Open **Settings** > **Dictionary** > **Learn from...**.
+1. Open **Settings** > **Dictionary** > **Self-Learning**.
 2. Switch off **Learn new words**. Click the **?** beside it for a short description and a **Learn more** link to this page.
 
 Turning it off stops new learning only. Words it already learned stay in Your Words and keep fixing dictations through the word check until you remove them, or turn off **Fix words it learned** or **Enable Dictionary**. The **Auto-learned** filter finds them all.

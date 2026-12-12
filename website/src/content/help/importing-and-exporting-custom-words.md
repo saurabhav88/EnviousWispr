@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 3
 keywords: ["import", "export", "backup my words", "csv", "move to a new mac", "transfer", "share my word list", "switch from another dictation app", "bring my words over", "delete several words", "remove many words"]
 related: ["adding-custom-words", "using-snippets"]
-updated: 2026-10-04
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 Your custom words are the names and specialised words you have taught EnviousWispr. You can back them up, move them to another Mac, or bring them in from another dictation app. Every control on this page is under **Settings** > **Dictionary** > **Your Words**.
@@ -16,7 +16,7 @@ Your custom words are the names and specialised words you have taught EnviousWis
 Importing adds new words to your list without changing the words you already have.
 
 1. **Open the import tool.** Click **Import** on the **Your Words** tab.
-2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, or any plain text document with one word per line.
+2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or any plain text document with one word per line.
 3. **Review the list.** Check the words it found.
 4. **Add them.** Confirm, and the words join your list. They are ordinary custom words and behave like any others.
 
@@ -45,9 +45,42 @@ If you use a cloud provider for AI Polish, your custom words are sent to it alon
 Exporting creates a file holding your whole custom word list.
 
 1. **Start the export.** On the **Your Words** tab, click **Export your words**.
-2. **Save the file.** Choose where on your Mac to store it, then confirm.
+2. **Choose the format.** Next to **File format:**, choose **Complete copy for another Mac (.json)** to keep every detail, or **Spreadsheet to edit (.csv)** to work on your words in Numbers or Excel.
+3. **Save the file.** Choose where on your Mac to store it, then click **Export**.
+
+Use the complete copy to move to a new Mac or keep a backup. The backup EnviousWispr offers before you delete several words is always the complete copy.
 
 To use the file on another Mac, install EnviousWispr there, open **Settings** > **Dictionary** > **Your Words**, click **Import**, and open the file you saved.
+
+### Edit your words in a spreadsheet
+
+Export with **Spreadsheet to edit (.csv)**, add rows in Numbers or Excel, save the file as CSV, then import it with **Import** > **Open a file**. Words you already have are left as they are, so import adds only the new rows. To change a word you already have, edit it on **Your Words**.
+
+Each row is one word. These are the columns:
+
+| Column | What it holds |
+| --- | --- |
+| **word** | The word as you want it written. This is the only column you need. |
+| **aliases** | Other spellings of the word, separated by semicolons, such as `k8s;kube`. EnviousWispr changes each one to the word, unless it is also listed under **self_learning**. |
+| **self_learning** | Spellings EnviousWispr checks in the sentence before changing them, separated by semicolons. A spelling listed only here is added to the word too. |
+| **self_learning_word** | `true` when EnviousWispr learned the whole word from your edits, so every spelling of it is checked in the sentence. |
+| **category** | `general`, `person`, `brand`, `acronym` or `domain`. |
+| **case_sensitive** and **force_replace** | `true` or `false`. |
+| **priority** | A whole number. |
+| **strictness** | `loose`, `standard` or `strict`. |
+
+Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **notes** column for your own notes; EnviousWispr ignores it. Any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
+
+To put a semicolon inside a spelling, write `\;`. To put a backslash, write `\\`.
+
+**Lists made for other dictation apps also import.** In a file with a **word** column and a **replacement** column, **replacement** is the right word and **word** is the misheard spelling, which becomes its alias. A row with an empty **replacement** is a plain word. If your list has two columns and no first row naming them, with the misheard spelling first, add the line `word,replacement` at the top.
+
+**Things to know:**
+
+- A file with two or more columns needs a first row naming its columns. In a one-column list, a first line of exactly `word` or `term`, in lowercase, is read as the column name. Any other first line, such as `Word`, is imported as a word.
+- A file that uses semicolons between columns also imports, as long as its first row names the columns.
+- When something in the file cannot be read, the import stops, says what to fix, and adds nothing.
+- Spellings learned from your edits stay learned through the spreadsheet. Only the complete copy (.json) keeps when each word was learned.
 
 ### Delete several words at once
 

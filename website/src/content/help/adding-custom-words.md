@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 1
 keywords: ["custom words", "vocabulary", "add a word", "my name", "names", "jargon", "technical terms", "spells my name wrong", "dictionary", "teach it a word", "acronyms", "how do I add a name", "where is your words", "fix a misspelled name", "turn on vocabulary packs", "import my contacts", "wrong spelling", "word keeps coming out wrong", "custom word not working", "Enable Dictionary"]
 related: ["self-learning-dictionary", "why-is-my-dictation-inaccurate", "how-custom-word-correction-works", "using-snippets"]
-updated: 2026-11-05
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 When EnviousWispr keeps misspelling a name or a specialised word, add it to your words to help it use your spelling. You often do not need to add it by hand: fix the word once in text EnviousWispr recently pasted, and the [Self-Learning Dictionary](/help/self-learning-dictionary/) adds it for you.
@@ -15,6 +15,8 @@ When EnviousWispr keeps misspelling a name or a specialised word, add it to your
 
 1. **Open your words.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, then go to **Dictionary** > **Your Words**.
 2. **Add the word.** Click **Add word** and type the exact spelling you want to appear.
+
+To see these steps played in the app, open **Settings** > **Dictionary** > **Help** and choose **Add a word yourself**.
 
 EnviousWispr then looks for matching mishearings and applies your spelling. For example, adding "ChatGPT" helps it correct "Chat G P T". If it still misses your word, add the exact wrong version as a mishearing; a custom word cannot catch every recognition mistake.
 
@@ -43,7 +45,7 @@ Vocabulary packs group common words by field, so you do not have to type each on
 
 You can pull names from the macOS Contacts app, so the people you write to are spelled correctly from your first dictation.
 
-1. Go to **Settings** > **Dictionary** > **Learn from...**.
+1. Go to **Settings** > **Dictionary** > **Contacts**.
 2. Use the Contacts import. macOS asks for your permission the first time.
 3. Switch on **Keep in sync on launch** if you want EnviousWispr to check for new contacts each time it starts. This is off until you turn it on.
 
@@ -55,7 +57,7 @@ This needs macOS 26 or later with Apple Intelligence switched on, and it all hap
 
 ### My custom words stopped working
 
-Your custom spellings apply only while **Enable Dictionary** is on. It is the switch at the top of **Settings** > **Dictionary**. Turn it on and your words apply again.
+Your custom spellings apply only while **Enable Dictionary** is on. It is the switch in **Settings** > **Dictionary** > **Your Words** > **Enable Dictionary**. Turn it on and your words apply again.
 
 ### Do my words reach AI Polish?
 
@@ -65,4 +67,4 @@ If you use a cloud provider for AI Polish, your word list is also sent to it wit
 
 ### Move your words to another Mac
 
-To back up your words, carry them to another Mac, or bring them in from another app, see [Importing and Exporting Custom Words](/help/importing-and-exporting-custom-words/).
+To back up your words, carry them to another Mac, edit them in a spreadsheet, or bring them in from another app, see [Importing and Exporting Custom Words](/help/importing-and-exporting-custom-words/).

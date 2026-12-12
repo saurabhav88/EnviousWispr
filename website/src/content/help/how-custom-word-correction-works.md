@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 2
 keywords: ["how correction works", "why didnt my word work", "fuzzy match", "sounds like", "replacement rules", "custom word still wrong", "word not being caught", "sound-alike", "my word keeps coming out wrong"]
 related: ["adding-custom-words", "using-snippets"]
-updated: 2026-10-19
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 When you add a custom word, you give EnviousWispr one correct spelling. It then recognises the many ways that word can come out wrong and corrects them for you.
@@ -23,7 +23,7 @@ Very short words are harder to match. Matching them broadly enough to catch ever
 
 Each word also has a **Match strictness** setting in its **Edit** window: **Loose** catches more slips, **Strict** changes fewer nearby words, and **Default** sits in between. [How Match Strictness Works in Your Dictionary](/blog/how-match-strictness-works-in-your-dictionary/) shows each setting with real examples.
 
-If nothing is corrected at all, check that **Enable Dictionary** is on at the top of **Settings** > **Dictionary**.
+If nothing is corrected at all, check that **Settings** > **Dictionary** > **Your Words** > **Enable Dictionary** is on.
 
 ### What kinds of mistake does it catch?
 

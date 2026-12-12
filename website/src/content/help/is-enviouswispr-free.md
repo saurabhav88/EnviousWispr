@@ -6,7 +6,7 @@ section: "Cost"
 order: 1
 keywords: ["free", "is this free", "price", "cost", "pricing", "subscription", "pay", "trial", "how much", "premium", "hidden costs", "catch", "paywall", "api key cost"]
 related: ["source-code-and-contributing", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
-updated: 2026-12-11
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 Yes. EnviousWispr is a free dictation app for macOS: you hold a key, speak, and your words appear as text in the app you are using. Free means all of it. There is no subscription, no trial period, and no account to create.

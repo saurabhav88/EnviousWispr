@@ -6,10 +6,10 @@ section: "Paste System"
 order: 3
 keywords: ["paste not working", "wont paste", "nothing pastes", "text not appearing", "goes to the wrong app", "vs code", "slack", "discord", "notion", "no text in my app", "paste again", "paste last dictation", "dictation disappeared", "copied press cmd v", "text went to another window"]
 related: ["accessibility-permission-not-working", "how-text-gets-pasted-into-your-app", "transcript-history"]
-updated: 2026-09-29
+updated: 2026-12-12
 deflection: "show_but_always_send"
 ---
-Your dictation is safe even when it does not appear. If it does not show up in the app you were typing in, get the words back first with Paste Last Dictation. Then check the Accessibility permission and whether your cursor was in a text box.
+Your dictation is safe even when it does not appear. If it does not show up in the app you were typing in, get the words back first with Paste Last Dictation, or with Copy Last Dictation if Accessibility is off. Then check the Accessibility permission and whether your cursor was in a text box.
 
 ### Get my last dictation back
 
@@ -23,10 +23,10 @@ Pasting needs Accessibility permission. Without it, the menu item opens the perm
 
 macOS requires explicit permission before any app can type text into other windows. This is the most common cause of missing text.
 
-1. Open **System Settings** > **Privacy & Security** > **Accessibility**.
-2. Find EnviousWispr in the list and make sure its switch is on.
+1. **Open Permissions.** In EnviousWispr, open **App Settings** > **Permissions**.
+2. **Check the Accessibility row.** If it shows **Open System Settings**, click it and turn EnviousWispr on. If it shows **Fix Now**, click that.
 
-If the switch already looks on but nothing is typed, remove EnviousWispr from the list with the minus button, then add it back with the plus button. See [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/).
+If the row shows **Allowed**, EnviousWispr has the permission; check the other causes below. The row can differ from the switch in System Settings, so trust the row. [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/) covers every case, including **Choose Apps** on macOS 27.3.
 
 ### The cursor was not in a text box
 

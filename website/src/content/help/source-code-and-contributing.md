@@ -5,7 +5,7 @@ category: "updates-and-source"
 section: "Source Code"
 order: 2
 keywords: ["source code", "github", "open source", "license", "gpl", "contribute", "pull request", "build it myself", "repo", "compile", "xcode", "report a bug"]
-updated: 2026-12-11
+updated: 2026-12-12
 deflection: "show_but_always_send"
 ---
 EnviousWispr is a free dictation app for macOS, and the entire application is open source under the GPLv3 license. You can read every part of the code at [github.com/saurabhav88/EnviousWispr](https://github.com/saurabhav88/EnviousWispr) and check every privacy claim on this site against the code that runs on your Mac.
