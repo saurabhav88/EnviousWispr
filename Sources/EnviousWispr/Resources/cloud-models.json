@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-20",
+  "updated": "2026-12-12",
   "models": [
     {
       "provider": "openAI",
@@ -102,7 +102,8 @@
       "provider": "openAI",
       "id": "gpt-5",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI ended API access on 2026-12-11.",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -113,8 +114,9 @@
     {
       "provider": "openAI",
       "id": "gpt-5-mini",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI ended API access on 2026-12-11.",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -125,8 +127,9 @@
     {
       "provider": "openAI",
       "id": "gpt-5-nano",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI ended API access on 2026-12-11.",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -138,7 +141,8 @@
       "provider": "openAI",
       "id": "gpt-5-pro",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI ended API access on 2026-12-11.",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -378,7 +382,8 @@
       "provider": "openAI",
       "id": "o3",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI ended API access on 2026-12-11.",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
