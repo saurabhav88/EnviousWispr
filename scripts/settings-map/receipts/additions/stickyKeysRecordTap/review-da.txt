@@ -1,0 +1,11 @@
+{
+  "language": "da",
+  "title": "Start og stop diktering med Klæbetaster",
+  "words": [
+    "sticky keys"
+  ],
+  "phrases": [
+    "start og stop diktering med ét tryk med klæbetaster",
+    "start og stop diktering uden at alt eller ctrl hænger fast"
+  ]
+}

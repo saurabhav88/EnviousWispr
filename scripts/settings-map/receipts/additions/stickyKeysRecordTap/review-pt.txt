@@ -1,0 +1,12 @@
+{
+  "language": "pt",
+  "title": "iniciar e parar o ditado com um toque usando teclas de ação conjunta",
+  "words": [
+    "teclas de ação conjunta",
+    "sticky keys"
+  ],
+  "phrases": [
+    "iniciar e parar o ditado com Option ou Control usando teclas de ação conjunta",
+    "Option ou Control fica travado depois de ditar"
+  ]
+}

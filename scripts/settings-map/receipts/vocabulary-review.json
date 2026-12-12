@@ -331,6 +331,11 @@
       "id": "meetingSummaryEngine.egM",
       "review": "additions/meetingSummaryEngine.egM.json",
       "reviewSHA256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
+    },
+    {
+      "id": "stickyKeysRecordTap",
+      "review": "additions/stickyKeysRecordTap.json",
+      "reviewSHA256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
     }
   ],
   "retiredIDs": [
@@ -351,9 +356,8 @@
     }
   ],
   "resource": {
-    "path": "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json",
-    "sha256": "620ab5b61d855e96e3a1f073339ba9298cdd1244393a01111e8c53f42f41de76",
-    "bytes": 1984422
+    "sha256": "3a4bd2a65e22602746497ee1b9f7278bd9d3c017865007a64f6b4d2454eb971f",
+    "bytes": 1994783
   },
   "sources": [
     {
@@ -637,7 +641,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "8999f9b62f1f4e01c2d490694c89d846d46907d5b1c500b958452dd12f049d3d",
+      "contentSHA256": "174ba40f2ebb09724c551274ab2ba05c250cef3945ac39993d131eeca4babed3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2077,13 +2081,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-ar.txt",
+            "sha256": "8931474259892a795be1236d7cea2b06f694bb8b1ab77549a3ed2833f97a47dd"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ar.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "47d3c875294f32e7f1954a0bb915f24b8c74decf2328fe3a0a6e2480f596f36c",
+      "contentSHA256": "d5941610ddf5ea898aa6aa1d70744d3533a49a941da57e07dc2ff58a55ec465e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3514,13 +3542,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-bg.txt",
+            "sha256": "828302050792011f8fcad570eb2303a184e9c8e0a28fc4a037a4473f5608e814"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-bg.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "023c939598f1922df5c11126b43580e373109d5616a805b9d9c212a55aa3e97b",
+      "contentSHA256": "8bf47a760d2f2177caed609b18a460a7742168aee99cedaa4357cfa5cdbee384",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4951,13 +5003,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-cs.txt",
+            "sha256": "e57cf230168d6ab19aa2e21996754d852f1a6f6305b009fc221dfbaf2248e95e"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-cs.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "d55fa38035b244ffde180266d7f9b9c431c0975bcc0c535e91f7c4f03933dfad",
+      "contentSHA256": "fa7c60d75d5a991449e389c5769f99ed79470e602c21922760e35ef536fdd493",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6388,13 +6464,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-da.txt",
+            "sha256": "4148daa08e7b14eb87b4da33667ccd9662056ce91c551867b64de33d8109a9e6"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-da.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "f1e4af48e094a7e2cdac66764cc728ee9dbc92cbea17a7b4c21c25d2e8de0fee",
+      "contentSHA256": "f95c951cf9ed976e639ce075d80a2f7229abdff1781e27177d73f163ec2b5b5f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8158,13 +8258,49 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-de.txt",
+            "sha256": "60e1b035bb1982d95f74042802da164be9553f12ebb74dc43de595416d381392"
+          },
+          "disposition": "Adopted after reconciling additions/stickyKeysRecordTap/review-de.txt with the GPT + Gemini German council review (additions/stickyKeysRecordTap/council-de-digest.md)."
+        },
+        {
+          "kind": "german-council",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5060-sticky-keys-l10n-2026-12-11",
+          "output": {
+            "path": "additions/stickyKeysRecordTap/council-de-digest.md",
+            "sha256": "389016b5a7a41c57d48c267daf81502f74e50bb6a205fc4e5d345216c66ab54d"
+          },
+          "disposition": "Adopted focused German Sticky Keys search terms (Einfingerbedienung, Sticky Keys, eingerastete Taste) and du-form queries without generic shortcut collisions."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "efd83498847e3bf8c7cf67f49551545c2ec48a333d3d3965969af54aa7a70f43",
+      "contentSHA256": "29ab321262eb0b4e8cd43e949e67f07bbd2ed8cf891c4b3a7ea563c04543492f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9604,13 +9740,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-el.txt",
+            "sha256": "256d751cf28eba321b022d819212bbab1ec29742698a4fdc169fa7eab4425e2d"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-el.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "96d88626282eb6be65328b608a879bf989bfa7435e25e795f1abde737ab13e6d",
+      "contentSHA256": "0ea460269c47b8eeec9718ef5db941a6263e5db235ee10d394dabfdddb6ab9c1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11075,13 +11235,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-en.txt",
+            "sha256": "6b4ef59dc5d7ac350a3ff61b617609bbd4be2b1d6702676f8d0b7be92d34a6e8"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-en.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "fda502d7c28c9b9d5138d71d8fc5c73bb35c3803bb484efb72b7f4d06dce7ad5",
+      "contentSHA256": "90cb7f0e30563f39845afcd6b6d0713a1c963f5db335459b04b2dcdc119adae3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12554,13 +12738,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-es.txt",
+            "sha256": "a5b68571757b466bb16b87d15f77b47e8d26b54cd8e3eb6eb9950e31b82bbf1d"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-es.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "eb7384dfcb00ccfed0640c58d48e0a963641039e15855f0ce36713e00523d063",
+      "contentSHA256": "cb828593f625c5ddaf8cd7b676e47d4716436d348ebd754e887608e3f7b5704c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13991,13 +14199,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-et.txt",
+            "sha256": "5abdc582b35b0d2ac2d9c68a072b9fe6af1f8c2febdd482ec1c387c6ca901779"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-et.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "a4804130dee0a4ff1145988bf7e47abf9b3ae44def0df4b54c173561ad50177c",
+      "contentSHA256": "9141f0f149631258b32d6048e2810252642975b74f1bd5a44b309c040b15e752",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15428,13 +15660,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-fi.txt",
+            "sha256": "423b009f4b8fd96b9ffd78f52351075c3475c68e14711e254d3bb4846278da4a"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-fi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "77fea2b85f74dfc332bb670a8f06279fd08712bc7953ddfef92be1aabeca9733",
+      "contentSHA256": "93da3bb0fa8dae059c9649fb6a8696697c769dd9f03da5157c7085c32fd18143",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16898,13 +17154,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-fr.txt",
+            "sha256": "5360f9af99d04cbc139c9b236f439dc864de877a1b6c2ef9c244e6ed048228ca"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-fr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "50d191f26127f903c0765bc41386cf983e492bf27405abf65e98afeaa910ea5d",
+      "contentSHA256": "17bb83eecee9bd9ad1bcafc4f8fdb4cee1a20a5691d17f3606e0cc6fc2d31789",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18335,13 +18615,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-hi.txt",
+            "sha256": "b8095107267f97c1c7d81ab391dfb614f5148616a969a4b78e19485c1c8062e8"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-hi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "775ab597b389699d221e35f06dedc44b25f04c8235490c78ac8ac9ab6ec7ead8",
+      "contentSHA256": "6da257bf95265d59631e2625ac63d43b6ad6ca1cbe8344135e0a26b8d7b86b1e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19772,13 +20076,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-hr.txt",
+            "sha256": "c83ce42e05074c523e8ec0ff824863fe9bc9bfb1e0aa3de9397348b2ef6957fd"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-hr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "b503c137374ad5eb2ff0e3ff3a20bcfdb7f45cd99ab8ba60ee70544be17d6504",
+      "contentSHA256": "2499185541fc96f7cbd73cb145a342f3c66380759e124d19afed721f3bd8e4ab",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21209,13 +21537,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-hu.txt",
+            "sha256": "cebf18f604951356ff9b8c63a28f769857c5f384aa6d93f698caefbcf64efd69"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-hu.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "721c1ae23b3dbff45306b7cd39eff19deb2a38bc2567d7a563413500d32391bb",
+      "contentSHA256": "16c069ebee8d1e4f28edd764076488edb2ff7dfb76a6fbcf5f7f462ee84d6e8d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22655,13 +23007,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-it.txt",
+            "sha256": "555e7aa31c8295f4401d6c5faa7ed1e82242ce085cf96673f6d7d25de441bb01"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-it.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "d00f6dcbafacca71dbb5927b1ad44cb08dfbf2b8e60c3e6fb9cf128b9c5713db",
+      "contentSHA256": "c80a1effc5061f7f4ddada4abd120adf1390ce245c5b3b04e13bba12284a6b4b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24092,13 +24468,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-ja.txt",
+            "sha256": "730ecfb8b06876a6ff4f65cc705eeff614378e6342747fac9a87b7b389064a45"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ja.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "6bfc62b59b754927570e7d3bccccb1c8621df5ccea8dc1989696c4e23902d808",
+      "contentSHA256": "2a7aa5772a0cc0497c521b6db19a0abcd9859433e025ee4a56b1411b733802a4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25529,13 +25929,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-ko.txt",
+            "sha256": "50e597d61649e44b51baad812919b1c12898e52858bee050422d6b229eaedcc4"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ko.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "c1998e5607372767867e32062e9761671febb1a0bccc0a399bc2728a19aa4cef",
+      "contentSHA256": "b023355108c3f255d411b056358a398901c2be4467c62e81c77e460dcd1cda81",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26975,13 +27399,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-lt.txt",
+            "sha256": "635d6d1281f40f48e09f37241fcf96ac4c0a16fe3acace001a5a559a6202bfe6"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-lt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "9cc64a7a5920a772dff139413155aeebd36f51b50cad03eb1fe9d863e67cd2f7",
+      "contentSHA256": "98130cc4fa462f1b02895ea4a5b88509e693643504b013dc0bfc853abc4f839a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28412,13 +28860,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-lv.txt",
+            "sha256": "5bcb17d16c450ec50c760de3629690df9a4a26183dbd5a883de2b01d70caf013"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-lv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "5aed079cbd209ac3ef5b221241d574eb91f37c67e795c0364d62913385482127",
+      "contentSHA256": "58b2ec1fde1dacbf4a314252046f2c4c8ab54d1d8443f2aefdae0385e56d2ed9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29858,13 +30330,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-mt.txt",
+            "sha256": "1061feb837471a2dc0a7dd6a29c45afbcd281b0cbfacf295724f6657802a0569"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-mt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "092e61326c714d97f64773ad60bcf982879431d010941558c180be9a8f6f4547",
+      "contentSHA256": "252ca5f71920ed61656667e7d12540459f296940b9c317da814f618d3880ffbe",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31295,13 +31791,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-nl.txt",
+            "sha256": "9d82564de522cc869370579fcc822abe0c45e4e7ba9ecba99a4a4514b64f65d4"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-nl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "240e94fe0fa0a412ce74057ba47c66fda92583289856af29a188ef772b4a6a0a",
+      "contentSHA256": "961b995eaca0a12f49d12be49bbf1af5d3628a72865049db34d5a74546081099",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32732,13 +33252,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-pl.txt",
+            "sha256": "cfd57487ee715f1647e42e8f190d3dbeb3f6019d046653170cfd7fa00ef496fc"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-pl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "0a5d25ac511b87411d7ce417e0589e2c655b56762582d7faa06a5fd33b40fc7f",
+      "contentSHA256": "2dcf3c44c32c637e24e6f64d1b3e1d53bd02aee15a66ae85c30f92a13d4f6089",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34177,13 +34721,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-pt.txt",
+            "sha256": "6a1c59d322e05df10f0c941d68d4eab3c012c743c0124c0a6af290e1057d7012"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-pt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "8b36f389ff77cdae2393620896c9674b33b7c2486989b8d5bfcd20b91e4029c7",
+      "contentSHA256": "29868f048017691d87a4d623e124805b4a7cf7cb42e90000e45dc7fb20f02c99",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35614,13 +36182,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-ro.txt",
+            "sha256": "8ac0248a192700826f1c6bdafccbba5b63441c4e2181cbf5bd12409b4c0b6167"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ro.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "d83eca89ffe17ea03eb9446a900134d0305920072864efb20943ec049ba4a6f4",
+      "contentSHA256": "9e7d977d85850493cd9e73a0f7e0e1b45e12b00375e90db0c305ed648c658cbd",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37051,13 +37643,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-ru.txt",
+            "sha256": "401ad838a4f4517791fd2c06e0fdeccdccd8f21fe9c08da1c2228522d6a94bfc"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ru.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "5a6dbd0c008adb3540533dafaf1e46fa38d4cd8b5674e3f25ae29e5b353cc44b",
+      "contentSHA256": "a8c17f6f68fe799b6ac7ec57526e34f42b4e653319891b0e6ef9e259b0788e44",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38488,13 +39104,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-sk.txt",
+            "sha256": "372fe477ffc38bdd8d2a61032aa43e1b0e1adb6fac666217dfe643adf01f9943"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-sk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "29388f9a91938c40781a2a1fc1a3ff89c02342d8ba0bd7982954b198b1de95a2",
+      "contentSHA256": "00526f5f66242301e18b3859940048373ec4995021b1714a42805794a8b3bc08",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39934,13 +40574,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-sl.txt",
+            "sha256": "594fc92845acf1e4a57f27127b56facaa9b43f8025b61f536091800aa887375d"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-sl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "3e246dbba88758de6cfae98da5e798c9c3a50dbc534736d517bf2af4b6bc331b",
+      "contentSHA256": "692dba5804c68705194c7f9d3194570ece425b20b982d6beec2552ad2c1bf383",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41371,13 +42035,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-sv.txt",
+            "sha256": "a310fe743379a97e8424aad75108eb51c6bad71498eb25f77103e52605828a54"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-sv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "3c5df45af55f30b8d0248a370508d0c8c49e073fce65fe57e1203ebb4fafef53",
+      "contentSHA256": "32931b330e385389b215e3275ff23cff84e6299db22d7a816acb84ab3007979f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42808,13 +43496,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-tr.txt",
+            "sha256": "09c4e6759666478721fa23427bd41d4a886f74f732e952659cd41c907ac4359b"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-tr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "531d1c9c9f2f0fb79fd9ef2cf7bc232c4f5acb3869241237957d36f95c75445e",
+      "contentSHA256": "01ff2d05685905757be620db75e199f2d6632212e2bc20a8445659fa6befa918",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44254,13 +44966,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-uk.txt",
+            "sha256": "056c243fefaaf5b1c876eb16abed9a3492ac56ac2598a7bd4b2ff02ad6705608"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-uk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "ebc30ee61dc076afaaf9748daecbe2aa3ec9c046658746ad50c34637e3c137af",
+      "contentSHA256": "e75f8a7e687b0b8fffbb266dc512749b994d3dbe2518b1c188895348e4cc2d94",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45691,13 +46427,37 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-vi.txt",
+            "sha256": "b17b0b465864066e17cd3046f3be4d78368783bf03083515e6b1759a24dfaa98"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-vi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "b19f8e9281cf7804378452890178be62f33d320919e79a494962d4938df2cde1",
+      "contentSHA256": "9d1518db690817f721692fcdd63e01a44114276e319b72ff10cf5bfb6c55b55c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47128,6 +47888,30 @@
             "sha256": "f88cd5e99ecaa2fdf0cfdf726f639ebbe5e59cb001a6ea7027646cae39391e66"
           },
           "disposition": "Adopted reviewed 32-language blocks in additions/meetingSummaryEngine.egM.json, replacing retired meetingSummaryEngine.egOne (#4443)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "stickyKeysRecordTap",
+          "issue": 5060,
+          "date": "2026-12-11",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/stickyKeysRecordTap/draft.json, prompt additions/stickyKeysRecordTap/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on Keybinds (driver: additions/stickyKeysRecordTap/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/stickyKeysRecordTap/draft.json",
+            "sha256": "998f9576d11c393d8e37ca8101ff71cf22b010e68d7236a186f81adbf42f4c27"
+          },
+          "prompt": {
+            "path": "additions/stickyKeysRecordTap/review-driver.py.txt",
+            "sha256": "e2ecbaba68d7ebb70d82f2dfd65b91824b1ec1f8dc6f40bf0ea702b1f94680c7"
+          },
+          "output": {
+            "path": "additions/stickyKeysRecordTap.json",
+            "sha256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+          },
+          "review": {
+            "path": "additions/stickyKeysRecordTap/review-zh.txt",
+            "sha256": "e23f9b6845f7744b9f1ff38b778a039bbe69dac55dacf1f22c6f51dbcdda0e15"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-zh.txt."
         }
       ],
       "phraseExemptions": []
@@ -47442,7 +48226,8 @@
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
     "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
     "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02",
-    "recordTranslatedKeybind": "903a85ae9332d2ab7f6d35fbd4c76102311d7a177e1843e6e71ef93273873e88"
+    "recordTranslatedKeybind": "903a85ae9332d2ab7f6d35fbd4c76102311d7a177e1843e6e71ef93273873e88",
+    "stickyKeysRecordTap": "20cf4b1494385e97f84d1c9362bfae0ec2b1e1b4d42a1164b016eb20fb7ff274"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

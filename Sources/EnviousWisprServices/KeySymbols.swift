@@ -1,4 +1,7 @@
 import AppKit
+import CoreFoundation
+import CoreGraphics
+import EnviousWisprCore
 
 /// Modifier key codes that can act as standalone hotkeys.
 /// These are the physical key codes reported by NSEvent / Carbon for each modifier key.
@@ -63,6 +66,151 @@ public enum ModifierKeyCodes {
     flag(for: keyCode) == nil && keyCode != capsLock
   }
 
+}
+
+/// Single eligibility and family-metadata authority for Sticky Keys single-modifier Toggle tap (#5060).
+///
+/// Only bare `Option` (Left `58`, Right `61`) and bare `Control` (Left `59`, Right `62`) are
+/// eligible. `Command` and `Shift` are excluded so Cmd+V paste, system shortcuts, capitalization,
+/// and macOS's 5x-Shift Sticky Keys shortcut are never intercepted; `Globe` is untouched by
+/// `IOHIDKeyboardFilter::processStickyKeys`.
+package enum StickyKeysModifierPolicy {
+  package struct FamilyInfo: Sendable, Equatable {
+    package let keyCode: UInt16
+    package let leftKeyCode: UInt16
+    package let rightKeyCode: UInt16
+    package let flag: NSEvent.ModifierFlags
+    package let cgFlag: CGEventFlags
+    package let familySideBits: UInt64
+    package let stripBits: UInt64
+
+    package init(
+      keyCode: UInt16, leftKeyCode: UInt16, rightKeyCode: UInt16,
+      flag: NSEvent.ModifierFlags, cgFlag: CGEventFlags, familySideBits: UInt64
+    ) {
+      self.keyCode = keyCode
+      self.leftKeyCode = leftKeyCode
+      self.rightKeyCode = rightKeyCode
+      self.flag = flag
+      self.cgFlag = cgFlag
+      self.familySideBits = familySideBits
+      self.stripBits = UInt64(flag.rawValue) | familySideBits
+    }
+  }
+
+  package static func isSupportedBareModifier(
+    keyCode: UInt16, modifiers: NSEvent.ModifierFlags
+  ) -> Bool {
+    guard modifiers.isEmpty else { return false }
+    switch keyCode {
+    case ModifierKeyCodes.leftOption, ModifierKeyCodes.rightOption,
+      ModifierKeyCodes.leftControl, ModifierKeyCodes.rightControl:
+      return true
+    default:
+      return false
+    }
+  }
+
+  package static func isSupportedBareModifier(_ binding: ShortcutBinding) -> Bool {
+    guard case .keyboard(let keyCode, let modifiers) = binding else { return false }
+    return isSupportedBareModifier(keyCode: keyCode, modifiers: modifiers)
+  }
+
+  package static func familyInfo(for binding: ShortcutBinding) -> FamilyInfo? {
+    guard case .keyboard(let keyCode, let modifiers) = binding,
+      isSupportedBareModifier(keyCode: keyCode, modifiers: modifiers)
+    else { return nil }
+    let sideBits = KeyStateTracker.familySideBits(forKey: keyCode)
+    switch keyCode {
+    case ModifierKeyCodes.leftOption, ModifierKeyCodes.rightOption:
+      return FamilyInfo(
+        keyCode: keyCode,
+        leftKeyCode: ModifierKeyCodes.leftOption,
+        rightKeyCode: ModifierKeyCodes.rightOption,
+        flag: .option,
+        cgFlag: .maskAlternate,
+        familySideBits: sideBits)
+    case ModifierKeyCodes.leftControl, ModifierKeyCodes.rightControl:
+      return FamilyInfo(
+        keyCode: keyCode,
+        leftKeyCode: ModifierKeyCodes.leftControl,
+        rightKeyCode: ModifierKeyCodes.rightControl,
+        flag: .control,
+        cgFlag: .maskControl,
+        familySideBits: sideBits)
+    default:
+      return nil
+    }
+  }
+
+  /// What one macOS Sticky Keys transition (`NX_SUBTYPE_STICKYKEYS_*`, `IOLLEvent.h`) means for
+  /// a record family (#5060). macOS reports Sticky Keys per modifier family, already merged across
+  /// left and right keys, so the subtype is the whole truth: Option is `ALTERNATE`, Control is
+  /// `CONTROL`. Measured on macOS 27.3 (run 20261211-091817-5060, `capture/ENUMERATION.md`):
+  /// three taps give `DOWN`, `LOCK`, `UP`; a latch released by typing gives `DOWN`, `UP`.
+  package enum StickyTransition: Sendable, Equatable {
+    /// The family latched: a tap from clear (`*_DOWN`).
+    case latched
+    /// The family locked: a second tap (`*_LOCK`). No `flagsChanged` accompanies it.
+    case locked
+    /// The family released (`*_UP`): the unlock tap from a lock, or a latch that typing or a
+    /// click used up.
+    case released
+    /// Sticky Keys itself turned on or off (`ON`, `OFF`); every family is clear.
+    case reset
+  }
+
+  /// `NX_SUBTYPE_STICKYKEYS_*` subtypes span `ON` (100) through `FN_UP` (134).
+  package static let stickyKeysSubtypes = 100...134
+  package static let stickyKeysOffSubtype = 101
+  private static let stickyKeysOn = 100
+  private static let stickyDown = 110
+  private static let stickyLock = 120
+  private static let stickyUp = 130
+  /// Offset of a family within each `DOWN`/`LOCK`/`UP` block: `SHIFT` 0, `CONTROL` 1,
+  /// `ALTERNATE` 2, `COMMAND` 3, `FN` 4.
+  private static func stickyFamilyOffset(_ flag: NSEvent.ModifierFlags) -> Int? {
+    switch flag {
+    case .control: return 1
+    case .option: return 2
+    default: return nil
+    }
+  }
+
+  package static func stickyTransition(
+    subtype: Int, family flag: NSEvent.ModifierFlags
+  ) -> StickyTransition? {
+    if subtype == stickyKeysOn || subtype == stickyKeysOffSubtype { return .reset }
+    guard let offset = stickyFamilyOffset(flag) else { return nil }
+    switch subtype {
+    case stickyDown + offset: return .latched
+    case stickyLock + offset: return .locked
+    case stickyUp + offset: return .released
+    default: return nil
+    }
+  }
+
+  package static func activeRecordFamily(
+    enabled: Bool, mode: RecordingMode, record: ShortcutBinding
+  ) -> NSEvent.ModifierFlags? {
+    guard enabled, mode == .toggle, let info = familyInfo(for: record) else { return nil }
+    return info.flag
+  }
+}
+
+/// Live macOS Universal Access Sticky Keys preference reader (#5060).
+///
+/// Synchronizes `com.apple.universalaccess` before reading `stickyKey`; never call on the
+/// `CGEventTap` callback thread.
+package enum StickyKeysStatus {
+  private static let domain = "com.apple.universalaccess"
+  private static let key = "stickyKey"
+
+  package static var isOn: Bool {
+    let cfDomain = domain as CFString
+    CFPreferencesAppSynchronize(cfDomain)
+    return CFPreferencesCopyAppValue(key as CFString, cfDomain) as? Bool ?? false
+  }
 }
 
 /// Converts key codes and modifiers to human-readable symbols

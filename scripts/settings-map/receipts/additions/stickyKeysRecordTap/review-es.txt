@@ -1,0 +1,8 @@
+{
+  "language": "es",
+  "words": ["teclas fáciles", "Sticky Keys"],
+  "phrases": [
+    "pulsa Opción o Control una vez para empezar o parar el dictado con teclas fáciles",
+    "evita que la tecla Opción o Control se quede activada al pulsarla para dictar"
+  ]
+}

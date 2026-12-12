@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-337 nodes, 309 searchable, 9888 vocabulary blocks.
+338 nodes, 310 searchable, 9920 vocabulary blocks.
 
-Fingerprints: mapSHA256 `2c2ef2f6dd877eb6e8a01b17f4fcbf9c4e4fe13b17f634e2e4e8e6859f6d3e17`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `620ab5b61d855e96e3a1f073339ba9298cdd1244393a01111e8c53f42f41de76`
+Fingerprints: mapSHA256 `682a2652d379d6cc97e10c50cb36247cc2267718a16c043cc1c3fb91ef47de22`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `3a4bd2a65e22602746497ee1b9f7278bd9d3c017865007a64f6b4d2454eb971f`
 
 ## Structure
 
@@ -300,6 +300,7 @@ Fingerprints: mapSHA256 `2c2ef2f6dd877eb6e8a01b17f4fcbf9c4e4fe13b17f634e2e4e8e68
         - [Push to Talk / Zum Sprechen drücken / Pulsar para hablar / Appuyer pour parler](#node-recordingMode-pushToTalk) `recordingMode.pushToTalk` (choice)
         - [Toggle / Umschalten / Interruptor / Activer ou désactiver](#node-recordingMode-toggle) `recordingMode.toggle` (choice)
       - [Start / stop recording / Aufnahme starten / stoppen / Iniciar o detener la grabación / Démarrer/arrêter l’enregistrement](#node-recordKeybind) `recordKeybind` (setting)
+      - [Sticky Keys: one tap starts and stops / Einfingerbedienung: Ein Tippen startet und stoppt / Teclas fáciles: una pulsación inicia y detiene / Touches à auto-maintien : un appui démarre et arrête](#node-stickyKeysRecordTap) `stickyKeysRecordTap` (setting)
       - [Record without AI Polish / Ohne KI-Nachbearbeitung aufnehmen / Grabar sin Pulido con IA / Enregistrer sans Retouche IA](#node-recordUnpolishedKeybind) `recordUnpolishedKeybind` (setting)
       - [Record and translate / Aufnehmen und übersetzen / Grabar y traducir / Enregistrer et traduire](#node-recordTranslatedKeybind) `recordTranslatedKeybind` (setting)
       - [Cancel recording / Aufnahme abbrechen / Cancelar grabación / Annuler l’enregistrement](#node-cancelKeybind) `cancelKeybind` (setting)
@@ -2618,6 +2619,30 @@ Fingerprints: mapSHA256 `2c2ef2f6dd877eb6e8a01b17f4fcbf9c4e4fe13b17f634e2e4e8e68
 | Search (de) | words: Diktattaste, Diktierkürzel<br>phrases: ändere mein Tastenkürzel fürs Diktieren; leg die Tasten zum Starten und Stoppen der Aufnahme fest |
 | Search (es) | words: atajo de dictado, tecla de grabación<br>phrases: cambiar las teclas para empezar y terminar de grabar |
 | Search (fr) | words: raccourci dictée, touche d’enregistrement<br>phrases: choisir les touches qui démarrent et arrêtent la dictée |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-stickyKeysRecordTap"></a>
+
+### Sticky Keys: one tap starts and stops / Einfingerbedienung: Ein Tippen startet und stoppt / Teclas fáciles: una pulsación inicia y detiene / Touches à auto-maintien : un appui démarre et arrête (`stickyKeysRecordTap`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.keybindsRecording`](#node-section-keybindsRecording) |
+| Title source | catalog key `Sticky Keys: one tap starts and stops` |
+| Description | Use a single Option or Control key in Toggle mode with macOS Sticky Keys. / Verwende eine einzelne Option- oder Control-Taste im Modus „Umschalten“ mit der macOS-Einfingerbedienung. / Usa una sola tecla Opción o Control en el modo «Interruptor» con las Teclas fáciles de macOS. / Utilisez une seule touche Option ou Contrôle en mode « Activer ou désactiver » avec les Touches à auto-maintien de macOS. |
+| Description source | catalog key `Use a single Option or Control key in Toggle mode with macOS Sticky Keys.` |
+| Destination | `keybinds` |
+| Dictionary tab | none |
+| Shown when | `stickyKeysTapAvailable` |
+| Arrival target | [`stickyKeysRecordTap`](#node-stickyKeysRecordTap) |
+| Fallbacks, in order | [`recordKeybind`](#node-recordKeybind) |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: Sticky Keys<br>phrases: start and stop recording with Sticky Keys; tap Option or Control to toggle dictation with Sticky Keys; keep Option or Control from staying stuck after dictation |
+| Search (de) | words: Einfingerbedienung, Sticky Keys, eingerastete Taste<br>phrases: starte und stoppe das Diktat bei aktiver Einfingerbedienung mit je einem Druck auf die Wahltaste oder die ctrl-Taste; verhindere, dass die Wahltaste oder die ctrl-Taste beim Diktieren mit Einfingerbedienung eingerastet bleibt |
+| Search (es) | words: teclas fáciles, Sticky Keys<br>phrases: pulsa Opción o Control una vez para empezar o parar el dictado con teclas fáciles; evita que la tecla Opción o Control se quede activada al pulsarla para dictar |
+| Search (fr) | words: touches à auto-maintien, touches rémanentes, sticky keys<br>phrases: démarrez et arrêtez la dictée avec les touches à auto-maintien; appuyez sur Option ou Ctrl pour démarrer ou arrêter la dictée sans que la touche reste verrouillée |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-recordUnpolishedKeybind"></a>

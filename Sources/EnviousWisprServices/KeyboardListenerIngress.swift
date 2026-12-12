@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 import os
 
@@ -63,6 +64,17 @@ package final class KeyboardListenerIngress: Sendable {
     /// The Record and translate eligibility revision the press was classified under (#5005 §3.9
     /// R3-3): a Translate press is stale once eligibility has changed, even if it is back on.
     package var translateEligibilityRevision: UInt64 = 0
+    /// True when this Toggle press is the Sticky Keys unlock tap (#5060): main drops it if Sticky
+    /// Keys is already off, because turning Sticky Keys off also releases a locked modifier.
+    package var isStickyUnlockToggle = false
+  }
+
+  /// macOS Sticky Keys state of the dedicated record family, as macOS's own transitions report it
+  /// (#5060). `.latched` and `.locked` strip the family's flags and allow the paste exception.
+  private enum StickyPhase: Sendable, Equatable {
+    case clear
+    case latched
+    case locked
   }
 
   /// A decision already committed on the listener's side that field health reports (#3544 P6).
@@ -181,6 +193,30 @@ package final class KeyboardListenerIngress: Sendable {
     /// reading that proves Space up all end it.
     var suppressedSpace: UInt64?
     var nextActionToken: UInt64 = 0
+    var stickyTapEnabled = false
+    /// The record family this installation dedicated, captured when the tap was configured.
+    var stickyFamily: StickyKeysModifierPolicy.FamilyInfo?
+    /// Whether macOS Sticky Keys is on: seeded from main's preference read, then kept current by
+    /// macOS's own transitions (any `NX_SUBTYPE_STICKYKEYS_*` proves on; `OFF` says off). While on,
+    /// hardware record-family `flagsChanged` only echo transitions and never toggle. A hardware
+    /// press with no transition before it proves Sticky Keys went off while its `OFF` was missed.
+    var osStickyKeysOn = false
+    /// A latch or release transition was seen and its echo `flagsChanged` has not arrived yet
+    /// (macOS posts the transition first; the lock has no echo).
+    var awaitingStickyEcho = false
+    var stickyPhase: StickyPhase = .clear
+    /// False from install until a transition from a certain state (a latch from clear, a release,
+    /// `ON`/`OFF`, or a HID key without the flag) proves the phase. Until then a
+    /// lock or release clears a latch or lock made unseen, as the Keybinds help says, and never
+    /// toggles.
+    var stickyPhaseKnown = false
+    /// A record-family key held down without Sticky Keys, per input path: HID input carries the
+    /// merged hardware state, a posted event (Voice Control) only its poster's flags.
+    var hardwareFamilyDown = false
+    var postedFamilyDown = false
+    /// Advanced on every Sticky Keys phase change so a paste candidate read outside the lock can be
+    /// revalidated.
+    var phaseGeneration: UInt64 = 0
   }
 
   package let installation: UInt64
@@ -245,6 +281,7 @@ package final class KeyboardListenerIngress: Sendable {
   package func close() {
     let timers = state.withLock { s -> [RecordGestureEngine.TimerHandle] in
       s.closed = true
+      Self.setStickyPhase(&s, .clear)
       s.pending.removeAll()
       Self.forgetSpace(&s)
       s.sweepPending = nil
@@ -258,6 +295,190 @@ package final class KeyboardListenerIngress: Sendable {
     for timer in timers { timer.cancel() }
   }
 
+  // MARK: - Sticky Keys Toggle tap (#5060)
+
+  /// Enable or disable Sticky Keys Toggle tap for this installation. `osStickyKeysOn` is main's
+  /// preference read at install; macOS's own transitions keep it current from then on.
+  package func setStickyKeysTap(_ enabled: Bool, osStickyKeysOn: Bool = false) {
+    configureStickyKeysTap(enabled: enabled, osStickyKeysOn: osStickyKeysOn)
+  }
+
+  /// Start the dedicated family over after a recording mode or record key change.
+  package func resetStickyTapForConfigChange() {
+    configureStickyKeysTap(enabled: nil, osStickyKeysOn: nil)
+  }
+
+  /// Snapshot the latched or locked record family before an off-lock `StickyKeysStatus.isOn`
+  /// read (#5060). Nil when closed, disabled, clear, or the configuration moved on.
+  package func snapshotStickyPasteCandidate() -> (cgFlag: CGEventFlags, phaseGeneration: UInt64)? {
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
+    return state.withLock { s in
+      guard !s.closed, s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info,
+        s.stickyPhase != .clear
+      else { return nil }
+      return (info.cgFlag, s.phaseGeneration)
+    }
+  }
+
+  /// Revalidate a paste candidate after `StickyKeysStatus.isOn` returned true outside all locks
+  /// (#5060): `cgFlag` iff nothing changed since `snapshotStickyPasteCandidate()`.
+  package func revalidateStickyPasteIgnoredFlags(
+    requiringPhaseGeneration expectedGeneration: UInt64
+  ) -> CGEventFlags {
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
+    return state.withLock { s in
+      guard !s.closed, s.stickyTapEnabled, s.phaseGeneration == expectedGeneration,
+        let info = stickyInfo, s.stickyFamily == info, s.stickyPhase != .clear
+      else { return [] }
+      return info.cgFlag
+    }
+  }
+
+  private static func stickyRecordKey(
+    _ classification: RecordGestureEngine.ListenerClassification
+  ) -> StickyKeysModifierPolicy.FamilyInfo? {
+    guard classification.mode == .toggle,
+      classification.configuration.armed.contains(.record),
+      classification.configuration.bindings.stickyRecordTapEnabled
+    else { return nil }
+    return StickyKeysModifierPolicy.familyInfo(for: classification.configuration.bindings.record)
+  }
+
+  private static func setStickyPhase(_ s: inout State, _ phase: StickyPhase) {
+    s.stickyPhase = phase
+    s.phaseGeneration &+= 1
+  }
+
+  private func configureStickyKeysTap(enabled: Bool?, osStickyKeysOn: Bool?) {
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
+    state.withLock { s in
+      guard !s.closed else { return }
+      if let enabled { s.stickyTapEnabled = enabled }
+      if let osStickyKeysOn { s.osStickyKeysOn = osStickyKeysOn }
+      Self.setStickyPhase(&s, .clear)
+      s.stickyPhaseKnown = false
+      s.awaitingStickyEcho = false
+      s.hardwareFamilyDown = false
+      s.postedFamilyDown = false
+      s.stickyFamily = s.stickyTapEnabled ? stickyInfo : nil
+      guard let info = s.stickyFamily else { return }
+      // The family is dedicated from now on: forget any hold the ordinary path was tracking.
+      s.tracker.forgetModifierFamily(info.flag)
+      s.routes.removeValue(forKey: info.leftKeyCode)
+      s.routes.removeValue(forKey: info.rightKeyCode)
+    }
+  }
+
+  /// The dedicated family's Toggle press, queued for main.
+  private func queueStickyToggle(
+    _ s: inout State, _ info: StickyKeysModifierPolicy.FamilyInfo,
+    _ classification: RecordGestureEngine.ListenerClassification, isUnlock: Bool
+  ) {
+    var edge = mainEdge(.record, info.keyCode, isPress: true, classification.generation)
+    edge.translateEligibilityRevision = classification.translateEligibilityRevision
+    edge.isStickyUnlockToggle = isUnlock
+    s.pending.append(.main(edge))
+  }
+
+  /// One macOS Sticky Keys transition (#5060). Each physical tap of the record family produces
+  /// exactly one: latch, lock, then the unlock release. A release that typing caused follows a
+  /// latch, not a lock, and is no tap. Never consumed.
+  private func ingestStickyKeysTransition(_ event: KeyEventValue) -> KeyboardEventDisposition {
+    guard !event.isOurs, let subtype = event.stickyKeysSubtype else { return .pass }
+    let classification = engine.listenerClassification()
+    let stickyInfo = Self.stickyRecordKey(classification)
+    state.withLock { s in
+      guard !s.closed, s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info else {
+        return
+      }
+      let transition = StickyKeysModifierPolicy.stickyTransition(subtype: subtype, family: info.flag)
+      s.osStickyKeysOn = subtype != StickyKeysModifierPolicy.stickyKeysOffSubtype
+      switch transition {
+      case .latched:
+        Self.setStickyPhase(&s, .latched)
+        s.stickyPhaseKnown = true
+        s.awaitingStickyEcho = true
+        queueStickyToggle(&s, info, classification, isUnlock: false)
+      case .locked:
+        Self.setStickyPhase(&s, .locked)
+        s.awaitingStickyEcho = false
+        if s.stickyPhaseKnown { queueStickyToggle(&s, info, classification, isUnlock: false) }
+      case .released:
+        let toggles = s.stickyPhase == .locked && s.stickyPhaseKnown
+        Self.setStickyPhase(&s, .clear)
+        s.stickyPhaseKnown = true
+        s.awaitingStickyEcho = true
+        if toggles { queueStickyToggle(&s, info, classification, isUnlock: true) }
+      case .reset:
+        Self.setStickyPhase(&s, .clear)
+        s.stickyPhaseKnown = true
+        s.awaitingStickyEcho = false
+        s.hardwareFamilyDown = false
+      case nil:
+        break
+      }
+    }
+    drain()
+    return .pass
+  }
+
+  /// A dedicated record-family `flagsChanged` (#5060), always consumed. With macOS Sticky Keys on,
+  /// a HID one only echoes a transition `ingestStickyKeysTransition` already handled. Otherwise a
+  /// press toggles when no key of the family was down on that input path, so a Left+Right overlap
+  /// or a second press while one is held never toggles twice.
+  private func ingestStickyFamilyModifier(
+    _ s: inout State, _ event: KeyEventValue, _ info: StickyKeysModifierPolicy.FamilyInfo,
+    _ classification: RecordGestureEngine.ListenerClassification
+  ) {
+    let down = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
+    if event.isHardwareHID {
+      if s.osStickyKeysOn {
+        if s.awaitingStickyEcho {
+          s.awaitingStickyEcho = false
+          return
+        }
+        // A press macOS posted no transition for: Sticky Keys is off now (its OFF was missed,
+        // say while the tap was disabled). Handle it as a plain press.
+        guard down else { return }
+        s.osStickyKeysOn = false
+      }
+      if down, !s.hardwareFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
+      s.hardwareFamilyDown = down
+    } else {
+      if down, !s.postedFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
+      s.postedFamilyDown = down
+    }
+  }
+
+  /// The family bits to strip from a HID key, modifier or click while the family is latched, locked
+  /// or held, or nil. A HID key without the family flag proves the family is up, which repairs a
+  /// phase whose release was missed.
+  private static func stickyStripBits(
+    _ s: inout State, _ event: KeyEventValue, _ info: StickyKeysModifierPolicy.FamilyInfo,
+    repairFromHID: Bool
+  ) -> UInt64? {
+    guard s.stickyTapEnabled, s.stickyFamily == info else { return nil }
+    // A posted event (Voice Control, a utility's Control-click) carries only its poster's flags,
+    // never the keyboard's latch (measured for keys): its modifier is the poster's own, so leave it.
+    guard event.isHardwareHID else { return nil }
+    let familyOn = (event.rawFlags & UInt64(info.flag.rawValue)) != 0
+    if !familyOn {
+      if repairFromHID {
+        if s.stickyPhase != .clear { setStickyPhase(&s, .clear) }
+        s.stickyPhaseKnown = true
+        s.hardwareFamilyDown = false
+      }
+      return nil
+    }
+    if s.stickyPhase == .clear, !s.hardwareFamilyDown {
+      // HID input carrying the family flag while Sticky Keys is on: a latch or lock made before
+      // this listener saw its transition (install, tap gap). Treat it as latched, with no toggle.
+      guard s.osStickyKeysOn else { return nil }
+      setStickyPhase(&s, .latched)
+    }
+    return info.stripBits
+  }
+
   // MARK: - Input (listener thread)
 
   /// One listener event, synchronously on the listener's thread. The answer says whether the event
@@ -266,11 +487,16 @@ package final class KeyboardListenerIngress: Sendable {
   package func receive(_ event: KeyEventValue) -> KeyboardEventDisposition {
     switch event.kind {
     case .flagsChanged:
-      ingest(event)
+      return ingest(event)
+    case .mouseClick:
+      return ingestMouseClick(event)
+    case .stickyKeysTransition:
+      return ingestStickyKeysTransition(event)
     case .tapReenabled:
       // Keys may have moved while the tap was off: the next two sweeps decide. A consumed Space's
       // key-up may have been lost with them, so its suppression ends here (fail open).
       forgetSpaceLocked()
+      handleStickyGap(eventsLost: true)
       restartConfirmation()
       requestOrdinaryResync()
       resyncOrdinaryIfNeeded(except: nil)
@@ -283,6 +509,7 @@ package final class KeyboardListenerIngress: Sendable {
     case .secureInputChanged:
       // Leaving Secure Input: key-ups may have been hidden (plan A2). Entering changes nothing
       // for modifiers; for ordinary keys both edges are boundaries, read now.
+      handleStickyGap(eventsLost: false)
       guard let enabled = event.secureInput?.enabled else { return .pass }
       forgetSpaceLocked()
       if !enabled { restartConfirmation() }
@@ -292,8 +519,25 @@ package final class KeyboardListenerIngress: Sendable {
       return ingestOrdinary(event)
     case .stormStopped, .accessRevoked:
       forgetSpaceLocked()
+      state.withLock { s in
+        Self.setStickyPhase(&s, .clear)
+        s.hardwareFamilyDown = false
+        s.postedFamilyDown = false
+      }
     }
     return .pass
+  }
+
+  /// Family key-ups may have been missed in a gap: forget held family keys, so the next press
+  /// toggles (#5060). The Sticky Keys phase stays: macOS's next transition corrects it (most gaps
+  /// miss no tap, Known limit 2c). Only a disabled tap loses events: an echo due then was lost
+  /// with them, while a Secure Input change mid-tap still delivers its echo.
+  private func handleStickyGap(eventsLost: Bool) {
+    state.withLock { s in
+      if eventsLost { s.awaitingStickyEcho = false }
+      s.hardwareFamilyDown = false
+      s.postedFamilyDown = false
+    }
   }
 
   /// End any Space suppression and forget the physical Space press (recovery boundaries).
@@ -319,14 +563,23 @@ package final class KeyboardListenerIngress: Sendable {
   /// One modifier event. Every admitted event advances the input sequence, which also restarts the
   /// sweep's two-reading count: an event the tracker could not place (a duplicate press, a release of
   /// a key never seen down, aggregate-only evidence for a held key) is left to the next two sweeps.
-  private func ingest(_ event: KeyEventValue) {
-    guard !event.isOurs, event.keyCode != Self.ignoredGlobeKeyCode else { return }
+  private func ingest(_ event: KeyEventValue) -> KeyboardEventDisposition {
+    guard !event.isOurs, event.keyCode != Self.ignoredGlobeKeyCode else { return .pass }
     let handled = clock()
     let classification = engine.listenerClassification()
+    let stickyInfo = Self.stickyRecordKey(classification)
     resyncOrdinaryIfNeeded(except: nil)
-    state.withLock { s in
-      guard !s.closed else { return }
+    let disposition = state.withLock { s -> KeyboardEventDisposition in
+      guard !s.closed else { return .pass }
       s.inputSequence &+= 1
+      // Dedicated Sticky Keys record family (#5060): never tracked as a hold, so reconciliation
+      // sweeps never fabricate releases for a latched or locked key.
+      if s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info,
+        ModifierKeyCodes.flag(for: event.keyCode) == info.flag
+      {
+        ingestStickyFamilyModifier(&s, event, info, classification)
+        return .consume
+      }
       let update = s.tracker.ingest(
         event, handled: handled, configuration: classification.configuration)
       var actions: [Action] = []
@@ -334,9 +587,16 @@ package final class KeyboardListenerIngress: Sendable {
         route(&s, edge, classification, into: &actions)
       }
       s.pending.append(contentsOf: actions)
+      // Another modifier (Shift, say) while the family is latched, locked or held carries the
+      // family flag the consumed family event never showed apps; strip it there too.
+      guard let info = stickyInfo,
+        let bits = Self.stickyStripBits(&s, event, info, repairFromHID: false)
+      else { return .pass }
+      return .passStrippingFlags(bits)
     }
     drain()
     armSweepIfNeeded()
+    return disposition
   }
 
   /// Evidence that events may have been missed: forget any up reading, so a key is released only by
@@ -445,22 +705,32 @@ package final class KeyboardListenerIngress: Sendable {
     let handled = clock()
     let classification = engine.listenerClassification()
     let configuration = classification.configuration
-    let isChord = configuration.bindings.matchesChord(
-      keyCode: event.keyCode, rawFlags: event.rawFlags, armed: configuration.armed)
+    let stickyInfo = Self.stickyRecordKey(classification)
     let isFreshSpaceDown =
       event.kind == .keyDown && !event.isAutorepeat && event.keyCode == Self.spaceKeyCode
-    let heldFlags = isFreshSpaceDown ? Self.heldModifierFamilies(event) : []
     // Read outside `state.withLock` (lock ordering: never acquire engine lock under ingress lock)
     // so a hold that survived listener replacement is still eligible for Space lock.
     let ownedPress = isFreshSpaceDown ? engine.ownedListenerPress : nil
     resyncOrdinaryIfNeeded(except: event.keyCode)
-    let step = state.withLock { s -> SpaceStep in
-      guard !s.closed else { return .none }
+    let (step, strippedBits) = state.withLock { s -> (SpaceStep, UInt64?) in
+      guard !s.closed else { return (.none, nil) }
       s.ordinarySequence &+= 1
+      // A latched, locked or held record family is stripped so typing stays plain (#5060).
+      let strippedBits = stickyInfo.flatMap {
+        Self.stickyStripBits(&s, event, $0, repairFromHID: true)
+      }
+      let effectiveRawFlags = event.rawFlags & ~(strippedBits ?? 0)
+      let effectiveEvent = KeyEventValue(
+        kind: event.kind, keyCode: event.keyCode, rawFlags: effectiveRawFlags,
+        timestamp: event.timestamp, isAutorepeat: event.isAutorepeat, isOurs: event.isOurs,
+        isHardwareHID: event.isHardwareHID)
+      let isChord = configuration.bindings.matchesChord(
+        keyCode: effectiveEvent.keyCode, rawFlags: effectiveRawFlags, armed: configuration.armed)
+      let heldFlags = isFreshSpaceDown ? Self.heldModifierFamilies(effectiveEvent) : []
       var tail = false
       var press: UInt64?
-      if event.keyCode == Self.spaceKeyCode {
-        switch (event.kind, event.isAutorepeat) {
+      if effectiveEvent.keyCode == Self.spaceKeyCode {
+        switch (effectiveEvent.kind, effectiveEvent.isAutorepeat) {
         case (.keyDown, true):
           tail = s.suppressedSpace != nil && s.suppressedSpace == s.spacePress
         case (.keyDown, false):
@@ -477,9 +747,10 @@ package final class KeyboardListenerIngress: Sendable {
           break
         }
       }
-      let fresh = s.tracker.ingestOrdinary(event, handled: handled)
-      guard fresh, !isChord else { return tail ? .tail : .none }
-      let input = RecordGesture.InputTime.accepting(stamp: event.timestamp, handled: handled)
+      let fresh = s.tracker.ingestOrdinary(effectiveEvent, handled: handled)
+      guard fresh, !isChord else { return (tail ? .tail : .none, strippedBits) }
+      let input = RecordGesture.InputTime.accepting(
+        stamp: effectiveEvent.timestamp, handled: handled)
       if isFreshSpaceDown, !heldFlags.isEmpty, let press {
         var heldBareRecordFlags: NSEvent.ModifierFlags = []
         // Armed roles only (#5005 §3.9): a greyed Record and translate key never makes Space a lock.
@@ -501,17 +772,19 @@ package final class KeyboardListenerIngress: Sendable {
               input: input, heldModifierFlags: heldFlags,
               otherBareRecordFlagsDown: heldBareRecordFlags,
               generation: classification.generation, token: token))
-          return .lock(token: token, press: press)
+          return (.lock(token: token, press: press), strippedBits)
         }
       }
       s.pending.append(.otherKey(input: input))
-      return .none
+      return (.none, strippedBits)
     }
+    let passDisposition: KeyboardEventDisposition =
+      strippedBits.map { .passStrippingFlags($0) } ?? .pass
     switch step {
     case .none:
       drain()
       armSweepIfNeeded()
-      return .pass
+      return passDisposition
     case .tail:
       drain()
       armSweepIfNeeded()
@@ -519,7 +792,7 @@ package final class KeyboardListenerIngress: Sendable {
     case .lock(let token, let press):
       let accepted = drain(receiptFor: token)
       armSweepIfNeeded()
-      guard accepted else { return .pass }
+      guard accepted else { return passDisposition }
       afterHeldLockAcceptedForTesting?()
       // Finalize in one critical section: still open, still the same physical press, and the
       // tracker still holds Space (a reading may have proved it up since). Never takes the engine
@@ -527,10 +800,23 @@ package final class KeyboardListenerIngress: Sendable {
       return state.withLock { s -> KeyboardEventDisposition in
         guard !s.closed, s.spacePress == press,
           s.tracker.ordinaryDown[Self.spaceKeyCode] != nil
-        else { return .pass }
+        else { return passDisposition }
         s.suppressedSpace = press
         return .consume
       }
+    }
+  }
+
+  /// Discrete mouse click handling (#5060): strips a latched, locked or held record family in
+  /// place; never consumes clicks and never changes the Sticky Keys phase.
+  private func ingestMouseClick(_ event: KeyEventValue) -> KeyboardEventDisposition {
+    guard !event.isOurs else { return .pass }
+    let stickyInfo = Self.stickyRecordKey(engine.listenerClassification())
+    return state.withLock { s -> KeyboardEventDisposition in
+      guard !s.closed, let info = stickyInfo,
+        let bits = Self.stickyStripBits(&s, event, info, repairFromHID: false)
+      else { return .pass }
+      return .passStrippingFlags(bits)
     }
   }
 
@@ -651,7 +937,8 @@ package final class KeyboardListenerIngress: Sendable {
       let refusal = engine.ingestFromListener(
         role: role, keyCode: keyCode, isPress: isPress, input: input, generation: generation,
         installation: installation, recovery: recovery, onlyAttempt: onlyAttempt,
-        ordinaryKeyHeld: ordinaryKeyHeld, translateEligibilityRevision: translateEligibilityRevision)
+        ordinaryKeyHeld: ordinaryKeyHeld, translateEligibilityRevision: translateEligibilityRevision
+      )
       if isPress, refusal == .ordinaryKeyHeld {
         observe(.startRefusedKeyHeld(role: role, keyCode: keyCode))
       }
@@ -822,7 +1109,8 @@ package final class KeyboardListenerIngress: Sendable {
 
   /// The observation for the first `removed` > 0 of `kind` in this installation, marking it
   /// reported; nil otherwise.
-  private static func firstStale(_ s: inout State, _ kind: StaleKind, removed: Int) -> Observation? {
+  private static func firstStale(_ s: inout State, _ kind: StaleKind, removed: Int) -> Observation?
+  {
     guard removed > 0, s.staleReported.insert(kind).inserted else { return nil }
     return .staleKeyCleared(kind)
   }

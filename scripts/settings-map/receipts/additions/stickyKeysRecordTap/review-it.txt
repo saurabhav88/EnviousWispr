@@ -1,0 +1,12 @@
+{
+  "language": "it",
+  "title": "avvia e ferma la dettatura con un tocco usando Tasti singoli",
+  "words": [
+    "Tasti singoli",
+    "Sticky Keys"
+  ],
+  "phrases": [
+    "avviare e fermare la dettatura con Tasti singoli premendo solo Opzione o Ctrl",
+    "alt o ctrl resta bloccato dopo aver premuto il tasto della dettatura"
+  ]
+}

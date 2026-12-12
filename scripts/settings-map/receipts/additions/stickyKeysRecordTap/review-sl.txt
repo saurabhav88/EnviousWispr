@@ -1,0 +1,9 @@
+{
+  "language": "sl",
+  "title": "lepljive tipke: en pritisk za začetek snemanja, drugi za konec",
+  "words": ["lepljive tipke", "sticky keys"],
+  "phrases": [
+    "narekovanje z lepljivimi tipkami",
+    "tipka Option ali Control po narekovanju ostane pritisnjena"
+  ]
+}

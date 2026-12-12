@@ -524,9 +524,21 @@ import Testing
       // neighbouring logical would double-count that setting and leave adoption
       // of this one invisible.
       #expect(SettingsProjection.logicals(for: .escapeRecoveryEnabled) == [.escapeRecovery])
+      #expect(
+        SettingsProjection.logicals(for: .stickyKeysModifierTap) == [.stickyKeysModifierTap])
+      #expect(
+        SettingsProjection.Logical.stickyKeysModifierTap.rawValue == "sticky_keys_modifier_tap")
 
       let (settings, telemetry, box, _) = makeHarness()
       defer { TelemetryService.shared.testEventHook = nil }
+      settings.stickyKeysModifierTap = true
+      telemetry.flush()
+      settings.stickyKeysModifierTap = false
+      telemetry.flush()
+      let stickyDeltas = deltas(box, setting: "sticky_keys_modifier_tap").map {
+        "\($0.stringProps["from"] ?? "nil")->\($0.stringProps["to"] ?? "nil")"
+      }
+      #expect(stickyDeltas == ["off->on", "on->off"])
       #expect(
         SettingsProjection.value(
           for: .recordUnpolishedHotkeyShape, settings: settings, list: CloudModelListSeed.current)

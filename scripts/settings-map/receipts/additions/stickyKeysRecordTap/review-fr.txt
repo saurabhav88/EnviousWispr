@@ -1,0 +1,12 @@
+{
+  "language": "fr",
+  "words": [
+    "touches à auto-maintien",
+    "touches rémanentes",
+    "sticky keys"
+  ],
+  "phrases": [
+    "démarrez et arrêtez la dictée avec les touches à auto-maintien",
+    "appuyez sur Option ou Ctrl pour démarrer ou arrêter la dictée sans que la touche reste verrouillée"
+  ]
+}

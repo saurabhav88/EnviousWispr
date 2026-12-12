@@ -276,13 +276,19 @@ package struct ShortcutBindings: Equatable, Sendable {
   package var quickAdd: ShortcutBinding
   package var pasteLast: ShortcutBinding
   package var copyLast: ShortcutBinding
+  /// True when Sticky Keys single-modifier Toggle tap is enabled in Toggle mode (#5060). Both
+  /// `SettingsManager.shortcutBindings` and `HotkeyService.bindings` compute this from
+  /// `stickyKeysModifierTap && recordingMode == .toggle`, keeping UI warnings, save validation,
+  /// menu hints, and runtime dispatch aligned without polling Universal Access on keypresses.
+  package var stickyRecordTapEnabled: Bool = false
 
   package init(
     record: ShortcutBinding, cancel: ShortcutBinding,
     recordUnpolished: ShortcutBinding = .unbound,
     recordTranslated: ShortcutBinding = .unbound,
     quickAdd: ShortcutBinding,
-    pasteLast: ShortcutBinding, copyLast: ShortcutBinding
+    pasteLast: ShortcutBinding, copyLast: ShortcutBinding,
+    stickyRecordTapEnabled: Bool = false
   ) {
     self.record = record
     self.cancel = cancel
@@ -291,6 +297,14 @@ package struct ShortcutBindings: Equatable, Sendable {
     self.quickAdd = quickAdd
     self.pasteLast = pasteLast
     self.copyLast = copyLast
+    self.stickyRecordTapEnabled = stickyRecordTapEnabled
+  }
+
+  /// The modifier family dedicated across both physical sides to `.record` while Sticky Keys
+  /// Toggle tap is active on bare Option or Control (#5060), or nil otherwise.
+  package var activeStickyRecordFamily: NSEvent.ModifierFlags? {
+    StickyKeysModifierPolicy.activeRecordFamily(
+      enabled: stickyRecordTapEnabled, mode: .toggle, record: record)
   }
 
   /// Whether a key going down with `rawFlags` is one of the configured chord shortcuts Carbon
@@ -417,6 +431,20 @@ package enum ShortcutMatcher {
     ShortcutRole.allCases.prefix { $0 != role }
   }
 
+  /// True when `binding` is a bare modifier in `.record`'s dedicated Sticky Keys family (#5060).
+  /// Under macOS Sticky Keys, `IOHIDKeyboardFilter::makeModifierLeftHanded` rewrites right-hand
+  /// modifiers to left-hand key codes (`61 -> 58`, `62 -> 59`), so both physical sides belong to
+  /// `.record` while `activeStickyRecordFamily` is non-nil.
+  private static func sharesStickyRecordFamily(
+    _ binding: ShortcutBinding, in bindings: ShortcutBindings
+  ) -> Bool {
+    guard binding.isBareModifier,
+      case .keyboard(let keyCode, _) = binding,
+      let family = bindings.activeStickyRecordFamily
+    else { return false }
+    return ModifierKeyCodes.flag(for: keyCode) == family
+  }
+
   /// Whether `role` would answer its own binding, asked of the code that dispatches it.
   ///
   /// **Both arms assume the service is running and cancel may be armed at any moment**, which is the
@@ -491,6 +519,7 @@ package enum ShortcutMatcher {
     for higher in roles(above: role) {
       let other = bindings[higher]
       if carbonEquivalent(binding, other)
+        || (higher == .record && sharesStickyRecordFamily(binding, in: bindings))
         || bareModifier(other, isPrefixOf: binding, within: prefixModifiers)
         || bareModifier(binding, isPrefixOf: other, within: prefixModifiers)
       {
@@ -620,8 +649,11 @@ package enum ShortcutMatcher {
   ) -> ShortcutRole? {
     let bare = ShortcutBinding.keyboard(keyCode: keyCode, modifiers: [])
     guard
-      let matched = ShortcutRole.allCases.first(where: {
-        armed.contains($0) && bindings[$0] == bare
+      let matched = ShortcutRole.allCases.first(where: { role in
+        guard armed.contains(role) else { return false }
+        if bindings[role] == bare { return true }
+        if role == .record, sharesStickyRecordFamily(bare, in: bindings) { return true }
+        return false
       })
     else { return nil }
     // REFUSE when this modifier is also the first half of a HIGHER armed role's chord.
@@ -729,8 +761,16 @@ extension ShortcutMatcher {
     if reservedSystemChords.contains(where: { carbonEquivalent($0, proposed) }) {
       return .systemShortcut
     }
+    var candidate = bindings
+    candidate[role] = proposed
     for other in ShortcutRole.allCases where other != role {
       if carbonEquivalent(proposed, bindings[other]) { return .sameAs(other) }
+      if role == .record || other == .record,
+        sharesStickyRecordFamily(proposed, in: candidate),
+        sharesStickyRecordFamily(bindings[other], in: candidate)
+      {
+        return .sameAs(other)
+      }
     }
     for other in roles(above: role) {
       let existing = bindings[other]

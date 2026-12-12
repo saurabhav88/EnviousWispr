@@ -1,11 +1,50 @@
+import AppKit
 import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
+
+/// Single visibility predicate shared by `KeybindsSettingsView` and `SettingsMap` (#5060).
+@MainActor
+enum KeybindsSettingsVisibility {
+  enum StickyTapNote: Equatable {
+    case suggestEnable
+    case needsToggleMode
+    case needsBareOptionOrControl
+    case stickyKeysCurrentlyOff
+  }
+
+  static func showsStickyKeysTap(settings: SettingsManager, stickyKeysOn: Bool) -> Bool {
+    settings.stickyKeysModifierTap
+      || (stickyKeysOn
+        && settings.recordingMode == .toggle
+        && StickyKeysModifierPolicy.isSupportedBareModifier(settings.shortcutBindings.record))
+  }
+
+  static func stickyTapNote(settings: SettingsManager, stickyKeysOn: Bool) -> StickyTapNote? {
+    if !settings.stickyKeysModifierTap {
+      return stickyKeysOn ? .suggestEnable : nil
+    }
+    if settings.recordingMode != .toggle {
+      return .needsToggleMode
+    }
+    if !StickyKeysModifierPolicy.isSupportedBareModifier(settings.shortcutBindings.record) {
+      return .needsBareOptionOrControl
+    }
+    return stickyKeysOn ? nil : .stickyKeysCurrentlyOff
+  }
+}
 
 /// Two compact sections; shortcut persistence and capture remain with their existing owners.
 struct KeybindsSettingsView: View {
   @Environment(SettingsManager.self) private var settings
   @Environment(DictationRuntime.self) private var dictationRuntime
+  private let stickyKeysReader: @Sendable () -> Bool
+  @State private var stickyKeysOn: Bool
+
+  init(stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn }) {
+    self.stickyKeysReader = stickyKeysReader
+    self._stickyKeysOn = State(initialValue: stickyKeysReader())
+  }
 
   var body: some View {
     @Bindable var settings = settings
@@ -41,6 +80,30 @@ struct KeybindsSettingsView: View {
             help: KeybindsSettingsCopy.recordHelp,
             role: .record
           )
+        }
+        if KeybindsSettingsVisibility.showsStickyKeysTap(
+          settings: settings, stickyKeysOn: stickyKeysOn)
+        {
+          BrandedRow {
+            SettingsRow(
+              map: .id(.stickyKeysRecordTap),
+              icon: "accessibility",
+              help: KeybindsSettingsCopy.stickyTapHelp
+            ) {
+              Toggle("", isOn: $settings.stickyKeysModifierTap)
+                .labelsHidden()
+                .toggleStyle(BrandedToggleStyle())
+                .fixedSize()
+                .accessibilityLabel(Text(KeybindsSettingsCopy.stickyTapTitle))
+            }
+            .rowStatus {
+              if let note = KeybindsSettingsVisibility.stickyTapNote(
+                settings: settings, stickyKeysOn: stickyKeysOn)
+              {
+                StickyKeysTapStatusLine(note: note)
+              }
+            }
+          }
         }
         BrandedRow {
           KeybindSettingsRow(
@@ -108,6 +171,42 @@ struct KeybindsSettingsView: View {
       }
     }
     .environment(\.settingsPR1Density, true)
+    .onAppear { stickyKeysOn = stickyKeysReader() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in
+      stickyKeysOn = stickyKeysReader()
+    }
+    .onReceive(
+      DistributedNotificationCenter.default().publisher(
+        for: Notification.Name("UniversalAccessDomainChangedNotification"))
+    ) { _ in
+      stickyKeysOn = stickyKeysReader()
+    }
+  }
+}
+
+private struct StickyKeysTapStatusLine: View {
+  let note: KeybindsSettingsVisibility.StickyTapNote
+
+  var body: some View {
+    switch note {
+    case .suggestEnable:
+      Text(KeybindsSettingsCopy.stickyTapSuggestEnable)
+        .font(.stRowHelper).foregroundStyle(.stAccent)
+        .fixedSize(horizontal: false, vertical: true)
+    case .needsToggleMode:
+      Text(KeybindsSettingsCopy.stickyTapNeedsToggle)
+        .font(.stRowHelper).foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    case .needsBareOptionOrControl:
+      Text(KeybindsSettingsCopy.stickyTapNeedsBareModifier)
+        .font(.stRowHelper).foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    case .stickyKeysCurrentlyOff:
+      Text(KeybindsSettingsCopy.stickyTapStickyKeysOff)
+        .font(.stRowHelper).foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
   }
 }
 
@@ -119,6 +218,19 @@ enum KeybindsSettingsCopy {
   static let recordTitle: LocalizedStringResource = "Start / stop recording"
   static let recordShort: LocalizedStringResource = "Click Change to choose the keys you use."
   static let recordHelp: LocalizedStringResource = "This keybind starts and stops recording."
+  static let stickyTapTitle: LocalizedStringResource = "Sticky Keys: one tap starts and stops"
+  static let stickyTapShort: LocalizedStringResource =
+    "Use a single Option or Control key in Toggle mode with macOS Sticky Keys."
+  static let stickyTapHelp: LocalizedStringResource =
+    "Lets a bare Option or Control key work with macOS Sticky Keys when Recording mode is Toggle and Start / stop recording is set to Option or Control. While this switch is on, both the left and right keys of that modifier act as your recording key, so another shortcut on the opposite side becomes inactive. If Option or Control was already latched or locked before EnviousWispr started listening, tap it once or twice to clear it first."
+  static let stickyTapSuggestEnable: LocalizedStringResource =
+    "macOS Sticky Keys is on. Turn this on so one tap starts and stops recording."
+  static let stickyTapNeedsToggle: LocalizedStringResource =
+    "Standing by: switch Recording mode above to Toggle to use this."
+  static let stickyTapNeedsBareModifier: LocalizedStringResource =
+    "Standing by: set Start / stop recording above to a single Option or Control key to use this."
+  static let stickyTapStickyKeysOff: LocalizedStringResource =
+    "macOS Sticky Keys is currently off. Both sides of your recording key still start and stop recording while this switch is on."
   static let recordUnpolishedTitle: LocalizedStringResource = "Record without AI Polish"
   static let recordUnpolishedShort: LocalizedStringResource =
     "Optional. Skips AI Polish for one dictation."

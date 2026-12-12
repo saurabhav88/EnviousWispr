@@ -108,6 +108,7 @@ final class HotkeyController {
     hotkeyService.copyLastModifiers = settings.copyLastModifiers
     hotkeyService.toggleKeyCode = settings.toggleKeyCode
     hotkeyService.toggleModifiers = settings.toggleModifiers
+    hotkeyService.stickyKeysModifierTap = settings.stickyKeysModifierTap
     hotkeyService.recordUnpolishedBinding = settings.recordUnpolishedBinding
     // #5005: eligibility first, so the saved Record and translate binding is never armed for a
     // model that cannot translate, even for the moment between the two assignments.

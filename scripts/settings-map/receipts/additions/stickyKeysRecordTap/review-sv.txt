@@ -1,0 +1,11 @@
+{
+  "language": "sv",
+  "title": "tröga tangenter: ett tryck startar, nästa stoppar",
+  "words": [
+    "sticky keys"
+  ],
+  "phrases": [
+    "starta och stoppa diktering med tröga tangenter",
+    "alt eller ctrl fastnar efter diktering"
+  ]
+}

@@ -175,7 +175,8 @@
     "EnviousWisprTests/PipelineStateChangeHandlerFactoryCopyTests": 0.359027,
     "EnviousWisprTests/WhatsNewContentTests": 0.3326,
     "EnviousWisprTests/DiagnosticsDiaryTests": 0.328768,
-    "EnviousWisprTests/LivePreviewEnglishSpellingTests": 0.305478
+    "EnviousWisprTests/LivePreviewEnglishSpellingTests": 0.305478,
+    "EnviousWisprTests/StickyKeysPasteModifierTests": 0.05
   },
   "blocks": [
     {
@@ -1563,6 +1564,16 @@
         {
           "suite": "EnviousWisprTests/SubtitleExportFlowTests",
           "file": "Tests/EnviousWisprTests/App/SubtitleExportFlowTests.swift"
+        }
+      ]
+    },
+    {
+      "name": "services/StickyKeysPasteModifierTests",
+      "reason": "In-memory RecordingDesktopHotkeyEffects, StickyPasteAllowanceBox, and UUID-isolated TestDefaults only; mutates no global PasteService state (#5060).",
+      "suites": [
+        {
+          "suite": "EnviousWisprTests/StickyKeysPasteModifierTests",
+          "file": "Tests/EnviousWisprTests/Services/StickyKeysPasteModifierTests.swift"
         }
       ]
     }

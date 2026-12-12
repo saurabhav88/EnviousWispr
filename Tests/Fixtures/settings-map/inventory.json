@@ -2270,6 +2270,25 @@
    }
   },
   {
+   "id": "stickyKeysRecordTap",
+   "kind": "setting",
+   "destination": {
+    "page": "keybinds"
+   },
+   "disposition": "mapped",
+   "parent": "section.keybindsRecording",
+   "target": "stickyKeysRecordTap",
+   "fallbacks": [
+    "recordKeybind"
+   ],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Use a single Option or Control key in Toggle mode with macOS Sticky Keys."
+   }
+  },
+  {
    "id": "recordUnpolishedKeybind",
    "kind": "setting",
    "destination": {

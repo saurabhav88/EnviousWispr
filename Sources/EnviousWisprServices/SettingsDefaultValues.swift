@@ -135,6 +135,9 @@ enum SettingsDefaultValues {
   /// that losing a dictation you meant to keep is the more expensive mistake, and
   /// the pill offers the recovery rather than performing it.
   static let escapeRecoveryEnabled = true
+  /// Sticky Keys single-modifier Toggle tap (#5060): opt-in, OFF by default so standard
+  /// Push-to-Talk and Toggle users see zero change in listener mask or modifier handling.
+  static let stickyKeysModifierTap = false
 
   static let wordCorrectionEnabled = true
   static let switchingCardHiddenOnYourWords = false

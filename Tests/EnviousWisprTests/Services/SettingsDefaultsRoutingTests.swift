@@ -304,6 +304,22 @@ struct SettingsDefaultsRoutingTests {
     #expect(matchingChanges == 1)
   }
 
+  @Test("Sticky Keys Toggle tap defaults OFF, persists ON, notifies, and belongs to unified keys")
+  func stickyKeysModifierTapDefaultsAndPersists() {
+    let suite = Self.freshSuite()
+    let settings = SettingsManager(defaults: suite)
+    #expect(settings.stickyKeysModifierTap == false)
+    #expect(suite.object(forKey: "stickyKeysModifierTap") == nil)
+    #expect(
+      SettingsManager.unifiedDefaultsKeys.filter { $0 == "stickyKeysModifierTap" }.count == 1)
+    var changes = 0
+    settings.onChange = { if case .stickyKeysModifierTap = $0 { changes += 1 } }
+    settings.stickyKeysModifierTap = true
+    #expect(changes == 1)
+    #expect(suite.object(forKey: "stickyKeysModifierTap") as? Bool == true)
+    #expect(SettingsManager(defaults: suite).stickyKeysModifierTap == true)
+  }
+
   // MARK: - Privacy switches (#3269)
 
   /// Both switches ship ON and the user opts out (founder 2026-09-28). A fresh install

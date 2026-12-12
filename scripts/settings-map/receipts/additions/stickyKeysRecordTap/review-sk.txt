@@ -1,0 +1,9 @@
+{
+  "language": "sk",
+  "title": "lepkavé klávesy: jedno stlačenie spustí diktovanie, ďalšie ho zastaví",
+  "words": ["lepkavé klávesy", "sticky keys"],
+  "phrases": [
+    "spustiť a zastaviť diktovanie klávesom Option alebo Control pri zapnutých lepkavých klávesoch",
+    "aby po diktovaní nezostal aktívny Option ani Control"
+  ]
+}

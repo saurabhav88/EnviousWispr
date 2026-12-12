@@ -54,14 +54,15 @@ package struct DesktopHotkeyEvent: Sendable {
   }
 }
 
-/// What the keyboard listener's policy decided about one key event (#3517). `pass` is the rule:
-/// the event continues to the system unchanged. `consume` is the one exception, used only for a
-/// Space press the policy accepted as a hands-free lock (and the repeats and key-up of that same
-/// press), so the app being dictated into never receives it. Only key events can be consumed;
-/// modifier changes and recovery notices always pass.
+/// What the keyboard listener's policy decided about one event (#3517, #5060). `pass` is the rule:
+/// the event continues to the system unchanged. `consume` deletes a Space press that locked a held
+/// push-to-talk take (plus its repeats and key-up) or a dedicated Sticky Keys record modifier's
+/// `flagsChanged` while Sticky Keys Toggle tap is active. `passStrippingFlags` clears latched or
+/// locked Sticky Keys record modifier bits in place on ordinary keys and discrete mouse clicks.
 package enum KeyboardEventDisposition: Sendable, Equatable {
   case pass
   case consume
+  case passStrippingFlags(UInt64)
 }
 
 /// One keyboard event as the listener's event tap saw it, already decoded (#3544 P2).
@@ -74,6 +75,15 @@ package struct KeyEventValue: Sendable, Equatable {
     case flagsChanged
     case keyDown
     case keyUp
+    /// Discrete mouse button press or release (`left/right/otherMouseDown/Up`), tapped only while
+    /// Sticky Keys Toggle tap is active (`stickyKeysTap == true`, #5060) so a latched or
+    /// locked record modifier can be stripped from clicks. `keyCode` is 0, `isAutorepeat` false.
+    case mouseClick
+    /// A macOS Sticky Keys transition (`NX_SYSDEFINED` with an `NX_SUBTYPE_STICKYKEYS_*` subtype,
+    /// `IOLLEvent.h`), tapped only while Sticky Keys Toggle tap is active (#5060). macOS posts one
+    /// per Sticky Keys state change, including the lock tap that has no `flagsChanged`; the
+    /// subtype is in `stickyKeysSubtype`. `keyCode` is 0. Never consumed.
+    case stickyKeysTransition
     /// The listener re-enabled its tap after the OS disabled it (callback timeout or user input).
     /// A recovery notice, not a key transition: `keyCode` and `rawFlags` are 0, `isAutorepeat`
     /// and `isOurs` are false, and `timestamp` is when the listener noticed, or nil. Keys may
@@ -107,12 +117,19 @@ package struct KeyEventValue: Sendable, Equatable {
   package let isAutorepeat: Bool
   /// Posted by this app and marked as ours, so policy can pass it through untouched.
   package let isOurs: Bool
+  /// True when the event came from the HID system (`eventSourceUnixProcessID == 0`) rather than
+  /// a process that posted it, such as macOS Voice Control (#5060). Only HID events pass through
+  /// macOS Sticky Keys; a posted event carries the poster's own flags.
+  package let isHardwareHID: Bool
+  /// The `NX_SUBTYPE_STICKYKEYS_*` subtype, on `.stickyKeysTransition` only; nil otherwise.
+  package let stickyKeysSubtype: Int?
   /// The observed Secure Input state, on `.secureInputChanged` only; nil on every other kind.
   package let secureInput: SecureInputObservation?
 
   package init(
     kind: Kind, keyCode: UInt16, rawFlags: UInt64, timestamp: TimeInterval?,
-    isAutorepeat: Bool = false, isOurs: Bool = false, secureInput: SecureInputObservation? = nil
+    isAutorepeat: Bool = false, isOurs: Bool = false, isHardwareHID: Bool = true,
+    stickyKeysSubtype: Int? = nil, secureInput: SecureInputObservation? = nil
   ) {
     self.kind = kind
     self.keyCode = keyCode
@@ -120,6 +137,8 @@ package struct KeyEventValue: Sendable, Equatable {
     self.timestamp = timestamp
     self.isAutorepeat = isAutorepeat
     self.isOurs = isOurs
+    self.isHardwareHID = isHardwareHID
+    self.stickyKeysSubtype = kind == .stickyKeysTransition ? stickyKeysSubtype : nil
     self.secureInput = kind == .secureInputChanged ? secureInput : nil
   }
 }
@@ -234,6 +253,7 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// the policy does only for a Space that locked a held take (#3517); Carbon owns registered
   /// chords (#3544 P5 D5). A failed start carries its reason. The caller owns reporting policy.
   func installKeyboardListener(
+    stickyKeysTap: Bool,
     _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
   ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure>
 
@@ -261,4 +281,12 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// nothing owned, so double teardown stays safe.
   @discardableResult
   func remove(_ token: DesktopEffectToken) -> Bool
+}
+
+extension DesktopHotkeyEffects {
+  package func installKeyboardListener(
+    _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
+  ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
+    installKeyboardListener(stickyKeysTap: false, sink)
+  }
 }

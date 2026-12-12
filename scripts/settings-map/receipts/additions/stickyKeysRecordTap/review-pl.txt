@@ -1,0 +1,12 @@
+{
+  "language": "pl",
+  "title": "klawisze trwałe: naciśnij Option lub Control, aby rozpocząć lub zatrzymać dyktowanie",
+  "words": [
+    "klawisze trwałe",
+    "sticky keys"
+  ],
+  "phrases": [
+    "jak zacząć i zakończyć dyktowanie samym klawiszem alt lub ctrl przy włączonych klawiszach trwałych",
+    "alt lub ctrl zostaje wciśnięty po zakończeniu dyktowania"
+  ]
+}

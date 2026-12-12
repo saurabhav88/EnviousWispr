@@ -3,6 +3,7 @@ import ApplicationServices
 import Carbon.HIToolbox
 import EnviousWisprCore
 import UniformTypeIdentifiers
+import os
 
 /// Receipt returned by pasteboard copy/publish operations so callers can verify both write
 /// completion and resulting `changeCount` ownership without synchronous content readbacks (#2705).
@@ -3001,10 +3002,58 @@ public enum PasteService {
     case eventCreationFailed
   }
 
-  /// Whether any user modifier key (Command, Control, Option, Shift) is currently held.
+  private static let userModifierMask: CGEventFlags = [
+    .maskCommand, .maskControl, .maskAlternate, .maskShift,
+  ]
+
+  private static let stickyIgnoredFlagsProviderLock =
+    OSAllocatedUnfairLock<@Sendable () -> CGEventFlags>(initialState: { [] })
+
+  /// Install the live Sticky Keys record-modifier allowance provider (#5060). Wired only by
+  /// `LiveApplication` via `WisprBootstrapper` so unit tests never mutate process-global paste
+  /// state.
+  package static func setStickyIgnoredModifierFlagsProvider(
+    _ provider: @escaping @Sendable () -> CGEventFlags
+  ) {
+    stickyIgnoredFlagsProviderLock.withLock { $0 = provider }
+  }
+
+  /// Reset the Sticky Keys record-modifier allowance provider to empty on app termination (#5060).
+  package static func clearStickyIgnoredModifierFlagsProvider() {
+    stickyIgnoredFlagsProviderLock.withLock { $0 = { [] } }
+  }
+
+  /// Pure modifier gate (#5060): returns true when any user modifier (`Command`, `Control`,
+  /// `Option`, `Shift`) outside `ignoring` (narrowed to `.maskAlternate` / `.maskControl`) is set
+  /// in `held`.
+  public static func userModifiersHeld(
+    in held: CGEventFlags, ignoring: CGEventFlags = []
+  ) -> Bool {
+    let allowedIgnore = ignoring.intersection([.maskAlternate, .maskControl])
+    let effectiveMask = userModifierMask.subtracting(allowedIgnore)
+    return !held.intersection(effectiveMask).isEmpty
+  }
+
+  /// Evaluates the Sticky Keys ignored-flags provider FIRST, then samples session modifier flags
+  /// immediately after (#5060). Exposed `package` so unit tests can prove call ordering and
+  /// mid-read invalidation without mutating process-global paste state.
+  package static func evaluateUserModifiersHeld(
+    ignoredFlagsProvider: () -> CGEventFlags,
+    sampleFlags: () -> CGEventFlags
+  ) -> Bool {
+    let ignored = ignoredFlagsProvider()
+    let held = sampleFlags()
+    return userModifiersHeld(in: held, ignoring: ignored)
+  }
+
+  /// Whether any user modifier key (Command, Control, Option, Shift) is currently held, ignoring
+  /// an active Sticky Keys latched/locked Option or Control record modifier revalidated against
+  /// live Universal Access Sticky Keys status (#5060).
   public static func userModifiersHeld() -> Bool {
-    let held = CGEventSource.flagsState(.combinedSessionState)
-    return !held.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty
+    let provider = stickyIgnoredFlagsProviderLock.withLock { $0 }
+    return evaluateUserModifiersHeld(
+      ignoredFlagsProvider: provider,
+      sampleFlags: { CGEventSource.flagsState(.combinedSessionState) })
   }
 
   public enum PasteDispatchResult: Sendable {

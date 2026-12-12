@@ -53,6 +53,8 @@ enum SettingsProjection {
     // off, and whether anyone turns it on decides whether the rest of it earns
     // its keep. On/off only — a shape, never content.
     case escapeRecovery = "escape_recovery"
+    /// #5060: opt-in Sticky Keys single-modifier Toggle tap (`on` / `off`).
+    case stickyKeysModifierTap = "sticky_keys_modifier_tap"
     case wordCorrection = "word_correction"
     case fillerRemoval = "filler_removal"
     case contactsSync = "contacts_sync"
@@ -215,6 +217,7 @@ enum SettingsProjection {
     case .quickAddClipboardFallback: return [.quickAddClipboardFallback]
     case .smartInsertion: return [.smartInsertion]
     case .escapeRecoveryEnabled: return [.escapeRecovery]
+    case .stickyKeysModifierTap: return [.stickyKeysModifierTap]
     case .wordCorrectionEnabled: return [.wordCorrection]
     // #5268: hiding a discovery card is not a preference worth a settings delta (plan §8).
     case .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets: return []
@@ -358,6 +361,7 @@ enum SettingsProjection {
     case .quickAddClipboardFallback: return onOff(settings.quickAddClipboardFallback)
     case .smartInsertion: return onOff(settings.smartInsertion)
     case .escapeRecovery: return onOff(settings.escapeRecoveryEnabled)
+    case .stickyKeysModifierTap: return onOff(settings.stickyKeysModifierTap)
     case .wordCorrection: return onOff(settings.wordCorrectionEnabled)
     case .fillerRemoval: return onOff(settings.fillerRemovalEnabled)
     case .contactsSync: return onOff(settings.contactsSyncOnLaunchEnabled)
