@@ -544,7 +544,7 @@ write_sequence() {
 }
 
 reset_mock_state() {
-  rm -f "$MOCK_STATE_DIR"/*
+  rm -f "${MOCK_STATE_DIR:?}"/*
   printf '0\n' >"$APPCAST_TEST_CLOCK_FILE"
 }
 
