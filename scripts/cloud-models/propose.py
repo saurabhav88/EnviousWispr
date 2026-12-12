@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The weekly cloud model routine's ONE owner of permitted automated list changes (#4353 PR 5,
-D7 Receipt and proposal contract; founder decisions 10-12 and 14). Standard library only,
-offline. It only ever ADDS rows for new models; it never hides, un-hides or edits a row
-(founder decision 14).
+D7 Receipt and proposal contract; founder decisions 10-12). Standard library only, offline.
+It ADDS rows for new models and, from receipt schema 2 (#5339, superseding founder decision 14
+for hiding only), HIDES a visible row whose same-run retirement probe got HTTP 404 after a
+complete catalog omitted it. It never un-hides, deletes, reorders or otherwise edits a row.
 
   propose.py generate --base REV --receipt FILE --context FILE
                       --output-root DIR --result FILE [--repo DIR]
@@ -44,12 +45,15 @@ PUBLIC = "website/public/cloud-models.json"
 BUNDLED = "Sources/EnviousWispr/Resources/cloud-models.json"
 PROVIDERS = ("openAI", "claude", "gemini")
 INPUT_IDS = ("realDictations[0]", "realDictations[1]", "realDictations[2]")
-RECEIPT_SCHEMA = 1
+RECEIPT_SCHEMAS = {1, 2}
 RESULT_SCHEMA = 1
 CONTEXT_SCHEMA = 1
 CONTEXT_FIELDS = ("repository", "workflow", "runID", "runAttempt", "event", "ref", "sourceSHA")
 OUTCOMES = {"success", "partial", "failure", "nochange"}
 PHASES = {"fallback", "screening", "confirmation"}
+# Schema 2 adds this phase: a listed row probed after a complete catalog omitted it (#5339).
+RETIREMENT = "retirement"
+PROVIDER_NAMES = {"openAI": "OpenAI", "claude": "Anthropic", "gemini": "Google"}
 ERROR_CLASSES = {
     "requestRejected", "notAvailable", "keyRejected", "quotaOrRate", "transient",
     "unusableOutput", "harnessRefused", "other",
@@ -211,7 +215,7 @@ def parse_call_id(value, path):
     call = keys(ident["call"], f"{path}.call", ("input", "model", "phase", "provider", "setting"))
     integer(call["input"], f"{path}.call.input", 0, 2)
     string(call["model"], f"{path}.call.model")
-    string(call["phase"], f"{path}.call.phase", PHASES)
+    string(call["phase"], f"{path}.call.phase", PHASES | {RETIREMENT})
     string(call["provider"], f"{path}.call.provider", PROVIDERS)
     setting = keys(call["setting"], f"{path}.call.setting", ("label", "provider"))
     string(setting["label"], f"{path}.call.setting.label")
@@ -253,7 +257,8 @@ def parse_receipt(data):
         "schema", "provenance", "observedAt", "list", "inputs", "outcome", "providers", "calls",
         "physicalRequests", "logicalCalls", "physicalExchanges", "unrecordedExchanges", "refusals",
         "publicationReady"))
-    if integer(receipt["schema"], "receipt.schema", 1) != RECEIPT_SCHEMA:
+    schema = integer(receipt["schema"], "receipt.schema", 1)
+    if schema not in RECEIPT_SCHEMAS:
         raise Refused("receipt.schema is not supported")
     provenance = keys(receipt["provenance"], "receipt.provenance", (), CONTEXT_FIELDS)
     for field in CONTEXT_FIELDS:
@@ -307,6 +312,8 @@ def parse_receipt(data):
         raise Refused("receipt.physicalExchanges does not match physicalRequests")
     if len(physical) != len(calls) + receipt["unrecordedExchanges"] or not set(calls) <= set(physical):
         raise Refused("receipt.calls and physicalRequests do not reconcile")
+    if schema == 1 and any(call[3] == RETIREMENT for call, _ in physical):
+        raise Refused("receipt schema 1 has no retirement phase")
     if receipt["logicalCalls"] < len({call for call, _ in physical}):
         raise Refused("receipt.logicalCalls is below the calls that sent requests")
 
@@ -339,10 +346,14 @@ def parse_receipt(data):
     proposes = any("row" in c for p in parsed.values() for c in p["candidates"])
     expected = ("failure" if failed else "partial" if unfinished
                 else "success" if proposes else "nochange")
-    if receipt["outcome"] != expected:
+    # Schema 2: a qualifying hide can also make `success`, and qualification needs the
+    # recorded base, so `plan` finishes this check once the receipt is bound to it.
+    deferred = schema == 2 and expected in ("success", "nochange")
+    if receipt["outcome"] != expected and not (
+            deferred and receipt["outcome"] in ("success", "nochange")):
         raise Refused("receipt.outcome contradicts its own evidence")
     return {"raw": receipt, "observed": observed, "providers": parsed, "calls": calls,
-            "physical": physical}
+            "physical": physical, "deferred": deferred}
 
 
 def parse_candidate(value, path, provider):
@@ -597,6 +608,44 @@ def addition_row(provider, candidate, receipt, base_ids):
     return row, {"op": "add", "provider": provider, "id": model, "setting": chosen, "via": "search"}
 
 
+# MARK: - Evidence for one hide (#5339)
+
+
+def retirement_hides(receipt, base):
+    """The hides this receipt's retirement probes permit, as (row index, summary). A probe
+    the Swift run cannot produce refuses; an ordinary non-qualifying reply hides nothing."""
+    probed = sorted({c[:2] for (c, _) in receipt["physical"] if c[3] == RETIREMENT})
+    rows = {(r["provider"], r["id"]): i for i, r in enumerate(base["models"])}
+    hides = []
+    for provider, model in probed:
+        where = f"{provider}/{model} retirement"
+        if not receipt["providers"][provider]["complete"]:
+            raise Refused(f"{where} has evidence from a failed catalog")
+        if (provider, model) not in rows or base["models"][rows[(provider, model)]]["hidden"]:
+            raise Refused(f"{where} is not a visible row of the recorded base list")
+        row = base["models"][rows[(provider, model)]]
+        label = request_label(provider, row["request"])
+        sent = [(c, a) for (c, a) in receipt["physical"] if c[:2] == (provider, model)]
+        if any(c[3] == RETIREMENT and (c[2], c[4]) != (label, 0) for c, _ in sent):
+            raise Refused(f"{where} is not input 0 with the listed setting")
+        # Exactly one exchange for this model in the whole run, and it is the probe's.
+        if len(sent) != 1 or sent[0][1] != 1 or sent[0][0][3] != RETIREMENT:
+            continue
+        if receipt["calls"].get(sent[0]) != 404:
+            continue
+        if provider == "openAI" and (not row["supportsChatCompletions"]
+                                     or receipt["physical"][sent[0]] != openai_params(label)):
+            continue
+        hides.append((rows[(provider, model)], {"op": "hide", "provider": provider, "id": model}))
+    return hides
+
+
+def hidden_row(row, provider, observed):
+    hidden = dict(row, recommended=False, hidden=True, hiddenReason=(
+        f"{PROVIDER_NAMES[provider]} no longer offers this model (checked {utc_day(observed)})."))
+    return canonical_row(hidden)
+
+
 ROW_ORDER = ("provider", "id", "released", "recommended", "hidden", "hiddenReason", "displayName",
              "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs")
 
@@ -643,11 +692,19 @@ def plan(base_bytes, receipt, context, receipt_sha):
             if candidate["outcome"] in ("pass", "passViaSearch"):
                 additions.append(addition_row(provider, candidate, receipt, rows))
 
+    hides = retirement_hides(receipt, base)
+    if receipt["deferred"] and instrument != ("success" if additions or hides else "nochange"):
+        raise Refused("receipt.outcome contradicts its own evidence")
+
     if instrument == "failure":
         result_ops, document = [], base
     else:
         document = copy.deepcopy(base)
         result_ops = []
+        for index, summary in hides:
+            document["models"][index] = hidden_row(
+                document["models"][index], summary["provider"], observed)
+            result_ops.append(summary)
         for row, summary in additions:
             document["models"].append(canonical_row(row))
             result_ops.append(summary)
