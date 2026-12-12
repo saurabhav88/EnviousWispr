@@ -71,7 +71,7 @@ The routine runs in the claude.ai cloud environment `cloud model stage2`. Do not
 - `date` and `runDate`: the UTC day of the Stage 1 run's own `created_at`. It is never the day Stage 2 processed or edited the record. GitHub keeps the comment's own `created_at` when the comment is edited, so updates in place do not refresh the digest's freshness clock.
 - `providers`: the three configured providers, always `3`, including runs that failed before a receipt (D7's line format).
 - `candidates`: new models the authenticated receipt tested, counted across providers. `0` when no usable receipt exists.
-- `added`: rows the evidenced proposal adds. This is a proposal fact. It does not mean the rows are on main. `0` without usable evidence.
+- `added`: rows the evidenced proposal adds; rows it hides are not counted (#5339), so a hide-only run records `added=0`. This is a proposal fact. It does not mean the rows are on main. `0` without usable evidence.
 - `failed`: candidates whose outcome is `fail` or `notTried`. `0` without usable evidence.
 - `outcome`: the run's own outcome, `verify-run`'s `runOutcome` (`success`, `partial`, `failure`, `nochange`). It is the evidence outcome from `result.json` when the run and its publish job succeeded. It is `failure` when any of these happened, even if the measurement found nothing to change or rows that passed: the run failed, the publish job did not succeed, or the run has no usable evidence (it failed before its receipt, or its artifact is missing). The record keeps the measured counts and the evidence outcome (`receipt.outcome`) separately in its attempt entry.
 - `result`:
@@ -114,8 +114,8 @@ Proven in the cloud (activation run 3, session `cse_018PEvKK1gHsLY4GBHU5GU6N`, 2
 **Output:** a JSON object (schema 1), on stdout and in `<work>/verify-run.json`. It holds:
 - `status` and `reason`
 - `run`: id, attempt, source SHA, event, `createdAt` (the run's creation), `completedAt` (when this attempt's last job finished, or `null` when GitHub does not report it for every job), run status and conclusion, and the `sweep` and `publish` job conclusions
-- `evidence`: artifact, receipt hash, list hash and `proposal`
-- `receipt`: `providers`, `candidates`, `added`, `failed` and `outcome` (the evidence outcome)
+- `evidence`: artifact, receipt hash, list hash and `proposal` (true when the evidence adds rows, hides rows, or both)
+- `receipt`: `providers`, `candidates`, `added` (additions only), `failed` and `outcome` (the evidence outcome)
 - `runOutcome`: the outcome for the run-log receipt (see "Field meanings"); `null` when the result is `temporary` or `refused`
 - `measured`: whether the counts come from authenticated measurement evidence
 

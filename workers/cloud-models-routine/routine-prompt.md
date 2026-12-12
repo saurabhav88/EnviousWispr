@@ -92,7 +92,7 @@ For each run ID and the attempt you are evaluating:
    - **`verified`** (exit 0): the receipt line's `outcome` is `runOutcome`. Keep the `receipt` counts and `receipt.outcome` in the attempt entry.
      - **`run.publish` is not `success`:** record `review-blocked`, reason `publication-failed`, whether or not there is a proposal. A PR may still exist, because it may have been created before a reply was lost. Look it up with step 5 and record it, but never review or merge it through this path.
      - **`evidence.proposal` is false:** record the counts, `result=none`, `state: terminal`. This covers `nochange`, and also `failure` or `partial` with nothing to add or hide.
-     - **`evidence.proposal` is true:** the evidence adds rows, hides rows, or both. Continue below. `added` counts additions only, so a hide-only PR that merges records `added=0 outcome=success result=merged`. The PR body lists the hidden rows.
+     - **`evidence.proposal` is true:** the evidence adds rows, hides rows, or both. Continue below. `added` counts additions only, so a hide-only PR that merges records `added=0` and `result=merged`, with `outcome` still `runOutcome` (for example `success`, or `partial` when a new model failed in the same run). The PR body lists the hidden rows.
 4. Save before acting on a PR. Write the record with `state: pending` (Step 5) before the merge call. If the record already exists, it is reused. Read it back and keep its comment ID.
 5. Find the routine PR for this attempt, in any state:
    ```
