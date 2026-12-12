@@ -42,4 +42,4 @@ AI polish is an optional feature that removes filler words and corrects grammar.
 ### What do EnviousMeet meeting summaries need?
 
 - **EG-M**, our dedicated model for EnviousMeet meeting summaries, is a one-time ~6.5 GB download and runs on Apple Silicon Macs running macOS 14 or later with at least 16 GB of memory.
-- **Apple Intelligence**, **Ollama**, and **OpenAI, Gemini, or Claude** follow the same macOS, memory, internet, and API key requirements listed above.
+- **Apple Intelligence**, **Ollama**, and **OpenAI, Gemini, or Claude** follow the same macOS, memory, internet, and API key requirements listed above. Meeting summaries with Ollama also need **Ollama 0.12.6 or later**.

@@ -45,7 +45,7 @@ If you use a cloud provider for AI Polish, your custom words are sent to it alon
 Exporting creates a file holding your whole custom word list.
 
 1. **Start the export.** On the **Your Words** tab, click **Export your words**.
-2. **Choose the format.** Next to **File format:**, choose **Complete copy for another Mac (.json)** to keep every detail, or **Spreadsheet to edit (.csv)** to work on your words in Numbers or Excel.
+2. **Choose the format.** Next to **File format:**, choose **Complete copy for another Mac (.json)** to keep the exported words' settings and learning dates, or **Spreadsheet to edit (.csv)** to work on your words in Numbers or Excel.
 3. **Save the file.** Choose where on your Mac to store it, then click **Export**.
 
 Use the complete copy to move to a new Mac or keep a backup. The backup EnviousWispr offers before you delete several words is always the complete copy.
@@ -77,7 +77,7 @@ To put a semicolon inside a spelling, write `\;`. To put a backslash inside a sp
 
 **Things to know:**
 
-- A file with two or more columns needs a first row naming its columns. In a one-column list, a first line of exactly `word` or `term`, in lowercase, is read as the column name. Any other first line, such as `Word`, is imported as a word.
+- Use a first row naming the columns if any row has a value in a second or later column. Empty cells at the end of a row are fine. In a one-column list, a first line of `word` or `term`, in lowercase, is read as the column name (spaces around it are ignored). Any other first line, such as `Word`, is imported as a word.
 - A file that uses semicolons between columns also imports, as long as its first row names the columns.
 - When the file is not a valid CSV, or a value in **case_sensitive**, **force_replace**, **self_learning_word**, **priority** or **strictness** cannot be read, the import stops, says what to fix, and adds nothing. An unknown **category** uses the default category.
 - Spellings learned from your edits stay learned through the spreadsheet. Only the complete copy (.json) keeps when each word was learned.

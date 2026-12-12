@@ -25,7 +25,7 @@ In System Settings, the list is **Privacy & Security** > **Accessibility** on ma
 
 ### Accessibility stopped working after it was on
 
-macOS can turn a permission off while an app is running, and a system update sometimes does exactly that. EnviousWispr notices and warns you: the **Auto-paste needs Accessibility** notice when you dictate, a **Paste needs Accessibility permission.** banner above your History, and a warning in the menu bar menu. The banner's **Fix Now** and the menu warning open **App Settings** > **Permissions**. Then follow the steps above.
+macOS can turn a permission off while an app is running, and a system update sometimes does exactly that. EnviousWispr notices and warns you. It shows the **Auto-paste needs Accessibility** notice when the missing permission blocks automatic paste, a **Paste needs Accessibility permission.** banner above your History, and a warning in the menu bar menu. The banner's **Fix Now** and the menu warning open **App Settings** > **Permissions**. Then follow the steps above.
 
 ### The switch is on but nothing pastes
 
