@@ -28,14 +28,28 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "${1:-}" = "--self-test" ]; then
   shift
-  python3 "$PROJECT_ROOT/scripts/xcode-test-self-test.py" "$@"
-  python3 "$PROJECT_ROOT/scripts/local-test-groups-test.py"
-  python3 "$PROJECT_ROOT/scripts/local-test-plan-test.py"
   python3 "$PROJECT_ROOT/scripts/lib/prepare-toolchain-syntax.py" --self-test
-  python3 "$PROJECT_ROOT/scripts/lib/build-folder-lock-test.py"
   python3 "$PROJECT_ROOT/scripts/lib/settings-map-fingerprint.py" --self-test
   python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" --self-test
-  exec python3 "$PROJECT_ROOT/scripts/local-ci-queue-test.py"
+  bash "$PROJECT_ROOT/scripts/lib/ensure-generated-test.sh"
+  if [ "$#" -gt 0 ]; then
+    # Extra arguments (such as --runner PATH) belong to xcode-test-self-test.py:
+    # keep the old one-file-at-a-time order for that baseline comparison.
+    python3 "$PROJECT_ROOT/scripts/xcode-test-self-test.py" "$@"
+    python3 "$PROJECT_ROOT/scripts/local-test-groups-test.py"
+    python3 "$PROJECT_ROOT/scripts/local-test-plan-test.py"
+    python3 "$PROJECT_ROOT/scripts/lib/build-folder-lock-test.py"
+    exec python3 "$PROJECT_ROOT/scripts/local-ci-queue-test.py"
+  fi
+  # The unittest cases each build their own private fixture, so they run side by
+  # side (about 30 s instead of 2.5 minutes of every push preflight).
+  python3 "$PROJECT_ROOT/scripts/lib/parallel-unittest.py" --self-test
+  exec python3 "$PROJECT_ROOT/scripts/lib/parallel-unittest.py" \
+    "$PROJECT_ROOT/scripts/xcode-test-self-test.py" \
+    "$PROJECT_ROOT/scripts/local-test-groups-test.py" \
+    "$PROJECT_ROOT/scripts/local-test-plan-test.py" \
+    "$PROJECT_ROOT/scripts/lib/build-folder-lock-test.py" \
+    "$PROJECT_ROOT/scripts/local-ci-queue-test.py"
 fi
 # #3524: keep the tracked pre-push hook switched on (scripts/githooks/install.sh owns the
 # policy). Silent when it is on; never stops this run.

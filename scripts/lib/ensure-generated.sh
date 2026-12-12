@@ -170,6 +170,7 @@ ew_ensure_generated() {
     # A measurement authority fails CLOSED: an unreadable key regenerates rather
     # than reusing a project we cannot vouch for.
     echo "==> Generating Xcode project (could not compute input key)"
+    ew_drop_generation_stamp "$stamp" || return $?
     ew_run_tuist_generate "$root" || return $?
     return 0
   fi
@@ -189,9 +190,25 @@ ew_ensure_generated() {
     return 0
   fi
 
+  # The old stamp goes BEFORE the generate. A generate that stops halfway leaves a
+  # partial project; with the old stamp still there, a later run of the OLD inputs
+  # (another branch on a backup Mac, which keeps the project between runs) would
+  # reuse that partial project as current.
+  ew_drop_generation_stamp "$stamp" || return $?
   ew_run_tuist_generate "$root" || return $?
   mkdir -p "$(dirname "$stamp")"
   printf '%s\n' "$current" > "$stamp"
+}
+
+# Removes the stamp before a generate and fails when it is still there: callers run
+# without errexit, and a generate that then stopped halfway would leave a partial
+# project beside a stamp that still matches the old inputs.
+ew_drop_generation_stamp() {
+  rm -f "$1" 2>/dev/null || true
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    echo "ERROR: could not remove the project generation stamp $1; not generating" >&2
+    return 1
+  fi
 }
 
 # The ONLY generation call. Deliberately has no environment-variable override:

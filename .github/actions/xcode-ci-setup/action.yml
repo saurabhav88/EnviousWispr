@@ -50,6 +50,17 @@ inputs:
       restoring the wrong objects. ONE writer: cache-warm.yml's warm job.
       Validated before the restore.
     required: true
+  drop-compilation-cache:
+    description: >-
+      'true' only for cache-warm.yml's warm job when it can save (a main
+      push): the restored compilation store is deleted right after the
+      restore, before the validation below, so the saved cache holds one
+      build's objects (keeping every old object had grown it to 18 GB by
+      2026-12-12). An exact hit keeps its store (that key is never saved
+      again). The package checkouts stay restored. Every other caller keeps
+      the store.
+    required: false
+    default: 'false'
 
 outputs:
   cache-primary-key:
@@ -299,6 +310,35 @@ runs:
         done
         echo "==> Xcode cache restore: ${seconds}s, ${kb} KB on disk"
         { echo "seconds=$seconds"; echo "kb=$kb"; } >> "$GITHUB_OUTPUT"
+
+    # The cache writer starts from an empty compilation store (input above). Dropped
+    # before the validation step, which would otherwise spend its time on a store
+    # this job throws away. Not continue-on-error: a store that survives here would
+    # be saved again with every old object.
+    - name: Drop restored compilation cache (cache writer only)
+      shell: bash
+      env:
+        DD: ${{ inputs.derived-data-path }}
+        DROP: ${{ inputs.drop-compilation-cache }}
+        HIT: ${{ steps.xcode-cache.outputs.cache-hit }}
+      run: |
+        set -euo pipefail
+        case "$DROP" in
+          false) echo "==> compilation cache kept (not the cache writer)"; exit 0 ;;
+          true) ;;
+          *) echo "::error::drop-compilation-cache must be 'true' or 'false', got '$DROP'"; exit 1 ;;
+        esac
+        if [ "$HIT" = true ]; then
+          echo "==> compilation cache kept (exact hit: this key is never saved again)"
+          exit 0
+        fi
+        CAS="$GITHUB_WORKSPACE/$DD/CompilationCache.noindex"
+        if [ -e "$CAS" ]; then
+          echo "==> dropping the restored compilation cache ($(du -sh "$CAS" | cut -f1))"
+          find "$CAS" -xdev -delete
+        fi
+        [ ! -e "$CAS" ] || { echo "::error::compilation cache still present at $CAS"; exit 1; }
+        echo "==> compilation cache starts empty"
 
     # #3013, EXPERIMENT (advisory, continue-on-error): validate the restored
     # compilation store in-process, before Xcode does. Measured 2026-09-16 on

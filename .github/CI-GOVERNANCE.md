@@ -29,12 +29,13 @@ Actions updates are grouped into a single PR per week to reduce noise.
 `main` is protected via the `main-protection` ruleset (active). The ruleset
 requires exactly one status check:
 
-- `build-check`: the required aggregate gate (from `pr-check.yml`). It runs
-  `scripts/ci/fast-checks.sh --ci`, the pre-push hook's quick-check list minus the members
-  another job covers (#3524), and is green only when those pass with none skipped and all
-  four lanes it needs succeed:
-  - `build-and-test`: the macOS lane, a Release-configuration build and the full logic
-    suite when the change needs a build (`scripts/ci/classify-changes.sh` decides)
+- `build-check`: the required aggregate gate (from `pr-check.yml`). It is green only when
+  every lane it needs succeeds:
+  - `build-and-test`: the macOS lane, a Release-configuration build and the fixed critical
+    test bundle (#4243) when the change needs a build (`scripts/ci/classify-changes.sh` decides)
+  - `quick-checks`: `scripts/ci/fast-checks.sh --ci`, the pre-push hook's quick-check list
+    minus the members another job covers (#3524), with none skipped; its own job so it runs
+    beside `build-and-test` instead of after it
   - `worker-tests`: the worker unit suites
   - `website-check`: the website build and help checks when `scripts/ci/classify-changes.sh`
     requires website validation
@@ -45,7 +46,7 @@ requires exactly one status check:
     the PR template lists the shapes)
 - Restrict deletions and block force pushes enabled
 
-The drift checks run inside `build-check` (see "Drift detector" below). Strict
+The drift checks run in the `quick-checks` job, which `build-check` requires (see "Drift detector" below). Strict
 "branches up to date before merging" is OFF, so a moved `main` needs no rebase.
 
 Direct pushes to `main` are allowed for the release bot (appcast updates) but
@@ -54,7 +55,8 @@ human changes should go through PRs.
 ## Drift detector
 
 Six `scripts/ci/fast-checks.sh` members, run by the local `pre-push` hook and by the
-required `build-check` job (#3729; until then the weekly `ci-drift-check.yml`). They
+`quick-checks` job that the required `build-check` needs (#3729; until then the weekly
+`ci-drift-check.yml`). They
 fail if:
 
 1. `ci-action-pins`: a workflow or composite action uses an external action not pinned

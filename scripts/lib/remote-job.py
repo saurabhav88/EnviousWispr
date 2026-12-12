@@ -126,7 +126,11 @@ def unlock_keychain():
 def prepare_checkout(checkout, record):
     commit, tree = record["commit"], record["tree"]
     remote_ship.git(checkout, "checkout", "--force", "--detach", commit)
-    remote_ship.git(checkout, "clean", "-ffdx", "-e", ".derivedData", "-e", "build")
+    # The generated project stays between runs: scripts/lib/ensure-generated.sh
+    # reuses it only while its input stamp (in .derivedData) matches this tree and
+    # regenerates otherwise. Deleting it cost every backup-Mac run about 2.5 minutes.
+    remote_ship.git(checkout, "clean", "-ffdx", "-e", ".derivedData", "-e", "build",
+                    "-e", "/Derived/", "-e", "/EnviousWispr.xcodeproj/", "-e", "/EnviousWispr.xcworkspace/")
     if remote_ship.git(checkout, "write-tree") != tree:
         raise SetupError("the checked-out tree differs from the shipped tree")
     if remote_ship.fingerprint(checkout, tree) != record["fingerprint"]:
@@ -206,8 +210,21 @@ def package(checkout, run_dir, run_started):
     latest = Path(checkout) / "build/latest-lane"
     # #5106: only this run's lane; an older lane would lend its host line and retry record.
     if latest.exists() and getattr(latest.resolve().stat(), "st_birthtime", 0) >= run_started:
-        shutil.copytree(latest.resolve(), result / "lane", ignore=shutil.ignore_patterns("*.xcresult"),
-                        dirs_exist_ok=True)
+        shutil.copytree(latest.resolve(), result / "lane", ignore=lane_ignore, dirs_exist_ok=True)
+
+
+def lane_ignore(folder, names):
+    """Leave out result bundles and the test home's caches.
+
+    The test home's Library/Caches holds the machine-learning compile caches the
+    tests build (about 380 MB). Nothing on the dispatching Mac reads them, and
+    copying them back took about 5 minutes of every backup-Mac run.
+    """
+    skip = {name for name in names if name.endswith(".xcresult")}
+    here = Path(folder)
+    if here.name == "Library" and here.parent.name.startswith("test-home.") and "Caches" in names:
+        skip.add("Caches")
+    return skip
 
 
 def run(run_dir, checkout):

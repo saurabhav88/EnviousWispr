@@ -179,10 +179,17 @@ jobs:
       # early warning, not proof about the shipped binary: release.yml runs the same gate on the
       # notarized DMG app, and its launch-on-oldest-macos job launches it. #4243 removed the
       # advisory PR launch job (one macOS runner per PR).
-      # Static, deterministic, seconds; the self-test runs first so a guard that has stopped
-      # inspecting anything fails here rather than passing quietly.
+      # Static, deterministic, seconds. The checker's self-test (about 70 s on the 3-core
+      # runner) proves the CHECKER, not this PR's binary: its verdict changes only with the
+      # checker scripts or the toolchain. So a PR runs it when one of those changes, and
+      # cache-warm.yml runs it on every push to main, which also catches a runner-image change.
+      # The real check below keeps its own live controls (weak/strong detector and parser)
+      # on every PR, so a guard that has stopped inspecting anything still fails here.
       - name: Assert older-macOS launch safety (linkage)
         if: steps.changes.outputs.needs_build == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           # Named explicitly, never `find | head -1`. This job restores a DerivedData cache, so a
@@ -195,7 +202,22 @@ jobs:
           # The self-test drives a single binary (its contract); the real check gets the whole
           # bundle so embedded frameworks are scanned too — dyld loads those at startup, and a
           # strong post-baseline import inside one aborts the process just as surely.
-          ./scripts/ci/check-weak-linked-symbols-test.sh "$APP/Contents/MacOS/EnviousWispr"
+          # A failed diff runs the self-test: every doubt answers "run it".
+          # The self-test reads THIS build's binary (it requires AVFoundation strongly
+          # loaded), so the project's link settings are inputs too: the manifests, the
+          # Tuist helpers and the Release build script.
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- \
+            scripts/ci/check-weak-linked-symbols.sh scripts/ci/check-weak-linked-symbols-test.sh \
+            .github/actions/xcode-ci-setup/action.yml .github/workflows/pr-check.yml \
+            Project.swift Package.swift Package.resolved Tuist.swift Workspace.swift Tuist \
+            scripts/ci/build-for-testing-release.sh)" || changed="diff failed"
+          if [ -n "$changed" ]; then
+            echo "==> linkage checker, toolchain or link-setting inputs changed; running its self-test:"
+            printf '%s\n' "$changed" | sed 's/^/    /'
+            ./scripts/ci/check-weak-linked-symbols-test.sh "$APP/Contents/MacOS/EnviousWispr"
+          else
+            echo "==> linkage checker and toolchain inputs unchanged; its self-test runs in cache-warm.yml on main"
+          fi
           ./scripts/ci/check-weak-linked-symbols.sh "$APP"
 
       # #3013: RUN the suite from the bundles the step above produced. `ew_run_tests`
@@ -534,17 +556,13 @@ jobs:
             --trailers --base "$BASE_SHA" --head "$HEAD_SHA" \
             --repo "$PWD" --checkout "$PWD"
 
-  # Required aggregate gate. This is the ONLY required status check on main
-  # (ruleset main-protection, context "build-check"); keeping the job id
-  # "build-check" preserves that context so no ruleset change is needed (#906).
-  # always() && !cancelled(): runs after the lanes even when one fails (so it can
-  # fail closed), but is skipped when the whole run is cancelled (a superseded
-  # push) so the obsolete SHA shows "cancelled", not a false "Failure".
-  build-check:
-    needs: [build-and-test, worker-tests, website-check, routine-pr-check, recipe-check]
-    if: always() && !cancelled()
+  # The quick, deterministic checks (#3524). Their own job so they run beside
+  # build-and-test instead of after it: inside build-check they waited for the
+  # macOS lane and added about two minutes to every PR. build-check requires
+  # this job, so they stay part of the one required gate.
+  quick-checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -589,8 +607,21 @@ jobs:
           grep -Eq '^==> fast-checks: [1-9][0-9]* members, 0 failed, 0 skipped$' "$RUNNER_TEMP/fast-checks.out" \
             || { echo "::error::fast-checks skipped a member or printed no summary; every tool must exist on this runner"; exit 1; }
 
+  # Required aggregate gate. This is the ONLY required status check on main
+  # (ruleset main-protection, context "build-check"); keeping the job id
+  # "build-check" preserves that context so no ruleset change is needed (#906).
+  # always() && !cancelled(): runs after the lanes even when one fails (so it can
+  # fail closed), but is skipped when the whole run is cancelled (a superseded
+  # push) so the obsolete SHA shows "cancelled", not a false "Failure".
+  build-check:
+    needs: [build-and-test, quick-checks, worker-tests, website-check, routine-pr-check, recipe-check]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
       - name: Require every lane
         env:
+          QUICK: ${{ needs.quick-checks.result }}
           BUILD: ${{ needs.build-and-test.result }}
           WORKER: ${{ needs.worker-tests.result }}
           WEBSITE: ${{ needs.website-check.result }}
@@ -599,11 +630,11 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
-          for pair in "build-and-test=$BUILD" "worker-tests=$WORKER" "website-check=$WEBSITE" "routine-pr-check=$ROUTINE" "recipe-check=$RECIPE"; do
+          for pair in "build-and-test=$BUILD" "quick-checks=$QUICK" "worker-tests=$WORKER" "website-check=$WEBSITE" "routine-pr-check=$ROUTINE" "recipe-check=$RECIPE"; do
             [ "${pair#*=}" = success ] || { echo "::error::lane did not succeed: $pair"; rc=1; }
           done
           [ "$rc" -eq 0 ] || exit 1
-          echo "==> The build-and-test lane, the worker unit suites, the website check, the routine PR check and the recipe check passed."
+          echo "==> The build-and-test lane, the quick checks, the worker unit suites, the website check, the routine PR check and the recipe check passed."
 
       - name: Report build status
         env:
@@ -616,7 +647,7 @@ jobs:
           # after the fail-closed gate above. A missing classification is an
           # error, never "unknown".
           case "$NEEDS_BUILD" in
-            true) STATUS="build-check passed: Release build and the full logic suite ran." ;;
+            true) STATUS="build-check passed: Release build and the critical test bundle ran." ;;
             false) STATUS="build-check passed: change classified as content-only, Swift build and tests intentionally skipped." ;;
             *) echo "::error::missing or invalid build classification: '$NEEDS_BUILD'"; exit 1 ;;
           esac

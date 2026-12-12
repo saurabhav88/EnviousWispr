@@ -26,15 +26,22 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PASS=0
 FAIL=0
 FIXTURE=""
+# Every fixture lives under ONE parent the EXIT trap removes (a trap on the last
+# fixture alone left one folder per case behind on every run).
+FIXTURE_PARENT="$(mktemp -d)"
 
-cleanup() { [ -n "$FIXTURE" ] && [ -d "$FIXTURE" ] && rm -rf "$FIXTURE"; }
+cleanup() {
+  [ -n "$FIXTURE_PARENT" ] && [ -d "$FIXTURE_PARENT" ] || return 0
+  chmod -R u+w "$FIXTURE_PARENT" 2>/dev/null
+  rm -rf "$FIXTURE_PARENT"
+}
 trap cleanup EXIT
 
 # Each fixture is a throwaway tree shaped like a checkout. `COUNT_FILE` is how we
 # observe the subject: the stub appends one line per invocation, so the count is
 # written BY the subject's own call path, never inferred from a marker beside it.
 new_fixture() {
-  FIXTURE="$(mktemp -d)"
+  FIXTURE="$(mktemp -d "$FIXTURE_PARENT/fixture.XXXXXX")"
   mkdir -p "$FIXTURE/Sources/Mod" "$FIXTURE/Tests/ModTests" "$FIXTURE/EnviousWispr.xcodeproj"
   printf 'let x = 1\n' > "$FIXTURE/Sources/Mod/A.swift"
   printf 'let y = 2\n' > "$FIXTURE/Tests/ModTests/ATests.swift"
@@ -221,6 +228,33 @@ broken_count="$(ew_ensure_generated "$FIXTURE" >/dev/null 2>&1; generate_count)"
 eval "$_real_impl"
 check "a BROKEN key computation regenerates (fails closed)" 1 "$broken_count"
 
+# A generate that stops halfway must not leave the OLD stamp behind: a later run
+# of the old inputs would otherwise reuse the partial project as current.
+new_fixture; settle
+printf 'manifest changed\n' > "$FIXTURE/Project.swift"
+_real_gen="$(declare -f ew_run_tuist_generate)"
+ew_run_tuist_generate() { printf 'x\n' >> "$COUNT_FILE"; return 1; }
+ew_ensure_generated "$FIXTURE" >/dev/null 2>&1 || true
+eval "$_real_gen"
+printf 'manifest\n' > "$FIXTURE/Project.swift"
+: > "$COUNT_FILE"
+check "a FAILED generate, then the old inputs again, regenerates" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+# A stamp that cannot be removed stops the generate: without errexit in the caller,
+# a generate that then stopped halfway would sit beside a stamp of the old inputs.
+new_fixture; settle
+printf 'manifest changed\n' > "$FIXTURE/Project.swift"
+chmod a-w "$FIXTURE/.derivedData"
+locked_rc=0
+ew_ensure_generated "$FIXTURE" >/dev/null 2>&1 || locked_rc=$?
+chmod u+w "$FIXTURE/.derivedData"
+if [ "$locked_rc" -ne 0 ]; then
+  PASS=$((PASS + 1)); printf '  PASS  a stamp that cannot be removed fails (exit %s)\n' "$locked_rc"
+else
+  FAIL=$((FAIL + 1)); printf '  FAIL  a stamp that cannot be removed returned 0\n'
+fi
+check "a stamp that cannot be removed generates nothing" 0 "$(generate_count)"
+
 # --- Mutation control -------------------------------------------------------
 # A suite that cannot fail is indistinguishable from one that was deleted. Break
 # the key deliberately and require the no-change twin to go RED. If this control
@@ -240,8 +274,8 @@ fi
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 # Fail closed on an empty run: zero assertions is not a pass.
-if [ "$((PASS + FAIL))" -lt 26 ]; then
-  printf 'ERROR: expected at least 26 assertions, ran %s — the harness did not run fully\n' "$((PASS + FAIL))"
+if [ "$((PASS + FAIL))" -lt 29 ]; then
+  printf 'ERROR: expected at least 29 assertions, ran %s — the harness did not run fully\n' "$((PASS + FAIL))"
   exit 1
 fi
 [ "$FAIL" -eq 0 ] || exit 1

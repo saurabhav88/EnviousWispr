@@ -42,6 +42,8 @@ on:
       # #3019: the phase wrapper and the metrics emitter run in the warm job.
       - 'scripts/lib/ci-phase.sh'
       - 'scripts/ci/ci-metrics.py'
+      - 'scripts/ci/check-weak-linked-symbols.sh'
+      - 'scripts/ci/check-weak-linked-symbols-test.sh'
   workflow_dispatch:
 
 # Shared Xcode-engine constants (#913 PR3).
@@ -182,6 +184,14 @@ jobs:
         with:
           derived-data-path: ${{ env.DERIVED_DATA_PATH }}
           configuration: release-onone
+          # The saved compilation cache must hold ONE build: restoring the previous
+          # main cache and saving it again kept every old object (18 GB by
+          # 2026-12-12, about four minutes of every PR's setup). The action drops
+          # the restored store before validating it; the package checkouts stay.
+          # Cost: this post-merge job compiles cold. Nobody waits on it. Only a run
+          # that can save drops it: a PR self-proof never saves, so it keeps the
+          # restored store and builds warm.
+          drop-compilation-cache: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'true' || 'false' }}
 
       - name: Build for testing (release, Xcode)
         id: release-test-build
@@ -205,6 +215,14 @@ jobs:
             xcode-build-for-testing-release.xcresult
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Measure the compilation cache to be saved
+        if: always() && steps.release-test-build.outcome == 'success'
+        continue-on-error: true
+        env:
+          DD: ${{ env.DERIVED_DATA_PATH }}
+        run: |
+          du -sh "$GITHUB_WORKSPACE/$DD/CompilationCache.noindex" "$GITHUB_WORKSPACE/$DD/SourcePackages" "$GITHUB_WORKSPACE/$DD"/*/SourcePackages 2>/dev/null || true
 
       - name: Stamp cache save start
         id: save-start
@@ -237,9 +255,30 @@ jobs:
             ${{ env.DERIVED_DATA_PATH }}/*/SourcePackages
           key: ${{ steps.setup.outputs.cache-primary-key }}
 
+      # The save's own end time, before the linkage self-test below, so save_s
+      # measures the save alone.
+      - name: Stamp cache save end
+        id: save-end
+        if: always()
+        continue-on-error: true
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # The linkage checker's self-test reads the built binary; pr-check.yml runs it only
+      # when the checker, toolchain or link-setting inputs change; this main-push job
+      # runs it every time, so a runner-image or toolchain change still reaches it.
+      # After the cache save, so a self-test failure stays visible without blocking
+      # publication of a cache the successful build produced.
+      - name: Linkage checker self-test
+        if: always() && steps.release-test-build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          APP="$DERIVED_DATA_PATH/Build/Products/Release/EnviousWispr.app"
+          [ -d "$APP" ] || { echo "FAIL: release app not at $APP" >&2; exit 1; }
+          ./scripts/ci/check-weak-linked-symbols-test.sh "$APP/Contents/MacOS/EnviousWispr"
+
       # #3019: one line of numbers for this job (scripts/ci/ci-metrics.py).
-      # Advisory: never fails the job. Runs after the save so save seconds are
-      # on the line too. restored_kb is the unpacked size; the archive size is
+      # Advisory: never fails the job. Runs after the save so save seconds (from the
+      # save's own start and end stamps) are on the line too. restored_kb is the unpacked size; the archive size is
       # only in the restore step's own log.
       - name: CI metrics
         if: always()
@@ -254,9 +293,12 @@ jobs:
           CAS_KB: ${{ steps.setup.outputs.cas-kb }}
           SAVE_OUTCOME: ${{ steps.cache-save.outcome }}
           SAVE_T0: ${{ steps.save-start.outputs.t }}
+          SAVE_T1: ${{ steps.save-end.outputs.t }}
         run: |
           save_s=""
-          if [[ "$SAVE_T0" =~ ^[0-9]+$ ]] && [ "$SAVE_OUTCOME" != "skipped" ]; then save_s=$(( $(date +%s) - SAVE_T0 )); fi
+          if [[ "$SAVE_T0" =~ ^[0-9]+$ ]] && [[ "$SAVE_T1" =~ ^[0-9]+$ ]] && [ "$SAVE_OUTCOME" != "skipped" ]; then
+            save_s=$(( SAVE_T1 - SAVE_T0 ))
+          fi
           python3 scripts/ci/ci-metrics.py emit \
             --job cache-warm --family release-onone \
             --metrics-file "${EW_CI_METRICS_FILE:-${RUNNER_TEMP:-.}/ew-ci-metrics.env}" \
