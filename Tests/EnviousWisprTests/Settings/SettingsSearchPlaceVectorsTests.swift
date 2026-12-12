@@ -185,7 +185,9 @@ struct SettingsSearchPlaceVectorsTests {
     let snapshots = [
       "en": ("en", ["en"]), "de+en": ("de", ["en", "de"]), "en-names": ("en", [String]()),
     ]
-    // FNV-1a 64 over every similarity's bit pattern, low byte first, in catalog order.
+    // FNV-1a 64 over every reference similarity's bit pattern, low byte first, in catalog order.
+    // Re-captured for the fixed-order reference (enviousm1 fix): the sgemv bits differ between M1
+    // and M5, so the golden no longer hashes them.
     // #5007 re-captured only the score bits: the Dictionary tabs changed the catalog and the
     // place vectors. The meaning-only and fused orders below were left as #5171 captured them.
     // The Enable Dictionary row lost its grey line (founder 2026-12-07): its place text and vector
@@ -208,7 +210,7 @@ struct SettingsSearchPlaceVectorsTests {
         withWords: [String]
       )] = [
         (
-          query: "restore clipboard", snapshot: "en", scoreBits: 0xc670_3829_b93a_09e9,
+          query: "restore clipboard", snapshot: "en", scoreBits: 0x9422_6bc9_7287_60b6,
           meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"],
           withWords: [
             "showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de",
@@ -217,7 +219,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "de+en",
-          scoreBits: 0x5013_820d_0912_9b45,
+          scoreBits: 0xc0f3_0ccb_a8dc_4187,
           meaningOnly: [
             "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste",
             "quickAddClipboardFallback",
@@ -230,7 +232,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "en-names",
-          scoreBits: 0x3bbc_2984_f30e_524e, meaningOnly: [],
+          scoreBits: 0x9cb5_adcf_d445_7f7a, meaningOnly: [],
           withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]
         ),
       ]
@@ -240,9 +242,24 @@ struct SettingsSearchPlaceVectorsTests {
         places.view(
           entryIDs: ids, appLanguage: snapshots[want.snapshot]?.0 ?? "",
           vocabularyLanguages: snapshots[want.snapshot]?.1 ?? []))
+      let query = vectors[want.query] ?? []
       let scores = try #require(
-        view.similarities(query: vectors[want.query] ?? []), "\(want.query) has no fixture vector")
-      #expect(fnv1a(scores.values) == want.scoreBits, "\(want.query) [\(want.snapshot)] score bits")
+        view.similarities(query: query), "\(want.query) has no fixture vector")
+      // The golden hashes a fixed-order Double recomputation, which every Mac rounds the same way;
+      // the shipped sgemv scores must stay within 1e-5 of it.
+      let norm = query.reduce(0.0) { $0 + Double($1) * Double($1) }.squareRoot()
+      let reference = view.rowsByEntry.map { rows in
+        rows.map { row in
+          (0..<view.dimension).reduce(0.0) { sum, column in
+            sum + Double(view.matrix[Int(row) * view.dimension + column]) * Double(query[column]) / norm
+          }
+        }.max() ?? -1
+      }
+      let drift = zip(scores.values, reference).map { abs($0 - $1) }.max() ?? 0
+      #expect(drift <= 1e-5, "\(want.query) [\(want.snapshot)] sgemv drifts \(drift) from the reference")
+      #expect(
+        fnv1a(reference) == want.scoreBits,
+        "\(want.query) [\(want.snapshot)] score bits 0x\(String(fnv1a(reference), radix: 16))")
       #expect(
         SettingsSearchMeaningFusion.rank(wordHits: [], similarities: scores)?.map(\.entryID)
           == want.meaningOnly)

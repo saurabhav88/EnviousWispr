@@ -48,12 +48,18 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
     let ready = { abs(state.anchors.width - width) < 0.5 && condition() }
     if ready() { return }
-    try await withThrowingTimeout(seconds: 5) { @MainActor in
-      while !ready() && !Task.isCancelled {
-        await Task.yield(); host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
-        if ready() || Task.isCancelled { break }
-        await withTaskCancellationHandler { await state.next() } onCancel: { Task { @MainActor in state.signal() } }
+    do {
+      try await withThrowingTimeout(seconds: 5) { @MainActor in
+        while !ready() && !Task.isCancelled {
+          await Task.yield(); host.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+          if ready() || Task.isCancelled { break }
+          await withTaskCancellationHandler { await state.next() } onCancel: { Task { @MainActor in state.signal() } }
+        }
       }
+    } catch {
+      let seen = state.anchors.rects.map { "\($0.key)=\($0.value.integral)" }.sorted().joined(separator: " ")
+      Issue.record("pumpUntil(width: \(width), height: \(height)) never settled: anchor width \(state.anchors.width), header \(state.headerHeight), condition \(condition()), anchors [\(seen)]")
+      throw error
     }
     host.layoutSubtreeIfNeeded()
   }
@@ -83,9 +89,17 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     try await body(host, window, state)
   }
 
-  private func click(at point: CGPoint, in host: NSView, window: NSWindow) {
+  /// `point` is in the page's anchor space. Once the window is ordered front, macOS 26 draws the
+  /// page about 40 pt lower in the host while the anchors stay put (enviousm1), so the click is
+  /// shifted by the search field's measured offset between the two.
+  private func click(at point: CGPoint, in host: NSView, window: NSWindow, state: ObservedState) {
     window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000)); window.orderFrontRegardless()
-    let loc = NSPoint(x: point.x, y: host.bounds.height - point.y)
+    host.layoutSubtreeIfNeeded()
+    var dy: CGFloat = 0
+    if let field = searchField(in: host, matching: "Search words"), let anchor = state.anchors.rects[.yourWordsSearch] {
+      dy = frameInHost(field, host: host).midY - anchor.midY
+    }
+    let loc = NSPoint(x: point.x, y: host.bounds.height - (point.y + dy))
     for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
       if let e = NSEvent.mouseEvent(
         with: t, location: loc, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -256,7 +270,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(mass750.height <= lineH + 1.5 && mass750.midY > sr750.midY + 12)
       #expect(mass750.maxX <= w750 - SettingsLayout.contentH + 1)
 
-      click(at: CGPoint(x: mass750.midX, y: mass750.midY), in: host, window: window)
+      click(at: CGPoint(x: mass750.midX, y: mass750.midY), in: host, window: window, state: state)
       try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
         state.anchors.rects[.yourWordsMassEdit] == nil && state.anchors.rects[.yourWordsCategoryFilter] != nil && state.headerHeight > 0
       }
@@ -264,7 +278,7 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       #expect(frameInHost(tfSel, host: host).width >= dictPlaceholderW && abs(frameInHost(tfSel, host: host).width - 163.5) <= 2 && abs(catSel.minY - catIdle.minY) <= 2)
 
       let idleH = state.headerHeight
-      click(at: CGPoint(x: sr750.minX + 36, y: sr750.maxY + 21), in: host, window: window)
+      click(at: CGPoint(x: sr750.minX + 36, y: sr750.maxY + 21), in: host, window: window, state: state)
       try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) { state.headerHeight > idleH + 10 }
       let catDeselect = try #require(state.anchors.rects[.yourWordsCategoryFilter])
       #expect(abs(catDeselect.minY - catIdle.minY) <= 2)
