@@ -61,7 +61,7 @@ Each row is one word. These are the columns:
 | Column | What it holds |
 | --- | --- |
 | **word** | The word as you want it written. This is the only column you need. |
-| **aliases** | Other spellings of the word, separated by semicolons, such as `k8s;kube`. EnviousWispr changes each one to the word, unless it is also listed under **self_learning**. If **self_learning_word** is `true`, every spelling in the row is checked in the sentence first. |
+| **aliases** | Other spellings of the word, separated by semicolons, such as `k8s;kube`. EnviousWispr can use these spellings to replace matching text with the word. Spellings listed under **self_learning** need a word check before they can be replaced. If **self_learning_word** is `true`, that check applies to every spelling in the row. |
 | **self_learning** | Spellings EnviousWispr checks in the sentence before changing them, separated by semicolons. A spelling listed only here is added to the word too. |
 | **self_learning_word** | `true` when EnviousWispr learned the whole word from your edits, so every spelling of it is checked in the sentence. |
 | **category** | `general`, `person`, `brand`, `acronym` or `domain`. |

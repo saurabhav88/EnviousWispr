@@ -40,7 +40,7 @@ Open **App Settings** > **Permissions** and look at the **Accessibility** row. I
 
 Sometimes Accessibility reads as allowed but your keybind no longer responds. The menu bar menu then shows **Shortcut not responding: fix Accessibility**, which opens **App Settings** > **Permissions**.
 
-1. **Click Fix Now.** Click it in the **Accessibility** row, or on the banner above your History. EnviousWispr restarts once to repair the shortcut.
+1. **Click Fix Now.** Click it in the **Accessibility** row, or on the banner above your History. EnviousWispr tries one restart to repair the shortcut. If it cannot restart, it opens the permission list in System Settings.
 2. **If it still does not respond.** The note under the row changes to tell you to turn EnviousWispr off and on again. Click **Fix Now** to open the permission list in System Settings. Turn EnviousWispr off, then turn it on again.
 
 ### macOS 27.3: Accessibility is set to Choose Apps

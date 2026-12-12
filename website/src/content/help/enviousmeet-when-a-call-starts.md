@@ -29,7 +29,7 @@ Noticing calls needs macOS 14.2 or later, and setup on the EnviousMeet page must
 
 The Microsoft Teams app also uses the microphone for its sound test before you join a call. With **Ask**, that test can show the card, and you can click **Not now**. With **Start by itself**, the Teams app starts a recording only once you are in the call, so the sound test never starts one.
 
-**In a browser:** Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab. The meeting page must be the tab you are on when the call starts.
+**In a browser:** Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab. For most browser calls, keep the meeting page in the selected tab of the front browser window when the call starts. For Teams guest calls in Chrome, Brave or Yab, EnviousMeet can also detect a call in another window if it can verify that you joined.
 
 Firefox, Discord and WhatsApp are not on the list yet.
 
