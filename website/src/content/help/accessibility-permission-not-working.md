@@ -17,9 +17,9 @@ EnviousWispr uses the Accessibility permission to recognize a modifier key used 
 2. **Click Open System Settings.** Click it in the **Accessibility** row. macOS asks about EnviousWispr, or System Settings opens on the list where its switch lives.
 3. **Turn EnviousWispr on.** Switch EnviousWispr on in that list.
 
-The **Auto-paste needs Accessibility** notice has a **Grant** button that does the same thing. If you allowed EnviousWispr before or finished Setup, the button first clears EnviousWispr's own old entry from the list, so the switch you turn on is one macOS recognizes. No other app's entry changes.
+The **Auto-paste needs Accessibility** notice has a **Grant** button that does the same thing. If you allowed EnviousWispr before or finished Setup and the app still reads the permission as off, the button can first clear EnviousWispr's own old entry from the list, so the switch you turn on is one macOS recognizes. No other app's entry changes.
 
-You do not need to restart EnviousWispr. The app notices within a few seconds. You will know it worked when the row shows **Allowed**, your keybind starts a recording and your next dictation lands in the text box on its own.
+Check that the **Accessibility** row shows **Allowed**. Then try your recording keybind. If automatic paste is on, place the cursor in a text box and try a dictation.
 
 In System Settings, the list is **Privacy & Security** > **Accessibility** on macOS 14 to 26, and **Privacy & Security** > **Device Control and Data Access** on macOS 27.0 to 27.2.
 
@@ -41,7 +41,7 @@ Open **App Settings** > **Permissions** and look at the **Accessibility** row. I
 Sometimes Accessibility reads as allowed but your keybind no longer responds. The menu bar menu then shows **Shortcut not responding: fix Accessibility**, which opens **App Settings** > **Permissions**.
 
 1. **Click Fix Now.** Click it in the **Accessibility** row, or on the banner above your History. EnviousWispr restarts once to repair the shortcut.
-2. **If it still does not respond.** The note under the row changes to tell you to turn EnviousWispr off and on again. Click **Fix Now**: it opens Accessibility settings. Turn EnviousWispr off, then turn it on again.
+2. **If it still does not respond.** The note under the row changes to tell you to turn EnviousWispr off and on again. Click **Fix Now** to open the permission list in System Settings. Turn EnviousWispr off, then turn it on again.
 
 ### macOS 27.3: Accessibility is set to Choose Apps
 
@@ -54,7 +54,7 @@ There, the **Accessibility** row shows **Uh oh! Let's fix your permission.** wit
 3. **Add it again.** Click **+** and add EnviousWispr again.
 4. **Click Override System Protections.** This is how EnviousWispr hears your key and pastes into the app you are using.
 
-EnviousWispr restarts by itself after step 4. If nothing changes, quit and reopen EnviousWispr.
+After step 4, EnviousWispr refreshes its keyboard listener when it detects full access. If it still detects limited access, it may restart once. If the shortcut still does not respond, quit and reopen EnviousWispr.
 
 From macOS 27.3, the row may say **Checking permissions…** for a moment while EnviousWispr checks which kind of access macOS gave it. EnviousWispr may also restart once by itself right after you first allow Accessibility.
 

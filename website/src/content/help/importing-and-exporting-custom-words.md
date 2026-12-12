@@ -61,15 +61,15 @@ Each row is one word. These are the columns:
 | Column | What it holds |
 | --- | --- |
 | **word** | The word as you want it written. This is the only column you need. |
-| **aliases** | Other spellings of the word, separated by semicolons, such as `k8s;kube`. EnviousWispr changes each one to the word, unless it is also listed under **self_learning**. |
+| **aliases** | Other spellings of the word, separated by semicolons, such as `k8s;kube`. EnviousWispr changes each one to the word, unless it is also listed under **self_learning**. If **self_learning_word** is `true`, every spelling in the row is checked in the sentence first. |
 | **self_learning** | Spellings EnviousWispr checks in the sentence before changing them, separated by semicolons. A spelling listed only here is added to the word too. |
 | **self_learning_word** | `true` when EnviousWispr learned the whole word from your edits, so every spelling of it is checked in the sentence. |
 | **category** | `general`, `person`, `brand`, `acronym` or `domain`. |
 | **case_sensitive** and **force_replace** | `true` or `false`. |
 | **priority** | A whole number. |
-| **strictness** | `loose`, `standard` or `strict`. |
+| **strictness** | `loose`, `standard`, `strict`, or a number from `0` to `1`. |
 
-Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **notes** column for your own notes; EnviousWispr ignores it. Any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
+Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it. Any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
 
 To put a semicolon inside a spelling, write `\;`. To put a backslash inside a spelling, type the backslash twice.
 
@@ -79,7 +79,7 @@ To put a semicolon inside a spelling, write `\;`. To put a backslash inside a sp
 
 - A file with two or more columns needs a first row naming its columns. In a one-column list, a first line of exactly `word` or `term`, in lowercase, is read as the column name. Any other first line, such as `Word`, is imported as a word.
 - A file that uses semicolons between columns also imports, as long as its first row names the columns.
-- When something in the file cannot be read, the import stops, says what to fix, and adds nothing.
+- When the file is not a valid CSV, or a value in **case_sensitive**, **force_replace**, **self_learning_word**, **priority** or **strictness** cannot be read, the import stops, says what to fix, and adds nothing. An unknown **category** uses the default category.
 - Spellings learned from your edits stay learned through the spreadsheet. Only the complete copy (.json) keeps when each word was learned.
 
 ### Delete several words at once

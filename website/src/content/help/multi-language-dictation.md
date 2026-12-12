@@ -61,7 +61,7 @@ What to expect:
 - **Choose a cloud model.** In **Settings** > **AI Polish**, choose Claude, OpenAI, Gemini or an Ollama cloud model. With any other choice, the **Record and translate** row is greyed out and the key does nothing.
 - **Set the key.** In **Settings** > **Keybinds** > **Recording**, set the keys you want in the **Record and translate** field. It has no key until you set one.
 - **Pick the language.** Next to **Translate into**, click **Change** and pick a language from the searchable list. It starts on English, or on the language you picked for translation in an earlier version.
-- **Dictate.** The key starts and stops recording the same way as your **Recording mode**, then pastes the translation.
+- **Dictate.** The key starts and stops recording the same way as your **Recording mode**. The translation follows your usual paste and clipboard settings.
 
 What to expect:
 

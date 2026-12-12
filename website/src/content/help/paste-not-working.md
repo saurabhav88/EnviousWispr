@@ -9,7 +9,7 @@ related: ["accessibility-permission-not-working", "how-text-gets-pasted-into-you
 updated: 2026-12-12
 deflection: "show_but_always_send"
 ---
-Your dictation is safe even when it does not appear. If it does not show up in the app you were typing in, get the words back first with Paste Last Dictation, or with Copy Last Dictation if Accessibility is off. Then check the Accessibility permission and whether your cursor was in a text box.
+If your dictation did not appear in the app you were typing in, try **Paste last dictation** to reuse the most recent dictation available, or **Copy last dictation** if Accessibility is off. Then check the Accessibility permission and whether your cursor was in a text box.
 
 ### Get my last dictation back
 
