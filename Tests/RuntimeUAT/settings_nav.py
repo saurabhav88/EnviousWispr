@@ -518,14 +518,22 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         root = root_of()
         return root, sidebar(ax, root)
 
-    def page_selected(name):
+    def page_state(name):
+        """True, False, or None when the row's value says neither (unreadable)."""
         _, side2 = side_row()
-        return selection_state(ax, ax.get_attr(unique_control(ax, side2, name), "AXValue")) is True
+        return selection_state(ax, ax.get_attr(unique_control(ax, side2, name), "AXValue"))
+
+    def page_selected(name):
+        return page_state(name) is True
 
     def in_place(scope):
-        """Whether the window shows `scope`'s guarded place; raises when it cannot tell."""
+        """Whether the window shows `scope`'s guarded place; raises when it cannot tell, so an
+        unreadable row is never taken as proof the place was left."""
         guard_page, guard_tab = GUARDED_PLACES[scope]
-        if not page_selected(guard_page):
+        state = page_state(guard_page)
+        if state is None:
+            raise NavigationError(f"cannot tell whether {guard_page!r} is selected")
+        if state is False:
             return False
         if guard_tab is None:
             return True
@@ -593,29 +601,38 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         guard_page, guard_tab = GUARDED_PLACES[scope]
         return page == guard_page and tab in (None, guard_tab)
 
+    # A question already on screen is checked before any route check or press (§3.4 rows P0,
+    # P1, P2), even when the sidebar is readable beside it. #4473: the card is modal to
+    # accessibility on current builds, so the sidebar is usually absent while it is up. It is
+    # answered as the caller says (never opened over, never chosen here). Its pending
+    # destination is the app's, never predicted: after a leaving answer the guarded place must
+    # be left (or, when the request IS that place, the request observed: the app can retarget a
+    # pending card), then the request's own presses run below.
+    try:
+        first_root = root_of()
+    except NavigationError:
+        first_root = None
+    pending = leave_dialog(ax, first_root) if first_root is not None else None
+    if pending is not None:
+        kind, sheet, scope = pending
+        if scope is None:
+            raise NavigationError(
+                f"a {kind} leave question is already on screen and this Dev build's leave "
+                "card does not say which setup it guards; rebuild the Dev app from this tree")
+
+        def pending_left():
+            here = in_place(scope)
+            return not here or request_is(scope)
+        outcome, given = answer(kind, sheet, scope, pending_left)
+        if outcome == "stayed" and not request_is(scope):
+            raise LeaveDeclined(given, scope)
     try:
         root, side = side_row()
     except NavigationError:
-        # #4473: the leave question is a card that is modal to accessibility, so the sidebar is
-        # not in the tree while it is up. A question already on screen is answered as the caller
-        # says (never opened over, never chosen here). Its pending destination is the app's,
-        # never predicted: after a leaving answer the guarded place must be left and the
-        # sidebar readable, then the request's own presses run below (§3.4 rows P1, P2).
-        pending = leave_dialog(ax, root_of())
-        if pending is not None:
-            kind, sheet, scope = pending
-            if scope is None:
-                raise NavigationError(
-                    f"a {kind} leave question is already on screen and this Dev build's leave "
-                    "card does not say which setup it guards; rebuild the Dev app from this tree")
-            outcome, given = answer(kind, sheet, scope, lambda: not in_place(scope))
-            if outcome == "stayed" and not request_is(scope):
-                raise LeaveDeclined(given, scope)
-        elif open_settings is None:
+        if pending is not None or open_settings is None:
             raise
-        else:
-            open_settings()
-            wait_until(ax, lambda: side_row() is not None, timeout, "the Settings sidebar")
+        open_settings()
+        wait_until(ax, lambda: side_row() is not None, timeout, "the Settings sidebar")
         root, side = side_row()
 
     row = unique_control(ax, side, page)

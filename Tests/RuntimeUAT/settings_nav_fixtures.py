@@ -93,6 +93,8 @@ class FakeSettings:
         self.asking_scope = None        # the place the question guards
         self.search_query = ""          # open Settings search results hide sidebar and page
         self.card_on_any_press = False  # a question no guarded place explains (row O4)
+        self.answer_keeps_place = False # an answer closes the card but the place stays
+        self.blank_sidebar_reads = 0    # sidebar values unreadable for this many reads after
         self.go_back_provider = None    # offers "Go back to <provider>" when set
         self.provider = "OpenAI"
         self.asking = None              # the page the person tried to reach
@@ -173,6 +175,8 @@ class FakeSettings:
         def go(page_after, tab_after=None):
             def change():
                 self.asking = self.asking_tab = None
+                if self.answer_keeps_place:
+                    return
                 self.page = page_after
                 if tab_after is not None:
                     self.meet_tab = tab_after
@@ -225,6 +229,8 @@ class FakeSettings:
         window_children = []
         if self.open:
             window_children = [self.sidebar_tree(), self.content_tree()] + self.window_popovers()
+            if self.blank_sidebar_reads > 0 and self.asking is None:
+                self.blank_sidebar_reads -= 1
             if self.long_list_rows:
                 decoy = [self.named("AXButton", page, value=self.sel(False)) for page in sn.PAGES]
                 rows = [el("AXRow", children=[el("AXCell", children=decoy)])]
@@ -262,8 +268,10 @@ class FakeSettings:
         rows = []
         for page in sn.PAGES:
             activity = "Dictionary enrichment in progress" if page == "Dictionary" else None
-            row = self.named("AXButton", page, value=self.sel(page == self.page, activity),
-                             press=self._select_page(page))
+            value = self.sel(page == self.page, activity)
+            if self.blank_sidebar_reads > 0 and self.asking is None:
+                value = ""
+            row = self.named("AXButton", page, value=value, press=self._select_page(page))
             if page == "EnviousMeet":
                 # #4346: the real row is spoken with its BETA tag, "EnviousMeet, Beta".
                 key = "AXDescription" if self.description_only else "AXTitle"
@@ -1998,6 +2006,25 @@ def leave_matrix_rows():
     _pending(f, "History")
     rows.append(("§3.4 P2 pending AI Polish question, request AI Polish, staying",
                  _outcome(lambda: _nav(f, "AI Polish", leave_answer="finish_setup")),
+                 ("route", "AI Polish", None, None)))
+    # Review r1: an older build's question sheet BESIDE a readable sidebar is still checked
+    # first, so an already-selected request never reports success with the question open.
+    f = _pending(_summaries(card=None), "History")
+    rows.append(("§3.4 P0 a pending sheet beside the sidebar is checked before the route",
+                 (_outcome(lambda: _nav(f, "EnviousMeet", "Summaries")), f.presses),
+                 (("refused", "does not say which setup"), [])))
+    # Review r1: after a leaving answer, an unreadable sidebar is never proof of departure.
+    f = _pending(_summaries(), "History")
+    f.answer_keeps_place, f.blank_sidebar_reads = True, 2
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway"))
+    rows.append(("§3.4 P1 an unreadable sidebar after Leave anyway does not count as left",
+                 (got[0], f.presses), ("refused", ["leave:leave_anyway"])))
+    # Review r1: the app retargeted the pending card to the guarded place itself.
+    f = _on_ai_polish("actionable")
+    f.card = "card"
+    _pending(f, "AI Polish")
+    rows.append(("§3.4 P2 a card retargeted to AI Polish: Leave anyway reaches AI Polish",
+                 _outcome(lambda: _nav(f, "AI Polish", leave_answer="leave_anyway")),
                  ("route", "AI Polish", None, None)))
     # P0: a pending card that does not name its place (a Dev build older than #4333).
     for name, answer in ANSWERS:
