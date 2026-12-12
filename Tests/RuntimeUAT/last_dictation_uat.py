@@ -330,8 +330,9 @@ def phase_dictate():
     print("\n== dictate: create a known last dictation in document A (silently, through BlackHole)")
     from silent_audio import AudioRoute, take_was_virtual
     route = AudioRoute()
-    route.install_restore_handlers()
     try:
+        # Inside the try (#4312): a failed handler install still reaches the restore below.
+        route.install_restore_handlers()
         route.apply()  # inside the try: a partial apply is restored by the finally below
         path = new_textedit_doc(f"3106-a-{RUN_ID}")
         require_front("com.apple.TextEdit", "dictate")
@@ -895,11 +896,11 @@ def phase_recording_in_flight():
     """A chord pressed while recording is refused. Silent: the mic is BlackHole and nothing plays."""
     print("\n== recording in flight: Paste Last refuses while a take runs")
     from silent_audio import AudioRoute
+    base = log_size()  # before the route: a log read that fails leaves no lease entry behind
     route = AudioRoute()
-    route.install_restore_handlers()
-    base = log_size()
     started = False
     try:
+        route.install_restore_handlers()  # inside the try (#4312), like `phase_dictate`
         route.apply()  # inside the try: a partial apply is restored by the finally below
         path = new_textedit_doc(f"3106-recording-{RUN_ID}")
         require_front("com.apple.TextEdit", "recording in flight")
@@ -951,10 +952,12 @@ def end_take_then_restore(route, label, stopped):
     if not stopped:
         exited = terminate_verified_dev_app(f"{label}: a take would not stop")
         if not exited:
+            route.abandon()  # keep the journal for recovery; free the lease (#4312)
             raise Aborted(f"{label}: a take may still be live and the dev app did not exit; the "
                           "virtual microphone is LEFT in place. Recover: quit the dev app, then "
                           "`python3 Tests/RuntimeUAT/silent_audio.py restore`.")
         if not launch_dev_app_with_endpoint():
+            route.abandon()
             raise Aborted(f"{label}: the dev app did not relaunch; the virtual route is left in "
                           "place. Recover: `python3 Tests/RuntimeUAT/silent_audio.py restore`.")
     check(f"{label}: no take left running", True)
@@ -1259,6 +1262,25 @@ def main():
     if screen_is_locked():
         print("ABORT: the screen is locked; every verdict would be about the lock screen")
         return 2
+    wanted = sys.argv[1:] or ["all"]
+    unknown = [a for a in wanted if a not in PHASES + ["all", "probe"]]
+    if unknown:
+        print(f"unknown phase(s) {unknown}; choose from probe, all, {', '.join(PHASES)}")
+        return 2
+    import audio_route_lease
+    try:
+        # #4312: one owner of the Mac's audio for the whole run, before the clipboard is saved.
+        held = audio_route_lease.acquire("last_dictation_uat")
+    except (audio_route_lease.RouteBusy, RuntimeError) as busy:
+        print(f"ABORT: {busy}")
+        return 3
+    try:
+        return _main(wanted)
+    finally:
+        held.release()
+
+
+def _main(wanted):
     from silent_audio import AlertSink
     w._INPUT_WARN = False  # the harness's warning chime would read as a beep on the meter
     w.connect()
@@ -1267,13 +1289,13 @@ def main():
     except Aborted as e:
         print(f"ABORT: {e}")
         return 2
-    wanted = sys.argv[1:] or ["all"]
-    unknown = [a for a in wanted if a not in PHASES + ["all", "probe"]]
-    if unknown:
-        print(f"unknown phase(s) {unknown}; choose from probe, all, {', '.join(PHASES)}")
-        return 2
     sink = AlertSink()
-    if not sink.apply():
+    try:
+        switched = sink.apply()
+    except BaseException:
+        sink.restore()  # a partial switch is put back and the lease entry released
+        raise
+    if not switched:
         restored = sink.restore()
         print("ABORT: the alert and output devices did not switch to BlackHole; the beep meter "
               "would hear nothing and a beep would reach the speakers. Devices restored: "

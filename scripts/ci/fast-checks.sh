@@ -218,6 +218,8 @@ member_runtime_uat_self_tests() {
   # uat.py imports no PyObjC at module level, so its verdict-classifier
   # self-test (the contract Codex diff review hammered) runs here too.
   python3 Tests/RuntimeUAT/uat.py --self-test
+  # #4312: one owner of the Mac's audio route at a time (PyObjC-free).
+  python3 Tests/RuntimeUAT/audio_route_lease.py --self-test
 }
 
 # CI step: Judge receipt + billing contracts (#2007/#2008)

@@ -27,6 +27,7 @@ import subprocess
 import sys
 import time
 
+import audio_route_lease as lease
 import silent_audio as sa
 import take_gate as tg
 import wispr_eyes as w
@@ -188,6 +189,7 @@ class AudioRig:
         self.sounds = None
         self.restored = None
         self._old_handlers = {}
+        self._lease = None
 
     def __enter__(self):
         if tg.declared_target() is not None:
@@ -195,6 +197,15 @@ class AudioRig:
             # files and clear its target on exit.
             raise tg.SetupFailed("rig", f"a paste target ({tg.declared_target()}) is already set: "
                                  "no nested rigs; leave the outer one or clear_target() first")
+        try:
+            # #4312: one owner of the Mac's audio at a time, taken before anything is read or
+            # moved, for route=False too (a REAL-mic take must not run under another harness's
+            # BlackHole route).
+            self._lease = lease.acquire(f"audio_rig ({os.path.basename(sys.argv[0] or 'python')})")
+        except lease.RouteBusy as busy:
+            raise tg.SetupFailed("audio-reservation", str(busy)) from None
+        except RuntimeError as stale:
+            raise tg.SetupFailed("audio-reservation", str(stale)) from None
         try:
             if self.use_route:
                 # Before any device moves: the dev-app lock and a restorable microphone (#3990).
@@ -253,7 +264,20 @@ class AudioRig:
 
     def _restore_all(self):
         """Every step runs even if another fails; True only when all verified. A take still
-        running is stopped FIRST, so no recording outlives its route."""
+        running is stopped FIRST, so no recording outlives its route. However it ends, even
+        interrupted, the rig lets go of the audio lease (#4312): unfinished parts are abandoned
+        with their journals kept, so `silent_audio.py restore` is never blocked by this rig."""
+        try:
+            return self._restore_steps()
+        finally:
+            for part in (self.route, self.alerts):
+                if part is not None:
+                    part.abandon()  # no-op for a part already restored or abandoned
+            if self._lease is not None:
+                self._lease.release()
+                self._lease = None
+
+    def _restore_steps(self):
         player_gone, take_idle = tg.stop_active_take()
         if player_gone and not take_idle:
             # #4829: the stop the take sent is not proof capture ended (a menu Stop can even start
@@ -277,6 +301,10 @@ class AudioRig:
             # nothing captured). The on-disk restore files finish the job once it is stopped.
             print("RIG: the test sound is not proven stopped; all audio stays on BlackHole. Stop "
                   "`afplay`, then run `python3 Tests/RuntimeUAT/silent_audio.py restore`", flush=True)
+            # The kept journals refuse the next run until that restore (#4312).
+            for part in (self.route, self.alerts):
+                if part is not None:
+                    part.abandon()
             parts = ()
         elif not take_idle:
             # Stop sent, cancel sent, still not proven idle. Restore every device anyway and report
@@ -351,6 +379,19 @@ def check():
 
 
 def _self_test():
+    """Never the real lock or journals: a live harness may hold them (#4312)."""
+    import tempfile
+    saved = lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL
+    with tempfile.TemporaryDirectory(prefix="ew-rig-selftest-") as folder:
+        lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL = (
+            os.path.join(folder, n) for n in ("lock", "route.json", "alert.json", "sounds.json"))
+        try:
+            return _self_test_body()
+        finally:
+            lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL = saved
+
+
+def _self_test_body():
     """Offline: restore failures and nesting, with fake route/alert/target objects."""
     ok = True
 
@@ -361,7 +402,10 @@ def _self_test():
 
     class Fake:
         def __init__(self, result=True, boom=False):
-            self.result, self.boom, self.calls = result, boom, 0
+            self.result, self.boom, self.calls, self.abandoned = result, boom, 0, 0
+
+        def abandon(self):
+            self.abandoned += 1
 
         def restore(self):
             self.calls += 1
@@ -514,8 +558,8 @@ def _self_test():
         rig.__exit__(None, None, None)
         expect("an unkillable player keeps every device on BlackHole", False)
     except tg.SetupFailed:
-        expect("an unkillable player keeps every device on BlackHole",
-               rig.route is None and alerts.calls == 0)
+        expect("an unkillable player keeps every device on BlackHole, and frees the route's lease",
+               rig.route is None and alerts.calls == 0 and alerts.abandoned == 1)
 
     tg._take = None
     tg.take_started(lambda: None, lambda: False)
@@ -643,8 +687,85 @@ def _self_test():
                refused and target.ready_calls == 0 and target.closed == 1
                and route.calls == 1 and alerts.calls == 1 and rig.restored
                and tg.declared_target() is None)
+    _lease_cases(expect, Target, MutedRoute, Alerts, mock, preflight)
     print("PASS" if ok else "FAIL")
     return ok
+
+
+def _lease_cases(expect, target_cls, route_cls, alerts_cls, mock, preflight):
+    """#4312: the rig holds the audio route for its whole life, route=False included. The lock
+    file is temporary; the other holder is a real second process."""
+    import tempfile
+    saved = lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL
+    folder = tempfile.mkdtemp(prefix="ew-rig-lease-")
+    lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL = (
+        os.path.join(folder, n) for n in ("lock", "route.json", "alert.json", "sounds.json"))
+    holder = subprocess.Popen(
+        [sys.executable, "-c", "import fcntl, os, sys, time\n"
+         "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)\n"
+         "fcntl.flock(fd, fcntl.LOCK_EX); os.write(fd, b'other-harness')\n"
+         "print('held', flush=True); time.sleep(60)\n", lease.LOCK_PATH],
+        stdout=subprocess.PIPE, text=True)
+    try:
+        held = lease.read_ready_line(holder) == "held"
+        for route_on in (True, False):
+            built = []
+            target = target_cls()
+            rig = AudioRig(target=target, route=route_on, quiet_app=False)
+            os.environ["EW_UAT_SPEAKER_REASON"] = "self-test"
+            with mock.patch.object(sa, "AudioRoute", side_effect=lambda *a, **k: built.append("route")), \
+                    mock.patch.object(sa, "AlertSink", side_effect=lambda *a, **k: built.append("alerts")):
+                try:
+                    rig.__enter__()
+                    step = None
+                except tg.SetupFailed as exc:
+                    step = exc.step
+            os.environ.pop("EW_UAT_SPEAKER_REASON", None)
+            expect(f"#4312 a rig (route={route_on}) refuses while another process holds the route, "
+                   "before any device or target is touched",
+                   held and step == "audio-reservation" and built == [] and target.ready_calls == 0
+                   and lease.depth() == 0)
+    finally:
+        holder.kill()
+        holder.wait()
+
+    route, alerts, target = route_cls(), alerts_cls(), target_cls()
+    rig = AudioRig(target=target, quiet_app=False)
+    with mock.patch.object(sa, "AudioRoute", return_value=route), \
+            mock.patch.object(sa, "AlertSink", return_value=alerts), \
+            mock.patch.object(sa, "_current", return_value=tg.SILENT_DEVICE), \
+            mock.patch.object(sa.AppMic, "read", return_value=sa.AppMic(BLACKHOLE_UID, BLACKHOLE_UID)), \
+            mock.patch.object(tg, "output_device", return_value=tg.SILENT_DEVICE), \
+            mock.patch.object(preflight, "output_volume", return_value=("ok", "", 75, False)), \
+            mock.patch.object(rig, "_install_restore_handlers"), \
+            mock.patch.object(tg, "check_loopback_output", return_value=None):
+        rig.__enter__()
+        during = lease.depth()
+        rig.__exit__(None, None, None)
+    expect("#4312 a rig holds the route from setup to restore and frees it after",
+           during == 1 and lease.depth() == 0 and rig.restored)
+
+    class Interrupted:
+        abandoned = 0
+
+        def restore(self):
+            raise KeyboardInterrupt
+
+        def abandon(self):
+            Interrupted.abandoned += 1
+    rig = AudioRig(target=target_cls(), quiet_app=False)
+    rig._lease = lease.acquire("self-test rig")
+    rig.route, rig.alerts = Interrupted(), Interrupted()
+    try:
+        rig._restore_all()
+    except KeyboardInterrupt:
+        pass
+    expect("#4312 an interrupted restore still lets go of the lease and abandons what it did not restore",
+           lease.depth() == 0 and Interrupted.abandoned == 2)
+    lease.LOCK_PATH, lease.ROUTE_JOURNAL, lease.ALERT_JOURNAL, lease.SOUNDS_JOURNAL = saved
+    for name in os.listdir(folder):
+        os.remove(os.path.join(folder, name))
+    os.rmdir(folder)
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["check"]:

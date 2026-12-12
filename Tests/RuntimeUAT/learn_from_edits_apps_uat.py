@@ -1741,7 +1741,9 @@ def main():
                 raise d.Aborted(f"pending word-list backup at {backup}; quit EnviousWispr and stop other Learn drills. "
                                 "Run this script with --restore-words before reopening the app. "
                                 "Copy the current list aside first if you changed it since the interruption.")
-            return run(args, backup, parser)
+            # The audio hold sits inside the word lock and after --restore-words (#4312).
+            with d.audio_lease("learn_from_edits_apps_uat"):
+                return run(args, backup, parser)
     except OSError as error:
         raise d.Aborted(f"Learn apps drill file operation failed: {error}") from error
 
@@ -1913,6 +1915,9 @@ def run(args, backup, parser):
         except Exception as error:
             audio_restored = False
             print(f"    (audio restore failed: {error})")
+        finally:
+            if route is not None:
+                route.close()
         try:
             d.stop_app()
             app_stopped = True

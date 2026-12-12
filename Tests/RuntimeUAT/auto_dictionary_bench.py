@@ -182,6 +182,13 @@ def summarize(rows):
 
 
 def main():
+    if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
+        return _main()  # usage only: argparse prints it and exits before any change
+    with lfe.audio_lease("auto_dictionary_bench"):
+        return _main()
+
+
+def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--engine", choices=sorted(ENGINES), default="egOne",
@@ -248,6 +255,8 @@ def main():
             except Exception as error:
                 audio_restored = False
                 print(f"AUDIO RESTORE FAILED: {error}")
+            finally:
+                route.close()
         stopped = True
         try:
             lfe.stop_app()
@@ -285,4 +294,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except lfe.LeaseRefused as error:  # another harness holds the audio route (#4312); nothing ran
+        print(f"SETUP REFUSED: {error}")
+        sys.exit(2)
