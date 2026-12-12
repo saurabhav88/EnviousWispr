@@ -69,7 +69,7 @@ Each row is one word. These are the columns:
 | **priority** | A whole number. |
 | **strictness** | `loose`, `standard`, `strict`, or a number from `0` to `1`. |
 
-Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it. EnviousWispr checks the first row that is not blank for column names. A row with one cell is a header only if it says `word` or `term` in lowercase. A row with several cells is a header if at least one cell names a known column; then any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
+Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it. EnviousWispr checks the first row that is not blank for column names. A row with one cell is a header only if it says `word` or `term` in lowercase. A row with several cells is a header if at least one cell names a known column. An unknown column name in a header can stop the import with a message naming that column, so a column of spellings is not skipped by mistake.
 
 To put a semicolon inside a spelling, write `\;`. To put a backslash inside a spelling, type the backslash twice.
 
