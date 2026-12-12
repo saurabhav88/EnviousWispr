@@ -82,7 +82,8 @@ Branch protection on `main` blocks direct pushes — every change goes through a
    writes `.github/release-notes/v<V>.md` (GitHub notes) and `v<V>.probes` skeletons.
 2. `scripts/release.sh prepare` regenerates the derived files; the release PR merges after
    `build-check`.
-3. `release-tag.yml` tags the recorded merge commit `v<V>` with the release bot token
+3. `release-tag.yml` runs on the push to main, finds the merged release PR for that commit,
+   and tags its merge commit `v<V>` with the release bot token
    (`scripts/ci/release-tag-guard.sh`), which starts `release.yml`.
 4. `release.yml` (nine jobs; its header is the job list): preflight requires the committed
    notes and probes for a new build; the build checks the probes in the Release binary;

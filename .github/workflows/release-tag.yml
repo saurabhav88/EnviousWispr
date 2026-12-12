@@ -1,60 +1,94 @@
 name: Release tag
 
 # #3729 (founder Option A, 2026-10-16): merging the release PR is the "go". When a
-# release/vMAJOR.MINOR.PATCH PR from this repository merges into main, tag its recorded
-# merge commit v<V>. The tag push then runs release.yml. All checks and the tag itself
-# live in scripts/ci/release-tag-guard.sh (self-tested); any mismatch fails and tags
-# nothing. Manual fallback: `git tag -a v<V> <merge sha>` + `git push origin v<V>`.
+# release/vMAJOR.MINOR.PATCH PR from this repository merges into main, tag its merge commit
+# v<V>. The tag push then runs release.yml. All checks and the tag itself live in
+# scripts/ci/release-tag-guard.sh (self-tested); any mismatch fails and tags nothing.
+# Manual fallback: `git tag -a v<V> <merge sha>` + `git push origin v<V>`.
 #
 # The App token (enviouswispr-release-bot) creates the tag because a tag pushed with
 # GITHUB_TOKEN does not start other workflows.
 #
-# pull_request_target, not pull_request (Codex review, #3729): pull_request would load
-# this file and the guard from the PR itself, so a PR could rewrite its own guards and
-# reach the App credentials by closing unmerged. pull_request_target always runs main's
-# copy. The job checks out only the merge commit, which is already on main, and only
-# after the merged/same-repository conditions below pass; no PR head code ever runs.
+# #5333: the trigger is a push to main, not pull_request_target. GitHub blocks
+# pull_request_target on public repositories by default since 2026-12-02 (every run ended
+# startup_failure). A push to main runs only code already on main, so no PR head code can
+# reach the App credentials. `resolve` asks GitHub which merged PR produced the pushed commit
+# and stops quietly unless it is a release/v* PR.
+#
+# workflow_dispatch re-runs the decision for one main commit (`sha`), e.g. a release merge
+# whose run failed. From any ref other than main it only checks, never tags: that is how a
+# branch proves this file before merge.
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full SHA of a release PR's merge commit on main"
+        required: true
+        type: string
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  # One group per release branch, never cancelled, so a pending tag is not discarded.
-  group: release-tag-${{ github.event.pull_request.head.ref }}
+  # One group per commit, never cancelled, so a pending tag is not discarded by a later push.
+  group: release-tag-${{ inputs.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
   tag:
-    if: >
-      github.event.pull_request.merged == true &&
-      startsWith(github.event.pull_request.head.ref, 'release/v') &&
-      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout the merge commit
+      - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Check the merged release
+      - name: Find the merged release PR
+        id: pr
         env:
-          PR_MERGED: ${{ github.event.pull_request.merged }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha || github.sha }}
           BASE_REPO: ${{ github.repository }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release-tag: '$SHA' is not a full SHA"; exit 1; }
+          export PULLS_FILE="$RUNNER_TEMP/pulls.json"
+          # The commit-to-PR link can lag the push by a few seconds; ask up to three times.
+          for attempt in 1 2 3; do
+            gh api "repos/$BASE_REPO/commits/$SHA/pulls" > "$PULLS_FILE"
+            if [ "$(jq 'length' "$PULLS_FILE")" -gt 0 ]; then break; fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          bash scripts/ci/release-tag-guard.sh resolve | tee -a "$GITHUB_OUTPUT"
+
+      - name: Fetch the merge commit
+        if: steps.pr.outputs.release == 'true'
+        env:
+          MERGE_SHA: ${{ steps.pr.outputs.merge_sha }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "${MERGE_SHA}^{commit}" 2>/dev/null \
+            || git fetch --no-tags --depth=1 origin "$MERGE_SHA"
+
+      - name: Check the merged release
+        if: steps.pr.outputs.release == 'true'
+        env:
+          PR_MERGED: ${{ steps.pr.outputs.pr_merged }}
+          HEAD_REPO: ${{ steps.pr.outputs.head_repo }}
+          BASE_REPO: ${{ github.repository }}
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
+          HEAD_REF: ${{ steps.pr.outputs.head_ref }}
+          MERGE_SHA: ${{ steps.pr.outputs.merge_sha }}
         run: bash scripts/ci/release-tag-guard.sh check
 
       - name: Mint release bot token
+        if: steps.pr.outputs.release == 'true' && github.ref == 'refs/heads/main'
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -63,13 +97,14 @@ jobs:
           permission-contents: write
 
       - name: Tag the merge commit
+        if: steps.pr.outputs.release == 'true' && github.ref == 'refs/heads/main'
         env:
-          PR_MERGED: ${{ github.event.pull_request.merged }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_MERGED: ${{ steps.pr.outputs.pr_merged }}
+          HEAD_REPO: ${{ steps.pr.outputs.head_repo }}
           BASE_REPO: ${{ github.repository }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
+          HEAD_REF: ${{ steps.pr.outputs.head_ref }}
+          MERGE_SHA: ${{ steps.pr.outputs.merge_sha }}
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
         run: |
