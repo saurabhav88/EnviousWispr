@@ -265,18 +265,19 @@ struct SetupPermissionsScreenTests {
       limited: true, refused: true),
   ]
 
-  @Test("every state renders in light, dark and Reduce Motion")
+  @Test("every state renders at rest in light and dark")
   func renders() throws {
     _ = NSApplication.shared
     let folder = RepoRoot.url.appending(path: "build/design-render")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     var seen: Set<Data> = []
+    // Every capture is the resting screen. Under Reduce Motion the entrance rise and check pop
+    // are already at rest, so no capture waits out the 0.4 s animation (that wait was 8 s here).
     for shot in Self.shots {
-      let light = try Self.png(shot, dark: false, reduceMotion: false)
-      let dark = try Self.png(shot, dark: true, reduceMotion: false)
       let still = try Self.png(shot, dark: false, reduceMotion: true)
-      #expect(light != dark, "\(shot.name): dark mode painted the same as light")
-      try light.write(to: folder.appending(path: "setup-permissions-\(shot.name)-light.png"))
+      let dark = try Self.png(shot, dark: true, reduceMotion: true)
+      #expect(still != dark, "\(shot.name): dark mode painted the same as light")
+      try still.write(to: folder.appending(path: "setup-permissions-\(shot.name)-light.png"))
       try dark.write(to: folder.appending(path: "setup-permissions-\(shot.name)-dark.png"))
       try still.write(
         to: folder.appending(path: "setup-permissions-\(shot.name)-reduce-motion.png"))

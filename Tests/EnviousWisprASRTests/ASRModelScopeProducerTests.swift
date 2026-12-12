@@ -116,9 +116,11 @@ private actor Hold {
   /// tests need both the queued loading report and the physical-load barrier's own delivery.
   private let arrivalsRequired: Int
   private var arrivalsObserved = 0
+  private let deadline: Duration
 
-  init(arrivalsRequired: Int = 1) {
+  init(arrivalsRequired: Int = 1, deadline: Duration = .seconds(5)) {
     precondition(arrivalsRequired > 0)
+    self.deadline = deadline
     self.arrivalsRequired = arrivalsRequired
   }
 
@@ -151,7 +153,7 @@ private actor Hold {
     guard deadlineTask == nil else { return }
     deadlineTask = Task {
       // deadline-fallback: bounds the hold's arrival and release signals
-      do { try await Task.sleep(for: .seconds(5)) } catch { return }
+      do { try await Task.sleep(for: self.deadline) } catch { return }
       self.failAndRelease()
     }
   }
@@ -338,7 +340,8 @@ struct ASRModelScopeProducerTests {
 struct ASRModelScopeProducerHarnessTests {
   @Test("a hold that never arrives records an issue and releases its waiter")
   func missingArrivalIsBounded() async {
-    let hold = Hold()
+    // A short deadline: this control proves the deadline fires, not how long it is.
+    let hold = Hold(deadline: .milliseconds(50))
     await withKnownIssue {
       await hold.waitForArrival()
     }

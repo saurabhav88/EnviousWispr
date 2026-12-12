@@ -197,6 +197,9 @@ scripts/lib/*
 !scripts/lib/spm-seed-test.sh
 !scripts/lib/remove-tree.py
 !scripts/lib/remove-tree-test.py
+# Reuses a passed eval-package compile when its inputs are identical (founder 2026-12-12).
+!scripts/lib/eval-compile-cache.py
+!scripts/lib/eval-compile-cache-test.py
 # #4485: drops package checkouts that differ from Package.resolved before generation.
 !scripts/lib/drop-stale-package-checkouts.py
 # #4618: the full run's settings-map catalog fingerprint preflight.

@@ -238,13 +238,21 @@ struct SettingsMapRegistrationTests {
     // Multi-line `.dynamic(` references read as one line.
     let compact = source.replacingOccurrences(
       of: #"\.dynamic\(\s+"#, with: ".dynamic(", options: .regularExpression)
+    // One pass collects every name written as `map: .id(.x)`, `.settingsMapRegistration(.x)` or
+    // `.dynamic(.x,`; a `contains` per target over the joined source took about 39 s.
+    let written = try NSRegularExpression(
+      pattern: #"(?:map: \.id\(\.|\.settingsMapRegistration\(\.)([A-Za-z0-9_]+)\)|\.dynamic\(\.([A-Za-z0-9_]+),"#)
+    var literals: Set<String> = []
+    let whole = NSRange(compact.startIndex..., in: compact)
+    for match in written.matches(in: compact, range: whole) {
+      for group in 1...2 {
+        if let range = Range(match.range(at: group), in: compact) { literals.insert(String(compact[range])) }
+      }
+    }
     let targets = Set(SettingsMap.nodes.compactMap(\.target))
     var missing: [String] = []
     for target in targets {
-      let name = Self.caseName(target)
-      let literal =
-        compact.contains("map: .id(.\(name))") || compact.contains(".settingsMapRegistration(.\(name))")
-        || compact.contains(".dynamic(.\(name),")
+      let literal = literals.contains(Self.caseName(target))
       if !literal && !indirect.contains(target) { missing.append(target.rawValue) }
     }
     #expect(missing.isEmpty, "targets no control registers: \(missing.sorted())")

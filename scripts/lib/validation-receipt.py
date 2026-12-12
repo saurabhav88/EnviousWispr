@@ -65,7 +65,10 @@ XCODE_CONFIGURATIONS = {"Dev", "Debug"}
 
 # #5106: optional. A run that passed only after the group supervisor's one isolated
 # retry names the retried cases (space-separated identifiers, 1 or 2); the count is derived.
-OPTIONAL = {"flaky_retried": int, "flaky_cases": list, "flaky_run_id": str, "tested_on": str}
+OPTIONAL = {"flaky_retried": int, "flaky_cases": list, "flaky_run_id": str, "tested_on": str,
+            # The eval compile was not run again: identical inputs passed at this UTC time
+            # (scripts/lib/eval-compile-cache.py).
+            "eval_reused_from": str}
 
 
 class Ineligible(Exception):
@@ -302,6 +305,8 @@ def adopt(root, start, remote_file, host, evidence=None):
         if problem:
             raise ValueError(f"the backup Mac's receipt is labelled flaky, but {problem}")
         fields += ["flaky_cases=" + " ".join(data["flaky_cases"]), f"flaky_run_id={data['flaky_run_id']}"]
+    if "eval_reused_from" in data:  # the backup Mac reused a passed eval compile: say so here too
+        fields.append(f"eval_reused_from={data['eval_reused_from']}")
     return publish(root, start, fields)
 
 
@@ -415,6 +420,11 @@ def self_test():
         case("adopt publishes a backup Mac's receipt for the same tree",
              adopted["tree"] == start["tree"] and adopted["tested_on"] == "m6"
              and adopted["executed_tests"] == 5)
+        case("adopt of a fresh compile names no eval reuse", "eval_reused_from" not in adopted)
+        invalidate(root)
+        remote.write_text(json.dumps(dict(data, eval_reused_from="2026-12-12T18:00:00Z")))
+        adopted = json.loads(adopt(root, start, remote, "m6").read_text())
+        case("adopt keeps a backup Mac's eval reuse", adopted.get("eval_reused_from") == "2026-12-12T18:00:00Z")
         invalidate(root)
         # #5106: a retried pass names its cases, and adoption keeps the label.
         remote.write_text(json.dumps(dict(data, flaky_cases=["B/S/a()"], flaky_retried=1, flaky_run_id="r1")))

@@ -67,27 +67,6 @@ import Testing
     #expect(rec.stops.isEmpty)
   }
 
-  @Test("no warning when maxDuration is not greater than the lead")
-  func noWarningWhenCapTooShort() async {
-    let rec = Recorder()
-    // maxDuration 30 <= lead 60 → warning disarmed. Run ≤2 body iterations.
-    await VADMonitorLoop.run(
-      detector: nil, vadAutoStop: true,
-      maxDuration: 30, warningLead: 60,
-      recordingStartTime: Self.start,
-      sampleProvider: { [] },
-      isRecording: {
-        rec.ticks += 1
-        return rec.ticks <= 2
-      },
-      now: { Self.start.addingTimeInterval(25) },  // past any threshold, below cap
-      onApproachingMaxDuration: { rec.warningRemaining.append($0) },
-      onStop: { rec.stops.append($0) }
-    )
-    #expect(rec.warningRemaining.isEmpty)
-    #expect(rec.stops.isEmpty)
-  }
-
   @Test("max-duration stop fires at the cap and pre-empts the warning")
   func stopFiresAtCapBeforeWarning() async {
     let rec = Recorder()

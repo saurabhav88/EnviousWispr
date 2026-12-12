@@ -87,9 +87,7 @@ struct AppLoggerCompileOutTests {
       ] {
         try handle.write(contentsOf: Data(line.utf8))
       }
-      try first.synchronize()
-      try second.synchronize()
-
+      // No fsync: a read on the same Mac sees completed writes through the kernel cache.
       let contents = try String(contentsOf: url, encoding: .utf8)
       #expect(contents == "main-1\nxpc-1-longer\nmain-2-even-longer\nxpc-2\n")
     }
