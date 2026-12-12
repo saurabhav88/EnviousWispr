@@ -76,6 +76,7 @@ class Receipt:
         self.failed = set()
         self.schema = 1
         self.excluded_ids = []
+        self.identity_count = None
 
     def send(self, provider, model, label, phase, index, status=200, params=None, attempts=1):
         for attempt in range(1, attempts + 1):
@@ -176,7 +177,8 @@ class Receipt:
     def build(self):
         providers = []
         for provider in propose.PROVIDERS:
-            item = {"provider": provider, "catalog": "complete", "identityCount": 9,
+            item = {"provider": provider, "catalog": "complete",
+                    "identityCount": self.identity_count or len(self.excluded_ids),
                     "excludedModels": [{"id": i, "reason": "nonChat"} for i in self.excluded_ids],
                     "excluded": {}, "dispositions": {},
                     "candidates": self.candidates[provider]}
@@ -835,6 +837,11 @@ class Retirements(Case):
         (self.root / "result.json").unlink()
         self.refused(receipt, "contradicts its own evidence")
 
+    def test_a_twice_dated_identity_protects_only_its_listed_row(self):
+        # Swift's listedRow takes an exact row before a dated base, so the undated row stays probeable.
+        self.assertEqual(propose.listed_rows("GPT-A-2026-01-01-2026-02-01", {"gpt-a", "gpt-a-2026-01-01"}),
+                         {"gpt-a-2026-01-01"})
+
     def test_a_non_chat_openai_row_is_never_hidden(self):
         self.base = list_bytes([row("openAI", "gpt-a", OPENAI_FALLBACK)])
         self.commit = commit_list(self.repo, self.base, "non-chat")
@@ -850,7 +857,8 @@ class Retirements(Case):
                              "failed catalog": dict(model="gemini-a", provider="gemini",
                                                     label="gemini:none"),
                              "schema 1 has no retirement phase": {},
-                             "recorded catalog still lists": {}, "more than 5": {}}.items():
+                             "recorded catalog still lists": {}, "more than 5": {},
+                             "do not match identityCount": {}}.items():
             with self.subTest(needle):
                 receipt = self.receipt("success")
                 receipt.retire(**edit)
@@ -860,6 +868,8 @@ class Retirements(Case):
                     receipt.schema = 1
                 if needle.startswith("recorded"):  # a dated copy still in the catalog
                     receipt.excluded_ids = ["openAI-ignored", "GPT-A-2026-01-02"]
+                if needle.startswith("do not match"):
+                    receipt.identity_count = 1
                 if needle == "more than 5":
                     for index in range(5):
                         receipt.retire(model=f"gpt-x{index}")
