@@ -255,6 +255,14 @@ jobs:
             ${{ env.DERIVED_DATA_PATH }}/*/SourcePackages
           key: ${{ steps.setup.outputs.cache-primary-key }}
 
+      # The save's own end time, before the linkage self-test below, so save_s
+      # measures the save alone.
+      - name: Stamp cache save end
+        id: save-end
+        if: always()
+        continue-on-error: true
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       # The linkage checker's self-test reads the built binary; pr-check.yml runs it only
       # when the checker, toolchain or link-setting inputs change; this main-push job
       # runs it every time, so a runner-image or toolchain change still reaches it.
@@ -269,8 +277,8 @@ jobs:
           ./scripts/ci/check-weak-linked-symbols-test.sh "$APP/Contents/MacOS/EnviousWispr"
 
       # #3019: one line of numbers for this job (scripts/ci/ci-metrics.py).
-      # Advisory: never fails the job. Runs after the save so save seconds are
-      # on the line too. restored_kb is the unpacked size; the archive size is
+      # Advisory: never fails the job. Runs after the save so save seconds (from the
+      # save's own start and end stamps) are on the line too. restored_kb is the unpacked size; the archive size is
       # only in the restore step's own log.
       - name: CI metrics
         if: always()
@@ -285,9 +293,12 @@ jobs:
           CAS_KB: ${{ steps.setup.outputs.cas-kb }}
           SAVE_OUTCOME: ${{ steps.cache-save.outcome }}
           SAVE_T0: ${{ steps.save-start.outputs.t }}
+          SAVE_T1: ${{ steps.save-end.outputs.t }}
         run: |
           save_s=""
-          if [[ "$SAVE_T0" =~ ^[0-9]+$ ]] && [ "$SAVE_OUTCOME" != "skipped" ]; then save_s=$(( $(date +%s) - SAVE_T0 )); fi
+          if [[ "$SAVE_T0" =~ ^[0-9]+$ ]] && [[ "$SAVE_T1" =~ ^[0-9]+$ ]] && [ "$SAVE_OUTCOME" != "skipped" ]; then
+            save_s=$(( SAVE_T1 - SAVE_T0 ))
+          fi
           python3 scripts/ci/ci-metrics.py emit \
             --job cache-warm --family release-onone \
             --metrics-file "${EW_CI_METRICS_FILE:-${RUNNER_TEMP:-.}/ew-ci-metrics.env}" \

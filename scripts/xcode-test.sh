@@ -966,7 +966,7 @@ done
 if wait "$EW_EVAL_PID"; then eval_rc=0; else eval_rc=$?; fi
 EW_EVAL_PID=""
 sed -n "$((eval_lines_shown + 1)),\$p" "$LOG_DIR/eval-packages.log" | sed 's/^/    eval: /'
-echo "==> phase eval compile wait: $((SECONDS - PHASE_START))s (compile took $((SECONDS - EVAL_STARTED))s)"
+echo "==> phase eval compile wait: $((SECONDS - PHASE_START))s (compile started $((SECONDS - EVAL_STARTED))s before this line)"
 if [ "$eval_rc" -eq 0 ]; then
   echo "==> eval packages verdict: PASS"
 else
