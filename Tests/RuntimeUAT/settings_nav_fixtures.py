@@ -97,6 +97,9 @@ class FakeSettings:
         self.answer_keeps_place = False # an answer closes the card but the place stays
         self.blank_sidebar_reads = 0    # sidebar values unreadable for this many reads after
         self.absent_sidebar_reads = 0   # sidebar missing from the tree for this many reads after
+        self.root_reads = 0             # tree reads so far
+        self.ask_at_read = None         # the app raises a question toward History on this read
+        self.dismiss_at_read = None     # the person closes the question on this read
         self.go_back_provider = None    # offers "Go back to <provider>" when set
         self.provider = "OpenAI"
         self.asking = None              # the page the person tried to reach
@@ -228,6 +231,11 @@ class FakeSettings:
 
     # ---- tree ---------------------------------------------------------------
     def root(self):
+        self.root_reads += 1
+        if self.root_reads == self.ask_at_read:
+            self._ask("History", None, self._guarded_here())
+        if self.root_reads == self.dismiss_at_read:
+            self.asking = self.asking_tab = None
         window_children = []
         if self.open:
             window_children = [self.sidebar_tree(), self.content_tree()] + self.window_popovers()
@@ -2048,6 +2056,22 @@ def leave_matrix_rows():
     rows.append(("§3.4 P2 a card retargeted to AI Polish: Leave anyway reaches AI Polish",
                  _outcome(lambda: _nav(f, "AI Polish", leave_answer="leave_anyway")),
                  ("route", "AI Polish", None, None)))
+    # Review r4: a question appearing between the first look and the sidebar read is answered,
+    # never opened over (Open EnviousWispr would replace its pending destination).
+    f = _summaries()
+    f.ask_at_read = 2
+    opened = []
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
+                                open_settings=lambda: opened.append(True)))
+    rows.append(("§3.4 P1 a question appearing before the sidebar read is answered, not opened over",
+                 (got, opened), (("route", "Keybinds", None, None), [])))
+    # Review r4: a question closed by the person before the press is never reported answered.
+    f = _pending(_summaries(), "History")
+    f.search_query, f.dismiss_at_read = "keyboard", 2
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="finish_setup"))
+    rows.append(("§3.4 P1 a question closed before the press is not reported as answered",
+                 (got[0], "not observable" in str(got[1]), [p for p in f.presses if "leave:" in p]),
+                 ("refused", False, [])))
     # P0: a pending card that does not name its place (a Dev build older than #4333).
     for name, answer in ANSWERS:
         f = _pending(_summaries(card="plain"), "History")

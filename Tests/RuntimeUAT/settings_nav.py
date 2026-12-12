@@ -461,10 +461,12 @@ def _leave_label(ax, answer):
 
 
 def _answer_leave_dialog(ax, root_of, kind, scope, expected_sheet, leave_answer, timeout,
-                         left, stayed):
+                         left, stayed, unobserved=None):
     """Press the caller's answer inside the leave question navigation met (`expected_sheet`),
     then OBSERVE the result: `left()` for a leaving answer, `stayed()` for a staying one.
-    Returns "left" or "stayed". A question replaced meanwhile is never answered."""
+    Returns "left" or "stayed". A question replaced meanwhile is never answered.
+    `unobserved()`, when given, may raise a better error once the press was made and its
+    outcome was not observed; errors before the press are never replaced."""
     label = _leave_label(ax, leave_answer)
     if kind == "informational" and leave_answer != "ok":
         raise NavigationError(f"the informational notice offers only OK, not {leave_answer!r}")
@@ -499,6 +501,8 @@ def _answer_leave_dialog(ax, root_of, kind, scope, expected_sheet, leave_answer,
         else:
             wait_until(ax, left, timeout, "the answer's destination")
     except NavigationError as e:
+        if unobserved is not None:
+            unobserved()
         raise NavigationError(f"{e} (the press itself reported {pressed!r})") from None
     return "stayed" if staying else "left"
 
@@ -571,20 +575,18 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         if given is None:
             raise LeaveDialogRequired(kind, scope, used=answers["used"])
         answers["left"], answers["used"] = None, True
-        try:
-            outcome = _answer_leave_dialog(ax, root_of, kind, scope, sheet, given, timeout,
-                                           left, lambda: in_place(scope))
-        except NavigationError:
+        def hidden_by_search():
             # Search never ends the wait early: a tree that is still settling is waited out.
-            # Only once the whole wait failed, with the question gone, does a held query with
-            # no sidebar in the tree explain it (§3.4 r8); nothing here touches the search.
+            # Only once the answer was pressed and the whole wait failed, with the question
+            # gone, does a held query with no sidebar explain it (§3.4 r8); the search is
+            # never touched.
             root2 = root_of()
             if leave_dialog(ax, root2) is None and search_results_shown(ax, root2):
                 raise NavigationError(
                     f"answered {given!r}: the question closed, but the place is not observable "
-                    "while Settings search results are open (the search was left as it was)"
-                    ) from None
-            raise
+                    "while Settings search results are open (the search was left as it was)")
+        outcome = _answer_leave_dialog(ax, root_of, kind, scope, sheet, given, timeout,
+                                       left, lambda: in_place(scope), hidden_by_search)
         return outcome, given
 
     def met_after_press(met):
@@ -617,12 +619,14 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
     # destination is the app's, never predicted: after a leaving answer the guarded place must
     # be left (or, when the request IS that place, the request observed: the app can retarget a
     # pending card), then the request's own presses run below.
-    try:
-        first_root = root_of()
-    except NavigationError:
-        first_root = None
-    pending = leave_dialog(ax, first_root) if first_root is not None else None
-    if pending is not None:
+    def pending_now():
+        try:
+            root0 = root_of()
+        except NavigationError:
+            return None
+        return leave_dialog(ax, root0)
+
+    def answer_pending(pending):
         kind, sheet, scope = pending
         if scope is None:
             raise NavigationError(
@@ -635,14 +639,27 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         outcome, given = answer(kind, sheet, scope, pending_left)
         if outcome == "stayed" and not request_is(scope):
             raise LeaveDeclined(given, scope)
+
+    pending = pending_now()
+    if pending is not None:
+        answer_pending(pending)
     try:
         root, side = side_row()
     except NavigationError:
-        if pending is not None or open_settings is None:
+        if pending is not None:
             raise
-        open_settings()
-        wait_until(ax, lambda: side_row() is not None, timeout, "the Settings sidebar")
-        root, side = side_row()
+        # A question may have appeared since the first look; it hides the sidebar. Opening
+        # Settings now would replace its pending destination, so it is answered instead.
+        pending = pending_now()
+        if pending is not None:
+            answer_pending(pending)
+            root, side = side_row()
+        elif open_settings is None:
+            raise
+        else:
+            open_settings()
+            wait_until(ax, lambda: side_row() is not None, timeout, "the Settings sidebar")
+            root, side = side_row()
 
     row = unique_control(ax, side, page)
     if selection_state(ax, ax.get_attr(row, "AXValue")) is not True:
