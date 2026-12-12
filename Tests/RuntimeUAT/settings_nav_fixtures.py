@@ -93,6 +93,7 @@ class FakeSettings:
         self.asking_scope = None        # the place the question guards
         self.search_query = ""          # open Settings search results hide sidebar and page
         self.search_dismissed = False   # the query is kept but its results panel is closed
+        self.search_results = []        # result rows shown in the open panel (buttons)
         self.card_on_any_press = False  # a question no guarded place explains (row O4)
         self.answer_keeps_place = False # an answer closes the card but the place stays
         self.blank_sidebar_reads = 0    # sidebar values unreadable for this many reads after
@@ -263,7 +264,8 @@ class FakeSettings:
                 field = el("AXTextField", value=self.search_query)
                 field["AXPlaceholderValue"] = "Search settings"
                 # `searchPanelBlocksBackground`: open results hide the sidebar and the page.
-                window_children = ([field] if not self.search_dismissed
+                results = [self.named("AXButton", r) for r in self.search_results]
+                window_children = ([field] + results if not self.search_dismissed
                                    else [field] + window_children)
             if self.asking is not None:
                 self.reads_while_asking += 1
@@ -1982,14 +1984,14 @@ def leave_matrix_rows():
     rows.append(("§3.4 O2 the summary download notice: OK reaches the page",
                  _outcome(lambda: _nav(f, "History", leave_answer="ok")),
                  ("route", "History", None, None)))
-    # O4: a question after a press that left no guarded place is never answered.
-    for name, answer in ANSWERS:
-        f = FakeSettings()
-        f.card, f.leave_question, f.card_on_any_press = "card", "actionable", True
-        rows.append((f"§3.4 O4 unexplained question, {name}",
-                     (_outcome(lambda: _nav(f, "Keybinds", leave_answer=answer)),
-                      any(p.startswith("leave:") for p in f.presses)),
-                     (("refused", "left no guarded place"), False)))
+    # O4: a question after a press that left no guarded place is never answered (refused
+    # before the answer is consulted, so one answer covers the row).
+    f = FakeSettings()
+    f.card, f.leave_question, f.card_on_any_press = "card", "actionable", True
+    rows.append(("§3.4 O4 unexplained question",
+                 (_outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "left no guarded place"), False)))
     # P1: a Summaries question already on screen; the request is elsewhere.
     for name, answer in ANSWERS:
         f = _pending(_summaries(), "History")
@@ -2020,6 +2022,21 @@ def leave_matrix_rows():
     rows.append(("§3.4 P2 a settling tree with a kept query is waited out, not taken for search",
                  _outcome(lambda: _nav(f, "EnviousMeet", "Summaries", leave_answer="finish_setup")),
                  ("route", "EnviousMeet", "Summaries", "Summaries")))
+    # Review r5: a search result named like a page is not the sidebar.
+    f = _pending(_summaries(), "History")
+    f.search_query, f.search_results = "dictionary", ["Dictionary"]
+    rows.append(("§3.4 P1 r8: a page-named search result is not taken for the sidebar",
+                 _outcome(lambda: _nav(f, "Keybinds", leave_answer="finish_setup")),
+                 ("refused", "not observable while Settings search")))
+    # Review r5: Open EnviousWispr over search results on Summaries raises the Summaries
+    # question (it asks for History); it is answered, never waited past.
+    f = _summaries()
+    f.search_query = "keyboard"
+    got = _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway",
+                                open_settings=lambda: f._ask("History", None, f._guarded_here())))
+    rows.append(("§3.4 a question raised by Open EnviousWispr is answered",
+                 (got, [p for p in f.presses if p.startswith("leave:")]),
+                 (("refused", "not observable while Settings search"), ["leave:leave_anyway"])))
     # r7: a pending AI Polish question whose title names no place (Apple Intelligence), toward a
     # page with a remembered tab; the request is another tab of that page. Never predicted.
     f = _on_ai_polish("actionable")
@@ -2109,12 +2126,12 @@ def leave_matrix_rows():
                  (_outcome(lambda: _nav(f, "History", leave_answer="leave_anyway")),
                   any(p.startswith("leave:") for p in f.presses)),
                  (("refused", "leave questions on screen"), False)))
-    # P0: a pending card that does not name its place (a Dev build older than #4333).
-    for name, answer in ANSWERS:
-        f = _pending(_summaries(card="plain"), "History")
-        rows.append((f"§3.4 P0 unsuffixed pending card, {name}",
-                     (_outcome(lambda: _nav(f, "Keybinds", leave_answer=answer)), f.presses),
-                     (("refused", "does not say which setup"), [])))
+    # P0: a pending card that does not name its place (a Dev build older than #4333); refused
+    # before the answer is consulted.
+    f = _pending(_summaries(card="plain"), "History")
+    rows.append(("§3.4 P0 unsuffixed pending card",
+                 (_outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")), f.presses),
+                 (("refused", "does not say which setup"), [])))
     # One answer per call: after P1's answer, a second question from the follow-up press
     # (AI Polish's answer lands on EnviousMeet > Summaries, also unfinished) is not answered.
     f = _on_ai_polish("actionable")

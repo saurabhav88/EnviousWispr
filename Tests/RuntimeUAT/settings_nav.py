@@ -444,10 +444,11 @@ def search_results_shown(ax, root):
     in place, so a sidebar that is present but unreadable is never taken for the panel."""
     if not search_open(ax, root):
         return False
-    pages = {t.casefold() for p in PAGES for t in ax.terms(p)}
-    return not any(ax.role(e) == "AXButton"
-                   and any(n.casefold() in pages for n in ax.label_names(e))
-                   for e in ax.walk(root))
+    try:
+        sidebar(ax, root)   # one region holding every page row; a page-named result is not it
+    except NavigationError:
+        return True
+    return False
 
 
 def _leave_label(ax, answer):
@@ -675,7 +676,19 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
                 if open_settings is None:
                     raise
                 open_settings()
-                root, side = sidebar_back()
+                # Open EnviousWispr asks for History, which can raise a leave question when
+                # the window shows a guarded place behind open search results: answer it.
+                got = {}
+
+                def opened():
+                    got["card"] = pending_now()
+                    if got["card"] is None:
+                        got["tree"] = side_row()
+                    return True
+                wait_until(ax, opened, timeout, "the Settings sidebar")
+                pending = got["card"]
+                if pending is None:
+                    root, side = got["tree"]
         else:
             # Or it appeared beside a readable sidebar (an older build's sheet).
             pending = leave_dialog(ax, root)
