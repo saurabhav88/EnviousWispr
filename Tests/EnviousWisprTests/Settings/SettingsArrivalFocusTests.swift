@@ -486,7 +486,12 @@ struct SettingsArrivalFocusTests {
     "appSettings.privacy": 0,
   ]
 
-  @Test("no page gains a key view (a tab stop) from the adapters")
+  /// The baseline was counted with Keyboard navigation (System Settings > Keyboard) off. With it on,
+  /// every button, toggle and picker is a tab stop by design, so the counts cannot be compared and
+  /// the test runs only on a Mac with it off (CI and the backup Macs).
+  @Test(
+    "no page gains a key view (a tab stop) from the adapters",
+    .enabled("Keyboard navigation is on") { await MainActor.run { !NSApplication.shared.isFullKeyboardAccessEnabled } })
   func noNewKeyViews() async throws {
     for (label, before) in Self.baselineKeyViews.sorted(by: { $0.key < $1.key }) {
       let page = try await Self.render(label)
