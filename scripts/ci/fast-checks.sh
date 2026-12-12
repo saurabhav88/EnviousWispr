@@ -18,7 +18,7 @@
 #                 detached worktree of the pushed commit, so uncommitted and
 #                 untracked files cannot change the verdict.
 #   --ci          skip members whose CI home is another job (marked `other-job`
-#                 below); build-check passes it.
+#                 below); pr-check.yml's quick-checks job passes it.
 #
 # Outcome contract, one line per member:
 #   ==> <name>: PASS

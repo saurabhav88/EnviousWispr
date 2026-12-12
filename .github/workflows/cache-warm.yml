@@ -42,6 +42,8 @@ on:
       # #3019: the phase wrapper and the metrics emitter run in the warm job.
       - 'scripts/lib/ci-phase.sh'
       - 'scripts/ci/ci-metrics.py'
+      - 'scripts/ci/check-weak-linked-symbols.sh'
+      - 'scripts/ci/check-weak-linked-symbols-test.sh'
   workflow_dispatch:
 
 # Shared Xcode-engine constants (#913 PR3).
@@ -183,6 +185,26 @@ jobs:
           derived-data-path: ${{ env.DERIVED_DATA_PATH }}
           configuration: release-onone
 
+      # The saved compilation cache must hold ONE build. Restoring the previous main
+      # cache and saving it again after each merge kept every old object: by
+      # 2026-12-12 the store had grown to 18 GB, and every PR spent about four
+      # minutes downloading, unpacking and validating it. Starting this writer from
+      # an empty store keeps the saved cache to the objects this revision produces;
+      # PRs based on recent main still hit it. The package checkouts stay restored.
+      # Cost: this post-merge job compiles cold. Nobody waits on it.
+      - name: Start an empty compilation cache
+        env:
+          DD: ${{ env.DERIVED_DATA_PATH }}
+        run: |
+          set -euo pipefail
+          CAS="$GITHUB_WORKSPACE/$DD/CompilationCache.noindex"
+          if [ -e "$CAS" ]; then
+            echo "==> dropping the restored compilation cache ($(du -sh "$CAS" | cut -f1))"
+            find "$CAS" -xdev -delete
+          fi
+          [ ! -e "$CAS" ] || { echo "::error::compilation cache still present at $CAS"; exit 1; }
+          echo "==> compilation cache starts empty"
+
       - name: Build for testing (release, Xcode)
         id: release-test-build
         run: |
@@ -205,6 +227,25 @@ jobs:
             xcode-build-for-testing-release.xcresult
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Measure the compilation cache to be saved
+        if: always() && steps.release-test-build.outcome == 'success'
+        continue-on-error: true
+        env:
+          DD: ${{ env.DERIVED_DATA_PATH }}
+        run: |
+          du -sh "$GITHUB_WORKSPACE/$DD/CompilationCache.noindex" "$GITHUB_WORKSPACE/$DD/SourcePackages" "$GITHUB_WORKSPACE/$DD"/*/SourcePackages 2>/dev/null || true
+
+      # The linkage checker's self-test proves the checker and the toolchain, not a PR's
+      # binary, so pr-check.yml runs it only when its inputs change; this main-push job
+      # runs it every time, so a runner-image or toolchain change still reaches it.
+      - name: Linkage checker self-test
+        if: steps.release-test-build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          APP="$DERIVED_DATA_PATH/Build/Products/Release/EnviousWispr.app"
+          [ -d "$APP" ] || { echo "FAIL: release app not at $APP" >&2; exit 1; }
+          ./scripts/ci/check-weak-linked-symbols-test.sh "$APP/Contents/MacOS/EnviousWispr"
 
       - name: Stamp cache save start
         id: save-start

@@ -29,12 +29,13 @@ Actions updates are grouped into a single PR per week to reduce noise.
 `main` is protected via the `main-protection` ruleset (active). The ruleset
 requires exactly one status check:
 
-- `build-check`: the required aggregate gate (from `pr-check.yml`). It runs
-  `scripts/ci/fast-checks.sh --ci`, the pre-push hook's quick-check list minus the members
-  another job covers (#3524), and is green only when those pass with none skipped and all
-  four lanes it needs succeed:
-  - `build-and-test`: the macOS lane, a Release-configuration build and the full logic
-    suite when the change needs a build (`scripts/ci/classify-changes.sh` decides)
+- `build-check`: the required aggregate gate (from `pr-check.yml`). It is green only when
+  every lane it needs succeeds:
+  - `build-and-test`: the macOS lane, a Release-configuration build and the fixed critical
+    test bundle (#4243) when the change needs a build (`scripts/ci/classify-changes.sh` decides)
+  - `quick-checks`: `scripts/ci/fast-checks.sh --ci`, the pre-push hook's quick-check list
+    minus the members another job covers (#3524), with none skipped; its own job so it runs
+    beside `build-and-test` instead of after it
   - `worker-tests`: the worker unit suites
   - `website-check`: the website build and help checks when `scripts/ci/classify-changes.sh`
     requires website validation
