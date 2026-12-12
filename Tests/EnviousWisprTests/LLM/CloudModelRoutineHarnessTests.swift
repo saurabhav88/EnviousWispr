@@ -107,31 +107,32 @@ struct CloudModelRoutineHarnessTests {
   static let geminiModels =
     "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"
 
-  /// Every listed id present, plus excluded ids and one new model per provider (OpenAI's also
-  /// with a dated copy, which yields to it).
-  static func vendorsWithNewModels() -> Vendors {
+  /// Every listed id present except `omitting`, plus excluded ids and one new model per
+  /// provider (OpenAI's also with a dated copy, which yields to it) unless `newModels` is false.
+  static func vendorsWithNewModels(omitting: Set<String> = [], newModels: Bool = true) -> Vendors {
     let vendors = Vendors()
     let listed = { (provider: LLMProvider) in
-      seed.models.filter { $0.provider == provider }.map(\.id)
+      seed.models.filter { $0.provider == provider && !omitting.contains($0.id) }.map(\.id)
     }
+    let fresh = { (rows: [[String: Any]]) in newModels ? rows : [] }
     let openAI: [[String: Any]] =
       listed(.openAI).map { ["id": $0] }
-      + [
+      + fresh([
         ["id": "gpt-9-zeta", "created": 1_790_812_800], ["id": "gpt-9-zeta-2026-10-01"],
         ["id": "dall-e-9"], ["id": "gpt-9-tts"],
-      ]
+      ])
     vendors.catalog(openAIModels, json: Vendors.json(["data": openAI]))
     let claude: [[String: Any]] =
       listed(.claude).map { ["id": $0] }
-      + [
+      + fresh([
         [
           "id": "claude-zeta-9", "display_name": "Claude Zeta 9",
           "created_at": "2026-10-20T00:00:00Z",
         ]
-      ]
+      ])
     vendors.catalog(claudeModels, json: Vendors.json(["data": claude, "has_more": false]))
     let gemini: [[String: Any]] =
-      (listed(.gemini) + ["gemini-9-flash"]).map {
+      (listed(.gemini) + (newModels ? ["gemini-9-flash"] : [])).map {
         [
           "name": "models/\($0)", "displayName": $0,
           "supportedGenerationMethods": ["generateContent"],
@@ -304,6 +305,37 @@ struct CloudModelRoutineHarnessTests {
       openAICalls.allSatisfy {
         $0.id.attempt <= CloudModelRoutineCalls.Limits.physicalPerLogical(.openAI)
       })
+  }
+
+  @Test("retirement probe: one send, only a literal 404 qualifies, a pre-send refusal sends none")
+  func retirementProbe() async throws {
+    let vendors = Self.vendorsWithNewModels()
+    vendors.responder = { provider, request, count in
+      let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+      if body.contains("\"gpt-4.1-mini\"") { return (404, "{}") }
+      if body.contains("\"claude-opus-4-1\"") { return (403, "{}") }
+      if body.contains("\"gpt-4o\"") {
+        return (400, Vendors.json(["error": [
+          "message": "Unsupported parameter", "type": "invalid_request_error",
+          "param": "temperature", "code": "unsupported_parameter"]]))
+      }
+      return Vendors.echo(provider, request, count)
+    }
+    let meter = CloudModelRoutine.Meter()
+    let probes: [(String, LLMProvider, Bool, Int)] = [
+      ("gpt-4.1-mini", .openAI, true, 1), ("gpt-4o", .openAI, false, 1),
+      ("gpt-5.2-pro", .openAI, false, 0), ("claude-opus-4-1", .claude, false, 1),
+      ("gemini-2.5-pro", .gemini, false, 1),  // 200 with the listed budget setting
+    ]
+    for (id, provider, qualifies, sends) in probes {
+      let qualified = await CloudModelRoutine.probeRetirement(
+        id, provider: provider, keychain: Self.keys.keychain, list: Self.seed, meter: meter,
+        transports: vendors.transports)
+      #expect(qualified == qualifies, "\(id)")
+      #expect(meter.requestEvidence.filter { $0.id.call.model == id }.count == sends, "\(id)")
+    }
+    // The 400's strip reissue was stopped before the vendor, and is not a run failure.
+    #expect((meter.refusals, meter.suppressedReissues) == (0, 1))
   }
 
   @Test("a failed catalog proposes nothing and sends no polish")

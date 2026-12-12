@@ -101,6 +101,9 @@ enum CloudModelRoutine {
   struct Transports: Sendable {
     let catalog: LLMModelDiscovery.Transport
     let polish: @Sendable (LLMProvider) -> Executor
+    /// Tests only: rewrites a polish request BEFORE the meter sees it, to stage a request that
+    /// differs from the tested setting. Nil (live) sends the connector's request unchanged.
+    var requestEdit: (@Sendable (URLRequest) -> URLRequest)? = nil
 
     static let live = Transports(
       catalog: { request in try await LLMNetworkSession.shared.session.data(for: request) },
@@ -123,6 +126,9 @@ enum CloudModelRoutine {
     private var ledger = CloudModelRoutineCalls.Ledger()
     private var current: CloudModelRoutineCalls.LogicalCallID?
     private(set) var refusals = 0
+    /// Retirement probe sends past the one allowed (an OpenAI strip reissue), stopped before
+    /// they reach the vendor. Inconclusive probes, never a run failure.
+    private(set) var suppressedReissues = 0
     /// Allowlisted request-policy facts per granted exchange, in send order: which strippable
     /// OpenAI parameters the body carried. No header and no other body field is kept.
     private var evidence: [PhysicalRequestEvidence] = []
@@ -155,6 +161,11 @@ enum CloudModelRoutine {
           }
           do {
             return try ledger.admitExchange(for: call)
+          } catch CloudModelRoutineCalls.Refusal.physicalLimit(let refused)
+            where refused.phase == .retirement
+          {
+            suppressedReissues += 1
+            throw Refused()
           } catch {
             refusals += 1
             throw Refused()

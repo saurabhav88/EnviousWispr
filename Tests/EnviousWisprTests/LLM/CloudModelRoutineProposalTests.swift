@@ -237,6 +237,82 @@ struct CloudModelRoutineProposalTests {
     #expect(try Self.check(inputs, base: base).status == 0)
   }
 
+  static func retiring(_ vendors: H.Vendors) -> H.Vendors {
+    vendors.responder = { provider, request, count in
+      String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains("\"gpt-4.1-mini\"")
+        ? (404, "{}") : H.Vendors.echo(provider, request, count)
+    }
+    return vendors
+  }
+
+  static func operations(_ receipt: CloudModelRoutineReceipt, base: String) throws -> (
+    String?, [String]
+  ) {
+    let inputs = try Self.inputs(receipt, sourceSHA: base)
+    let generated = try Self.generate(inputs, base: base)
+    #expect(generated.status == 0, "\(generated.output)")
+    let result = try Self.result(inputs)
+    let operations = try #require(result["operations"] as? [[String: Any]])
+    return (result["outcome"] as? String, operations.map { "\($0["op"]!) \($0["id"]!)" })
+  }
+
+  @Test("a real retirement receipt: a 404 hides the row; partial keeps it; failure drops all")
+  func retirementRoundTrip() async throws {
+    let base = try Self.head()
+    let run = { (vendors: H.Vendors) in
+      await CloudModelRoutine.run(
+        keys: H.keys, list: H.seed, observedAt: H.observedAt, transports: vendors.transports,
+        provenance: .from(environment: Self.environment(sourceSHA: base)))
+    }
+    let vendors = Self.retiring(H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"]))
+    let receipt = await run(vendors)
+    #expect(receipt.schema == 2 && receipt.outcome == "success")
+    let inputs = try Self.inputs(receipt, sourceSHA: base)
+    #expect(try Self.generate(inputs, base: base).status == 0)
+    let list = try #require(try? CloudModelList.validated(from: try Self.publicList(inputs)).get())
+    let row = try #require(list.models.first { $0.id == "gpt-4.1-mini" })
+    #expect(row.hidden && !row.recommended)
+    #expect(row.hiddenReason == "OpenAI no longer offers this model (checked 2026-11-04).")
+    #expect(try Self.check(inputs, base: base).status == 0)
+
+    // A new Claude model's key rejection makes the run partial; the hide stays.
+    let partial = Self.retiring(H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"]))
+    let hiding = partial.responder
+    partial.responder = { provider, request, count in
+      provider == .claude ? (401, "{}") : hiding(provider, request, count)
+    }
+    let (outcome, operations) = try Self.operations(await run(partial), base: base)
+    #expect(outcome == "partial" && operations.contains("hide gpt-4.1-mini"))
+    partial.catalog(H.geminiModels, status: 500, json: "{}")
+    let failed = try Self.operations(await run(partial), base: base)
+    #expect(failed.0 == "failure" && failed.1.isEmpty)
+  }
+
+  @Test("a 404 whose request lost a listed OpenAI parameter hides nothing in Swift or Python")
+  func retirementParameterMismatch() async throws {
+    let base = try Self.head()
+    let vendors = Self.retiring(
+      H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"], newModels: false))
+    var transports = vendors.transports
+    transports.requestEdit = { request in
+      var edited = request
+      guard var body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data()))
+        as? [String: Any], body["model"] as? String == "gpt-4.1-mini" else { return request }
+      body["temperature"] = nil
+      edited.httpBody = try? JSONSerialization.data(withJSONObject: body)
+      return edited
+    }
+    let receipt = await CloudModelRoutine.run(
+      keys: H.keys, list: H.seed, observedAt: H.observedAt, transports: transports,
+      provenance: .from(environment: Self.environment(sourceSHA: base)))
+    let probe = try #require(receipt.physicalRequests.first { $0.id.call.phase == .retirement })
+    #expect(probe.id.attempt == 1 && probe.sentOpenAIParams.isEmpty)
+    #expect(receipt.calls.first { $0.id == probe.id }?.outcome == .replied(status: 404))
+    #expect(receipt.outcome == "nochange")
+    let (outcome, operations) = try Self.operations(receipt, base: base)
+    #expect(outcome == "nochange" && operations.isEmpty)
+  }
+
   @Test("a receipt without GitHub provenance is refused and writes nothing")
   func missingProvenanceRefused() async throws {
     let base = try Self.head()
