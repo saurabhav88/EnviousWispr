@@ -591,12 +591,24 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
 
     def met_after_press(met):
         """The question a press raised, kept in `met`; a question no guarded place explains
-        is recorded too and refused after the wait (matrix row O4)."""
-        found = leave_dialog(ax, root_of())
+        is recorded too and refused after the wait (matrix row O4). A refusal to read the
+        questions (two on screen, row X) is kept too, so a later poll never answers one."""
+        try:
+            found = leave_dialog(ax, root_of())
+        except NavigationError as error:
+            met["error"] = error
+            return True
         if found is not None:
             met["card"] = found
             return True
         return False
+
+    def landed(met, selected):
+        """After a press: a question first (it may sit beside a readable sidebar on an older
+        build), then the requested selection."""
+        if met_after_press(met):
+            return True
+        return selected()
 
     def own_card(met, pressed_scope, what):
         kind, sheet, card_scope = met["card"]
@@ -640,26 +652,36 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         if outcome == "stayed" and not request_is(scope):
             raise LeaveDeclined(given, scope)
 
+    def sidebar_back():
+        """After an answer the tree can take a moment to show the sidebar again; the read
+        that found it is the one used."""
+        got = {}
+
+        def read():
+            got["tree"] = side_row()
+            return True
+        wait_until(ax, read, timeout, "the Settings sidebar")
+        return got["tree"]
+
     pending = pending_now()
+    if pending is None:
+        try:
+            root, side = side_row()
+        except NavigationError:
+            # A question may have appeared since the first look; it hides the sidebar.
+            # Opening Settings now would replace its pending destination, so it is answered.
+            pending = pending_now()
+            if pending is None:
+                if open_settings is None:
+                    raise
+                open_settings()
+                root, side = sidebar_back()
+        else:
+            # Or it appeared beside a readable sidebar (an older build's sheet).
+            pending = leave_dialog(ax, root)
     if pending is not None:
         answer_pending(pending)
-    try:
-        root, side = side_row()
-    except NavigationError:
-        if pending is not None:
-            raise
-        # A question may have appeared since the first look; it hides the sidebar. Opening
-        # Settings now would replace its pending destination, so it is answered instead.
-        pending = pending_now()
-        if pending is not None:
-            answer_pending(pending)
-            root, side = side_row()
-        elif open_settings is None:
-            raise
-        else:
-            open_settings()
-            wait_until(ax, lambda: side_row() is not None, timeout, "the Settings sidebar")
-            root, side = side_row()
+        root, side = sidebar_back()
 
     row = unique_control(ax, side, page)
     if selection_state(ax, ax.get_attr(row, "AXValue")) is not True:
@@ -667,20 +689,13 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         pressed = ax.press(row)
         met = {}
 
-        def page_landed():
-            try:
-                if page_selected(page):
-                    return True
-            except NavigationError:
-                # The sidebar is hidden while the leave card is up (#4473); look for the card.
-                if met_after_press(met):
-                    return True
-                raise
-            return met_after_press(met)
         try:
-            wait_until(ax, page_landed, timeout, f"page {page!r} selected")
+            wait_until(ax, lambda: landed(met, lambda: page_selected(page)), timeout,
+                       f"page {page!r} selected")
         except NavigationError as e:
             raise NavigationError(f"{e} (the press itself reported {pressed!r})") from None
+        if "error" in met:
+            raise met["error"]
         if "card" in met:
             kind, sheet = own_card(met, before, f"page {page!r}")
             outcome, given = answer(kind, sheet, before, lambda: page_selected(page))
@@ -753,19 +768,12 @@ def navigate(ax, root_of, page, tab=None, open_settings=None, timeout=3.0, debug
         pressed = ax.press(button)
         met = {}
 
-        def tab_landed():
-            try:
-                if tab_selected():
-                    return True
-            except NavigationError:
-                if met_after_press(met):
-                    return True
-                raise
-            return met_after_press(met)
         try:
-            wait_until(ax, tab_landed, timeout, f"tab {tab!r} selected")
+            wait_until(ax, lambda: landed(met, tab_selected), timeout, f"tab {tab!r} selected")
         except NavigationError as e:
             raise NavigationError(f"{e} (the press itself reported {pressed!r})") from None
+        if "error" in met:
+            raise met["error"]
         if "card" in met:
             kind, sheet = own_card(met, before, f"tab {tab!r}")
             outcome, given = answer(kind, sheet, before, tab_selected)

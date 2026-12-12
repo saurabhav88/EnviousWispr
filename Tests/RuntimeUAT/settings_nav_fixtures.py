@@ -100,6 +100,9 @@ class FakeSettings:
         self.root_reads = 0             # tree reads so far
         self.ask_at_read = None         # the app raises a question toward History on this read
         self.dismiss_at_read = None     # the person closes the question on this read
+        self.flicker_sidebar_reads = 0  # after an answer, every other read lacks the sidebar
+        self.card_and_land = False      # a press both lands AND shows a question beside it
+        self.duplicate_reads = 0        # two questions on this many reads, then one
         self.go_back_provider = None    # offers "Go back to <provider>" when set
         self.provider = "OpenAI"
         self.asking = None              # the page the person tried to reach
@@ -154,6 +157,8 @@ class FakeSettings:
             here = self._guarded_here()
             if (here and self.leave_question) or self.card_on_any_press:
                 self._ask(page, None, here)   # the question appears; the page does not change
+                if self.card_and_land:
+                    self.page = page
                 return
             self.page = page
         return self._act(f"page:{page}", change)
@@ -244,6 +249,10 @@ class FakeSettings:
             if self.absent_sidebar_reads > 0 and self.asking is None:
                 self.absent_sidebar_reads -= 1
                 window_children = []   # the tree is still settling: only the search field
+            if self.flicker_sidebar_reads > 0 and self.asking is None:
+                self.flicker_sidebar_reads -= 1
+                if self.flicker_sidebar_reads % 2:
+                    window_children = window_children[1:]   # the sidebar is not back yet
             if self.long_list_rows:
                 decoy = [self.named("AXButton", page, value=self.sel(False)) for page in sn.PAGES]
                 rows = [el("AXRow", children=[el("AXCell", children=decoy)])]
@@ -263,7 +272,8 @@ class FakeSettings:
                 if self.card:
                     window_children = []    # the card is modal to accessibility (#4473)
                 window_children.append(self.leave_sheet())
-                if self.duplicate_question:
+                if self.duplicate_question or self.duplicate_reads > 0:
+                    self.duplicate_reads = max(0, self.duplicate_reads - 1)
                     window_children.append(self.leave_sheet())
             if self.unrelated_leave_sheet:
                 window_children.append(el("AXSheet", children=[
@@ -1767,7 +1777,7 @@ def leave_raising_cases():
 
     def replaced_question():
         f = _on_ai_polish("actionable")
-        f.replace_question_at_read = 3   # after navigation met it, before the answer
+        f.replace_question_at_read = 2   # after navigation met it (read 1), at the recheck
         try:
             _nav(f, "History", leave_answer="leave_anyway")
         finally:
@@ -2072,6 +2082,33 @@ def leave_matrix_rows():
     rows.append(("§3.4 P1 a question closed before the press is not reported as answered",
                  (got[0], "not observable" in str(got[1]), [p for p in f.presses if "leave:" in p]),
                  ("refused", False, [])))
+    # Matrix G1: an older build's sheet appearing beside a readable sidebar between the first
+    # look and the sidebar read is seen, never left on screen behind a success.
+    f = _summaries(card=None)
+    f.ask_at_read = 2
+    rows.append(("§3.4 P0 a sheet appearing beside the sidebar after the first look refuses",
+                 _outcome(lambda: _nav(f, "EnviousMeet", "Summaries")),
+                 ("refused", "does not say which setup")))
+    # Matrix G3: after an answer the sidebar comes back over several reads; it is waited for.
+    f = _pending(_summaries(), "History")
+    f.flicker_sidebar_reads = 8
+    rows.append(("§3.4 P1 the sidebar coming back slowly after an answer is waited for",
+                 _outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")),
+                 ("route", "Keybinds", None, None)))
+    # Matrix G2: a question beside a landed page after an unguarded press is still refused,
+    # and two questions on the first look after a press are never narrowed to one later.
+    f = FakeSettings()
+    f.leave_question, f.card_on_any_press, f.card_and_land = "actionable", True, True
+    rows.append(("§3.4 O4 a question beside the landed page after an unguarded press refuses",
+                 (_outcome(lambda: _nav(f, "Keybinds", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "left no guarded place"), False)))
+    f = _summaries()
+    f.duplicate_reads = 1
+    rows.append(("§3.4 X two questions on the first look after a press refuse",
+                 (_outcome(lambda: _nav(f, "History", leave_answer="leave_anyway")),
+                  any(p.startswith("leave:") for p in f.presses)),
+                 (("refused", "leave questions on screen"), False)))
     # P0: a pending card that does not name its place (a Dev build older than #4333).
     for name, answer in ANSWERS:
         f = _pending(_summaries(card="plain"), "History")
