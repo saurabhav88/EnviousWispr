@@ -6,7 +6,7 @@ section: "Transcription"
 order: 3
 keywords: ["download model", "model download", "stuck downloading", "download failed", "try again", "resume download", "how big", "disk space", "gb", "storage", "redownload", "model files", "where are the models", "unload model", "free memory", "remove model"]
 related: ["uninstalling-enviouswispr"]
-updated: 2026-11-05
+updated: 2026-12-11
 deflection: "can_resolve"
 ---
 EnviousWispr keeps its speech models on your own Mac rather than on a server, which is what lets your audio stay on the device. The trade is a download the first time and some disk space to manage afterwards.
@@ -39,6 +39,8 @@ The [Self-Learning Dictionary](/help/self-learning-dictionary/) has models of it
 
 [EnviousMeet](/help/enviousmeet-record-a-meeting/) downloads **Speaker labels** in two parts of about 199 MB each: one for live speaker labels and one for finished calls. Finishing EnviousMeet setup starts the download. Its **Download**, **Cancel** and **Remove** buttons are on the **Models** tab of the **EnviousMeet** page.
 
+**EG-M**, EnviousMeet's on-Mac summary model (about 6.5 GB), downloads on the **Summaries** tab of the **EnviousMeet** page when **EG-M** is selected. If you already used EG-1 for summaries after finishing EnviousMeet setup, EnviousWispr downloads EG-M automatically in the background when no call is active. Its **Download**, **Cancel** and **Remove** buttons are on **EnviousMeet** > **Summaries**.
+
 ### Free up memory
 
 The speech model stays in your Mac's memory between dictations, so there is nothing to load next time. To get the memory back, go to **Dictation Settings** > **Engine** and change **Unload model after**.
@@ -54,6 +56,7 @@ You can remove local models you no longer need and download them again later.
 - **Remove a speech engine.** Open **Dictation Settings** > **Engine**, click **Change**, and click **Remove** on the Parakeet or Whisper card. The same **Remove** is on **EnviousMeet** > **Models**. You can remove either engine, including the one you use; removing the engine you dictate or record meetings with asks you first. A removed engine never downloads again on its own: click **Set up model** on its card to bring it back. If a removal stops part-way, the card offers **Remove leftover files**.
 - **Remove the Universal preview model.** Open **Dictation Settings** > **Live Preview**, click **Change**, and click **Remove** on the Universal card. Choosing Universal again downloads it again.
 - **Remove an older WhisperKit copy.** Some older versions left a copy of the old All Languages model in a folder other apps share. [Uninstalling EnviousWispr](/help/uninstalling-enviouswispr/) shows how to find and remove it.
+- **Remove EG-M.** Open **Settings** > **EnviousMeet** > **Summaries** and choose **Remove**.
 - **Remove an EG-1 size.** EG-1 is the polish model EnviousWispr built, in three sizes: EG-1, EG-1 Mini and EG-1 Micro. Open **AI Polish**, and click **Remove** on the card of the size you want to remove. Each installed size has its own **Remove**, so you can keep one size and remove another. If an upgrade of EG-1 was paused, its card shows **Resume upgrade** or **Finish upgrade** instead.
 - **Remove S1-mini.** S1-mini is the small polish model made by Superwhisper. Its card on the **AI Polish** page has a **Remove** button once it is installed and ready.
 - **Remove Ollama models.** Local Ollama models are removed from the same **AI Polish** page. Hosted Ollama models cannot be removed, because there is nothing on your Mac to remove.

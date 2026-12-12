@@ -7,7 +7,7 @@ order: 3
 keywords: ["cloud", "does it send my text anywhere", "sent to openai", "sent to google", "leaves my mac", "third party", "who sees my text", "confidential", "work data", "hipaa", "turn off ai polish", "keep my text private", "meeting summary", "enviousmeet summary", "what does a meeting summary send"]
 related: ["privacy-overview", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
 seeAlso: "cloud-ai-polish-not-stored"
-updated: 2026-11-05
+updated: 2026-12-11
 deflection: "show_but_always_send"
 ---
 Whether your text leaves your Mac for polishing depends on which AI Polish option you picked. Your audio never leaves your Mac on any option. To check your choice, open **Settings** > **AI Polish**.
@@ -49,7 +49,7 @@ Pick an option that stays on your Mac: Apple Intelligence, EG-1, S1-mini, or an 
 
 Meeting summaries have their own choice, under **Summary engine** on the **Summaries** tab of the EnviousMeet page. It is separate from AI Polish, and turning off **Enable AI Polish** does not turn off meeting summaries.
 
-EG-1, Apple Intelligence and an Ollama model you downloaded keep the summary on your Mac. A cloud summary engine (OpenAI, Gemini, Claude, or an Ollama hosted model) receives, straight from your Mac: the meeting transcript, your notes, and meeting details such as the start time, recorded length and call app, plus, when available, the calendar event's title and the invited people's names and email details. Envious Labs never receives any of it. To keep summaries on your Mac, choose an on-Mac summary engine. See [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/).
+EG-M, Apple Intelligence and an Ollama model you downloaded keep the summary on your Mac. A cloud summary engine (OpenAI, Gemini, Claude, or an Ollama hosted model) receives, straight from your Mac: the meeting transcript, your notes, any optional **About you** details you entered in **EnviousMeet > Summaries**, and meeting details such as the start time, recorded length and call app, plus, when available, the calendar event's title and the invited people's names and email details. Envious Labs never receives any of it. To keep summaries on your Mac, choose an on-Mac summary engine. See [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/).
 
 ### What do I get if AI Polish fails?
 

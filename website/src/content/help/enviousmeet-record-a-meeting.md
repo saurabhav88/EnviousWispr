@@ -6,7 +6,7 @@ section: "EnviousMeet"
 order: 10
 keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcript language", "long meeting summary"]
 related: ["enviousmeet-when-a-call-starts", "transcript-history", "transcribe-a-file-speaker-labels", "ai-polish-and-cloud-data", "privacy-overview"]
-updated: 2026-12-01
+updated: 2026-12-11
 deflection: "show_but_always_send"
 ---
 EnviousMeet records a call or a meeting on your Mac and writes a transcript that shows who said what. No bot joins your call. The audio stays on your Mac, and the transcript is written on your Mac.
@@ -54,7 +54,7 @@ To record only your microphone, turn on **Record only my voice** on the **Genera
 
 **While it records.** The menu shows what is being recorded: **Recording the call sound**, **Recording your microphone only**, or **Call sound not recorded**. In History, the recording meeting shows its live words and a **Stop Recording** button.
 
-**Dictating during a meeting.** You can keep dictating while EnviousMeet records, unless **Turn off dictation during meetings** is on. While a summary runs on the same local engine as your AI Polish, a dictation may skip AI Polish and paste the cleaned text instead. An EG-1 summary can also make S1-mini dictation skip AI Polish.
+**Dictating during a meeting.** You can keep dictating while EnviousMeet records, unless **Turn off dictation during meetings** is on. While a summary runs on the same local engine as your AI Polish (such as Apple Intelligence or a local Ollama model), a dictation may skip AI Polish and paste the cleaned text instead. EG-M summaries run separately and do not pause EG-1 or S1-mini dictation polish.
 
 **Turn off dictation during meetings.** This switch is on the **General** tab, and it is off at first. When it is on, the dictation key records nothing while a meeting records, and a short note says **Dictation is off during meetings.** A dictation that started before the meeting finishes normally. After you stop the meeting, dictation works again once the meeting is saved.
 
@@ -129,13 +129,13 @@ Choose the engine under **Summary engine** on the **Summaries** tab of the Envio
 
 | Summary engine | Where the transcript, notes and meeting details go |
 | --- | --- |
-| EG-1 | Stay on your Mac. |
+| EG-M | Stay on your Mac. |
 | Apple Intelligence (macOS 26) | Stay on your Mac. |
 | Ollama, a model on this Mac | Stay on your Mac. |
 | Ollama, a hosted model | Sent to Ollama's servers. |
 | OpenAI, Gemini or Claude | Sent to that provider under your own key. Needs a saved key and a chosen model. |
 
-The meeting details a summary uses are the start time, recorded length, call app, and, when available, the calendar event's title and invited people.
+The meeting details a summary uses are the start time, recorded length, call app, any optional **About you** details you add in **EnviousMeet > Summaries**, and, when available, the calendar event's title and invited people.
 
 **Long meetings with Apple Intelligence.** Apple Intelligence can read only part of a long meeting at once, so it writes the summary in parts. When that happens, and while Apple Intelligence is still your summary engine, the **AI summary** tab says **Long meeting: this summary was written in parts.** and adds that some cloud models can fit longer meetings in one piece. Click **Open Summaries settings** to choose another summary engine. This does not change dictation's AI Polish.
 
