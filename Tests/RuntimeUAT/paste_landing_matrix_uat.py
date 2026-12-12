@@ -111,23 +111,23 @@ def safe_cleanup(app, pid, doc, staged, may_clear):
     TextEdit (a document this run made) and Ghostty (Ctrl+U on the line this run typed into), it
     runs only when `app` is in front, its focused element IS `staged` (compared with CFEqual; if
     focus moved, the staged field is asked to take it back first), and that field is empty or
-    holds our sentence. A partial Mail stage (no field yet) discards only drafts carrying this
-    run's own title. Anything else is refused and reported, never cleared."""
+    holds our sentence. A partial Mail stage (no field yet) closes only this run's draft, by the
+    id Mail gave it. Anything else is refused and reported, never cleared."""
     bundle = apps.APPS[app][0]
     if pid is None:
         return False, "no process to clean"
     if not may_clear:
         # The staged field held someone's text before the take, so no take ran: nothing of ours
-        # is in it, and select-all would delete theirs. Only a titled Mail draft is ours to close.
+        # is in it, and select-all would delete theirs. Only this run's Mail draft (by its id) is ours to close.
         if app == "mail":
-            from ui_helpers import get_ax_app
-            return (apps.discard_mail_drafts(get_ax_app(pid)),
-                    "the field was not empty: discarded only this run's titled Mail draft")
+            closed = apps.discard_mail_drafts()
+            return (closed, "the field was not empty: this run's Mail draft closed" if closed
+                    else "the field was not empty: this run's Mail draft is still open or Mail could not say")
         return True, "the field was not empty before the take: left untouched, nothing of ours in it"
     if app == "mail" and staged is None:
-        from ui_helpers import get_ax_app
-        return (apps.discard_mail_drafts(get_ax_app(pid)),
-                "a partial Mail stage: discarded only this run's titled drafts")
+        closed = apps.discard_mail_drafts()
+        return (closed, "a partial Mail stage: this run's Mail draft closed" if closed
+                else "a partial Mail stage: this run's Mail draft is still open or Mail could not say")
     if app not in ("textedit", "ghostty"):
         if staged is None:
             return False, f"{app}: no staged field known; nothing cleared"
