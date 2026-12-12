@@ -31,7 +31,8 @@ const heroVars = `--hero-light:url(${art.light[1].src});--hero-dark:url(${art.da
 
   <div class="demo">
     <div class="vframe">
-      <video id="heroVideo" src="/meetings/enviousmeet-demo-dark.mp4" poster="/meetings/enviousmeet-poster-dark.jpg" autoplay muted loop playsinline preload="metadata" aria-label="EnviousMeet demo: it offers to take notes on a Zoom call, shows live words, then the finished notes."></video>
+      {/* No src here: scripts/meetings/index.js sets the light or dark file once the video is near the screen, so a visitor who never scrolls to it downloads none of the 2.4 MB clip and a light-theme visitor never starts the dark one. */}
+      <video id="heroVideo" poster="/meetings/enviousmeet-poster-dark.jpg" muted loop playsinline preload="none" aria-label="EnviousMeet demo: it offers to take notes on a Zoom call, shows live words, then the finished notes."></video>
     </div>
   </div>
 </div></section>

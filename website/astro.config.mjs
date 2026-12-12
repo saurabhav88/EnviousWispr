@@ -110,8 +110,19 @@ export default defineConfig({
   //
   // Revisit if Lightning CSS target plumbing lands properly in Astro/Vite; it
   // minifies ~1% smaller. Correctness first.
+  //
+  // Fonts are never inlined. Vite inlines any asset under 4 KB as base64, and
+  // the small @fontsource subset files (Cyrillic, Vietnamese, Greek, plus woff
+  // fallbacks no current browser fetches) landed inside the render-blocking
+  // BaseLayout stylesheet: about 24 KB of its 28 KB transfer, on every help,
+  // compare and legal page. As separate files, a browser fetches a subset only
+  // when the page uses its characters (unicode-range), so no glyph is lost.
   vite: {
-    build: { cssMinify: "esbuild" },
+    build: {
+      cssMinify: "esbuild",
+      assetsInlineLimit: (filePath) =>
+        /\.(woff2?|ttf|otf)$/.test(filePath) ? false : undefined,
+    },
   },
   integrations: [
     sitemap({

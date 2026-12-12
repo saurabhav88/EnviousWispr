@@ -19,7 +19,7 @@ If you are building something solo with Claude Code, I hope the updated version 
 
 ## The three pillars, still standing
 
-![The three pillars: Brain, Code, and Tracker](/images/blog/claude-code-system-june-2026/three-pillars.jpg)
+![The three pillars: Brain, Code, and Tracker](../../assets/blog/body/claude-code-system-june-2026/three-pillars.jpg)
 
 The shape has not changed. Three pillars hold the whole thing up:
 
@@ -31,7 +31,7 @@ What changed is the third pillar. In the original post it was a dedicated tool c
 
 ## Tiered documentation: the brain in three layers
 
-![The three-tier brain: always loaded, scoped rules, deep reference](/images/blog/claude-code-system-june-2026/three-tier-brain.jpg)
+![The three-tier brain: always loaded, scoped rules, deep reference](../../assets/blog/body/claude-code-system-june-2026/three-tier-brain.jpg)
 
 The single most important idea, the one I would keep if I could keep only one, is that the brain is tiered. You do not pour everything into one giant `CLAUDE.md`. Claude's ability to follow instructions actually degrades as that file grows, so more context makes things worse, not better.
 
@@ -45,7 +45,7 @@ The scale today: the brain has grown from 2 scoped rule files to 11, and from 13
 
 ## Hooks: the rules enforce themselves
 
-![The rules enforce themselves: hooks as guardrails](/images/blog/claude-code-system-june-2026/hooks-enforce.jpg)
+![The rules enforce themselves: hooks as guardrails](../../assets/blog/body/claude-code-system-june-2026/hooks-enforce.jpg)
 
 Here is the biggest addition since the last post, and the one I am most glad I made.
 
@@ -65,7 +65,7 @@ Why this matters: as a solo developer, there is no second person to catch you. T
 
 ## The workflow: four comprehensive phases
 
-![Four comprehensive phases: plan, implement, verify, publish](/images/blog/claude-code-system-june-2026/four-phases.jpg)
+![Four comprehensive phases: plan, implement, verify, publish](../../assets/blog/body/claude-code-system-june-2026/four-phases.jpg)
 
 The original post described a five-step "ship-it loop." That loop grew up into four phases, and the word I would use for each now is comprehensive. Nothing ships by cutting a corner.
 
@@ -89,7 +89,7 @@ So I migrated everything to GitHub Issues. One place. No server to babysit. Nati
 
 ## The lesson that reshaped everything: memory versus a knowledge base
 
-![Memory versus a knowledge base](/images/blog/claude-code-system-june-2026/memory-vs-kb.jpg)
+![Memory versus a knowledge base](../../assets/blog/body/claude-code-system-june-2026/memory-vs-kb.jpg)
 
 This is the one I think about most.
 
