@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 4
 keywords: ["quick add", "add selected word", "highlight a word", "selection", "shortcut", "whatsapp", "terminal", "menu bar", "clipboard", "add word from selection", "could not read your selection", "shortcut starts a recording", "Control Shift W"]
 related: ["adding-custom-words", "clipboard-preservation", "how-custom-word-correction-works", "customizing-your-keybind"]
-updated: 2026-09-29
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 When EnviousWispr writes a name the wrong way, you do not have to open settings to fix it. Highlight the word it should have written and press the Quick Add shortcut. A small panel appears offering to attach that spelling to the word it keeps getting wrong.
@@ -19,6 +19,8 @@ There are two ways in, and both do the same thing.
 2. **Use the menu bar.** Highlight the word, click the EnviousWispr icon, and choose the item that starts with **Add**. It names the word it found, so you can check it before you click.
 
 The panel shows the word first and ranks the words already in your library, so you pick which one this spelling belongs to. Nothing is saved until you choose.
+
+To see Quick Add played in the app, open **Settings** > **Dictionary** > **Help** and press **Watch how** under **Quick Add: add a word from any app**.
 
 ### The shortcut opens a recording instead
 

@@ -5,7 +5,7 @@ category: "getting-started"
 section: "Basics"
 order: 2
 keywords: ["requirements", "supported macs", "will it run", "intel", "apple silicon", "m1", "m2", "m3", "m4", "macos version", "sonoma", "sequoia", "compatible", "does it work on my mac", "old mac", "disk space", "how much space", "download size", "storage", "8 GB", "memory"]
-updated: 2026-11-05
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 EnviousWispr is a free dictation app for macOS. It runs on any Mac with Apple Silicon (M1 or later) running macOS 14 Sonoma or later. Intel Macs are not supported. The separate [Android app](/android/) needs Android 13 or later on a 64-bit phone with at least 6 GB of memory.
@@ -38,3 +38,8 @@ AI polish is an optional feature that removes filler words and corrects grammar.
 - **S1-mini**, the small model made by Superwhisper, requires a one-time 484 MB download and around 1 GB of free disk space while it installs. It runs on macOS 14 or later too, is the smallest download of the built-in on-device models, and is at its best in English.
 - **Ollama** running on your Mac requires enough free memory to load the model you choose. Ollama also offers models hosted on its own servers, which need an internet connection instead.
 - **OpenAI, Gemini, or Claude** require an internet connection and your own API key from that provider.
+
+### What do EnviousMeet meeting summaries need?
+
+- **EG-M**, our dedicated model for EnviousMeet meeting summaries, is a one-time ~6.5 GB download and runs on Apple Silicon Macs running macOS 14 or later with at least 16 GB of memory.
+- **Apple Intelligence**, **Ollama**, and **OpenAI, Gemini, or Claude** follow the same macOS, memory, internet, and API key requirements listed above. Meeting summaries with Ollama also need **Ollama 0.12.6 or later**.

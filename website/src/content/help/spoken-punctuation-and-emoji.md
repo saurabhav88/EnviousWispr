@@ -7,7 +7,7 @@ order: 3
 keywords: ["punctuation", "say comma", "period", "full stop", "slash", "backslash", "new line", "new paragraph", "emoji", "thumbs up", "smiley", "spoken commands", "emoji not working", "comma written as a word", "period in the middle of my sentence", "keep period as a word", "period written as a full stop", "say full stop instead of period", "start word", "German punctuation", "Satzzeichen diktieren", "Diktiere Punkt", "neuer Absatz", "French punctuation", "Place point", "Spanish punctuation", "Añade punto", "Italian punctuation", "Metti punto", "Polish punctuation", "Dyktuj kropka", "Russian punctuation", "Вставить точку", "Portuguese punctuation", "Escreva ponto final", "Punkt written as a word", "spoken punctuation other languages", "double period", "two commas in a row", "extra comma next to my comma", "doubled punctuation", "casual mode", "full stop at the end", "period at the end of every dictation", "remove the final period", "no period at the end", "turn off the final full stop", "parenthesis", "left parenthesis", "brackets", "quotes", "open quote", "underscore", "hyphen", "symbols", "say a symbol"]
 related: ["numbers-dates-and-times"]
 seeAlso: "speak-emoji-dictation"
-updated: 2026-11-28
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 Emoji and slash commands work by default. Spoken punctuation is off until you turn it on under **Dictation Settings** > **Engine**.
@@ -140,8 +140,6 @@ Casual mode only changes the ending. It does not change **Transcribe a File** or
 Casual mode works with every speech engine, with AI polish on or off. The **Casual** tone of [S1-mini](/help/s1-mini-by-superwhisper-and-writing-style/) is a different option: it is part of AI polish and changes more than the ending.
 
 ### Dictate punctuation in German, French, Spanish, Italian, Polish, Russian and Portuguese
-
-Polish, Russian and Portuguese arrive in the next app update after version 2.6.2. Until you have that update, their commands stay as words.
 
 In these seven languages the command words are also everyday words. "Punkt" is a noun as well as a full stop. So you say a start word first, and then the command. "Diktiere Punkt" gives a full stop. "Punkt" on its own stays the word.
 

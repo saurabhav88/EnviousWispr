@@ -5,7 +5,7 @@ category: "updates-and-source"
 section: "Source Code"
 order: 2
 keywords: ["source code", "github", "open source", "license", "gpl", "contribute", "pull request", "build it myself", "repo", "compile", "xcode", "report a bug"]
-updated: 2026-09-29
+updated: 2026-12-12
 deflection: "show_but_always_send"
 ---
 EnviousWispr is a free dictation app for macOS, and the entire application is open source under the GPLv3 license. You can read every part of the code at [github.com/saurabhav88/EnviousWispr](https://github.com/saurabhav88/EnviousWispr) and check every privacy claim on this site against the code that runs on your Mac.
@@ -17,7 +17,7 @@ EnviousWispr is distributed under the terms of the GNU General Public License v3
 - **Use freely.** You may use, study, change, and share the software, including for commercial purposes.
 - **Share modifications.** If you distribute a modified version of EnviousWispr, that version has to be open source under the same license terms.
 - **Trademarks are excluded.** The EnviousWispr name and logo belong to Envious Labs LLC and are not covered by the open source license.
-- **The models are licensed separately.** The GPLv3 covers the application code. The EG-1 polish model downloads separately under its own model license, and S1-mini by Superwhisper comes under its own license too. The speech models are third-party downloads as well.
+- **The models are licensed separately.** The GPLv3 covers the application code. The EG-1 polish model downloads separately under its own model license, and S1-mini by Superwhisper comes under its own license too. The EG-M summary model combines Google Gemma 4 12B It and the Envious Labs `egm-12b-biz-dpo-v2` adapter under the Apache License 2.0 (see `THIRD-PARTY-NOTICES.txt`). The speech models are third-party downloads as well.
 
 ### Report a bug or ask for a feature
 

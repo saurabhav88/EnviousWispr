@@ -4,9 +4,9 @@ description: "Press your keybind once to start recording and again to stop, with
 category: "recording-and-keybinds"
 section: "Recording"
 order: 3
-keywords: ["toggle", "press once", "click to start click to stop", "on off mode", "start stop", "dont want to hold the key", "press to start press to stop", "recording mode"]
+keywords: ["toggle", "press once", "click to start click to stop", "on off mode", "start stop", "dont want to hold the key", "press to start press to stop", "recording mode", "sticky keys", "one tap"]
 related: ["customizing-your-keybind"]
-updated: 2026-09-29
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 In **Toggle** mode you press your recording keybind once to start recording and press it again to stop. You do not hold the key while you talk.
@@ -28,6 +28,10 @@ The option you pick is highlighted. It worked when a single press starts recordi
 ### Toggle or Push to Talk: which should I use?
 
 Choose **Toggle** if you would rather not hold a key while you talk, or if you know in advance when you want to stop. **Push to Talk** is the default: you hold the key, talk, and let go. See [Push-to-Talk Mode](/help/push-to-talk-mode/).
+
+### Use Toggle with macOS Sticky Keys
+
+If you use macOS Sticky Keys and your recording keybind is a single Option or Control key, turn on **Sticky Keys: one tap starts and stops** in **Keybinds**. Each tap of that key then starts or stops recording. To make the switch appear the first time, turn on Sticky Keys, choose **Toggle** for **Recording mode** and set your recording keybind to a single Option or Control key. While it is on, it stays visible. See [Customizing Your Keybind](/help/customizing-your-keybind/) for what changes while it is on.
 
 ### Cancel a recording in Toggle mode
 

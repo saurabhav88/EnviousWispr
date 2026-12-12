@@ -4,9 +4,9 @@ description: "Change the keys that start, stop and cancel dictation, and fix a k
 category: "recording-and-keybinds"
 section: "Recording"
 order: 4
-keywords: ["keybind", "dictation stopped when i typed", "other key cancels", "secure input", "keybinds", "hotkey", "shortcut", "keyboard shortcut", "change the key", "how do i change the key", "key combo", "keybinding", "remap", "different key", "globe key", "fn key", "caps lock", "conflicts with another app", "quick add shortcut", "control shift w", "paste last dictation", "copy last dictation", "control command v", "control command c", "keybind not working", "not active", "key already in use"]
+keywords: ["keybind", "dictation stopped when i typed", "other key cancels", "secure input", "keybinds", "hotkey", "shortcut", "keyboard shortcut", "change the key", "how do i change the key", "key combo", "keybinding", "remap", "different key", "globe key", "fn key", "caps lock", "conflicts with another app", "quick add shortcut", "control shift w", "paste last dictation", "copy last dictation", "control command v", "control command c", "keybind not working", "not active", "key already in use", "sticky keys", "one tap", "voice control"]
 related: ["adding-a-word-from-your-selection", "escape-recovery", "transcript-history"]
-updated: 2026-10-12
+updated: 2026-12-12
 deflection: "can_resolve"
 ---
 Your keybind is the key you hold or press to record, and you can change it to whatever suits your hands. EnviousWispr arrives set to the right Option key.
@@ -38,6 +38,26 @@ Your Globe key stays set as your dictation keybind either way. This only stops m
 No. The recording keybind stays the same in [push to talk](/help/push-to-talk-mode/) and [toggle mode](/help/toggle-mode/). Switching modes changes what a press does to your recording, never which key you press.
 
 If holding a key down is uncomfortable, toggle mode asks less of your hand. One press starts recording and the next press stops it, so nothing has to be held.
+
+### Use a single Option or Control key with macOS Sticky Keys
+
+With macOS Sticky Keys on, a tap of Option or Control latches the key instead of pressing it normally. EnviousWispr has a switch that makes each tap start or stop recording.
+
+1. **Choose Toggle.** In **Keybinds**, set **Recording mode** to **Toggle**.
+2. **Choose Option or Control.** Set **Start / stop recording** to a single Option or Control key, left or right.
+3. **Turn on the switch.** Turn on **Sticky Keys: one tap starts and stops**, which appears below **Start / stop recording**.
+
+The switch is off unless you turn it on. To make it appear the first time, turn on macOS Sticky Keys, choose **Toggle** for **Recording mode** and set **Start / stop recording** to a single Option or Control key. While it is on, it stays on the page, and a note under it says what to change if your mode or keybind no longer fits.
+
+While the switch is on:
+
+- **Each tap starts or stops recording.** Tap once to start and once more to stop.
+- **Both sides count.** The left and right keys of that modifier both act as your recording key, so another keybind that uses the opposite side becomes inactive.
+- **Voice Control works too.** Option or Control pressed through macOS Voice Control starts and stops recording the same way.
+- **Paste still works.** A latched or locked Option or Control does not stop EnviousWispr from pasting your text.
+- **Sticky Keys can go off.** If you turn macOS Sticky Keys off, both sides of your recording key still start and stop recording.
+
+If Option or Control was already latched or locked before EnviousWispr started listening, tap it once or twice to clear it first.
 
 ### Pressing another key right after your keybind
 

@@ -79,7 +79,7 @@ const rows = [
   },
   {
     "label": "Spoken punctuation",
-    "ew": "Configurable command tables in English, German, French, Spanish and Italian. Off by default.",
+    "ew": "Spoken commands in English, German, French, Spanish, Italian, Polish, Russian and Portuguese, with a start word you can change. Off by default.",
     "ow": "The cleanup prompt asks AI to convert spoken punctuation.",
     "source": "https://github.com/OpenWhispr/openwhispr/blob/315ee2dea3140fd67f53684e85e9aa66dcc90c69/src/locales/en/prompts.json"
   },
@@ -411,7 +411,7 @@ const advantages = [
     <div class="section-head reveal"><div class="section-label-pill">Under the Hood</div><h2 id="cleanup-heading" class="section-title">What happens after recognition?</h2></div>
     <div class="deep-dive-grid">
       <article class="deep-dive-card reveal"><h3 class="deep-dive-title">Cleanup without AI polish</h3><div class="deep-dive-body">
-        <p>EnviousWispr has fixed rules for vocabulary correction, hesitation sounds, English numbers, dates, money, spoken emoji and British spelling. Spoken email and link patterns cover English, German, French, Spanish, Italian, Portuguese, Russian, Polish and Dutch. Punctuation commands cover English, German, French, Spanish and Italian when enabled.</p>
+        <p>EnviousWispr has fixed rules for vocabulary correction, hesitation sounds, English numbers, dates, money, spoken emoji and British spelling. Spoken email and link patterns cover English, German, French, Spanish, Italian, Portuguese, Russian, Polish and Dutch. Punctuation commands cover English, German, French, Spanish, Italian, Polish, Russian and Portuguese when enabled.</p>
         <p>Coverage is specific to each task. English has the widest number rules; supported non-English patterns do not mean every number, date or sentence gets rewritten.</p>
         <p>OpenWhispr’s <a href="https://github.com/OpenWhispr/openwhispr/blob/315ee2dea3140fd67f53684e85e9aa66dcc90c69/src/locales/en/prompts.json">cleanup prompt</a> assigns filler removal, grammar, self-corrections, spoken punctuation and number formatting to AI. Its fixed transformations include whitespace cleanup, snippets, Chinese Simplified/Traditional conversion and dictionary-echo filtering.</p>
       </div></article>
