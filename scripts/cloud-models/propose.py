@@ -53,6 +53,7 @@ OUTCOMES = {"success", "partial", "failure", "nochange"}
 PHASES = {"fallback", "screening", "confirmation"}
 # Schema 2 adds this phase: a listed row probed after a complete catalog omitted it (#5339).
 RETIREMENT = "retirement"
+RETIREMENT_PAIRS = 5  # CloudModelRoutinePolicy.retirementProbesPerProvider
 PROVIDER_NAMES = {"openAI": "OpenAI", "claude": "Anthropic", "gemini": "Google"}
 ERROR_CLASSES = {
     "requestRejected", "notAvailable", "keyRejected", "quotaOrRate", "transient",
@@ -338,7 +339,11 @@ def parse_receipt(data):
                       for i, c in enumerate(array(item["candidates"], f"{path}.candidates"))]
         if len({c["id"] for c in candidates}) != len(candidates):
             raise Refused(f"{path}.candidates repeat an id")
-        parsed[provider] = {"complete": complete, "candidates": candidates}
+        # Every catalog identity: eligible ids carry a disposition, the rest are excluded.
+        identities = set(item["dispositions"]) | {e.get("id") for e in item["excludedModels"]
+                                                  if isinstance(e, dict)}
+        parsed[provider] = {"complete": complete, "candidates": candidates,
+                            "identities": identities}
 
     failed = any(not p["complete"] for p in parsed.values()) or receipt["refusals"] > 0
     unfinished = any(c["outcome"] not in ("pass", "passViaSearch")
@@ -615,10 +620,15 @@ def retirement_hides(receipt, base):
     probed = sorted({c[:2] for (c, _) in receipt["physical"] if c[3] == RETIREMENT})
     rows = {(r["provider"], r["id"]): i for i, r in enumerate(base["models"])}
     hides = []
+    for provider in PROVIDERS:
+        if sum(p == provider for p, _ in probed) > RETIREMENT_PAIRS:
+            raise Refused(f"receipt.providers.{provider} probes more than {RETIREMENT_PAIRS} retirements")
     for provider, model in probed:
         where = f"{provider}/{model} retirement"
         if not receipt["providers"][provider]["complete"]:
             raise Refused(f"{where} has evidence from a failed catalog")
+        if any(model in date_aliases(i) for i in receipt["providers"][provider]["identities"]):
+            raise Refused(f"{where} is a model the recorded catalog still lists")
         if (provider, model) not in rows or base["models"][rows[(provider, model)]]["hidden"]:
             raise Refused(f"{where} is not a visible row of the recorded base list")
         row = base["models"][rows[(provider, model)]]
@@ -636,6 +646,23 @@ def retirement_hides(receipt, base):
             continue
         hides.append((rows[(provider, model)], {"op": "hide", "provider": provider, "id": model}))
     return hides
+
+
+def date_aliases(identity):
+    """The ids `LLMProvider.listedRow` can resolve a catalog identity to: itself and its
+    date-stripped bases (`ProviderModelID.withoutDateSnapshot`)."""
+    names = {str(identity).lower()}
+    for _ in range(2):
+        for name in list(names):
+            for pattern in (r"(.+)-([0-9]{4})-([0-9]{2})-([0-9]{2})", r"(.+)-([0-9]{4})([0-9]{2})([0-9]{2})"):
+                match = re.fullmatch(pattern, name)
+                try:
+                    if match and 2000 <= int(match[2]) <= 2099 and datetime.date(*map(int, match.groups()[1:])):
+                        names.add(match[1])
+                        break
+                except ValueError:
+                    pass
+    return names
 
 
 def hidden_row(row, provider, observed):

@@ -75,6 +75,7 @@ class Receipt:
         self.candidates = {p: [] for p in propose.PROVIDERS}
         self.failed = set()
         self.schema = 1
+        self.excluded_ids = []
 
     def send(self, provider, model, label, phase, index, status=200, params=None, attempts=1):
         for attempt in range(1, attempts + 1):
@@ -176,7 +177,8 @@ class Receipt:
         providers = []
         for provider in propose.PROVIDERS:
             item = {"provider": provider, "catalog": "complete", "identityCount": 9,
-                    "excludedModels": [], "excluded": {}, "dispositions": {},
+                    "excludedModels": [{"id": i, "reason": "nonChat"} for i in self.excluded_ids],
+                    "excluded": {}, "dispositions": {},
                     "candidates": self.candidates[provider]}
             if provider in self.failed:
                 item.update(catalog="failed", catalogFailure="transient", candidates=[],
@@ -847,7 +849,8 @@ class Retirements(Case):
                              "visible row of": dict(model="gpt-missing"),
                              "failed catalog": dict(model="gemini-a", provider="gemini",
                                                     label="gemini:none"),
-                             "schema 1 has no retirement phase": {}}.items():
+                             "schema 1 has no retirement phase": {},
+                             "recorded catalog still lists": {}, "more than 5": {}}.items():
             with self.subTest(needle):
                 receipt = self.receipt("success")
                 receipt.retire(**edit)
@@ -855,6 +858,11 @@ class Retirements(Case):
                     receipt.failed.add("gemini")
                 if needle.startswith("schema 1"):
                     receipt.schema = 1
+                if needle.startswith("recorded"):  # a dated copy still in the catalog
+                    receipt.excluded_ids = ["openAI-ignored", "GPT-A-2026-01-02"]
+                if needle == "more than 5":
+                    for index in range(5):
+                        receipt.retire(model=f"gpt-x{index}")
                 self.refused(receipt, needle)
 
 
