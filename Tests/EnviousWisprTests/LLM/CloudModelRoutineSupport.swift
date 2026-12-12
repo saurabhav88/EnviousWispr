@@ -5,9 +5,10 @@ import Foundation
 
 /// #4353 PR 5 (D7 detail, Stage 1 harness item 3): the weekly cloud model routine's pure
 /// policy. It reads Chunk 1's complete catalogs (`LLMModelDiscovery.CloudCatalog`) and ONE
-/// captured model list, and decides which new models to test this week (`selectCandidates`).
-/// The routine never hides or un-hides a listed model (founder decision 14): each user's menu
-/// comes from their own key, so a retired model leaves it by itself.
+/// captured model list, and decides which new models to test this week (`selectCandidates`)
+/// and which visible listed models to probe for retirement (`absentListed`,
+/// `retirementWindow`; #5339 supersedes founder decision 14 for hiding only). The routine never
+/// un-hides, deletes or otherwise edits a listed row.
 ///
 /// It sends nothing and spends nothing. "Selected" means "worth testing", never "affordable"
 /// or "passed". Model-list lookups go through `LLMProvider.listedRow(model:list:)` and dated ids
@@ -78,6 +79,45 @@ enum CloudModelRoutinePolicy {
     case (.none, .some): return false
     default: return a.id > b.id
     }
+  }
+
+  // MARK: - Retirement candidates (#5339)
+
+  /// Retirement probes per provider per run, apart from the new-model candidates.
+  static let retirementProbesPerProvider = 5
+
+  /// Visible `provider` rows that no identity of a COMPLETE catalog resolves to, sorted by id.
+  /// Every identity counts, including ones discovery excludes from the picker. An identity
+  /// protects the row it resolves to (exact id, else its dated base) AND, when it carries a
+  /// dated snapshot, the row for its base too, so an exact dated row never leaves its base
+  /// looking absent. A missing list supplies nothing.
+  static func absentListed(
+    catalog: LLMModelDiscovery.CloudCatalog, list: CloudModelList?, provider: LLMProvider
+  ) -> [String] {
+    guard let list, catalog.provider == provider else { return [] }
+    var present: Set<String> = []
+    for identity in catalog.identities {
+      if let row = provider.listedRow(model: identity, list: list) { present.insert(row.id) }
+      if let base = ProviderModelID.withoutDateSnapshot(identity.lowercased()),
+        let row = provider.listedRow(model: base, list: list)
+      {
+        present.insert(row.id)
+      }
+    }
+    return list.models
+      .filter { $0.provider == provider && !$0.hidden && !present.contains($0.id) }
+      .map(\.id).sorted()
+  }
+
+  /// This run's probe window: at most `retirementProbesPerProvider` of `absent` (sorted), starting
+  /// at an offset that advances by the window size each UTC week and wraps, so a stable set
+  /// larger than the window is fully covered in successive weeks.
+  static func retirementWindow(_ absent: [String], observedAt: Date) -> [String] {
+    let size = retirementProbesPerProvider
+    guard absent.count > size else { return absent }
+    let week = Int((observedAt.timeIntervalSince1970 / 604_800).rounded(.down))
+    let start = ((week * size) % absent.count + absent.count) % absent.count
+    return (0..<size).map { absent[(start + $0) % absent.count] }
   }
 
   // MARK: - Days
