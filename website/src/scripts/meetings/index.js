@@ -113,10 +113,14 @@ function cycler(items, onShow, ms, holder) {
   new MutationObserver(pick).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   if (reduce || saveData) { v.controls = true; start(); }
   else if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (es) {
-      if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); start(); }
-    }, { rootMargin: '200px 0px' });
-    io.observe(v);
+    /* The observer stays connected: the clip pauses off screen and resumes on return, as a native
+       autoplay video does in Safari. */
+    new IntersectionObserver(function (es) {
+      var near = es.some(function (e) { return e.isIntersecting; });
+      if (near && !started) start();
+      else if (near) v.play().catch(function () {});
+      else if (started) v.pause();
+    }, { rootMargin: '200px 0px' }).observe(v);
   } else start();
 })();
 
