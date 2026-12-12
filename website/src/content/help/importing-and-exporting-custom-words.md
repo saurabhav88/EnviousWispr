@@ -16,7 +16,7 @@ Your custom words are the names and specialised words you have taught EnviousWis
 Importing adds new words to your list without changing the words you already have.
 
 1. **Open the import tool.** Click **Import** on the **Your Words** tab.
-2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or any plain text document with one word per line.
+2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or a plain-text `.txt`, `.text`, `.md` or `.list` file with one word per line. Save plain-text lists as UTF-8.
 3. **Review the list.** Check the words it found.
 4. **Add them.** Confirm, and the words join your list. They are ordinary custom words and behave like any others.
 
@@ -69,11 +69,11 @@ Each row is one word. These are the columns:
 | **priority** | A whole number. |
 | **strictness** | `loose`, `standard`, `strict`, or a number from `0` to `1`. |
 
-Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it. Any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
+Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it. On a first row that names columns, any other column name stops the import with a message naming the column, so a column of spellings is never skipped by mistake.
 
 To put a semicolon inside a spelling, write `\;`. To put a backslash inside a spelling, type the backslash twice.
 
-**Lists made for other dictation apps also import.** In a file with a **word** column and a **replacement** column, **replacement** is the right word and **word** is the misheard spelling, which becomes its alias. A row with an empty **replacement** is a plain word. If your list has two columns and no first row naming them, with the misheard spelling first, add the line `word,replacement` at the top.
+**Lists made for other dictation apps also import.** In a file with a **word** column and a **replacement** column, **replacement** is the right word and **word** is the misheard spelling, which becomes its alias. A row with an empty **replacement** is a plain word. If your list has two columns and no first row naming them, with the misheard spelling first, add the line `word,replacement` at the top (or `word;replacement` for a semicolon-separated file).
 
 **Things to know:**
 
