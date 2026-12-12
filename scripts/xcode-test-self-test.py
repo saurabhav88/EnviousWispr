@@ -941,6 +941,21 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertLess(trace.index('eval'), trace.index('eval-cache:record'))
         self.assertNotIn('eval_reused_from', self.receipt_data())
 
+    def test_eval_inputs_changed_during_the_compile_are_not_recorded(self):
+        # The stub's key answers from KEY_FILE, which the stand-in compile rewrites.
+        (self.root / 'scripts/lib/eval-compile-cache.py').write_text(
+            'import os, sys\n'
+            'open(os.environ["TRACE"], "a").write("eval-cache:" + sys.argv[1] + "\\n")\n'
+            'if sys.argv[1] == "key": print(open(os.environ["KEY_FILE"]).read().strip())\n'
+            'elif sys.argv[1] == "check": sys.exit(1)\n')
+        key_file = self.root / 'key'
+        key_file.write_text('a' * 64)
+        (self.root / 'scripts/ci/compile-eval-packages.sh').write_text(
+            '#!/usr/bin/env bash\necho eval >> "$TRACE"\necho ' + 'b' * 64 + ' > "$KEY_FILE"\n')
+        result = self.run_runner(KEY_FILE=str(key_file), EW_ALLOW_NO_RECEIPT='1')
+        self.assertNotIn('eval-cache:record', self.trace())
+        self.assertIn('eval inputs changed during the compile; the pass is not recorded', result.stdout)
+
     def test_failed_eval_compile_fails_and_issues_no_receipt(self):
         result = self.run_runner(rc=1, EVAL_RC='1')
         self.assert_no_receipt(result, 'eval packages verdict: FAIL')

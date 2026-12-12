@@ -305,6 +305,8 @@ def adopt(root, start, remote_file, host, evidence=None):
         if problem:
             raise ValueError(f"the backup Mac's receipt is labelled flaky, but {problem}")
         fields += ["flaky_cases=" + " ".join(data["flaky_cases"]), f"flaky_run_id={data['flaky_run_id']}"]
+    if "eval_reused_from" in data:  # the backup Mac reused a passed eval compile: say so here too
+        fields.append(f"eval_reused_from={data['eval_reused_from']}")
     return publish(root, start, fields)
 
 
@@ -418,6 +420,11 @@ def self_test():
         case("adopt publishes a backup Mac's receipt for the same tree",
              adopted["tree"] == start["tree"] and adopted["tested_on"] == "m6"
              and adopted["executed_tests"] == 5)
+        case("adopt of a fresh compile names no eval reuse", "eval_reused_from" not in adopted)
+        invalidate(root)
+        remote.write_text(json.dumps(dict(data, eval_reused_from="2026-12-12T18:00:00Z")))
+        adopted = json.loads(adopt(root, start, remote, "m6").read_text())
+        case("adopt keeps a backup Mac's eval reuse", adopted.get("eval_reused_from") == "2026-12-12T18:00:00Z")
         invalidate(root)
         # #5106: a retried pass names its cases, and adoption keeps the label.
         remote.write_text(json.dumps(dict(data, flaky_cases=["B/S/a()"], flaky_retried=1, flaky_run_id="r1")))

@@ -7,7 +7,7 @@ app code was the same as a compile that already passed. The compile is a pure fu
 of its inputs, so a full run may reuse the earlier PASS when every input is identical.
 
 Inputs (the key): the committed trees of every path the compile reads (INPUT_PATHS),
-the Swift toolchain version and the machine architecture. An uncommitted, untracked or
+the compiler the compile runs (path and version), the SDK and the machine architecture. An uncommitted, untracked or
 ignored file under those paths gives no key, so such a tree always compiles. A key is recorded only
 after the compile passed on this Mac.
 
@@ -19,6 +19,7 @@ Any read or git failure exits nonzero: the caller then compiles.
 """
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -48,6 +49,20 @@ def git(root: str, *args: str) -> str:
                           text=True).stdout
 
 
+def toolchain_identity() -> str:
+    """The compiler the compile script runs (`swift` from PATH, as compile-eval-packages.sh
+    calls it), its version, and the SDK SwiftPM builds against."""
+    swift = shutil.which("swift")
+    if swift is None:
+        raise FileNotFoundError("no swift on PATH")
+    def run(*cmd: str) -> str:
+        done = subprocess.run(cmd, check=True, capture_output=True, text=True)
+        return done.stdout + done.stderr
+    return "\n".join((os.path.realpath(swift), run(swift, "--version"),
+                      run("xcrun", "--show-sdk-path"), run("xcrun", "--show-sdk-version"),
+                      os.environ.get("DEVELOPER_DIR", "")))
+
+
 def key(root: str) -> str:
     # Uncommitted, untracked or ignored input: no key, so the run compiles. Ignored
     # `Package.resolved` files are SwiftPM's own resolution records (the compile seeds the
@@ -64,9 +79,7 @@ def key(root: str) -> str:
         digest.update(f"{path} {git(root, 'rev-parse', f'HEAD:{path}').strip()}\n".encode())
     version = os.environ.get("EW_EVAL_TOOLCHAIN_VERSION")  # self-test only: no xcrun on Linux
     if version is None:
-        toolchain = subprocess.run(["xcrun", "swift", "--version"], check=True,
-                                   capture_output=True, text=True)
-        version = toolchain.stdout + toolchain.stderr
+        version = toolchain_identity()
     digest.update(version.encode())
     digest.update(os.uname().machine.encode())
     return digest.hexdigest()

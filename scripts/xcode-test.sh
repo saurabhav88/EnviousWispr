@@ -936,8 +936,14 @@ elif echo "==> eval packages: compiling the eval runner package scripts/eval (Re
   ew_watch "eval compile" bash "$PROJECT_ROOT/scripts/ci/compile-eval-packages.sh" 2>&1 | tee "$LOG_DIR/eval-packages.log"; then
   echo "==> phase eval compile: $((SECONDS - PHASE_START))s"
   echo "==> eval packages verdict: PASS"
-  if [ -n "$EVAL_KEY" ] && ! python3 "$EVAL_CACHE" record "$EVAL_KEY"; then
-    echo "==> could not record the eval compile pass; the next run compiles again" >&2
+  # Record only when the inputs still match the key taken before the compile: an input
+  # edited mid-compile must not leave a PASS recorded for the version that was not built.
+  EVAL_KEY_AFTER="$(python3 "$EVAL_CACHE" key --root "$PROJECT_ROOT" 2>/dev/null || true)"
+  if [ -n "$EVAL_KEY" ] && [ "$EVAL_KEY_AFTER" = "$EVAL_KEY" ]; then
+    python3 "$EVAL_CACHE" record "$EVAL_KEY" ||
+      echo "==> could not record the eval compile pass; the next run compiles again" >&2
+  elif [ -n "$EVAL_KEY" ]; then
+    echo "==> eval inputs changed during the compile; the pass is not recorded"
   fi
 else
   echo "==> eval packages verdict: FAIL (log: $LOG_DIR/eval-packages.log)"
