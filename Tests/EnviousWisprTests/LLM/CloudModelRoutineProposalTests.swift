@@ -262,12 +262,8 @@ struct CloudModelRoutineProposalTests {
         provenance: .from(environment: P.environment(sourceSHA: base)))
     }
 
-    func inputs(_ receipt: CloudModelRoutineReceipt) throws -> Inputs {
-      try P.inputs(receipt, sourceSHA: base, repo: repo)
-    }
-
     func operations(_ receipt: CloudModelRoutineReceipt) throws -> (String?, [String]) {
-      let inputs = try inputs(receipt)
+      let inputs = try P.inputs(receipt, sourceSHA: base, repo: repo)
       let generated = try P.generate(inputs, base: base)
       #expect(generated.status == 0, "\(generated.output)")
       let result = try P.result(inputs)
@@ -277,37 +273,26 @@ struct CloudModelRoutineProposalTests {
   }
 
   static func fixed() throws -> Fixed {
-    let repo = TestTemporaryDirectory.url.appendingPathComponent(
-      "cloud-model-fixed-\(UUID().uuidString)", isDirectory: true)
-    let paths = [
-      "website/public/cloud-models.json", "Sources/EnviousWispr/Resources/cloud-models.json",
-    ].map { repo.appendingPathComponent($0) }
-    for file in paths {
-      try FileManager.default.createDirectory(
-        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try Data(H.retirementListJSON.utf8).write(to: file)
-    }
-    let canonical = """
-      import json, sys
-      for p in sys.argv[1:]:
-          d = json.load(open(p))
-          open(p, "w").write(json.dumps(d, indent=2, ensure_ascii=False) + "\\n")
+    let repo = TestTemporaryDirectory.url.appendingPathComponent("cloud-model-\(UUID().uuidString)")
+    let script = """
+      import json, os, subprocess, sys
+      repo, text = sys.argv[1], json.dumps(json.loads(sys.argv[2]), indent=2) + "\\n"
+      for path in ("website/public", "Sources/EnviousWispr/Resources"):
+          os.makedirs(f"{repo}/{path}")
+          open(f"{repo}/{path}/cloud-models.json", "w").write(text)
+      git = ["git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+             "-c", "user.name=t", "-c", "user.email=t@example.com"]
+      for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "list"]):
+          subprocess.run(git + args, check=True)
+      print(subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True,
+                           text=True).stdout.strip())
       """
-    let git = [
-      "-C", repo.path, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-      "-c", "user.name=t", "-c", "user.email=t@example.com",
-    ]
-    for (tool, arguments) in [
-      ("python3", ["-c", canonical] + paths.map(\.path)), ("git", git + ["init", "-q"]),
-      ("git", git + ["add", "."]), ("git", git + ["commit", "-qm", "fixed list"]),
-    ] {
-      let ran = try run(tool, arguments)
-      try #require(ran.status == 0, "\(tool) \(arguments.last ?? ""): \(ran.output)")
-    }
-    let head = try run("git", ["-C", repo.path, "rev-parse", "HEAD"])
+    let ran = try run("python3", ["-c", script, repo.path, H.retirementListJSON])
+    try #require(ran.status == 0, "\(ran.output)")
+    let bytes = try Data(contentsOf: repo.appendingPathComponent("website/public/cloud-models.json"))
     return Fixed(
-      repo: repo, base: head.output.trimmingCharacters(in: .whitespacesAndNewlines),
-      list: try #require(H.list(try Data(contentsOf: paths[0]))))
+      repo: repo, base: ran.output.trimmingCharacters(in: .whitespacesAndNewlines),
+      list: try #require(H.list(bytes)))
   }
 
   @Test("a real retirement receipt: a 404 hides the row; partial keeps it; failure drops all")
@@ -316,7 +301,7 @@ struct CloudModelRoutineProposalTests {
     let omitting = { H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"], list: fixed.list) }
     let receipt = await fixed.run(Self.retiring(omitting()).transports)
     #expect(receipt.schema == 2 && receipt.outcome == "success")
-    let inputs = try fixed.inputs(receipt)
+    let inputs = try Self.inputs(receipt, sourceSHA: fixed.base, repo: fixed.repo)
     #expect(try Self.generate(inputs, base: fixed.base).status == 0)
     let list = try #require(H.list(try Self.publicList(inputs)))
     let row = try #require(list.models.first { $0.id == "gpt-4.1-mini" })
@@ -354,19 +339,16 @@ struct CloudModelRoutineProposalTests {
       return edited
     }
     let receipt = await fixed.run(transports)
-    // Exactly one send for this pair across every phase.
-    let sent = receipt.physicalRequests.filter {
-      $0.id.call.provider == .openAI && $0.id.call.model == "gpt-4.1-mini"
-    }
-    #expect(sent.count == 1)
-    let probe = try #require(sent.first)
+    // Exactly one send for this pair across every phase: attempt 1, no temperature, a 404.
+    let sent = receipt.physicalRequests.filter { $0.id.call.model == "gpt-4.1-mini" }
+    let probe = try #require(sent.count == 1 ? sent.first : nil)
     #expect(probe.id.call.phase == .retirement && probe.id.attempt == 1)
-    #expect(probe.sentOpenAIParams.isEmpty)
+    #expect(probe.sentOpenAIParams.isEmpty && receipt.outcome == "nochange")
     #expect(receipt.calls.first { $0.id == probe.id }?.outcome == .replied(status: 404))
-    #expect(receipt.outcome == "nochange")
     let (outcome, operations) = try fixed.operations(receipt)
     #expect(outcome == "nochange" && operations.isEmpty)
   }
+
   @Test("a receipt without GitHub provenance is refused and writes nothing")
   func missingProvenanceRefused() async throws {
     let base = try Self.head()

@@ -393,13 +393,11 @@ class Publication(Case):
 class Hides(Case):
     """#5339: evidenced hides travel through publication, verify-run and the BASE check."""
 
-    def built(self, adds):
-        return self.receipt(build=lambda r: (r.retire(), adds and r.fallback_pass()), outcome="success")
-
     def test_hide_only_and_mixed_publish_verify_and_title(self):
         for adds, title in ((False, "hide 1 model(s)"), (True, "add 1 model(s), hide 1 model(s)")):
             with self.subTest(adds=adds):
-                _, out = self.stage(self.built(adds))
+                _, out = self.stage(self.receipt(build=lambda r: (r.retire(), adds and r.fallback_pass()),
+                                                 outcome="success"))
                 body = (out / "pr-body.md").read_text()
                 self.assertIn("- `openAI/gpt-a`", body)
                 self.assertEqual("New models that passed" in body, adds)
@@ -418,25 +416,24 @@ class Hides(Case):
                 git(self.remote, "branch", "-D", workflow.branch_name("101", "1"))
 
     def test_frozen_pre_change_evidence_replays_byte_for_byte(self):
+        """Evidence made by the pre-#5339 code (b0b2ccfc7) at a fixed commit: verify-run's own
+        byte comparisons of result.json, the list and pr-body.md must still pass."""
         frozen = ROOT / "scripts/cloud-models/fixtures/routine-before-5339"
+        repo = self.root / "frozen"
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        identity = {f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER") for what, value in
+                    (("NAME", "routine-fixture"), ("EMAIL", "fixture@example.invalid"),
+                     ("DATE", "2026-11-01T00:00:00Z"))}
+        with unittest.mock.patch.dict(os.environ, identity):
+            self.commit = propose_test.commit_list(repo, (frozen / "base-list.json").read_bytes())
         for name in ("add", "nochange"):
             with self.subTest(name=name):
                 files = {f.name: f.read_bytes() for f in (frozen / name).iterdir()}
-                repo = self.root / f"frozen-{name}"
-                repo.mkdir()
-                git(repo, "init", "-q", "-b", "main")
-                identity = {f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER") for what, value in
-                            (("NAME", "routine-fixture"), ("EMAIL", "fixture@example.invalid"),
-                             ("DATE", "2026-11-01T00:00:00Z"))}
-                with unittest.mock.patch.dict(os.environ, identity):
-                    self.commit = propose_test.commit_list(repo, files.pop("base-list.json"))
-                context = json.loads(files["context.json"])
-                self.assertEqual(self.commit, context["sourceSHA"])
+                self.assertEqual(self.commit, json.loads(files["context.json"])["sourceSHA"])
                 result = workflow.verify_run(FakeGitHub(self.run_routes(archive=zip_of(files))), "101", "1",
                                              repo, self.root / f"w-{name}")
                 self.assertEqual((result["status"], result["reason"]), ("verified", "evidence-verified"))
-                self.assertEqual(workflow.pr_body(json.loads(files["result.json"]), context),
-                                 files["pr-body.md"])
 
 
 class Outcomes(Case):
