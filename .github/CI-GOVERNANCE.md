@@ -55,7 +55,8 @@ human changes should go through PRs.
 ## Drift detector
 
 Six `scripts/ci/fast-checks.sh` members, run by the local `pre-push` hook and by the
-required `build-check` job (#3729; until then the weekly `ci-drift-check.yml`). They
+`quick-checks` job that the required `build-check` needs (#3729; until then the weekly
+`ci-drift-check.yml`). They
 fail if:
 
 1. `ci-action-pins`: a workflow or composite action uses an external action not pinned
