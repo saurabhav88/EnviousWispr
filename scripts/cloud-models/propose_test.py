@@ -74,11 +74,16 @@ class Receipt:
         self.calls, self.physical, self.logical = [], [], set()
         self.candidates = {p: [] for p in propose.PROVIDERS}
         self.failed = set()
+        self.schema = 1
+        self.excluded_ids = []
+        self.identity_count = None
+        self.dispositions = {}
 
     def send(self, provider, model, label, phase, index, status=200, params=None, attempts=1):
         for attempt in range(1, attempts + 1):
             ident = call_id(provider, model, label, phase, index, attempt)
-            self.calls.append({"id": ident, "outcome": {"replied": {"status": status}},
+            self.calls.append({"id": ident, "outcome": {"noReply": {}}} if status is None else
+                              {"id": ident, "outcome": {"replied": {"status": status}},
                                "usage": {"absent": {}}})
             sent = params if params is not None else (
                 propose.openai_params(label) if provider == "openAI" else [])
@@ -159,6 +164,11 @@ class Receipt:
         })
         return new
 
+    def retire(self, model="gpt-a", provider="openAI", label="openAI:omit/include", status=404,
+               params=None, index=0):
+        self.schema = 2
+        self.send(provider, model, label, "retirement", index, status=status, params=params)
+
     def failed_candidate(self, model="gpt-bad"):
         self.send("openAI", model, "openAI:omit/include", "fallback", 0, status=401)
         self.candidates["openAI"].append({
@@ -168,8 +178,11 @@ class Receipt:
     def build(self):
         providers = []
         for provider in propose.PROVIDERS:
-            item = {"provider": provider, "catalog": "complete", "identityCount": 9,
-                    "excludedModels": [], "excluded": {}, "dispositions": {},
+            dispositions = {c["id"]: "selected" for c in self.candidates[provider]} | self.dispositions
+            item = {"provider": provider, "catalog": "complete",
+                    "identityCount": self.identity_count or len(dispositions) + len(self.excluded_ids),
+                    "excludedModels": [{"id": i, "reason": "nonChat"} for i in self.excluded_ids],
+                    "excluded": {}, "dispositions": dispositions,
                     "candidates": self.candidates[provider]}
             if provider in self.failed:
                 item.update(catalog="failed", catalogFailure="transient", candidates=[],
@@ -182,7 +195,7 @@ class Receipt:
         outcome = self.outcome or ("failure" if failed else "partial" if unfinished
                                    else "success" if proposes else "nochange")
         return {
-            "schema": 1,
+            "schema": self.schema,
             "provenance": {"repository": "example/repo", "workflow": "cloud-models-sweep",
                            "runID": "101", "runAttempt": "1", "event": "schedule",
                            "ref": "refs/heads/main", "sourceSHA": self.commit},
@@ -374,8 +387,8 @@ class InputsAndTrust(Case):
         self.refused(self.receipt(), "is not JSON", receipt_bytes=b"{not json")
 
     def test_hiding_evidence_is_not_accepted(self):
-        # The routine never hides (founder decision 14): a receipt carrying absence or history
-        # fields is not this receipt.
+        # Hides come only from schema-2 retirement probes (#5339): a receipt carrying absence or
+        # history fields is not this receipt.
         built = self.receipt().build()
         built["history"] = {"version": 1, "entries": [], "latestObservedAt": {}}
         self.refused(built, "unknown key history")
@@ -778,7 +791,101 @@ class OutcomesAndCheck(Case):
         self.assertEqual(self.cli(["nonsense"])[0], 2)
 
 
-CATEGORIES = (InputsAndTrust, Additions, OutcomesAndCheck)
+# MARK: - Retirements (#5339)
+
+
+class Retirements(Case):
+    def hide(self, receipt):
+        self.inputs(receipt)
+        status, text, _ = self.generate()
+        self.assertEqual(status, 0, text)
+        return self.result()
+
+    def test_hide_changes_only_three_fields(self):
+        self.base = list_bytes([row("openAI", "gpt-a", OPENAI_FALLBACK, recommended=True, chat=True)]
+                               + BASE_MODELS[1:])
+        self.commit = commit_list(self.repo, self.base, "recommended")
+        receipt = self.receipt("success")
+        receipt.retire()
+        result = self.hide(receipt)
+        self.assertEqual(result["operations"], [{"op": "hide", "provider": "openAI", "id": "gpt-a"}])
+        self.assertEqual(self.generated_list()["models"], [row(
+            "openAI", "gpt-a", OPENAI_FALLBACK, hidden=True, chat=True,
+            reason="OpenAI no longer offers this model (checked 2026-11-04).")] + BASE_MODELS[1:])
+        self.assertEqual(self.check()[0], 0)
+
+    def test_partial_keeps_the_hide_and_failure_drops_everything(self):
+        receipt = self.receipt()
+        receipt.retire()
+        receipt.failed_candidate()
+        self.assertEqual(len(self.hide(receipt)["operations"]), 1)
+        receipt = self.receipt()
+        receipt.retire()
+        receipt.fallback_pass()
+        receipt.failed.add("gemini")
+        self.assertEqual(self.hide(receipt)["operations"], [])
+
+    def test_a_non_qualifying_probe_hides_nothing(self):
+        for name, edit in {"400": dict(status=400), "403": dict(status=403), "200": dict(status=200),
+                           "no reply": dict(status=None), "params": dict(params=[]),
+                           "second exchange": {}}.items():
+            with self.subTest(name):
+                receipt = self.receipt("nochange")
+                receipt.retire(**edit)
+                if name == "second exchange":
+                    receipt.send("openAI", "gpt-a", "openAI:low/omit", "screening", 0)
+                self.assertEqual(self.hide(receipt)["operations"], [])
+        receipt.outcome = "success"
+        (self.root / "result.json").unlink()
+        self.refused(receipt, "contradicts its own evidence")
+
+    def test_a_twice_dated_identity_protects_only_its_listed_row(self):
+        # Swift's listedRow takes an exact row before a dated base, so the undated row stays probeable.
+        self.assertEqual(propose.listed_rows("GPT-A-2026-01-01-2026-02-01", {"gpt-a", "gpt-a-2026-01-01"}),
+                         {"gpt-a-2026-01-01"})
+
+    def test_a_non_chat_openai_row_is_never_hidden(self):
+        self.base = list_bytes([row("openAI", "gpt-a", OPENAI_FALLBACK)])
+        self.commit = commit_list(self.repo, self.base, "non-chat")
+        receipt = self.receipt("nochange")
+        receipt.retire()
+        self.assertEqual(self.hide(receipt)["operations"], [])
+
+    def test_impossible_probes_are_refused(self):
+        for needle, edit in {"input 0 with the listed setting": dict(index=1),
+                             "listed setting": dict(label="openAI:low/omit"),
+                             "visible row": dict(model="gpt-p"),
+                             "visible row of": dict(model="gpt-missing"),
+                             "failed catalog": dict(model="gemini-a", provider="gemini",
+                                                    label="gemini:none"),
+                             "schema 1 has no retirement phase": {},
+                             "recorded catalog still lists": {}, "more than 5": {},
+                             "do not match identityCount": {}, "identities are malformed": {},
+                             "malformed": {}, "an identity twice": {}}.items():
+            with self.subTest(needle):
+                receipt = self.receipt("success")
+                receipt.retire(**edit)
+                if needle == "failed catalog":
+                    receipt.failed.add("gemini")
+                if needle.startswith("schema 1"):
+                    receipt.schema = 1
+                if needle.startswith("recorded"):  # a dated copy still in the catalog
+                    receipt.excluded_ids = ["openAI-ignored", "GPT-A-2026-01-02"]
+                if needle == "identities are malformed":  # an empty id cannot stand in for one
+                    receipt.excluded_ids = [""]
+                if needle == "malformed":
+                    receipt.dispositions, receipt.identity_count = {"": "listed"}, 1
+                if needle == "an identity twice":  # overlap that a matching count would hide
+                    receipt.dispositions, receipt.excluded_ids = {"gpt-z": "listed"}, ["gpt-z"]
+                if needle.startswith("do not match"):
+                    receipt.identity_count = 1
+                if needle == "more than 5":
+                    for index in range(5):
+                        receipt.retire(model=f"gpt-x{index}")
+                self.refused(receipt, needle)
+
+
+CATEGORIES = (InputsAndTrust, Additions, OutcomesAndCheck, Retirements)
 
 
 def run():

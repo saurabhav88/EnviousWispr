@@ -106,14 +106,23 @@ struct CloudModelListTests {
     #expect(
       original.allSatisfy { $0.released == nil && $0.medianPolishMs == nil },
       "the seed invents no dates and no measurements")
-    // Rows the list hides on purpose, each for a provider retirement. Any other hiding stays
-    // with the compiled kind filters.
+    // Rows the list hides on purpose, each for a provider retirement: the five hidden by hand
+    // in #5337, then any the weekly routine hides with its own reason (#5339). Any other
+    // hiding stays with the compiled kind filters.
     let retired: Set<String> = ["gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro", "o3"]
-    #expect(Set(list.models.filter(\.hidden).map(\.id)) == retired)
+    let names: [LLMProvider: String] = [.openAI: "OpenAI", .claude: "Anthropic", .gemini: "Google"]
+    let historical = { (row: CloudModelList.Row) in row.provider == .openAI && retired.contains(row.id) }
+    #expect(list.models.filter { $0.hidden && historical($0) }.count == retired.count)
     for row in list.models where row.hidden {
-      #expect(row.provider == .openAI, "\(row.id) provider")
       #expect(!row.recommended, "\(row.id) a hidden row is never recommended")
-      #expect(row.hiddenReason == "OpenAI ended API access on 2026-12-11.", "\(row.id) reason")
+      let name = names[row.provider] ?? "?"
+      let routine = try Regex(
+        name + #" no longer offers this model \(checked \d{4}-\d{2}-\d{2}\)\."#)
+      #expect(
+        historical(row)
+          ? row.hiddenReason == "OpenAI ended API access on 2026-12-11."
+          : (row.hiddenReason ?? "").wholeMatch(of: routine) != nil,
+        "\(row.id) reason")
     }
   }
 

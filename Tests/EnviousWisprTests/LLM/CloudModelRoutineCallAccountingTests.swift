@@ -64,6 +64,27 @@ struct CloudModelRoutineCallAccountingTests {
     #expect(ledger.logicalCount == 7)
   }
 
+  @Test("retirement: five pairs beside five candidates, input 0, one call and one send each")
+  func retirementAdmission() throws {
+    var ledger = Calls.Ledger()
+    let budget = Self.s(.gemini(thinking: .budget(128)), .gemini)  // a listed, off-menu setting
+    for index in 1...5 {
+      try ledger.admit(Self.call(.gemini, "new-\(index)"))
+      try ledger.admit(Self.call(.gemini, "old-\(index)", budget, .retirement))
+    }
+    #expect(throws: Calls.Refusal.retirementLimit(provider: .gemini)) {
+      try ledger.admit(Self.call(.gemini, "old-6", budget, .retirement))
+    }
+    let again = Self.call(.gemini, "old-1", Self.fallback(.gemini), .retirement)
+    #expect(throws: Calls.Refusal.phaseLimit(again)) { try ledger.admit(again) }
+    #expect(throws: Calls.Refusal.inputOutOfRange(1)) {
+      try ledger.admit(Self.call(.claude, "old", nil, .retirement, input: 1))
+    }
+    let probe = Self.call(.gemini, "old-1", budget, .retirement)
+    _ = try ledger.admitExchange(for: probe)
+    #expect(throws: Calls.Refusal.physicalLimit(probe)) { try ledger.admitExchange(for: probe) }
+  }
+
   @Test("three fallback dictations per model with one fallback setting")
   func fallbackLimit() throws {
     var ledger = Calls.Ledger()

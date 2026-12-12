@@ -23,6 +23,9 @@ enum CloudModelRoutineCalls {
     case screening
     /// The full three dictations for an alternative setting that passed screening.
     case confirmation
+    /// #5339: one dictation, one physical send, with a LISTED row's own setting, after a
+    /// complete catalog omitted that row. Counted apart from the new-model candidates.
+    case retirement
   }
 
   enum Limits {
@@ -31,6 +34,8 @@ enum CloudModelRoutineCalls {
     static let fallbackDictations = 3
     static let screeningsPerSetting = 1
     static let confirmationsPerSetting = 3
+    /// From the selection policy, not a second copy.
+    static let retirementPairsPerProvider = CloudModelRoutinePolicy.retirementProbesPerProvider
 
     /// D7 Settings search: the search menu minus the fallback setting. OpenAI 8 - 1 = 7,
     /// Gemini 5 - 1 = 4, Claude 3 - 1 = 2. When a model's fallback is outside the menu (a
@@ -49,6 +54,8 @@ enum CloudModelRoutineCalls {
     ///   next body omits every memoized parameter, so one parameter is stripped at most once
     ///   per logical call: at most `strippableParams.count` reissues in total.
     /// The harness clears the memo only BETWEEN tested settings, never inside a logical call.
+    /// A retirement probe gets exactly one send (`physicalLimit`): its retries are off and a
+    /// strip reissue is suppressed.
     static func physicalPerLogical(_ provider: LLMProvider) -> Int {
       let attempts = LLMRetryPolicy.defaultMaxRetries + 1
       switch provider {
@@ -56,6 +63,10 @@ enum CloudModelRoutineCalls {
       case .gemini, .claude: return attempts
       case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return 0
       }
+    }
+
+    static func physicalLimit(_ call: LogicalCallID) -> Int {
+      call.phase == .retirement ? 1 : physicalPerLogical(call.provider)
     }
   }
 
@@ -285,6 +296,7 @@ enum CloudModelRoutineCalls {
     /// no value, so a bad setting is never echoed.
     case invalidSetting
     case candidateLimit(provider: LLMProvider)
+    case retirementLimit(provider: LLMProvider)
     case inputOutOfRange(Int)
     case phaseLimit(LogicalCallID)
     case settingLimit(provider: LLMProvider, model: String)
@@ -307,10 +319,12 @@ enum CloudModelRoutineCalls {
       guard Limits.physicalPerLogical(call.provider) > 0 else {
         throw Refusal.unsupportedProvider
       }
+      if call.phase == .retirement { return try admitRetirement(call) }
       guard call.setting.provider == call.provider,
         call.phase == .fallback || Setting.searchMenu(call.provider).contains(call.setting)
       else { throw Refusal.invalidSetting }
-      let models = Set(admitted.filter { $0.provider == call.provider }.map(\.model))
+      let models = Set(
+        admitted.filter { $0.provider == call.provider && $0.phase != .retirement }.map(\.model))
       if !models.contains(call.model), models.count >= Limits.candidatesPerProvider {
         throw Refusal.candidateLimit(provider: call.provider)
       }
@@ -319,6 +333,7 @@ enum CloudModelRoutineCalls {
       case .fallback: perPhaseInputs = Limits.fallbackDictations
       case .screening: perPhaseInputs = Limits.screeningsPerSetting
       case .confirmation: perPhaseInputs = Limits.confirmationsPerSetting
+      case .retirement: perPhaseInputs = 1
       }
       guard (0..<Limits.fallbackDictations).contains(call.input) else {
         throw Refusal.inputOutOfRange(call.input)
@@ -341,6 +356,7 @@ enum CloudModelRoutineCalls {
         let alternatives = Set(
           admitted.filter {
             $0.provider == call.provider && $0.model == call.model && $0.phase != .fallback
+              && $0.phase != .retirement
           }.map(\.setting))
         if !alternatives.contains(call.setting),
           alternatives.count >= Limits.alternativeSettings(call.provider)
@@ -351,12 +367,27 @@ enum CloudModelRoutineCalls {
       admitted.append(call)
     }
 
+    /// One retirement probe per provider/model pair, input 0, any setting of the matching
+    /// provider (a listed row's setting may sit outside the search menu), at most
+    /// `retirementPairsPerProvider` pairs, independent of the new-model candidate limit.
+    private mutating func admitRetirement(_ call: LogicalCallID) throws {
+      guard call.setting.provider == call.provider else { throw Refusal.invalidSetting }
+      guard call.input == 0 else { throw Refusal.inputOutOfRange(call.input) }
+      let probed = Set(
+        admitted.filter { $0.provider == call.provider && $0.phase == .retirement }.map(\.model))
+      if probed.contains(call.model) { throw Refusal.phaseLimit(call) }
+      if probed.count >= Limits.retirementPairsPerProvider {
+        throw Refusal.retirementLimit(provider: call.provider)
+      }
+      admitted.append(call)
+    }
+
     /// Permission for the next physical exchange of an admitted logical call; ask before
     /// sending. Each grant is a distinct exchange.
     mutating func admitExchange(for call: LogicalCallID) throws -> PhysicalExchangeID {
       guard admitted.contains(call) else { throw Refusal.unknownLogicalCall }
       let issued = physicalIssued[call, default: 0]
-      guard issued < Limits.physicalPerLogical(call.provider) else {
+      guard issued < Limits.physicalLimit(call) else {
         throw Refusal.physicalLimit(call)
       }
       physicalIssued[call] = issued + 1

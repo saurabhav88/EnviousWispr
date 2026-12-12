@@ -11,7 +11,8 @@ import Foundation
 /// reply text, header, key or raw provider error. It is NOT publication-ready: binding the
 /// receipt to the exact proposed list bytes is the proposal step's job (Chunk 6).
 struct CloudModelRoutineReceipt: Encodable {
-  static let schema = 1
+  /// 2 since #5339: the ledger arrays may carry `retirement` exchanges.
+  static let schema = 2
 
   struct Provenance: Encodable {
     let repository: String?
@@ -103,7 +104,7 @@ struct CloudModelRoutineReceipt: Encodable {
   let inputs: [InputEvidence]
   /// The instrument's view: `success`, `partial` (some candidate failed), `failure` (a
   /// catalog failed or the ledger refused a call) or `nochange` (nothing this receipt
-  /// proposes). Not final: the proposal step (`propose.py`) owns the final proposal or no-change
+  /// proposes: no row and no qualifying retirement probe). Not final: the proposal step (`propose.py`) owns the final proposal or no-change
   /// classification and never upgrades `failure` or `partial`.
   let outcome: String
   let providers: [ProviderResult]
@@ -184,6 +185,16 @@ extension CloudModelRoutine {
           if result.row != nil { anyProposal = true }
           candidates.append(result)
         }
+        let absent = CloudModelRoutinePolicy.absentListed(
+          catalog: catalog, list: list, provider: provider)
+        for id in CloudModelRoutinePolicy.retirementWindow(absent, observedAt: observedAt) {
+          if await probeRetirement(
+            id, provider: provider, keychain: keychain, list: list, meter: meter,
+            transports: transports)
+          {
+            anyProposal = true
+          }
+        }
       }
 
       providers.append(
@@ -218,6 +229,34 @@ extension CloudModelRoutine {
       logicalCalls: ledger.logicalCount, physicalExchanges: ledger.physicalCount,
       unrecordedExchanges: ledger.unrecordedCount, refusals: meter.refusals,
       publicationReady: false)
+  }
+
+  /// #5339: one send of input 0 with a listed row's own setting, retries off. True when the
+  /// run's evidence qualifies the row for hiding under the same rule `propose.py` applies:
+  /// the only exchange for this provider/model in the whole run is this probe's attempt 1,
+  /// it replied HTTP 404, and for OpenAI the row is Chat Completions and the request carried
+  /// exactly the listed parameters. A probe never makes the run partial.
+  static func probeRetirement(
+    _ id: String, provider: LLMProvider, keychain: KeychainManager, list: CloudModelList,
+    meter: Meter, transports: Transports
+  ) async -> Bool {
+    guard let row = list.models.first(where: { $0.provider == provider && $0.id == id }),
+      let setting = CloudModelRoutineCalls.Setting(row.request, provider: provider)
+    else { return false }
+    _ = await runPhase(
+      id: id, provider: provider, setting: setting, phase: .retirement, inputIndices: [0],
+      list: list, keychain: keychain, meter: meter, transports: transports, maxRetries: 0)
+    let sent = meter.requestEvidence.filter {
+      $0.id.call.provider == provider && $0.id.call.model == id
+    }
+    guard sent.count == 1, let only = sent.first, only.id.attempt == 1,
+      only.id.call.phase == .retirement, only.id.call.input == 0, only.id.call.setting == setting,
+      meter.snapshot.records.first(where: { $0.id == only.id })?.outcome
+        == .replied(status: 404)
+    else { return false }
+    guard provider == .openAI else { return true }
+    return row.supportsChatCompletions
+      && only.sentOpenAIParams == openAIParamsSent(by: row.request)
   }
 
   /// One candidate: three fixed dictations with the shipped (fallback) setting, then the

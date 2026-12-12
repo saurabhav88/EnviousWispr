@@ -2,8 +2,10 @@ name: Cloud model routine sweep
 
 # #4353 PR 5 (D7 detail): the weekly cloud model routine, Stage 1. New models from the three
 # providers' catalogs are polished three times through the shipped Swift connectors with the
-# routine's own capped keys; a list-only PR adds the rows that passed (founder decisions 10-14:
-# additions only, never hiding). Stage 2 (a separate Claude cloud session) reviews and merges.
+# routine's own capped keys; a list-only PR adds the rows that passed and hides listed rows the
+# provider retired (complete catalog lacks it and one test call answers HTTP 404; #5339
+# supersedes founder decision 14 for hiding). Stage 2 (a separate Claude cloud session)
+# reviews and merges.
 #
 # Trust boundaries:
 # - `sweep` is the only job with the provider keys, and only its one sweep step reads them.

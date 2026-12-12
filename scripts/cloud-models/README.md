@@ -5,7 +5,7 @@ The cloud model list is `website/public/cloud-models.json`, with a byte-identica
 | Script | Job |
 |---|---|
 | `validate-list.py` | Validates a list document against the shared fixtures in `fixtures/`, the same ones `CloudModelListTests` runs through the Swift parser. `--same A B` also requires the two copies to be byte-identical. |
-| `propose.py` | The weekly routine's only owner of permitted automated list changes. It only adds rows for new models; it never hides, un-hides or edits a row (founder decision 14). `generate` writes a proposal and `check` verifies one. Both call the same permission engine. |
+| `propose.py` | The weekly routine's only owner of permitted automated list changes. It adds rows for new models and hides a listed row whose provider retired it (complete catalog lacks it and one test call answered HTTP 404, #5339); it never deletes, un-hides or otherwise edits a row. `generate` writes a proposal and `check` verifies one. Both call the same permission engine. |
 
 Engineering changes to the list (a recommendation, a request edit, a label, hiding a row) are ordinary reviewed PRs. They are outside `propose.py`'s policy. The workflow decides which PRs are routine PRs (#4353 PR 5, chunk 7).
 
@@ -25,16 +25,17 @@ propose.py --self-test
 - **`--base`:** the recorded base, which is the commit the routine measured. It must resolve to a commit equal to the receipt's and the context's `sourceSHA`. Both list copies at that commit must be identical, valid, in the canonical two-space form, and must hash to the receipt's `list.sha256`.
 - **`--context`:** what the authenticated caller (the workflow or Stage 2, which got the receipt from GitHub) states about the run. Its fields are `schema`, `repository`, `workflow`, `runID`, `runAttempt`, `event`, `ref`, `sourceSHA` and `receiptSHA256`. The script compares these with the receipt and its bytes. **A match here does not authenticate the receipt with GitHub. The caller must do that.** There is no way to skip this comparison.
 
-**What it may change: additions only**
+**What it may change: additions and evidenced hides**
 
 - **Add a row:** a new provider/id with `recommended: false` and `hidden: false`. A `pass` adds the unchanged fallback row, including after an OpenAI parameter strip. A `passViaSearch` adds the chosen setting. That requires a rejected fallback, the search menu order, one screening success and three confirmation successes without adaptation, successful replies and physical requests that carry exactly that setting. Chat eligibility and file batching must stay the fallback's for the id and its dated spellings, as the receipt's `resolution` reports them. The script does not re-derive capability or dated-id rules. Every phase (the fallback and each search attempt) must match the requests the ledger recorded for it. An earlier attempt must have ended in a way the search continues after (a rejected request, unusable output or an adaptation), and no earlier attempt may have qualified. `medianPolishMs` must be the middle of the passing phase's measured timings, or absent when that is out of range.
-- **Leave everything else alone:** the script never deletes, reorders, hides or edits existing rows or fields. Each user's menu comes from their own key, so a retired model leaves it by itself. `updated` changes only with a proposal. It becomes the later of the base date and the run's UTC day.
+- **Hide a row (receipt schema 2, #5339):** a visible row of the recorded base list whose provider's catalog was `complete` and whose only exchange in the whole run is one `retirement` call: input 0, the row's own listed setting, attempt 1, HTTP 404, and for OpenAI a Chat Completions row whose request carried exactly the listed parameters. The Swift harness sends that probe only for rows the complete catalog no longer lists, by exact id or dated spelling, at most five per provider per run. The hide sets `hidden: true`, `recommended: false` and `hiddenReason` "<OpenAI|Anthropic|Google> no longer offers this model (checked <run's UTC day>)." and changes nothing else. Any other retirement evidence hides nothing; an impossible probe (wrong input or setting, a hidden or missing row, a failed catalog) refuses the receipt. A schema 1 receipt carries no retirement calls and is checked exactly as before.
+- **Leave everything else alone:** the script never deletes, reorders, un-hides or edits other rows or fields. `updated` changes only with a proposal. It becomes the later of the base date and the run's UTC day.
 
 **Outputs**
 
-- **With changes:** `generate` writes both list copies under `--output-root`, then writes the result file last. The result holds the receipt hash, the recorded base, the instrument outcome, the final outcome, the operations and the list hash.
+- **With changes:** `generate` writes both list copies under `--output-root`, then writes the result file last. The result holds the receipt hash, the recorded base, the instrument outcome, the final outcome, the operations (`add` and `hide`, hides first) and the list hash. `workflow.py` lists both kinds in the PR body and titles; an add-only or no-change body is byte-identical to before #5339.
 - **With no permitted change:** no list file is written, and the result says `proposal: false`.
-- **`failure` and `partial`:** these outcomes are never upgraded. A `failure` proposes nothing.
+- **`failure` and `partial`:** these outcomes are never upgraded. A `failure` proposes nothing. A `partial` run keeps its qualifying hides and additions.
 - **Status:** `proposalStatus` is only `proposed` or `none`. Merge and publication are recorded later.
 
 **Checking**

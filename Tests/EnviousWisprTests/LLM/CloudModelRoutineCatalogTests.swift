@@ -171,6 +171,13 @@ struct CloudModelRoutineCatalogTests {
         "gemini-9-lite",
       ])
     #expect(catalog.eligible.map(\.id) == ["gemini-9-flash", "gemini-9-lite"])
+    // #5339: an id excluded on a later page still protects its listed row from retirement.
+    let list = try CloudModelRoutinePolicyTests.list([
+      ("gemini", "gemini-9-pro", false), ("gemini", "gemini-gone", false),
+    ])
+    #expect(
+      CloudModelRoutinePolicy.absentListed(catalog: catalog, list: list, provider: .gemini)
+        == ["gemini-gone"])
     #expect(
       Self.reasons(catalog) == [
         "text-embedding-9": "noGenerateContent", "gemini-9-pro": "incompleteMetadata",

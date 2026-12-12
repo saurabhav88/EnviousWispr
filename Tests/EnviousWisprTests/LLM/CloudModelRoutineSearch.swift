@@ -63,16 +63,19 @@ extension CloudModelRoutine {
   static func runPhase(
     id: String, provider: LLMProvider, setting: CloudModelRoutineCalls.Setting,
     phase: CloudModelRoutineCalls.Phase, inputIndices: [Int], list: CloudModelList,
-    keychain: KeychainManager, meter: Meter, transports: Transports
+    keychain: KeychainManager, meter: Meter, transports: Transports, maxRetries: Int? = nil
   ) async -> PhaseResult {
     let capabilities = provider.modelCapabilities(model: id, list: list)
     let evidenceStart = meter.requestEvidence.count
     var times: [Double] = []
     var failure: ErrorClass?
+    let metered = meter.wrap(transports.polish(provider), provider: provider)
+    var executor = metered
+    if let edit = transports.requestEdit {
+      executor = { request, collector in try await metered(edit(request), collector) }
+    }
     if let keyID = keyID(provider),
-      let connector = connector(
-        provider, keychain: keychain, list: list,
-        executor: meter.wrap(transports.polish(provider), provider: provider))
+      let connector = connector(provider, keychain: keychain, list: list, executor: executor)
     {
       if provider == .openAI { OpenAIConnector.resetOmissions(model: id) }
       for index in inputIndices {
@@ -89,7 +92,7 @@ extension CloudModelRoutine {
           model: id, apiKeyKeychainId: keyID,
           outputTokens: LLMPolishStep.outputTokenPolicy(
             provider: provider, textCount: input.text.count, thinks: nil),
-          temperature: 0, thinking: capabilities.thinkingControl.resolved)
+          temperature: 0, thinking: capabilities.thinkingControl.resolved, maxRetries: maxRetries)
         let envelope = LiveSweepSupport.productionEnvelope(
           provider: provider, modelID: id, transcript: input.text)
         let start = ContinuousClock.now

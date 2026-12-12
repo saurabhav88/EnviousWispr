@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Stage 1 orchestration for the weekly cloud model routine (#4353 PR 5, D7: Runner, Secret
-scoping, PR authentication, Stage 1 execution, Failure handling; founder decisions 12 and 14).
-Standard library only.
+scoping, PR authentication, Stage 1 execution, Failure handling; founder decisions 12 and 14,
+14 superseded for hiding by #5339). One routine PR carries both permitted operations: rows
+added for new models and rows hidden for models a provider retired. Standard library only.
 
   workflow.py authorize                     the run may use provider keys (event, repo, ref, SHA)
   workflow.py finish-sweep --log L --receipt R --out DIR
@@ -196,15 +197,31 @@ def generate(repo, base, receipt_path, context_path, work):
     return result, result_path.read_bytes(), listed
 
 
+def op_counts(result):
+    """(added, hidden) operation counts."""
+    ops = [op.get("op") for op in result["operations"]]
+    return ops.count("add"), ops.count("hide")
+
+
+def change_summary(result):
+    """`add 2 model(s)`, `hide 1 model(s)` or both; an add-only title is unchanged."""
+    added, hidden = op_counts(result)
+    parts = [f"add {added} model(s)"] if added or not hidden else []
+    return ", ".join(parts + ([f"hide {hidden} model(s)"] if hidden else []))
+
+
 def pr_body(result, facts):
-    lines = [
-        f"Weekly cloud model routine, run {facts['runID']} attempt {facts['runAttempt']}.",
-        "",
-        "New models that passed three real dictations through the shipped connectors:",
-        "",
-    ]
-    for op in result["operations"]:
-        lines.append(f"- `{op['provider']}/{op['id']}`: `{op['setting']}` ({op['via']})")
+    lines = [f"Weekly cloud model routine, run {facts['runID']} attempt {facts['runAttempt']}.", ""]
+    adds = [op for op in result["operations"] if op["op"] == "add"]
+    hides = [op for op in result["operations"] if op["op"] == "hide"]
+    if adds or not hides:  # an add-only or no-proposal body is byte-identical to before #5339
+        lines += ["New models that passed three real dictations through the shipped connectors:", ""]
+        lines += [f"- `{op['provider']}/{op['id']}`: `{op['setting']}` ({op['via']})" for op in adds]
+    if hides:
+        lines += [""] if adds else []
+        lines += ["Models hidden because the provider's complete catalog no longer lists them and a "
+                  "test call answered HTTP 404:", ""]
+        lines += [f"- `{op['provider']}/{op['id']}`" for op in hides]
     lines += [
         "",
         f"Outcome: {result['outcome']}. Source commit: `{facts['sourceSHA']}`.",
@@ -444,8 +461,7 @@ def open_pr(github, checkout, remote, branch, facts, listed, body, result, bot):
         raise Refused("the source commit is not in the checkout")
     for relative in (PUBLIC, BUNDLED):
         (Path(checkout) / relative).write_bytes(listed)
-    count = len(result["operations"])
-    message = f"chore(cloud-models): add {count} model(s) from routine run {facts['runID']}\n\nPart of #4353.\n"
+    message = f"chore(cloud-models): {change_summary(result)} from routine run {facts['runID']}\n\nPart of #4353.\n"
     identity = ["-c", f"user.name={bot}", "-c", f"user.email={bot}@users.noreply.github.com"]
     for args in (["add", PUBLIC, BUNDLED], [*identity, "commit", "-q", "-m", message]):
         rc, _ = git(args, checkout)
@@ -474,7 +490,7 @@ def open_pr(github, checkout, remote, branch, facts, listed, body, result, bot):
         if pull.get("state") != "open":
             raise Refused("the routine PR for this run is already closed")
         return pull["number"]
-    title = f"Cloud model list: add {len(result['operations'])} model(s) (routine run {facts['runID']})"
+    title = f"Cloud model list: {change_summary(result)} (routine run {facts['runID']})"
     status, created = github.call("POST", f"/repos/{github.repository}/pulls", {
         "title": title, "head": branch, "base": "main", "body": body.decode("utf-8"),
         "maintainer_can_modify": False})
@@ -699,7 +715,7 @@ ATTEMPT_ARG_RE = re.compile(r"[1-9][0-9]{0,3}")
 def receipt_counts(receipt, result):
     candidates = [c for p in receipt["providers"] for c in p["candidates"]]
     return {"providers": len(receipt["providers"]), "candidates": len(candidates),
-            "added": sum(1 for op in result["operations"] if op.get("op") == "add"),
+            "added": op_counts(result)[0],
             "failed": sum(1 for c in candidates if c.get("outcome") in ("fail", "notTried")),
             "outcome": result["outcome"]}
 

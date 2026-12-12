@@ -149,6 +149,37 @@ struct CloudModelRoutinePolicyTests {
     }
   }
 
+  // MARK: - Retirement candidates (#5339)
+
+  @Test("only visible rows no catalog identity resolves to are absent")
+  func absentListed() throws {
+    let list = try Self.list([
+      ("openAI", "gpt-9", false), ("openAI", "gpt-9-mini", false), ("openAI", "gpt-9-001", false),
+      ("openAI", "gpt-7", false), ("openAI", "gpt-7-2026-01-01", false),
+      ("openAI", "gpt-old", true), ("openAI", "gpt-8", false), ("claude", "gpt-9", false),
+    ])
+    // Exact id, dated copy, excluded versioned duplicate, and a dated row shadowing its base.
+    let catalog = try Self.openAICatalog(
+      [("gpt-9", nil), ("gpt-9-mini-2026-10-01", nil), ("gpt-9-001", nil),
+       ("gpt-7-2026-01-01", nil)],
+      list: list)
+    #expect(catalog.eligible.map(\.id).contains("gpt-9-001") == false)
+    #expect(Policy.absentListed(catalog: catalog, list: list, provider: .openAI) == ["gpt-8"])
+    #expect(Policy.absentListed(catalog: catalog, list: nil, provider: .openAI).isEmpty)
+  }
+
+  @Test("the weekly window holds five and covers a larger set across successive weeks")
+  func retirementWindowRotates() {
+    let ids = (1...7).map { "m\($0)" }
+    let week = Self.date("2026-12-07")
+    let weeks = (0..<2).map {
+      Policy.retirementWindow(ids, observedAt: week.addingTimeInterval(Double($0) * 604_800))
+    }
+    #expect(weeks.allSatisfy { $0.count == 5 && Set($0).count == 5 })
+    #expect(Set(weeks.joined()) == Set(ids))
+    #expect(Policy.retirementWindow(Array(ids.prefix(5)), observedAt: week) == Array(ids.prefix(5)))
+  }
+
   @Test("each provider is limited on its own")
   func providerIsolation() throws {
     let list = try Self.list([])
