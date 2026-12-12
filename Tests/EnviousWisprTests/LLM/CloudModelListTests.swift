@@ -106,7 +106,15 @@ struct CloudModelListTests {
     #expect(
       original.allSatisfy { $0.released == nil && $0.medianPolishMs == nil },
       "the seed invents no dates and no measurements")
-    #expect(list.models.allSatisfy { !$0.hidden }, "hiding stays with the compiled kind filters")
+    // Rows the list hides on purpose, each for a provider retirement. Any other hiding stays
+    // with the compiled kind filters.
+    let retired: Set<String> = ["gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro", "o3"]
+    #expect(Set(list.models.filter(\.hidden).map(\.id)) == retired)
+    for row in list.models where row.hidden {
+      #expect(row.provider == .openAI, "\(row.id) provider")
+      #expect(!row.recommended, "\(row.id) a hidden row is never recommended")
+      #expect(row.hiddenReason == "OpenAI ended API access on 2026-12-11.", "\(row.id) reason")
+    }
   }
 
   /// The oracle is a frozen dump of the compiled tables at `58d4f15d`, taken before #4353 D6
@@ -284,7 +292,12 @@ struct CloudModelListTests {
     }
     #expect(Set(rows.map(\.id)) == Set(Self.deletedTelemetryAllowlist))
     // The deleted recommendation rule: tier words and disqualifiers, plus the named fast tier.
+    // A hidden (provider-retired) row is never recommended; every visible row keeps the old rule.
     for row in rows {
+      if row.hidden {
+        #expect(!row.recommended, "\(row.id) hidden and recommended")
+        continue
+      }
       let old =
         AIPolishModelClassifier.isRecommendedForCleanup(row.id)
         || Self.deletedNamedFastTier.contains(row.id)

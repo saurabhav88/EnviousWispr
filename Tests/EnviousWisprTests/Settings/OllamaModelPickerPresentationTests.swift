@@ -420,15 +420,15 @@ struct OllamaModelPickerPresentationTests {
   @Test("hiding works across groups; a kept locked copy stays locked")
   func datedCopiesAcrossGroups() {
     let rows = [
-      cloud("gpt-5-mini", 300, available: .confirmedUnavailable),
-      cloud("gpt-5-mini-2025-08-07", 300),
+      cloud("gpt-4.1-mini", 300, available: .confirmedUnavailable),
+      cloud("gpt-4.1-mini-2025-04-14", 300),
       cloud("gpt-4.1-2025-04-14", 250, available: .confirmedUnavailable),
       cloud("gpt-4.1", 250),
     ]
     let groups = OllamaModelPickerPresentation.groups(
       from: rows, provider: .openAI, chosenModel: "gpt-4.1-2025-04-14", list: CloudModelListSeed.current)
     #expect(groups.selectable.map(\.id) == ["gpt-4.1"], "a selectable copy hides behind a locked base")
-    #expect(groups.locked.map(\.id) == ["gpt-5-mini", "gpt-4.1-2025-04-14"])
+    #expect(groups.locked.map(\.id) == ["gpt-4.1-mini", "gpt-4.1-2025-04-14"])
 
     // Locked rows arriving oldest first, with an undated one first of all: the locked group is
     // sorted the same way (newest first, undated last), never left in input order.
@@ -442,6 +442,19 @@ struct OllamaModelPickerPresentationTests {
       from: lockedOutOfOrder, provider: .openAI, chosenModel: "", list: CloudModelListSeed.current)
     #expect(sorted.selectable.isEmpty)
     #expect(sorted.locked.map(\.id) == ["gpt-6-sol", "gpt-4-turbo", "gpt-3.5-turbo", "gpt-old-locked"])
+  }
+
+  @Test("a model the list hides as retired is never offered, even when it is the saved choice")
+  func retiredModelNotOffered() {
+    let rows = [
+      cloud("gpt-5-mini", 300),
+      cloud("gpt-5-mini-2025-08-07", 300),
+      cloud("gpt-5.4-mini", 400),
+    ]
+    let groups = OllamaModelPickerPresentation.groups(
+      from: rows, provider: .openAI, chosenModel: "gpt-5-mini", list: CloudModelListSeed.current)
+    #expect(groups.selectable.map(\.id) == ["gpt-5.4-mini"])
+    #expect(groups.locked.isEmpty)
   }
 
   @Test("numeric versions and invalid dates are not dated copies")
