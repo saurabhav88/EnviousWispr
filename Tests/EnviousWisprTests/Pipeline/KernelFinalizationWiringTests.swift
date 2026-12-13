@@ -524,19 +524,22 @@ import os
     return context
   }
 
-  @Test("#5331: the dictation paste reads its stop's clear before the cascade runs")
-  func dictationPasteJoinsTheStopClearFirst() async {
+  @Test("#5331: the dictation paste hands the cascade its stop press and keeps its receipt")
+  func dictationPasteCarriesTheStopToken() async {
     let context = await Self.chordStopContext(.testDefault(autoPasteToActiveApp: true))
     let outcome = KernelFinalizationOutcome()
-    var seenAtPaste: ModifierReleaseGate.Receipt??
+    var carried: ModifierReleaseGate.StopToken?
     let wiring = makeWiring(
       outcome: outcome, context: context,
-      deliverPaste: { _ in
-        seenAtPaste = outcome.chordModifierClear
-        return Self.deliveredResult
+      deliverPaste: { request in
+        carried = request.withoutClipboardRestore().stopToken
+        var result = Self.deliveredResult
+        result.chordModifierClear = .confirmed([.control])
+        return result
       })
     #expect(await wiring.deliver("hello", .ordinary) == .pasted)
-    #expect(seenAtPaste == .some(.some(.none)))
+    #expect(carried == context.stopToken)
+    #expect(outcome.chordModifierClear == .confirmed([.control]))
   }
 
   @Test("#5331: a copy-only take reads its stop's clear; a take without a chord stop reads none")

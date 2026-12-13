@@ -160,6 +160,8 @@ package final class ModifierReleaseGate: Sendable {
     var finished: [(press: Press, receipt: Receipt)] = []
     /// L13: stops a take accepted; their receipts outlive `receiptLimit` until the take ends.
     var owed: Set<StopToken> = []
+    /// L13: presses whose take ended while their clear still ran; that clear keeps no receipt.
+    var retired: Set<StopToken> = []
     /// L11: at most one post per listener pair, across installations and epochs.
     var postedPairs: Set<PairKey> = []
   }
@@ -202,9 +204,12 @@ package final class ModifierReleaseGate: Sendable {
         let outcome = await run(press)
         return claims.withLock { c -> Receipt in
           c.inFlight[press] = nil
+          let wasRetired = c.retired.remove(press.token) != nil
           guard case .final(let receipt) = outcome else { return .none }
-          c.finished.append((press, receipt))
-          Self.evict(&c)
+          if !wasRetired {
+            c.finished.append((press, receipt))
+            Self.evict(&c)
+          }
           return receipt
         }
       }
@@ -222,22 +227,28 @@ package final class ModifierReleaseGate: Sendable {
   }
 
   /// The take that owned `token` ended (or none did): forget its receipt and every receipt no
-  /// take owns.
+  /// take owns, including the ones a clear still running would leave (that clear still finishes).
   package func finishTake(_ token: StopToken?) {
     claims.withLock { c in
       if let token { c.owed.remove(token) }
       let owed = c.owed
       c.finished.removeAll { !owed.contains($0.press.token) }
+      for press in c.inFlight.keys where !owed.contains(press.token) {
+        c.retired.insert(press.token)
+      }
     }
   }
 
   /// The receipt of the clear for the stop `token`: an existing one, the in-flight one, or the one
-  /// its Carbon release starts within `upWait`. A clear that ended at L12 is tried once more,
-  /// since the listener may have seen the up by now. Nil when no release for that press came in
-  /// time; the live checks decide as before.
-  package func awaitReceipt(for token: StopToken) async -> Receipt? {
+  /// its Carbon release starts within `upWait`; nothing found after `upWait` counts. With
+  /// `mayRetry` (the dictation paste only), a joined clear that ended at L12 is tried once more,
+  /// and only within `upWait`, since the listener may have seen the up by now; the wait is then at
+  /// most `upWait` plus one clear's own bound. Nil when no release for that press came in time;
+  /// the live checks decide as before.
+  package func awaitReceipt(for token: StopToken, mayRetry: Bool) async -> Receipt? {
     let started = environment.now()
     while true {
+      guard environment.now() - started <= Self.upWait else { return nil }
       enum Found {
         case done(Receipt)
         case running(Press, Task<Receipt, Never>)
@@ -258,9 +269,9 @@ package final class ModifierReleaseGate: Sendable {
         let result = await task.value
         if let stored = receipt(for: press) { return stored }
         if result != .none { return result }
+        guard mayRetry, environment.now() - started <= Self.upWait else { return nil }
         return await clear(press)
       case nil:
-        guard environment.now() - started <= Self.upWait else { return nil }
         await environment.sleep(Self.pollInterval)
       }
     }

@@ -6,6 +6,8 @@ import Foundation
 import Testing
 import os
 
+@testable import EnviousWisprPipeline
+
 /// #5331 Phase A: the release gate posts one release for a Control or Option the record chord set
 /// by itself (a helper's Control-flagged chord with no modifier event), and nothing else.
 ///
@@ -415,11 +417,35 @@ struct ModifierReleaseGateTests {
     rig.helperChord(down: 10, up: 10.005)
     let press = Self.ordinaryPress(rig)
     async let keyUp = rig.gate.clear(press)
-    async let paste = rig.gate.awaitReceipt(for: press.token)
+    async let paste = rig.gate.awaitReceipt(for: press.token, mayRetry: true)
     let (fromKeyUp, fromPaste) = await (keyUp, paste)
     #expect(fromKeyUp == .confirmed([.control]))
     #expect(fromPaste == .confirmed([.control]))
     #expect(rig.postCount == 1)
+  }
+
+  @MainActor @Test func theKeyUpAndTheCascadeShareOneReleaseAndOneInsertion() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let press = Self.ordinaryPress(rig)
+    let board = NSPasteboard.withUniqueName()
+    let cascade = PasteCascadeExecutor(
+      pasteboard: board, policy: .baseline, revealPatience: nil,
+      chordModifierClear: { await rig.gate.awaitReceipt(for: $0, mayRetry: true) })
+    var request = PasteDeliveryRequest(
+      legacyText: "Sarah ", repairedText: nil, caretContext: nil,
+      candidateDeletesDictatedText: false, targetApp: nil, targetElement: nil,
+      targetElementIsRetried: false, restoreClipboardAfterPaste: false,
+      keepDictationsOutOfClipboardHistory: false, terminalBudget: nil)
+    request.stopToken = press.token
+    async let keyUp = rig.gate.clear(press)
+    async let delivered = cascade.deliver(request)
+    let (fromKeyUp, result) = await (keyUp, delivered)
+    #expect(fromKeyUp == .confirmed([.control]))
+    #expect(result.chordModifierClear == .confirmed([.control]))
+    #expect(rig.postCount == 1)
+    #expect(board.pasteboardItems?.count == 1)
+    #expect(board.string(forType: .string) == "Sarah ")
   }
 
   @MainActor @Test func aPasteBeforeTheReleaseWaitsForItsClear() async {
@@ -430,15 +456,81 @@ struct ModifierReleaseGateTests {
     rig.onPoll.withLock {
       $0 = { poll in if poll == 3 { Task.detached { await rig.gate.clear(press) } } }
     }
-    #expect(await rig.gate.awaitReceipt(for: press.token) == .confirmed([.control]))
+    #expect(await rig.gate.awaitReceipt(for: press.token, mayRetry: true) == .confirmed([.control]))
     #expect(rig.postCount == 1)
   }
 
   @MainActor @Test func aPasteWhoseReleaseNeverComesPostsNothing() async {
     let rig = Rig()
     rig.helperChord(down: 10, up: 10.005)
-    #expect(await rig.gate.awaitReceipt(for: Self.ordinaryPress(rig).token) == nil)
+    #expect(await rig.gate.awaitReceipt(for: Self.ordinaryPress(rig).token, mayRetry: true) == nil)
     #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aClearThatStartsAfterThePasteDeadlineIsNotJoined() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let press = Self.ordinaryPress(rig)
+    // The paste's first poll wakes past its deadline, just as the key-up clear starts.
+    rig.onPoll.withLock {
+      $0 = { poll in
+        if poll == 1 {
+          rig.onPoll.withLock { $0 = nil }
+          rig.fakeNow.withLock { $0 += 1 }
+          Task.detached { await rig.gate.clear(press) }
+        }
+      }
+    }
+    #expect(await rig.gate.awaitReceipt(for: press.token, mayRetry: true) == nil)
+  }
+
+  @MainActor @Test func onlyThePasteRetriesAKeyUpClearThatTimedOut() async {
+    for mayRetry in [false, true] {
+      let rig = Rig()
+      rig.helperChord(down: 10, up: nil)
+      let press = Self.ordinaryPress(rig)
+      let join = OSAllocatedUnfairLock<Task<ModifierReleaseGate.Receipt?, Never>?>(
+        initialState: nil)
+      let upSent = OSAllocatedUnfairLock(initialState: false)
+      // The paste joins halfway through the key-up clear's wait; the listener's up arrives only
+      // after that wait ran out (L12).
+      rig.onPoll.withLock {
+        $0 = { _ in
+          let now = rig.fakeNow.withLock { $0 }
+          if now >= 0.1, join.withLock({ $0 }) == nil {
+            join.withLock {
+              $0 = Task.detached {
+                await rig.gate.awaitReceipt(for: press.token, mayRetry: mayRetry)
+              }
+            }
+          }
+          if now >= 0.21, !upSent.withLock({ $0 }) {
+            upSent.withLock { $0 = true }
+            rig.key(false, at: 10.005)
+          }
+        }
+      }
+      #expect(await rig.gate.clear(press) == .none)
+      let joined = await join.withLock { $0 }?.value
+      #expect(joined == (mayRetry ? .confirmed([.control]) : nil))
+      #expect(rig.postCount == (mayRetry ? 1 : 0))
+    }
+  }
+
+  @MainActor @Test func aClearFinishingAfterItsTakeEndedKeepsNoReceipt() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: nil)
+    let press = Self.ordinaryPress(rig)
+    rig.onPoll.withLock {
+      $0 = { poll in
+        if poll == 3 {
+          rig.gate.finishTake(press.token)
+          rig.key(false, at: 10.005)
+        }
+      }
+    }
+    #expect(await rig.gate.clear(press) == .confirmed([.control]), "the clear itself still runs")
+    #expect(rig.gate.receipt(for: press) == nil)
   }
 
   @MainActor @Test func aTakesReceiptOutlivesNewerOnesUntilTheTakeEnds() async {

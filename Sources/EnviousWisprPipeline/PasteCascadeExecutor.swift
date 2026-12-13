@@ -101,6 +101,9 @@ internal struct PasteDeliveryRequest {
   var origin: PasteDeliveryOrigin = .dictation
   /// #1070: opt-in shortcut for third-party remote desktop / VM clients. Defaults to `.off`.
   var remoteDesktopPasteMode: RemoteDesktopPasteMode = .off
+  /// #5331: the record-chord press whose stop this take accepted; the cascade joins that press's
+  /// modifier clear at entry. Nil for every other delivery (Undo, History, Paste Last).
+  var stopToken: ModifierReleaseGate.StopToken? = nil
 
   /// Copy with clipboard restore disabled for fallback to `.kept` when snapshot capture fails (#4899).
   func withoutClipboardRestore() -> PasteDeliveryRequest {
@@ -119,7 +122,8 @@ internal struct PasteDeliveryRequest {
       recordedWindow: recordedWindow,
       capturedFieldWindow: capturedFieldWindow,
       origin: origin,
-      remoteDesktopPasteMode: remoteDesktopPasteMode)
+      remoteDesktopPasteMode: remoteDesktopPasteMode,
+      stopToken: stopToken)
   }
 }
 
@@ -221,6 +225,9 @@ internal struct PasteDeliveryResult {
   /// not write. Never read from the board after the fact.
   var fallbackClipboardChangeCount: Int? = nil
   var verifiedPracticeEditor: String? = nil
+  /// #5331: the receipt of the stop chord's modifier clear the cascade joined at entry; nil
+  /// without a stop token or when no release came in time.
+  var chordModifierClear: ModifierReleaseGate.Receipt? = nil
 
   var pasteTierLabel: String {
     if case .clipboardOnlyAccessibilityDenied = outcome {
@@ -837,6 +844,12 @@ internal final class PasteCascadeExecutor {
   /// test does not observe it.
   private let revealPatience: PasteRevealPatience?
 
+  /// #5331: joins the stop chord's modifier clear (the release gate's bounded wait, with the
+  /// paste-route retry). Nil where no dictation take's stop can reach this executor (Undo, tests).
+  typealias ChordModifierClearJoin =
+    @MainActor (ModifierReleaseGate.StopToken) async -> ModifierReleaseGate.Receipt?
+  private let chordModifierClear: ChordModifierClearJoin?
+
   typealias RetainedHandler =
     @MainActor (
       _ takeID: String, _ retainedChangeCount: Int,
@@ -849,8 +862,10 @@ internal final class PasteCascadeExecutor {
     onRetained: RetainedHandler? = nil,
     landingAX: any PastedRegionAXOperations = LivePastedRegionAXOperations(),
     landingScheduler: any PastedRegionScheduling = TaskPastedRegionScheduler(),
-    activationEffect: (@MainActor (NSRunningApplication) -> Void)? = nil
+    activationEffect: (@MainActor (NSRunningApplication) -> Void)? = nil,
+    chordModifierClear: ChordModifierClearJoin? = nil
   ) {
+    self.chordModifierClear = chordModifierClear
     self.pasteboard = pasteboard
     self.policy = policy
     self.revealPatience = revealPatience
@@ -952,6 +967,13 @@ internal final class PasteCascadeExecutor {
 
   func deliver(_ request: PasteDeliveryRequest) async -> PasteDeliveryResult {
     let pasteStart = CFAbsoluteTimeGetCurrent()
+    // #5331: before any tier reads the modifier flags, the stop chord's own Control or Option is
+    // released if the chord set it (joined with its key-up clear, never a second release). Inside
+    // the delivery's timer, so `durationMs` includes the wait.
+    var chordClear: ModifierReleaseGate.Receipt?
+    if let token = request.stopToken, let join = chordModifierClear {
+      chordClear = await join(token)
+    }
     let bundleId = request.targetApp?.bundleIdentifier ?? "unknown"
     var tier: PasteTier = .clipboardOnly
     // Tracked for `.clipboardOnly` outcome construction.
@@ -2220,6 +2242,7 @@ internal final class PasteCascadeExecutor {
       result.copiesSetterReached = copiesSetterReached
     }
     result.verifiedPracticeEditor = verifiedPracticeEditor
+    result.chordModifierClear = chordClear
     result.arrivalCapture = committedArrivalCapture
     result.fallbackClipboardChangeCount = fallbackClipboardChangeCount
     result.clipboardFallbackReason = clipboardFallbackReason

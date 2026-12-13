@@ -765,7 +765,10 @@ public enum KernelDictationDriverFactory {
         let takeIDAtDelivery = telemetryState.takeID
         let result = await PasteCascadeExecutor(
           pasteboard: .general, policy: Self.pasteDeliveryPolicy, revealPatience: revealPatience,
-          onRetained: onRetained
+          onRetained: onRetained,
+          chordModifierClear: { [context] token in
+            await context.chordModifierClear?.gate?.awaitReceipt(for: token, mayRetry: true)
+          }
         ).deliver(request)
         // Scheduled AFTER delivery has returned and its latency is finalised, so the
         // observation's own work cannot land inside a delivery metric. It reports and returns
