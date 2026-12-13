@@ -531,7 +531,7 @@ private struct EGOneSizeCardView: View {
   private func memoryRow(_ memory: EGOneSizeCard.Memory) -> some View {
     let warned = memory.warning != nil
     let tint = warned ? Color.stWarning : Color.stTextPrimary
-    let sizeColor = warned ? Color.stWarning : Color.stAccent
+    let sizeColor = warned ? Color.stGraphicWarning : Color.stAccent
     let need = EGOneSizeCardCopy.memoryGigabytes(UInt64(max(0, memory.bytes)))
     let mac = Int((Double(memory.macBytes) / Double(1 << 30)).rounded())
     let key = EGOneSizeCardCopy.memoryKey(memory, size: card.size)
@@ -577,21 +577,21 @@ private struct EGOneSizeCardView: View {
         // entry on its own line, so no label is cut short.
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 10) {
-            keyEntry(key.inUse, color: .stTextTertiary)
+            keyEntry(key.inUse, color: .stGraphicQuiet)
             keyEntry(key.size, color: sizeColor)
             Spacer(minLength: 6)
             percent
           }
           VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-              keyEntry(key.inUse, color: .stTextTertiary)
+              keyEntry(key.inUse, color: .stGraphicQuiet)
               keyEntry(key.size, color: sizeColor)
             }
             percent
           }
           // Narrowest cards (side by side near the stacking breakpoint): one entry per line.
           VStack(alignment: .leading, spacing: 4) {
-            keyEntry(key.inUse, color: .stTextTertiary)
+            keyEntry(key.inUse, color: .stGraphicQuiet)
             keyEntry(key.size, color: sizeColor)
             percent
           }

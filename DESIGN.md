@@ -64,8 +64,13 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
     },
     "Color.stGraphicQuiet": {
       "light": [0.420, 0.369, 0.525, 1], "dark": [0.478, 0.447, 0.565, 1],
-      "group": "Settings text", "usage": "Quiet grey for bars in graphics, never text: History playback bars not yet played, the memory-in-use bar on model size cards (#6b5e86 / #7a7290).",
+      "group": "Settings text", "usage": "Quiet grey for bars in graphics, never text: History playback bars not yet played, the memory-in-use bar and its legend dot on model size cards (#6b5e86 / #7a7290).",
       "note": "Keeps the pre-#4804 quiet grey for bars drawn next to stAccent or stWarning bars, so the two stay easy to tell apart after stTextTertiary was raised for text contrast."
+    },
+    "Color.stGraphicWarning": {
+      "light": [0.800, 0.439, 0.0, 1], "dark": [0.902, 0.718, 0.400, 1],
+      "group": "Settings status", "usage": "Warning orange for bars and dots in graphics, never text: the warned size bar and its legend dot on model size cards (#cc7000 / #e6b766).",
+      "note": "Keeps the pre-#4804 warning orange where it is drawn beside an stGraphicQuiet bar, so the two stay easy to tell apart after stWarning was darkened for text contrast."
     },
     "Color.stTextBody": {
       "light": [0.200, 0.176, 0.278, 1], "dark": [0.835, 0.820, 0.886, 1],

@@ -269,6 +269,7 @@ struct DesignTokensSyncTests {
     "Color.stSidebarBg": .stSidebarBg, "Color.stWindowBg": .stWindowBg,
     "Color.stTextPrimary": .stTextPrimary, "Color.stTextSecondary": .stTextSecondary,
     "Color.stTextTertiary": .stTextTertiary, "Color.stGraphicQuiet": .stGraphicQuiet,
+    "Color.stGraphicWarning": .stGraphicWarning,
     "Color.stTextBody": .stTextBody,
     "Color.stAccent": .stAccent, "Color.stAccentLight": .stAccentLight,
     "Color.stAccentSolid": .stAccentSolid, "Color.stAccentSolidHover": .stAccentSolidHover,
