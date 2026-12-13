@@ -2704,7 +2704,8 @@ public final class HotkeyService {
     return ModifierReleaseGate.Live(
       ingress: ingress, installation: listenerGeneration,
       configurationGeneration: engine.listenerConfigurationGeneration, eligible: eligible,
-      secureInputOff: secureInputKnown && !secureInputOn)
+      // L9: the listener's sample can lag; a current reading of on also vetoes the post.
+      secureInputOff: secureInputKnown && !secureInputOn && !IsSecureEventInputEnabled())
   }
 
   /// One press or release of Paste Last or Copy Last, from either dispatch path (#3106).
