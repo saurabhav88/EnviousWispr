@@ -88,13 +88,6 @@ public enum MeetingGapMarker {
         return range
       }
     }
-
-    public var startMs: Int {
-      switch self {
-      case .bounded(let startMs, _, _), .from(let startMs, _):
-        return startMs
-      }
-    }
   }
 
   /// Parses matched `[Could not transcribe ...]` markers with their millisecond timestamps and

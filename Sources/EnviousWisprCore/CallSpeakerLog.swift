@@ -46,20 +46,14 @@ public enum CallSpeakerObservationStatus: String, Sendable, Equatable, CaseItera
 /// correction configured for its surface when it started (#4013 r5 item 3), never filled in later
 /// for a log saved without one.
 public struct CallSpeakerLag: Sendable, Equatable, Codable {
-  /// A saved lag beyond a minute is not a real correction; the bound also keeps `audioAlignedMs`
-  /// free of overflow for every admitted observation.
+  /// A saved lag beyond a minute is not a real correction; the bound also keeps
+  /// "observation time minus lag" free of overflow for every admitted observation.
   public static let maximumMagnitudeMs = 60_000
 
   public let milliseconds: Int
 
   public init(milliseconds: Int) {
     self.milliseconds = milliseconds
-  }
-
-  /// The meeting-timeline time of the voice an observation at `observationMs` points to
-  /// (#4013 r2 item 2: audio-aligned time is observation time minus lag).
-  public func audioAlignedMs(_ observationMs: Int) -> Int {
-    observationMs - milliseconds
   }
 }
 

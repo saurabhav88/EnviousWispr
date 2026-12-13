@@ -138,10 +138,10 @@ struct WordDiffTests {
   /// two words against one.
   @Test("passages are compared with their own originals; an unreached one is all the same")
   func passagesAreComparedSeparately() {
-    let r = WordDiff.compare(passages: [
+    let r = WordDiff.fold(WordDiff.comparePassages([
       .init(original: "alpha alpha alpha alpha\n\n", cleaned: "Alpha."),
       .init(original: "alpha alpha four five six", cleaned: nil),
-    ])
+    ]))
     #expect(r.removedWords == 3, "three of the first passage's four; none of the waiting one")
     #expect(r.changedWords == 0)
     let waiting = r.segments.suffix(5)
@@ -151,17 +151,17 @@ struct WordDiffTests {
     #expect(r.segments.map { $0.text + $0.trailing }.joined().hasPrefix("alpha alpha alpha alpha\n\nalpha"))
 
     // A run with no spaces that the splitter cut in two, each half cleaned to itself.
-    let noSpaces = WordDiff.compare(passages: [
+    let noSpaces = WordDiff.fold(WordDiff.comparePassages([
       .init(original: String(repeating: "あ", count: 30), cleaned: String(repeating: "あ", count: 30)),
       .init(original: String(repeating: "あ", count: 30), cleaned: String(repeating: "あ", count: 30)),
-    ])
+    ]))
     #expect(noSpaces.removedWords == 0 && noSpaces.changedWords == 0)
   }
 
   /// #2817 item 5: the per-passage results ARE the aggregate, cut at the passage
   /// boundaries. The view draws one `Text` per passage from the array and the legend reads
   /// the fold; the two must never disagree.
-  @Test("comparePassages returns one result per passage whose fold is compare(passages:)")
+  @Test("comparePassages returns one result per passage whose fold is the aggregate")
   func perPassageResultsFoldToTheAggregate() {
     let passages: [WordDiff.Passage] = [
       .init(original: "alpha beta gamma delta\n\n", cleaned: "Alpha, beta gamma."),
@@ -169,13 +169,12 @@ struct WordDiffTests {
       .init(original: "six seven eight", cleaned: nil),
     ]
     let each = WordDiff.comparePassages(passages, language: "en")
-    let whole = WordDiff.compare(passages: passages, language: "en")
+    let whole = WordDiff.fold(each)
     #expect(each.count == 3)
     #expect(each.map(\.removedWords).reduce(0, +) == whole.removedWords)
     #expect(each.map(\.changedWords).reduce(0, +) == whole.changedWords)
     #expect(each.flatMap(\.segments) == whole.segments, "the segments concatenate in order")
     #expect(each[2].segments.allSatisfy { $0.kind == .same }, "an unreached passage is all the same")
-    #expect(WordDiff.fold(each) == whole)
     #expect(WordDiff.fold([]) == WordDiff.Result(segments: [], removedWords: 0, changedWords: 0))
     #expect(WordDiff.comparePassages([], language: nil).isEmpty)
   }

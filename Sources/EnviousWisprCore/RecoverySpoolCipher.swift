@@ -34,7 +34,6 @@ import Foundation
 enum RecoverySpoolCipherError: Error, Equatable {
   case missingKey
   case invalidKeySize(Int)
-  case truncatedFrame
   case malformedFrame
   case authenticationFailed
   case unsupportedFrameKind(UInt8)

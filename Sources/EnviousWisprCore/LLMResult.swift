@@ -150,7 +150,6 @@ public struct LocalDecodeStats: Codable, Sendable, Equatable {
   /// Tokens in the answer, the stop token not counted.
   public let emittedTokens: Int?
 
-  public static let enviousDecode = "envious_decode"
   public static let llamaServer = "llama_server"
 
   public init(
