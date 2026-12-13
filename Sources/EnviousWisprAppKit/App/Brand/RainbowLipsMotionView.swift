@@ -73,11 +73,9 @@ final class RainbowLipsLayerView: NSView {
   /// reading that changes nothing must not count.
   private(set) var commitCount = 0
 
-  /// Fresh readings, oldest first.
+  /// Fresh readings, oldest first. A reading is fresh only when its capture
+  /// time is later than the newest one here; `.none` (time 0) never is.
   private var history: [AudioLevelSample] = []
-  /// The capture time of the newest reading fed. A reading is fresh only when
-  /// its capture time is later; `.none` (time 0) never is.
-  private var newestCapturedAt: TimeInterval = 0
   /// True when the last thing sent was a glide back to the logo, so a quiet
   /// reading has nothing to send.
   private var restingCommitted = true
@@ -205,7 +203,6 @@ final class RainbowLipsLayerView: NSView {
     lowerLip.removeAnimation(forKey: Self.railKey)
     CATransaction.commit()
     history = []
-    newestCapturedAt = 0
     restingCommitted = true
     mode = newMode
 
@@ -267,7 +264,7 @@ final class RainbowLipsLayerView: NSView {
   // MARK: Voice
 
   private func feed(_ sample: AudioLevelSample) {
-    guard sample.capturedAt > newestCapturedAt else { return }
+    guard sample.capturedAt > (history.last?.capturedAt ?? 0) else { return }
     if let last = history.last,
       sample.capturedAt - last.capturedAt >= RainbowLipsGeometry.gapSeconds
     {
@@ -277,7 +274,6 @@ final class RainbowLipsLayerView: NSView {
     history.removeAll {
       $0.capturedAt < sample.capturedAt - RainbowLipsGeometry.historySeconds
     }
-    newestCapturedAt = sample.capturedAt
 
     switch mode {
     case .voice(reduceMotion: false): sendRail()

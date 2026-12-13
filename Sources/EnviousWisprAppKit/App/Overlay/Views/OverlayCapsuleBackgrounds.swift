@@ -3,14 +3,18 @@ import SwiftUI
 
 // MARK: - PillEdge
 
-/// How a pill's outline is drawn (#5354).
+/// How a pill's edge is drawn (#5354): its outline, and whether the rainbow
+/// line runs along the bottom.
 enum PillEdge: Equatable, Sendable {
-  /// The 0.5 pt white hairline every pill has always had.
+  /// The 0.5 pt white hairline and the rainbow line every pill has always had.
   case standard
   /// The Capsule recording pill's Tune-up edge (approved Focus board): a
   /// 0.75 pt line plus a 1 pt highlight along the inside of the top edge, so
   /// the dark pill reads as a raised object without the rainbow line.
   case tuneUp
+
+  /// The Tune-up edge replaces the rainbow line; every other pill keeps it.
+  var showsRainbowLine: Bool { self == .standard }
 }
 
 // MARK: - OverlayCapsuleBackground
@@ -41,12 +45,9 @@ struct OverlayCapsuleBackground: View {
   /// once. Defaults to `true`, so all eight existing call sites are unchanged.
   var animatesGlow: Bool = true
 
-  /// Whether the rainbow line along the bottom is drawn at all (#5354). The
-  /// Capsule recording pill has none since its Tune-up; every other caller keeps
-  /// it through this default. False draws no line and starts no breathing loop.
-  var showsRainbowLine: Bool = true
-
-  /// The outline (#5354). Only the Capsule recording pill passes `.tuneUp`.
+  /// The outline and the rainbow line (#5354). Only the Capsule recording pill
+  /// passes `.tuneUp`, which draws no line and starts no breathing loop; every
+  /// other caller keeps both through this default.
   var edge: PillEdge = .standard
   @State private var glowOpacity: Double = 0.3
 
@@ -64,7 +65,7 @@ struct OverlayCapsuleBackground: View {
   /// Every condition for the hairline to breathe, in one place. `OverlayMotion` owns the
   /// Reduce Motion half and states why the still value costs nothing here.
   private var breathes: Bool {
-    showsRainbowLine && animatesGlow && cornerStyle == .capsule
+    edge.showsRainbowLine && animatesGlow && cornerStyle == .capsule
       && OverlayMotion.showsAmbientLoop(reduceMotion: reduceMotion)
   }
 
@@ -168,7 +169,7 @@ struct OverlayCapsuleBackground: View {
         }
       )
       .overlay(alignment: .bottom) {
-        if showsRainbowLine {
+        if edge.showsRainbowLine {
           LinearGradient(
             colors: [.clear] + Self.rainbowColors + [.clear],
             startPoint: .leading,

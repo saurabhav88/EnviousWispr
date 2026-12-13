@@ -82,10 +82,9 @@ struct RecordingPillChrome: Equatable, Sendable {
   /// does not want one rectangle of padding wrapped around both.
   let rootInsets: EdgeInsets
   let cornerStyle: OverlayCapsuleBackground.CornerStyle
-  /// #5354: whether the rainbow line runs along the pill's bottom edge. The
-  /// Capsule's Tune-up replaced it with an edge and the window's own shadow.
-  let showsRainbowLine: Bool
-  /// #5354: the pill's outline. Only the Capsule uses the Tune-up edge.
+  /// #5354: the pill's outline and rainbow line. Only the Capsule uses the
+  /// Tune-up edge, which replaced the line with an edge and the window's own
+  /// shadow.
   let edge: PillEdge
   /// #2202: the preview layout's header already says `Listening`, so repeating
   /// the sentence in the well would greet a first-time user with the same word
@@ -136,7 +135,6 @@ extension RecordingPillDesign {
         stackSpacing: 6,
         rootInsets: CapsulePillMetrics.rootInsets,
         cornerStyle: .capsule,
-        showsRainbowLine: false,
         edge: .tuneUp,
         showsListeningSentence: true,
         noticeInk: .capsuleWhite,
@@ -163,7 +161,6 @@ extension RecordingPillDesign {
         stackSpacing: 6,
         rootInsets: EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14),
         cornerStyle: .capsule,
-        showsRainbowLine: true,
         edge: .standard,
         showsListeningSentence: false,
         noticeInk: .capsuleWhite,
@@ -184,7 +181,6 @@ extension RecordingPillDesign {
         stackSpacing: 0,
         rootInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0),
         cornerStyle: .rounded,
-        showsRainbowLine: true,
         edge: .standard,
         showsListeningSentence: false,
         noticeInk: .previewPalette,
@@ -689,7 +685,7 @@ struct RecordingOverlayView: View {
     .background(
       OverlayCapsuleBackground(
         cornerStyle: chrome.cornerStyle, animatesGlow: animatesGlow,
-        showsRainbowLine: chrome.showsRainbowLine, edge: chrome.edge))
+        edge: chrome.edge))
   }
 
   /// The notice's leading mark: the silent-mic glyph for the silence notice, none
