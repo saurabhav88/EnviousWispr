@@ -13,10 +13,24 @@ import AppKit
 /// LaunchServices reply, which froze the main thread 5 s+ in production (ENVIOUSWISPR-J1, #4604).
 /// `NSRunningApplication` is `Sendable` and documents its properties as returned atomically. Results
 /// come back to the main queue in snapshot order.
+///
+/// Delayed matching opens a gap: an app that quits after the snapshot but before its match can
+/// answer `bundleIdentifier` with `nil` (seen in Codex review on macOS). Such a pid is kept as
+/// unclassified, and when a later snapshot no longer lists it, it is reported as a possible exit
+/// (added to `previous` only, so it never looks like a launch). An app that has no bundle ID at all
+/// is therefore also reported once when it quits; consumers of exits must tolerate that.
 @MainActor
 final class RunningApplicationsWatch {
+  /// One snapshot's match: every listed pid, the matching ones, and those whose bundle ID read
+  /// `nil` (not classified).
+  struct Match: Sendable, Equatable {
+    var all: Set<pid_t>
+    var matched: Set<pid_t>
+    var unclassified: Set<pid_t> = []
+  }
+
   /// Takes a snapshot on the main queue and returns the matching work for the background queue.
-  typealias Read = @MainActor () -> @Sendable () -> Set<pid_t>
+  typealias Read = @MainActor () -> @Sendable () -> Match
 
   private let read: Read
   private let subscribe: @MainActor (@escaping @Sendable () -> Void) -> AnyObject
@@ -24,18 +38,35 @@ final class RunningApplicationsWatch {
   private let matchQueue: DispatchQueue
   /// `nil` until the start snapshot's match returns.
   private var seen: Set<pid_t>?
+  /// Pids whose bundle ID read `nil` in the latest match.
+  private var unclassified: Set<pid_t> = []
   /// Held for the watch's lifetime; releasing it ends the KVO subscription.
   private var observation: AnyObject?
 
-  /// Watches the pids of running apps that `matching` accepts. `matching` runs off the main queue.
+  /// Watches the pids of running apps with `bundleIdentifier`, except `excluding`. The bundle ID
+  /// is read off the main queue.
   convenience init(
-    matching: @escaping @Sendable (NSRunningApplication) -> Bool,
+    bundleIdentifier: String,
+    excluding: pid_t? = nil,
     onChange: @escaping @MainActor (_ previous: Set<pid_t>, _ now: Set<pid_t>) -> Void
   ) {
     self.init(
       read: {
         let apps = NSWorkspace.shared.runningApplications
-        return { Set(apps.filter(matching).map(\.processIdentifier)) }
+        return {
+          var match = Match(all: [], matched: [])
+          for app in apps {
+            let pid = app.processIdentifier
+            guard pid != excluding else { continue }
+            match.all.insert(pid)
+            switch app.bundleIdentifier {
+            case bundleIdentifier?: match.matched.insert(pid)
+            case nil: match.unclassified.insert(pid)
+            default: break
+            }
+          }
+          return match
+        }
       },
       subscribe: { callout in
         // `@Sendable`: KVO may call this on any thread, so it must not assume the main actor.
@@ -77,19 +108,24 @@ final class RunningApplicationsWatch {
 
   /// Runs `work` on the serial queue and hands its result back to the main queue. Both queues are
   /// FIFO, so results arrive in the order their snapshots were taken.
-  private func match(_ work: @escaping @Sendable () -> Set<pid_t>) {
+  private func match(_ work: @escaping @Sendable () -> Match) {
     matchQueue.async { [weak self] in
       let now = work()
       DispatchQueue.main.async { [weak self] in self?.receive(now) }
     }
   }
 
-  private func receive(_ now: Set<pid_t>) {
-    guard let previous = seen else {
-      seen = now
+  private func receive(_ match: Match) {
+    let now = match.matched
+    let gone = unclassified.subtracting(match.all)
+    // A pid still listed is either classified now or still in `match.unclassified`.
+    unclassified = match.unclassified
+    guard let seen else {
+      self.seen = now
       return
     }
+    let previous = seen.union(gone)
     if now != previous { onChange(previous, now) }
-    seen = now
+    self.seen = now
   }
 }

@@ -1,6 +1,6 @@
 import Foundation
-import os
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 
@@ -18,7 +18,12 @@ struct RunningApplicationsWatchTests {
   @MainActor
   final class World {
     let matchQueue = DispatchQueue(label: "RunningApplicationsWatchTests.match")
+    /// Matching pids.
     var pids: Set<pid_t> = [10]
+    /// Listed pids whose bundle ID reads `nil` (for example, a copy that quit before its match).
+    var unnamed: Set<pid_t> = []
+    /// Listed pids of other apps.
+    var others: Set<pid_t> = []
     var reads = 0
     /// One entry per match run: whether it ran on the main thread.
     let matchedOnMain = OSAllocatedUnfairLock<[Bool]>(initialState: [])
@@ -27,7 +32,9 @@ struct RunningApplicationsWatchTests {
     lazy var watch: RunningApplicationsWatch? = RunningApplicationsWatch(
       read: { [unowned self] in
         self.reads += 1
-        let snapshot = self.pids
+        let snapshot = RunningApplicationsWatch.Match(
+          all: self.pids.union(self.unnamed).union(self.others), matched: self.pids,
+          unclassified: self.unnamed)
         let log = self.matchedOnMain
         return { [log] in
           log.withLock { $0.append(Thread.isMainThread) }
@@ -88,6 +95,46 @@ struct RunningApplicationsWatchTests {
     await world.drain()
     #expect(world.matchRuns == [false, false, false, false], "every match ran off main")
     #expect(world.changes == [[[10], [10, 11]], [[10, 11], [11]], [[11], [11, 12]]])
+  }
+
+  @Test(
+    "A copy that quits before its match is reported as an exit when it leaves the list, never as a launch"
+  )
+  func unnamedPidLeavingIsAnExit() async throws {
+    let world = World()
+    world.pids = []
+    // The start snapshot lists pid 20, but its bundle ID already read `nil` (it was quitting).
+    world.unnamed = [20]
+    world.watch?.start()
+    let callout = try #require(world.callout)
+    callout()
+    await world.drain()
+    #expect(world.changes.isEmpty, "still listed: nothing to report, and no launch")
+    world.unnamed = []
+    callout()
+    await world.drain()
+    #expect(world.changes == [[[20], []]], "the unnamed pid left the list: a possible exit")
+    callout()
+    await world.drain()
+    #expect(world.changes.count == 1, "reported once")
+  }
+
+  @Test("An unnamed pid that is later named, or an unrelated app quitting, reports nothing")
+  func namedLaterOrUnrelatedIsQuiet() async throws {
+    let world = World()
+    world.unnamed = [30]
+    world.others = [40]
+    world.watch?.start()
+    let callout = try #require(world.callout)
+    // Pid 30 now reads as another app's bundle ID; pid 40 quits.
+    world.unnamed = []
+    world.others = [30]
+    callout()
+    await world.drain()
+    world.others = []
+    callout()
+    await world.drain()
+    #expect(world.changes.isEmpty)
   }
 
   @Test("Releasing the owner releases the watch; a callout queued before the release reads nothing")

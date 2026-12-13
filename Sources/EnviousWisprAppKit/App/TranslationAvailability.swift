@@ -119,7 +119,7 @@ final class TranslateKeyEligibility {
     // `LSUIElement`, and macOS sends that notification only for apps that appear in the Dock. A
     // new Ollama pid is a launch.
     launchWatch = RunningApplicationsWatch(
-      matching: { $0.bundleIdentifier == Self.ollamaAppBundleID }
+      bundleIdentifier: Self.ollamaAppBundleID
     ) { [weak self] previous, now in
       if !now.subtracting(previous).isEmpty { self?.ollamaAppLaunched() }
     }

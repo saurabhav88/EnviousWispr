@@ -4722,7 +4722,7 @@ extension WisprBootstrapper {
         // without that notification. A same-bundle-ID pid that disappears is an exit.
         let me = ProcessInfo.processInfo.processIdentifier
         copyExitWatch = RunningApplicationsWatch(
-          matching: { $0.bundleIdentifier == bundleID && $0.processIdentifier != me }
+          bundleIdentifier: bundleID, excluding: me
         ) { previous, now in
           if !previous.subtracting(now).isEmpty { handler() }
         }
