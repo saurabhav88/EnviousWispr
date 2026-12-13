@@ -1518,7 +1518,6 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       language: context.languageSource == nil || context.languageSource == .locked
         ? context.language : nil,
       polishVocabulary: polishVocabulary,
-      focusSnapshot: nil,  // PR 3
       customVocabulary: vocabularySnapshot,
       languageDetection: languageDetection,
       backend: backend,

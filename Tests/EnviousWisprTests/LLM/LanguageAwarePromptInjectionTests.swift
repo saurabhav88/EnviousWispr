@@ -52,7 +52,6 @@ struct LanguageAwarePromptInjectionTests {
       appName: nil,
       language: nil,
       polishVocabulary: PolishVocabulary(terms: customWords, generation: 0),
-      focusSnapshot: nil,
       customVocabulary: customVocabulary,
       languageDetection: detection,
       backend: backend
