@@ -57,14 +57,22 @@ struct RecordingPillChromeTests {
   /// `.readingWell` the `true` side. A wrong value here is a wrong pill, and the
   /// C1 frozen rows are what say these values reached the render — this suite
   /// says WHICH values, that one says they draw the same as before.
-  @Test("the classic capsule's chrome is what the boolean's false side said")
+  @Test("the classic capsule's chrome is the boolean's false side, with the #5354 Tune-up")
   func classicChromeIsPinned() {
     let chrome = RecordingPillDesign.classic.chrome
     #expect(chrome.header == .mark)
     #expect(chrome.stackSpacing == 6)
-    #expect(chrome.rootInsets == EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+    // #5354 Tune-up (approved Focus board): a 34 pt pill with the 26.88 pt lips box
+    // centred, the visible logo 16 pt from the left end and 15 pt after the clock.
+    let insets = chrome.rootInsets
+    #expect(abs(insets.top - 3.56) < 0.001 && abs(insets.bottom - 3.56) < 0.001)
+    #expect(abs(insets.leading - 14.32) < 0.001)
+    #expect(insets.trailing == 15)
+    #expect(abs(CapsulePillMetrics.lipsBox - 26.88) < 0.001)
+    #expect(abs(CapsulePillMetrics.lipsToClock - 7.85) < 0.001)
     #expect(chrome.cornerStyle == .capsule)
-    #expect(chrome.levelAnimation == .capsuleEaseOut)
+    #expect(chrome.edge.showsRainbowLine == false, "the Tune-up Capsule has no rainbow line")
+    #expect(chrome.edge == .tuneUp)
     #expect(chrome.showsListeningSentence)
     #expect(chrome.noticeInk == .capsuleWhite)
     // #4841: the notice is a bubble that takes the Capsule's full 185 pt width.
@@ -83,7 +91,8 @@ struct RecordingPillChromeTests {
     #expect(chrome.stackSpacing == 0)
     #expect(chrome.rootInsets == EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
     #expect(chrome.cornerStyle == .rounded)
-    #expect(chrome.levelAnimation == .none)
+    #expect(chrome.edge.showsRainbowLine)
+    #expect(chrome.edge == .standard)
     #expect(chrome.showsListeningSentence == false)
     #expect(chrome.noticeInk == .previewPalette)
     #expect(chrome.noticeMaxWidth == nil)
@@ -109,7 +118,8 @@ struct RecordingPillChromeTests {
     #expect(chrome.stackSpacing == 6)
     #expect(chrome.rootInsets == EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
     #expect(chrome.cornerStyle == .capsule)
-    #expect(chrome.levelAnimation == .none)
+    #expect(chrome.edge.showsRainbowLine)
+    #expect(chrome.edge == .standard)
     #expect(chrome.showsListeningSentence == false)
     #expect(chrome.noticeInk == .capsuleWhite)
     #expect(chrome.noticeInsets == EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
@@ -143,21 +153,13 @@ struct RecordingPillChromeTests {
     #expect(ink.well(dimmed: true) != ink.well(dimmed: false), "\(ink) does not dim")
   }
 
-  /// The animation case must resolve to an actual absence and an actual
-  /// animation, or #2201's whole fix is a renamed constant.
-  @Test("the level animation cases resolve to what they promise")
-  func levelAnimationResolves() {
-    #expect(PillLevelAnimation.none.resolved == nil)
-    #expect(PillLevelAnimation.capsuleEaseOut.resolved != nil)
-  }
-
   /// **The RESOLVED values, not just the cases.** Every assertion above compares
   /// one case to another, which stays green if a case is quietly repointed at a
   /// different colour or duration — the enum would still be injective and the
   /// chrome table would still read correctly while the pill changed. These pin
   /// what the cases actually produce, at the shipped values.
 
-  @Test("the shipped ink and animation values are what they have always been")
+  @Test("the shipped ink values are what they have always been")
   func resolvedValuesAreShipped() {
     #expect(PillInk.capsuleWhite.notice == Color.white.opacity(0.95))
     #expect(PillInk.capsuleWhite.well(dimmed: false) == .white.opacity(0.92))
@@ -165,6 +167,5 @@ struct RecordingPillChromeTests {
     #expect(PillInk.previewPalette.notice == PreviewPillPalette.notice)
     #expect(PillInk.previewPalette.well(dimmed: false) == PreviewPillPalette.text)
     #expect(PillInk.previewPalette.well(dimmed: true) == PreviewPillPalette.textDimmed)
-    #expect(PillLevelAnimation.capsuleEaseOut.resolved == .easeOut(duration: 0.08))
   }
 }

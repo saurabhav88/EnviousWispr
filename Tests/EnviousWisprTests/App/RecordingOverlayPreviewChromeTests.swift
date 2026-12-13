@@ -110,21 +110,21 @@ struct RecordingOverlayPreviewChromeTests {
   // So the useful guard is not "does it still change" but "is it still exactly
   // what it was", pinned to the measured value.
 
-  /// The capsule's content height, measured on `main` before #2202 touched
-  /// anything: 24pt mark + 10pt vertical padding either side.
-  private static let capsuleContentHeight: CGFloat = 44
+  /// The capsule's content height. It was 44pt (24pt mark + 10pt padding either
+  /// side) until the #5354 Tune-up, which the founder approved at 34pt: the 26.88pt
+  /// lips box with 3.56pt above and below.
+  private static let capsuleContentHeight: CGFloat = 34
 
   @Test(
-    "the capsule's height is untouched by this chunk, in both modes",
+    "the capsule is the approved 34pt Tune-up height, in both modes",
     arguments: [false, true])
   func capsuleHeightIsPinned(locked: Bool) throws {
     let height = try pillHeight(locked: locked, showing: .off, design: .classic)
     #expect(
-      height == Self.capsuleContentHeight,
+      abs(height - Self.capsuleContentHeight) < 0.01,
       """
-      the capsule measured \(height)pt (locked: \(locked)), not the \
-      \(Self.capsuleContentHeight)pt it has always been. This chunk is gated on \
-      its own chrome and must not reach the layout the founder reserved.
+      the capsule measured \(height)pt (locked: \(locked)), not the approved \
+      \(Self.capsuleContentHeight)pt Tune-up height (#5354).
       """)
   }
 

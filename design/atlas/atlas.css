@@ -31,6 +31,9 @@
   --ew-pill-accent-wash: rgb(48.6% 22.7% 92.9% / 10%);
   --ew-pill-secondary-text: rgb(0% 0% 0% / 55%);
   --ew-pill-quiet-hover: rgb(0% 0% 0% / 8%);
+  --ew-pill-clock-text: rgb(100% 100% 100% / 80%);
+  --ew-pill-capsule-edge: rgb(100% 100% 100% / 14%);
+  --ew-pill-capsule-highlight: rgb(100% 100% 100% / 6%);
   --ew-st-input-bg: rgb(96.5% 95.7% 98.4% / 100%);
   --ew-st-input-border: rgb(54.1% 16.9% 88.6% / 20%);
   --ew-st-divider: rgb(54.1% 16.9% 88.6% / 8%);
@@ -224,6 +227,9 @@
     --ew-pill-accent-wash: rgb(54.5% 36.1% 92.9% / 30%);
     --ew-pill-secondary-text: rgb(100% 100% 100% / 62%);
     --ew-pill-quiet-hover: rgb(100% 100% 100% / 14%);
+    --ew-pill-clock-text: rgb(100% 100% 100% / 80%);
+    --ew-pill-capsule-edge: rgb(100% 100% 100% / 14%);
+    --ew-pill-capsule-highlight: rgb(100% 100% 100% / 6%);
     --ew-st-input-bg: rgb(16.5% 14.5% 21.2% / 100%);
     --ew-st-input-border: rgb(72.2% 66.7% 83.9% / 30%);
     --ew-st-divider: rgb(72.2% 66.7% 83.9% / 14%);
@@ -300,6 +306,9 @@
   --ew-pill-accent-wash: rgb(54.5% 36.1% 92.9% / 30%);
   --ew-pill-secondary-text: rgb(100% 100% 100% / 62%);
   --ew-pill-quiet-hover: rgb(100% 100% 100% / 14%);
+  --ew-pill-clock-text: rgb(100% 100% 100% / 80%);
+  --ew-pill-capsule-edge: rgb(100% 100% 100% / 14%);
+  --ew-pill-capsule-highlight: rgb(100% 100% 100% / 6%);
   --ew-st-input-bg: rgb(16.5% 14.5% 21.2% / 100%);
   --ew-st-input-border: rgb(72.2% 66.7% 83.9% / 30%);
   --ew-st-divider: rgb(72.2% 66.7% 83.9% / 14%);
@@ -358,6 +367,8 @@
   /* Dark pill capsule: OverlayCapsuleBackground (App/Overlay/Views/OverlayCapsuleBackgrounds.swift). */
   --ew-pill-dark-fill: rgb(7.8% 7.8% 11% / 82%);
   --ew-pill-dark-edge: rgb(100% 100% 100% / 10%);
+  /* The Capsule's hands-free lock: Color.pillAccent's dark value (issue 5354; the pill is always dark). */
+  --ew-pill-lock: #c4a8ff;
   /* macOS system orange (NotificationStyle.warning uses .orange, not a DESIGN.md token). */
   --ew-system-orange: #ff9500;
   /* Pure white and the toggle knob shadow (BrandedToggleStyle). */
@@ -528,9 +539,16 @@
   background: rgb(from var(--ew-white) r g b / 6%); color: rgb(from var(--ew-white) r g b / 88%); }
 .ew-pill--well { border-radius: 16px; background: var(--ew-st-section-bg); color: var(--ew-st-text-primary);
   box-shadow: inset 0 0 0 0.5px var(--ew-st-divider); width: 400px; justify-content: space-between; }
-/* Pill states: locked Capsule (round, bigger lips), a notice or the words under the clock row. */
-.ew-pill--round { padding: 0 5px; }
-.ew-pill--round img { width: 38px; height: 38px; }
+/* The Capsule recording pill since issue 5354 (Tune-up, at scale 1): the full-logo lips, the clock in
+   both lock states, a lock while hands-free, a 0.75 px edge with an inner top highlight, no line. */
+.ew-pill--capsule { height: 34px; gap: 7.85px; padding: 0 15px 0 14.32px; color: var(--ew-pill-clock-text);
+  font: 500 13px ui-monospace, "SF Mono", Menlo, monospace;
+  box-shadow: inset 0 0 0 0.75px var(--ew-pill-capsule-edge), inset 0 1px 0 var(--ew-pill-capsule-highlight); }
+.ew-pill--capsule::after { content: none; }
+.ew-pill--capsule img { width: 26.88px; height: 26.88px; }
+.ew-pill-time { display: inline-flex; align-items: center; gap: 11px; }
+.ew-pill-lock { width: 11px; height: 12px; color: var(--ew-pill-lock); }
+/* Pill states: a notice or the words under the clock row. */
 .ew-pill--stack { flex-direction: column; height: auto; padding: 12px 24px; gap: 8px; border-radius: 32px; }
 .ew-pill--well.ew-pill--stack { border-radius: 16px; padding: 10px 0 12px; align-items: stretch; }
 .ew-pill-row { display: inline-flex; align-items: center; justify-content: center; gap: 14px; }

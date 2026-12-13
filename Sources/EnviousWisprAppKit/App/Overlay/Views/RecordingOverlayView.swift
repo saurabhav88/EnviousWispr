@@ -42,30 +42,6 @@ enum PillInk: Equatable, Sendable {
   }
 }
 
-/// Whether the container animates when the audio level ticks.
-///
-/// **A case rather than an `Animation?`, and NOT because `Animation` cannot be
-/// compared — it is `Equatable` and `Sendable`.** The reason is that a stored
-/// `nil` says nothing: it records that this design animates nothing and loses
-/// WHY, which here is a measured constraint rather than a taste. A case carries
-/// the policy and its reason to every design that selects it.
-enum PillLevelAnimation: Equatable, Sendable {
-  /// No container animation on the level. The reading well selects this: the
-  /// level is repolled every 50 ms, so a container animation fires ~20 times a
-  /// second and animates whatever else changed in the same update — including
-  /// the preview text, and therefore the pill's HEIGHT (#2201).
-  case none
-  /// The capsule's shipped 80 ms ease-out.
-  case capsuleEaseOut
-
-  var resolved: Animation? {
-    switch self {
-    case .none: return nil
-    case .capsuleEaseOut: return .easeOut(duration: 0.08)
-    }
-  }
-}
-
 /// Everything about the recording pill's appearance that varies by DESIGN.
 ///
 /// **This replaces eighteen reads of a `usesPreviewLayout` boolean**, which
@@ -106,7 +82,10 @@ struct RecordingPillChrome: Equatable, Sendable {
   /// does not want one rectangle of padding wrapped around both.
   let rootInsets: EdgeInsets
   let cornerStyle: OverlayCapsuleBackground.CornerStyle
-  let levelAnimation: PillLevelAnimation
+  /// #5354: the pill's outline and rainbow line. Only the Capsule uses the
+  /// Tune-up edge, which replaced the line with an edge and the window's own
+  /// shadow.
+  let edge: PillEdge
   /// #2202: the preview layout's header already says `Listening`, so repeating
   /// the sentence in the well would greet a first-time user with the same word
   /// twice in one small box. The capsule has no header, so it keeps it.
@@ -154,9 +133,9 @@ extension RecordingPillDesign {
       return RecordingPillChrome(
         header: .mark,
         stackSpacing: 6,
-        rootInsets: EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14),
+        rootInsets: CapsulePillMetrics.rootInsets,
         cornerStyle: .capsule,
-        levelAnimation: .capsuleEaseOut,
+        edge: .tuneUp,
         showsListeningSentence: true,
         noticeInk: .capsuleWhite,
         // #4841: the bubble takes the Capsule's own 185 pt window width, so the
@@ -171,17 +150,18 @@ extension RecordingPillDesign {
         noticePlacement: .bubble)
 
     case .levelRail:
-      // Every value here is `.classic`'s, except the header and the notice cap.
-      // That is deliberate rather than lazy: this is a without-words capsule, so
-      // it inherits the group's insets, corner, ink, animation and notice budget,
-      // and differs only in what it DRAWS. A design that also moved its paddings
-      // would be changing two things at once with one of them unmotivated.
+      // Every value here was `.classic`'s, except the header and the notice cap:
+      // a without-words capsule inherits the group's insets, corner, ink and
+      // notice budget, and differs only in what it DRAWS. #5354's Tune-up moved
+      // the Capsule's insets, line and edge and nothing else, so this design
+      // keeps the pre-Tune-up values: its rail is its own audio-reactive element
+      // and was not part of that redesign.
       return RecordingPillChrome(
         header: .clockAndRail,
         stackSpacing: 6,
         rootInsets: EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14),
         cornerStyle: .capsule,
-        levelAnimation: .none,
+        edge: .standard,
         showsListeningSentence: false,
         noticeInk: .capsuleWhite,
         // #4841: capped narrower than the 288 pt panel so it reads as a bubble,
@@ -201,7 +181,7 @@ extension RecordingPillDesign {
         stackSpacing: 0,
         rootInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0),
         cornerStyle: .rounded,
-        levelAnimation: .none,
+        edge: .standard,
         showsListeningSentence: false,
         noticeInk: .previewPalette,
         noticeMaxWidth: nil,
@@ -214,6 +194,44 @@ extension RecordingPillDesign {
         noticePlacement: .strip)
     }
   }
+}
+
+// MARK: - The Capsule pill's measurements
+
+/// #5354 Tune-up, from the approved Focus board at scale 1: a 34 pt pill, the
+/// visible logo 16 pt from the left end, 11 pt from the logo to the clock and
+/// from the clock to the lock, 15 pt after the last element, and the lips at
+/// 0.42 pt per logo unit.
+///
+/// **Derived from the lips table, not typed as decimals.** The lips draw in a
+/// 64-unit box whose visible logo starts 4 units in and ends 7.5 units before
+/// the right edge, so the box's empty margins are subtracted here; a change to
+/// the logo moves the pill with it.
+enum CapsulePillMetrics {
+  static let height: CGFloat = 34
+  static let pointsPerLogoUnit: CGFloat = 0.42
+  static let visibleLogoInset: CGFloat = 16
+  static let logoToClock: CGFloat = 11
+  static let clockToLock: CGFloat = 11
+  static let trailingInset: CGFloat = 15
+
+  /// The lips' square box, in points.
+  static let lipsBox: CGFloat = RainbowLipsGeometry.canvas * pointsPerLogoUnit
+  /// The box's empty space left and right of the visible logo, in points.
+  static let lipsLeftMargin: CGFloat =
+    RainbowLipsGeometry.upper[0].x * pointsPerLogoUnit
+  static let lipsRightMargin: CGFloat =
+    (RainbowLipsGeometry.canvas - RainbowLipsGeometry.upper[8].x - RainbowLipsGeometry.barWidth)
+    * pointsPerLogoUnit
+
+  /// The gap between the lips' box and the clock.
+  static let lipsToClock: CGFloat = logoToClock - lipsRightMargin
+  static let rootInsets = EdgeInsets(
+    top: (height - lipsBox) / 2, leading: visibleLogoInset - lipsLeftMargin,
+    bottom: (height - lipsBox) / 2, trailing: trailingInset)
+
+  /// The clock, and the lock drawn at the clock's size.
+  static let clockFont = Font.system(size: 13, weight: .medium, design: .monospaced)
 }
 
 // MARK: - RecordingOverlayView
@@ -275,7 +293,8 @@ package struct RecordingPollCadence: Sendable {
 struct RecordingOverlayView: View {
   /// #5354: the live voice reading (level plus the time its buffer was taken).
   /// `nil` means this pill is a PICTURE (Settings tile, Setup film, tours,
-  /// atlas): nothing is read and the level stays at `initialAudioLevel`.
+  /// atlas): nothing is read, the lips are the still logo, and the meters keep
+  /// `initialLevelSample`.
   let levelSampleProvider: (() -> AudioLevelSample)?
   /// #1393: monotonic elapsed recording time, read from the shared kernel
   /// source of truth instead of a per-view-instance stamp — a panel-recreate
@@ -347,11 +366,11 @@ struct RecordingOverlayView: View {
   ///
   /// | poll writes | seed | why |
   /// |---|---|---|
-  /// | `audioLevel` | `initialAudioLevel` | the rainbow mark's height |
+  /// | `levelSample` | `initialLevelSample` | the meters' level and, live, the lips' newest reading |
   /// | `elapsed` | `initialElapsed` | the clock |
   /// | `preview` | `initialPreview` | the reading well's words |
   /// | `audioTick` | NONE, deliberately | a counter, not a picture. It exists so the meter appends on every poll INCLUDING silent ones; seeding it to anything but 0 would suppress the meter's first append, and the meter takes its own `initialHistory` instead. |
-  @State private var audioLevel: Float = 0
+  @State private var levelSample: AudioLevelSample = .none
 
   /// #2303: the pill a person looks at during every dictation now reads the same macOS setting
   /// the crash-recovery pill and the Settings surfaces already read. `OverlayMotion` owns which
@@ -363,7 +382,7 @@ struct RecordingOverlayView: View {
 
   /// Counts polls, not level changes. #2216: the meter's history needs a sample
   /// every tick INCLUDING the silent ones, and consecutive silent samples are
-  /// bit-identical, so `audioLevel` alone cannot drive it.
+  /// bit-identical, so the level alone cannot drive it.
   @State private var audioTick: Int = 0
   @State private var elapsed: TimeInterval = 0
   @State private var preview: LivePreviewDisplay
@@ -393,7 +412,7 @@ struct RecordingOverlayView: View {
     cadence: RecordingPollCadence = .live,
     animatesGlow: Bool = true,
     initialLevelHistory: [CGFloat] = [],
-    initialAudioLevel: Float = 0,
+    initialLevelSample: AudioLevelSample = .none,
     initialElapsed: TimeInterval = 0
   ) {
     self.levelSampleProvider = levelSampleProvider
@@ -408,7 +427,7 @@ struct RecordingOverlayView: View {
     self.animatesGlow = animatesGlow
     self.initialLevelHistory = initialLevelHistory
     _preview = State(initialValue: initialPreview)
-    _audioLevel = State(initialValue: initialAudioLevel)
+    _levelSample = State(initialValue: initialLevelSample)
     _elapsed = State(initialValue: initialElapsed)
   }
 
@@ -430,9 +449,10 @@ struct RecordingOverlayView: View {
   /// This header is height-neutral across modes too, which is a property to KEEP
   /// rather than one this chunk introduces.
   ///
-  /// **The timer renders in both modes.** The capsule hides it when locked, which
-  /// is backwards: hands-free is the mode that runs for minutes, so it is the one
-  /// that needs a clock. Founder decision, 2026-08-19.
+  /// **The timer renders in both modes.** The capsule used to hide it when locked,
+  /// which is backwards: hands-free is the mode that runs for minutes, so it is
+  /// the one that needs a clock. Founder decision, 2026-08-19; the Capsule shows
+  /// it in both modes too since #5354.
   @ViewBuilder
   private var previewHeader: some View {
     HStack(spacing: 12) {
@@ -441,7 +461,7 @@ struct RecordingOverlayView: View {
         .foregroundStyle(PreviewPillPalette.timer)
 
       RainbowLevelMeter(
-        audioLevel: audioLevel, tick: audioTick, initialHistory: initialLevelHistory,
+        audioLevel: levelSample.level, tick: audioTick, initialHistory: initialLevelHistory,
         isFlat: isMicSilent)
 
       Spacer(minLength: 8)
@@ -483,6 +503,41 @@ struct RecordingOverlayView: View {
 
   /// Fixed, so the header cannot change height between modes. Read by a test.
   static let previewHeaderHeight: CGFloat = 34
+
+  /// #5354: the Capsule's lips. Live, they move with the voice on Core
+  /// Animation; while the microphone sends exact silence they are the still grey
+  /// logo (#4841); in a picture (no voice reader) they are the still logo.
+  @ViewBuilder
+  private var capsuleLips: some View {
+    let box = CapsulePillMetrics.lipsBox
+    switch Self.capsuleLipsKind(
+      isMicSilent: isMicSilent, hasVoiceReader: levelSampleProvider != nil)
+    {
+    case .silent:
+      RainbowLipsIcon(size: box, tone: .silent)
+    case .voice:
+      RainbowLipsMotionView(size: box, motion: .voice(levelSample), reduceMotion: reduceMotion)
+        .frame(width: box, height: box)
+        .accessibilityHidden(true)
+    case .still:
+      RainbowLipsIcon(size: box, tone: .rainbow)
+    }
+  }
+
+  /// Which lips the Capsule draws. Read by a test.
+  enum CapsuleLipsKind: Equatable {
+    /// The still grey logo: the microphone sends exact silence.
+    case silent
+    /// The moving lips, answering the voice.
+    case voice
+    /// The still rainbow logo: a picture, with no voice to read.
+    case still
+  }
+
+  static func capsuleLipsKind(isMicSilent: Bool, hasVoiceReader: Bool) -> CapsuleLipsKind {
+    if isMicSilent { return .silent }
+    return hasVoiceReader ? .voice : .still
+  }
 
   /// #4841: the silent-mic notice is showing (either level).
   private var isMicSilent: Bool {
@@ -526,7 +581,7 @@ struct RecordingOverlayView: View {
     )
     .task {
       while !Task.isCancelled {
-        if let levelSampleProvider { audioLevel = levelSampleProvider().level }
+        if let levelSampleProvider { levelSample = levelSampleProvider() }
         audioTick &+= 1
         elapsed = recordingElapsedProvider() ?? 0
         preview = livePreviewProvider()
@@ -562,7 +617,7 @@ struct RecordingOverlayView: View {
           // the audio-reactive element, and two of them would compete. While the
           // microphone is silent the level is exactly zero, so the dots lie flat.
           RainbowLevelMeter(
-            audioLevel: audioLevel, tick: audioTick, height: 24, barWidth: 3, spacing: 2,
+            audioLevel: levelSample.level, tick: audioTick, height: 24, barWidth: 3, spacing: 2,
             initialHistory: initialLevelHistory, isFlat: isMicSilent)
 
           // **The hands-free badge** (#2376 Phase 4, cloud review round 5, P1):
@@ -582,19 +637,25 @@ struct RecordingOverlayView: View {
         }
 
       case .mark:
-        HStack(spacing: 10) {
-          // Rainbow lips icon — audio-reactive during recording.
-          // Scales to 2x in hands-free (locked) mode. #4841: grey and still while
-          // the microphone is silent (the level is exactly zero, so it does not
-          // move), matching the approved mockup.
-          RainbowLipsIcon(size: 24, audioLevel: audioLevel, isSilent: isMicSilent)
-            .scaleEffect(isLocked ? 2.0 : 1.0)
-
-          if !isLocked {
+        // #5354 Tune-up: the full-logo lips, the clock in BOTH lock states, and
+        // a lock right of the clock while hands-free. The lips are never scaled:
+        // the lock says the mode in words a screen reader can read too.
+        HStack(spacing: CapsulePillMetrics.lipsToClock) {
+          capsuleLips
+          HStack(spacing: CapsulePillMetrics.clockToLock) {
             Text(FormattingConstants.formatDuration(elapsed))
-              .font(.system(size: 13, weight: .medium, design: .monospaced))
-              .foregroundStyle(.white)
-              .transition(.opacity)
+              .font(CapsulePillMetrics.clockFont)
+              .foregroundStyle(Color.pillClockText)
+            if isLocked {
+              Image(systemName: "lock")
+                .font(CapsulePillMetrics.clockFont)
+                .imageScale(.small)
+                .foregroundStyle(Color.pillAccent)
+                // The pill is always dark, so the accent resolves as dark.
+                .environment(\.colorScheme, .dark)
+                .accessibilityLabel(LivePreviewCopy.handsFreeMode)
+                .transition(.opacity)
+            }
           }
         }
       }
@@ -611,11 +672,9 @@ struct RecordingOverlayView: View {
     .animation(
       OverlayMotion.stateChange(.easeInOut(duration: 0.3), reduceMotion: reduceMotion),
       value: isLocked)
-    // Single container animation prevents animation stacking: N per-element
-    // modifiers × update rate creates exponential state transitions (gotchas.md).
-    // #2201: the PREVIEW layout selects no animation here (`levelAnimation`), so a
-    // genuine resize is never smoothly animated once per poll.
-    .animation(chrome.levelAnimation.resolved, value: audioLevel)
+    // #5354: no design animates the container on the level. The Capsule's lips
+    // animate themselves on Core Animation, and #2201 already kept the reading
+    // well from animating a genuine resize once per poll.
     // #2202 row 8 of the shared-root table: the capsule keeps its uniform inset;
     // the preview zeroes it and each section supplies its own.
     .padding(chrome.rootInsets)
@@ -624,7 +683,9 @@ struct RecordingOverlayView: View {
     // **Order is load-bearing:** after the root inset, before the background.
     .fixedSize(horizontal: false, vertical: true)
     .background(
-      OverlayCapsuleBackground(cornerStyle: chrome.cornerStyle, animatesGlow: animatesGlow))
+      OverlayCapsuleBackground(
+        cornerStyle: chrome.cornerStyle, animatesGlow: animatesGlow,
+        edge: chrome.edge))
   }
 
   /// The notice's leading mark: the silent-mic glyph for the silence notice, none

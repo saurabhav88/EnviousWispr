@@ -1,4 +1,5 @@
 import AppKit
+import EnviousWisprCore
 import Foundation
 import SwiftUI
 import Testing
@@ -117,7 +118,7 @@ struct OverlayReduceMotionTests {
       if index > 0 { Thread.sleep(forTimeInterval: pulseSampleGap) }
       out.append(
         try pixels(
-          RainbowLipsIcon(size: 24, audioLevel: 0, isDistress: true),
+          RainbowLipsIcon(size: 24, tone: .distress),
           reduceMotion: reduceMotion,
           size: CGSize(width: 24, height: 24)))
     }
@@ -269,23 +270,25 @@ struct OverlayReduceMotionTests {
 
   // MARK: - What Reduce Motion must NOT change
 
-  /// The lips are the pill's "I can hear you" signal. `OverlayMotion` records that stilling them
+  /// The lips are the pill's "I can hear you" signal. `OverlayMotion` records that removing it
   /// would leave a Reduce Motion user with a muted microphone nothing to distinguish a working
-  /// take from a silent one, so this is a row about what the change must NOT have done.
-  @Test("the ordinary lips still react to the voice under Reduce Motion")
+  /// take from a silent one, so this is a row about what the change must NOT have done. Since
+  /// #5354 the bars hold still under Reduce Motion and glow with the voice instead.
+  ///
+  /// **Reads the committed animations, not pixels:** Core Animation's presentation frames are
+  /// not reachable from an off-screen render, so the layer's own animation list is the evidence.
+  @Test("the ordinary lips still answer the voice under Reduce Motion, by glowing")
   func ordinaryLipsStayAudioReactive() throws {
-    let box = CGSize(width: 24, height: 24)
-    let silent = try Self.pixels(
-      RainbowLipsIcon(size: 24, audioLevel: 0), reduceMotion: true, size: box)
-    let speaking = try Self.pixels(
-      RainbowLipsIcon(size: 24, audioLevel: 1), reduceMotion: true, size: box)
-    #expect(silent != speaking, "the lips painted the same silent and loud, so they went deaf")
-
-    let speakingUnreduced = try Self.pixels(
-      RainbowLipsIcon(size: 24, audioLevel: 1), reduceMotion: false, size: box)
+    let view = RainbowLipsLayerView(size: 24)
+    view.apply(motion: .voice(AudioLevelSample(level: 1, capturedAt: 1)), reduceMotion: true)
+    let bars = view.upperBars + view.lowerBars
+    #expect(bars.count == 18)
     #expect(
-      speaking == speakingUnreduced,
-      "Reduce Motion changed how loud lips are drawn, and it is meant to change nothing here")
+      bars.allSatisfy { $0.animation(forKey: RainbowLipsLayerView.glowKey) != nil },
+      "a loud reading lit no glow under Reduce Motion, so the lips went deaf")
+    #expect(
+      bars.allSatisfy { $0.animation(forKey: RainbowLipsLayerView.railKey) == nil },
+      "a bar moved under Reduce Motion")
   }
 
   /// #2201 and #2435 already chose two ways for a hairline to hold still, and neither is about

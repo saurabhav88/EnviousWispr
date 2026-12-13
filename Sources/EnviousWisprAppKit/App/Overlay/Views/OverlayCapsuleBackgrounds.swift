@@ -1,6 +1,22 @@
 import AppKit
 import SwiftUI
 
+// MARK: - PillEdge
+
+/// How a pill's edge is drawn (#5354): its outline, and whether the rainbow
+/// line runs along the bottom.
+enum PillEdge: Equatable, Sendable {
+  /// The 0.5 pt white hairline and the rainbow line every pill has always had.
+  case standard
+  /// The Capsule recording pill's Tune-up edge (approved Focus board): a
+  /// 0.75 pt line plus a 1 pt highlight along the inside of the top edge, so
+  /// the dark pill reads as a raised object without the rainbow line.
+  case tuneUp
+
+  /// The Tune-up edge replaces the rainbow line; every other pill keeps it.
+  var showsRainbowLine: Bool { self == .standard }
+}
+
 // MARK: - OverlayCapsuleBackground
 
 /// Shared capsule background with warmer dark fill, subtle border, and a
@@ -28,6 +44,11 @@ struct OverlayCapsuleBackground: View {
   /// than a live overlay**, and the Appearance picker draws three of them at
   /// once. Defaults to `true`, so all eight existing call sites are unchanged.
   var animatesGlow: Bool = true
+
+  /// The outline and the rainbow line (#5354). Only the Capsule recording pill
+  /// passes `.tuneUp`, which draws no line and starts no breathing loop; every
+  /// other caller keeps both through this default.
+  var edge: PillEdge = .standard
   @State private var glowOpacity: Double = 0.3
 
   /// Outcome observer for the hairline's target opacity, called every time the loop is armed or
@@ -44,7 +65,7 @@ struct OverlayCapsuleBackground: View {
   /// Every condition for the hairline to breathe, in one place. `OverlayMotion` owns the
   /// Reduce Motion half and states why the still value costs nothing here.
   private var breathes: Bool {
-    animatesGlow && cornerStyle == .capsule
+    edge.showsRainbowLine && animatesGlow && cornerStyle == .capsule
       && OverlayMotion.showsAmbientLoop(reduceMotion: reduceMotion)
   }
 
@@ -72,6 +93,11 @@ struct OverlayCapsuleBackground: View {
   /// ENDPOINT of a loop that is not running, which nobody chose and which shows
   /// the user a duller pill than the one they will get.
   private static let steadyGlowOpacity: Double = 0.5
+
+  /// #5354 Tune-up edge, from the approved Focus board: a 0.75 pt line and a
+  /// 1 pt inner top highlight.
+  static let tuneUpEdgeWidth: CGFloat = 0.75
+  static let tuneUpHighlight: CGFloat = 1
 
   private var shape: AnyShape {
     switch cornerStyle {
@@ -122,6 +148,15 @@ struct OverlayCapsuleBackground: View {
       .overlay(
         Group {
           switch cornerStyle {
+          case .capsule where edge == .tuneUp:
+            Capsule().strokeBorder(Color.pillCapsuleEdge, lineWidth: Self.tuneUpEdgeWidth)
+            // The approved board's inset top highlight: the capsule's inside
+            // minus the same shape one point lower leaves a thin top crescent.
+            Capsule().inset(by: Self.tuneUpEdgeWidth)
+              .subtracting(
+                Capsule().inset(by: Self.tuneUpEdgeWidth).offset(x: 0, y: Self.tuneUpHighlight)
+              )
+              .fill(Color.pillCapsuleHighlight)
           case .capsule:
             Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5)
           case .bubble:
@@ -134,18 +169,20 @@ struct OverlayCapsuleBackground: View {
         }
       )
       .overlay(alignment: .bottom) {
-        LinearGradient(
-          colors: [.clear] + Self.rainbowColors + [.clear],
-          startPoint: .leading,
-          endPoint: .trailing
-        )
-        .frame(height: 1)
-        // Breathing is the ONLY case that reads the animated value. Everything
-        // else — the reading well, and any capsule asked to hold still — takes
-        // the chosen steady one.
-        .opacity(breathes ? glowOpacity : Self.steadyGlowOpacity)
-        .padding(.horizontal, 20)
-        .offset(y: -1)
+        if edge.showsRainbowLine {
+          LinearGradient(
+            colors: [.clear] + Self.rainbowColors + [.clear],
+            startPoint: .leading,
+            endPoint: .trailing
+          )
+          .frame(height: 1)
+          // Breathing is the ONLY case that reads the animated value. Everything
+          // else (the reading well, and any capsule asked to hold still) takes
+          // the chosen steady one.
+          .opacity(breathes ? glowOpacity : Self.steadyGlowOpacity)
+          .padding(.horizontal, 20)
+          .offset(y: -1)
+        }
       }
       // #2201: only the capsule breathes. Arming a `repeatForever` for the
       // preview would keep it re-rendering whether or not anything read

@@ -13,22 +13,23 @@ import SwiftUI
 /// breathe and the distress hairline's red pulse run forever on a timer no state feeds. Each
 /// already has a documented still value chosen as the mid-point of its own loop, so holding
 /// still costs no brightness: `OverlayCapsuleBackground.steadyGlowOpacity` (#2201, #2435) and
-/// the two added beside it here.
+/// the two added beside it here. The lips' soft rail on waiting screens (#5354) is the same
+/// kind of loop, so its callers show the still logo instead.
 ///
 /// **Made instant — discrete state changes.** The lock transition and the notice cross-fade
 /// each animate one change to one value. Instant is the correct outcome for both: the user
 /// still sees the locked pill and still reads the notice.
 ///
 /// **KEPT, deliberately, and each would be worse suppressed:**
-/// - *The audio level's easing* (`RecordingOverlayView`, `chrome.levelAnimation`). The level is
-///   repolled every 50 ms. Removing the easing does not still the pill, it makes it jump twenty
-///   times a second — strictly more movement than it has today.
-/// - *The lips reacting to the voice.* Each recording pill header carries exactly one "I can
-///   hear you" signal — `RainbowLipsIcon` on the `mark` header, `RainbowLevelMeter` on the
-///   `meterStrip` one — so stilling it leaves a Reduce Motion user with a muted microphone
-///   nothing that distinguishes a working take from a silent one. Both react to `audioLevel`
-///   and neither runs on a timer of its own, which is what separates them from the loops
-///   above.
+/// - *The pill answering the voice.* Each recording pill header carries exactly one "I can
+///   hear you" signal (the lips on the `mark` header, `RainbowLevelMeter` on the others), so
+///   removing it leaves a Reduce Motion user with a muted microphone nothing that
+///   distinguishes a working take from a silent one. Neither runs on a timer of its own, which
+///   is what separates them from the loops above. Since #5354 the Capsule's lips keep the
+///   signal WITHOUT movement under Reduce Motion: the bars hold the still logo and glow softly
+///   with the voice (`RainbowLipsMotionView`, founder decision). With motion allowed they move
+///   on Core Animation and need no container easing, so the 80 ms per-poll easing this list
+///   used to keep is gone.
 /// - *`SpectrumWheelIcon`'s rotation* was left open here (#2303: "a real question and this change
 ///   does not answer it"). #4528 answered it: the wheel now holds still under Reduce Motion,
 ///   because it is NOT the only sign that work is happening: `PolishingOverlayView` and

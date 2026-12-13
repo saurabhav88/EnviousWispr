@@ -83,7 +83,7 @@ struct FilmMenuBar: View {
             .resizable()
             .frame(width: DesignSpacing.xxl, height: DesignSpacing.xxl)
         } else {
-          RainbowLipsIcon(size: DesignSpacing.xxl, audioLevel: 0)
+          RainbowLipsIcon(size: DesignSpacing.xxl)
         }
         Image(systemName: "wifi")
         Text("Thu 9:41", comment: "Clock in the closing film's picture of a Mac menu bar.")
@@ -258,8 +258,9 @@ struct FilmHeldKey: View {
 // MARK: - The app's own pills, drawn still
 
 /// The real recording pill (`RecordingOverlayView`, the capsule design), standing still: one
-/// provider read and no poll (`.still`), the clock pinned to the scene's number, no breathing
-/// hairline. The same picture-mode contract Settings' appearance tiles use (#2435).
+/// provider read and no poll (`.still`), the clock pinned to the scene's number, the lips at
+/// rest (#5354: a picture reads no voice). The same picture-mode contract Settings' appearance
+/// tiles use (#2435).
 struct FilmRecordingPill: View {
   let seconds: TimeInterval
 
@@ -275,16 +276,12 @@ struct FilmRecordingPill: View {
       notice: nil,
       cadence: .still,
       animatesGlow: false,
-      initialAudioLevel: Self.level,
       initialElapsed: seconds
     )
     .fixedSize()
     .transaction { $0.disablesAnimations = true }
     .allowsHitTesting(false)
   }
-
-  /// Mid voice, so the lips read as talking.
-  static let level: Float = 0.42
 }
 
 /// The real "Polishing..." and "Copied. Press ⌘V to paste" pill (`PolishingOverlayView`, which

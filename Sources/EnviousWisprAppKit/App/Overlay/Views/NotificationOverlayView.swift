@@ -72,7 +72,7 @@ struct NotificationOverlayView: View {
   var body: some View {
     HStack(spacing: isRich ? 10 : 8) {
       if style.usesDistressLips {
-        RainbowLipsIcon(size: 24, audioLevel: 0, isDistress: true)
+        RainbowLipsIcon(size: 24, tone: .distress)
       } else if isRich {
         Image(systemName: style.iconName)
           .foregroundStyle(.white)

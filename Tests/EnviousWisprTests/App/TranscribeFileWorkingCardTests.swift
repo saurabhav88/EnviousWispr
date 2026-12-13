@@ -308,12 +308,6 @@ struct TranscribeFileWorkingCardTests {
   func pulseHonoursReduceMotion() {
     #expect(WorkingPulseMark.showsPulse(reduceMotion: true) == false)
     #expect(WorkingPulseMark.showsPulse(reduceMotion: false) == true)
-    // The still lips sit at the pulse's own floor, never below it.
-    let floor = WorkingPulseMark.restingLevel
-    for t in stride(from: 0.0, through: 3.0, by: 0.05) {
-      #expect(WorkingPulseMark.level(at: t) >= floor - 0.0001)
-      #expect(WorkingPulseMark.level(at: t) <= floor + 0.35 + 0.0001)
-    }
   }
 
   // MARK: - The mark-up colours, one table for both renderers
