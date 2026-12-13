@@ -1,4 +1,3 @@
-import EnviousWisprCore
 import Foundation
 
 /// macOS's locale-claim table, as four narrow async calls over Foundation values.

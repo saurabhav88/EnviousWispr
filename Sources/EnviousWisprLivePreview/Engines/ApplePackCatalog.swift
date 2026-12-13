@@ -332,9 +332,6 @@ package actor ApplePackCatalog {
     await claims.waitUntilRemovalSettles(Locale(identifier: tag))
   }
 
-  /// How many languages may be kept on this Mac right now (#5123), from the claim owner.
-  package func keepLimit() async -> Int { await claims.limit() }
-
   /// The user's Remove (#5123): stop keeping `tag`, then report what the system now lists.
   package func remove(tag: String) async -> (result: RemoveResult, state: PackCatalogState) {
     let result = await claims.remove(Locale(identifier: tag))
