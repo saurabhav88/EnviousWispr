@@ -58,10 +58,21 @@ CORRECTION_STATUS = re.compile(r"^(no change$|IN:)")
 # still carrying it is a PRE-finalization placeholder, not delivered text.
 _SNIPPET_PLACEHOLDER = "EWSNIP"
 
+# #5325: the app process that wrote the terminal row, the LAST field of the tail. Only a
+# final whitespace-delimited positive decimal counts; anything else is unknown (None), so a
+# malformed or legacy row can never read as a positive attribution.
+TERMINAL_PID = re.compile(r"(?:^|\s)pid=([1-9][0-9]*)\s*$")
+
 PIPELINE_TOTAL = re.compile(r"Pipeline timing TOTAL: (?P<total>[0-9.]+s)")
 VAD_DETAIL = re.compile(
     r"VAD detail: segments=(?P<segments>\d+), voicedMs=(?P<voiced_ms>\d+), "
     r"rawSamples=(?P<raw>\d+), filteredSamples=(?P<filtered>\d+), voicedPct=(?P<pct>[\d.]+)%")
+
+
+def terminal_pid(tail):
+    """The pid named by a terminal row's tail, or None when absent or malformed (#5325)."""
+    m = TERMINAL_PID.search(tail or "")
+    return int(m.group(1)) if m else None
 
 
 def collect_dictations(lines):
@@ -138,6 +149,7 @@ def collect_dictations(lines):
                 "reason": t.group("reason"),
                 "take": t.group("take"),
                 "backend": t.group("backend"),
+                "pid": terminal_pid(t.group("tail")),
                 "raw_asr": pending.get("raw_asr"),
                 "steps": pending["steps"],
                 "pipeline_total": pending.get("pipeline_total"),
@@ -336,6 +348,13 @@ def _self_test():
     rsd = collect_dictations(snip_dropped)[0]
     check("sentinel in an EARLIER step -> final_text None even when polish dropped it",
           final_text(rsd) is None)
+
+    # #5325: the writer's pid is read only from a well-formed final field.
+    check("terminal pid parsed from the final field",
+          collect_dictations([t(1, terminal + " pid=4242")])[0]["pid"] == 4242)
+    check("legacy terminal without pid -> None", r.get("pid") is None)
+    for bad in (" pid=42.5", " other-pid=42", " pid=0", " pid=42 extra"):
+        check(f"malformed pid{bad!r} -> None", collect_dictations([t(1, terminal + bad)])[0]["pid"] is None)
 
     # Counted from the rows that RAN, never a literal: a literal total drifts the
     # first time a row is added and then reports N/N+1 as a pass.

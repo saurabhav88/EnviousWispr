@@ -182,7 +182,7 @@ def collect_settled(w, mark, grace=3.0, stable_reads=3, interval=0.2,
 def run_silent_probe(w, seconds=6.0):
     """Record `seconds` of true silence and report what the mic heard.
 
-    Returns (state, words, record):
+    Returns (state, words, records), records being every settled record:
       "quiet"        -> an attributable take with a PRESENT transcript of < 2 words,
                         or a `no_speech` take (a genuinely quiet room)
       "occupied"     -> a completed take whose transcript has >= 2 words
@@ -194,8 +194,8 @@ def run_silent_probe(w, seconds=6.0):
     w.test_recording(audio=audio, expect="\x00nomatch")
     recs = collect_settled(w, mark)
     state, words = classify_silent(recs)
-    rec = recs[0] if len(recs) == 1 else (recs[-1] if recs else None)
-    return state, words, rec
+    # #5325: every settled record, so the receipt can see a terminal from another app.
+    return state, words, recs
 
 
 # --------------------------------------------------------------- preflight --
@@ -324,7 +324,7 @@ def cmd_preflight(args):
         os.environ["EW_UAT_SPEAKER_REASON"] = "silent-probe measures the real room"
         try:
             with audio_rig.AudioRig(route=False):
-                state, words, _rec = run_silent_probe(w)
+                state, words, _recs = run_silent_probe(w)
         except Exception as exc:  # SETUP FAILED / COULD NOT TELL: not a room verdict
             print(f"WARN  silent-probe      {exc}")
             state, words = "inconclusive", None
@@ -425,6 +425,60 @@ def build_identity(worktree, expected_bin, app_start, head):
     return outdated() or (True, "the Dev build receipt is of HEAD and the app holds that build")
 
 
+def pin_door(pid, expected_bin):
+    """(door, None) or (None, reason): one dev-control connection pinned to the app checked
+    before the take (#5325). The door owns launch identity; this only records its answer."""
+    import dev_control
+    try:
+        door = dev_control.DoorClient(pid)
+        if door.executable != expected_bin:
+            return None, f"door pinned {door.executable}, not this worktree's build"
+        door.status()
+        return door, None
+    except (dev_control.DoorRefused, OSError) as exc:
+        return None, f"door not reachable before the take ({exc})"
+
+
+def attribute_take(recs, pinned_pid, door_reason, post_check):
+    """Who wrote the collected terminal rows (#5325). PURE apart from `post_check`, which
+    re-reads the pinned door after the take and returns None or a reason. A foreign pid is
+    checked first: it decides the verdict even when the door could not be pinned."""
+    def out(ok, reason, foreign=False):
+        return {"ok": ok, "foreign": foreign, "pid": pinned_pid, "reason": reason}
+    if pinned_pid is None:
+        return out(False, "no single app from this worktree")
+    foreign = sorted({r.get("pid") for r in recs if r.get("pid") is not None and r.get("pid") != int(pinned_pid)})
+    if foreign:
+        return out(False, f"terminal from pid {', '.join(map(str, foreign))}, not {pinned_pid}", True)
+    if not recs:
+        return out(False, "no terminal")
+    if any(r.get("pid") is None for r in recs):
+        return out(False, "terminal has no valid pid (app build predates #5325 or malformed)")
+    if door_reason:
+        return out(False, door_reason)
+    reason = post_check()
+    if reason:
+        return out(False, reason)
+    return out(True, "every terminal names the pinned pid and the same launch answered before and after")
+
+
+def settle_attribution(recs, exit_code, build_matches_head, pinned_pid, door, door_reason):
+    """(exit_code, build_matches_head, attribution) for the receipt (#5325, plan §0 contract):
+    the pre-take build answer survives only a proven attribution; a foreign terminal is 2."""
+    def post_check():
+        import dev_control
+        try:
+            door.status()
+        except (dev_control.DoorRefused, OSError) as exc:
+            return f"app relaunched or stopped answering during the take ({exc})"
+        return None
+    attribution = attribute_take(recs, pinned_pid, door_reason, post_check)
+    attribution["launch"] = getattr(door, "launch", None)
+    if attribution["foreign"]:
+        exit_code = 2
+    return exit_code, (build_matches_head if attribution["ok"] else None), attribution
+
+
 def cmd_run(args):
     worktree = this_worktree()
     recipe = cat.RECIPES.get(args.recipe)
@@ -436,15 +490,19 @@ def cmd_run(args):
     expected_bin = worktree + DEV_BUNDLE_SUFFIX
     running_here = [p for p, path in running_enviouswispr_instances().items() if path == expected_bin]
     build_matches_head, why = None, "no single app is running from this worktree"
+    pinned_pid = int(running_here[0]) if len(running_here) == 1 else None
+    door, door_reason = None, None
+    if pinned_pid is not None and "script" not in recipe:
+        door, door_reason = pin_door(pinned_pid, expected_bin)
     if len(running_here) == 1:
         build_matches_head, why = build_identity(
             worktree, expected_bin, pf.proc_start_epoch(int(running_here[0])), full_head)
     if build_matches_head is False:
-        print(f"HEADS UP: the running app is NOT this commit's build ({why}), so these results are from older "
+        print(f"HEADS UP (preliminary; the receipt decides): the running app is NOT this commit's build ({why}), so these results are from older "
               "code; head_sha would misattribute them. Rebuild + relaunch via /wispr-rebuild-debug before "
               "trusting the saved revision.")
     elif build_matches_head is None:
-        print(f"HEADS UP: cannot tell whether the running app is this commit's build: {why}")
+        print(f"HEADS UP (preliminary; the receipt decides): cannot tell whether the running app is this commit's build: {why}")
     run_dir = resolve_run_dir(args.run_dir, worktree)
 
     # Script-backed recipe (#996 learn-from-edits): the script owns its cases,
@@ -485,7 +543,8 @@ def cmd_run(args):
         os.environ["EW_UAT_SPEAKER_REASON"] = "silent-probe measures the real room"
     try:
         with audio_rig.AudioRig(target=target, route=args.recipe != "silent-probe"):
-            return _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head)
+            return _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head,
+                               pinned_pid, door, door_reason)
     except tg.SetupFailed as exc:
         print(exc, flush=True)
         return 3
@@ -499,7 +558,8 @@ def cmd_run(args):
             os.environ["EW_UAT_SPEAKER_REASON"] = saved_reason
 
 
-def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head):
+def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head, pinned_pid=None, door=None,
+                door_reason=None):
     # silent-probe always plays its OWN generated silence and derives its own
     # empty expectation, so --audio / --sentence / --expect are silently ignored.
     # A caller passing `--audio speech.wav` would believe they tested speech while
@@ -539,13 +599,13 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head):
     # TTS clip, and its verdict is a word count gated on a completed take.
     if args.recipe == "silent-probe":
         print("== RUN silent-probe -> 6 s of true silence ==")
-        state, words, newest = run_silent_probe(w)
+        state, words, recs = run_silent_probe(w)
+        newest = recs[-1] if recs else None
         observed = (newest or {}).get("raw_asr") if newest else None
         take = (newest or {}).get("take") if newest else None
         expected_token, sentence = "", None
         harness_verdict = state == "quiet"
         exit_code = {"quiet": 0, "occupied": 1, "inconclusive": 2}[state]
-        recs = [newest] if newest else []
     else:
         fn = getattr(w, recipe["function"])
         kwargs = dict(recipe.get("kwargs", {}))
@@ -578,6 +638,9 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head):
         if note:
             print(("INSTRUMENT: " if exit_code == 2 else "") + note)
 
+    exit_code, build_matches_head, attribution = settle_attribution(
+        recs, exit_code, build_matches_head, pinned_pid, door, door_reason)
+
     evidence = {
         "recipe": args.recipe,
         "function": recipe["function"],
@@ -589,6 +652,7 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head):
         "take": take,
         "head_sha": full_head,
         "build_matches_head": build_matches_head,
+        "attribution": {k: attribution[k] for k in ("ok", "pid", "launch", "reason")},
         "skipped": False,
         "dictations": recs,
         "ran_at": now_iso(),
@@ -607,7 +671,11 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head):
     else:
         print("no .validation run dir for HEAD; evidence printed above, not written. "
               "Pass --run-dir <dir> to save it.")
-    if exit_code == 2:
+    if attribution["foreign"]:
+        print(f"INSTRUMENT: the take was finished by another app ({attribution['reason']}); cannot attribute it.")
+    elif not attribution["ok"]:
+        print(f"ATTRIBUTION: {attribution['reason']}; build_matches_head is null for this take.")
+    if exit_code == 2 and not recs:
         print("INSTRUMENT: no dictation record landed in app.log after the run. Check Debug Mode, the running "
               "build, and whether a second process was writing the log (code-tooling.md RULE: uat-verdicts-from-app-log)")
     return exit_code
@@ -827,6 +895,47 @@ def _self_test():
     with wave.open(p) as wv:
         check("silent wav is ~6 s mono 16-bit", abs(wv.getnframes() / wv.getframerate() - 6.0) < 0.01
               and wv.getnchannels() == 1 and wv.getsampwidth() == 2)
+
+    # --- #5325: who wrote the collected terminal rows ---
+    ok_post = lambda: None
+    def mine(pid=42, take="t1"):
+        return {"result": "completed", "raw_asr": "fox", "steps": {}, "take": take, "pid": pid}
+    a = attribute_take([mine()], 42, None, ok_post)
+    check("attribution: pinned pid wrote it -> ok", a["ok"] and not a["foreign"])
+    a = attribute_take([mine(99)], 42, None, ok_post)
+    check("attribution: another pid -> foreign", a["foreign"] and not a["ok"])
+    a = attribute_take([mine(), mine(99, "t2")], 42, None, ok_post)
+    check("attribution: mixed list (silent probe) -> foreign", a["foreign"])
+    a = attribute_take([mine(None)], 42, None, ok_post)
+    check("attribution: no pid -> unknown, not foreign", not a["ok"] and not a["foreign"])
+    a = attribute_take([mine()], 42, "door not reachable before the take", ok_post)
+    check("attribution: pre-take door failed -> unknown", not a["ok"] and not a["foreign"])
+    a = attribute_take([mine()], 42, None, lambda: "app relaunched or stopped answering during the take")
+    check("attribution: post-take door failed -> unknown", not a["ok"] and "relaunched" in a["reason"])
+    a = attribute_take([mine()], None, None, ok_post)
+    check("attribution: no pinned pid -> unknown", not a["ok"])
+    a = attribute_take([], 42, None, ok_post)
+    check("attribution: no terminal -> unknown", not a["ok"] and a["reason"] == "no terminal")
+
+    class _Door:
+        launch = "L1"
+        def __init__(self, fail=None):
+            self.fail = fail
+        def status(self):
+            if self.fail:
+                raise self.fail
+            return {}
+    code, head, att = settle_attribution([mine()], 0, True, 42, _Door(), None)
+    check("receipt: proven attribution keeps build_matches_head and the verdict",
+          (code, head, att["ok"], att["launch"]) == (0, True, True, "L1"))
+    code, head, att = settle_attribution([mine(99)], 0, True, 42, None, "door not reachable before the take")
+    check("receipt: foreign pass with a failed door -> verdict 2, head null", (code, head, att["foreign"]) == (2, None, True))
+    code, head, att = settle_attribution([mine(), mine(99, "t2")], 0, True, 42, _Door(), None)
+    check("receipt: silent-probe mixed list -> verdict 2, head null", (code, head) == (2, None))
+    code, head, att = settle_attribution([mine()], 1, False, 42, _Door(OSError("gone")), None)
+    check("receipt: lost door after the take keeps the verdict, head null", (code, head, att["ok"]) == (1, None, False))
+    code, head, att = settle_attribution([mine(None)], 0, True, 42, _Door(), None)
+    check("receipt: legacy terminal keeps the verdict, head null", (code, head) == (0, None))
 
     # Counted from the rows that RAN, never a literal (a hardcoded total drifts
     # the first time a check is added and reports N/N+1 as a pass).

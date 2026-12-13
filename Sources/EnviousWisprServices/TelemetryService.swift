@@ -2218,7 +2218,10 @@ public final class TelemetryService {
             // #3546: ABSENT-or-value, so Live UAT reads the model PostHog gets.
             + "asr_model=\(stringProps["asr_model"] ?? "absent") "
             + "asr_model_inference_reached="
-            + "\(boolProps["asr_model_inference_reached"].map { String($0) } ?? "absent")",
+            + "\(boolProps["asr_model_inference_reached"].map { String($0) } ?? "absent") "
+            // #5325: the writing process, kept LAST so the UAT log reader's `take= backend=`
+            // prefix stays intact. Local DEBUG log only; never a telemetry property.
+            + "pid=\(ProcessInfo.processInfo.processIdentifier)",
           level: .info, category: "Telemetry")
       }
     #endif
