@@ -1390,6 +1390,13 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   }
 
   public func handle(event: PipelineEvent) async throws {
+    try await handle(event: event, stopToken: nil)
+  }
+
+  /// `stopToken` (#5331): the Carbon press behind a Toggle event; bound to the take only when this
+  /// event is the stop the kernel accepts.
+  package func handle(event: PipelineEvent, stopToken: ModifierReleaseGate.StopToken?) async throws
+  {
     switch event {
     case .preWarm(let microphoneStartBudget):
       // PR-4.5 #1 + Codex r4: capture pre-warm is awaited end-to-end so the
@@ -1418,6 +1425,9 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         lastTerminalReason = nil
         outcome.transcript = nil
         outcome.polishNotice = nil
+        // #5331: a new take inherits no stop press and no clear receipt.
+        context.stopToken = nil
+        outcome.chordModifierClear = nil
         // #3438: a new take never sees the last take's polish outcome (also take-keyed).
         outcome.polishTakeOutcome = nil
         outcome.rawText = nil
@@ -1497,7 +1507,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         steps.llmPolish.preWarm()
         kernel.start(config: config, microphoneStartBudget: microphoneStartBudget)
       case .live:
-        kernel.requestStop()
+        bindStop(accepted: kernel.requestStop(), stopToken)
       case .arming:
         // A stop toggle during Arming (while capture is still being established —
         // a cold model load can make this window last seconds) is a REAL stop: the
@@ -1506,14 +1516,14 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         // intent (Codex code-diff P1). `requestStop()` latches the stop, which the
         // forward path's checkpoint concludes `.discarded(.releasedBeforeRecording)`
         // (#1548 D2 — the kernel handles the `.arming` case).
-        kernel.requestStop()
+        bindStop(accepted: kernel.requestStop(), stopToken)
       case .stopping, .delivering:
         // Mid-session — don't interrupt processing past the point of no return
         // (PR-1 §B.1.2 safe point: a transcript is being produced/delivered).
         break
       }
     case .requestStop:
-      kernel.requestStop()
+      bindStop(accepted: kernel.requestStop(), stopToken)
     case .cancelRecording:
       kernel.cancel()
     case .reset:
@@ -1994,9 +2004,20 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// Otherwise these references can linger across sessions and surface a
   /// stale `NSRunningApplication` / `AXUIElement` to any reader between
   /// sessions.
+  /// #5331: the first accepted stop's press belongs to this take; any later or ignored stop binds
+  /// nothing.
+  private func bindStop(accepted: Bool, _ stopToken: ModifierReleaseGate.StopToken?) {
+    guard accepted, let stopToken, context.stopToken == nil else { return }
+    context.stopToken = stopToken
+    context.chordModifierClear?.gate?.bind(stopToken)
+  }
+
   private func clearContextConfigIfTerminalOrIdle() {
     switch kernel.state {
     case .idle:
+      // #5331 L13: the take is over; its receipt and every receipt no take owns are retired.
+      context.chordModifierClear?.gate?.finishTake(context.stopToken)
+      context.stopToken = nil
       // `.idle` is both pre-start and post-conclusion (#1548 D1); clearing here
       // fires once per conclusion (state returns to `.idle`) and is idempotent
       // pre-start. Paste has already completed by the time the kernel concludes.

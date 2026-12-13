@@ -128,6 +128,16 @@ final class RecordingDesktopHotkeyEffects: DesktopHotkeyEffects {
   nonisolated let keyStates = OSAllocatedUnfairLock<[UInt16: KeyStateTracker.Reading]>(
     initialState: [:])
 
+  /// Releases the gate asked to post: families, held flags, nonce.
+  nonisolated let modifierReleasePosts = OSAllocatedUnfairLock<
+    [(Set<ChordModifierRecord.Family>, UInt64, UInt32)]
+  >(initialState: [])
+
+  var modifierReleasePoster: @Sendable (Set<ChordModifierRecord.Family>, UInt64, UInt32) -> Void {
+    let posts = modifierReleasePosts
+    return { families, held, nonce in posts.withLock { $0.append((families, held, nonce)) } }
+  }
+
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] {
     let states = keyStates
     return { keys in

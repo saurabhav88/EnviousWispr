@@ -115,11 +115,39 @@ final class DiagnosticsDiary: @unchecked Sendable {
     var schemaVersion: Int
     var entries: [Entry]
     var meetingSummaries: [MeetingSummaryEntry]?
+    var chordModifierClears: [ChordModifierClearEntry]?
 
     enum CodingKeys: String, CodingKey {
       case schemaVersion = "schema_version"
       case entries
       case meetingSummaries = "meeting_summaries"
+      case chordModifierClears = "chord_modifier_clears"
+    }
+  }
+
+  /// #5331: one key-up clear of a record chord's own Control or Option, whether or not its take
+  /// later emitted a row (a cancelled or empty take emits no `dictation.completed`). Closed labels
+  /// only: the chord's role and the clear's receipt.
+  struct ChordModifierClearEntry: Codable, Equatable, Sendable {
+    var observedAt: Date
+    var role: String
+    var receipt: String
+
+    enum CodingKeys: String, CodingKey {
+      case observedAt = "observed_at"
+      case role, receipt
+    }
+
+    static let receipts: Set<String> = ["none", "confirmed", "unconfirmed"]
+
+    /// Nil unless both labels are from their closed sets.
+    init?(observedAt: Date, role: String, receipt: String) {
+      guard ShortcutRole(rawValue: role) != nil, Self.receipts.contains(receipt) else {
+        return nil
+      }
+      self.observedAt = observedAt
+      self.role = role
+      self.receipt = receipt
     }
   }
 
@@ -150,7 +178,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
   static let completedFields: Set<String> = sharedFields.union([
     "input_mode", "asr_backend", "llm_provider", "filler_removal", "target_app",
     "focus_owner_state",
-    "paste_result",
+    "paste_result", "paste_cgevent_failure", "paste_modifier_clear",
     "e2e_seconds", "asr_seconds", "llm_seconds", "paste_latency_ms", "recording_seconds",
     "stop_reason", "interrupted_by", "asr_salvage_outcome", "asr_retry_outcome",
     "history_save_status", "history_save_error_class", "route_reason", "route_fallback_reason",
@@ -318,6 +346,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
   // Queue-confined state.
   private var entries: [Entry] = []
   private var meetingSummaries: [MeetingSummaryEntry] = []
+  private var chordModifierClears: [ChordModifierClearEntry] = []
   private var isLoaded = false
   /// True after an unreadable or unsupported file, until a write replaces it.
   private var isUnavailable = false
@@ -363,6 +392,14 @@ final class DiagnosticsDiary: @unchecked Sendable {
     queue.async { self.mergeMeetingSummary(event, observedAt: observedAt) }
   }
 
+  /// #5331: records one key-up clear of a record chord's modifier; labels outside their closed
+  /// sets are dropped.
+  func recordChordModifierClear(role: String, receipt: String) {
+    guard let entry = ChordModifierClearEntry(observedAt: now(), role: role, receipt: receipt)
+    else { return }
+    queue.async { self.mergeChordModifierClear(entry) }
+  }
+
   /// Test seam: returns once every operation enqueued before it has run. Loads and prunes nothing
   /// itself, so a test can observe what a write or `activate` left on disk.
   func waitForPendingOperations() async {
@@ -402,6 +439,7 @@ final class DiagnosticsDiary: @unchecked Sendable {
     }
     entries = decoded.entries
     meetingSummaries = decoded.meetingSummaries
+    chordModifierClears = decoded.chordModifierClears
     return true
   }
 
@@ -425,11 +463,8 @@ final class DiagnosticsDiary: @unchecked Sendable {
     let currentTime = now()
     nextEntries = Self.pruned(nextEntries, now: currentTime)
     let nextSummaries = Self.prunedMeetingSummaries(meetingSummaries, now: currentTime)
-    if persist(nextEntries, nextSummaries) {
-      entries = nextEntries
-      meetingSummaries = nextSummaries
-      isUnavailable = false
-    }
+    let nextClears = Self.prunedChordModifierClears(chordModifierClears, now: currentTime)
+    commit(nextEntries, nextSummaries, nextClears)
   }
 
   private func mergeMeetingSummary(_ event: MeetingSummaryEvent, observedAt: Date) {
@@ -439,9 +474,28 @@ final class DiagnosticsDiary: @unchecked Sendable {
     let currentTime = now()
     let nextEntries = Self.pruned(entries, now: currentTime)
     nextSummaries = Self.prunedMeetingSummaries(nextSummaries, now: currentTime)
-    if persist(nextEntries, nextSummaries) {
+    let nextClears = Self.prunedChordModifierClears(chordModifierClears, now: currentTime)
+    commit(nextEntries, nextSummaries, nextClears)
+  }
+
+  private func mergeChordModifierClear(_ entry: ChordModifierClearEntry) {
+    guard loadIfNeeded() else { return }
+    let currentTime = now()
+    let nextEntries = Self.pruned(entries, now: currentTime)
+    let nextSummaries = Self.prunedMeetingSummaries(meetingSummaries, now: currentTime)
+    let nextClears = Self.prunedChordModifierClears(
+      chordModifierClears + [entry], now: currentTime)
+    commit(nextEntries, nextSummaries, nextClears)
+  }
+
+  private func commit(
+    _ nextEntries: [Entry], _ nextSummaries: [MeetingSummaryEntry],
+    _ nextClears: [ChordModifierClearEntry]
+  ) {
+    if persist(nextEntries, nextSummaries, nextClears) {
       entries = nextEntries
       meetingSummaries = nextSummaries
+      chordModifierClears = nextClears
       isUnavailable = false
     }
   }
@@ -453,22 +507,34 @@ final class DiagnosticsDiary: @unchecked Sendable {
     let currentTime = now()
     let nextEntries = Self.pruned(entries, now: currentTime)
     let nextSummaries = Self.prunedMeetingSummaries(meetingSummaries, now: currentTime)
-    guard nextEntries != entries || nextSummaries != meetingSummaries else { return true }
-    guard persist(nextEntries, nextSummaries) else { return false }
+    let nextClears = Self.prunedChordModifierClears(chordModifierClears, now: currentTime)
+    guard
+      nextEntries != entries || nextSummaries != meetingSummaries
+        || nextClears != chordModifierClears
+    else { return true }
+    guard persist(nextEntries, nextSummaries, nextClears) else { return false }
     entries = nextEntries
     meetingSummaries = nextSummaries
+    chordModifierClears = nextClears
     return true
   }
 
   private func makeSnapshot() -> Data? {
-    guard pruneAndPersist(), !entries.isEmpty || !meetingSummaries.isEmpty else { return nil }
-    return try? Self.encode(entries, meetingSummaries: meetingSummaries)
+    guard pruneAndPersist(),
+      !entries.isEmpty || !meetingSummaries.isEmpty || !chordModifierClears.isEmpty
+    else { return nil }
+    return try? Self.encode(
+      entries, meetingSummaries: meetingSummaries, chordModifierClears: chordModifierClears)
   }
 
-  private func persist(_ nextEntries: [Entry], _ nextSummaries: [MeetingSummaryEntry]) -> Bool {
-    guard let data = try? Self.encode(nextEntries, meetingSummaries: nextSummaries) else {
-      return false
-    }
+  private func persist(
+    _ nextEntries: [Entry], _ nextSummaries: [MeetingSummaryEntry],
+    _ nextClears: [ChordModifierClearEntry]
+  ) -> Bool {
+    guard
+      let data = try? Self.encode(
+        nextEntries, meetingSummaries: nextSummaries, chordModifierClears: nextClears)
+    else { return false }
     do {
       try writeData(data, fileURL)
       return true
@@ -496,6 +562,25 @@ final class DiagnosticsDiary: @unchecked Sendable {
     return Array(orderedMeetingSummaries(fresh).prefix(maxEntries))
   }
 
+  /// #5331: drops key-up clears older than seven days, then keeps the 20 newest, newest first.
+  static func prunedChordModifierClears(_ entries: [ChordModifierClearEntry], now: Date)
+    -> [ChordModifierClearEntry]
+  {
+    let cutoff = now.addingTimeInterval(-maxAge)
+    let fresh = entries.filter { $0.observedAt >= cutoff }
+    return Array(orderedChordModifierClears(fresh).prefix(maxEntries))
+  }
+
+  /// Newest first, ties broken by role then receipt, so every encoding is identical.
+  static func orderedChordModifierClears(_ entries: [ChordModifierClearEntry])
+    -> [ChordModifierClearEntry]
+  {
+    entries.sorted {
+      if $0.observedAt != $1.observedAt { return $0.observedAt > $1.observedAt }
+      return ($0.role, $0.receipt) < ($1.role, $1.receipt)
+    }
+  }
+
   /// Newest first, ties broken by take id, so every encoding of the same entries is identical.
   static func ordered(_ entries: [Entry]) -> [Entry] {
     entries.sorted {
@@ -518,23 +603,26 @@ final class DiagnosticsDiary: @unchecked Sendable {
       .joined(separator: "|")
   }
 
-  static func encode(_ entries: [Entry], meetingSummaries: [MeetingSummaryEntry] = []) throws
-    -> Data
-  {
+  static func encode(
+    _ entries: [Entry], meetingSummaries: [MeetingSummaryEntry] = [],
+    chordModifierClears: [ChordModifierClearEntry] = []
+  ) throws -> Data {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     encoder.dateEncodingStrategy = .iso8601
     return try encoder.encode(
       Document(
         schemaVersion: schemaVersion, entries: entries,
-        meetingSummaries: meetingSummaries.isEmpty ? nil : meetingSummaries))
+        meetingSummaries: meetingSummaries.isEmpty ? nil : meetingSummaries,
+        chordModifierClears: chordModifierClears.isEmpty ? nil : chordModifierClears))
   }
 
   /// Decodes a stored file, then re-validates every entry the same way a new row is checked, so a
   /// hand-edited or damaged file cannot carry an extra field or an unredacted value into a
   /// snapshot. Nil for unreadable JSON or an unsupported schema version.
   static func decodeDocument(_ data: Data) -> (
-    entries: [Entry], meetingSummaries: [MeetingSummaryEntry]
+    entries: [Entry], meetingSummaries: [MeetingSummaryEntry],
+    chordModifierClears: [ChordModifierClearEntry]
   )? {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
@@ -554,7 +642,10 @@ final class DiagnosticsDiary: @unchecked Sendable {
       else { return nil }
       return MeetingSummaryEntry(observedAt: entry.observedAt, summary: fields)
     }
-    return (Array(byTake.values), summaries)
+    let clears = (document.chordModifierClears ?? []).compactMap {
+      ChordModifierClearEntry(observedAt: $0.observedAt, role: $0.role, receipt: $0.receipt)
+    }
+    return (Array(byTake.values), summaries, clears)
   }
 
   static func decode(_ data: Data) -> [Entry]? {

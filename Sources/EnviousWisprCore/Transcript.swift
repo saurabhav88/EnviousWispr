@@ -229,6 +229,11 @@ public struct ExecutionMetrics: Codable, Sendable {
   /// #1070: why a paste fell back to clipboard-only (`ClipboardFallbackReason.rawValue`), nil for
   /// standard fallback or delivered pastes (additive optional Codable, back-compatible).
   public var clipboardFallbackReason: String?
+  /// #5331: why the key paste route did not post (`PasteCGEventFailureReason.rawValue`), and the
+  /// stop chord's modifier clear (`none`/`confirmed`/`unconfirmed`). Nil when unknown (additive
+  /// optional Codable, back-compatible). Closed labels only.
+  public var pasteCGEventFailure: String?
+  public var pasteModifierClear: String?
 
   public init(
     asrLatencySeconds: Double? = nil,

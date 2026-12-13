@@ -193,8 +193,8 @@ package struct KeyStateTracker: Equatable, Sendable {
       ordinaryReadUpAt[event.keyCode] = nil
       ordinaryGuardEnds[event.keyCode] = nil
       return false
-    case .flagsChanged, .mouseClick, .stickyKeysTransition, .tapReenabled, .secureInputChanged,
-      .stormStopped, .accessRevoked:
+    case .flagsChanged, .mouseClick, .stickyKeysTransition, .tapReenabled, .tapDisabled,
+      .secureInputChanged, .stormStopped, .accessRevoked:
       return false
     }
   }

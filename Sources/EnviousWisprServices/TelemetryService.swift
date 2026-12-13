@@ -307,6 +307,13 @@ public final class TelemetryService {
     diagnosticsDiary.recordMeetingSummary(event)
   }
 
+  /// #5331: writes one record-chord key-up clear to the local diagnostics diary only (no vendor
+  /// row), so a cancelled or empty take's clear stays diagnosable.
+  package func recordChordModifierClear(role: ShortcutRole, receipt: ModifierReleaseGate.Receipt) {
+    diagnosticsDiary?.recordChordModifierClear(
+      role: role.rawValue, receipt: receipt.telemetryLabel)
+  }
+
   /// #2958: per-take record-start summary, opened at `dictation.started`, written by the
   /// VAD marker calls and optional per-take facts (other-audio hold #1413, EG-1 prompt
   /// selection #3111), consumed by `dictation.terminal`. Owner of the rules:
@@ -441,6 +448,8 @@ public final class TelemetryService {
       targetApp: m?.targetApp,
       pasteResult: m?.pasteTier,
       deliveryOutcome: m?.deliveryOutcome,
+      pasteCGEventFailure: m?.pasteCGEventFailure,
+      pasteModifierClear: m?.pasteModifierClear,
       focusOwnerState: m?.focusOwnerState,
       e2eSeconds: m?.e2eSeconds ?? t.processingTime,
       asrSeconds: m?.asrLatencySeconds,
@@ -2339,6 +2348,10 @@ public final class TelemetryService {
     llmProvider: String?, fillerRemoval: Bool,
     targetApp: String?, pasteResult: String?,
     deliveryOutcome: String? = nil,
+    /// #5331: `PasteCGEventFailureReason.rawValue` and the stop chord's modifier clear label;
+    /// nil omits each key.
+    pasteCGEventFailure: String? = nil,
+    pasteModifierClear: String? = nil,
     /// #3423: the record-start focus-owner state, one of five closed values; nil omits the key.
     focusOwnerState: String? = nil,
     e2eSeconds: Double, asrSeconds: Double?, llmSeconds: Double?,
@@ -2432,6 +2445,8 @@ public final class TelemetryService {
     if let state = focusOwnerState { props["focus_owner_state"] = state }
     if let pr = pasteResult { props["paste_result"] = pr }
     if let deliveryOutcome { props["delivery_outcome"] = deliveryOutcome }
+    if let pasteCGEventFailure { props["paste_cgevent_failure"] = pasteCGEventFailure }
+    if let pasteModifierClear { props["paste_modifier_clear"] = pasteModifierClear }
     if let asr = asrSeconds { props["asr_seconds"] = asr }
     if let llm = llmSeconds { props["llm_seconds"] = llm }
     // #145: deterministic ITN facts (metadata only — `telemetry-privacy-boundary`).

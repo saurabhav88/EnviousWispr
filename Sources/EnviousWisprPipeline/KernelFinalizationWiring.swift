@@ -127,6 +127,9 @@ final class KernelFinalizationOutcome {
   var streamingMode = false
   var polishDurationSeconds: Double = 0
   var pasteDurationSeconds: Double = 0
+  /// #5331: the record-chord modifier clear of this take's accepted stop, read at delivery; nil
+  /// when the take had no such stop, delivered nothing, or no release came in time.
+  var chordModifierClear: ModifierReleaseGate.Receipt?
   var pasteResult: PasteDeliveryResult?
   /// The exact local editor the direct paste wrote to, if verified. Never sent to telemetry.
   var practiceVerifiedEditor: String?
@@ -255,6 +258,11 @@ final class KernelFinalizationOutcome {
 final class KernelSessionContext {
   /// The frozen per-recording config — VAD, decode language, paste prefs.
   var config: DictationSessionConfig?
+  /// #5331: the Carbon press whose stop the kernel accepted for this take; nil for any other
+  /// ending. Bound once per take (first accepted stop), cleared at the next start and at the end.
+  var stopToken: ModifierReleaseGate.StopToken?
+  /// #5331: process-lifetime, not per take: the release gate this engine's takes ask.
+  var chordModifierClear: ChordModifierClearRelay?
   /// #3438: the AI polish setup this recording started under, frozen beside `config` and
   /// agreeing with its provider and model, and the app's hooks that judge and record it. Nil
   /// when no warning owner is wired (tests) or when it disagreed with `config`.
@@ -1151,17 +1159,21 @@ struct KernelFinalizationWiring {
         // #3106: THIS take's id, read before the delivery awaits, so the arrival session that
         // reports up to 1.5 s later carries its own take and never a later one's.
         let deliveryTakeID = telemetryState.takeID
-        let result = await deliverPaste(
-          Self.deliveryRequest(
-            computation: computation, targetApp: context.targetApp,
-            recordedWindow: context.targetWindow, capturedFieldWindow: context.targetFieldWindow,
-            takeID: deliveryTakeID,
-            restoreClipboardAfterPaste: config?.restoreClipboardAfterPaste ?? false,
-            keepDictationsOutOfClipboardHistory: config?.keepDictationsOutOfClipboardHistory
-              ?? false,
-            remoteDesktopPasteMode: config?.remoteDesktopPasteMode ?? .off,
-            origin: .dictation))
+        var request = Self.deliveryRequest(
+          computation: computation, targetApp: context.targetApp,
+          recordedWindow: context.targetWindow, capturedFieldWindow: context.targetFieldWindow,
+          takeID: deliveryTakeID,
+          restoreClipboardAfterPaste: config?.restoreClipboardAfterPaste ?? false,
+          keepDictationsOutOfClipboardHistory: config?.keepDictationsOutOfClipboardHistory
+            ?? false,
+          remoteDesktopPasteMode: config?.remoteDesktopPasteMode ?? .off,
+          origin: .dictation)
+        // #5331: the cascade joins this stop chord's modifier clear at entry. Only this dictation
+        // route carries it; History, Paste Last and Undo never do.
+        request.stopToken = context.stopToken
+        let result = await deliverPaste(request)
         pasteResult = result
+        outcome.chordModifierClear = result.chordModifierClear
 
         // WHICH payload actually went to the app, which `CURSOR_REPAIR` cannot
         // say because it is logged before the write happens.
@@ -1242,6 +1254,11 @@ struct KernelFinalizationWiring {
           && config?.keepDictationsOutOfClipboardHistory == true
         let copied = copyToClipboard(text, hideCopy ? .keptHidden : .kept)
         outcome.practiceCopiedToClipboard = copied
+        // #5331: no paste follows; read or join the stop chord's key-up clear for this take's
+        // report, never starting one.
+        if let token = context.stopToken, let gate = context.chordModifierClear?.gate {
+          outcome.chordModifierClear = await gate.awaitReceipt(for: token, mayRetry: false)
+        }
         deliveryOutcome = copyOnlyByPreference ? .intentionalClipboard(copied: copied) : .clipboardOnly
       } else {
         deliveryOutcome = .clipboardOnly
@@ -2027,6 +2044,12 @@ struct KernelFinalizationWiring {
     // 40-argument memberwise init with mostly-optional parameters, not a style
     // choice. Same transport-unchanged rule as every other field here: copied
     // verbatim from the gate's frozen snapshot, never normalised or defaulted.
+    // #5331: the key route's failure reason and the stop chord's modifier clear (paste and
+    // copy-only routes alike).
+    // Read from this delivery's own cascade result (nil on a copy-only take), never a field a
+    // previous take could have left behind.
+    transcript.metrics?.pasteCGEventFailure = outcome.pasteResult?.cgEventFailure?.rawValue
+    transcript.metrics?.pasteModifierClear = outcome.chordModifierClear?.telemetryLabel
     transcript.metrics?.casingDeadlinePhase = outcome.casingDeadlinePhase
     transcript.metrics?.casingLanguageMs = outcome.casingLanguageMs
     transcript.metrics?.casingOracleFetchMs = outcome.casingOracleFetchMs

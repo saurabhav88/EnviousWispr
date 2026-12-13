@@ -130,6 +130,33 @@ import Testing
     #expect(h.kernel.recordingOutcome != nil, "the second toggle drove the session to a terminal")
   }
 
+  #if DEBUG
+    @Test(
+      "#5331: the first accepted stop's press is bound to the take; later and plain stops are not")
+    func acceptedStopBindsItsPressOnce() async throws {
+      let h = makeDriver()
+      let first = ModifierReleaseGate.StopToken(
+        role: .record, keyCode: 49, modifiersRaw: NSEvent.ModifierFlags.control.rawValue,
+        pressTime: 10, installation: 1)
+      let second = ModifierReleaseGate.StopToken(
+        role: .record, keyCode: 49, modifiersRaw: NSEvent.ModifierFlags.control.rawValue,
+        pressTime: 11, installation: 1)
+      try await startDriverToLive(h)
+      #expect(h.driver.contextForTesting.stopToken == nil, "a start binds nothing")
+      try await h.driver.handle(event: .toggleRecording(.testDefault()), stopToken: first)
+      #expect(h.driver.contextForTesting.stopToken == first)
+      try await h.driver.handle(event: .requestStop, stopToken: second)
+      #expect(h.driver.contextForTesting.stopToken == first, "an ignored stop never rebinds")
+      await drainUntil { h.kernel.recordingOutcome != nil && h.kernel.state == .idle }
+      await drainUntil { h.driver.contextForTesting.stopToken == nil }
+      #expect(h.driver.contextForTesting.stopToken == nil, "the take's end retires it")
+
+      try await startDriverToLive(h)
+      try await h.driver.handle(event: .toggleRecording(.testDefault()))
+      #expect(h.driver.contextForTesting.stopToken == nil, "a stop with no press binds nothing")
+    }
+  #endif
+
   @Test(
     "a stop toggle while still Arming (capture not yet established) stops the session, never leaves the mic open"
   )

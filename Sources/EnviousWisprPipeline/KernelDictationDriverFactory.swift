@@ -201,6 +201,8 @@ public enum KernelDictationDriverFactory {
     /// #4930 phase 6: the snippet store's startup, awaited (bounded) once per finalization.
     /// Required: production passes the coordinator's gate; a fixture passes `.alreadyReady`.
     package let snippetStartup: SnippetStartupGate
+    /// #5331: the app's record-chord release gate, set once the hotkey owner exists.
+    package let chordModifierClear: ChordModifierClearRelay?
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
     /// composition root, shared with the other engine and Escape Recovery Undo.
@@ -252,8 +254,10 @@ public enum KernelDictationDriverFactory {
       snippetStartup: SnippetStartupGate,
       isSharedEngineHeldByOtherWorkload: @escaping @MainActor () -> Bool,
       currentTime: @escaping @MainActor () -> TimeInterval =
-        KernelFinalizationWiring.InsertionSeams.live.currentTime
+        KernelFinalizationWiring.InsertionSeams.live.currentTime,
+      chordModifierClear: ChordModifierClearRelay? = nil
     ) {
+      self.chordModifierClear = chordModifierClear
       self.isSharedEngineHeldByOtherWorkload = isSharedEngineHeldByOtherWorkload
       self.currentTime = currentTime
       self.audioCapture = audioCapture
@@ -361,6 +365,8 @@ public enum KernelDictationDriverFactory {
     /// #4930 phase 6: the snippet store's startup, awaited (bounded) once per finalization.
     /// Required: production passes the coordinator's gate; a fixture passes `.alreadyReady`.
     package let snippetStartup: SnippetStartupGate
+    /// #5331: the app's record-chord release gate, set once the hotkey owner exists.
+    package let chordModifierClear: ChordModifierClearRelay?
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
     /// composition root, shared with the other engine and Escape Recovery Undo.
@@ -405,8 +411,10 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
       revealPatience: PasteRevealPatience,
       onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
-      snippetStartup: SnippetStartupGate
+      snippetStartup: SnippetStartupGate,
+      chordModifierClear: ChordModifierClearRelay? = nil
     ) {
+      self.chordModifierClear = chordModifierClear
       self.whisperModelIdentity = whisperModelIdentity
       self.audioCapture = audioCapture
       self.whisperBackend = whisperBackend
@@ -531,7 +539,7 @@ public enum KernelDictationDriverFactory {
       transcriptionCheckpoint: inputs.transcriptionCheckpoint,
       onTakeAccepted: inputs.onTakeAccepted,
       revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
-      snippetStartup: inputs.snippetStartup)
+      snippetStartup: inputs.snippetStartup, chordModifierClear: inputs.chordModifierClear)
   }
 
   /// Build the driver stack for the Whisper engine. PR-5 Rung 5 flips the
@@ -588,7 +596,7 @@ public enum KernelDictationDriverFactory {
       transcriptionCheckpoint: inputs.transcriptionCheckpoint,
       onTakeAccepted: inputs.onTakeAccepted,
       revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
-      snippetStartup: inputs.snippetStartup)
+      snippetStartup: inputs.snippetStartup, chordModifierClear: inputs.chordModifierClear)
   }
 
   /// Engine-agnostic assembler. The two package entry points construct their
@@ -625,7 +633,8 @@ public enum KernelDictationDriverFactory {
     onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
     revealPatience: PasteRevealPatience,
     onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
-    snippetStartup: SnippetStartupGate
+    snippetStartup: SnippetStartupGate,
+    chordModifierClear: ChordModifierClearRelay?
   ) -> KernelDictationDriver {
     // #1803: prepare the English word oracle off the heart path. Its one-time
     // setup measures 105.6 ms cold — language resolution plus a tag-scheme
@@ -673,6 +682,7 @@ public enum KernelDictationDriverFactory {
     // 2. Shared mutable holders.
     let outcome = KernelFinalizationOutcome()
     let context = KernelSessionContext()
+    context.chordModifierClear = chordModifierClear
     let telemetryState = KernelTelemetryState()
 
     // 3. VAD signal source — App-owned and shared across drivers. The single
@@ -755,7 +765,10 @@ public enum KernelDictationDriverFactory {
         let takeIDAtDelivery = telemetryState.takeID
         let result = await PasteCascadeExecutor(
           pasteboard: .general, policy: Self.pasteDeliveryPolicy, revealPatience: revealPatience,
-          onRetained: onRetained
+          onRetained: onRetained,
+          chordModifierClear: { [context] token in
+            await context.chordModifierClear?.gate?.awaitReceipt(for: token, mayRetry: true)
+          }
         ).deliver(request)
         // Scheduled AFTER delivery has returned and its latency is finalised, so the
         // observation's own work cannot land inside a delivery metric. It reports and returns

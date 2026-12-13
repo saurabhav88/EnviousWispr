@@ -317,6 +317,28 @@ struct DictationCompletedRouteFieldsTests {
       #expect(completed[0].stringProps["paste_result"] == "cgevent")
     }
 
+    @Test(
+      "#5331: paste_cgevent_failure and paste_modifier_clear ride dictation.completed, omitted when nil",
+      arguments: [("modifiers_held", "confirmed"), (nil, "none"), (nil, nil)] as [(String?, String?)])
+    func keyRouteFieldsThreaded(_ failure: String?, _ clear: String?) throws {
+      let seen = EventsBox()
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        MainActor.assumeIsolated { seen.events.append(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = nil }
+      var metrics = ExecutionMetrics(pasteTier: "cgevent")
+      metrics.pasteCGEventFailure = failure
+      metrics.pasteModifierClear = clear
+      TelemetryService.shared.reportDictationCompleted(
+        transcript: Transcript(text: "hello", metrics: metrics),
+        inputMode: "ptt", model: nil, takeID: Self.takeID)
+      let completed = seen.events.filter { $0.name == "dictation.completed" }
+      try #require(completed.count == 1)
+      #expect(completed[0].stringProps["paste_cgevent_failure"] == failure)
+      #expect(completed[0].stringProps["paste_modifier_clear"] == clear)
+      #expect(completed[0].stringProps["paste_result"] == "cgevent")
+    }
+
     @Test("#3423: no metrics at all omits focus_owner_state")
     func focusOwnerStateOmittedWithoutMetrics() throws {
       let box = Box()

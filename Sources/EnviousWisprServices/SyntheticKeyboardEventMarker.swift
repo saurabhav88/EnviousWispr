@@ -11,6 +11,28 @@ import Foundation
 package enum SyntheticKeyboardEventMarker {
   /// "EWSYNKEY" in ASCII.
   package static let userData: Int64 = 0x4557_5359_4E4B_4559
+
+  /// "EWSR" in the high half: a modifier release the release gate posted (#5331), with the
+  /// gate's nonce in the low half, so the listener can tell the gate's own release from every
+  /// other event we post (our paste chords included).
+  private static let releasePrefix: Int64 = 0x4557_5352
+
+  /// The value the gate writes for its release with `nonce` (nonzero).
+  package static func releaseUserData(nonce: UInt32) -> Int64 {
+    releasePrefix << 32 | Int64(nonce)
+  }
+
+  /// Whether `userData` is any event this app posts.
+  package static func isOurs(_ userData: Int64) -> Bool {
+    userData == Self.userData || releaseNonce(userData) != nil
+  }
+
+  /// The gate nonce in `userData`, or nil when it is not a gate release.
+  package static func releaseNonce(_ userData: Int64) -> UInt32? {
+    guard userData >> 32 == releasePrefix else { return nil }
+    let nonce = UInt32(truncatingIfNeeded: userData)
+    return nonce == 0 ? nil : nonce
+  }
 }
 
 /// How long every chord we post holds its character key down before releasing it (#3978).

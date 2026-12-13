@@ -101,6 +101,9 @@ internal struct PasteDeliveryRequest {
   var origin: PasteDeliveryOrigin = .dictation
   /// #1070: opt-in shortcut for third-party remote desktop / VM clients. Defaults to `.off`.
   var remoteDesktopPasteMode: RemoteDesktopPasteMode = .off
+  /// #5331: the record-chord press whose stop this take accepted; the cascade joins that press's
+  /// modifier clear at entry. Nil for every other delivery (Undo, History, Paste Last).
+  var stopToken: ModifierReleaseGate.StopToken? = nil
 
   /// Copy with clipboard restore disabled for fallback to `.kept` when snapshot capture fails (#4899).
   func withoutClipboardRestore() -> PasteDeliveryRequest {
@@ -119,7 +122,8 @@ internal struct PasteDeliveryRequest {
       recordedWindow: recordedWindow,
       capturedFieldWindow: capturedFieldWindow,
       origin: origin,
-      remoteDesktopPasteMode: remoteDesktopPasteMode)
+      remoteDesktopPasteMode: remoteDesktopPasteMode,
+      stopToken: stopToken)
   }
 }
 
@@ -221,6 +225,11 @@ internal struct PasteDeliveryResult {
   /// not write. Never read from the board after the fact.
   var fallbackClipboardChangeCount: Int? = nil
   var verifiedPracticeEditor: String? = nil
+  /// #5331: the receipt of the stop chord's modifier clear the cascade joined at entry; nil
+  /// without a stop token or when no release came in time.
+  var chordModifierClear: ModifierReleaseGate.Receipt? = nil
+  /// #5331: why the key paste route did not post; nil when it posted or never ran.
+  var cgEventFailure: PasteCGEventFailureReason? = nil
 
   var pasteTierLabel: String {
     if case .clipboardOnlyAccessibilityDenied = outcome {
@@ -837,6 +846,12 @@ internal final class PasteCascadeExecutor {
   /// test does not observe it.
   private let revealPatience: PasteRevealPatience?
 
+  /// #5331: joins the stop chord's modifier clear (the release gate's bounded wait, with the
+  /// paste-route retry). Nil where no dictation take's stop can reach this executor (Undo, tests).
+  typealias ChordModifierClearJoin =
+    @MainActor (ModifierReleaseGate.StopToken) async -> ModifierReleaseGate.Receipt?
+  private let chordModifierClear: ChordModifierClearJoin?
+
   typealias RetainedHandler =
     @MainActor (
       _ takeID: String, _ retainedChangeCount: Int,
@@ -849,8 +864,10 @@ internal final class PasteCascadeExecutor {
     onRetained: RetainedHandler? = nil,
     landingAX: any PastedRegionAXOperations = LivePastedRegionAXOperations(),
     landingScheduler: any PastedRegionScheduling = TaskPastedRegionScheduler(),
-    activationEffect: (@MainActor (NSRunningApplication) -> Void)? = nil
+    activationEffect: (@MainActor (NSRunningApplication) -> Void)? = nil,
+    chordModifierClear: ChordModifierClearJoin? = nil
   ) {
+    self.chordModifierClear = chordModifierClear
     self.pasteboard = pasteboard
     self.policy = policy
     self.revealPatience = revealPatience
@@ -952,11 +969,20 @@ internal final class PasteCascadeExecutor {
 
   func deliver(_ request: PasteDeliveryRequest) async -> PasteDeliveryResult {
     let pasteStart = CFAbsoluteTimeGetCurrent()
+    // #5331: before any tier reads the modifier flags, the stop chord's own Control or Option is
+    // released if the chord set it (joined with its key-up clear, never a second release). Inside
+    // the delivery's timer, so `durationMs` includes the wait.
+    var chordClear: ModifierReleaseGate.Receipt?
+    if let token = request.stopToken, let join = chordModifierClear {
+      chordClear = await join(token)
+    }
     let bundleId = request.targetApp?.bundleIdentifier ?? "unknown"
     var tier: PasteTier = .clipboardOnly
     // Tracked for `.clipboardOnly` outcome construction.
     var tiersAttempted: [PasteTier] = []
     var cgEventFailureAccessibilityTrusted: Bool? = nil
+    // #5331: the typed reason the key route did not post, set where each refusal is decided.
+    var cgEventFailure: PasteCGEventFailureReason?
     // Per-tier failure reasons (issue #313). Keyed by a short stage label
     // (`ax_direct`, `cgevent`, `applescript`, `activation`) rather than by
     // PasteTier so activation timeout, which happens before any tier is
@@ -1377,6 +1403,7 @@ internal final class PasteCascadeExecutor {
           // attempted, because `pasteToActiveApp` is never called.
           let reason = "target_window_not_confirmed(\(windowRefusal))"
           tierFailures["cgevent"] = reason
+          cgEventFailure = .targetWindowNotConfirmed
           emitTierFailureBreadcrumb(stage: "cgevent", reason: reason, bundleId: bundleId)
           logWindowRefusal(
             stage: "cgevent", reason: reason, bundleId: bundleId, origin: request.origin)
@@ -1389,6 +1416,7 @@ internal final class PasteCascadeExecutor {
           // outcome from this path would otherwise falsely claim Cmd+V was
           // tried in its own telemetry.
           tierFailures["cgevent"] = "chromium_omnibox_lost_focus_during_activation"
+          cgEventFailure = .focusLost
           emitTierFailureBreadcrumb(
             stage: "cgevent", reason: "chromium_omnibox_lost_focus_during_activation",
             bundleId: bundleId)
@@ -1434,6 +1462,7 @@ internal final class PasteCascadeExecutor {
               clipboardSuppressedByNewerWrite = true
               clipboardFallbackReason = .suppressedByNewerWrite
               tierFailures["cgevent"] = failureReason
+              cgEventFailure = PasteCGEventFailureReason(suppression: failureReason)
               if failureReason == "clipboard_changed_during_capture" {
                 emitTierFailureBreadcrumb(
                   stage: "cgevent", reason: failureReason, bundleId: bundleId)
@@ -1441,6 +1470,7 @@ internal final class PasteCascadeExecutor {
               break tier2Commit
             case .refused(let failureReason, let isWindowRefusal):
               tierFailures["cgevent"] = failureReason
+              cgEventFailure = isWindowRefusal ? .targetWindowNotConfirmed : .focusLost
               emitTierFailureBreadcrumb(stage: "cgevent", reason: failureReason, bundleId: bundleId)
               if isWindowRefusal {
                 logWindowRefusal(
@@ -1470,14 +1500,31 @@ internal final class PasteCascadeExecutor {
               }
             // The owner route posts at the destination's process; the front route posts at the
             // session tap with the layout's "v" key (#3437, #1070).
+            // #5331: each poster records its typed reason for not posting.
+            final class PosterFailureBox { var value: PasteCGEventFailureReason? }
+            let posterFailure = PosterFailureBox()
             let poster: @MainActor () -> PasteService.PasteKeystrokeResult
             if let pid = Self.keystrokeProcess(ownerPath: effectiveGate.ownerPath, app: app) {
-              poster = { SyntheticCopyChord.postPasteResult(at: pid, modifier: pasteModifier) }
+              poster = {
+                let failure = SyntheticCopyChord.postPasteFailure(at: pid, modifier: pasteModifier)
+                posterFailure.value = failure
+                switch failure {
+                case nil: return .posted
+                case .modifiersHeld: return .modifiersHeld
+                default: return .eventCreationFailed
+                }
+              }
             } else {
               poster = {
-                PasteService.postPasteKeystrokeResult(
+                let result = PasteService.postPasteKeystrokeResult(
                   keyCode: SyntheticCopyChord.pasteKeyCode(for: pasteModifier),
                   modifier: pasteModifier)
+                switch result {
+                case .posted: posterFailure.value = nil
+                case .modifiersHeld: posterFailure.value = .modifiersHeld
+                case .eventCreationFailed: posterFailure.value = .creationFailed
+                }
+                return result
               }
             }
             // #1070: Apple Screen Sharing needs a cooperative focus bounce after writing to the
@@ -1494,6 +1541,9 @@ internal final class PasteCascadeExecutor {
               && SelectionAcquisition.isScreenSharing(targetBundleID)
             final class BounceReasonBox { var value: ClipboardFallbackReason? }
             let bounceReason = BounceReasonBox()
+            // #5331: the specific reason the Screen Sharing gate refused, when it knows one.
+            final class GateReasonBox { var value: PasteCGEventFailureReason? }
+            let gateReason = GateReasonBox()
             let prePostGate: (@MainActor (_ writtenChangeCount: Int) async -> Bool)? =
               if isScreenSharingRemoteSession {
                 { [pasteboard = self.pasteboard] writtenChangeCount in
@@ -1513,13 +1563,22 @@ internal final class PasteCascadeExecutor {
                       pid: app.processIdentifier,
                       expectedElement: request.targetElement,
                       expectedWindow: expectedWindowForBounce)
-                  else { return false }
+                  else {
+                    gateReason.value = .targetWindowNotConfirmed
+                    return false
+                  }
                   guard !app.isTerminated,
                     NSWorkspace.shared.frontmostApplication?.processIdentifier
                       == app.processIdentifier
-                  else { return false }
+                  else {
+                    gateReason.value = .focusLost
+                    return false
+                  }
                   guard pasteboard.changeCount == writtenChangeCount else { return false }
-                  guard !PasteService.userModifiersHeld() else { return false }
+                  guard !PasteService.userModifiersHeld() else {
+                    gateReason.value = .modifiersHeld
+                    return false
+                  }
                   return true
                 }
               } else {
@@ -1545,6 +1604,9 @@ internal final class PasteCascadeExecutor {
               arrivalCapture?.commit()
               committedArrivalCapture = arrivalCapture
             case .beforeKeystrokeAborted(_, let clipboardStillOurs):
+              cgEventFailure =
+                posterFailure.value ?? gateReason.value
+                ?? (clipboardStillOurs ? .prePostAborted : .prePostAbortedNewerClipboard)
               expectedPrePostAbort = true
               tierFailures["cgevent"] =
                 clipboardStillOurs ? "pre_post_aborted" : "pre_post_aborted_newer_clipboard"
@@ -1562,6 +1624,8 @@ internal final class PasteCascadeExecutor {
                 clipboardAlreadyKeptByTier2 = true
               }
             case .cgEventCreationFailed(let accessibilityTrusted, _):
+              // The poster never ran when the clipboard write failed before it.
+              cgEventFailure = posterFailure.value ?? .clipboardWriteFailed
               cgEventFailureAccessibilityTrusted = accessibilityTrusted
               tierFailures["cgevent"] = "creation_failed (ax_trusted=\(accessibilityTrusted))"
               emitTierFailureBreadcrumb(
@@ -2191,7 +2255,8 @@ internal final class PasteCascadeExecutor {
     emitPasteTelemetry(
       outcome: outcome, tierFailures: tierFailures, focusClass: menuProbe?.focusClassLabel,
       axDeclineReason: axDeclineReason?.rawValue,
-      axSettability: axSettability?.telemetryValue, origin: request.origin)
+      axSettability: axSettability?.telemetryValue, origin: request.origin,
+      keyRoute: Self.keyRouteTelemetry(failure: cgEventFailure, chordClear: chordClear))
 
     // #2652. Evidence wherever a before-image exists AND something was actually submitted to the
     // destination.
@@ -2220,6 +2285,8 @@ internal final class PasteCascadeExecutor {
       result.copiesSetterReached = copiesSetterReached
     }
     result.verifiedPracticeEditor = verifiedPracticeEditor
+    result.chordModifierClear = chordClear
+    result.cgEventFailure = cgEventFailure
     result.arrivalCapture = committedArrivalCapture
     result.fallbackClipboardChangeCount = fallbackClipboardChangeCount
     result.clipboardFallbackReason = clipboardFallbackReason
@@ -2751,7 +2818,7 @@ internal final class PasteCascadeExecutor {
   private func emitPasteTelemetry(
     outcome: PasteDeliveryOutcome, tierFailures: [String: String], focusClass: String?,
     axDeclineReason: String? = nil, axSettability: String? = nil,
-    origin: PasteDeliveryOrigin
+    origin: PasteDeliveryOrigin, keyRoute: [String: Any] = [:]
   ) {
     switch outcome {
     case .delivered:
@@ -2771,7 +2838,7 @@ internal final class PasteCascadeExecutor {
         tierFailures: tierFailures,
         focusClass: focusClass,
         origin: origin
-      )
+      ).merging(keyRoute) { $1 }
       if expectedPrePostAbort {
         SentryBreadcrumb.add(
           stage: "paste",
@@ -2817,7 +2884,7 @@ internal final class PasteCascadeExecutor {
         tierFailures: tierFailures,
         focusClass: nil,
         origin: origin
-      )
+      ).merging(keyRoute) { $1 }
       let err = HeartPathError.pasteCascadeClipboardFallback(
         tiersAttempted: tierStrings,
         focusClassification: PasteFocusClassification.textField.telemetryLabel,
@@ -2835,6 +2902,7 @@ internal final class PasteCascadeExecutor {
       ]
       // #3437: omitted for dictation, so its shape is unchanged.
       if let origin = origin.reportedValue { extra["paste.origin"] = origin }
+      extra.merge(keyRoute) { $1 }
       SentryBreadcrumb.captureError(err, category: .pasteFailed, stage: "paste", extra: extra)
     case .clipboardOnlyAccessibilityDenied(let targetBundleID):
       var data: [String: Any] = [
@@ -2843,6 +2911,7 @@ internal final class PasteCascadeExecutor {
       ]
       // #3437: omitted for dictation, so its shape is unchanged.
       if let origin = origin.reportedValue { data["paste.origin"] = origin }
+      data.merge(keyRoute) { $1 }
       SentryBreadcrumb.add(
         stage: "paste",
         message: "paste.outcome=clipboard_only_ax_denied",
@@ -2850,6 +2919,17 @@ internal final class PasteCascadeExecutor {
         data: data
       )
     }
+  }
+
+  /// #5331: the key route's typed failure and the stop chord's modifier clear on the Sentry
+  /// `paste.outcome` payload. Each key is omitted when unknown.
+  internal static func keyRouteTelemetry(
+    failure: PasteCGEventFailureReason?, chordClear: ModifierReleaseGate.Receipt?
+  ) -> [String: Any] {
+    var fields: [String: Any] = [:]
+    if let failure { fields["paste.cgevent_failure"] = failure.rawValue }
+    if let chordClear { fields["paste.modifier_clear"] = chordClear.telemetryLabel }
+    return fields
   }
 
   /// Whether a clipboard-only outcome is a CONFIRMED correct refusal, and so

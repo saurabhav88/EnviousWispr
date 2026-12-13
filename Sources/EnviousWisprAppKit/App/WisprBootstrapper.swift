@@ -924,6 +924,9 @@ package final class WisprBootstrapper {
       }
       return commit
     }
+    // #5331: both engines ask the one record-chord release gate, which the hotkey owner below
+    // creates; the relay carries it to them once it exists.
+    let chordModifierClear = ChordModifierClearRelay()
     let kernelDriver = KernelDictationDriverFactory.makeForParakeet(
       inputs: KernelDictationDriverFactory.ParakeetInputs(
         audioCapture: audioCapture,
@@ -963,7 +966,8 @@ package final class WisprBootstrapper {
         // #4052: the adapter's wedge recovery leaves a model EnviousMeet is decoding on alone.
         isSharedEngineHeldByOtherWorkload: { [engineLease] in
           engineLease.currentHolder == .meeting
-        }
+        },
+        chordModifierClear: chordModifierClear
       ))
 
     // W6: language-flip telemetry wired via a closure so `EnviousWisprASR`
@@ -1036,7 +1040,8 @@ package final class WisprBootstrapper {
           retainedPasteNotice.retained(
             takeID: takeID, changeCount: changeCount, reportShown: reportShown)
         },
-        snippetStartup: snippetsCoordinator.startup
+        snippetStartup: snippetsCoordinator.startup,
+        chordModifierClear: chordModifierClear
       ))
 
     // Phase F (#501) — `SetupCoordinator` needs `asrManager` + the Whisper
@@ -1086,6 +1091,7 @@ package final class WisprBootstrapper {
     // #1175: the live telemetry sink is constructor-injected so it is in place
     // before `start()` runs any registration (heart path + bootstrap ordering).
     let hotkeyService = HotkeyService(effects: makeHotkeyEffects(), telemetry: .live)
+    chordModifierClear.gate = hotkeyService.modifierReleaseGate
     // #5005 §3.9: the one Record and translate eligibility, seeded from the cached model list
     // now, before `DictationRuntime` hands it to the hotkey wiring and before the launch
     // registration. Recomputed from the settings fanout below, the Ollama list commits it observes

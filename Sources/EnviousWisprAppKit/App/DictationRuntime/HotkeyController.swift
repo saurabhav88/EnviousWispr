@@ -128,8 +128,11 @@ final class HotkeyController {
       // Read before any await: the service has just found this press current. Nil for every
       // other intent, which ignores eligibility.
       let revision: UInt64? = intent == .translate ? (self?.translateEligibilityRevision ?? 0) : nil
+      // #5331: the Carbon press behind this toggle, also read before any await.
+      let stopToken = self?.hotkeyService.takeExecutingToggleStopToken()
       await starter.toggle(
-        source: .toggleHotkey, polishIntent: intent, translateEligibilityRevision: revision)
+        source: .toggleHotkey, polishIntent: intent, translateEligibilityRevision: revision,
+        stopToken: stopToken)
     }
     hotkeyService.onStartRecording = { [weak self, weak starter] intent in
       guard let starter else {

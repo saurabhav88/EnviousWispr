@@ -87,18 +87,34 @@ package enum SyntheticCopyChord {
     modifier: PasteService.PasteKeyModifier = .command,
     modifiersHeld: () -> Bool = PasteService.userModifiersHeld
   ) -> PasteService.PasteKeystrokeResult {
+    switch postPasteFailure(at: pid, modifier: modifier, modifiersHeld: modifiersHeld) {
+    case nil: .posted
+    case .modifiersHeld: .modifiersHeld
+    default: .eventCreationFailed
+    }
+  }
+
+  /// `postPasteResult` with the typed reason it did not post (#5331): nil when posted,
+  /// `keyUnavailable` when the layout has no "v", `creationFailed` when the source or events could
+  /// not be made, `modifiersHeld` when a user modifier read held.
+  @MainActor
+  package static func postPasteFailure(
+    at pid: pid_t,
+    modifier: PasteService.PasteKeyModifier = .command,
+    modifiersHeld: () -> Bool = PasteService.userModifiersHeld
+  ) -> PasteCGEventFailureReason? {
     let key: CGKeyCode? =
       switch modifier {
       case .command: keyCode(for: "v")
       case .control: unmodifiedKeyCode(for: "v") ?? keyCode(for: "v")
       }
-    guard let key,
-      let source = CGEventSource(stateID: .hidSystemState),
+    guard let key else { return .keyUnavailable }
+    guard let source = CGEventSource(stateID: .hidSystemState),
       let events = PasteService.pasteEvents(keyCode: key, modifier: modifier, source: source)
-    else { return .eventCreationFailed }
+    else { return .creationFailed }
     guard !modifiersHeld() else { return .modifiersHeld }
     postBracketed(events, to: pid)
-    return .posted
+    return nil
   }
 
   /// Single pid-targeted bracketed posting site shared by synthetic Copy and Paste chords (#1070).

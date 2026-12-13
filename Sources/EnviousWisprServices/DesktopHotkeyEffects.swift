@@ -89,6 +89,10 @@ package struct KeyEventValue: Sendable, Equatable {
     /// and `isOurs` are false, and `timestamp` is when the listener noticed, or nil. Keys may
     /// have changed while the tap was off, so policy reconciles held state on this.
     case tapReenabled
+    /// The listener noticed its tap disabled (#5331): events may be missing until `tapReenabled`
+    /// or a terminal notice. Sent once per disable episode, before recovery runs. Same non-key
+    /// payload as `tapReenabled`.
+    case tapDisabled
     /// Secure Event Input turned on or off, or changed owner while on; also the first state an
     /// installation sees. Reported on its own because entering Secure Input does not disable the
     /// tap (#3544 P0: `flagsChanged` keeps arriving, key events stop). Same non-key payload as
@@ -125,11 +129,14 @@ package struct KeyEventValue: Sendable, Equatable {
   package let stickyKeysSubtype: Int?
   /// The observed Secure Input state, on `.secureInputChanged` only; nil on every other kind.
   package let secureInput: SecureInputObservation?
+  /// The release gate's nonce on its own marked `flagsChanged` release (#5331); nil otherwise.
+  package let releaseNonce: UInt32?
 
   package init(
     kind: Kind, keyCode: UInt16, rawFlags: UInt64, timestamp: TimeInterval?,
     isAutorepeat: Bool = false, isOurs: Bool = false, isHardwareHID: Bool = true,
-    stickyKeysSubtype: Int? = nil, secureInput: SecureInputObservation? = nil
+    stickyKeysSubtype: Int? = nil, secureInput: SecureInputObservation? = nil,
+    releaseNonce: UInt32? = nil
   ) {
     self.kind = kind
     self.keyCode = keyCode
@@ -140,6 +147,7 @@ package struct KeyEventValue: Sendable, Equatable {
     self.isHardwareHID = isHardwareHID
     self.stickyKeysSubtype = kind == .stickyKeysTransition ? stickyKeysSubtype : nil
     self.secureInput = kind == .secureInputChanged ? secureInput : nil
+    self.releaseNonce = kind == .flagsChanged && isOurs ? releaseNonce : nil
   }
 }
 
@@ -269,6 +277,12 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// Reads whether keys are down right now, for reconciling after the tap was off. Callable from
   /// any thread (the listener's, typically); a key it cannot read is `.unknown`.
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] { get }
+
+  /// Posts the release gate's marked releases (`ModifierReleaseGate.releaseEvents`) for the
+  /// families, the held flags and the nonce (#5331). Callable from any thread.
+  var modifierReleasePoster: @Sendable (Set<ChordModifierRecord.Family>, UInt64, UInt32) -> Void {
+    get
+  }
 
   /// Release whatever this token identifies.
   ///

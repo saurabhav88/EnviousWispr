@@ -250,6 +250,38 @@ struct PasteTelemetryPayloadTests {
         == "non_text_menu_depth_limit")
   }
 
+  @Test("#5331: the paste.outcome payload names the key route's reason and the chord clear")
+  func keyRouteFieldsOnThePayload() {
+    #expect(PasteCascadeExecutor.keyRouteTelemetry(failure: nil, chordClear: nil).isEmpty)
+    let held = PasteCascadeExecutor.keyRouteTelemetry(
+      failure: .modifiersHeld, chordClear: .unconfirmed([.control]))
+    #expect(held["paste.cgevent_failure"] as? String == "modifiers_held")
+    #expect(held["paste.modifier_clear"] as? String == "unconfirmed")
+    #expect(held.count == 2)
+  }
+
+  @Test("#5331: the key route's reasons are the ten approved labels")
+  func keyRouteReasonsAreClosed() {
+    #expect(
+      Set(PasteCGEventFailureReason.allCases.map(\.rawValue)) == [
+        "modifiers_held", "pre_post_aborted", "pre_post_aborted_newer_clipboard",
+        "creation_failed", "key_unavailable", "clipboard_write_failed",
+        "target_window_not_confirmed", "focus_lost", "clipboard_changed_during_capture",
+        "capture_cancelled",
+      ])
+    #expect(
+      PasteCGEventFailureReason(suppression: "clipboard_changed_during_capture")
+        == .clipboardChangedDuringCapture)
+    #expect(PasteCGEventFailureReason(suppression: "capture_cancelled") == .captureCancelled)
+    #expect(PasteCGEventFailureReason(suppression: "target_window_not_confirmed(x)") == nil)
+  }
+
+  @MainActor @Test("#5331: a held modifier stops the process-targeted paste before it posts")
+  func processTargetedPasteReportsAHeldModifier() {
+    #expect(
+      SyntheticCopyChord.postPasteFailure(at: getpid(), modifiersHeld: { true }) == .modifiersHeld)
+  }
+
   private func assertNoContentLikeKeys(_ extra: [String: Any]) {
     for key in extra.keys {
       let lower = key.lowercased()
