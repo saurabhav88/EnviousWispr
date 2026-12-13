@@ -512,7 +512,10 @@ import os
   private static func chordStopContext(_ config: DictationSessionConfig) async
     -> KernelSessionContext
   {
-    let gate = ModifierReleaseGate(environment: .init(live: { _ in nil }))
+    let gate = ModifierReleaseGate(
+      environment: .init(
+        live: { _ in nil },
+        post: { _, _, _ in Issue.record("a gate with no listener never posts a release") }))
     let press = ModifierReleaseGate.Press(
       role: .record, keyCode: 49, modifiers: [.control], pressTime: 1, releaseTime: 1.01,
       installation: 1)
