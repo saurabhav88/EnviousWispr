@@ -251,7 +251,7 @@ enum DesignPageCaptures {
   ) -> AnyView {
     AnyView(
       RecordingOverlayView(
-        audioLevelProvider: { 0.4 },
+        levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
         recordingElapsedProvider: { 127 },
         livePreviewProvider: { preview },
         onContentHeightChange: { _ in },

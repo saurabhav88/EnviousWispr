@@ -139,18 +139,18 @@ enum PillEffect: Equatable, Sendable {
 @MainActor
 struct RecordingPillInput {
   let audioLevel: Float
-  let audioLevelProvider: () -> Float
+  let levelSampleProvider: () -> AudioLevelSample
   let recordingElapsedProvider: () -> TimeInterval?
   let isLocked: Bool
 
   init(
     audioLevel: Float,
-    audioLevelProvider: @escaping () -> Float,
+    levelSampleProvider: @escaping () -> AudioLevelSample,
     recordingElapsedProvider: @escaping () -> TimeInterval?,
     isLocked: Bool
   ) {
     self.audioLevel = audioLevel
-    self.audioLevelProvider = audioLevelProvider
+    self.levelSampleProvider = levelSampleProvider
     self.recordingElapsedProvider = recordingElapsedProvider
     self.isLocked = isLocked
   }

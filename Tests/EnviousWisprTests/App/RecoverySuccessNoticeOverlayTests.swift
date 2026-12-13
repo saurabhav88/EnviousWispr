@@ -1,4 +1,5 @@
 import AppKit
+import EnviousWisprCore
 import EnviousWisprPipeline
 import Testing
 
@@ -39,7 +40,7 @@ import Testing
         .recording(
           RecordingPillInput(
             audioLevel: 0,
-            audioLevelProvider: { 0 },
+            levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
             recordingElapsedProvider: { nil },
             isLocked: false)))
     guard case .recording? = overlay.renderModel.state.presentation?.content else {

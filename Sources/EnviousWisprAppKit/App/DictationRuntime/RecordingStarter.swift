@@ -869,7 +869,7 @@ final class RecordingStarter {
       .recording(
         RecordingPillInput(
           audioLevel: 0,
-          audioLevelProvider: { [audioCapture] in audioCapture.audioLevel },
+          levelSampleProvider: { [audioCapture] in audioCapture.audioLevelSample },
           // #1393: this is the FIRST `.recording` push (fires before
           // `DictationLifecycleCoordinator` sees any state change), so it must
           // carry the real provider itself — a later duplicate morphs the SAME

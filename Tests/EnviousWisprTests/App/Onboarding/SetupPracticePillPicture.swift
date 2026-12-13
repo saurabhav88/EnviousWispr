@@ -12,7 +12,7 @@ struct SetupPracticePillPicture: View {
       switch state {
       case .listening(let handsFree):
         RecordingOverlayView(
-          audioLevelProvider: { 0 },
+          levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
           livePreviewProvider: { .off },
           onContentHeightChange: { _ in },
           chrome: RecordingPillDesign.classic.chrome,

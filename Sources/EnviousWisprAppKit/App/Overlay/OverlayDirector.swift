@@ -561,7 +561,7 @@ final class OverlayDirector {
   /// is the only way in.
   private func presentRecording(
     audioLevel: Float,
-    audioLevelProvider: @escaping () -> Float,
+    levelSampleProvider: @escaping () -> AudioLevelSample,
     recordingElapsedProvider: @escaping () -> TimeInterval?,
     isRecordingLocked: Bool,
     relay: PresentationRelay? = nil
@@ -609,7 +609,7 @@ final class OverlayDirector {
       }
       installRecordingProviders(
         for: presentation, design: design, position: position,
-        audioLevelProvider: audioLevelProvider,
+        levelSampleProvider: levelSampleProvider,
         recordingElapsedProvider: recordingElapsedProvider)
       apply(plan, binding: .none, effectsAlreadyDelivered: true, relay: relay)
 
@@ -664,7 +664,7 @@ final class OverlayDirector {
       // second answer beside the definition that actually committed.
       installRecordingProviders(
         for: definition, design: acceptedDesign, position: at,
-        audioLevelProvider: audioLevelProvider,
+        levelSampleProvider: levelSampleProvider,
         recordingElapsedProvider: recordingElapsedProvider)
       // The recording effects went out at RESOLVE. COMMIT's plan carries only
       // what is new at commit time: a learned pill the recording displaced
@@ -691,11 +691,11 @@ final class OverlayDirector {
     for presentation: PillDefinition,
     design: RecordingPillDesign,
     position: OverlayPillPosition,
-    audioLevelProvider: @escaping () -> Float,
+    levelSampleProvider: @escaping () -> AudioLevelSample,
     recordingElapsedProvider: @escaping () -> TimeInterval?
   ) {
     model.setRecordingProviders(
-      audioLevel: audioLevelProvider,
+      levelSample: levelSampleProvider,
       recordingElapsed: recordingElapsedProvider,
       livePreview: livePreview.display,
       design: design,
@@ -1648,7 +1648,7 @@ extension OverlayDirector: OverlayPresenting {
     case .recording(let input):
       presentRecording(
         audioLevel: input.audioLevel,
-        audioLevelProvider: input.audioLevelProvider,
+        levelSampleProvider: input.levelSampleProvider,
         recordingElapsedProvider: input.recordingElapsedProvider,
         isRecordingLocked: input.isLocked,
         relay: relay)

@@ -93,7 +93,7 @@ struct RecordingFrame {
   /// the meter or churn a presentation identity many times a second, so the
   /// level a VIEW reads comes from here while the level the definition carries
   /// is only ever a snapshot for identity and morph decisions.
-  let audioLevelProvider: () -> Float
+  let levelSampleProvider: () -> AudioLevelSample
   let recordingElapsedProvider: () -> TimeInterval?
   let livePreviewProvider: () -> LivePreviewDisplay
 

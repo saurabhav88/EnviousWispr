@@ -37,7 +37,7 @@ struct RecordingOverlayPreviewChromeTests {
     let log = HeightLog()
 
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0.4 },
+      levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
       recordingElapsedProvider: { 127 },
       livePreviewProvider: { display },
       onContentHeightChange: { log.record($0) },
@@ -148,7 +148,7 @@ struct RecordingOverlayPreviewChromeTests {
 
     let log = HeightLog()
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0.4 },
+      levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
       recordingElapsedProvider: { 127 },
       livePreviewProvider: { text },
       onContentHeightChange: { log.record($0) },

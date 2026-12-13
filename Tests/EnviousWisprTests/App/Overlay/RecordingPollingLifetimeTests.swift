@@ -78,9 +78,9 @@ struct RecordingPollingLifetimeTests {
     defer { host.hide() }
 
     let view = RecordingOverlayView(
-      audioLevelProvider: {
+      levelSampleProvider: {
         counts.audio += 1
-        return 0.4
+        return AudioLevelSample(level: 0.4, capturedAt: 0)
       },
       recordingElapsedProvider: {
         counts.elapsed += 1

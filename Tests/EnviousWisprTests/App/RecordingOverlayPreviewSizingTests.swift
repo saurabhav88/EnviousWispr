@@ -66,7 +66,7 @@ struct RecordingOverlayPreviewSizingTests {
     let log = HeightLog()
 
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0 },
+      levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
       recordingElapsedProvider: { 41 },
       livePreviewProvider: { display },
       onContentHeightChange: { log.record($0) },
@@ -239,7 +239,7 @@ struct RecordingOverlayPreviewSizingTests {
   func unchangedContentDoesNotMoveTheHeight() throws {
     let log = HeightLog()
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0 },
+      levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
       recordingElapsedProvider: { 41 },
       livePreviewProvider: { .text(Self.threeLines) },
       onContentHeightChange: { log.record($0) },
@@ -287,7 +287,7 @@ struct RecordingOverlayPreviewSizingTests {
   func nonPreviewLayoutReportsNoHeight() throws {
     let log = HeightLog()
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0 },
+      levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
       recordingElapsedProvider: { 41 },
       livePreviewProvider: { .off },
       onContentHeightChange: { log.record($0) },

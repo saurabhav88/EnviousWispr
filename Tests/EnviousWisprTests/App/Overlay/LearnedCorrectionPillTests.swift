@@ -1296,7 +1296,7 @@ struct LearnedCorrectionPillDirectorTests {
     d.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.2, audioLevelProvider: { 0.2 }, recordingElapsedProvider: { nil },
+          audioLevel: 0.2, levelSampleProvider: { AudioLevelSample(level: 0.2, capturedAt: 0) }, recordingElapsedProvider: { nil },
           isLocked: false)))
     #expect(log.ended == 1)
     guard case .recording? = d.renderModel.state.presentation?.content else {
@@ -1564,7 +1564,7 @@ struct LearnedCorrectionPillDirectorTests {
     d.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.2, audioLevelProvider: { 0.2 }, recordingElapsedProvider: { nil },
+          audioLevel: 0.2, levelSampleProvider: { AudioLevelSample(level: 0.2, capturedAt: 0) }, recordingElapsedProvider: { nil },
           isLocked: false)))
     #expect(log.ended == 2)
     guard case .notice? = d.renderModel.state.presentation?.content else {

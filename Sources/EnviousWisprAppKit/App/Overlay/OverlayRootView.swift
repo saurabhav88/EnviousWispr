@@ -282,7 +282,7 @@ struct OverlayRootView: View {
       id, recordingFrame.isLocked, recordingFrame.notice?.text)
     let design = recordingFrame.design
     let view = RecordingOverlayView(
-      audioLevelProvider: recordingFrame.audioLevelProvider,
+      levelSampleProvider: recordingFrame.levelSampleProvider,
       recordingElapsedProvider: recordingFrame.recordingElapsedProvider,
       livePreviewProvider: recordingFrame.livePreviewProvider,
       onContentHeightChange: recordingFrame.onContentHeightChange,

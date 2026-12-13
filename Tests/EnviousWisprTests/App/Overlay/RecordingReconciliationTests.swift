@@ -102,7 +102,7 @@ struct RecordingReconciliationTests {
     d.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0, audioLevelProvider: { 0 },
+          audioLevel: 0, levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)))
   }
 
@@ -463,7 +463,7 @@ struct RecordingReconciliationTests {
     let recordingReceipt = d.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0, audioLevelProvider: { 0 },
+          audioLevel: 0, levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)),
       onResult: { results.append($0) })
 
@@ -507,7 +507,7 @@ struct RecordingReconciliationTests {
       d.present(
         .recording(
           RecordingPillInput(
-            audioLevel: 0, audioLevelProvider: { 0 },
+            audioLevel: 0, levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
             recordingElapsedProvider: { nil }, isLocked: false)),
         onResult: { results.append($0) }))
 

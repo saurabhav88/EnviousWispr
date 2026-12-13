@@ -59,8 +59,12 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// for why this is not a computed projection of the property above.
   public private(set) var boundInputDeviceKind: String?
 
+  /// #5354: the latest level and its ingest time, as ONE stored value so the
+  /// two cannot disagree. Every write below assigns it; `audioLevel` reads it.
+  public private(set) var audioLevelSample: AudioLevelSample = .none
+
   /// Current audio level (0.0 - 1.0) for waveform visualization.
-  public private(set) var audioLevel: Float = 0.0
+  public var audioLevel: Float { audioLevelSample.level }
 
   /// Accumulated audio samples from the current recording.
   public private(set) var capturedSamples: [Float] = []
@@ -796,7 +800,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     // Pre-allocate sample buffer
     capturedSamples = []
     capturedSamples.reserveCapacity(16000 * 30)
-    audioLevel = 0.0
+    audioLevelSample = .none
 
     // Reset per-session exact-zero + stall-latch state (#1317 / #1543).
     deadAirDetector = DeadAirStreamingDetector()
@@ -840,7 +844,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // kernel's STOP-time read the same way `stopCapture()` did (round 6
       // P1): the kernel falls through interruption exits into the SAME
       // normal stop tail when the interruption's audio is salvageable.
-      self.audioLevel = 0.0
+      self.audioLevelSample = .none
       self.onEngineInterrupted?(cause)
     }
 
@@ -1010,7 +1014,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     // here — the kernel's STOP-time backstop reads `zeroSignalDiscriminatorDevice`
     // AFTER this `stopCapture()` call returns. The next `startEnginePhase()`
     // already invalidates and re-adopts it for the next session.
-    audioLevel = 0.0
+    audioLevelSample = .none
 
     // Deactivate capture but keep engine warm. The tap stays installed and the
     // pre-roll ring buffer continues capturing audio. On the next recording,
@@ -1056,14 +1060,15 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// accumulated samples (it has no `isCapturing` guard).
   func ingestSamples(_ samples: [Float], level: Float) {
     guard isCapturing else { return }
-    audioLevel = level
+    audioLevelSample = AudioLevelSample(
+      level: level, capturedAt: ProcessInfo.processInfo.systemUptime)
     capturedSamples.append(contentsOf: samples)
     // #1317 (#1543), observation-only since #4841: the exact-zero counter runs
     // on the same MainActor-isolated authoritative samples that accumulate above.
     feedDeadAirDetector(samples)
     if capturedSamples.count >= maxRecordingSamplesLimit {
       isCapturing = false
-      audioLevel = 0.0
+      audioLevelSample = .none
       Task {
         await AppLogger.shared.log(
           "Max recording duration reached (\(Self.maxRecordingDurationSeconds)s) — auto-stopping",
@@ -1555,7 +1560,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       } else {
         activeSource?.rebuild()
         isCapturing = false
-        audioLevel = 0.0
+        audioLevelSample = .none
         onEngineInterrupted?(.engineLost)
       }
       return
@@ -1579,7 +1584,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     idleSince = nil
     retirePredecessorRecoverySpool(trackFlushForTermination: true)
     isCapturing = false
-    audioLevel = 0.0
+    audioLevelSample = .none
     capturedSamples = []
     preparedCaptureIdentity = nil
     pendingPrepareOwnership = nil

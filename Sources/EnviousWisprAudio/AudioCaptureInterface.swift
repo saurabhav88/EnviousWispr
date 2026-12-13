@@ -60,6 +60,11 @@ public protocol AudioCaptureInterface: AnyObject {
   // periphery:ignore - protocol requirement; prod reads concrete impls
   var isCapturing: Bool { get }
   var audioLevel: Float { get }
+  /// #5354: the latest level together with the time its buffer was ingested.
+  /// A reader that polls can tell a NEW buffer from the same stored level read
+  /// again. No defaulted implementation: a capture type that left it at a fixed
+  /// time would silently hold the recording pill's lips still.
+  var audioLevelSample: AudioLevelSample { get }
   var capturedSamples: [Float] { get }
   /// Low-cardinality audio route label for Sentry. Set after route resolution.
   var currentAudioRoute: String { get }

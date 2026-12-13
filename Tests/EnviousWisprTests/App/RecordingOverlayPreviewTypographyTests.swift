@@ -33,7 +33,7 @@ struct RecordingOverlayPreviewTypographyTests {
   private func pillHeight(showing display: LivePreviewDisplay) throws -> CGFloat {
     let log = HeightLog()
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0 },
+      levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
       recordingElapsedProvider: { 41 },
       livePreviewProvider: { display },
       onContentHeightChange: { log.record($0) },
