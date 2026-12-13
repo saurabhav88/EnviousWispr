@@ -217,6 +217,8 @@ package final class KeyboardListenerIngress: Sendable {
     /// Advanced on every Sticky Keys phase change so a paste candidate read outside the lock can be
     /// revalidated.
     var phaseGeneration: UInt64 = 0
+    /// Record-chord modifier proof for the release gate (#5331).
+    var chord = ChordModifierRecord()
   }
 
   package let installation: UInt64
@@ -241,6 +243,8 @@ package final class KeyboardListenerIngress: Sendable {
   private let scheduler: RecordGestureEngine.Scheduler
   private let toMain: @Sendable (MainEdge) -> Void
   private let observe: @Sendable (Observation) -> Void
+  /// Both modifier flag tables `(session, hid)`, read outside every lock (#5331).
+  private let modifierTables: @Sendable () -> (session: UInt64, hid: UInt64)
   private let state = OSAllocatedUnfairLock(initialState: State())
 
   package init(
@@ -249,6 +253,12 @@ package final class KeyboardListenerIngress: Sendable {
     clock: @escaping RecordGestureEngine.Clock, scheduler: @escaping RecordGestureEngine.Scheduler,
     toMain: @escaping @Sendable (MainEdge) -> Void,
     observe: @escaping @Sendable (Observation) -> Void = { _ in },
+    modifierTables: @escaping @Sendable () -> (session: UInt64, hid: UInt64) = {
+      (
+        CGEventSource.flagsState(.combinedSessionState).rawValue,
+        CGEventSource.flagsState(.hidSystemState).rawValue
+      )
+    },
     afterReconcileCommitForTesting: (@Sendable () -> Void)? = nil,
     afterHeldLockAcceptedForTesting: (@Sendable () -> Void)? = nil
   ) {
@@ -261,6 +271,7 @@ package final class KeyboardListenerIngress: Sendable {
     self.scheduler = scheduler
     self.toMain = toMain
     self.observe = observe
+    self.modifierTables = modifierTables
   }
 
   // MARK: - Lifecycle
@@ -268,7 +279,53 @@ package final class KeyboardListenerIngress: Sendable {
   /// The installation is live: start the watchdog if the engine already owns a record press (a
   /// hold that began under an earlier installation).
   package func start() {
+    startChordEpoch()
     armSweepIfNeeded()
+  }
+
+  // MARK: - Record-chord modifier proof (#5331)
+
+  /// What the listener saw around record-chord presses, for the release gate.
+  package var chordModifierRecord: ChordModifierRecord {
+    state.withLock { $0.chord }
+  }
+
+  /// Families both flag tables read clear right now.
+  package func tablesClearFamilies() -> Set<ChordModifierRecord.Family> {
+    let tables = modifierTables()
+    return Set(
+      ChordModifierRecord.Family.allCases.filter {
+        (tables.session | tables.hid) & $0.flag.rawValue == 0
+      })
+  }
+
+  /// Seed families from a table read the caller took outside the lock after reading `serial`.
+  package func seedChordBaseline(clearNow: Set<ChordModifierRecord.Family>, serialAtRead: UInt64) {
+    state.withLock { s in
+      guard !s.closed else { return }
+      s.chord.seedBaseline(clearNow: clearNow, serialAtRead: serialAtRead)
+    }
+  }
+
+  /// L1: start observing from both tables (install, re-enable, leaving Secure Input).
+  private func startChordEpoch() {
+    let clearNow = tablesClearFamilies()
+    state.withLock { s in
+      guard !s.closed else { return }
+      s.chord.startEpoch(clearNow: clearNow)
+    }
+  }
+
+  /// L0 and L9: events may be missing from here on.
+  private func endChordEpoch() {
+    state.withLock { $0.chord.endEpoch() }
+  }
+
+  /// L3: a clear edge seeds the family only after both tables confirm it, with nothing moved.
+  private func confirmChordClear(_ candidates: Set<ChordModifierRecord.Family>, serial: UInt64) {
+    guard !candidates.isEmpty else { return }
+    let clearNow = tablesClearFamilies().intersection(candidates)
+    seedChordBaseline(clearNow: clearNow, serialAtRead: serial)
   }
 
   /// Boundary scan candidates: eligible virtual key codes (`ModifierKeyCodes.isHeldOrdinaryKey`)
@@ -281,6 +338,7 @@ package final class KeyboardListenerIngress: Sendable {
   package func close() {
     let timers = state.withLock { s -> [RecordGestureEngine.TimerHandle] in
       s.closed = true
+      s.chord.endEpoch()
       Self.setStickyPhase(&s, .clear)
       s.pending.removeAll()
       Self.forgetSpace(&s)
@@ -391,7 +449,8 @@ package final class KeyboardListenerIngress: Sendable {
       guard !s.closed, s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info else {
         return
       }
-      let transition = StickyKeysModifierPolicy.stickyTransition(subtype: subtype, family: info.flag)
+      let transition = StickyKeysModifierPolicy.stickyTransition(
+        subtype: subtype, family: info.flag)
       s.osStickyKeysOn = subtype != StickyKeysModifierPolicy.stickyKeysOffSubtype
       switch transition {
       case .latched:
@@ -442,7 +501,9 @@ package final class KeyboardListenerIngress: Sendable {
         guard down else { return }
         s.osStickyKeysOn = false
       }
-      if down, !s.hardwareFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
+      if down, !s.hardwareFamilyDown {
+        queueStickyToggle(&s, info, classification, isUnlock: false)
+      }
       s.hardwareFamilyDown = down
     } else {
       if down, !s.postedFamilyDown { queueStickyToggle(&s, info, classification, isUnlock: false) }
@@ -497,6 +558,8 @@ package final class KeyboardListenerIngress: Sendable {
       // key-up may have been lost with them, so its suppression ends here (fail open).
       forgetSpaceLocked()
       handleStickyGap(eventsLost: true)
+      endChordEpoch()
+      startChordEpoch()
       restartConfirmation()
       requestOrdinaryResync()
       resyncOrdinaryIfNeeded(except: nil)
@@ -510,7 +573,11 @@ package final class KeyboardListenerIngress: Sendable {
       // Leaving Secure Input: key-ups may have been hidden (plan A2). Entering changes nothing
       // for modifiers; for ordinary keys both edges are boundaries, read now.
       handleStickyGap(eventsLost: false)
-      guard let enabled = event.secureInput?.enabled else { return .pass }
+      guard let enabled = event.secureInput?.enabled else {
+        endChordEpoch()
+        return .pass
+      }
+      if enabled { endChordEpoch() } else { startChordEpoch() }
       forgetSpaceLocked()
       if !enabled { restartConfirmation() }
       requestOrdinaryResync()
@@ -519,6 +586,7 @@ package final class KeyboardListenerIngress: Sendable {
       return ingestOrdinary(event)
     case .stormStopped, .accessRevoked:
       forgetSpaceLocked()
+      endChordEpoch()
       state.withLock { s in
         Self.setStickyPhase(&s, .clear)
         s.hardwareFamilyDown = false
@@ -569,6 +637,14 @@ package final class KeyboardListenerIngress: Sendable {
     let classification = engine.listenerClassification()
     let stickyInfo = Self.stickyRecordKey(classification)
     resyncOrdinaryIfNeeded(except: nil)
+    // Raw, before any Sticky handling (#5331). Only this listener thread writes the record.
+    let chordSeed = state.withLock {
+      s -> (candidates: Set<ChordModifierRecord.Family>, serial: UInt64) in
+      guard !s.closed else { return ([], 0) }
+      let candidates = s.chord.observeModifierChange(
+        familyKey: Self.chordFamily(forKeyCode: event.keyCode), rawFlags: event.rawFlags)
+      return (candidates, s.chord.serial)
+    }
     let disposition = state.withLock { s -> KeyboardEventDisposition in
       guard !s.closed else { return .pass }
       s.inputSequence &+= 1
@@ -594,9 +670,18 @@ package final class KeyboardListenerIngress: Sendable {
       else { return .pass }
       return .passStrippingFlags(bits)
     }
+    confirmChordClear(chordSeed.candidates, serial: chordSeed.serial)
     drain()
     armSweepIfNeeded()
     return disposition
+  }
+
+  private static func chordFamily(forKeyCode keyCode: UInt16) -> ChordModifierRecord.Family? {
+    switch ModifierKeyCodes.flag(for: keyCode) {
+    case .control?: return .control
+    case .option?: return .option
+    default: return nil
+    }
   }
 
   /// Evidence that events may have been missed: forget any up reading, so a key is released only by
@@ -715,6 +800,12 @@ package final class KeyboardListenerIngress: Sendable {
     let (step, strippedBits) = state.withLock { s -> (SpaceStep, UInt64?) in
       guard !s.closed else { return (.none, nil) }
       s.ordinarySequence &+= 1
+      // Raw, before any Sticky stripping (#5331).
+      s.chord.observeKey(
+        isDown: event.kind == .keyDown, keyCode: event.keyCode, rawFlags: event.rawFlags,
+        timestamp: event.timestamp, isAutorepeat: event.isAutorepeat,
+        recordKeys: ChordModifierRecord.recordKeys(configuration),
+        generation: classification.generation)
       // A latched, locked or held record family is stripped so typing stays plain (#5060).
       let strippedBits = stickyInfo.flatMap {
         Self.stickyStripBits(&s, event, $0, repairFromHID: true)
