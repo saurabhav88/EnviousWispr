@@ -133,9 +133,9 @@ package final class ModifierReleaseGate: Sendable {
         )
       },
       stickyKeysOn: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn },
-      post: @escaping @Sendable (Set<Family>, UInt64, UInt32) -> Void = {
-        ModifierReleaseGate.postRelease(releasing: $0, held: $1, nonce: $2)
-      },
+      // The one live poster is `DesktopHotkeyEffects.modifierReleasePoster` (#3544 P2: posting
+      // belongs to EnviousWisprDesktopEffects), so there is no default here.
+      post: @escaping @Sendable (Set<Family>, UInt64, UInt32) -> Void,
       now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
       sleep: @escaping @Sendable (TimeInterval) async -> Void = {
         try? await Task.sleep(for: .seconds($0))
@@ -457,17 +457,6 @@ package final class ModifierReleaseGate: Sendable {
       events.append(event)
     }
     return events
-  }
-
-  /// Posts the releases at the HID tap, where the helper's flagged chord set the tables (P3:
-  /// seen marked 30/30, settled in 2-5 ms).
-  package static func postRelease(releasing families: Set<Family>, held: UInt64, nonce: UInt32) {
-    for event in releaseEvents(
-      releasing: families, held: held, nonce: nonce,
-      source: CGEventSource(stateID: .privateState))
-    {
-      event.post(tap: .cghidEventTap)
-    }
   }
 }
 

@@ -174,6 +174,21 @@ package final class LiveDesktopHotkeyEffects: DesktopHotkeyEffects {
   /// Modifier keys: the system's modifier flags on the HID system state, read once per call and
   /// interpreted per key by `KeyStateTracker.reading`. Ordinary keys: `CGEventSource.keyState`.
   /// Reconciliation releases a hold only on an `.up` answer, so an unclear reading keeps the hold.
+  /// Posts at the HID tap, where the helper's flagged chord set the tables (#5331 P3: seen marked
+  /// 30/30, settled in 2-5 ms).
+  package var modifierReleasePoster:
+    @Sendable (Set<ChordModifierRecord.Family>, UInt64, UInt32) -> Void
+  {
+    { families, held, nonce in
+      for event in ModifierReleaseGate.releaseEvents(
+        releasing: families, held: held, nonce: nonce,
+        source: CGEventSource(stateID: .privateState))
+      {
+        event.post(tap: .cghidEventTap)
+      }
+    }
+  }
+
   package var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] {
     { keys in
       // One read of the system's modifier flags answers every key (see `KeyStateTracker.reading`).

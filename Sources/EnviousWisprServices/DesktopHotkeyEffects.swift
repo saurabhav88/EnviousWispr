@@ -278,6 +278,12 @@ package protocol DesktopHotkeyEffects: AnyObject {
   /// any thread (the listener's, typically); a key it cannot read is `.unknown`.
   var keyStateReader: @Sendable (Set<UInt16>) -> [UInt16: KeyStateTracker.Reading] { get }
 
+  /// Posts the release gate's marked releases (`ModifierReleaseGate.releaseEvents`) for the
+  /// families, the held flags and the nonce (#5331). Callable from any thread.
+  var modifierReleasePoster: @Sendable (Set<ChordModifierRecord.Family>, UInt64, UInt32) -> Void {
+    get
+  }
+
   /// Release whatever this token identifies.
   ///
   /// Returns `false` when the framework REFUSED to release it, in which case the

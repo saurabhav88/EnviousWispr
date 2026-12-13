@@ -709,10 +709,12 @@ public final class HotkeyService {
     // wait ends rather than race a real timer.
     scheduler: @escaping RecordGestureEngine.Scheduler = RecordGestureEngine.liveScheduler,
     stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn },
-    // #5331: the gate's environment around this service's live answer; tests inject readers.
+    // #5331: the gate's environment around this service's live answer and the effects' poster;
+    // tests inject readers.
     releaseGateEnvironment: @escaping @Sendable (
-      @escaping @Sendable (ModifierReleaseGate.Press) async -> ModifierReleaseGate.Live?
-    ) -> ModifierReleaseGate.Environment = { ModifierReleaseGate.Environment(live: $0) }
+      @escaping @Sendable (ModifierReleaseGate.Press) async -> ModifierReleaseGate.Live?,
+      @escaping @Sendable (Set<ChordModifierRecord.Family>, UInt64, UInt32) -> Void
+    ) -> ModifierReleaseGate.Environment = { ModifierReleaseGate.Environment(live: $0, post: $1) }
   ) {
     self.effects = effects
     self.telemetry = telemetry
@@ -731,9 +733,9 @@ public final class HotkeyService {
     engine.setSink { @MainActor [weak self] batch, valid in self?.execute(batch, valid: valid) }
     configureEngine()
     modifierReleaseGate = ModifierReleaseGate(
-      environment: releaseGateEnvironment { [weak self] press in
-        await MainActor.run { self?.releaseGateLive(press) }
-      })
+      environment: releaseGateEnvironment(
+        { [weak self] press in await MainActor.run { self?.releaseGateLive(press) } },
+        effects.modifierReleasePoster))
   }
 
   /// The single release path for anything this service installed.
