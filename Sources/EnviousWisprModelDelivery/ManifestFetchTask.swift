@@ -226,7 +226,6 @@ struct ManifestFetchTask {
   struct PoolVerdict {
     private(set) var first: DeliveryFailure?
     private(set) var drainDiskFull: DeliveryFailure?
-    var stopped: Bool { first != nil }
     var terminal: DeliveryFailure? { drainDiskFull ?? first }
 
     mutating func observe(_ failure: DeliveryFailure) {
