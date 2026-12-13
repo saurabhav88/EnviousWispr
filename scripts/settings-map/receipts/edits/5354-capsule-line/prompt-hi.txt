@@ -1,0 +1,107 @@
+You are reviewing the search vocabulary block for one place in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "hi".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: the small recording pill called Capsule was redesigned. Its English description changed from "A compact pill with a dot and level meter." to "A compact pill with the rainbow mark and a timer." The block below was written for the OLD design, so it may name a dot or a level meter.
+
+The place and its siblings (English titles and descriptions are the source of truth):
+- pillStyle.capsule: The Capsule choice under Dictation Settings > Recording Pill > Style (English title "Capsule"). NEW English description: "A compact pill with the rainbow mark and a timer." OLD English description (no longer true): "A compact pill with a dot and level meter." The Capsule is the smallest floating recording pill. While you dictate it shows the app's rainbow logo mark (rainbow-coloured lips made of small bars) that moves with your voice, a running timer, and in hands-free mode a small lock. It has NO dot and NO separate level meter any more.
+- pillStyle.levelRail: Sibling: the Level Rail choice (English title "Level Rail", description "A slim rail that follows your volume."): a wider pill with a row of rainbow level bars beside the timer.
+- pillStyle.readingWell: Sibling: the Reading Well choice (English title "Reading Well", description "Shows words as you speak. Turns Live Preview on."): a panel that shows your words, with a timer and a small level line.
+
+Rewrite and review the block for language "hi" below:
+1. Accuracy: remove every word and phrase about a dot, a point or a level/volume meter, because the Capsule has neither now. Add what the Capsule now shows, in words a person would search: the rainbow mark or logo (rainbow lips) and the timer. Keep what is still true (compact, small, recording pill or indicator).
+2. Collisions: the block must not fit a sibling place equally well. Level Rail and Reading Well also show a timer, and Level Rail shows rainbow bars, so a phrase must tie the timer to the compact pill or to the logo mark, not stand alone. The siblings' current blocks in this language are listed below.
+3. Naturalness: wording a native speaker of "hi" would really type or see in an app's settings. Keep product names (EnviousWispr, macOS, Mac) unchanged. Lowercase except nouns the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one. No dashes of any kind inside a phrase. For de, en, es, fr there is no title (the interface supplies it); for any other language keep the given title unless it is wrong. For de use du-form; for fr use vous-form or the infinitive; for es use tú-form or the infinitive.
+
+Block to review (id -> block):
+{
+ "pillStyle.capsule": {
+  "language": "hi",
+  "title": "कैप्सूल",
+  "words": [
+   "डॉट वाला पिल",
+   "छोटा मीटर"
+  ],
+  "phrases": [
+   "डॉट और आवाज़ के मीटर वाला छोटा रिकॉर्डिंग विजेट चाहिए"
+  ]
+ }
+}
+
+Sibling blocks in "hi" (id -> block):
+{
+ "pillStyle": {
+  "language": "hi",
+  "title": "रिकॉर्डिंग विजेट का रूप",
+  "words": [
+   "पिल स्टाइल",
+   "विजेट डिज़ाइन",
+   "पिल लेआउट"
+  ],
+  "phrases": [
+   "रिकॉर्डिंग विजेट कैसा दिखे, यह बदलना है",
+   "रिकॉर्डिंग वाला विजेट क्या दिखाए"
+  ]
+ },
+ "pillStyle.levelRail": {
+  "language": "hi",
+  "title": "आवाज़ की पतली पट्टी",
+  "words": [
+   "लेवल रेल",
+   "पतली पट्टी",
+   "रिकॉर्डिंग बार"
+  ],
+  "phrases": [
+   "रिकॉर्डिंग में आवाज़ के साथ बदलने वाली पतली पट्टी दिखाओ"
+  ]
+ },
+ "pillStyle.readingWell": {
+  "language": "hi",
+  "title": "शब्द दिखाने वाला पैनल",
+  "words": [
+   "रीडिंग वेल",
+   "टेक्स्ट पैनल"
+  ],
+  "phrases": [
+   "रिकॉर्डिंग विजेट के लिए शब्द दिखाने वाला पैनल चुनो",
+   "रीडिंग वेल चुनकर लाइव प्रीव्यू चालू करो"
+  ]
+ },
+ "pillStyle.configureLivePreview": {
+  "language": "hi",
+  "title": "लाइव प्रीव्यू सेट करें",
+  "words": [
+   "पिल से प्रीव्यू"
+  ],
+  "phrases": [
+   "रिकॉर्डिंग विजेट की स्टाइल वाले विकल्पों से लाइव प्रीव्यू सेटिंग खोलो"
+  ]
+ },
+ "dictation.tab.pill": {
+  "language": "hi",
+  "title": "रिकॉर्डिंग विजेट",
+  "words": [
+   "रिकॉर्डिंग पिल",
+   "रिकॉर्डिंग ओवरले"
+  ],
+  "phrases": [
+   "स्क्रीन पर दिखने वाले रिकॉर्डिंग विजेट की सेटिंग खोलो"
+  ]
+ },
+ "pillPosition": {
+  "language": "hi",
+  "title": "रिकॉर्डिंग विजेट की जगह",
+  "words": [
+   "पिल पोज़िशन",
+   "विजेट की जगह",
+   "विजेट खिसकाना"
+  ],
+  "phrases": [
+   "रिकॉर्डिंग वाला विजेट स्क्रीन पर कहाँ दिखे",
+   "रिकॉर्डिंग विजेट की जगह बदलनी है"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence, mapping "pillStyle.capsule" to its corrected block in exactly the shape given (keep "language"; omit "title" for de, en, es, fr). After the JSON add nothing.

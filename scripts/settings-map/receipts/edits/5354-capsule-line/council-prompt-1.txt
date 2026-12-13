@@ -1,0 +1,41 @@
+You are checking interface translations for EnviousWispr, a macOS dictation app (press a key, speak, it types your words into any app). Answer for German (de), French (fr) and Spanish (es). Use only this brief.
+
+## Change
+Under Settings > Dictation Settings > Recording Pill > Style there are three cards: Capsule, Level Rail, Reading Well. Each card has a short line under its name. The small Capsule pill was redesigned. It now shows the app's rainbow logo mark (rainbow lips made of small bars, which move with your voice), a running timer, and in hands-free mode a small lock. It has no dot and no level meter any more.
+
+English card line, old: "A compact pill with a dot and level meter."
+English card line, new: "A compact pill with the rainbow mark and a timer."
+
+## House style
+- German: du-form, "Timer" for timer, "Kapsel" for the pill shape, "Regenbogensymbol" for rainbow mark.
+- French: vous-form, "minuteur" for timer, "pastille" for the pill, "symbole arc-en-ciel" for rainbow mark. Narrow no-break space before : ; ? ! and typographic apostrophe.
+- Spanish: tú-form, neutral Spanish for Spain and Latin America, "temporizador" for timer, "píldora" for the pill, "distintivo del arcoíris" for rainbow mark.
+
+Existing reviewed lines in the same place and on the Setup screen (keep the new line consistent with them):
+- Level Rail card: de "Eine schmale Leiste, die sich deiner Lautstärke anpasst." / fr "Une barre fine qui suit votre volume." / es "Una barra fina que responde al volumen de tu voz."
+- Reading Well card: de "Zeigt Wörter beim Sprechen. Schaltet die Live-Vorschau ein." / fr "Affiche les mots pendant que vous parlez. Active l’Aperçu en direct." / es "Muestra las palabras mientras hablas. Activa la Vista previa en tiempo real."
+- Setup screen, English "A small capsule with the rainbow mark and a timer. The pill EnviousWispr has always shown.": de "Eine kleine Kapsel mit Regenbogensymbol und Timer. Die gewohnte Anzeige von EnviousWispr." / fr "Une petite pastille avec le symbole arc-en-ciel et un minuteur. La pastille qu’EnviousWispr a toujours affichée." / es "Una píldora pequeña con el distintivo del arcoíris y un temporizador. La píldora que EnviousWispr ha mostrado siempre."
+- Old Capsule card line: de "Eine kompakte Kapsel mit Punkt und Pegelbalken." / fr "Une pastille compacte avec un point et un indicateur de niveau." / es "Una píldora compacta con un punto y un medidor de nivel."
+
+## Task A: the new card line
+Drafts:
+- de: "Eine kompakte Kapsel mit Regenbogensymbol und Timer."
+- fr: "Une pastille compacte avec le symbole arc-en-ciel et un minuteur."
+- es: "Una píldora compacta con el distintivo del arcoíris y un temporizador."
+For each: is it accurate, natural for an app settings card, and consistent with the lines above? Give a corrected line only if something is wrong, and say why.
+
+## Task B: Settings search words for the Capsule card
+People type into the Settings search box. These words and phrases make the Capsule card come up. They must not fit the Level Rail card (rainbow level bars and a timer) or the Reading Well card (shows words, has a timer) equally well. "words": short terms, at most 6. "phrases": 1 to 3 everyday searches. German du-form; French vous-form or infinitive; Spanish tú-form or infinitive. Search terms should include the word the app itself uses for timer in that language.
+Drafts:
+- de: words ["kompakt", "Regenbogenlogo", "Regenbogenlippen"]; phrases ["wähle die kleine Aufnahmeanzeige mit Regenbogenlogo und Timer", "zeig mir die kompakte Aufnahmeanzeige mit den bunten Lippen"]
+- fr: words ["indicateur compact", "petite capsule"]; phrases ["utiliser le petit indicateur d’enregistrement avec le logo et le chrono", "choisir la capsule avec le logo en forme de lèvres arc en ciel"]
+- es: words ["cápsula", "indicador compacto", "logo arcoíris", "labios arcoíris"]; phrases ["usar el indicador de grabación pequeño con cronómetro", "mostrar el logo de labios arcoíris junto al cronómetro"]
+For each language give the corrected block (words and phrases) and a one-line reason for each change. No dashes inside phrases except hyphens that the spelling itself needs (for example arc-en-ciel).
+
+Answer in this shape, nothing else:
+A-de: OK | FIX "<line>" (reason)
+A-fr: OK | FIX "<line>" (reason)
+A-es: OK | FIX "<line>" (reason)
+B-de: {"words": [...], "phrases": [...]} (reasons)
+B-fr: {"words": [...], "phrases": [...]} (reasons)
+B-es: {"words": [...], "phrases": [...]} (reasons)

@@ -1,0 +1,14 @@
+{
+  "pillStyle.capsule": {
+    "language": "hr",
+    "title": "Kapsula",
+    "words": [
+      "mali pokazivač",
+      "dugine usne"
+    ],
+    "phrases": [
+      "mali pokazivač snimanja s logotipom u obliku usana u duginim bojama i brojačem vremena",
+      "najmanji pokazivač s prikazom trajanja snimanja"
+    ]
+  }
+}

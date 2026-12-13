@@ -1,0 +1,16 @@
+{
+  "pillStyle.capsule": {
+    "language": "hu",
+    "title": "Kapszula",
+    "words": [
+      "kis kapszula",
+      "kompakt jelző",
+      "szivárványos logó",
+      "szivárványos ajkak"
+    ],
+    "phrases": [
+      "kis felvételjelző szivárványos logóval",
+      "a kis kapszula mutassa, mióta tart a felvétel"
+    ]
+  }
+}

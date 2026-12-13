@@ -1,0 +1,14 @@
+{
+  "pillStyle.capsule": {
+    "language": "nl",
+    "title": "Capsule",
+    "words": [
+      "opnamecapsule",
+      "regenbooglogo",
+      "regenbooglippen"
+    ],
+    "phrases": [
+      "kleine opnamecapsule met regenbooglogo en timer"
+    ]
+  }
+}

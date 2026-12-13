@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "lv",
+    "title": "Kapsula",
+    "words": [
+      "kompakts indikators",
+      "varavīksnes logotips",
+      "varavīksnes lūpas"
+    ],
+    "phrases": [
+      "mazs ieraksta indikators ar taimeri",
+      "ieraksta indikators ar varavīksnes logotipu un taimeri"
+    ]
+  }
+}

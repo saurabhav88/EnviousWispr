@@ -1,0 +1,16 @@
+{
+  "pillStyle.capsule": {
+    "language": "cs",
+    "title": "Kapsle",
+    "words": [
+      "malý ukazatel nahrávání",
+      "kompaktní ukazatel",
+      "duhové logo",
+      "duhové rty"
+    ],
+    "phrases": [
+      "malý ukazatel nahrávání s duhovým logem a časovačem",
+      "zobrazit čas nahrávání v malé kapsli"
+    ]
+  }
+}

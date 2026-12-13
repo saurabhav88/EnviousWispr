@@ -261,7 +261,7 @@ enum DictationSettingsCopy {
     )
 
     static let capsuleShort = LocalizedStringResource(
-      "A compact pill with a dot and level meter.",
+      "A compact pill with the rainbow mark and a timer.",
       comment: "Recording Pill settings: short line under the Capsule design's name.")
     static let levelRailShort = LocalizedStringResource(
       "A slim rail that follows your volume.",

@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "vi",
+    "title": "Dạng viên nhộng",
+    "words": [
+      "capsule",
+      "viên nhộng",
+      "logo cầu vồng",
+      "môi cầu vồng"
+    ],
+    "phrases": [
+      "thanh báo ghi âm nhỏ gọn có logo hình môi cầu vồng và bộ đếm thời gian"
+    ]
+  }
+}

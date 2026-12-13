@@ -5025,25 +5025,25 @@
         }
       }
     },
-    "A compact pill with a dot and level meter." : {
+    "A compact pill with the rainbow mark and a timer." : {
       "comment" : "Recording Pill settings: short line under the Capsule design's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine kompakte Kapsel mit Punkt und Pegelbalken."
+            "value" : "Eine kompakte Kapsel mit Regenbogensymbol und Timer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une pastille compacte avec un point et un indicateur de niveau."
+            "value" : "Une pastille compacte avec le symbole arc-en-ciel et un minuteur."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una píldora compacta con un punto y un medidor de nivel."
+            "value" : "Una píldora compacta con el distintivo del arcoíris y un temporizador."
           }
         }
       }

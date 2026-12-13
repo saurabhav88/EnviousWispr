@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "sk",
+    "title": "Kapsula",
+    "words": [
+      "malá kapsula",
+      "dúhové logo",
+      "dúhové pery"
+    ],
+    "phrases": [
+      "chcem malý indikátor nahrávania s časovačom",
+      "zobraz kapsulu s dúhovým logom a časovačom"
+    ]
+  }
+}

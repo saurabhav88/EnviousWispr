@@ -1,0 +1,13 @@
+{
+  "pillStyle.capsule": {
+    "language": "fr",
+    "words": [
+      "indicateur compact",
+      "petite capsule"
+    ],
+    "phrases": [
+      "utiliser le petit indicateur d’enregistrement avec le logo et le chrono",
+      "choisir la capsule avec le logo en forme de lèvres arc en ciel"
+    ]
+  }
+}

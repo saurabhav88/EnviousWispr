@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "et",
+    "title": "Kapsel",
+    "words": [
+      "kompaktne näidik",
+      "vikerkaarelogo",
+      "vikerkaarevärvi huuled"
+    ],
+    "phrases": [
+      "väike salvestusnäidik taimeriga",
+      "salvestusnäidik vikerkaarelogo ja taimeriga"
+    ]
+  }
+}

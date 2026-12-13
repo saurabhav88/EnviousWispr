@@ -1,0 +1,14 @@
+{
+  "pillStyle.capsule": {
+    "language": "mt",
+    "title": "Kapsula",
+    "words": [
+      "indikatur kompatt",
+      "logo tal-qawsalla",
+      "xufftejn ikkuluriti"
+    ],
+    "phrases": [
+      "indikatur żgħir b’logo kulurit u tajmer"
+    ]
+  }
+}

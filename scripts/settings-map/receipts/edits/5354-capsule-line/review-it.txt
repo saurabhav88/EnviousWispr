@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "it",
+    "title": "Capsula",
+    "words": [
+      "indicatore compatto",
+      "logo arcobaleno",
+      "labbra arcobaleno"
+    ],
+    "phrases": [
+      "indicatore di registrazione compatto con timer",
+      "indicatore piccolo con il logo arcobaleno e il timer"
+    ]
+  }
+}

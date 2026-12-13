@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "es",
+    "words": [
+      "cápsula",
+      "indicador compacto",
+      "logo arcoíris",
+      "labios arcoíris"
+    ],
+    "phrases": [
+      "usar el indicador de grabación pequeño con cronómetro",
+      "mostrar el logo de labios arcoíris junto al cronómetro"
+    ]
+  }
+}

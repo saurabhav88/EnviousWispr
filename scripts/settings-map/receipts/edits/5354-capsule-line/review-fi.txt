@@ -1,0 +1,14 @@
+{
+  "pillStyle.capsule": {
+    "language": "fi",
+    "title": "Kapseli",
+    "words": [
+      "pieni tallennusilmaisin",
+      "sateenkaarilogo",
+      "sateenkaarihuulet"
+    ],
+    "phrases": [
+      "näytä pieni tallennusilmaisin, jossa on sateenkaarilogo ja ajastin"
+    ]
+  }
+}

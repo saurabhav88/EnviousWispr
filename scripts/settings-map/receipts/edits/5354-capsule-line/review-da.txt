@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "da",
+    "title": "Kapsel",
+    "words": [
+      "kompakt indikator",
+      "regnbuelogo",
+      "regnbuelæber"
+    ],
+    "phrases": [
+      "lille optagelsesindikator med regnbuelogo og timer",
+      "kapsel med timer"
+    ]
+  }
+}
