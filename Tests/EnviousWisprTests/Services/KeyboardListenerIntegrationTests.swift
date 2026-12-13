@@ -84,6 +84,27 @@ struct KeyboardListenerIntegrationTests {
     rig.service.stop()
   }
 
+  @Test("#5331: a Toggle chord press hands its stop token to its own callback only")
+  func toggleChordPressCarriesItsStopToken() async {
+    let rig = Rig()
+    rig.service.toggleKeyCode = 49
+    rig.service.toggleModifiers = [.control]
+    var seen: [ModifierReleaseGate.StopToken?] = []
+    let service = rig.service
+    rig.service.onToggleRecording = { _ in seen.append(service.takeExecutingToggleStopToken()) }
+    rig.service.start()
+    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+      rig.service.onQueuedToggleSettledForTesting = { done.resume() }
+      rig.service.handleCarbonHotkey(id: 1, isRelease: false, timestamp: 10.003)
+    }
+    #expect(seen.count == 1)
+    #expect(seen.first??.pressTime == 10.003)
+    #expect(seen.first??.modifiersRaw == NSEvent.ModifierFlags.control.rawValue)
+    #expect(seen.first??.installation == rig.service.listenerGeneration)
+    #expect(rig.service.takeExecutingToggleStopToken() == nil, "read once")
+    rig.service.stop()
+  }
+
   @Test("start installs one listener and stop removes it")
   func startAndStop() throws {
     let rig = Rig()

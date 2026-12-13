@@ -1232,10 +1232,15 @@ final class RecordingSessionKernel {
   /// Request a stop. From `.live` it latches the recording-exit; from `.arming`
   /// it latches a stop the forward path's checkpoint resolves to `discarded`
   /// (#1548 D2); elsewhere ignored (PR-1 §B.1.2, invariant 1).
-  func requestStop() {
+  /// True only when this call is the stop that ends the take (#5331: the driver binds that stop's
+  /// press to the take; a stop the kernel ignores binds nothing).
+  @discardableResult
+  func requestStop() -> Bool {
     switch state {
     case .live:
+      guard !recordingExitLatched else { return false }
       deliverRecordingExit(.userStop)
+      return true
     case .arming:
       // First-wins (Codex code-diff P2): if a capture-stall or zero-signal already
       // latched a recording exit while capture was establishing, that failure WON —
@@ -1246,17 +1251,20 @@ final class RecordingSessionKernel {
       // stop-vs-latched-exit ordering, paired with the `!stopLatched` guards in
       // `externalCaptureStalled`; together they make `stopLatched` and
       // `recordingExitLatched` mutually exclusive before Live.
-      guard !recordingExitLatched else { return }
+      guard !recordingExitLatched else { return false }
       // Latched; the forward path's checkpoint consumes `stopLatched` and concludes
       // `.discarded(.releasedBeforeRecording)`. `detachedAdapterCancel()` breaks a
       // model-warmup await that has no deadline (Whisper) — without it, a stop
       // during a slow cold load would strand the session until the load finished
       // (impl-design consult, Dec 1).
+      let first = !stopLatched
       stopLatched = true
       detachedAdapterCancel()
       bump()
+      return first
     case .idle, .stopping, .delivering:
       log("stop ignored at \(state)")
+      return false
     }
   }
 

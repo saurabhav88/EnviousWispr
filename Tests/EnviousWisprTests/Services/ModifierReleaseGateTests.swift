@@ -408,6 +408,56 @@ struct ModifierReleaseGateTests {
     #expect(!rig.record.baselineClear.contains(.control))
   }
 
+  // MARK: - The take's stop (L13)
+
+  @MainActor @Test func thePasteJoinsTheKeyUpClearAndPostsOnce() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let press = Self.ordinaryPress(rig)
+    async let keyUp = rig.gate.clear(press)
+    async let paste = rig.gate.awaitReceipt(for: press.token)
+    let (fromKeyUp, fromPaste) = await (keyUp, paste)
+    #expect(fromKeyUp == .confirmed([.control]))
+    #expect(fromPaste == .confirmed([.control]))
+    #expect(rig.postCount == 1)
+  }
+
+  @MainActor @Test func aPasteBeforeTheReleaseWaitsForItsClear() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let press = Self.ordinaryPress(rig)
+    // The Carbon release arrives while the paste waits.
+    rig.onPoll.withLock {
+      $0 = { poll in if poll == 3 { Task.detached { await rig.gate.clear(press) } } }
+    }
+    #expect(await rig.gate.awaitReceipt(for: press.token) == .confirmed([.control]))
+    #expect(rig.postCount == 1)
+  }
+
+  @MainActor @Test func aPasteWhoseReleaseNeverComesPostsNothing() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.awaitReceipt(for: Self.ordinaryPress(rig).token) == nil)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aTakesReceiptOutlivesNewerOnesUntilTheTakeEnds() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let stop = Self.ordinaryPress(rig)
+    rig.gate.bind(stop.token)
+    #expect(await rig.gate.clear(stop) == .confirmed([.control]))
+    for n in 1...(ModifierReleaseGate.receiptLimit + 1) {
+      let down = 10 + TimeInterval(n)
+      rig.helperChord(down: down, up: down + 0.005)
+      _ = await rig.gate.clear(Self.ordinaryPress(rig, down: down))
+    }
+    #expect(rig.gate.receipt(for: stop) == .confirmed([.control]))
+    rig.gate.finishTake(stop.token)
+    #expect(rig.gate.receipt(for: stop) == nil)
+    #expect(rig.gate.receipt(for: Self.ordinaryPress(rig, down: 11)) == nil)
+  }
+
   // MARK: - Vetoes and unknowns
 
   @MainActor @Test(arguments: [false, true])

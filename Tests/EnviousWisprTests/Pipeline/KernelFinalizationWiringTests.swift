@@ -507,6 +507,56 @@ import os
     #expect(recorder.copies == ["hello"], "clipboardOnly must mean it actually copied")
   }
 
+  /// #5331: a context whose take stopped on a record chord the gate already answered (`.none`:
+  /// this gate has no listener). Nil and `.none` differ, so a read proves the join ran.
+  private static func chordStopContext(_ config: DictationSessionConfig) async
+    -> KernelSessionContext
+  {
+    let gate = ModifierReleaseGate(environment: .init(live: { _ in nil }))
+    let press = ModifierReleaseGate.Press(
+      role: .record, keyCode: 49, modifiers: [.control], pressTime: 1, releaseTime: 1.01,
+      installation: 1)
+    _ = await gate.clear(press)
+    let context = KernelSessionContext()
+    context.config = config
+    context.stopToken = press.token
+    context.chordModifierClear = ChordModifierClearRelay(gate: gate)
+    return context
+  }
+
+  @Test("#5331: the dictation paste reads its stop's clear before the cascade runs")
+  func dictationPasteJoinsTheStopClearFirst() async {
+    let context = await Self.chordStopContext(.testDefault(autoPasteToActiveApp: true))
+    let outcome = KernelFinalizationOutcome()
+    var seenAtPaste: ModifierReleaseGate.Receipt??
+    let wiring = makeWiring(
+      outcome: outcome, context: context,
+      deliverPaste: { _ in
+        seenAtPaste = outcome.chordModifierClear
+        return Self.deliveredResult
+      })
+    #expect(await wiring.deliver("hello", .ordinary) == .pasted)
+    #expect(seenAtPaste == .some(.some(.none)))
+  }
+
+  @Test("#5331: a copy-only take reads its stop's clear; a take without a chord stop reads none")
+  func copyOnlyTakeReadsTheStopClear() async {
+    let context = await Self.chordStopContext(
+      .testDefault(
+        autoCopyToClipboard: false, autoPasteToActiveApp: false, copyOnlyByPreference: true))
+    let outcome = KernelFinalizationOutcome()
+    let wiring = makeWiring(
+      outcome: outcome, context: context, copyToClipboard: { _, _ in true })
+    _ = await wiring.deliver("hello", .ordinary)
+    #expect(outcome.chordModifierClear == .some(.none))
+
+    let plain = KernelSessionContext()
+    plain.config = .testDefault(autoPasteToActiveApp: true)
+    let plainOutcome = KernelFinalizationOutcome()
+    _ = await makeWiring(outcome: plainOutcome, context: plain).deliver("hello", .ordinary)
+    #expect(plainOutcome.chordModifierClear == nil)
+  }
+
   @Test("intentional clipboard delivery writes once without attempting paste", arguments: [true, false])
   func intentionalClipboardDelivery(copied: Bool) async {
     let text = "The final dictated words."

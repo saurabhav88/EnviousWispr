@@ -272,6 +272,9 @@ public final class HotkeyService {
   private var secureInputKnown = false
   /// The last Carbon press of each record chord in Toggle mode, for the release gate (#5331).
   private var carbonChordPresses: [ShortcutRole: ChordPressNote] = [:]
+  /// #5331: the press of the Toggle callback running now, read by `onToggleRecording` before it
+  /// awaits, so an accepted stop can bind its take to that press. Nil for every other press.
+  private var executingToggleStopToken: ModifierReleaseGate.StopToken?
   /// Whether this Secure Input period has already been told to the user.
   private var secureInputNoticeShown = false
 
@@ -929,6 +932,13 @@ public final class HotkeyService {
   /// The start running now found a session already running and joined it (#3544 P4), although its
   /// press was classified before that session began: called by `onStartRecording` before it
   /// returns, so interference from here on spares the joined session and the press keeps its stop.
+  /// #5331: the Toggle press `onToggleRecording` is running for, read before any await. Nil for a
+  /// press with no Control or Option chord, a listener-only shortcut, or a call outside the callback.
+  package func takeExecutingToggleStopToken() -> ModifierReleaseGate.StopToken? {
+    defer { executingToggleStopToken = nil }
+    return executingToggleStopToken
+  }
+
   package func markExecutingStartJoined() {
     guard let attempt = executingAttemptID else { return }
     executingJoinedAttemptID = attempt
@@ -2411,7 +2421,9 @@ public final class HotkeyService {
           return
         }
         noteChordPress(role: .record, pressTime: timestamp)
-        queueToggleRecording(role: .record, listenerInstallation: nil, carbonRegistration: nil)
+        queueToggleRecording(
+          role: .record, listenerInstallation: nil, carbonRegistration: nil,
+          stopToken: chordStopToken(role: .record))
         emitHotkeyPressed(
           .toggle, trigger: .toggle, role: .record, frozen: (toggleKeyCode, .toggle))
       } else {
@@ -2435,7 +2447,8 @@ public final class HotkeyService {
         noteChordPress(role: role, pressTime: timestamp)
         queueToggleRecording(
           role: role, listenerInstallation: nil, carbonRegistration: (role, id),
-          translateEligibilityRevision: engine.translateEligibilityRevision)
+          translateEligibilityRevision: engine.translateEligibilityRevision,
+          stopToken: chordStopToken(role: role))
         emitHotkeyPressed(.toggle, trigger: .toggle, role: role, frozen: (keyCode, .toggle))
       } else {
         if !isRelease {
@@ -2554,9 +2567,15 @@ public final class HotkeyService {
     role: ShortcutRole, listenerInstallation: UInt64?,
     listenerConfigurationGeneration: UInt64? = nil,
     carbonRegistration: (role: ShortcutRole, id: UInt32)?,
-    translateEligibilityRevision: UInt64 = 0
+    translateEligibilityRevision: UInt64 = 0,
+    stopToken: ModifierReleaseGate.StopToken? = nil
   ) {
     let intent = role.polishIntent
+    // #5331: frozen at the press; handed only to this press's callback.
+    let run: @MainActor (HotkeyService) async -> Void = { service in
+      service.executingToggleStopToken = stopToken
+      await service.onToggleRecording?(intent)
+    }
     let isStillCurrent: @MainActor (HotkeyService) -> Bool = { service in
       guard service.isEnabled, !service.isSuspended, service.recordingMode == .toggle,
         service.armedRoles.contains(role),
@@ -2584,14 +2603,15 @@ public final class HotkeyService {
       guard listenerInstallation != nil || carbonRegistration != nil else {
         Task { [weak self] in
           defer { self?.onQueuedToggleSettledForTesting?() }
-          await self?.onToggleRecording?(intent)
+          guard let self else { return }
+          await run(self)
         }
         return
       }
       Task { [weak self] in
         defer { self?.onQueuedToggleSettledForTesting?() }
         guard let self, isStillCurrent(self) else { return }
-        await self.onToggleRecording?(intent)
+        await run(self)
       }
       return
     }
@@ -2600,7 +2620,7 @@ public final class HotkeyService {
       self?.onListenerCancellationWaitForTesting?()
       await pendingCancellation.value
       guard let self, isStillCurrent(self) else { return }
-      await self.onToggleRecording?(intent)
+      await run(self)
     }
   }
 
@@ -2639,6 +2659,15 @@ public final class HotkeyService {
     carbonChordPresses[role] = ChordPressNote(
       keyCode: keyCode, modifiers: modifiers, pressTime: pressTime,
       installation: listenerGeneration)
+  }
+
+  /// The stop token of the press `noteChordPress` just kept for `role`, if it kept one.
+  private func chordStopToken(role: ShortcutRole) -> ModifierReleaseGate.StopToken? {
+    carbonChordPresses[role].map {
+      ModifierReleaseGate.StopToken(
+        role: role, keyCode: $0.keyCode, modifiersRaw: $0.modifiers.rawValue,
+        pressTime: $0.pressTime, installation: $0.installation)
+    }
   }
 
   /// The chord's Carbon release: hand the press to the gate and return at once. The gate waits

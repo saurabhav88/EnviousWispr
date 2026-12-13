@@ -1105,9 +1105,11 @@ final class RecordingStarter {
   ///
   /// `translateEligibilityRevision` as in `start(polishIntent:translateEligibilityRevision:)`; it
   /// only gates a toggle that STARTS a take.
+  /// `stopToken` (#5331): the Carbon press behind this toggle; the driver binds it to the take only
+  /// if this toggle is the stop the kernel accepts.
   func toggle(
     source: TriggerSource, polishIntent: DictationPolishIntent = .configured,
-    translateEligibilityRevision: UInt64? = nil
+    translateEligibilityRevision: UInt64? = nil, stopToken: ModifierReleaseGate.StopToken? = nil
   ) async {
     // #3973 C1 / #5060: a toggle while a press waits for its engine turn or is still starting up
     // from idle ends that start. It is the user's second press of the same control, so it means
@@ -1120,13 +1122,14 @@ final class RecordingStarter {
     }
     await toggle(
       source: source, preAdmitted: nil, polishIntent: polishIntent,
-      translateEligibilityRevision: translateEligibilityRevision)
+      translateEligibilityRevision: translateEligibilityRevision, stopToken: stopToken)
   }
 
   /// `toggle(source:)`'s body; `preAdmitted` as in `start(preAdmitted:)`.
   private func toggle(
     source: TriggerSource, preAdmitted: PendingDictationRequests.Admission?,
-    polishIntent: DictationPolishIntent, translateEligibilityRevision: UInt64?
+    polishIntent: DictationPolishIntent, translateEligibilityRevision: UInt64?,
+    stopToken: ModifierReleaseGate.StopToken? = nil
   ) async {
     // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
     let pressOrigin = monotonicNow()
@@ -1320,7 +1323,7 @@ final class RecordingStarter {
         }
         if active.state.isActive {
           recovery.cleanupArm(config.recoverySessionID)
-          try await active.handle(event: .requestStop)
+          try await active.handle(event: .requestStop, stopToken: stopToken)
           return
         }
         // #1063 PR2 (Codex code-diff r2 P2): re-check after the recovery-arm await
@@ -1342,7 +1345,7 @@ final class RecordingStarter {
         // NOT switch the active engine, so `active` is still the user's choice.
       }
       try await active.handle(
-        event: .toggleRecording(config, microphoneStartBudget: budget))
+        event: .toggleRecording(config, microphoneStartBudget: budget), stopToken: stopToken)
       dispatchedStart = true
       // Minted, so the claim belongs to the session now — same hand-off as the
       // PTT path, for the same reason: this method returns while the recording

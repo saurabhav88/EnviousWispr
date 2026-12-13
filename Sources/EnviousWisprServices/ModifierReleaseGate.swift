@@ -55,6 +55,33 @@ package final class ModifierReleaseGate: Sendable {
     package var families: Set<Family> {
       Family.families(in: NSEvent.ModifierFlags(rawValue: modifiersRaw))
     }
+
+    package var token: StopToken {
+      StopToken(
+        role: role, keyCode: keyCode, modifiersRaw: modifiersRaw, pressTime: pressTime,
+        installation: installation)
+    }
+  }
+
+  /// A Toggle press known before its release: what a stop carries to its take's paste, which may
+  /// begin before the release (plan "Stop token carrier").
+  package struct StopToken: Sendable, Hashable {
+    package let role: ShortcutRole
+    package let keyCode: UInt16
+    package let modifiersRaw: UInt
+    package let pressTime: TimeInterval
+    package let installation: UInt64
+
+    package init(
+      role: ShortcutRole, keyCode: UInt16, modifiersRaw: UInt, pressTime: TimeInterval,
+      installation: UInt64
+    ) {
+      self.role = role
+      self.keyCode = keyCode
+      self.modifiersRaw = modifiersRaw
+      self.pressTime = pressTime
+      self.installation = installation
+    }
   }
 
   package enum Receipt: Sendable, Equatable {
@@ -125,12 +152,14 @@ package final class ModifierReleaseGate: Sendable {
     }
   }
 
-  /// Receipts kept for later readers (the paste entry in chunk 3), newest last.
+  /// Receipts kept for later readers that no take owns yet, newest last.
   package static let receiptLimit = 8
 
   private struct Claims {
     var inFlight: [Press: Task<Receipt, Never>] = [:]
     var finished: [(press: Press, receipt: Receipt)] = []
+    /// L13: stops a take accepted; their receipts outlive `receiptLimit` until the take ends.
+    var owed: Set<StopToken> = []
     /// L11: at most one post per listener pair, across installations and epochs.
     var postedPairs: Set<PairKey> = []
   }
@@ -175,9 +204,7 @@ package final class ModifierReleaseGate: Sendable {
           c.inFlight[press] = nil
           guard case .final(let receipt) = outcome else { return .none }
           c.finished.append((press, receipt))
-          if c.finished.count > Self.receiptLimit {
-            c.finished.removeFirst(c.finished.count - Self.receiptLimit)
-          }
+          Self.evict(&c)
           return receipt
         }
       }
@@ -185,6 +212,66 @@ package final class ModifierReleaseGate: Sendable {
       return task
     }
     return await task.value
+  }
+
+  // MARK: - Takes (L13)
+
+  /// The kernel accepted this press as a take's stop: keep its receipt until the take ends.
+  package func bind(_ token: StopToken) {
+    claims.withLock { _ = $0.owed.insert(token) }
+  }
+
+  /// The take that owned `token` ended (or none did): forget its receipt and every receipt no
+  /// take owns.
+  package func finishTake(_ token: StopToken?) {
+    claims.withLock { c in
+      if let token { c.owed.remove(token) }
+      let owed = c.owed
+      c.finished.removeAll { !owed.contains($0.press.token) }
+    }
+  }
+
+  /// The receipt of the clear for the stop `token`: an existing one, the in-flight one, or the one
+  /// its Carbon release starts within `upWait`. A clear that ended at L12 is tried once more,
+  /// since the listener may have seen the up by now. Nil when no release for that press came in
+  /// time; the live checks decide as before.
+  package func awaitReceipt(for token: StopToken) async -> Receipt? {
+    let started = environment.now()
+    while true {
+      enum Found {
+        case done(Receipt)
+        case running(Press, Task<Receipt, Never>)
+      }
+      let found = claims.withLock { c -> Found? in
+        if let done = c.finished.last(where: { $0.press.token == token }) {
+          return .done(done.receipt)
+        }
+        if let (press, task) = c.inFlight.first(where: { $0.key.token == token }) {
+          return .running(press, task)
+        }
+        return nil
+      }
+      switch found {
+      case .done(let receipt):
+        return receipt
+      case .running(let press, let task):
+        let result = await task.value
+        if let stored = receipt(for: press) { return stored }
+        if result != .none { return result }
+        return await clear(press)
+      case nil:
+        guard environment.now() - started <= Self.upWait else { return nil }
+        await environment.sleep(Self.pollInterval)
+      }
+    }
+  }
+
+  private static func evict(_ c: inout Claims) {
+    var unowed = c.finished.indices.filter { !c.owed.contains(c.finished[$0].press.token) }
+    while unowed.count > receiptLimit {
+      c.finished.remove(at: unowed.removeFirst())
+      unowed = unowed.map { $0 - 1 }
+    }
   }
 
   // MARK: - Decision
@@ -354,5 +441,16 @@ package final class ModifierReleaseGate: Sendable {
     {
       event.post(tap: .cghidEventTap)
     }
+  }
+}
+
+/// The app's one release gate, handed to both dictation engines before the hotkey owner that
+/// creates it exists (#5331). Nil until the bootstrapper sets it, and in tests that never do.
+@MainActor
+package final class ChordModifierClearRelay {
+  package var gate: ModifierReleaseGate?
+
+  package init(gate: ModifierReleaseGate? = nil) {
+    self.gate = gate
   }
 }

@@ -127,6 +127,9 @@ final class KernelFinalizationOutcome {
   var streamingMode = false
   var polishDurationSeconds: Double = 0
   var pasteDurationSeconds: Double = 0
+  /// #5331: the record-chord modifier clear of this take's accepted stop, read at delivery; nil
+  /// when the take had no such stop, delivered nothing, or no release came in time.
+  var chordModifierClear: ModifierReleaseGate.Receipt?
   var pasteResult: PasteDeliveryResult?
   /// The exact local editor the direct paste wrote to, if verified. Never sent to telemetry.
   var practiceVerifiedEditor: String?
@@ -255,6 +258,11 @@ final class KernelFinalizationOutcome {
 final class KernelSessionContext {
   /// The frozen per-recording config — VAD, decode language, paste prefs.
   var config: DictationSessionConfig?
+  /// #5331: the Carbon press whose stop the kernel accepted for this take; nil for any other
+  /// ending. Bound once per take (first accepted stop), cleared at the next start and at the end.
+  var stopToken: ModifierReleaseGate.StopToken?
+  /// #5331: process-lifetime, not per take: the release gate this engine's takes ask.
+  var chordModifierClear: ChordModifierClearRelay?
   /// #3438: the AI polish setup this recording started under, frozen beside `config` and
   /// agreeing with its provider and model, and the app's hooks that judge and record it. Nil
   /// when no warning owner is wired (tests) or when it disagreed with `config`.
@@ -1151,6 +1159,10 @@ struct KernelFinalizationWiring {
         // #3106: THIS take's id, read before the delivery awaits, so the arrival session that
         // reports up to 1.5 s later carries its own take and never a later one's.
         let deliveryTakeID = telemetryState.takeID
+        // #5331: before the cascade's modifier checks, the stop chord's own Control or Option is
+        // released if the chord set it (joined with its key-up clear, never a second release).
+        // Only this dictation route asks; History, Paste Last and Undo never do.
+        outcome.chordModifierClear = await Self.awaitChordModifierClear(context)
         let result = await deliverPaste(
           Self.deliveryRequest(
             computation: computation, targetApp: context.targetApp,
@@ -1242,6 +1254,8 @@ struct KernelFinalizationWiring {
           && config?.keepDictationsOutOfClipboardHistory == true
         let copied = copyToClipboard(text, hideCopy ? .keptHidden : .kept)
         outcome.practiceCopiedToClipboard = copied
+        // #5331: no paste follows; read the stop chord's clear for this take's report.
+        outcome.chordModifierClear = await Self.awaitChordModifierClear(context)
         deliveryOutcome = copyOnlyByPreference ? .intentionalClipboard(copied: copied) : .clipboardOnly
       } else {
         deliveryOutcome = .clipboardOnly
@@ -1448,6 +1462,18 @@ struct KernelFinalizationWiring {
   static func repairRulesLabel(_ payloads: CursorInsertionRepair.PreparedPayloads) -> String? {
     payloads.candidateRules.isEmpty
       ? nil : payloads.candidateRules.map(\.telemetryName).joined(separator: ",")
+  }
+
+  /// #5331: the receipt of this take's accepted-stop clear, joined or awaited within the gate's
+  /// bound. Nil without a bound stop or a gate.
+  @MainActor
+  static func awaitChordModifierClear(_ context: KernelSessionContext) async
+    -> ModifierReleaseGate.Receipt?
+  {
+    guard let token = context.stopToken, let gate = context.chordModifierClear?.gate else {
+      return nil
+    }
+    return await gate.awaitReceipt(for: token)
   }
 
   /// The cascade request for one Smart Insertion computation. #3437: shared by the dictation
