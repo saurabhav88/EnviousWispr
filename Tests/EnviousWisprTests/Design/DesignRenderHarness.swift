@@ -190,21 +190,13 @@ struct DesignRenderHarness {
   }
 
   /// Fit evidence only: read German from the source catalog, never call an English
-  /// fallback a German lookup. New PR1 copy is still pending the integrator's catalog
-  /// pass; the three marked drafts below are NOT reviewed translations or app lookup.
+  /// fallback a German lookup. Every line it shows must have a German catalog value.
   static func germanFitSheet(pageWidth: CGFloat) throws -> AnyView {
     let catalogURL = RepoRoot.url.appending(
       path: "Sources/EnviousWispr/Resources/Localizable.xcstrings")
     let json = try #require(
       JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL)) as? [String: Any])
     let strings = try #require(json["strings"] as? [String: Any])
-    let drafts = [
-      "A compact pill with the rainbow mark and a timer.":
-        "Eine kompakte Kapsel mit Regenbogensymbol und Timer.",
-      "A slim rail that follows your volume.": "Ein schmaler Balken, der deiner Lautstärke folgt.",
-      "Shows words as you speak. Turns Live Preview on.":
-        "Zeigt Wörter beim Sprechen. Aktiviert die Live-Vorschau.",
-    ]
     func german(_ key: String) throws -> String {
       if let entry = strings[key] as? [String: Any],
         let localizations = entry["localizations"] as? [String: Any],
@@ -216,9 +208,7 @@ struct DesignRenderHarness {
         )
         return value
       }
-      let value = try #require(drafts[key], "no German lookup or labelled draft for \(key)")
-      print("GERMAN UNREVIEWED DRAFT key=\(key) value=\(value)")
-      return value
+      throw RenderError("no German catalog value for \(key)")
     }
     let pillWidth =
       (pageWidth - 2 * SettingsLayout.contentH - 2 * SettingsLayout.rowPaddingH - 24) / 3

@@ -356,8 +356,8 @@
     }
   ],
   "resource": {
-    "sha256": "d5664a5b7acb6bcd093e87b29fc1e7b70e1eaa5aa8d3bbfa0fea3b8df954807e",
-    "bytes": 1997121
+    "sha256": "2ecfa978a2196b143b758086cf7db013078120cc9dba0a5f598452448ea572aa",
+    "bytes": 1997165
   },
   "sources": [
     {
@@ -18849,7 +18849,7 @@
     },
     {
       "language": "hr",
-      "contentSHA256": "403ba4dc560090d9788be6097b42f0c741a30516a7a1d022eb0f019232735bf4",
+      "contentSHA256": "c9c3d1547fde9849fc318a596fb7d7d60e1ae4e5c5193b805fb484e54d007531",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20319,7 +20319,7 @@
             "path": "edits/5354-capsule-line/review-hr.txt",
             "sha256": "594c63a3171e0522c41d81dc666fa392ea64cfe570257da9c73d82b32d6cbc69"
           },
-          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+          "disposition": "Adopted as returned plus one restored word, \"kompaktni pokazivač\" (compact indicator, still true of the Capsule; Codex whole-diff review round 1); recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
@@ -39562,7 +39562,7 @@
     },
     {
       "language": "sl",
-      "contentSHA256": "b5566a9040b88d689cbc8705bbc1732632f56a5ad47ab07f3d6dff2e37e11437",
+      "contentSHA256": "e73f2d4d9e45de3a5d10dd068689cc0c2e1c826dc0fa9ead8f5cf6b49784961f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41041,7 +41041,7 @@
             "path": "edits/5354-capsule-line/review-sl.txt",
             "sha256": "19c8092da1d076faee1093ce372626e493f1b7ccf186e318287903a28cef9d5e"
           },
-          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+          "disposition": "Adopted as returned plus one restored word, \"kompaktni kazalnik\" (compact indicator, still true of the Capsule; Codex whole-diff review round 1); recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []

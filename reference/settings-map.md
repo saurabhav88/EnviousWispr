@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 338 nodes, 310 searchable, 9920 vocabulary blocks.
 
-Fingerprints: mapSHA256 `0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c445c28daf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `d5664a5b7acb6bcd093e87b29fc1e7b70e1eaa5aa8d3bbfa0fea3b8df954807e`
+Fingerprints: mapSHA256 `0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c445c28daf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2ecfa978a2196b143b758086cf7db013078120cc9dba0a5f598452448ea572aa`
 
 ## Structure
 

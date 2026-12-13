@@ -16,7 +16,11 @@ All 32 exited 0 and returned valid JSON.
 Mechanical check of all 32 answers: one id, the block's own language, no title for en, de, fr and
 es, the other languages' titles unchanged, 0 to 6 words, 1 to 3 phrases, no dashes.
 
-Adopted: 29 languages exactly as returned.
+Adopted: 27 languages exactly as returned. Croatian and Slovenian as returned plus one restored
+word each: "kompaktni pokazivač" (hr) and "kompaktni kazalnik" (sl), "compact indicator", still true
+of the Capsule, which their sessions had dropped (Codex whole-diff review round 1, P2: the hr word
+found Capsule on main; sl is the same case). Every other dropped word names the dot or the meter, or
+still matches through the card's title.
 
 German, French and Spanish: the GPT + Gemini council (session
 `ew-5354-capsule-line-l10n-2026-12-13`, `council-digest.md`) checked the three Codex blocks
