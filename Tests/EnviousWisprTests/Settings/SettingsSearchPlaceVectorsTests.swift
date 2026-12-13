@@ -168,9 +168,9 @@ struct SettingsSearchPlaceVectorsTests {
   }
 
   @Test(
-    "the shipped place vectors score fixture queries to the bits and fused order captured on 99a36e201, before #5171"
+    "the shipped place vectors rank fixture queries in the meaning-only and fused orders captured on 99a36e201, before #5171"
   )
-  func scoreBitAndFusedOrderGolden() throws {
+  func meaningAndFusedOrderGolden() throws {
     let places = try SettingsSearchPlaceVectors.load(
       assets: SettingsSearchMeaningAssetsTests.assets(),
       manifest: SettingsSearchMeaningAssetsTests.assets().loadManifest())
@@ -185,32 +185,17 @@ struct SettingsSearchPlaceVectorsTests {
     let snapshots = [
       "en": ("en", ["en"]), "de+en": ("de", ["en", "de"]), "en-names": ("en", [String]()),
     ]
-    // FNV-1a 64 over every reference similarity's bit pattern, low byte first, in catalog order.
-    // Re-captured for the fixed-order reference (enviousm1 fix): the sgemv bits differ between M1
-    // and M5, so the golden no longer hashes them.
-    // #5007 re-captured only the score bits: the Dictionary tabs changed the catalog and the
-    // place vectors. The meaning-only and fused orders below were left as #5171 captured them.
-    // The Enable Dictionary row lost its grey line (founder 2026-12-07): its place text and vector
-    // changed, so the score bits were re-captured again; the orders did not move.
-    // #4443 replaced meetingSummaryEngine.egOne with .egM: score bits re-captured; orders unchanged.
-    // #5282 (meeting Models tab renamed Transcription, "Kept" renamed "Installed"): only the texts
-    // #5282 changed got new vectors (208 rows); score bits re-captured, orders unchanged.
-    // #5005: Record and translate replaced the AI Polish output-language row; score bits
-    // re-captured after the merge with #5282, orders unchanged.
-    // #5060: added stickyKeysRecordTap (preserving unchanged rows); score bits re-captured,
-    // orders unchanged.
-    let fnv1a = { (values: [Double]) -> UInt64 in
-      values.flatMap { value in (0..<8).map { value.bitPattern >> ($0 * 8) & 0xff } }.reduce(
-        UInt64(0xcbf2_9ce4_8422_2325)
-      ) { ($0 ^ $1) &* 0x0000_0100_0000_01b3 }
-    }
+    // The orders are the search users see. A hash of the exact scores lived here until #5264: it
+    // changed with every place-vector refresh (re-captured seven times, orders never moved) and
+    // guarded nothing the manifest pin (SettingsSearchMeaningAssetsTests) and the reference
+    // comparison below do not already cover.
     let golden:
       [(
-        query: String, snapshot: String, scoreBits: UInt64, meaningOnly: [String],
+        query: String, snapshot: String, meaningOnly: [String],
         withWords: [String]
       )] = [
         (
-          query: "restore clipboard", snapshot: "en", scoreBits: 0x0db9_742a_2acb_d658,
+          query: "restore clipboard", snapshot: "en",
           meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"],
           withWords: [
             "showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de",
@@ -219,7 +204,6 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "de+en",
-          scoreBits: 0xb333_5508_05f9_46da,
           meaningOnly: [
             "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste",
             "quickAddClipboardFallback",
@@ -232,7 +216,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "en-names",
-          scoreBits: 0xbea1_917b_72cf_122b, meaningOnly: [],
+          meaningOnly: [],
           withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]
         ),
       ]
@@ -245,8 +229,7 @@ struct SettingsSearchPlaceVectorsTests {
       let query = vectors[want.query] ?? []
       let scores = try #require(
         view.similarities(query: query), "\(want.query) has no fixture vector")
-      // The golden hashes a fixed-order Double recomputation, which every Mac rounds the same way;
-      // the shipped sgemv scores must stay within 1e-5 of it.
+      // A fixed-order Double recomputation; the shipped sgemv scores must stay within 1e-5 of it.
       let norm = query.reduce(0.0) { $0 + Double($1) * Double($1) }.squareRoot()
       let reference = view.rowsByEntry.map { rows in
         rows.map { row in
@@ -262,9 +245,6 @@ struct SettingsSearchPlaceVectorsTests {
       #expect(
         scores.values.count == reference.count && off.isEmpty,
         "\(want.query) [\(want.snapshot)] sgemv differs from the reference at \(off.prefix(3).map { ids[$0.offset] })")
-      #expect(
-        fnv1a(reference) == want.scoreBits,
-        "\(want.query) [\(want.snapshot)] score bits 0x\(String(fnv1a(reference), radix: 16))")
       #expect(
         SettingsSearchMeaningFusion.rank(wordHits: [], similarities: scores)?.map(\.entryID)
           == want.meaningOnly)
