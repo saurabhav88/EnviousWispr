@@ -40,17 +40,6 @@ struct CustomVocabularyFormatter: Sendable {
     return fullHeader + "\n" + lines.joined(separator: "\n")
   }
 
-  /// Render custom words in simplified format (for Gemma builder).
-  /// Just a comma-separated list of canonical spellings.
-  /// Returns nil if the word list is empty.
-  public static func renderSimplified(_ words: [CustomWord]) -> String? {
-    guard !words.isEmpty else { return nil }
-    let sorted = words.sorted { ($0.priority, $0.canonical) < ($1.priority, $1.canonical) }
-    let capped = Array(sorted.prefix(maxWords))
-    let names = capped.map { sanitize($0.canonical) }.joined(separator: ", ")
-    return "Preferred spellings: \(names)"
-  }
-
   /// Strip injection-risky characters from custom word text.
   static func sanitize(_ text: String) -> String {
     text.trimmingCharacters(in: .whitespacesAndNewlines)

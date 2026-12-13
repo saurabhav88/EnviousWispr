@@ -34,9 +34,6 @@ import Foundation
 /// constant logit — which silently disabled the classifier on M5 hardware.
 /// FLOAT32 makes it placement-independent. Recipe: `scripts/convert-output-classifier.py`.
 enum OutputClassifierManifest {
-  public static let modelName = "MiniLM-L6"
-  public static let modelSeed = 13
-
   /// Resource names in `Bundle.main.resourceURL`. Xcode compiles the committed
   /// source `.mlpackage` into `.mlmodelc` at build time, so the runtime loads
   /// the compiled model (the `.mlpackage` is the defensive fallback only).
@@ -52,21 +49,10 @@ enum OutputClassifierManifest {
   /// reformats (the #949 case scores 0.025) while holding hallucination recall.
   static let discardThreshold = 0.08155437558889389
 
-  /// Fixed Core ML tensor shape locked at Phase 3 (NOT `model_max_length=512`).
-  public static let maxLength = 128
-
-  // Pair-encoding budgets (mirror of the Python `PairDataset`; see
-  // `PairEncodingAdapter`). Authoritative copy also lives in the shipped
-  // `tokenizer-contract.json`; these constants are the in-code source of truth
-  // used when no contract override applies.
+  // Pair-encoding pad token (see `PairEncodingAdapter`). The pair-encoding budgets
+  // (max length, specials budget, minimum output tokens, segment vocabulary) are read
+  // from the shipped `tokenizer-contract.json`.
   static let padTokenID = 0
-  public static let clsTokenID = 101
-  public static let sepTokenID = 102
-  public static let specialsBudget = 4
-  public static let inputHeadTokens = 64
-  public static let inputTailTokens = 32
-  public static let minOutputTokens = 32
-  public static let segmentVocabSize = 2
 
   /// Core ML I/O contract (verified at load; mismatch ⇒ fail open).
   static let inputIDsFeature = "input_ids"

@@ -1,6 +1,5 @@
 import EnviousWisprCore
 import EnviousWisprLLM
-import EnviousWisprLocalPolish
 import Foundation
 
 /// The chat-completions request a bundled model on `llama-server` is sent (#1271, #2649).
