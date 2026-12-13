@@ -58,6 +58,9 @@ struct ModifierReleaseGateTests {
     let polls = OSAllocatedUnfairLock(initialState: 0)
     let fakeNow = OSAllocatedUnfairLock<TimeInterval>(initialState: 0)
     let onPoll = OSAllocatedUnfairLock<(@Sendable (Int) -> Void)?>(initialState: nil)
+    /// Called on each live-state lookup the gate makes (1-based).
+    let onLive = OSAllocatedUnfairLock<(@Sendable (Int) -> Void)?>(initialState: nil)
+    let liveReads = OSAllocatedUnfairLock(initialState: 0)
     /// Called on each flag-table read the gate makes (1-based).
     let onTablesRead = OSAllocatedUnfairLock<(@Sendable (Int) -> Void)?>(initialState: nil)
     let tableReads = OSAllocatedUnfairLock(initialState: 0)
@@ -84,6 +87,8 @@ struct ModifierReleaseGateTests {
       installed = OSAllocatedUnfairLock(initialState: (first, 1))
       let installed = self.installed
       let onTablesRead = self.onTablesRead
+      let onLive = self.onLive
+      let liveReads = self.liveReads
       let tableReads = self.tableReads
       let engine = self.engine
       let knobs = self.knobs
@@ -94,6 +99,11 @@ struct ModifierReleaseGateTests {
       gate = ModifierReleaseGate(
         environment: ModifierReleaseGate.Environment(
           live: { _ in
+            let read = liveReads.withLock { r -> Int in
+              r += 1
+              return r
+            }
+            onLive.withLock { $0 }?(read)
             let k = knobs.withLock { $0 }
             let (ingress, installation) = installed.withLock { $0 }
             return ModifierReleaseGate.Live(
@@ -367,6 +377,25 @@ struct ModifierReleaseGateTests {
     #expect(await rig.gate.clear(press) == .none)
     #expect(rig.postCount == 0)
     rig.onPoll.withLock { $0 = nil }
+    #expect(await rig.gate.clear(press) == .confirmed([.control]))
+  }
+
+  @MainActor @Test func aChordUpSeenDuringALateLiveLookupPostsNothingAndKeepsTheClaim() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: nil)
+    // The first lookup finishes far past the deadline, and the up arrives during it.
+    rig.onLive.withLock {
+      $0 = { read in
+        if read == 1 {
+          rig.fakeNow.withLock { $0 += 1 }
+          rig.key(false, at: 10.005)
+        }
+      }
+    }
+    let press = Self.ordinaryPress(rig)
+    #expect(await rig.gate.clear(press) == .none)
+    #expect(rig.postCount == 0)
+    rig.onLive.withLock { $0 = nil }
     #expect(await rig.gate.clear(press) == .confirmed([.control]))
   }
 

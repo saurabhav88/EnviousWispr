@@ -225,6 +225,7 @@ package final class ModifierReleaseGate: Sendable {
       // L12: nothing seen after the deadline counts, however late a suspension woke.
       if environment.now() - started > Self.upWait { return .retry }
       guard let live = await currentLive(press) else { return .final(.none) }
+      if environment.now() - started > Self.upWait { return .retry }
       let record = live.ingress.chordModifierRecord
       guard record.epochOpen else { return .final(.none) }
       switch Self.match(press, in: record) {
