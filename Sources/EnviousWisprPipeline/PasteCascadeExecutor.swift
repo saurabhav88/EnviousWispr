@@ -1541,8 +1541,9 @@ internal final class PasteCascadeExecutor {
               && SelectionAcquisition.isScreenSharing(targetBundleID)
             final class BounceReasonBox { var value: ClipboardFallbackReason? }
             let bounceReason = BounceReasonBox()
-            final class GateModifiersBox { var held = false }
-            let gateModifiers = GateModifiersBox()
+            // #5331: the specific reason the Screen Sharing gate refused, when it knows one.
+            final class GateReasonBox { var value: PasteCGEventFailureReason? }
+            let gateReason = GateReasonBox()
             let prePostGate: (@MainActor (_ writtenChangeCount: Int) async -> Bool)? =
               if isScreenSharingRemoteSession {
                 { [pasteboard = self.pasteboard] writtenChangeCount in
@@ -1562,14 +1563,20 @@ internal final class PasteCascadeExecutor {
                       pid: app.processIdentifier,
                       expectedElement: request.targetElement,
                       expectedWindow: expectedWindowForBounce)
-                  else { return false }
+                  else {
+                    gateReason.value = .targetWindowNotConfirmed
+                    return false
+                  }
                   guard !app.isTerminated,
                     NSWorkspace.shared.frontmostApplication?.processIdentifier
                       == app.processIdentifier
-                  else { return false }
+                  else {
+                    gateReason.value = .focusLost
+                    return false
+                  }
                   guard pasteboard.changeCount == writtenChangeCount else { return false }
                   guard !PasteService.userModifiersHeld() else {
-                    gateModifiers.held = true
+                    gateReason.value = .modifiersHeld
                     return false
                   }
                   return true
@@ -1598,10 +1605,8 @@ internal final class PasteCascadeExecutor {
               committedArrivalCapture = arrivalCapture
             case .beforeKeystrokeAborted(_, let clipboardStillOurs):
               cgEventFailure =
-                posterFailure.value
-                ?? (gateModifiers.held
-                  ? .modifiersHeld
-                  : clipboardStillOurs ? .prePostAborted : .prePostAbortedNewerClipboard)
+                posterFailure.value ?? gateReason.value
+                ?? (clipboardStillOurs ? .prePostAborted : .prePostAbortedNewerClipboard)
               expectedPrePostAbort = true
               tierFailures["cgevent"] =
                 clipboardStillOurs ? "pre_post_aborted" : "pre_post_aborted_newer_clipboard"

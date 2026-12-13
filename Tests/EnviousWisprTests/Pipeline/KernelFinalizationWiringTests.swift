@@ -559,9 +559,17 @@ import os
         return result
       })
     _ = await wiring.deliver("hello", .ordinary)
-    #expect(outcome.pasteCGEventFailure == .modifiersHeld)
     #expect(outcome.transcript?.metrics?.pasteCGEventFailure == "modifiers_held")
     #expect(outcome.transcript?.metrics?.pasteModifierClear == nil, "no chord stop")
+
+    // A copy-only take on the same outcome never inherits that reason.
+    context.config = .testDefault(
+      autoCopyToClipboard: false, autoPasteToActiveApp: false, copyOnlyByPreference: true)
+    outcome.transcript = Transcript(text: "again", processingTime: 0, backendType: .parakeet)
+    let copyOnly = makeWiring(outcome: outcome, context: context, copyToClipboard: { _, _ in true })
+    _ = await copyOnly.deliver("again", .ordinary)
+    #expect(outcome.transcript?.metrics?.pasteTier == nil)
+    #expect(outcome.transcript?.metrics?.pasteCGEventFailure == nil)
   }
 
   @Test("#5331: a copy-only take reads its stop's clear; a take without a chord stop reads none")
