@@ -12,27 +12,35 @@ import Testing
 /// Class: `.productOutcome`.
 @Suite(.tags(.productOutcome)) struct LookAlikeMisheardTests {
 
+  private func isLookAlike(_ a: String, _ b: String) -> Bool {
+    guard let pa = LookAlikeMisheard.Prepared(a), let pb = LookAlikeMisheard.Prepared(b) else {
+      return false
+    }
+    var scratch = WordCorrector.LevenshteinScratch()
+    return LookAlikeMisheard.isLookAlike(pa, pb, scratch: &scratch)
+  }
+
   @Test("the founder's two garbles of WisprEyes look alike")
   func founderPairLooksAlike() {
-    #expect(LookAlikeMisheard.isLookAlike("Visparize", "Vesperize"))
+    #expect(isLookAlike("Visparize", "Vesperize"))
   }
 
   @Test("everyday words rewritten to one name do not look alike")
   func everydayRewritesDoNot() {
     for (a, b) in [("he", "him"), ("she", "her"), ("it", "that"), ("our", "my"), ("this", "that")] {
-      #expect(!LookAlikeMisheard.isLookAlike(a, b), "\(a) / \(b)")
+      #expect(!isLookAlike(a, b), "\(a) / \(b)")
     }
   }
 
   @Test("the same word, empty, non-Latin or over-long sides are never look-alikes")
   func rejects() {
-    #expect(!LookAlikeMisheard.isLookAlike("Visparize", "visparize"))
-    #expect(!LookAlikeMisheard.isLookAlike("Visparize", "Vis-parize"))
-    #expect(!LookAlikeMisheard.isLookAlike("", "Vesperize"))
-    #expect(!LookAlikeMisheard.isLookAlike("...", "Vesperize"))
-    #expect(!LookAlikeMisheard.isLookAlike("Суки", "Суке"))
+    #expect(!isLookAlike("Visparize", "visparize"))
+    #expect(!isLookAlike("Visparize", "Vis-parize"))
+    #expect(!isLookAlike("", "Vesperize"))
+    #expect(!isLookAlike("...", "Vesperize"))
+    #expect(!isLookAlike("Суки", "Суке"))
     let long = String(repeating: "visparize ", count: 30)
-    #expect(!LookAlikeMisheard.isLookAlike(long, long + "x"))
+    #expect(!isLookAlike(long, long + "x"))
     let atLimit = String(repeating: "v", count: LookAlikeMisheard.maxLength)
     #expect(LookAlikeMisheard.Prepared(atLimit) != nil)
     #expect(LookAlikeMisheard.Prepared(atLimit + "v") == nil)
@@ -63,10 +71,10 @@ import Testing
     for (x, y) in [("Jo", "Joe"), ("Su", "Sue")] {
       let value = try score(x, y)
       #expect(value >= LookAlikeMisheard.bar && value < LookAlikeMisheard.shortBar, "\(x) / \(y)")
-      #expect(!LookAlikeMisheard.isLookAlike(x, y), "\(x) / \(y)")
+      #expect(!isLookAlike(x, y), "\(x) / \(y)")
     }
     // At or above the short bar with a four-letter side: accepted.
     #expect(try score("Bret", "Brett") >= LookAlikeMisheard.shortBar)
-    #expect(LookAlikeMisheard.isLookAlike("Bret", "Brett"))
+    #expect(isLookAlike("Bret", "Brett"))
   }
 }

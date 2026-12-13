@@ -10,7 +10,8 @@ import Testing
 @Suite(.tags(.productOutcome)) struct RepeatShapeGuardTests {
 
   private func passes(_ corrected: String, at token: Int, in pasted: String) -> Bool {
-    RepeatShapeGuard.passes(corrected: corrected, startToken: token, pasted: pasted)
+    let starts = RepeatShapeGuard.sentenceStarts(in: pasted)
+    return RepeatShapeGuard.passes(corrected: corrected, atSentenceStart: { starts.contains(token) })
   }
 
   @Test("a capital inside the sentence, an acronym, CamelCase or letters with a digit pass")
@@ -41,10 +42,10 @@ import Testing
   @Test("sentence start: first token, after . ! ? or a newline, and nowhere else")
   func sentenceStart() {
     let text = "One two. Three four! Five six? Seven\neight nine, ten"
-    let starts = (0..<10).filter { RepeatShapeGuard.isSentenceStart(tokenIndex: $0, in: text) }
+    let starts = (0..<10).filter { RepeatShapeGuard.sentenceStarts(in: text).contains($0) }
     #expect(starts == [0, 2, 4, 6, 7])
-    #expect(!RepeatShapeGuard.isSentenceStart(tokenIndex: 99, in: text))
-    #expect(RepeatShapeGuard.isSentenceStart(tokenIndex: 0, in: "  leading space"))
+    #expect(!RepeatShapeGuard.sentenceStarts(in: text).contains(99))
+    #expect(RepeatShapeGuard.sentenceStarts(in: "  leading space").contains(0))
   }
 
   @Test("a sentence ending inside quotes or brackets, or with an ellipsis, still starts the next one")
@@ -54,11 +55,11 @@ import Testing
       "It said 'ok!' Got the file", "Wait… Got the file", "Really?!) Got the file",
     ] {
       let index = InverseTextNormalizer.splitWords(text).firstIndex(of: "Got")!
-      #expect(RepeatShapeGuard.isSentenceStart(tokenIndex: index, in: text), "\(text)")
+      #expect(RepeatShapeGuard.sentenceStarts(in: text).contains(index), "\(text)")
       #expect(!passes("Got", at: index, in: text), "\(text): a sentence-start capital only")
     }
     // A closing mark with no terminator before it is not a sentence end.
-    #expect(!RepeatShapeGuard.isSentenceStart(tokenIndex: 3, in: "He said \"fine\" Got it"))
-    #expect(!RepeatShapeGuard.isSentenceStart(tokenIndex: 1, in: "(aside) Got it"))
+    #expect(!RepeatShapeGuard.sentenceStarts(in: "He said \"fine\" Got it").contains(3))
+    #expect(!RepeatShapeGuard.sentenceStarts(in: "(aside) Got it").contains(1))
   }
 }

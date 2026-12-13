@@ -220,7 +220,7 @@ struct ImportFileParserTests {
 
   @Test("a file exactly at the limit is accepted")
   func fileAtExactlyTheLimitIsAccepted() async throws {
-    let limit = FileImportSource.maximumCandidates
+    let limit = CustomWordsImportLimits.maximumCandidates
     let words = (1...limit).map { "word\($0)" }.joined(separator: "\n")
     let url = try write(words, as: "atlimit.txt")
 

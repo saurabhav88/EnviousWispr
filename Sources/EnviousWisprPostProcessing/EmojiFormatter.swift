@@ -79,7 +79,6 @@ public struct EmojiFormatter: Sendable {
   // MARK: - Internal types
 
   struct CompiledEntry: Sendable {
-    let phrase: String  // canonical, for reporting / diagnostics
     let emoji: String
     let regex: NSRegularExpression
     let phraseLength: Int  // for length-desc sort tie-break
@@ -108,7 +107,6 @@ public struct EmojiFormatter: Sendable {
       Self.buildCompiledEntry(
         emoji: entry.emoji,
         phraseToMatch: entry.phrase,
-        canonicalPhrase: entry.phrase,
         separator: separator,
         lookaheadGroup: lookaheadGroup
       )
@@ -120,7 +118,6 @@ public struct EmojiFormatter: Sendable {
         if let c = Self.buildCompiledEntry(
           emoji: entry.emoji,
           phraseToMatch: syn,
-          canonicalPhrase: entry.phrase,
           separator: separator,
           lookaheadGroup: lookaheadGroup
         ) {
@@ -464,7 +461,6 @@ public struct EmojiFormatter: Sendable {
   private static func buildCompiledEntry(
     emoji: String,
     phraseToMatch: String,
-    canonicalPhrase: String,
     separator: String,
     lookaheadGroup: String
   ) -> CompiledEntry? {
@@ -478,7 +474,7 @@ public struct EmojiFormatter: Sendable {
     do {
       let regex = try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
       return CompiledEntry(
-        phrase: canonicalPhrase, emoji: emoji, regex: regex,
+        emoji: emoji, regex: regex,
         phraseLength: tokens.joined().count
       )
     } catch {

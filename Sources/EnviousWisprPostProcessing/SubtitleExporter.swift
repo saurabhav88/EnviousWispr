@@ -1683,22 +1683,6 @@ public enum SubtitleExporter {
     return false
   }
 
-  private static func hasUnboundedUntimedSpeech(
-    in text: String, spans: [TranscriptTimingSidecar.Span]
-  ) -> Bool {
-    guard let firstSpan = spans.first, let lastSpan = spans.last else { return true }
-    let tokens = subdivideTokensAtAnchorBoundaries(
-      tokenize(text), in: text, anchorRanges: spans.map { $0.utf16Start..<$0.utf16End })
-    for token in tokens where token.isSpeech {
-      if token.utf16Range.upperBound <= firstSpan.utf16Start
-        || token.utf16Range.lowerBound >= lastSpan.utf16End
-      {
-        return true
-      }
-    }
-    return false
-  }
-
   private static func placeUnits(
     for passage: Passage, passageIndex: Int, language: String?, mediaEndMs: Int?
   ) -> Result<[TimedUnit], SubtitleUnavailableReason> {
@@ -3808,10 +3792,8 @@ public enum SubtitleExporter {
   }
 
   private struct SpeakerOverlapPhrase {
-    let speakerKey: String
     let startMs: Int
     var endMs: Int
-    let units: [TimedUnit]
   }
 
   /// Breaks each speaker's overlapping stream into compact <=1-line timed phrases and sweeps their
@@ -3893,8 +3875,7 @@ public enum SubtitleExporter {
         let pEnd = min(endMs, rawEnd)
         if pEnd > pStart {
           speakerPhrases.append(
-            SpeakerOverlapPhrase(
-              speakerKey: speakerKey, startMs: pStart, endMs: pEnd, units: currentUnits))
+            SpeakerOverlapPhrase(startMs: pStart, endMs: pEnd))
         }
         cursor = endIdx
       }

@@ -30,7 +30,7 @@ struct LanguageNumberParserTests {
 
   private func parse(_ kind: LanguageNumberKind, _ text: String) -> LanguageNumberResult {
     let snapshot = LanguageTextSnapshot(text)
-    return parser.parse(kind, in: snapshot, range: 0..<snapshot.utf16Count)
+    return parser.parse(kind, in: snapshot, range: 0..<snapshot.units.count)
   }
 
   private func value(_ kind: LanguageNumberKind, _ text: String) -> Int? {
@@ -231,7 +231,7 @@ struct LanguageNumberParserTests {
     #expect(parser.parse(.cardinal, in: snapshot, range: wideAgain) == .refused(.notAdmitted))
     // Out-of-bounds and scalar-splitting ranges refuse.
     #expect(
-      parser.parse(.cardinal, in: snapshot, range: 0..<(snapshot.utf16Count + 1))
+      parser.parse(.cardinal, in: snapshot, range: 0..<(snapshot.units.count + 1))
         == .refused(.outOfBounds))
     let astral = LanguageTextSnapshot("𝟘 drei")
     #expect(parser.parse(.cardinal, in: astral, range: 1..<6) == .refused(.splitsCharacter))
@@ -365,7 +365,7 @@ struct LanguageNumberParserTests {
   func combiningBoundaries() {
     let text = "zwo\u{0308}lf"
     let snapshot = LanguageTextSnapshot(text)
-    #expect(snapshot.utf16Count == 6)
+    #expect(snapshot.units.count == 6)
     #expect(parser.parse(.cardinal, in: snapshot, range: 0..<6).isParsed)
     // 0..<3 ends between the o and its diaeresis: it would split an original character.
     #expect(parser.parse(.cardinal, in: snapshot, range: 0..<3) == .refused(.splitsCharacter))

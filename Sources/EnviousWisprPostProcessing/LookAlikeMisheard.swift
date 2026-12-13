@@ -76,10 +76,4 @@ package enum LookAlikeMisheard {
     let short = a.normalised.count <= shortLength || b.normalised.count <= shortLength
     return value >= (short ? shortBar : bar)
   }
-
-  package static func isLookAlike(_ a: String, _ b: String) -> Bool {
-    guard let pa = Prepared(a), let pb = Prepared(b) else { return false }
-    var scratch = WordCorrector.LevenshteinScratch()
-    return isLookAlike(pa, pb, scratch: &scratch)
-  }
 }

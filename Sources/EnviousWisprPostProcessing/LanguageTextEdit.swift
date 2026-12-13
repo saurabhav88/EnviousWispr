@@ -67,10 +67,8 @@ struct LanguageTextSnapshot: Sendable, Equatable {
     self.characterBoundaries = boundaries
   }
 
-  var utf16Count: Int { units.count }
-
   /// True when `offset` lies on a Unicode scalar boundary (not between the two halves of a
-  /// surrogate pair) inside `0...utf16Count`.
+  /// surrogate pair) inside `0...units.count`.
   func isScalarBoundary(_ offset: Int) -> Bool {
     guard offset >= 0, offset <= units.count else { return false }
     if offset == 0 || offset == units.count { return true }
@@ -255,8 +253,6 @@ struct LanguageTextEdit: Sendable, Equatable {
     /// chunks, digits kept ("48 Prozent" to "48%").
     case rewritesNumberAndUnit
   }
-
-  var regroupsDigits: Bool { permission == .regroupsDigits }
 
   init(
     range: Range<Int>, replacement: String, snapshotIdentity: UInt64,

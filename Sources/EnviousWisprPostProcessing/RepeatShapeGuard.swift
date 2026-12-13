@@ -16,16 +16,9 @@ package enum RepeatShapeGuard {
   /// bare number never qualifies).
   /// - Parameters:
   ///   - corrected: the run's corrected core (`EditAlignment.Run.coreReplacement`).
-  ///   - startToken: the run's first token index in `pasted`
-  ///     (`EditAlignment.Run.originalRange.lowerBound`).
-  ///   - pasted: the text the app pasted, which decides sentence start.
-  package static func passes(corrected: String, startToken: Int, pasted: String) -> Bool {
-    passes(corrected: corrected) { isSentenceStart(tokenIndex: startToken, in: pasted) }
-  }
-
-  /// `passes` with the sentence-start test supplied by the caller, which asks it only
-  /// when the run's one capital is its first letter (a caller checking many runs of one
-  /// paste reads the paste once, through `sentenceStarts`).
+  ///   - atSentenceStart: the sentence-start test, supplied by the caller, which asks it only
+  ///     when the run's one capital is its first letter (a caller checking many runs of one
+  ///     paste reads the paste once, through `sentenceStarts`).
   package static func passes(corrected: String, atSentenceStart: () -> Bool) -> Bool {
     for (i, token) in InverseTextNormalizer.splitWords(corrected).enumerated() {
       if token.contains(where: \.isLetter), token.contains(where: \.isWholeNumber) { return true }
@@ -43,15 +36,10 @@ package enum RepeatShapeGuard {
   /// Closing quotes and brackets that may follow a terminator.
   static let closingMarks: Set<Character> = ["\"", "'", "”", "’", "»", ")", "]", "}"]
 
-  /// The token at `tokenIndex` (whitespace-split, as `EditAlignment` splits)
-  /// is the first token of `text`, or follows a token ending in `.`, `!`,
-  /// `?` or `…` (closing quotes and brackets after it allowed), or follows a
-  /// newline. An index past the end is not a sentence start.
-  package static func isSentenceStart(tokenIndex: Int, in text: String) -> Bool {
-    sentenceStarts(in: text).contains(tokenIndex)
-  }
-
-  /// Every token index of `text` that `isSentenceStart` accepts, in one pass.
+  /// A token index is a sentence start when it is the first token of `text` (whitespace-split,
+  /// as `EditAlignment` splits), or follows a token ending in `.`, `!`, `?` or `…` (closing
+  /// quotes and brackets after it allowed), or follows a newline. An index past the end is
+  /// not a sentence start. Returns every such index in one pass.
   package static func sentenceStarts(in text: String) -> Set<Int> {
     var starts: Set<Int> = []
     var index = 0
