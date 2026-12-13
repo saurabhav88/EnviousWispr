@@ -1843,8 +1843,8 @@ struct TranscriptTimingStoreTests {
     #expect(timingOps.hasPendingTimingJournal(for: rowID, expectedAttemptID: attemptB) == false)
   }
 
-  @Test("Operations.replaceIfUnchanged retries brief root lock contention and honors late canWrite false (#5044)")
-  func replaceIfUnchangedRetriesBriefSharedRootLockContention() async throws {
+  @Test("Operations.replaceIfUnchangedWithProof retries brief root lock contention and honors late canWrite false (#5044)")
+  func replaceIfUnchangedWithProofRetriesBriefSharedRootLockContention() async throws {
     let sandbox = try Sandbox()
     defer { sandbox.cleanup() }
     let store = TranscriptStore(directory: sandbox.transcripts)
@@ -1861,9 +1861,9 @@ struct TranscriptTimingStoreTests {
     #expect(flock(fd, LOCK_EX) == 0)
 
     let cancelled = try await Task.detached {
-      try ops.replaceIfUnchanged(
+      try ops.replaceIfUnchangedWithProof(
         id: row.id, canWrite: { false },
-        transform: { $0.replacingImportedContent(from: Transcript(text: "Cancelled"), attemptID: UUID()) })
+        transform: { $0.replacingImportedContent(from: Transcript(text: "Cancelled"), attemptID: UUID()) })?.row
     }.value
     #expect(cancelled == nil)
     #expect(try store.rowReader()(row.id)?.text == "Before lock contention.")
@@ -1875,9 +1875,9 @@ struct TranscriptTimingStoreTests {
     defer { TranscriptStore.setDeleteAllLockContentionHookForTesting(besides: sandbox.transcripts, nil) }
 
     let replacement = try await Task.detached {
-      try ops.replaceIfUnchanged(
+      try ops.replaceIfUnchangedWithProof(
         id: row.id, canWrite: { true },
-        transform: { $0.replacingImportedContent(from: Transcript(text: "After retry."), attemptID: UUID()) })
+        transform: { $0.replacingImportedContent(from: Transcript(text: "After retry."), attemptID: UUID()) })?.row
     }.value
     #expect(replacement?.text == "After retry.")
     #expect(try store.rowReader()(row.id)?.text == "After retry.")

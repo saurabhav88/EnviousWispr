@@ -261,17 +261,6 @@ public final class TranscriptStore {
     /// shared transcript-root `flock` lock. Returns `nil` without touching disk when the row is
     /// missing/unreadable, `expectedRootIdentity` no longer matches (e.g. after `Delete All`),
     /// or `transform` declines the write (#5044).
-    package func replaceIfUnchanged(
-      id: UUID,
-      expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,
-      canWrite: (@Sendable () -> Bool)? = nil,
-      transform: @Sendable (Transcript) throws -> Transcript?
-    ) throws -> Transcript? {
-      try replaceIfUnchangedWithProof(
-        id: id, expectedRootIdentity: expectedRootIdentity, canWrite: canWrite,
-        transform: transform)?.row
-    }
-
     package func replaceIfUnchangedWithProof(
       id: UUID,
       expectedRootIdentity: TranscriptTimingStore.DirectoryIdentity? = nil,

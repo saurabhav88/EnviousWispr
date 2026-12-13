@@ -249,17 +249,4 @@ extension MeetingStore {
     try FileManager.default.moveItem(at: primaryURL, to: generationURL)
     return true
   }
-
-  /// Zero-block POSIX rename preserving an existing (possibly unreadable) companion file into
-  /// the previous-timing slot before overwriting candidate timing (#5044).
-  @discardableResult
-  public func preserveTranscriptReplacementTimingAsPrevious(meeting id: UUID) throws -> Bool {
-    let primaryURL = transcriptReplacementTimingURL(for: id)
-    let previousURL = transcriptReplacementPreviousTimingURL(for: id)
-    guard !FileManager.default.fileExists(atPath: previousURL.path),
-      FileManager.default.fileExists(atPath: primaryURL.path)
-    else { return false }
-    try FileManager.default.moveItem(at: primaryURL, to: previousURL)
-    return true
-  }
 }

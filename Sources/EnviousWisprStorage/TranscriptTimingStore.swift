@@ -16,11 +16,6 @@ public enum TranscriptTimingStore {
       if case .unreadable = self { return true }
       return false
     }
-
-    package var isAbsent: Bool {
-      if case .absent = self { return true }
-      return false
-    }
   }
 
   public enum LoadResult: Equatable, Sendable {
@@ -470,28 +465,6 @@ public enum TranscriptTimingStore {
     package var hasAnyStagedFiles: Bool {
       stagedURL != nil || !pendingStaged.isEmpty || !preExistingStaged.isEmpty
     }
-  }
-
-  package static func removeRowTimingFiles(
-    for rowID: UUID, in transcriptDirectory: URL
-  ) throws {
-    try removeTimingSidecarFiles(for: rowID, in: transcriptDirectory)
-    let rowRecoveryDir = pendingTimingRowDirectory(for: rowID, in: transcriptDirectory)
-    for name in try pendingTimingEntries(for: rowID, in: rowRecoveryDir) {
-      try unlinkRemoving(at: rowRecoveryDir.appendingPathComponent(name))
-    }
-    for name in try temporaryPendingEntries(
-      for: rowID, in: rowRecoveryDir, includeStagedDeletions: true)
-    {
-      try unlinkRemoving(at: rowRecoveryDir.appendingPathComponent(name))
-    }
-    for name in try inFlightLockEntries(for: rowID, in: rowRecoveryDir) {
-      let lockURL = rowRecoveryDir.appendingPathComponent(name)
-      if !isLockFileHeld(at: lockURL) {
-        try? unlinkRemoving(at: lockURL)
-      }
-    }
-    removeDirectoryIfEmpty(rowRecoveryDir)
   }
 
   private static func removePerRowSubdirIfEmpty(_ dir: URL) {
@@ -1861,32 +1834,6 @@ public enum TranscriptTimingStore {
     } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
       return []
     }
-  }
-
-  private static func posixErrno(from error: any Error) -> Int32? {
-    var queue: [NSError] = [error as NSError]
-    var visited = 0
-    while !queue.isEmpty && visited < 16 {
-      let current = queue.removeFirst()
-      visited += 1
-      if current.domain == NSPOSIXErrorDomain {
-        return Int32(current.code)
-      }
-      if current.domain == NSCocoaErrorDomain {
-        switch current.code {
-        case NSFileReadNoPermissionError: return EACCES
-        case NSFileReadCorruptFileError: return nil
-        default: break
-        }
-      }
-      if let underlying = current.userInfo[NSUnderlyingErrorKey] as? NSError {
-        queue.append(underlying)
-      }
-      for sub in current.underlyingErrors {
-        queue.append(sub as NSError)
-      }
-    }
-    return nil
   }
 
   /// Captures an atomic `lstat` proof of `.timings/<rowID>.json` for pre-publish race detection.
