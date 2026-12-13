@@ -22,6 +22,7 @@ struct ModifierReleaseGateTests {
   nonisolated private static let space: UInt16 = 49
   nonisolated private static let control = CGEventFlags.maskControl.rawValue
   nonisolated private static let shift = CGEventFlags.maskShift.rawValue
+  nonisolated private static let option = CGEventFlags.maskAlternate.rawValue
   nonisolated private static let controlSide: UInt64 = 0x1
 
   /// A real listener ingress, fake flag tables, and a fake post that can land the release.
@@ -35,6 +36,8 @@ struct ModifierReleaseGateTests {
       case foreignMarked
       /// The release lands, then a real Control press arrives before the gate reads the tables.
       case realPressAfter
+      /// Only the Option release reaches the listener; both families read clear.
+      case optionOnly
     }
 
     struct Knobs: Sendable {
@@ -55,7 +58,13 @@ struct ModifierReleaseGateTests {
     let polls = OSAllocatedUnfairLock(initialState: 0)
     let fakeNow = OSAllocatedUnfairLock<TimeInterval>(initialState: 0)
     let onPoll = OSAllocatedUnfairLock<(@Sendable (Int) -> Void)?>(initialState: nil)
-    let ingress: KeyboardListenerIngress
+    /// Called on each flag-table read the gate makes (1-based).
+    let onTablesRead = OSAllocatedUnfairLock<(@Sendable (Int) -> Void)?>(initialState: nil)
+    let tableReads = OSAllocatedUnfairLock(initialState: 0)
+    /// The current installation's ingress; `reinstall()` replaces it.
+    let installed: OSAllocatedUnfairLock<(ingress: KeyboardListenerIngress, installation: UInt64)>
+    var ingress: KeyboardListenerIngress { installed.withLock { $0.ingress } }
+    var installation: UInt64 { installed.withLock { $0.installation } }
     let gate: ModifierReleaseGate
 
     @MainActor init(modifiers: NSEvent.ModifierFlags = [.control]) {
@@ -66,13 +75,16 @@ struct ModifierReleaseGateTests {
         binding: bindings.record, mode: .toggle, clock: clock.uptime, scheduler: timers.scheduler)
       engine.configure(bindings: bindings, mode: .toggle)
       let tables = self.tables
-      ingress = KeyboardListenerIngress(
+      let first = KeyboardListenerIngress(
         installation: 1, engine: engine, reader: { _ in [:] }, clock: clock.uptime,
         scheduler: timers.scheduler, toMain: { _ in },
         modifierTables: { tables.withLock { $0 } })
       engine.openListenerAdmission(installation: 1)
-      ingress.start()
-      let ingress = self.ingress
+      first.start()
+      installed = OSAllocatedUnfairLock(initialState: (first, 1))
+      let installed = self.installed
+      let onTablesRead = self.onTablesRead
+      let tableReads = self.tableReads
       let engine = self.engine
       let knobs = self.knobs
       let posts = self.posts
@@ -83,15 +95,24 @@ struct ModifierReleaseGateTests {
         environment: ModifierReleaseGate.Environment(
           live: { _ in
             let k = knobs.withLock { $0 }
+            let (ingress, installation) = installed.withLock { $0 }
             return ModifierReleaseGate.Live(
-              ingress: ingress, installation: 1,
+              ingress: ingress, installation: installation,
               configurationGeneration: engine.listenerConfigurationGeneration,
               eligible: k.eligible, secureInputOff: k.secureInputOff)
           },
-          tables: { tables.withLock { $0 } },
+          tables: {
+            let read = tableReads.withLock { r -> Int in
+              r += 1
+              return r
+            }
+            onTablesRead.withLock { $0 }?(read)
+            return tables.withLock { $0 }
+          },
           stickyKeysOn: { knobs.withLock { $0.stickyOn } },
           post: { families, held, nonce in
             posts.withLock { $0.append((families, held, nonce)) }
+            let ingress = installed.withLock { $0.ingress }
             let remaining = held & ~ModifierReleaseGateTests.control & ~0x2001
             switch knobs.withLock({ $0.landing }) {
             case .lands, .realPressAfter:
@@ -108,6 +129,13 @@ struct ModifierReleaseGateTests {
               }
             case .lost:
               break
+            case .optionOnly:
+              let neither = remaining & ~ModifierReleaseGateTests.option & ~0x60
+              _ = ingress.receive(
+                KeyEventValue(
+                  kind: .flagsChanged, keyCode: 58, rawFlags: neither, timestamp: nil,
+                  isOurs: true, isHardwareHID: false, releaseNonce: nonce))
+              tables.withLock { $0 = (neither, neither) }
             case .foreignMarked:
               _ = ingress.receive(
                 KeyEventValue(
@@ -149,11 +177,27 @@ struct ModifierReleaseGateTests {
         KeyEventValue(kind: .flagsChanged, keyCode: 59, rawFlags: flags, timestamp: nil))
     }
 
-    func press(at pressTime: TimeInterval, released releaseTime: TimeInterval) -> Press {
+    func press(
+      at pressTime: TimeInterval, released releaseTime: TimeInterval,
+      modifiers: NSEvent.ModifierFlags = [.control]
+    ) -> Press {
       Press(
-        role: .record, keyCode: ModifierReleaseGateTests.space,
-        modifiers: [.control],
-        pressTime: pressTime, releaseTime: releaseTime, installation: 1)
+        role: .record, keyCode: ModifierReleaseGateTests.space, modifiers: modifiers,
+        pressTime: pressTime, releaseTime: releaseTime, installation: installation)
+    }
+
+    /// The listener is replaced: a fresh ingress under the next installation.
+    func reinstall() {
+      let (old, installation) = installed.withLock { $0 }
+      old.close()
+      let tables = self.tables
+      let next = KeyboardListenerIngress(
+        installation: installation + 1, engine: engine, reader: { _ in [:] },
+        clock: clock.uptime, scheduler: timers.scheduler, toMain: { _ in },
+        modifierTables: { tables.withLock { $0 } })
+      engine.openListenerAdmission(installation: installation + 1)
+      next.start()
+      installed.withLock { $0 = (next, installation + 1) }
     }
 
     var postCount: Int { posts.withLock { $0.count } }
@@ -270,6 +314,67 @@ struct ModifierReleaseGateTests {
     let rig = Rig()
     rig.knobs.withLock { $0.landing = .realPressAfter }
     rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .unconfirmed([.control]))
+    #expect(!rig.record.baselineClear.contains(.control))
+  }
+
+  @MainActor @Test func aRealPressTheListenerSeesDuringTheLastReadsCancelsThePost() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    // The gate's second table read is its last before the post.
+    rig.onTablesRead.withLock {
+      $0 = { read in if read == 2 { rig.modifier(Self.control | Self.controlSide) } }
+    }
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aReplacedListenersFirstChordIsStillCleared() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 10)) == .confirmed([.control]))
+    rig.reinstall()
+    rig.helperChord(down: 20, up: 20.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 20)) == .confirmed([.control]))
+    #expect(rig.postCount == 2)
+  }
+
+  @MainActor @Test func anOptionReleaseDoesNotConfirmControl() async {
+    let rig = Rig(modifiers: [.control, .option])
+    let both = Self.control | Self.option
+    rig.knobs.withLock { $0.landing = .optionOnly }
+    rig.tables.withLock { $0 = (both, both) }
+    rig.key(true, at: 10, flags: both)
+    rig.key(false, at: 10.005, flags: both)
+    let press = rig.press(at: 10.003, released: 10.012, modifiers: [.control, .option])
+    #expect(await rig.gate.clear(press) == .unconfirmed([.control, .option]))
+    #expect(!rig.record.baselineClear.contains(.control))
+  }
+
+  @MainActor @Test func aChordUpSeenAfterTheWaitDeadlinePostsNothingAndKeepsTheClaim() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: nil)
+    // The poll wakes far past the deadline, and the up arrives in that same wake.
+    rig.onPoll.withLock {
+      $0 = { poll in
+        if poll == 1 {
+          rig.fakeNow.withLock { $0 += 1 }
+          rig.key(false, at: 10.005)
+        }
+      }
+    }
+    let press = Self.ordinaryPress(rig)
+    #expect(await rig.gate.clear(press) == .none)
+    #expect(rig.postCount == 0)
+    rig.onPoll.withLock { $0 = nil }
+    #expect(await rig.gate.clear(press) == .confirmed([.control]))
+  }
+
+  @MainActor @Test func aReleaseSeenAfterTheSettleDeadlineConfirmsNothing() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    // The first settle poll wakes far past the deadline; the release had already landed.
+    rig.onPoll.withLock { $0 = { poll in if poll == 1 { rig.fakeNow.withLock { $0 += 1 } } } }
     #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .unconfirmed([.control]))
     #expect(!rig.record.baselineClear.contains(.control))
   }

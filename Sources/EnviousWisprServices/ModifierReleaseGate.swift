@@ -13,7 +13,9 @@ import os
 /// own key-down set that family from a known-clear state with no modifier event since
 /// (`ChordModifierRecord`), the family still reads held, and nothing vetoes it (plan R2). Anything
 /// it cannot answer posts nothing (R3), which leaves 2.6.3 behavior. A real or intentional hold
-/// always sends a modifier event first, so it is never released.
+/// sends a modifier event first, so it earns no proof. One window remains (P10, founder accepted
+/// 2026-12-13): a real press that reaches the system after the gate's last check and before its
+/// release lands, a few milliseconds, is cleared by that release (1/40 loaded race tries).
 ///
 /// A clear grants nothing to the paste guard: the live checks decide after it, unchanged.
 package final class ModifierReleaseGate: Sendable {
@@ -129,8 +131,14 @@ package final class ModifierReleaseGate: Sendable {
   private struct Claims {
     var inFlight: [Press: Task<Receipt, Never>] = [:]
     var finished: [(press: Press, receipt: Receipt)] = []
-    /// L11: at most one post per listener pair.
-    var postedPairs: Set<UInt64> = []
+    /// L11: at most one post per listener pair, across installations and epochs.
+    var postedPairs: Set<PairKey> = []
+  }
+
+  private struct PairKey: Hashable {
+    let installation: UInt64
+    let epoch: UInt64
+    let id: UInt64
   }
 
   private enum Outcome {
@@ -214,6 +222,8 @@ package final class ModifierReleaseGate: Sendable {
     let started = environment.now()
     var found: (pair: ChordModifierRecord.Pair, live: Live)?
     while found == nil {
+      // L12: nothing seen after the deadline counts, however late a suspension woke.
+      if environment.now() - started > Self.upWait { return .retry }
       guard let live = await currentLive(press) else { return .final(.none) }
       let record = live.ingress.chordModifierRecord
       guard record.epochOpen else { return .final(.none) }
@@ -244,7 +254,8 @@ package final class ModifierReleaseGate: Sendable {
       families.subtract(live.ingress.chordModifierRecord.edgeSinceClear)
     }
     guard !families.isEmpty else { return .final(.none) }
-    guard claims.withLock({ $0.postedPairs.insert(pair.id).inserted }) else {
+    let pairKey = PairKey(installation: live.installation, epoch: pair.epoch, id: pair.id)
+    guard claims.withLock({ $0.postedPairs.insert(pairKey).inserted }) else {
       return .final(.none)
     }
 
@@ -260,6 +271,10 @@ package final class ModifierReleaseGate: Sendable {
     if environment.stickyKeysOn() {
       post.subtract(live.ingress.chordModifierRecord.edgeSinceClear)
     }
+    // Last check after the final reads: an event the listener processed meanwhile (a real press
+    // included) cancelled the claim for its family.
+    let stillClaimed = live.ingress.chordModifierRecord.pendingRelease
+    post = post.filter { stillClaimed[$0] == nonce }
     guard !post.isEmpty else {
       live.ingress.abandonChordRelease(nonce: nonce)
       return .final(.none)
@@ -271,6 +286,8 @@ package final class ModifierReleaseGate: Sendable {
     var confirmed: Set<Family> = []
     while environment.now() - posted < Self.settle {
       await environment.sleep(Self.pollInterval)
+      // L7: a release seen after the deadline confirms nothing.
+      guard environment.now() - posted <= Self.settle else { break }
       let serial = live.ingress.chordModifierRecord.serial
       let clear = post.filter { Self.held(environment.tables()) & $0.flag.rawValue == 0 }
       confirmed.formUnion(

@@ -677,7 +677,9 @@ package final class KeyboardListenerIngress: Sendable {
       // L6 (#5331): the release gate's own release; counts toward its confirmation only.
       state.withLock { s in
         guard !s.closed else { return }
-        s.chord.observeGateRelease(nonce: nonce, rawFlags: event.rawFlags)
+        s.chord.observeGateRelease(
+          nonce: nonce, familyKey: Self.chordFamily(forKeyCode: event.keyCode),
+          rawFlags: event.rawFlags)
       }
       return .pass
     }

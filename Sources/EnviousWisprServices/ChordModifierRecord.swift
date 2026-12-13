@@ -269,13 +269,14 @@ package struct ChordModifierRecord: Sendable, Equatable {
     return granted
   }
 
-  /// L6: a marked `flagsChanged` carrying a gate nonce. Counts only for the family whose release
-  /// is in flight with that nonce, and only if the event leaves the family clear.
-  package mutating func observeGateRelease(nonce: UInt32, rawFlags: UInt64) {
-    for (family, pending) in pendingRelease
-    where pending == nonce && rawFlags & family.flag.rawValue == 0 {
-      releaseSeen.insert(family)
-    }
+  /// L6: a marked `flagsChanged` carrying a gate nonce, for `familyKey`'s own key. Counts only for
+  /// that family, only while its release is in flight with that nonce, and only if the event
+  /// leaves it clear.
+  package mutating func observeGateRelease(nonce: UInt32, familyKey: Family?, rawFlags: UInt64) {
+    guard let family = familyKey, pendingRelease[family] == nonce,
+      rawFlags & family.flag.rawValue == 0
+    else { return }
+    releaseSeen.insert(family)
   }
 
   /// L7: the gate read both tables clear for `families` after the listener saw its release, with
