@@ -15,14 +15,15 @@ import AppKit
 /// come back to the main queue in snapshot order.
 ///
 /// Delayed matching opens a gap: an app that quits after the snapshot but before its match can
-/// answer `bundleIdentifier` with `nil` (seen in Codex review on macOS). Such a pid is kept as
-/// unclassified, and when a later snapshot no longer lists it, it is reported as a possible exit
-/// (added to `previous` only, so it never looks like a launch). An app that has no bundle ID at all
-/// is therefore also reported once when it quits; consumers of exits must tolerate that.
+/// answer `bundleIdentifier` with `nil` (seen in Codex review on macOS). A pid whose bundle ID reads
+/// `nil` while its process is already gone is kept as unclassified, and when a later snapshot no
+/// longer lists it, it is reported as a possible exit (added to `previous` only, so it never looks
+/// like a launch). A running app with no bundle ID is not a match. Limit: an unrelated app that
+/// quits inside the same gap is also reported once as a possible exit.
 @MainActor
 final class RunningApplicationsWatch {
   /// One snapshot's match: every listed pid, the matching ones, and those whose bundle ID read
-  /// `nil` (not classified).
+  /// `nil` after their process was gone (not classified).
   struct Match: Sendable, Equatable {
     var all: Set<pid_t>
     var matched: Set<pid_t>
@@ -38,7 +39,7 @@ final class RunningApplicationsWatch {
   private let matchQueue: DispatchQueue
   /// `nil` until the start snapshot's match returns.
   private var seen: Set<pid_t>?
-  /// Pids whose bundle ID read `nil` in the latest match.
+  /// Gone pids whose bundle ID read `nil` in the latest match.
   private var unclassified: Set<pid_t> = []
   /// Held for the watch's lifetime; releasing it ends the KVO subscription.
   private var observation: AnyObject?
@@ -51,23 +52,13 @@ final class RunningApplicationsWatch {
     onChange: @escaping @MainActor (_ previous: Set<pid_t>, _ now: Set<pid_t>) -> Void
   ) {
     self.init(
-      read: {
-        let apps = NSWorkspace.shared.runningApplications
-        return {
-          var match = Match(all: [], matched: [])
-          for app in apps {
-            let pid = app.processIdentifier
-            guard pid != excluding else { continue }
-            match.all.insert(pid)
-            switch app.bundleIdentifier {
-            case bundleIdentifier?: match.matched.insert(pid)
-            case nil: match.unclassified.insert(pid)
-            default: break
-            }
-          }
-          return match
-        }
-      },
+      read: Self.read(
+        list: { NSWorkspace.shared.runningApplications },
+        pid: { $0.processIdentifier },
+        bundleID: { $0.bundleIdentifier },
+        isAlive: { kill($0, 0) == 0 || errno == EPERM },
+        matching: bundleIdentifier,
+        excluding: excluding),
       subscribe: { callout in
         // `@Sendable`: KVO may call this on any thread, so it must not assume the main actor.
         NSWorkspace.shared.observe(\.runningApplications, options: []) { @Sendable _, _ in
@@ -75,6 +66,35 @@ final class RunningApplicationsWatch {
         }
       },
       onChange: onChange)
+  }
+
+  /// Builds a `Read`. Only `list` runs on the main queue; `pid`, `bundleID` and `isAlive` run in the
+  /// returned work, on the match queue. Tests pass fake apps here to observe where the lookup runs.
+  static func read<App: Sendable>(
+    list: @escaping @MainActor () -> [App],
+    pid: @escaping @Sendable (App) -> pid_t,
+    bundleID: @escaping @Sendable (App) -> String?,
+    isAlive: @escaping @Sendable (pid_t) -> Bool,
+    matching bundleIdentifier: String,
+    excluding: pid_t?
+  ) -> Read {
+    {
+      let apps = list()
+      return {
+        var match = Match(all: [], matched: [])
+        for app in apps {
+          let id = pid(app)
+          guard id != excluding else { continue }
+          match.all.insert(id)
+          switch bundleID(app) {
+          case bundleIdentifier?: match.matched.insert(id)
+          case nil where !isAlive(id): match.unclassified.insert(id)
+          default: break
+          }
+        }
+        return match
+      }
+    }
   }
 
   /// `read`, `subscribe` and `matchQueue` replace the workspace in tests. `matchQueue` must be
