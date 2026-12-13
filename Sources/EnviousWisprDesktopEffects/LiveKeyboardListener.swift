@@ -393,6 +393,11 @@ final class LiveKeyboardListener: @unchecked Sendable {
       return true
     }
     guard queue else { return }
+    // #5331: the ingress retires record-chord proof where the gap starts, before recovery runs.
+    _ = sink(
+      KeyEventValue(
+        kind: .tapDisabled, keyCode: 0, rawFlags: 0,
+        timestamp: ProcessInfo.processInfo.systemUptime))
     schedule { [self] in
       state.withLock { $0.disableCheckQueued = false }
       if let ops = ops() { recoverFromDisable(using: ops) }

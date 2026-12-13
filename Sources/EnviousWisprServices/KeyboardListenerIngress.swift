@@ -445,6 +445,19 @@ package final class KeyboardListenerIngress: Sendable {
     guard !event.isOurs, let subtype = event.stickyKeysSubtype else { return .pass }
     let classification = engine.listenerClassification()
     let stickyInfo = Self.stickyRecordKey(classification)
+    // L8 (#5331): every delivered latch, lock, release or on/off retires record-chord proof for
+    // its own family, whichever family the bare Sticky record key uses.
+    state.withLock { s in
+      guard !s.closed else { return }
+      for family in ChordModifierRecord.Family.allCases {
+        switch StickyKeysModifierPolicy.stickyTransition(subtype: subtype, family: family.modifier)
+        {
+        case .reset?: s.chord.observeStickyTransition(family: nil)
+        case .latched?, .locked?, .released?: s.chord.observeStickyTransition(family: family)
+        case nil: break
+        }
+      }
+    }
     state.withLock { s in
       guard !s.closed, s.stickyTapEnabled, let info = stickyInfo, s.stickyFamily == info else {
         return
@@ -452,11 +465,6 @@ package final class KeyboardListenerIngress: Sendable {
       let transition = StickyKeysModifierPolicy.stickyTransition(
         subtype: subtype, family: info.flag)
       s.osStickyKeysOn = subtype != StickyKeysModifierPolicy.stickyKeysOffSubtype
-      // L8 (#5331): a latch, lock, release or on/off retires record-chord proof.
-      if let transition {
-        s.chord.observeStickyTransition(
-          family: transition == .reset ? nil : Self.chordFamily(forModifier: info.flag))
-      }
       switch transition {
       case .latched:
         Self.setStickyPhase(&s, .latched)
@@ -589,6 +597,9 @@ package final class KeyboardListenerIngress: Sendable {
       resyncOrdinaryIfNeeded(except: nil)
     case .keyDown, .keyUp:
       return ingestOrdinary(event)
+    case .tapDisabled:
+      // L0 (#5331): proof ends where the gap starts, not at the re-enable.
+      endChordEpoch()
     case .stormStopped, .accessRevoked:
       forgetSpaceLocked()
       endChordEpoch()

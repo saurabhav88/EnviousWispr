@@ -327,28 +327,39 @@ struct ChordModifierIngressTests {
     #expect(rig.ingress.chordModifierRecord.epochOpen)
   }
 
-  @Test func aDeliveredStickyTransitionRetiresPendingChordProof() {
-    // Bare Right Option Sticky tap for Record, Option+J for Record Unpolished.
+  @Test func aDeliveredStickyTransitionRetiresPendingChordProofForItsOwnFamily() {
+    // Bare Right Option Sticky tap for Record, Control+J for Record Unpolished.
     var bindings = ShortcutBindings.shipped
     bindings.record = .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: [])
     bindings.stickyRecordTapEnabled = true
-    bindings.recordUnpolished = .keyboard(keyCode: 38, modifiers: [.option])
+    bindings.recordUnpolished = .keyboard(keyCode: 38, modifiers: [.control])
     let rig = Rig(bindings: bindings)
     rig.ingress.setStickyKeysTap(true, osStickyKeysOn: true)
     rig.ingress.start()
-    let option = CGEventFlags.maskAlternate.rawValue
     for down in [true, false] {
       _ = rig.ingress.receive(
         KeyEventValue(
-          kind: down ? .keyDown : .keyUp, keyCode: 38, rawFlags: option, timestamp: 10,
+          kind: down ? .keyDown : .keyUp, keyCode: 38, rawFlags: Self.control, timestamp: 10,
           isHardwareHID: false))
     }
-    #expect(rig.ingress.chordModifierRecord.pairs.last?.proof == [.option])
+    #expect(rig.ingress.chordModifierRecord.pairs.last?.proof == [.control])
+    // NX_SUBTYPE_STICKYKEYS_CONTROL_DOWN: a Control latch.
     _ = rig.ingress.receive(
       KeyEventValue(
         kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: 11,
-        stickyKeysSubtype: 112))
+        stickyKeysSubtype: 111))
     #expect(rig.ingress.chordModifierRecord.pairs.last?.proof == [])
+  }
+
+  @Test func aDisableNoticeRetiresProofBeforeTheReenable() {
+    let rig = Rig()
+    rig.ingress.start()
+    rig.key(true, flags: Self.control, at: 10)
+    rig.key(false, flags: Self.control, at: 10.0001)
+    #expect(rig.ingress.chordModifierRecord.pairs.last?.proof == [.control])
+    rig.notice(.tapDisabled)
+    #expect(rig.ingress.chordModifierRecord.pairs.isEmpty)
+    #expect(rig.ingress.chordModifierRecord.epochOpen == false)
   }
 
   @Test func aRealControlPressBeforeTheChordEarnsNoProof() {

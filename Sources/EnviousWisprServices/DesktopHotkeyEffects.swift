@@ -89,6 +89,10 @@ package struct KeyEventValue: Sendable, Equatable {
     /// and `isOurs` are false, and `timestamp` is when the listener noticed, or nil. Keys may
     /// have changed while the tap was off, so policy reconciles held state on this.
     case tapReenabled
+    /// The listener noticed its tap disabled (#5331): events may be missing until `tapReenabled`
+    /// or a terminal notice. Sent once per disable episode, before recovery runs. Same non-key
+    /// payload as `tapReenabled`.
+    case tapDisabled
     /// Secure Event Input turned on or off, or changed owner while on; also the first state an
     /// installation sees. Reported on its own because entering Secure Input does not disable the
     /// tap (#3544 P0: `flagsChanged` keeps arriving, key events stop). Same non-key payload as

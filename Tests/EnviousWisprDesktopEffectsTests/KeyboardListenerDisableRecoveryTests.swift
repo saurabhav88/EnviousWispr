@@ -74,7 +74,9 @@
       }
       let enablesBeforeLast = LiveKeyboardListener.stormEpisodes - 1
       #expect(os.enables == enablesBeforeLast)  // the last disable is never re-enabled
-      #expect(os.told == [revoked ? "accessRevoked" : "stormStopped"])
+      #expect(
+        os.told.filter { $0 != "tapDisabled" } == [revoked ? "accessRevoked" : "stormStopped"])
+      #expect(os.told.filter { $0 == "tapDisabled" }.count == LiveKeyboardListener.stormEpisodes)
       #expect(os.runLoopStops == 1)
       #expect(listener.terminalReason == (revoked ? .accessRevoked : .disableStorm))
       listener.noticeDisable(schedule: { $0() }, ops: { os.ops })  // after the stop: nothing
@@ -89,6 +91,8 @@
       listener.noticeDisable(schedule: { queued.append($0) }, ops: { os.ops })  // callback
       listener.noticeDisable(schedule: { queued.append($0) }, ops: { os.ops })  // watchdog
       #expect(queued.count == 1)
+      // #5331: one disable notice per episode, sent before recovery runs.
+      #expect(os.told == ["tapDisabled"])
       queued.forEach { $0() }
       #expect(os.enables == 1)
       #expect(os.probes == 1)
