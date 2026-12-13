@@ -31,13 +31,17 @@ public struct FeedbackDiagnosticsSnapshot: Equatable, Sendable {
   static func make(diarySnapshot: Data?, joinKey: String?) -> FeedbackDiagnosticsSnapshot? {
     guard let diarySnapshot, let decoded = DiagnosticsDiary.decodeDocument(diarySnapshot),
       !decoded.entries.isEmpty || !decoded.meetingSummaries.isEmpty
+        || !decoded.chordModifierClears.isEmpty
     else { return nil }
     let orderedSummaries = DiagnosticsDiary.orderedMeetingSummaries(decoded.meetingSummaries)
+    // #5331: the diary's record-chord key-up clears, newest first.
+    let clears = DiagnosticsDiary.orderedChordModifierClears(decoded.chordModifierClears)
     let file = File(
       diary: DiagnosticsDiary.Document(
         schemaVersion: DiagnosticsDiary.schemaVersion,
         entries: DiagnosticsDiary.ordered(decoded.entries),
-        meetingSummaries: orderedSummaries.isEmpty ? nil : orderedSummaries),
+        meetingSummaries: orderedSummaries.isEmpty ? nil : orderedSummaries,
+        chordModifierClears: clears.isEmpty ? nil : clears),
       analyticsDistinctID: joinKey.flatMap(ObservabilityBootstrap.canonicalAnonymousPostHogID))
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

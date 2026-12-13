@@ -342,8 +342,12 @@ struct TelemetryEmitterRegistryTests {
   /// single site, no new event. `model_delivery.attempt_completed` gains seven additive fields
   /// (five strings omitted when unknown, `resumed` an always-present String, `parallel_files` an Int); cadence unchanged, no new
   /// row/month. The row stays `ungraded`, with its reader now named (the #5266 second-CDN query).
+  /// #5331: `dictationCompleted` gained `pasteCGEventFailure:` and `pasteModifierClear:`
+  /// (existing single site, same per-take cadence; closed labels `paste_cgevent_failure` and
+  /// `paste_modifier_clear`, omitted when nil; no content, zero new rows; registry row unchanged
+  /// apart from its named reader).
   static let sitesFingerprint =
-    "a902db8d86b49edb60846d59fadaf0a7f70d3a036dd9e5ce9a350416d424b32d"
+    "208abcb054f568d87ee1eeea2ff3013f69f055ec9efffff98e667d1cb698dfd2"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

@@ -2682,6 +2682,7 @@ public final class HotkeyService {
     onChordModifierClearRequestedForTesting?(press)
     Task {
       let receipt = await gate.clear(press)
+      TelemetryService.shared.recordChordModifierClear(role: role, receipt: receipt)
       await AppLogger.shared.log(
         "Chord modifier clear: role=\(role), receipt=\(receipt)", level: .info,
         category: "HotkeyService")

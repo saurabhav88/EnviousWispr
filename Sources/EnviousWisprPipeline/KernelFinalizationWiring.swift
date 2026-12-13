@@ -130,6 +130,8 @@ final class KernelFinalizationOutcome {
   /// #5331: the record-chord modifier clear of this take's accepted stop, read at delivery; nil
   /// when the take had no such stop, delivered nothing, or no release came in time.
   var chordModifierClear: ModifierReleaseGate.Receipt?
+  /// #5331: why the key paste route did not post; nil when it posted or never ran.
+  var pasteCGEventFailure: PasteCGEventFailureReason?
   var pasteResult: PasteDeliveryResult?
   /// The exact local editor the direct paste wrote to, if verified. Never sent to telemetry.
   var practiceVerifiedEditor: String?
@@ -1174,6 +1176,7 @@ struct KernelFinalizationWiring {
         let result = await deliverPaste(request)
         pasteResult = result
         outcome.chordModifierClear = result.chordModifierClear
+        outcome.pasteCGEventFailure = result.cgEventFailure
 
         // WHICH payload actually went to the app, which `CURSOR_REPAIR` cannot
         // say because it is logged before the write happens.
@@ -2044,6 +2047,10 @@ struct KernelFinalizationWiring {
     // 40-argument memberwise init with mostly-optional parameters, not a style
     // choice. Same transport-unchanged rule as every other field here: copied
     // verbatim from the gate's frozen snapshot, never normalised or defaulted.
+    // #5331: the key route's failure reason and the stop chord's modifier clear (paste and
+    // copy-only routes alike).
+    transcript.metrics?.pasteCGEventFailure = outcome.pasteCGEventFailure?.rawValue
+    transcript.metrics?.pasteModifierClear = outcome.chordModifierClear?.telemetryLabel
     transcript.metrics?.casingDeadlinePhase = outcome.casingDeadlinePhase
     transcript.metrics?.casingLanguageMs = outcome.casingLanguageMs
     transcript.metrics?.casingOracleFetchMs = outcome.casingOracleFetchMs

@@ -514,6 +514,44 @@ struct DiagnosticsDiaryTests {
     #expect(decoded.meetingSummaries.isEmpty)
   }
 
+  @Test("#5331: every key-up clear is kept without a take row, closed labels only, 20 newest")
+  func chordModifierClearsAreKept() async throws {
+    let directory = Self.tempDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let clock = Clock(Self.start)
+    let diary = Self.makeDiary(directory, clock)
+    diary.recordChordModifierClear(role: "record", receipt: "nonsense")
+    diary.recordChordModifierClear(role: "someone@example.com", receipt: "confirmed")
+    for i in 1...21 {
+      clock.advance(by: 1)
+      diary.recordChordModifierClear(role: "record", receipt: i == 1 ? "none" : "confirmed")
+    }
+    diary.recordChordModifierClear(role: "recordUnpolished", receipt: "unconfirmed")
+    let snap = try #require(await diary.snapshot())
+    let decoded = try #require(DiagnosticsDiary.decodeDocument(snap))
+    #expect(decoded.entries.isEmpty, "no take row was needed")
+    #expect(decoded.chordModifierClears.count == 20)
+    #expect(!decoded.chordModifierClears.contains { $0.receipt == "none" }, "the oldest went")
+    #expect(decoded.chordModifierClears.contains { $0.role == "recordUnpolished" })
+
+    let report = try #require(FeedbackDiagnosticsSnapshot.make(diarySnapshot: snap, joinKey: nil))
+    let reported = try #require(
+      JSONSerialization.jsonObject(with: report.data) as? [String: Any])
+    let reportedDiary = try #require(reported["diary"] as? [String: Any])
+    #expect((reportedDiary["chord_modifier_clears"] as? [Any])?.count == 20)
+
+    let tampered = Data(
+      """
+      {"schema_version":1,"entries":[],"chord_modifier_clears":[
+      {"observed_at":"2026-09-21T14:13:20Z","role":"record","receipt":"confirmed"},
+      {"observed_at":"2026-09-21T14:13:21Z","role":"record","receipt":"secret text"}]}
+      """.utf8)
+    #expect(try #require(DiagnosticsDiary.decodeDocument(tampered)).chordModifierClears.count == 1)
+
+    clock.advance(by: 8 * 24 * 3600)
+    #expect(await diary.snapshot() == nil)
+  }
+
   @Test("Tampered meeting summary entries validate every field as a closed enum")
   func meetingSummaryRevalidation() async throws {
     let directory = Self.tempDirectory()

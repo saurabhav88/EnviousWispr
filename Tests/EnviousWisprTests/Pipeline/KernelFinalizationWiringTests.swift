@@ -528,6 +528,7 @@ import os
   func dictationPasteCarriesTheStopToken() async {
     let context = await Self.chordStopContext(.testDefault(autoPasteToActiveApp: true))
     let outcome = KernelFinalizationOutcome()
+    outcome.transcript = Transcript(text: "hello", processingTime: 0, backendType: .parakeet)
     var carried: ModifierReleaseGate.StopToken?
     let wiring = makeWiring(
       outcome: outcome, context: context,
@@ -540,6 +541,27 @@ import os
     #expect(await wiring.deliver("hello", .ordinary) == .pasted)
     #expect(carried == context.stopToken)
     #expect(outcome.chordModifierClear == .confirmed([.control]))
+    #expect(outcome.transcript?.metrics?.pasteModifierClear == "confirmed")
+    #expect(outcome.transcript?.metrics?.pasteCGEventFailure == nil, "the key route posted")
+  }
+
+  @Test("#5331: a key route refused by a held modifier reports its typed reason")
+  func heldModifierReasonReachesTheMetrics() async {
+    let context = KernelSessionContext()
+    context.config = .testDefault(autoPasteToActiveApp: true)
+    let outcome = KernelFinalizationOutcome()
+    outcome.transcript = Transcript(text: "hello", processingTime: 0, backendType: .parakeet)
+    let wiring = makeWiring(
+      outcome: outcome, context: context,
+      deliverPaste: { _ in
+        var result = Self.deliveredResult
+        result.cgEventFailure = .modifiersHeld
+        return result
+      })
+    _ = await wiring.deliver("hello", .ordinary)
+    #expect(outcome.pasteCGEventFailure == .modifiersHeld)
+    #expect(outcome.transcript?.metrics?.pasteCGEventFailure == "modifiers_held")
+    #expect(outcome.transcript?.metrics?.pasteModifierClear == nil, "no chord stop")
   }
 
   @Test("#5331: a copy-only take reads its stop's clear; a take without a chord stop reads none")
@@ -548,10 +570,13 @@ import os
       .testDefault(
         autoCopyToClipboard: false, autoPasteToActiveApp: false, copyOnlyByPreference: true))
     let outcome = KernelFinalizationOutcome()
+    outcome.transcript = Transcript(text: "hello", processingTime: 0, backendType: .parakeet)
     let wiring = makeWiring(
       outcome: outcome, context: context, copyToClipboard: { _, _ in true })
     _ = await wiring.deliver("hello", .ordinary)
     #expect(outcome.chordModifierClear == .some(.none))
+    #expect(outcome.transcript?.metrics?.pasteModifierClear == "none")
+    #expect(outcome.transcript?.metrics?.pasteCGEventFailure == nil)
 
     let plain = KernelSessionContext()
     plain.config = .testDefault(autoPasteToActiveApp: true)
