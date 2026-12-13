@@ -7,16 +7,18 @@
   --ew-st-window-bg: rgb(86.7% 83.5% 93.3% / 100%);
   --ew-st-text-primary: rgb(5.9% 3.9% 10.2% / 100%);
   --ew-st-text-secondary: rgb(29% 23.9% 37.6% / 100%);
-  --ew-st-text-tertiary: rgb(42% 36.9% 52.5% / 100%);
+  --ew-st-text-tertiary: rgb(39.1% 34.3% 48.9% / 100%);
+  --ew-st-graphic-quiet: rgb(42% 36.9% 52.5% / 100%);
+  --ew-st-graphic-warning: rgb(80% 43.9% 0% / 100%);
   --ew-st-text-body: rgb(20% 17.6% 27.8% / 100%);
-  --ew-st-accent: rgb(48.6% 22.7% 92.9% / 100%);
+  --ew-st-accent: rgb(44.2% 16.1% 92.3% / 100%);
   --ew-st-accent-light: rgb(48.6% 22.7% 92.9% / 9%);
   --ew-st-accent-solid: rgb(48.6% 22.7% 92.9% / 100%);
   --ew-st-accent-solid-hover: rgb(42.7% 15.7% 85.1% / 100%);
   --ew-st-toggle-on: rgb(0% 63.9% 40% / 100%);
   --ew-st-toggle-off: rgb(60.8% 55.7% 72.2% / 100%);
-  --ew-st-success: rgb(0% 63.9% 40% / 100%);
-  --ew-st-warning: rgb(80% 43.9% 0% / 100%);
+  --ew-st-success: rgb(0% 42.3% 26.5% / 100%);
+  --ew-st-warning: rgb(55.4% 30.4% 0% / 100%);
   --ew-st-warning-soft: rgb(80% 43.9% 0% / 10%);
   --ew-st-error: rgb(75.3% 22.4% 16.9% / 100%);
   --ew-st-speaker1: rgb(18.4% 43.5% 81.6% / 100%);
@@ -36,21 +38,21 @@
   --ew-ob-card-bg: rgb(100% 100% 100% / 100%);
   --ew-ob-text-primary: rgb(5.9% 3.9% 10.2% / 100%);
   --ew-ob-text-secondary: rgb(29% 23.9% 37.6% / 100%);
-  --ew-ob-text-tertiary: rgb(49% 43.5% 58.8% / 100%);
+  --ew-ob-text-tertiary: rgb(39.2% 34.6% 47.5% / 100%);
   --ew-ob-button-fill: rgb(5.9% 3.9% 10.2% / 100%);
   --ew-ob-keycap-top: rgb(100% 100% 100% / 100%);
   --ew-ob-accent: rgb(48.6% 22.7% 92.9% / 100%);
   --ew-ob-accent-soft: rgb(48.6% 22.7% 92.9% / 10%);
   --ew-ob-success: rgb(0% 78.4% 50.2% / 100%);
   --ew-ob-success-soft: rgb(0% 78.4% 50.2% / 10%);
-  --ew-ob-success-text: rgb(0% 54.1% 33.7% / 100%);
+  --ew-ob-success-text: rgb(0% 42.3% 26.3% / 100%);
   --ew-ob-warning: rgb(90.2% 76.1% 0% / 100%);
   --ew-ob-error: rgb(90.2% 14.5% 22.7% / 100%);
   --ew-ob-error-soft: rgb(90.2% 14.5% 22.7% / 10%);
   --ew-ob-border: rgb(54.1% 16.9% 88.6% / 6%);
   --ew-first-run-text-tertiary: rgb(40% 34.5% 50.2% / 100%);
-  --ew-first-run-success-text: rgb(0% 45.9% 29% / 100%);
-  --ew-first-run-error-text: rgb(78.4% 11.8% 19.2% / 100%);
+  --ew-first-run-success-text: rgb(0% 42.1% 26.6% / 100%);
+  --ew-first-run-error-text: rgb(71.8% 10.8% 17.6% / 100%);
   --ew-first-run-button-hover: rgb(16.9% 13.3% 25.1% / 100%);
   --ew-first-run-small-button-hover: rgb(16.9% 13.3% 25.1% / 100%);
   --ew-first-run-button-disabled: rgb(89% 87.1% 92.5% / 100%);
@@ -198,7 +200,9 @@
     --ew-st-window-bg: rgb(5.1% 4.3% 7.1% / 100%);
     --ew-st-text-primary: rgb(92.5% 91.4% 95.7% / 100%);
     --ew-st-text-secondary: rgb(66.7% 63.5% 74.9% / 100%);
-    --ew-st-text-tertiary: rgb(47.8% 44.7% 56.5% / 100%);
+    --ew-st-text-tertiary: rgb(57.4% 54.9% 64.5% / 100%);
+    --ew-st-graphic-quiet: rgb(47.8% 44.7% 56.5% / 100%);
+    --ew-st-graphic-warning: rgb(90.2% 71.8% 40% / 100%);
     --ew-st-text-body: rgb(83.5% 82% 88.6% / 100%);
     --ew-st-accent: rgb(65.5% 54.5% 98% / 100%);
     --ew-st-accent-light: rgb(65.5% 54.5% 98% / 16%);
@@ -227,7 +231,7 @@
     --ew-ob-card-bg: rgb(14.5% 12.2% 21.6% / 100%);
     --ew-ob-text-primary: rgb(91% 89.4% 94.5% / 100%);
     --ew-ob-text-secondary: rgb(66.7% 63.5% 74.9% / 100%);
-    --ew-ob-text-tertiary: rgb(47.8% 44.7% 56.5% / 100%);
+    --ew-ob-text-tertiary: rgb(57.4% 54.9% 64.5% / 100%);
     --ew-ob-button-fill: rgb(42% 31% 82% / 100%);
     --ew-ob-keycap-top: rgb(18% 15.5% 25.5% / 100%);
     --ew-ob-accent: rgb(65.5% 54.5% 98% / 100%);
@@ -260,7 +264,7 @@
     --ew-first-run-film-light-green: rgb(15.7% 78.4% 25.1% / 100%);
     --ew-first-run-film-slack: rgb(29% 8.2% 29.4% / 100%);
     --ew-first-run-film-mistake-wash: rgb(98.8% 33.7% 52.2% / 11%);
-    --ew-first-run-film-mistake-text: rgb(69.4% 15.3% 33.3% / 100%);
+    --ew-first-run-film-mistake-text: rgb(87.9% 45.2% 59.4% / 100%);
     --ew-first-run-film-mistake-strike: rgb(83.1% 26.3% 42% / 100%);
   }
 }
@@ -272,7 +276,9 @@
   --ew-st-window-bg: rgb(5.1% 4.3% 7.1% / 100%);
   --ew-st-text-primary: rgb(92.5% 91.4% 95.7% / 100%);
   --ew-st-text-secondary: rgb(66.7% 63.5% 74.9% / 100%);
-  --ew-st-text-tertiary: rgb(47.8% 44.7% 56.5% / 100%);
+  --ew-st-text-tertiary: rgb(57.4% 54.9% 64.5% / 100%);
+  --ew-st-graphic-quiet: rgb(47.8% 44.7% 56.5% / 100%);
+  --ew-st-graphic-warning: rgb(90.2% 71.8% 40% / 100%);
   --ew-st-text-body: rgb(83.5% 82% 88.6% / 100%);
   --ew-st-accent: rgb(65.5% 54.5% 98% / 100%);
   --ew-st-accent-light: rgb(65.5% 54.5% 98% / 16%);
@@ -301,7 +307,7 @@
   --ew-ob-card-bg: rgb(14.5% 12.2% 21.6% / 100%);
   --ew-ob-text-primary: rgb(91% 89.4% 94.5% / 100%);
   --ew-ob-text-secondary: rgb(66.7% 63.5% 74.9% / 100%);
-  --ew-ob-text-tertiary: rgb(47.8% 44.7% 56.5% / 100%);
+  --ew-ob-text-tertiary: rgb(57.4% 54.9% 64.5% / 100%);
   --ew-ob-button-fill: rgb(42% 31% 82% / 100%);
   --ew-ob-keycap-top: rgb(18% 15.5% 25.5% / 100%);
   --ew-ob-accent: rgb(65.5% 54.5% 98% / 100%);
@@ -334,7 +340,7 @@
   --ew-first-run-film-light-green: rgb(15.7% 78.4% 25.1% / 100%);
   --ew-first-run-film-slack: rgb(29% 8.2% 29.4% / 100%);
   --ew-first-run-film-mistake-wash: rgb(98.8% 33.7% 52.2% / 11%);
-  --ew-first-run-film-mistake-text: rgb(69.4% 15.3% 33.3% / 100%);
+  --ew-first-run-film-mistake-text: rgb(87.9% 45.2% 59.4% / 100%);
   --ew-first-run-film-mistake-strike: rgb(83.1% 26.3% 42% / 100%);
 }
 /* END GENERATED. Hand-written part classes below use only the variables above. */
@@ -519,7 +525,7 @@
 .ew-pill-rail { display: inline-flex; gap: 3px; }
 .ew-pill-rail i { width: 4px; height: 4px; border-radius: 50%; background: var(--ew-rainbow-7); }
 .ew-pill-tag { font: 600 13px var(--ew-font-st-body-family); padding: 6px 12px; border-radius: 999px; white-space: nowrap;
-  background: rgb(from var(--ew-white) r g b / 6%); color: var(--ew-st-text-tertiary); }
+  background: rgb(from var(--ew-white) r g b / 6%); color: rgb(from var(--ew-white) r g b / 88%); }
 .ew-pill--well { border-radius: 16px; background: var(--ew-st-section-bg); color: var(--ew-st-text-primary);
   box-shadow: inset 0 0 0 0.5px var(--ew-st-divider); width: 400px; justify-content: space-between; }
 /* Pill states: locked Capsule (round, bigger lips), a notice or the words under the clock row. */

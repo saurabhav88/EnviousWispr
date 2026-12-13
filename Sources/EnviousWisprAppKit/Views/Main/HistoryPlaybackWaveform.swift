@@ -21,7 +21,7 @@ struct HistoryPlaybackWaveform: View {
         let x = (CGFloat(index) + 0.5) * slot
         let height = DesignSpacing.xxs + CGFloat(level) * (size.height - DesignSpacing.xxs)
         let bar = CGRect(x: x - width / 2, y: (size.height - height) / 2, width: width, height: height)
-        let tint = x <= fraction * size.width ? Color.stAccent : Color.stTextTertiary
+        let tint = x <= fraction * size.width ? Color.stAccent : Color.stGraphicQuiet
         context.fill(Path(roundedRect: bar, cornerRadius: width / 2), with: .color(tint))
       }
     }

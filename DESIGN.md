@@ -23,7 +23,8 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
   "reasons": {
     "colors": [
       "Settings palette: Each token pairs the exact light value shipped before #1047 with a dark night-comfort value (low-chroma surfaces, off-white text, desaturated lavender accent, muted semantics). Consumers read these statics unchanged, so the whole window adapts when `NSApp.appearance` flips.",
-      "Onboarding palette: #1047: each token pairs the exact pre-dark light value with a dark night-comfort value via `Color.stDynamic`. `obRainbow` is the brand signature and stays vivid in both modes. `obButtonFill` / `obKeycapTop` are new role tokens (see note below) that resolve a light/dark conflict: `obTextPrimary` was doubling as both heading text AND a primary-button background with white text — inverting it would make that white text vanish on dark, so the button-fill role is now its own token."
+      "Onboarding palette: #1047: each token pairs the exact pre-dark light value with a dark night-comfort value via `Color.stDynamic`. `obRainbow` is the brand signature and stays vivid in both modes. `obButtonFill` / `obKeycapTop` are new role tokens (see note below) that resolve a light/dark conflict: `obTextPrimary` was doubling as both heading text AND a primary-button background with white text — inverting it would make that white text vanish on dark, so the button-fill role is now its own token.",
+      "Text contrast: #4804 (founder 2026-12-13) moved the quiet, accent link, status and setup text colors along their own hue until each reaches at least 4.6:1 on every surface it sits on, so small text meets WCAG AA (4.5:1)."
     ],
     "fonts": [
       "One small type scale, four roles, used across every Settings page: stSectionHeader — the small uppercased eyebrow above a card/group. stRowTitle — the lead line of a row (control name, engine name). stBody — descriptions + explainer paragraphs (the reading copy). stHelper — captions, hints, status, footnotes (the quiet microcopy). Hierarchy comes from SIZE + WEIGHT, not colour: titles and body share the near-white primary colour so a page never has a bright paragraph shouting over a dim title. Only stHelper steps down to a quieter colour.",
@@ -58,8 +59,18 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Settings text", "usage": "Secondary text (#4a3d60 / #aaa2bf)."
     },
     "Color.stTextTertiary": {
+      "light": [0.391, 0.343, 0.489, 1], "dark": [0.574, 0.549, 0.645, 1],
+      "group": "Settings text", "usage": "Quiet text and disabled labels (#64577d / #928ca4)."
+    },
+    "Color.stGraphicQuiet": {
       "light": [0.420, 0.369, 0.525, 1], "dark": [0.478, 0.447, 0.565, 1],
-      "group": "Settings text", "usage": "Quiet text and disabled labels (#6b5e86 / #7a7290)."
+      "group": "Settings text", "usage": "Quiet grey for bars in graphics, never text: History playback bars not yet played, the memory-in-use bar and its legend dot on model size cards (#6b5e86 / #7a7290).",
+      "note": "Keeps the pre-#4804 quiet grey for bars drawn next to stAccent or stWarning bars, so the two stay easy to tell apart after stTextTertiary was raised for text contrast."
+    },
+    "Color.stGraphicWarning": {
+      "light": [0.800, 0.439, 0.0, 1], "dark": [0.902, 0.718, 0.400, 1],
+      "group": "Settings status", "usage": "Warning orange for bars and dots in graphics, never text: the warned size bar and its legend dot on model size cards (#cc7000 / #e6b766).",
+      "note": "Keeps the pre-#4804 warning orange where it is drawn beside an stGraphicQuiet bar, so the two stay easy to tell apart after stWarning was darkened for text contrast."
     },
     "Color.stTextBody": {
       "light": [0.200, 0.176, 0.278, 1], "dark": [0.835, 0.820, 0.886, 1],
@@ -67,8 +78,8 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "note": "Reading-copy body: a \"whiter grey\" — clearly brighter than the secondary grey (which the founder disliked), sitting just under the near-white primary of labels/titles so descriptions read calm but not dim (#1296 pass)."
     },
     "Color.stAccent": {
-      "light": [0.486, 0.227, 0.929, 1], "dark": [0.655, 0.545, 0.980, 1],
-      "group": "Settings accent", "usage": "Brand purple for TEXT and OUTLINES only (#7c3aed / #a78bfa)."
+      "light": [0.442, 0.161, 0.923, 1], "dark": [0.655, 0.545, 0.980, 1],
+      "group": "Settings accent", "usage": "Brand purple for TEXT and OUTLINES only (#7129eb / #a78bfa). Light is one step deeper than the brand #7c3aed so link text passes 4.5:1 (#4804)."
     },
     "Color.stAccentLight": {
       "light": [0.486, 0.227, 0.929, 0.09], "dark": [0.655, 0.545, 0.980, 0.16],
@@ -93,12 +104,12 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Settings toggle", "usage": "Switch track when off (#9b8eb8 / #4a4360)."
     },
     "Color.stSuccess": {
-      "light": [0.0, 0.639, 0.400, 1], "dark": [0.361, 0.788, 0.604, 1],
-      "group": "Settings status", "usage": "Success. Status (semantic — use these, not raw .red/.green/.orange) (#00a366 / #5cc99a)."
+      "light": [0, 0.423, 0.265, 1], "dark": [0.361, 0.788, 0.604, 1],
+      "group": "Settings status", "usage": "Success. Status (semantic — use these, not raw .red/.green/.orange) (#006c44 / #5cc99a)."
     },
     "Color.stWarning": {
-      "light": [0.800, 0.439, 0.0, 1], "dark": [0.902, 0.718, 0.400, 1],
-      "group": "Settings status", "usage": "Warning (#cc7000 / #e6b766)."
+      "light": [0.554, 0.304, 0, 1], "dark": [0.902, 0.718, 0.400, 1],
+      "group": "Settings status", "usage": "Warning (#8d4e00 / #e6b766)."
     },
     "Color.stWarningSoft": {
       "light": [0.800, 0.439, 0.0, 0.10], "dark": [0.902, 0.718, 0.400, 0.14],
@@ -182,7 +193,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Onboarding text", "usage": "Onboarding secondary text."
     },
     "Color.obTextTertiary": {
-      "light": [0.490, 0.435, 0.588, 1], "dark": [0.478, 0.447, 0.565, 1],
+      "light": [0.392, 0.346, 0.475, 1], "dark": [0.574, 0.549, 0.645, 1],
       "group": "Onboarding text", "usage": "Onboarding quiet text."
     },
     "Color.obButtonFill": {
@@ -212,7 +223,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Onboarding semantic", "usage": "Onboarding success wash."
     },
     "Color.obSuccessText": {
-      "light": [0.0, 0.541, 0.337, 1], "dark": [0.361, 0.788, 0.604, 1],
+      "light": [0, 0.423, 0.263, 1], "dark": [0.361, 0.788, 0.604, 1],
       "group": "Onboarding semantic", "usage": "Onboarding success text."
     },
     "Color.obWarning": {
@@ -232,8 +243,8 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Onboarding borders", "usage": "Onboarding card borders."
     },
     "Color.firstRunTextTertiary": {"light": [0.4, 0.345, 0.502, 1], "dark": [0.627, 0.596, 0.714, 1], "group": "First-run Setup", "usage": "Setup quiet text (eyebrows, hints). Mockup t3, raised from obTextTertiary to pass 4.5:1 on obSurface and obCardBg in both modes."},
-    "Color.firstRunSuccessText": {"light": [0.0, 0.459, 0.29, 1], "dark": [0.361, 0.788, 0.604, 1], "group": "First-run Setup", "usage": "Setup success text (key valid, checks). Mockup success-text, 4.5:1 on light cards."},
-    "Color.firstRunErrorText": {"light": [0.784, 0.118, 0.192, 1], "dark": [0.937, 0.486, 0.537, 1], "group": "First-run Setup", "usage": "Setup error text (failed key check, download stopped). Mockup error-text, 4.5:1."},
+    "Color.firstRunSuccessText": {"light": [0, 0.421, 0.266, 1], "dark": [0.361, 0.788, 0.604, 1], "group": "First-run Setup", "usage": "Setup success text (key valid, checks). Mockup success-text, 4.5:1 on light cards."},
+    "Color.firstRunErrorText": {"light": [0.718, 0.108, 0.176, 1], "dark": [0.937, 0.486, 0.537, 1], "group": "First-run Setup", "usage": "Setup error text (failed key check, download stopped). Mockup error-text, 4.5:1."},
     "Color.firstRunButtonHover": {"light": [0.169, 0.133, 0.251, 1], "dark": [0.486, 0.38, 0.871, 1], "group": "First-run Setup", "usage": "Setup primary button fill while hovered."},
     "Color.firstRunSmallButtonHover": {"light": [0.169, 0.133, 0.251, 1], "dark": [0.745, 0.659, 1.0, 1], "group": "First-run Setup", "usage": "Setup small accent button fill while hovered (permission and recovery buttons). Dark is lighter than obAccent so firstRunOnAccent text keeps 9.0:1; firstRunButtonHover gave 4.07:1 there (#4590)."},
     "Color.firstRunButtonDisabled": {"light": [0.89, 0.871, 0.925, 1], "dark": [0.212, 0.188, 0.278, 1], "group": "First-run Setup", "usage": "Setup primary button fill while it cannot be pressed."},
@@ -252,7 +263,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
     "Color.firstRunFilmLightGreen": {"light": [0.157, 0.784, 0.251, 1.0], "dark": [0.157, 0.784, 0.251, 1.0], "group": "First-run film (film scenes only)", "usage": "Film active window zoom light (gen_film.py lights nth-child(3) #28C840)."},
     "Color.firstRunFilmSlack": {"light": [0.29, 0.082, 0.294, 1.0], "dark": [0.29, 0.082, 0.294, 1.0], "group": "First-run film (film scenes only)", "usage": "Film Slack window sidebar (gen_film.py slack mwin #4A154B)."},
     "Color.firstRunFilmMistakeWash": {"light": [0.988, 0.337, 0.522, 0.11], "dark": [0.988, 0.337, 0.522, 0.11], "group": "First-run film (film scenes only)", "usage": "Film wash behind the misheard word (mockup #fc56851c)."},
-    "Color.firstRunFilmMistakeText": {"light": [0.694, 0.153, 0.333, 1.0], "dark": [0.694, 0.153, 0.333, 1.0], "group": "First-run film (film scenes only)", "usage": "Film misheard word text (mockup #b12755)."},
+    "Color.firstRunFilmMistakeText": {"light": [0.694, 0.153, 0.333, 1.0], "dark": [0.879, 0.452, 0.594, 1], "group": "First-run film (film scenes only)", "usage": "Film misheard word text (mockup #b12755; dark raised to #e07397 for 4.5:1 on the washed card, #4804)."},
     "Color.firstRunFilmMistakeStrike": {"light": [0.831, 0.263, 0.42, 1.0], "dark": [0.831, 0.263, 0.42, 1.0], "group": "First-run film (film scenes only)", "usage": "Film line through the misheard word (mockup #d4436b)."}
   },
   "fonts": {

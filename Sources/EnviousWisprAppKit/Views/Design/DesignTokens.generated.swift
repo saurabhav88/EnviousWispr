@@ -8,6 +8,8 @@ import SwiftUI
 // Settings palette: Each token pairs the exact light value shipped before #1047 with a dark night-comfort value (low-chroma surfaces, off-white text, desaturated lavender accent, muted semantics). Consumers read these statics unchanged, so the whole window adapts when `NSApp.appearance` flips.
 //
 // Onboarding palette: #1047: each token pairs the exact pre-dark light value with a dark night-comfort value via `Color.stDynamic`. `obRainbow` is the brand signature and stays vivid in both modes. `obButtonFill` / `obKeycapTop` are new role tokens (see note below) that resolve a light/dark conflict: `obTextPrimary` was doubling as both heading text AND a primary-button background with white text — inverting it would make that white text vanish on dark, so the button-fill role is now its own token.
+//
+// Text contrast: #4804 (founder 2026-12-13) moved the quiet, accent link, status and setup text colors along their own hue until each reaches at least 4.6:1 on every surface it sits on, so small text meets WCAG AA (4.5:1).
 
 extension Color {
   // Settings surfaces
@@ -34,18 +36,30 @@ extension Color {
   /// Secondary text (#4a3d60 / #aaa2bf).
   static let stTextSecondary = stDynamic(
     lightRGB: (0.29, 0.239, 0.376, 1), darkRGB: (0.667, 0.635, 0.749, 1))
-  /// Quiet text and disabled labels (#6b5e86 / #7a7290).
+  /// Quiet text and disabled labels (#64577d / #928ca4).
   static let stTextTertiary = stDynamic(
+    lightRGB: (0.391, 0.343, 0.489, 1), darkRGB: (0.574, 0.549, 0.645, 1))
+  /// Quiet grey for bars in graphics, never text: History playback bars not yet played, the memory-in-use bar and its legend dot on model size cards (#6b5e86 / #7a7290).
+  ///
+  /// Keeps the pre-#4804 quiet grey for bars drawn next to stAccent or stWarning bars, so the two stay easy to tell apart after stTextTertiary was raised for text contrast.
+  static let stGraphicQuiet = stDynamic(
     lightRGB: (0.42, 0.369, 0.525, 1), darkRGB: (0.478, 0.447, 0.565, 1))
+  // Settings status
+  /// Warning orange for bars and dots in graphics, never text: the warned size bar and its legend dot on model size cards (#cc7000 / #e6b766).
+  ///
+  /// Keeps the pre-#4804 warning orange where it is drawn beside an stGraphicQuiet bar, so the two stay easy to tell apart after stWarning was darkened for text contrast.
+  static let stGraphicWarning = stDynamic(
+    lightRGB: (0.8, 0.439, 0.0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
+  // Settings text
   /// Descriptions (#332d47 / #d5d1e2).
   ///
   /// Reading-copy body: a "whiter grey" — clearly brighter than the secondary grey (which the founder disliked), sitting just under the near-white primary of labels/titles so descriptions read calm but not dim (#1296 pass).
   static let stTextBody = stDynamic(
     lightRGB: (0.2, 0.176, 0.278, 1), darkRGB: (0.835, 0.82, 0.886, 1))
   // Settings accent
-  /// Brand purple for TEXT and OUTLINES only (#7c3aed / #a78bfa).
+  /// Brand purple for TEXT and OUTLINES only (#7129eb / #a78bfa). Light is one step deeper than the brand #7c3aed so link text passes 4.5:1 (#4804).
   static let stAccent = stDynamic(
-    lightRGB: (0.486, 0.227, 0.929, 1), darkRGB: (0.655, 0.545, 0.98, 1))
+    lightRGB: (0.442, 0.161, 0.923, 1), darkRGB: (0.655, 0.545, 0.98, 1))
   /// Faint accent wash behind outlined controls and badges.
   static let stAccentLight = stDynamic(
     lightRGB: (0.486, 0.227, 0.929, 0.09), darkRGB: (0.655, 0.545, 0.98, 0.16))
@@ -67,12 +81,12 @@ extension Color {
   static let stToggleOff = stDynamic(
     lightRGB: (0.608, 0.557, 0.722, 1), darkRGB: (0.29, 0.263, 0.376, 1))
   // Settings status
-  /// Success. Status (semantic — use these, not raw .red/.green/.orange) (#00a366 / #5cc99a).
+  /// Success. Status (semantic — use these, not raw .red/.green/.orange) (#006c44 / #5cc99a).
   static let stSuccess = stDynamic(
-    lightRGB: (0.0, 0.639, 0.4, 1), darkRGB: (0.361, 0.788, 0.604, 1))
-  /// Warning (#cc7000 / #e6b766).
+    lightRGB: (0, 0.423, 0.265, 1), darkRGB: (0.361, 0.788, 0.604, 1))
+  /// Warning (#8d4e00 / #e6b766).
   static let stWarning = stDynamic(
-    lightRGB: (0.8, 0.439, 0.0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
+    lightRGB: (0.554, 0.304, 0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
   /// Warning wash behind warning notices.
   static let stWarningSoft = stDynamic(
     lightRGB: (0.8, 0.439, 0.0, 0.1), darkRGB: (0.902, 0.718, 0.4, 0.14))
@@ -150,7 +164,7 @@ extension Color {
     lightRGB: (0.29, 0.239, 0.376, 1), darkRGB: (0.667, 0.635, 0.749, 1))
   /// Onboarding quiet text.
   static let obTextTertiary = stDynamic(
-    lightRGB: (0.49, 0.435, 0.588, 1), darkRGB: (0.478, 0.447, 0.565, 1))
+    lightRGB: (0.392, 0.346, 0.475, 1), darkRGB: (0.574, 0.549, 0.645, 1))
   /// Primary onboarding button fill.
   ///
   /// Primary button fill — dark in light mode (near-black brand fill), a rich purple in dark mode. White button text reads on both (≈5.8:1 on dark).
@@ -177,7 +191,7 @@ extension Color {
     lightRGB: (0.0, 0.784, 0.502, 0.1), darkRGB: (0.361, 0.788, 0.604, 0.16))
   /// Onboarding success text.
   static let obSuccessText = stDynamic(
-    lightRGB: (0.0, 0.541, 0.337, 1), darkRGB: (0.361, 0.788, 0.604, 1))
+    lightRGB: (0, 0.423, 0.263, 1), darkRGB: (0.361, 0.788, 0.604, 1))
   /// Onboarding warning.
   static let obWarning = stDynamic(
     lightRGB: (0.902, 0.761, 0.0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
@@ -197,10 +211,10 @@ extension Color {
     lightRGB: (0.4, 0.345, 0.502, 1), darkRGB: (0.627, 0.596, 0.714, 1))
   /// Setup success text (key valid, checks). Mockup success-text, 4.5:1 on light cards.
   static let firstRunSuccessText = stDynamic(
-    lightRGB: (0.0, 0.459, 0.29, 1), darkRGB: (0.361, 0.788, 0.604, 1))
+    lightRGB: (0, 0.421, 0.266, 1), darkRGB: (0.361, 0.788, 0.604, 1))
   /// Setup error text (failed key check, download stopped). Mockup error-text, 4.5:1.
   static let firstRunErrorText = stDynamic(
-    lightRGB: (0.784, 0.118, 0.192, 1), darkRGB: (0.937, 0.486, 0.537, 1))
+    lightRGB: (0.718, 0.108, 0.176, 1), darkRGB: (0.937, 0.486, 0.537, 1))
   /// Setup primary button fill while hovered.
   static let firstRunButtonHover = stDynamic(
     lightRGB: (0.169, 0.133, 0.251, 1), darkRGB: (0.486, 0.38, 0.871, 1))
@@ -256,9 +270,9 @@ extension Color {
   /// Film wash behind the misheard word (mockup #fc56851c).
   static let firstRunFilmMistakeWash = stDynamic(
     lightRGB: (0.988, 0.337, 0.522, 0.11), darkRGB: (0.988, 0.337, 0.522, 0.11))
-  /// Film misheard word text (mockup #b12755).
+  /// Film misheard word text (mockup #b12755; dark raised to #e07397 for 4.5:1 on the washed card, #4804).
   static let firstRunFilmMistakeText = stDynamic(
-    lightRGB: (0.694, 0.153, 0.333, 1.0), darkRGB: (0.694, 0.153, 0.333, 1.0))
+    lightRGB: (0.694, 0.153, 0.333, 1.0), darkRGB: (0.879, 0.452, 0.594, 1))
   /// Film line through the misheard word (mockup #d4436b).
   static let firstRunFilmMistakeStrike = stDynamic(
     lightRGB: (0.831, 0.263, 0.42, 1.0), darkRGB: (0.831, 0.263, 0.42, 1.0))
