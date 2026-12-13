@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "en",
+    "words": [
+      "compact",
+      "small",
+      "logo",
+      "lips"
+    ],
+    "phrases": [
+      "use the small recording pill with a timer",
+      "choose the recording pill with the rainbow lips logo"
+    ]
+  }
+}

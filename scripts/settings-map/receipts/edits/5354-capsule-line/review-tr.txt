@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "tr",
+    "title": "Kapsül",
+    "words": [
+      "küçük kayıt göstergesi",
+      "gökkuşağı logosu",
+      "renkli dudaklar"
+    ],
+    "phrases": [
+      "gökkuşağı logolu küçük kayıt göstergesi",
+      "süreyi gösteren küçük kayıt kapsülü"
+    ]
+  }
+}

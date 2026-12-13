@@ -1,0 +1,14 @@
+{
+  "pillStyle.capsule": {
+    "language": "sl",
+    "title": "Kapsula",
+    "words": [
+      "snemalna kapsula",
+      "mavrični logotip",
+      "mavrične ustnice"
+    ],
+    "phrases": [
+      "majhen kazalnik snemanja z mavričnim logotipom in časovnikom"
+    ]
+  }
+}

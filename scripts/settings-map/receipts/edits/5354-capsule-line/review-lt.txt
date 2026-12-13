@@ -1,0 +1,16 @@
+{
+  "pillStyle.capsule": {
+    "language": "lt",
+    "title": "Kapsulė",
+    "words": [
+      "mažas indikatorius",
+      "kompaktiškas indikatorius",
+      "vaivorykštės spalvų logotipas",
+      "vaivorykštės spalvų lūpos"
+    ],
+    "phrases": [
+      "mažas įrašymo indikatorius su laikmačiu",
+      "įrašymo kapsulė su vaivorykštės spalvų logotipu ir laikmačiu"
+    ]
+  }
+}

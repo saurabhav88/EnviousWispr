@@ -210,7 +210,7 @@ struct SettingsSearchPlaceVectorsTests {
         withWords: [String]
       )] = [
         (
-          query: "restore clipboard", snapshot: "en", scoreBits: 0x9422_6bc9_7287_60b6,
+          query: "restore clipboard", snapshot: "en", scoreBits: 0x0db9_742a_2acb_d658,
           meaningOnly: ["restoreClipboard", "quickAddClipboardFallback"],
           withWords: [
             "showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de",
@@ -219,7 +219,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "de+en",
-          scoreBits: 0xc0f3_0ccb_a8dc_4187,
+          scoreBits: 0xb333_5508_05f9_46da,
           meaningOnly: [
             "restoreClipboard", "dictation.tab.clipboard", "automaticDictationPaste",
             "quickAddClipboardFallback",
@@ -232,7 +232,7 @@ struct SettingsSearchPlaceVectorsTests {
         ),
         (
           query: "Zwischenablage wiederherstellen", snapshot: "en-names",
-          scoreBits: 0x9cb5_adcf_d445_7f7a, meaningOnly: [],
+          scoreBits: 0xbea1_917b_72cf_122b, meaningOnly: [],
           withWords: ["showInDock", "theme", "startWordLanguage.fr", "startWordLanguage.de"]
         ),
       ]

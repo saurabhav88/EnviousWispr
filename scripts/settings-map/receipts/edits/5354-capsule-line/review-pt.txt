@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "pt",
+    "title": "Cápsula",
+    "words": [
+      "indicador compacto",
+      "logo arco-íris",
+      "lábios coloridos"
+    ],
+    "phrases": [
+      "usar o indicador de gravação pequeno com cronômetro",
+      "usar a cápsula com o logo de lábios coloridos"
+    ]
+  }
+}

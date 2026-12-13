@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "pl",
+    "title": "Kapsułka",
+    "words": [
+      "capsule",
+      "tęczowe logo",
+      "tęczowe usta"
+    ],
+    "phrases": [
+      "mały wskaźnik nagrywania z tęczowym logo",
+      "kapsułka z licznikiem czasu nagrywania"
+    ]
+  }
+}

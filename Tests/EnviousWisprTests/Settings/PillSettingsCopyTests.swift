@@ -25,7 +25,7 @@ struct PillSettingsCopyTests {
       Copy.styleHelp,
       "Capsule and Level Rail show volume. Reading Well shows words and turns Live Preview on."
     ),
-    "capsuleShort": (Copy.capsuleShort, "A compact pill with a dot and level meter."),
+    "capsuleShort": (Copy.capsuleShort, "A compact pill with the rainbow mark and a timer."),
     "levelRailShort": (Copy.levelRailShort, "A slim rail that follows your volume."),
     "readingWellShort": (Copy.readingWellShort, "Shows words as you speak. Turns Live Preview on."),
   ]
@@ -40,7 +40,7 @@ struct PillSettingsCopyTests {
   @Test("each design shows its own short line, and every short line fits")
   func shortLinesPerDesign() {
     let byDesign: [RecordingPillDesign: String] = [
-      .classic: "A compact pill with a dot and level meter.",
+      .classic: "A compact pill with the rainbow mark and a timer.",
       .levelRail: "A slim rail that follows your volume.",
       .readingWell: "Shows words as you speak. Turns Live Preview on.",
     ]

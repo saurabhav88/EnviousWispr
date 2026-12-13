@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "ro",
+    "title": "Capsulă",
+    "words": [
+      "indicator compact",
+      "siglă curcubeu",
+      "buze colorate"
+    ],
+    "phrases": [
+      "indicatorul mic de înregistrare cu sigla curcubeu și cronometru",
+      "capsula cu buze în culorile curcubeului"
+    ]
+  }
+}

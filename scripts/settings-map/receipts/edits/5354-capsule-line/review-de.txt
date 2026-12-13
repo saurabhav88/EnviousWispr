@@ -1,0 +1,14 @@
+{
+  "pillStyle.capsule": {
+    "language": "de",
+    "words": [
+      "kompakt",
+      "Regenbogenlogo",
+      "Regenbogenlippen"
+    ],
+    "phrases": [
+      "wähle die kleine Aufnahmeanzeige mit Regenbogenlogo und Timer",
+      "zeig mir die kompakte Aufnahmeanzeige mit den bunten Lippen"
+    ]
+  }
+}

@@ -199,8 +199,8 @@ struct DesignRenderHarness {
       JSONSerialization.jsonObject(with: Data(contentsOf: catalogURL)) as? [String: Any])
     let strings = try #require(json["strings"] as? [String: Any])
     let drafts = [
-      "A compact pill with a dot and level meter.":
-        "Eine kompakte Anzeige mit Punkt und Pegelmesser.",
+      "A compact pill with the rainbow mark and a timer.":
+        "Eine kompakte Kapsel mit Regenbogensymbol und Timer.",
       "A slim rail that follows your volume.": "Ein schmaler Balken, der deiner Lautstärke folgt.",
       "Shows words as you speak. Turns Live Preview on.":
         "Zeigt Wörter beim Sprechen. Aktiviert die Live-Vorschau.",

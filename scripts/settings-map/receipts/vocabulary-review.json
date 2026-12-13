@@ -356,8 +356,8 @@
     }
   ],
   "resource": {
-    "sha256": "3a4bd2a65e22602746497ee1b9f7278bd9d3c017865007a64f6b4d2454eb971f",
-    "bytes": 1994783
+    "sha256": "d5664a5b7acb6bcd093e87b29fc1e7b70e1eaa5aa8d3bbfa0fea3b8df954807e",
+    "bytes": 1997121
   },
   "sources": [
     {
@@ -641,7 +641,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "174ba40f2ebb09724c551274ab2ba05c250cef3945ac39993d131eeca4babed3",
+      "contentSHA256": "1d91e03a19c4b1f59aa41a83c187a5a2c887030c46969b692d74881be60eaa60",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2105,13 +2105,29 @@
             "sha256": "8931474259892a795be1236d7cea2b06f694bb8b1ab77549a3ed2833f97a47dd"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ar.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-ar.txt",
+            "sha256": "d96826e420911743711b0d332c5d115999833eeda87208bea0692df8ec7e9722"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-ar.txt",
+            "sha256": "c376247e9dbe253da9f3e5d04c39833de243a77d6baf96cd8edc3d33b17da609"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "d5941610ddf5ea898aa6aa1d70744d3533a49a941da57e07dc2ff58a55ec465e",
+      "contentSHA256": "dd4c11fffd4167fffd318b485f982b0fe3d3680fdcacf4cfcc28058d98eb942f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3566,13 +3582,29 @@
             "sha256": "828302050792011f8fcad570eb2303a184e9c8e0a28fc4a037a4473f5608e814"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-bg.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-bg.txt",
+            "sha256": "793e176783dcab1dc9d8772b8624002b35801107f5282073a39566cb6228b349"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-bg.txt",
+            "sha256": "27a0cb5cc547e09110bf7fb779a27e9726219702795793ff5d8a9f057e63c187"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "8bf47a760d2f2177caed609b18a460a7742168aee99cedaa4357cfa5cdbee384",
+      "contentSHA256": "658823db379904e66403cd2819db6575185dc9b1069d1bf26f40528851d10138",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -5027,13 +5059,29 @@
             "sha256": "e57cf230168d6ab19aa2e21996754d852f1a6f6305b009fc221dfbaf2248e95e"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-cs.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-cs.txt",
+            "sha256": "e9912598a852b4d09a73e2d766c8a90e2fe1e37ad27d733974522850cb8a37c2"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-cs.txt",
+            "sha256": "ac5fd81604a51b0fca6874e7f49a4bff98b92d4b7604fbbde2e55a31b925767d"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "fa7c60d75d5a991449e389c5769f99ed79470e602c21922760e35ef536fdd493",
+      "contentSHA256": "35beab712c17872c78e266a3da8915358521c82f9f6ed53861fd019bff434072",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6488,13 +6536,29 @@
             "sha256": "4148daa08e7b14eb87b4da33667ccd9662056ce91c551867b64de33d8109a9e6"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-da.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-da.txt",
+            "sha256": "def67b264541955b2aef801e04b82cd5fc421dd0411dbd31237dcb1d252ac0e0"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-da.txt",
+            "sha256": "9bab06bb9f0eef568b3b5db79a6d672e076cbc62ef12d5dd22eaefa8f7e274c7"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "f95c951cf9ed976e639ce075d80a2f7229abdff1781e27177d73f163ec2b5b5f",
+      "contentSHA256": "4b05dbaadf27d0c2a8715c1921e231071c2ce8a5581478e29379a2baaaf24c9a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8294,13 +8358,33 @@
             "sha256": "389016b5a7a41c57d48c267daf81502f74e50bb6a205fc4e5d345216c66ab54d"
           },
           "disposition": "Adopted focused German Sticky Keys search terms (Einfingerbedienung, Sticky Keys, eingerastete Taste) and du-form queries without generic shortcut collisions."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-de.txt",
+            "sha256": "86fe95cbc706cdbf683cd37c6dad2f71966af0ef26f4bf9f2b44cb7422eb1aa5"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-de.txt",
+            "sha256": "42c35e01a392b4fe446d7b47b17930cab1602d43136f360bd99bac6aeaa20cc3"
+          },
+          "council": {
+            "path": "edits/5354-capsule-line/council-digest.md",
+            "sha256": "6c518c9d51b01d69d837ac69055936c6456c31dd740d6c1d942a92d6261682ec"
+          },
+          "disposition": "Adopted after the GPT + Gemini council review (gpt-6-2-sol + gemini-4-hydrogen, session ew-5354-capsule-line-l10n-2026-12-13) aligned the block with the app's own words; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "29ab321262eb0b4e8cd43e949e67f07bbd2ed8cf891c4b3a7ea563c04543492f",
+      "contentSHA256": "10930fa42e903aa91f982b5d28414af31b4454c3ea6c063febd9126dd546ae83",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9764,13 +9848,29 @@
             "sha256": "256d751cf28eba321b022d819212bbab1ec29742698a4fdc169fa7eab4425e2d"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-el.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-el.txt",
+            "sha256": "3970cec728747eae73482bcc3a5313270bb1ed237e7c34f4138b314b66449fed"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-el.txt",
+            "sha256": "8aaa90b0bc78f122e9b1b282a141e48168f6bdb8196881df42bf7358b2e15e2d"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "0ea460269c47b8eeec9718ef5db941a6263e5db235ee10d394dabfdddb6ab9c1",
+      "contentSHA256": "9d1fa62992bf7d16a111078845b1b98ccc96c3832214c3925be13d2a21b0f3c2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11259,13 +11359,29 @@
             "sha256": "6b4ef59dc5d7ac350a3ff61b617609bbd4be2b1d6702676f8d0b7be92d34a6e8"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-en.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-en.txt",
+            "sha256": "199f52fecd465e91d96ef04d7948f05cad5957879f382f286cf1a6c1fb2ff965"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-en.txt",
+            "sha256": "dd6583c0e485e8f8752e5866e9e9e18c6047fb8c3ad87bdaf3cb429e65b29345"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "90cb7f0e30563f39845afcd6b6d0713a1c963f5db335459b04b2dcdc119adae3",
+      "contentSHA256": "6e81440f7d8f4de4bd4e7a115403ddac74f41692ef8762dd1312c17ce4921aa5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12762,13 +12878,33 @@
             "sha256": "a5b68571757b466bb16b87d15f77b47e8d26b54cd8e3eb6eb9950e31b82bbf1d"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-es.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-es.txt",
+            "sha256": "fa1cb5655ffb2315b7e569f31b090e3259bcfe1dafd56c19219c621262303f78"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-es.txt",
+            "sha256": "05e43c76797a09eca47f001429c2588ab0a38d5bad3a8639bfcf10294ebf2048"
+          },
+          "council": {
+            "path": "edits/5354-capsule-line/council-digest.md",
+            "sha256": "6c518c9d51b01d69d837ac69055936c6456c31dd740d6c1d942a92d6261682ec"
+          },
+          "disposition": "Adopted after the GPT + Gemini council review (gpt-6-2-sol + gemini-4-hydrogen, session ew-5354-capsule-line-l10n-2026-12-13) aligned the block with the app's own words; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "cb828593f625c5ddaf8cd7b676e47d4716436d348ebd754e887608e3f7b5704c",
+      "contentSHA256": "a14655f2bfbcd44a8d0faeab867829d7f6a8b7c48cf55e7e7e11948702fc31da",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14223,13 +14359,29 @@
             "sha256": "5abdc582b35b0d2ac2d9c68a072b9fe6af1f8c2febdd482ec1c387c6ca901779"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-et.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-et.txt",
+            "sha256": "748228347df1400d2c47d5a9b9fcc15eed78f6b6a70284be6770d545efddab2a"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-et.txt",
+            "sha256": "0a67d1f9bcf79f132839b7248c295309dd64973d30cdc538a038f332c823d118"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "9141f0f149631258b32d6048e2810252642975b74f1bd5a44b309c040b15e752",
+      "contentSHA256": "9a8fcb1258a6a5388678ae3d917deedc3ced1849c9a0592857875a20e4e6c6a8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15684,13 +15836,29 @@
             "sha256": "423b009f4b8fd96b9ffd78f52351075c3475c68e14711e254d3bb4846278da4a"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-fi.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-fi.txt",
+            "sha256": "21b4a77ad0dc95e94660523f285e0f96e4539d7b17eebb290e138b079447dcc6"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-fi.txt",
+            "sha256": "cadb562f17633e03e384ba9e5458f606eaaf9527b2ace1f378ec2d653e35cd97"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "93da3bb0fa8dae059c9649fb6a8696697c769dd9f03da5157c7085c32fd18143",
+      "contentSHA256": "f6370288e67510774eba0b46cdd8a4e9dc14e35e8fa13f7607b3cdfd287ab851",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17178,13 +17346,33 @@
             "sha256": "5360f9af99d04cbc139c9b236f439dc864de877a1b6c2ef9c244e6ed048228ca"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-fr.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-fr.txt",
+            "sha256": "bcf282f96c6bc4027d9e9e72d584d499bdc2fbb3135b04fa7a585e81ad52f5ca"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-fr.txt",
+            "sha256": "b165faaf1e7361787a6c0867970caffa63cd389293ed62e3d598541c6bf6b3a4"
+          },
+          "council": {
+            "path": "edits/5354-capsule-line/council-digest.md",
+            "sha256": "6c518c9d51b01d69d837ac69055936c6456c31dd740d6c1d942a92d6261682ec"
+          },
+          "disposition": "Adopted after the GPT + Gemini council review (gpt-6-2-sol + gemini-4-hydrogen, session ew-5354-capsule-line-l10n-2026-12-13) aligned the block with the app's own words; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "17bb83eecee9bd9ad1bcafc4f8fdb4cee1a20a5691d17f3606e0cc6fc2d31789",
+      "contentSHA256": "2908d1faf07df72beba9c28599d877fca8f8316a5c2ac0fd4fd5c326e4bda262",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18639,13 +18827,29 @@
             "sha256": "b8095107267f97c1c7d81ab391dfb614f5148616a969a4b78e19485c1c8062e8"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-hi.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-hi.txt",
+            "sha256": "571f9c871d2794b81361b9def0425e57ca9db995b5623ba2a7e01d1048172ea7"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-hi.txt",
+            "sha256": "66fb2c7e4d685bf4813f69a47fab436a1a73e32a320a30b8b9122f7f9c626c4c"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "6da257bf95265d59631e2625ac63d43b6ad6ca1cbe8344135e0a26b8d7b86b1e",
+      "contentSHA256": "403ba4dc560090d9788be6097b42f0c741a30516a7a1d022eb0f019232735bf4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20100,13 +20304,29 @@
             "sha256": "c83ce42e05074c523e8ec0ff824863fe9bc9bfb1e0aa3de9397348b2ef6957fd"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-hr.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-hr.txt",
+            "sha256": "d9196696bbb7f6b8264a357aeb10c351f6516b92de41cef2589566e541aaaa30"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-hr.txt",
+            "sha256": "594c63a3171e0522c41d81dc666fa392ea64cfe570257da9c73d82b32d6cbc69"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "2499185541fc96f7cbd73cb145a342f3c66380759e124d19afed721f3bd8e4ab",
+      "contentSHA256": "5c34255208136e5859a572576291b086c1aa848febf55b1d1c92a6f739828e66",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21561,13 +21781,29 @@
             "sha256": "cebf18f604951356ff9b8c63a28f769857c5f384aa6d93f698caefbcf64efd69"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-hu.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-hu.txt",
+            "sha256": "01fdef78297c76d96a8ddd9ad027b6e4ee580025cbc1ef9538899fa7b0743314"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-hu.txt",
+            "sha256": "b2de6cb4f8055fbd94214d96f3e84b90a3b49d7fc05f7cbff194bbbd387612af"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "16c069ebee8d1e4f28edd764076488edb2ff7dfb76a6fbcf5f7f462ee84d6e8d",
+      "contentSHA256": "739bdf2b38986d43dc0765481611c5c9e9e41b22cf5998e15d6e896a8ab57882",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23031,13 +23267,29 @@
             "sha256": "555e7aa31c8295f4401d6c5faa7ed1e82242ce085cf96673f6d7d25de441bb01"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-it.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-it.txt",
+            "sha256": "83d4afb7a678fbaf332c972fd1e2803bd226cb5d02a0ed777b776c04a42b0e46"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-it.txt",
+            "sha256": "9bf119bc57bdd5fe9599c7f241aa4f8754a639014e37a58898fc0efa251e50e6"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "c80a1effc5061f7f4ddada4abd120adf1390ce245c5b3b04e13bba12284a6b4b",
+      "contentSHA256": "3cbd9abf4e79c2a2ea1ffcf625a641320190f06709cd72fa91c174833b1bff25",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24492,13 +24744,29 @@
             "sha256": "730ecfb8b06876a6ff4f65cc705eeff614378e6342747fac9a87b7b389064a45"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ja.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-ja.txt",
+            "sha256": "e4cdeb69cc63742be1a1c8b95d17d9b675b9b66e2aeac5d6af92c3f1f7d3df33"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-ja.txt",
+            "sha256": "4e49b6ee0d459c980e3efb4ba05e8e083ce8e3a3ef5628f716b5c70a7c1e074c"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "2a7aa5772a0cc0497c521b6db19a0abcd9859433e025ee4a56b1411b733802a4",
+      "contentSHA256": "e57d69c33ca4b3910633da04cdcabb780261196d3a3793251457e8616492c8f4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25953,13 +26221,29 @@
             "sha256": "50e597d61649e44b51baad812919b1c12898e52858bee050422d6b229eaedcc4"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ko.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-ko.txt",
+            "sha256": "a9340151bf57bd9aca012e6552b689d394519f87ce1724c815b261db3fddbf1d"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-ko.txt",
+            "sha256": "fb72ba64d0400ccd0bff6b8b995687359d2c0c8ea6885c9f2ada44241c8446a6"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "b023355108c3f255d411b056358a398901c2be4467c62e81c77e460dcd1cda81",
+      "contentSHA256": "3d2247eb0f98311c84d0670db19cfa4bc335522ca3ed428cdc9f1496db1cafaa",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27423,13 +27707,29 @@
             "sha256": "635d6d1281f40f48e09f37241fcf96ac4c0a16fe3acace001a5a559a6202bfe6"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-lt.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-lt.txt",
+            "sha256": "ce1015e9cb9cbdd2f46e474e0709dc1b03096e1e0d1e1d99c725127ca89cfebb"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-lt.txt",
+            "sha256": "c87338fdba37c4b2c8aadb698d83395c71c315036d620142e2d979219c688cc8"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "98130cc4fa462f1b02895ea4a5b88509e693643504b013dc0bfc853abc4f839a",
+      "contentSHA256": "b420e0dba985cf6ccc852f157dae698d86782dac023e1da12aa8735ccd675f6e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28884,13 +29184,29 @@
             "sha256": "5bcb17d16c450ec50c760de3629690df9a4a26183dbd5a883de2b01d70caf013"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-lv.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-lv.txt",
+            "sha256": "68f158fb5d981e7c5e3c59d46ec6ca2417bc7dc24c2e3151ba7b71b79509c0c8"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-lv.txt",
+            "sha256": "072535f721f741229cf378cf50617d1d21f96c1f4b0af80a192b27380afc9e9a"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "58b2ec1fde1dacbf4a314252046f2c4c8ab54d1d8443f2aefdae0385e56d2ed9",
+      "contentSHA256": "8577f40764b9ca054e91b34a1ea38ae01334966ddb3a74d88f7bef4930c74a7a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30354,13 +30670,29 @@
             "sha256": "1061feb837471a2dc0a7dd6a29c45afbcd281b0cbfacf295724f6657802a0569"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-mt.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-mt.txt",
+            "sha256": "9e1fa4e9baa2e4d316d9986144db928ede31ad3915efb801b1e2c96c6735f051"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-mt.txt",
+            "sha256": "5d3953163991739a28bf6cb588f0d5ba2eb553f698c8e34065584bdb00f71254"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "252ca5f71920ed61656667e7d12540459f296940b9c317da814f618d3880ffbe",
+      "contentSHA256": "3d6b46426407b414b8735b72269ae7a8e5c43c7267aaabe088819eafe2afd32c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31815,13 +32147,29 @@
             "sha256": "9d82564de522cc869370579fcc822abe0c45e4e7ba9ecba99a4a4514b64f65d4"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-nl.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-nl.txt",
+            "sha256": "fbf3e6f9fac4c18e45c74b08cc743954c9effe60e0ec92664fe5f2dd81360053"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-nl.txt",
+            "sha256": "f509b0db6161a2b9f35afc62f3fbccc625378561c5b8ce9b374b627afc3b03a3"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "961b995eaca0a12f49d12be49bbf1af5d3628a72865049db34d5a74546081099",
+      "contentSHA256": "3e8c94390cbfae7d1b03db26f8fbedadec835ba79117039e36556186c18eac95",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33276,13 +33624,29 @@
             "sha256": "cfd57487ee715f1647e42e8f190d3dbeb3f6019d046653170cfd7fa00ef496fc"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-pl.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-pl.txt",
+            "sha256": "a9dd7fc45b6d2db6c1fc2dbcf34a483c1b2a918213560e6a699552c59369408d"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-pl.txt",
+            "sha256": "24e73b3d94d668236bf43f21f8f3614994e088114d49e44c092aee50ea589695"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "2dcf3c44c32c637e24e6f64d1b3e1d53bd02aee15a66ae85c30f92a13d4f6089",
+      "contentSHA256": "a72993f42f394ff35cd2ce9a74229b844dc8eaaeabe3fda5a47a878518abfb0b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34745,13 +35109,29 @@
             "sha256": "6a1c59d322e05df10f0c941d68d4eab3c012c743c0124c0a6af290e1057d7012"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-pt.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-pt.txt",
+            "sha256": "9a1574c9e80fdae4655f50f7b7e1e698294eded50627a8ddc23fd59cb42dc1b3"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-pt.txt",
+            "sha256": "c1cf474de313cf96a15826ef78ed143c5c35adb4f19a724245be0c5e63f7d787"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "29868f048017691d87a4d623e124805b4a7cf7cb42e90000e45dc7fb20f02c99",
+      "contentSHA256": "5e3e5e46b04dc9914268ff21a2c4356badeca6060c1f8045d617510ff7377f98",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36206,13 +36586,29 @@
             "sha256": "8ac0248a192700826f1c6bdafccbba5b63441c4e2181cbf5bd12409b4c0b6167"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ro.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-ro.txt",
+            "sha256": "90f0bf286518750764195e903f96a24b942e0a8272bf1205d470f80dfb42ba08"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-ro.txt",
+            "sha256": "a436a7e4cf6f358aa7f612eab219b0395001c135f24766101b0db1a1ebfb4fc7"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "9e7d977d85850493cd9e73a0f7e0e1b45e12b00375e90db0c305ed648c658cbd",
+      "contentSHA256": "2fb802d1b081c67a9fee1b9342212c36d3143a215cd869c14d3000b13cc8a42c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37667,13 +38063,29 @@
             "sha256": "401ad838a4f4517791fd2c06e0fdeccdccd8f21fe9c08da1c2228522d6a94bfc"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-ru.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-ru.txt",
+            "sha256": "b34156d13e0447ad9cf6cf06113c17ef142a2e4251ae636e21b3b26abdab8912"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-ru.txt",
+            "sha256": "775b318a9e8b5553f73fcf604dc82053863ca968573d4df049599c5728954703"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "a8c17f6f68fe799b6ac7ec57526e34f42b4e653319891b0e6ef9e259b0788e44",
+      "contentSHA256": "6416f8def67bc9a90ee2628d220f250a15648820d0c29940a3eed1226823c6a3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39128,13 +39540,29 @@
             "sha256": "372fe477ffc38bdd8d2a61032aa43e1b0e1adb6fac666217dfe643adf01f9943"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-sk.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-sk.txt",
+            "sha256": "4bf1ca5fd94a90175a01c43e8583187e49178ce222fd8cd2affede421398b68c"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-sk.txt",
+            "sha256": "ce9d9bef5ca08dc61219400ec367d8e656bfd9a686224d4cf2b8f68bb3d7021c"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "00526f5f66242301e18b3859940048373ec4995021b1714a42805794a8b3bc08",
+      "contentSHA256": "b5566a9040b88d689cbc8705bbc1732632f56a5ad47ab07f3d6dff2e37e11437",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40598,13 +41026,29 @@
             "sha256": "594fc92845acf1e4a57f27127b56facaa9b43f8025b61f536091800aa887375d"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-sl.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-sl.txt",
+            "sha256": "f9ff9fa878081850f62e346486bfd6295decf8748916c83e3ec01059a4a9ca8c"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-sl.txt",
+            "sha256": "19c8092da1d076faee1093ce372626e493f1b7ccf186e318287903a28cef9d5e"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "692dba5804c68705194c7f9d3194570ece425b20b982d6beec2552ad2c1bf383",
+      "contentSHA256": "bbb2cedc993f6f6a823e80db2e7a47929e350628e26eb49689b7ca6394446122",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42059,13 +42503,29 @@
             "sha256": "a310fe743379a97e8424aad75108eb51c6bad71498eb25f77103e52605828a54"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-sv.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-sv.txt",
+            "sha256": "e2466957d317b627bec42f69bd8aff6b89730aafdf3eeaf590fac6b1018a225c"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-sv.txt",
+            "sha256": "d600a4c6c97d6733635ef5fdc59df953d2f399dd4d9a50035c8ee3ef8b222788"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "32931b330e385389b215e3275ff23cff84e6299db22d7a816acb84ab3007979f",
+      "contentSHA256": "6e6760f4a66341f161aa9f3d94c1d070acb56a102f97b834297cb4cf5c493c0f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43520,13 +43980,29 @@
             "sha256": "09c4e6759666478721fa23427bd41d4a886f74f732e952659cd41c907ac4359b"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-tr.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-tr.txt",
+            "sha256": "3ed52c0fb51e3e0d7e6c50e5d4c8d80994128cdd3d55b1daa51e5d0bc20e5ef6"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-tr.txt",
+            "sha256": "2afeabcc9b2771c972a20e4f44b7614d4b6ac511c8fa17b048210559966efda8"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "01ff2d05685905757be620db75e199f2d6632212e2bc20a8445659fa6befa918",
+      "contentSHA256": "66d94bc76b2d9da90f6e1eafb48f12671213cef0454d90f37412120619d1e509",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44990,13 +45466,29 @@
             "sha256": "056c243fefaaf5b1c876eb16abed9a3492ac56ac2598a7bd4b2ff02ad6705608"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-uk.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-uk.txt",
+            "sha256": "9abf1ea836d8bf270da9e1880f9b99bff79bfb2adaa695961f268c51b40be786"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-uk.txt",
+            "sha256": "ec513aa94f4bdae54dc8992eee35082de093513c6dbd2c6164b2865d74960889"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "e75f8a7e687b0b8fffbb266dc512749b994d3dbe2518b1c188895348e4cc2d94",
+      "contentSHA256": "52817ae3c73a7f4e9ece86cb817e10f2ebc8c79bffe8a9282da9d6102dfcf58a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46451,13 +46943,29 @@
             "sha256": "b17b0b465864066e17cd3046f3be4d78368783bf03083515e6b1759a24dfaa98"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-vi.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-vi.txt",
+            "sha256": "978e169c2ae3109ea6ef41680fb4a0a944800ffbf7b95a122f89dd10705f804b"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-vi.txt",
+            "sha256": "5bfded3a6c396a77551ea1db9d42d5466bcf27e8c954066b5d2fb29e4a34e511"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "9d1518db690817f721692fcdd63e01a44114276e319b72ff10cf5bfb6c55b55c",
+      "contentSHA256": "22618bb92e713bf357970c00f37f8b88e2901e52ddc9a1a8607bb2a43851022e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47912,6 +48420,22 @@
             "sha256": "e23f9b6845f7744b9f1ff38b778a039bbe69dac55dacf1f22c6f51dbcdda0e15"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/stickyKeysRecordTap.json; this language's review is additions/stickyKeysRecordTap/review-zh.txt."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "pillStyle.capsule",
+          "issue": 5354,
+          "date": "2026-12-13",
+          "method": "The Capsule card's English description changed from \"A compact pill with a dot and level meter.\" to \"A compact pill with the rainbow mark and a timer.\"; one fresh isolated Codex session per language rewrote and reviewed the block against the new English and the Recording Pill siblings (driver: edits/5354-capsule-line/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "prompt": {
+            "path": "edits/5354-capsule-line/prompt-zh.txt",
+            "sha256": "20bbb829286201c24b19e632f81f188f8951df82448cf8ea22efee2ee90c9213"
+          },
+          "output": {
+            "path": "edits/5354-capsule-line/review-zh.txt",
+            "sha256": "7b3b951f1b11e22b0dfe6524b025216d181c087124a8e292e1d06670b4b5e546"
+          },
+          "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
         }
       ],
       "phraseExemptions": []
@@ -48079,7 +48603,7 @@
     "pillPosition.bottom": "8047320d2787cfd3d8356b77a487e463886ac7786022a9d78a93cf61acc3719d",
     "pillPosition.top": "bd0f2cb308e4cd0b321354b17627487c89b3484f0e7064dcac8a43c514543287",
     "pillStyle": "575e0f405dbdfae1971cb4786700e60e0427ccfa6eda5476472d27a796ff8339",
-    "pillStyle.capsule": "c2f455d27706d986c4759780b1a9c24bedaac4ba73ee1d97fcb5ab2d3bba1da5",
+    "pillStyle.capsule": "cd756ae074e200e4cafd59a588913955485ccd1703e2d46335ad93bd6c1ce6ef",
     "pillStyle.configureLivePreview": "b7531aca00e7b1f89e52cd2d8ce6267f0ac80b2424ae2df53167a58e5b86dd26",
     "pillStyle.levelRail": "f24c4c999b38c4e02bcbe73a9920e959d6d569537fe2b3463cc30606d1b364c9",
     "pillStyle.readingWell": "35345d961d61584b13cda10488c8f7e647cf9bda981bfd3e3318b4650c5c2e7a",

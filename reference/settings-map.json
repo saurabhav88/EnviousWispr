@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9920
   },
   "fingerprints" : {
-    "mapSHA256" : "682a2652d379d6cc97e10c50cb36247cc2267718a16c043cc1c3fb91ef47de22",
+    "mapSHA256" : "0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c445c28daf",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "3a4bd2a65e22602746497ee1b9f7278bd9d3c017865007a64f6b4d2454eb971f"
+    "vocabularySHA256" : "d5664a5b7acb6bcd093e87b29fc1e7b70e1eaa5aa8d3bbfa0fea3b8df954807e"
   },
   "interfaceLanguages" : [
     "en",
@@ -105528,11 +105528,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Eine kompakte Kapsel mit Punkt und Pegelbalken.",
-        "en" : "A compact pill with a dot and level meter.",
-        "es" : "Una píldora compacta con un punto y un medidor de nivel.",
-        "fr" : "Une pastille compacte avec un point et un indicateur de niveau.",
-        "key" : "A compact pill with a dot and level meter.",
+        "de" : "Eine kompakte Kapsel mit Regenbogensymbol und Timer.",
+        "en" : "A compact pill with the rainbow mark and a timer.",
+        "es" : "Una píldora compacta con el distintivo del arcoíris y un temporizador.",
+        "fr" : "Une pastille compacte avec le symbole arc-en-ciel et un minuteur.",
+        "key" : "A compact pill with the rainbow mark and a timer.",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -105564,323 +105564,392 @@
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "اختار مؤشر التسجيل الصغير بنقطة ومقياس صوت"
+            "مؤشر التسجيل الصغير اللي فيه شعار قوس قزح ومؤقت",
+            "كبسولة التسجيل بشعار الشفاه الملونة وعداد الوقت"
           ],
           "title" : "كبسولة",
           "words" : [
-            "مؤشر بنقطة",
-            "نقطة ومقياس"
+            "كبسولة التسجيل",
+            "مؤشر تسجيل صغير",
+            "شعار قوس قزح",
+            "شعار الشفاه الملونة"
           ]
         },
         "bg" : {
           "phrases" : [
-            "избери малкия индикатор с точка и показване на нивото на звука"
+            "малкият индикатор за запис с таймер",
+            "капсулата с логото на EnviousWispr и таймер",
+            "индикаторът с устни в цветовете на дъгата"
           ],
           "title" : "Капсула",
           "words" : [
             "компактен индикатор",
-            "точка и ниво"
+            "капсула за запис",
+            "цветни устни"
           ]
         },
         "cs" : {
           "phrases" : [
-            "použít malý ukazatel s tečkou a měřičem hlasitosti"
+            "malý ukazatel nahrávání s duhovým logem a časovačem",
+            "zobrazit čas nahrávání v malé kapsli"
           ],
           "title" : "Kapsle",
           "words" : [
-            "tečka",
-            "kompaktní ukazatel"
+            "malý ukazatel nahrávání",
+            "kompaktní ukazatel",
+            "duhové logo",
+            "duhové rty"
           ]
         },
         "da" : {
           "phrases" : [
-            "brug den lille optagelsesindikator med prik og niveaumåler"
+            "lille optagelsesindikator med regnbuelogo og timer",
+            "kapsel med timer"
           ],
           "title" : "Kapsel",
           "words" : [
             "kompakt indikator",
-            "prik",
-            "niveaumåler"
+            "regnbuelogo",
+            "regnbuelæber"
           ]
         },
         "de" : {
           "phrases" : [
-            "nimm die kleine Aufnahmeanzeige mit Punkt und Pegel",
-            "wähle die kompakte Anzeige mit Punkt und Lautstärkemesser"
+            "wähle die kleine Kapsel mit Regenbogensymbol und Timer",
+            "zeig mir die kompakte Aufnahmeanzeige mit den bunten Lippen"
           ],
           "words" : [
-            "Aufnahmepunkt",
-            "kompakt"
+            "kompakt",
+            "Regenbogensymbol",
+            "Regenbogenlogo",
+            "Regenbogenlippen"
           ]
         },
         "el" : {
           "phrases" : [
-            "θέλω τη μικρή ένδειξη εγγραφής με κουκκίδα και μετρητή έντασης"
+            "μικρή ένδειξη εγγραφής με χρονόμετρο",
+            "ένδειξη εγγραφής με το λογότυπο με τα πολύχρωμα χείλη"
           ],
           "title" : "Κάψουλα",
           "words" : [
-            "κουκκίδα",
-            "capsule"
+            "κάψουλα",
+            "capsule",
+            "πολύχρωμα χείλη"
           ]
         },
         "en" : {
           "phrases" : [
-            "use the small recording pill with a dot and level meter",
-            "choose the compact dot and meter recording indicator"
+            "use the small recording pill with a timer",
+            "choose the recording pill with the rainbow lips logo"
           ],
           "words" : [
-            "dot",
-            "compact"
+            "compact",
+            "small",
+            "logo",
+            "lips"
           ]
         },
         "es" : {
           "phrases" : [
-            "usar el indicador pequeño con un punto y un medidor de nivel"
+            "usar la píldora de grabación con el distintivo del arcoíris y un temporizador",
+            "mostrar el logo de labios arcoíris junto al temporizador"
           ],
           "words" : [
-            "punto y medidor",
+            "cápsula",
+            "píldora compacta",
             "indicador compacto",
-            "Cápsula"
+            "distintivo del arcoíris",
+            "logo arcoíris",
+            "labios arcoíris"
           ]
         },
         "et" : {
           "phrases" : [
-            "kasuta väikest täpi ja helitaseme mõõdikuga salvestusnäidikut"
+            "väike salvestusnäidik taimeriga",
+            "salvestusnäidik vikerkaarelogo ja taimeriga"
           ],
           "title" : "Kapsel",
           "words" : [
-            "capsule",
-            "täpiga näidik",
-            "kompaktne näidik"
+            "kompaktne näidik",
+            "vikerkaarelogo",
+            "vikerkaarevärvi huuled"
           ]
         },
         "fi" : {
           "phrases" : [
-            "käytä pientä tallennusilmaisinta jossa on piste ja tasomittari"
+            "näytä pieni tallennusilmaisin, jossa on sateenkaarilogo ja ajastin"
           ],
           "title" : "Kapseli",
           "words" : [
-            "piste ja mittari",
-            "Capsule"
+            "pieni tallennusilmaisin",
+            "sateenkaarilogo",
+            "sateenkaarihuulet"
           ]
         },
         "fr" : {
           "phrases" : [
-            "utiliser le petit indicateur avec un point et une jauge de volume"
+            "utiliser la petite pastille avec le symbole arc-en-ciel et un minuteur",
+            "choisir la capsule avec le logo en forme de lèvres arc-en-ciel"
           ],
           "words" : [
-            "point et jauge",
-            "indicateur compact"
+            "petite capsule",
+            "pastille compacte",
+            "indicateur compact",
+            "symbole arc-en-ciel",
+            "lèvres arc-en-ciel"
           ]
         },
         "hi" : {
           "phrases" : [
-            "डॉट और आवाज़ के मीटर वाला छोटा रिकॉर्डिंग विजेट चाहिए"
+            "टाइमर वाला छोटा रिकॉर्डिंग विजेट",
+            "इंद्रधनुषी लोगो और टाइमर वाला कैप्सूल"
           ],
           "title" : "कैप्सूल",
           "words" : [
-            "डॉट वाला पिल",
-            "छोटा मीटर"
+            "छोटा रिकॉर्डिंग पिल",
+            "इंद्रधनुषी लोगो",
+            "रंगीन होंठों वाला लोगो"
           ]
         },
         "hr" : {
           "phrases" : [
-            "odaberi mali pokazivač s točkicom i mjeračem glasnoće"
+            "mali pokazivač snimanja s logotipom u obliku usana u duginim bojama i brojačem vremena",
+            "najmanji pokazivač s prikazom trajanja snimanja"
           ],
           "title" : "Kapsula",
           "words" : [
-            "točkica",
-            "kompaktni pokazivač"
+            "mali pokazivač",
+            "dugine usne"
           ]
         },
         "hu" : {
           "phrases" : [
-            "a kis kapszulát választanám pöttyel és szintmérővel"
+            "kis felvételjelző szivárványos logóval",
+            "a kis kapszula mutassa, mióta tart a felvétel"
           ],
           "title" : "Kapszula",
           "words" : [
+            "kis kapszula",
             "kompakt jelző",
-            "pöttyös jelző"
+            "szivárványos logó",
+            "szivárványos ajkak"
           ]
         },
         "it" : {
           "phrases" : [
-            "usa l'indicatore piccolo con pallino e livello audio"
+            "indicatore di registrazione compatto con timer",
+            "indicatore piccolo con il logo arcobaleno e il timer"
           ],
           "title" : "Capsula",
           "words" : [
-            "pallino",
-            "indicatore compatto"
+            "indicatore compatto",
+            "logo arcobaleno",
+            "labbra arcobaleno"
           ]
         },
         "ja" : {
           "phrases" : [
-            "点と音量メーターの小さな録音表示を使う"
+            "虹色のロゴとタイマーが付いた小さな録音表示を使う"
           ],
           "title" : "カプセル",
           "words" : [
-            "点とメーター"
+            "虹色のロゴ",
+            "虹色の唇",
+            "小さい録音表示"
           ]
         },
         "ko" : {
           "phrases" : [
-            "점과 음량계가 있는 작은 녹음 표시창 쓰기"
+            "무지개 로고와 타이머가 있는 작은 녹음 표시창",
+            "작은 녹음창에 녹음 시간 표시하기"
           ],
           "title" : "캡슐",
           "words" : [
-            "점 표시창",
-            "점과 음량계"
+            "작은 녹음창",
+            "녹음 캡슐",
+            "무지개 로고",
+            "무지개 입술"
           ]
         },
         "lt" : {
           "phrases" : [
-            "naudoti mažą įrašymo indikatorių su tašku ir garso lygio matuokliu"
+            "mažas įrašymo indikatorius su laikmačiu",
+            "įrašymo kapsulė su vaivorykštės spalvų logotipu ir laikmačiu"
           ],
           "title" : "Kapsulė",
           "words" : [
+            "mažas indikatorius",
             "kompaktiškas indikatorius",
-            "taškas ir matuoklis"
+            "vaivorykštės spalvų logotipas",
+            "vaivorykštės spalvų lūpos"
           ]
         },
         "lv" : {
           "phrases" : [
-            "izvēlēties mazo ieraksta indikatoru ar punktu un skaļuma mērītāju"
+            "mazs ieraksta indikators ar taimeri",
+            "ieraksta indikators ar varavīksnes logotipu un taimeri"
           ],
           "title" : "Kapsula",
           "words" : [
-            "punkts",
-            "kompakts indikators"
+            "kompakts indikators",
+            "varavīksnes logotips",
+            "varavīksnes lūpas"
           ]
         },
         "mt" : {
           "phrases" : [
-            "uża l-indikatur żgħir b'tikka u meter tal-livell"
+            "indikatur żgħir b’logo kulurit u tajmer"
           ],
           "title" : "Kapsula",
           "words" : [
-            "tikka",
-            "indikatur kompatt"
+            "indikatur kompatt",
+            "logo tal-qawsalla",
+            "xufftejn ikkuluriti"
           ]
         },
         "nl" : {
           "phrases" : [
-            "gebruik de kleine opname-indicator met een stip en niveaumeter"
+            "kleine opnamecapsule met regenbooglogo en timer"
           ],
           "title" : "Capsule",
           "words" : [
-            "stip",
-            "niveaumeter"
+            "opnamecapsule",
+            "regenbooglogo",
+            "regenbooglippen"
           ]
         },
         "pl" : {
           "phrases" : [
-            "wybierz mały wskaźnik nagrywania z kropką i miernikiem poziomu głosu"
+            "mały wskaźnik nagrywania z tęczowym logo",
+            "kapsułka z licznikiem czasu nagrywania"
           ],
           "title" : "Kapsułka",
           "words" : [
             "capsule",
-            "kropka z miernikiem"
+            "tęczowe logo",
+            "tęczowe usta"
           ]
         },
         "pt" : {
           "phrases" : [
-            "usar o indicador pequeno com uma bolinha e medidor de volume"
+            "usar o indicador de gravação pequeno com cronômetro",
+            "usar a cápsula com o logo de lábios coloridos"
           ],
           "title" : "Cápsula",
           "words" : [
-            "bolinha",
-            "indicador compacto"
+            "indicador compacto",
+            "logo arco-íris",
+            "lábios coloridos"
           ]
         },
         "ro" : {
           "phrases" : [
-            "alege indicatorul mic cu punct și nivel audio"
+            "indicatorul mic de înregistrare cu sigla curcubeu și cronometru",
+            "capsula cu buze în culorile curcubeului"
           ],
           "title" : "Capsulă",
           "words" : [
             "indicator compact",
-            "punct și nivel"
+            "siglă curcubeu",
+            "buze colorate"
           ]
         },
         "ru" : {
           "phrases" : [
-            "выбрать маленькую капсулу с точкой и шкалой уровня звука"
+            "маленький индикатор записи с таймером",
+            "капсула с радужным логотипом и таймером"
           ],
           "title" : "Капсула",
           "words" : [
-            "индикатор с точкой",
-            "компактный индикатор"
+            "компактный индикатор",
+            "маленькая капсула",
+            "радужный логотип",
+            "радужные губы"
           ]
         },
         "sk" : {
           "phrases" : [
-            "chcem malý indikátor s bodkou a ukazovateľom hlasitosti"
+            "chcem malý indikátor nahrávania s časovačom",
+            "zobraz kapsulu s dúhovým logom a časovačom"
           ],
           "title" : "Kapsula",
           "words" : [
-            "bodka",
-            "Capsule"
+            "malá kapsula",
+            "dúhové logo",
+            "dúhové pery"
           ]
         },
         "sl" : {
           "phrases" : [
-            "izberi majhen kazalnik snemanja s piko in merilnikom glasnosti"
+            "majhen kazalnik snemanja z mavričnim logotipom in časovnikom"
           ],
           "title" : "Kapsula",
           "words" : [
-            "pika",
-            "kompaktni kazalnik"
+            "snemalna kapsula",
+            "mavrični logotip",
+            "mavrične ustnice"
           ]
         },
         "sv" : {
           "phrases" : [
-            "använd den lilla inspelningsindikatorn med prick och nivåmätare"
+            "liten inspelningsindikator med regnbågslogga och timer",
+            "visa kapseln med regnbågsläppar"
           ],
           "title" : "Kapsel",
           "words" : [
             "kompakt indikator",
-            "prick"
+            "regnbågslogga",
+            "regnbågsläppar"
           ]
         },
         "tr" : {
           "phrases" : [
-            "nokta ve ses seviyesi olan küçük kayıt göstergesini kullan"
+            "gökkuşağı logolu küçük kayıt göstergesi",
+            "süreyi gösteren küçük kayıt kapsülü"
           ],
           "title" : "Kapsül",
           "words" : [
-            "noktalı gösterge"
+            "küçük kayıt göstergesi",
+            "gökkuşağı logosu",
+            "renkli dudaklar"
           ]
         },
         "uk" : {
           "phrases" : [
-            "вибрати маленький індикатор із крапкою та шкалою рівня звуку"
+            "маленький індикатор запису з таймером",
+            "індикатор з райдужними губами й таймером"
           ],
           "title" : "Капсула",
           "words" : [
             "компактний індикатор",
-            "індикатор із крапкою"
+            "маленький індикатор запису",
+            "райдужні губи",
+            "райдужний логотип"
           ]
         },
         "vi" : {
           "phrases" : [
-            "dùng thanh ghi âm nhỏ gọn có chấm và đồng hồ mức âm"
+            "thanh báo ghi âm nhỏ gọn có logo hình môi cầu vồng và bộ đếm thời gian"
           ],
           "title" : "Dạng viên nhộng",
           "words" : [
             "capsule",
             "viên nhộng",
-            "chấm và mức âm"
+            "logo cầu vồng",
+            "môi cầu vồng"
           ]
         },
         "zh" : {
           "phrases" : [
-            "用带小圆点和音量计的胶囊录音条"
+            "带计时的小胶囊录音条",
+            "带彩虹嘴唇标志的录音胶囊"
           ],
           "title" : "胶囊样式",
           "words" : [
             "胶囊",
-            "圆点音量计",
-            "小胶囊"
+            "小胶囊",
+            "彩虹嘴唇",
+            "胶囊录音条"
           ]
         }
       }

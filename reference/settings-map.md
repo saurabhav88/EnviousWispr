@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 338 nodes, 310 searchable, 9920 vocabulary blocks.
 
-Fingerprints: mapSHA256 `682a2652d379d6cc97e10c50cb36247cc2267718a16c043cc1c3fb91ef47de22`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `3a4bd2a65e22602746497ee1b9f7278bd9d3c017865007a64f6b4d2454eb971f`
+Fingerprints: mapSHA256 `0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c445c28daf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `d5664a5b7acb6bcd093e87b29fc1e7b70e1eaa5aa8d3bbfa0fea3b8df954807e`
 
 ## Structure
 
@@ -7134,18 +7134,18 @@ Fingerprints: mapSHA256 `682a2652d379d6cc97e10c50cb36247cc2267718a16c043cc1c3fb9
 | Kind | choice |
 | Parent | [`pillStyle`](#node-pillStyle) |
 | Title source | catalog key `Capsule` |
-| Description | A compact pill with a dot and level meter. / Eine kompakte Kapsel mit Punkt und Pegelbalken. / Una píldora compacta con un punto y un medidor de nivel. / Une pastille compacte avec un point et un indicateur de niveau. |
-| Description source | catalog key `A compact pill with a dot and level meter.` |
+| Description | A compact pill with the rainbow mark and a timer. / Eine kompakte Kapsel mit Regenbogensymbol und Timer. / Una píldora compacta con el distintivo del arcoíris y un temporizador. / Une pastille compacte avec le symbole arc-en-ciel et un minuteur. |
+| Description source | catalog key `A compact pill with the rainbow mark and a timer.` |
 | Destination | `dictation` › `pill` |
 | Dictionary tab | none |
 | Shown when | `always` |
 | Arrival target | [`pillStyle`](#node-pillStyle) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: dot, compact<br>phrases: use the small recording pill with a dot and level meter; choose the compact dot and meter recording indicator |
-| Search (de) | words: Aufnahmepunkt, kompakt<br>phrases: nimm die kleine Aufnahmeanzeige mit Punkt und Pegel; wähle die kompakte Anzeige mit Punkt und Lautstärkemesser |
-| Search (es) | words: punto y medidor, indicador compacto, Cápsula<br>phrases: usar el indicador pequeño con un punto y un medidor de nivel |
-| Search (fr) | words: point et jauge, indicateur compact<br>phrases: utiliser le petit indicateur avec un point et une jauge de volume |
+| Search (en) | words: compact, small, logo, lips<br>phrases: use the small recording pill with a timer; choose the recording pill with the rainbow lips logo |
+| Search (de) | words: kompakt, Regenbogensymbol, Regenbogenlogo, Regenbogenlippen<br>phrases: wähle die kleine Kapsel mit Regenbogensymbol und Timer; zeig mir die kompakte Aufnahmeanzeige mit den bunten Lippen |
+| Search (es) | words: cápsula, píldora compacta, indicador compacto, distintivo del arcoíris, logo arcoíris, labios arcoíris<br>phrases: usar la píldora de grabación con el distintivo del arcoíris y un temporizador; mostrar el logo de labios arcoíris junto al temporizador |
+| Search (fr) | words: petite capsule, pastille compacte, indicateur compact, symbole arc-en-ciel, lèvres arc-en-ciel<br>phrases: utiliser la petite pastille avec le symbole arc-en-ciel et un minuteur; choisir la capsule avec le logo en forme de lèvres arc-en-ciel |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-pillStyle-levelRail"></a>

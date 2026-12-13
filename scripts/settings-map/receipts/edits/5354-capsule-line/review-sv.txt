@@ -1,0 +1,15 @@
+{
+  "pillStyle.capsule": {
+    "language": "sv",
+    "title": "Kapsel",
+    "words": [
+      "kompakt indikator",
+      "regnbågslogga",
+      "regnbågsläppar"
+    ],
+    "phrases": [
+      "liten inspelningsindikator med regnbågslogga och timer",
+      "visa kapseln med regnbågsläppar"
+    ]
+  }
+}
