@@ -344,7 +344,7 @@ struct DesignRenderHarness {
     rows.append(AnyView(appRows))
     // This sheet is deliberately labelled fit evidence, not a German page render.
     let sheet = VStack(alignment: .leading, spacing: 12) {
-      Text(verbatim: "German text fit: source-catalog values + UNREVIEWED Pill drafts")
+      Text(verbatim: "German text fit: source-catalog values")
         .font(.stRowHelper)
       ForEach(rows.indices, id: \.self) { rows[$0] }
     }.padding(16).frame(width: pageWidth).background(Color.stPageBg)
@@ -566,7 +566,7 @@ struct DesignRenderHarness {
       "toolchain": run("/usr/bin/xcrun", ["swift", "--version"]).output
         .split(separator: "\n").first.map(String.init) ?? "unknown",
       "configuration": configuration,
-      "locale": "en_US (German fit sheets: source-catalog values and labelled drafts)",
+      "locale": "en_US (German fit sheets: source-catalog values)",
       "backingScale": "2 (checked per capture)",
       "manifestVersion": String(manifest.version),
       "revision": run("/usr/bin/git", ["-C", repo, "rev-parse", "HEAD"]).output
