@@ -435,7 +435,8 @@ def pin_door(pid, expected_bin):
             return None, f"door pinned {door.executable}, not this worktree's build"
         door.status()
         return door, None
-    except (dev_control.DoorRefused, OSError) as exc:
+    # RuntimeError: the door re-reads the process table and `ps` can fail (instance_guard).
+    except (dev_control.DoorRefused, OSError, RuntimeError) as exc:
         return None, f"door not reachable before the take ({exc})"
 
 
@@ -469,7 +470,7 @@ def settle_attribution(recs, exit_code, build_matches_head, pinned_pid, door, do
         import dev_control
         try:
             door.status()
-        except (dev_control.DoorRefused, OSError) as exc:
+        except (dev_control.DoorRefused, OSError, RuntimeError) as exc:
             return f"app relaunched or stopped answering during the take ({exc})"
         return None
     attribution = attribute_take(recs, pinned_pid, door_reason, post_check)
@@ -934,6 +935,8 @@ def _self_test():
     check("receipt: silent-probe mixed list -> verdict 2, head null", (code, head) == (2, None))
     code, head, att = settle_attribution([mine()], 1, False, 42, _Door(OSError("gone")), None)
     check("receipt: lost door after the take keeps the verdict, head null", (code, head, att["ok"]) == (1, None, False))
+    code, head, att = settle_attribution([mine()], 0, True, 42, _Door(RuntimeError("ps failed")), None)
+    check("receipt: process listing failure after the take keeps the verdict, head null", (code, head) == (0, None))
     code, head, att = settle_attribution([mine(None)], 0, True, 42, _Door(), None)
     check("receipt: legacy terminal keeps the verdict, head null", (code, head) == (0, None))
 
