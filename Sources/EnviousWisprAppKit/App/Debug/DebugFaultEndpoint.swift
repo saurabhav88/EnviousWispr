@@ -51,7 +51,9 @@
   ///   imported-only History and deleted-after-render reuse cases);
   ///   `whisper_memory_pressure` (#3735 — delivers ONE memory-pressure event to the
   ///   composed Whisper backend through its real handler, so the authorized idle unload
-  ///   is Live-UAT testable without allocating memory across the whole Mac).
+  ///   is Live-UAT testable without allocating memory across the whole Mac);
+  ///   `block_main_ms(N)` (#5354: blocks the main thread for N ms, 1 to 5000, so the
+  ///   recording pill's lips can be measured settling while the app is busy).
   /// - Each command dispatches to `@MainActor` via `Task { @MainActor in ... }`
   ///   so command handling matches the actor isolation of the seams it drives.
   ///
@@ -490,6 +492,24 @@
         return "OK parakeet=\(p) whisper=\(w) backend=\(activeBackend())"
 
       default:
+        // #5354: block_main_ms(N) holds the main thread for N ms (1 to 5000). The
+        // recording pill's lips run on Core Animation and must settle to the logo
+        // while this runs; the reply is sent after the block ends.
+        if let raw = parseStringArgCommand(cmd, prefix: "block_main_ms(") {
+          guard let ms = Int(raw), (1...5000).contains(ms) else { return "ERR bad_duration" }
+          // Detached, so each line is written while the main thread is still blocked
+          // rather than queued behind it.
+          Task.detached {
+            await AppLogger.shared.log(
+              "[DebugFaultEndpoint] block_main start ms=\(ms)", level: .info, category: "Debug")
+          }
+          usleep(UInt32(ms) * 1000)
+          Task.detached {
+            await AppLogger.shared.log(
+              "[DebugFaultEndpoint] block_main end ms=\(ms)", level: .info, category: "Debug")
+          }
+          return "OK blocked_ms=\(ms)"
+        }
         // #1317 proof-bench: force_zero_fill(mode,N,trialID) — arm the DEBUG
         // all-zero injector directly on the in-process `AudioCaptureManager`
         // (#1543 — no XPC hop). mode ∈ {zero_from_start, zero_after_samples,

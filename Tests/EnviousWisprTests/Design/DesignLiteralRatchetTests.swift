@@ -24,7 +24,7 @@ import Testing
 /// another inside the same file all pass. It is a reminder for the common spellings, not
 /// compiler-resolved enforcement. Padding and animation literals are not counted.
 ///
-/// Excluded: the generated token file and the six brand-art owners named in DESIGN.md, whose
+/// Excluded: the generated token file and the brand-art owners named in DESIGN.md, whose
 /// drawings are made of literal colors and sizes by design.
 ///
 /// To regenerate the baseline (only after a reviewed reduction or with a recorded reason):
@@ -43,7 +43,9 @@ struct DesignLiteralRatchetTests {
   static let excluded: Set<String> = [
     "Sources/EnviousWisprAppKit/Views/Design/DesignTokens.generated.swift",
     "Sources/EnviousWisprAppKit/Views/Settings/WisprLogoMark.swift",
+    "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift",
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift",
+    "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMotionView.swift",
     "Sources/EnviousWisprAppKit/Views/Onboarding/RainbowLipsView.swift",
     "Sources/EnviousWisprAppKit/App/Brand/SpectrumWheelIcon.swift",
     "Sources/EnviousWisprAppKit/App/Overlay/Views/RainbowLevelMeter.swift",

@@ -642,15 +642,6 @@
       }
     },
     {
-      "id": "logo-lips-open",
-      "kind": "harness",
-      "group": "Logos",
-      "title": "Rainbow lips (speaking)",
-      "source": {
-        "manifest": "logo-lips-open"
-      }
-    },
-    {
       "id": "logo-logo-mark",
       "kind": "harness",
       "group": "Logos",

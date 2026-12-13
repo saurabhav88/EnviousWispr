@@ -163,6 +163,21 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Overlay pills", "usage": "The hover fill of a quiet round pill button such as the learned-word pill's ×.",
       "note": "A translucent fill over the pill's own opaque ground, so the composited color is the same wherever the pill floats."
     },
+    "Color.pillClockText": {
+      "light": [1, 1, 1, 0.80], "dark": [1, 1, 1, 0.80],
+      "group": "Overlay pills", "usage": "The Capsule recording pill's clock.",
+      "note": "#5354 Tune-up (approved Focus board): white at 80 %, so the clock reads one step quieter than the lips. The same in both appearances because the Capsule is always dark."
+    },
+    "Color.pillCapsuleEdge": {
+      "light": [1, 1, 1, 0.14], "dark": [1, 1, 1, 0.14],
+      "group": "Overlay pills", "usage": "The Capsule recording pill's 0.75 pt edge line.",
+      "note": "#5354 Tune-up: replaces the rainbow line under the Capsule recording pill. Always dark, so one value."
+    },
+    "Color.pillCapsuleHighlight": {
+      "light": [1, 1, 1, 0.06], "dark": [1, 1, 1, 0.06],
+      "group": "Overlay pills", "usage": "The Capsule recording pill's 1 pt inner top highlight.",
+      "note": "#5354 Tune-up: a faint light along the top inside edge, so the dark pill reads as a raised object on any background."
+    },
     "Color.stInputBg": {
       "light": [0.965, 0.957, 0.984, 1], "dark": [0.165, 0.145, 0.212, 1],
       "group": "Settings controls", "usage": "Every field, picker box and segmented track (#f6f4fb / #2a2536).",
@@ -462,7 +477,9 @@ Each drawing has one owner file. Never redraw it elsewhere.
 | Art | Owner |
 |---|---|
 | Logo mark (rainbow waveform) | `Sources/EnviousWisprAppKit/Views/Settings/WisprLogoMark.swift` (mirrors `website/public/favicon.svg`) |
-| Rainbow lips icon | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift` |
+| Rainbow lips numbers (bar table and every lips motion number) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift` |
+| Rainbow lips icon (still: rainbow, red alert, grey silent mic) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift` |
+| Rainbow lips in motion (recording pill voice, soft rail while working) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMotionView.swift` |
 | Rainbow lips (onboarding) | `Sources/EnviousWisprAppKit/Views/Onboarding/RainbowLipsView.swift` |
 | Spectrum wheel | `Sources/EnviousWisprAppKit/App/Brand/SpectrumWheelIcon.swift` |
 | Level meter | `Sources/EnviousWisprAppKit/App/Overlay/Views/RainbowLevelMeter.swift` |
@@ -473,6 +490,7 @@ Each drawing has one owner file. Never redraw it elsewhere.
 - **One hover curve:** `SettingsHover.animation` (ease out, 0.12 s). Everything in the window fades at that speed.
 - Other transitions use the `DesignMotion` scale (ease in-out 0.15, 0.25, 0.3, 0.35 s; 0.3 s is the default). The Setup window adds two entries on the approved mockup's curve, cubic-bezier(0.22, 1, 0.36, 1) (a `timingCurve` token with its points in the values block): `firstRunScreenIn` (0.32 s) and `firstRunRise` (0.4 s). Springs are used for physical movement, such as the switch knob.
 - **Respect Reduce Motion.** Gate every animation on `accessibilityReduceMotion`; the state still changes, without the movement.
+- **Lips motion runs on Core Animation** (`RainbowLipsMotionView`, #5354), so it keeps settling while the app is busy. At rest the lips are always the full logo. The recording pill's lips rise with your voice and glide back to the logo 150 ms after the last reading (the Rail); waiting screens run a slow wave across the bars (the soft rail). Under Reduce Motion the bars never move: the recording pill's bars glow softly with your voice instead, and the soft rail shows the still logo.
 
 ## Sound
 

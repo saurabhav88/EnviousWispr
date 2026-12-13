@@ -345,12 +345,12 @@ struct SectionPace: Equatable {
 
 /// The brand lips moving while a run is active (finding 3: "no visual cue it's working vs
 /// possibly stuck"; the founder's own words were "EW lips move all wavy like representing the
-/// polishing"). Reuses `RainbowLipsIcon`, driven by a synthetic level rather than a microphone.
+/// polishing"). Since #5354 the motion is the soft rail (`RainbowLipsMotionView`): the full
+/// logo with a slow wave rolling across the bars, on Core Animation.
 ///
 /// Reduce Motion is read exactly as `RainbowLipsIcon` reads it, through the overlay's override
-/// seam, so a test can pin `showsPulse` without setting a get-only environment value. The
-/// still lips are drawn at the pulse's own mid-level so they are no smaller than the moving
-/// ones on average.
+/// seam, so a test can pin `showsPulse` without setting a get-only environment value. Under
+/// Reduce Motion the lips are the still full logo.
 struct WorkingPulseMark: View {
   let size: CGFloat
 
@@ -358,24 +358,17 @@ struct WorkingPulseMark: View {
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
-  static let restingLevel: Float = 0.35
-  /// One breath every 1.4 s between the resting level and 0.7.
-  static func level(at time: TimeInterval) -> Float {
-    restingLevel + 0.35 * Float(0.5 + 0.5 * sin(time * 2 * .pi / 1.4))
-  }
-
   static func showsPulse(reduceMotion: Bool) -> Bool {
     OverlayMotion.showsAmbientLoop(reduceMotion: reduceMotion)
   }
 
   var body: some View {
     if Self.showsPulse(reduceMotion: reduceMotion) {
-      TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-        RainbowLipsIcon(
-          size: size, audioLevel: Self.level(at: timeline.date.timeIntervalSinceReferenceDate))
-      }
+      RainbowLipsMotionView(size: size, motion: .softRail, reduceMotion: false)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     } else {
-      RainbowLipsIcon(size: size, audioLevel: Self.restingLevel)
+      RainbowLipsIcon(size: size)
     }
   }
 }

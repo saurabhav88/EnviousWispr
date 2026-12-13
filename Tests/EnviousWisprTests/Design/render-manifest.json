@@ -3973,24 +3973,6 @@
       "state": "brand mark, still: lips"
     },
     {
-      "name": "logo-lips-open-light",
-      "producer": "DesignRenderHarness",
-      "fixture": "logo-lips-open",
-      "pageWidth": 0,
-      "appearance": "light",
-      "locale": "en_US",
-      "state": "brand mark, still: lips-open"
-    },
-    {
-      "name": "logo-lips-open-dark",
-      "producer": "DesignRenderHarness",
-      "fixture": "logo-lips-open",
-      "pageWidth": 0,
-      "appearance": "dark",
-      "locale": "en_US",
-      "state": "brand mark, still: lips-open"
-    },
-    {
       "name": "logo-logo-mark-light",
       "producer": "DesignRenderHarness",
       "fixture": "logo-logo-mark",

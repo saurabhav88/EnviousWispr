@@ -661,7 +661,8 @@ private struct RecordingPillPreview: View {
       // snaps to the sample once the single poll lands. The leaf's own doc
       // comment enumerates the set; the wiring guard reads the poll body and
       // requires a seed for each.
-      initialAudioLevel: RecordingPillPreviewTile.sampleLevel,
+      initialLevelSample: AudioLevelSample(
+        level: RecordingPillPreviewTile.sampleLevel, capturedAt: 0),
       initialElapsed: RecordingPillPreviewTile.sampleElapsed
     )
     // **A PICTURE does not move, including on the way in.** The leaf animates

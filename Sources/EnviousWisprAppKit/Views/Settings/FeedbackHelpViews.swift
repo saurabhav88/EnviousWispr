@@ -66,13 +66,12 @@ struct FeedbackHelpCheckingView: View {
 
   private var lips: some View {
     Group {
+      // #5354: the soft rail's slow wave while it checks; the still logo under Reduce Motion.
       if reduceMotion {
-        RainbowLipsIcon(size: 38, audioLevel: 0.45)
+        RainbowLipsIcon(size: 38)
       } else {
-        TimelineView(.animation) { context in
-          let t = context.date.timeIntervalSinceReferenceDate
-          RainbowLipsIcon(size: 38, audioLevel: Float(0.35 + 0.3 * (sin(t * 3.2) + 1) / 2))
-        }
+        RainbowLipsMotionView(size: 38, motion: .softRail, reduceMotion: false)
+          .frame(width: 38, height: 38)
       }
     }
     .accessibilityHidden(true)

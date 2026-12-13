@@ -223,10 +223,10 @@ Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page
 The pill floats over other apps while you dictate. Three designs exist; the user picks one in Dictation > Recording Pill, where they are named Capsule, Level Rail and Reading Well (code names `.classic`, `.levelRail`, `.readingWell`). Swift: `RecordingOverlayView` (`App/Overlay/Views/RecordingOverlayView.swift`), chrome `OverlayCapsuleBackground`. Fixture for every pill picture: level 0.4, 2:07 elapsed. Only Reading Well can show words (`RecordingPillDesign.canHoldWords`).
 
 ## pill-classic-rest
-**Capsule, recording.** Dark capsule, 185pt frame: rainbow lips (they move with your voice) on the left, the clock in monospaced white on the right, a faint rainbow line along the bottom edge.
+**Capsule, recording.** Slim dark capsule (34 pt tall, centred in the 185pt frame): the full rainbow lips logo on the left (in the app the bars roll right to left with your voice and always settle back to the logo), then the clock in monospaced white. A thin light edge with a faint top highlight, no rainbow line (#5354 Tune-up). The picture shows the lips at rest.
 
 ## pill-classic-locked
-**Capsule, locked (hands-free).** The clock disappears and the lips grow to twice their size in a small round capsule.
+**Capsule, locked (hands-free).** The same capsule with a small purple lock after the clock. The lips keep their size.
 
 ## pill-classic-notice
 **Capsule, with a notice.** The notice sits in its own rounded dark bubble 4 pt from the capsule (below it when the pill is at the top of the screen, above it at the bottom), as wide as the capsule. The capsule itself does not change. Sample: "Secure Input is on, so some keyboard features are paused".
@@ -354,10 +354,7 @@ Short messages that take the pill's place after or around a recording. Built fro
 Use the files in `logos/`; never redraw a mark. Each SVG names its Swift owner.
 
 ## logo-lips
-**Rainbow lips, at rest.** 9 upper and 9 lower rounded bars in the rainbow, mirrored colors. The pill's mark. SVG: `logos/lips.svg`. Swift: `RainbowLipsIcon`.
-
-## logo-lips-open
-**Rainbow lips, speaking.** The same bars stretched apart as at audio level 0.4. SVG: `logos/lips-open.svg`.
+**Rainbow lips, at rest: the full logo.** 9 upper and 9 lower rounded bars in the rainbow, mirrored colors. The pill's mark; in motion the bars rise from this shape and always return to it (#5354). SVG: `logos/lips.svg`. Swift: `RainbowLipsIcon` (still), `RainbowLipsMotionView` (moving), numbers in `RainbowLipsGeometry`.
 
 ## logo-logo-mark
 **Logo mark.** The rainbow waveform mark in the Settings sidebar (the website favicon adds a glow; the app does not). SVG: `logos/logo-mark.svg`. Swift: `WisprLogoMark`.

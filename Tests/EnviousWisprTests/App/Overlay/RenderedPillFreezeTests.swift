@@ -300,7 +300,7 @@ struct RenderedPillFreezeTests {
   ///
   /// | design | treatment | why height cannot see it |
   /// |---|---|---|
-  /// | `.classic` | lips icon `.scaleEffect(2.0)`, clock hidden | a scale is a RENDER transform, not a layout change; 44pt either way |
+  /// | `.classic` | a lock glyph after the clock (#5354; before it, the lips doubled and the clock hid) | the glyph is shorter than the lips box; 34pt either way |
   /// | `.readingWell` | filled badge replaces the quiet mode text | same font, same row; 34pt either way |
   /// | `.levelRail` | badge on a NEW row | genuinely taller, which is what the case above reads |
   ///
@@ -444,12 +444,12 @@ struct RenderedPillFreezeTests {
     let contentHeight = try RenderedPillHarness.recordingContentHeight(
       design: .classic, width: 185)
     #expect(
-      contentHeight == 44,
+      abs(contentHeight - 34) < 0.01,
       """
-      the capsule's content measured \(contentHeight)pt, against the 44pt \
-      `RecordingOverlayPreviewChromeTests.capsuleHeightIsPinned` has pinned since \
-      #2202. Two rigs disagreeing about one pill means one of them is wrong, and \
-      this is the newer one.
+      the capsule's content measured \(contentHeight)pt, against the 34pt \
+      `RecordingOverlayPreviewChromeTests.capsuleHeightIsPinned` pins (44pt from \
+      #2202 until the #5354 Tune-up). Two rigs disagreeing about one pill means one \
+      of them is wrong, and this is the newer one.
       """)
   }
 
@@ -459,8 +459,9 @@ struct RenderedPillFreezeTests {
     [(label: String, design: RecordingPillDesign, locked: Bool, width: CGFloat, height: CGFloat)] =
       [
         // #4841: content-sized; the 92-point reserved box is gone.
-        ("classic.unlocked", .classic, false, 185, 44),
-        ("classic.locked", .classic, true, 185, 44),
+        // #5354: the Tune-up Capsule is 34pt in both lock states.
+        ("classic.unlocked", .classic, false, 185, 34),
+        ("classic.locked", .classic, true, 185, 34),
         ("readingWell.unlocked", .readingWell, false, 400, 34),
         ("readingWell.locked", .readingWell, true, 400, 34),
       ]

@@ -523,7 +523,7 @@ struct ProviderLogoTile: View {
     case .egOne, .egM:
       // Reuse the existing brand drawing statically (no audio drive). The mark
       // fills ~78% of the tile with a little inset.
-      RainbowLipsIcon(size: size * 0.82, audioLevel: 0)
+      RainbowLipsIcon(size: size * 0.82)
     case .appleIntelligence:
       appleMark
     case .openAI:

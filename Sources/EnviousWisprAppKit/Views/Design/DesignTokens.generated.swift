@@ -135,6 +135,21 @@ extension Color {
   /// A translucent fill over the pill's own opaque ground, so the composited color is the same wherever the pill floats.
   static let pillQuietHover = stDynamic(
     lightRGB: (0, 0, 0, 0.08), darkRGB: (1, 1, 1, 0.14))
+  /// The Capsule recording pill's clock.
+  ///
+  /// #5354 Tune-up (approved Focus board): white at 80 %, so the clock reads one step quieter than the lips. The same in both appearances because the Capsule is always dark.
+  static let pillClockText = stDynamic(
+    lightRGB: (1, 1, 1, 0.8), darkRGB: (1, 1, 1, 0.8))
+  /// The Capsule recording pill's 0.75 pt edge line.
+  ///
+  /// #5354 Tune-up: replaces the rainbow line under the Capsule recording pill. Always dark, so one value.
+  static let pillCapsuleEdge = stDynamic(
+    lightRGB: (1, 1, 1, 0.14), darkRGB: (1, 1, 1, 0.14))
+  /// The Capsule recording pill's 1 pt inner top highlight.
+  ///
+  /// #5354 Tune-up: a faint light along the top inside edge, so the dark pill reads as a raised object on any background.
+  static let pillCapsuleHighlight = stDynamic(
+    lightRGB: (1, 1, 1, 0.06), darkRGB: (1, 1, 1, 0.06))
   // Settings controls
   /// Every field, picker box and segmented track (#f6f4fb / #2a2536).
   ///

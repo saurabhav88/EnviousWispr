@@ -422,8 +422,7 @@ enum DesignPageCaptures {
   /// The brand marks as the app draws them, at a fixed size, still.
   static func logo(_ key: String) throws -> AnyView {
     switch key {
-    case "lips": return AnyView(RainbowLipsIcon(size: 64, audioLevel: 0))
-    case "lips-open": return AnyView(RainbowLipsIcon(size: 64, audioLevel: 0.4))
+    case "lips": return AnyView(RainbowLipsIcon(size: 64))
     case "logo-mark": return AnyView(WisprLogoMark().frame(width: 64, height: 64))
     case "envious-meet":
       return AnyView(
