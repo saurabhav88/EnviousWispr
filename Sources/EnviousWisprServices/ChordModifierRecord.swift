@@ -68,11 +68,23 @@ package struct ChordModifierRecord: Sendable, Equatable {
   /// A record binding key the listener should pair, with its Control/Option families.
   package struct RecordKey: Sendable, Equatable {
     package let keyCode: UInt16
-    package let families: Set<Family>
+    /// The binding's Control, Option, Command and Shift, as a key-down must carry them.
+    package let modifiers: NSEvent.ModifierFlags
+    package var families: Set<Family> { Family.families(in: modifiers) }
 
-    package init(keyCode: UInt16, families: Set<Family>) {
+    package init(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
       self.keyCode = keyCode
-      self.families = families
+      self.modifiers = modifiers.intersection(RecordKey.chordModifiers)
+    }
+
+    static let chordModifiers: NSEvent.ModifierFlags = [.control, .option, .command, .shift]
+
+    /// Two record shortcuts can share a key (Control+J and Option+J): the down's own modifiers
+    /// pick the binding.
+    func matches(keyCode: UInt16, rawFlags: UInt64) -> Bool {
+      let held = NSEvent.ModifierFlags(rawValue: UInt(truncatingIfNeeded: rawFlags))
+        .intersection(Self.chordModifiers)
+      return self.keyCode == keyCode && held == modifiers
     }
   }
 
@@ -159,7 +171,7 @@ package struct ChordModifierRecord: Sendable, Equatable {
     serial &+= 1
     guard epochOpen else { return }
     let carried = Family.families(inRaw: rawFlags)
-    let recordKey = recordKeys.first { $0.keyCode == keyCode }
+    let recordKey = recordKeys.first { $0.matches(keyCode: keyCode, rawFlags: rawFlags) }
 
     if isDown, !isAutorepeat, let recordKey {
       // L5a: a replacement down retires an incomplete pair of the same key.
@@ -197,6 +209,16 @@ package struct ChordModifierRecord: Sendable, Equatable {
     }
   }
 
+  /// L8: a delivered Sticky Keys transition (only while the bare-key Sticky tap is on). `family`
+  /// nil means Sticky Keys itself turned on or off: every family.
+  package mutating func observeStickyTransition(family: Family?) {
+    serial &+= 1
+    for affected in family.map({ [$0] }) ?? Family.allCases {
+      invalidate(affected)
+      baselineClear.remove(affected)
+    }
+  }
+
   /// L4 for every pending pair: the family's proof is gone.
   package mutating func invalidate(_ family: Family) {
     for index in pairs.indices { pairs[index].proof.remove(family) }
@@ -213,7 +235,7 @@ package struct ChordModifierRecord: Sendable, Equatable {
         !configuration.bindings[role].isBareModifier
       else { return nil }
       let families = Family.families(in: modifiers)
-      return families.isEmpty ? nil : RecordKey(keyCode: keyCode, families: families)
+      return families.isEmpty ? nil : RecordKey(keyCode: keyCode, modifiers: modifiers)
     }
   }
 }

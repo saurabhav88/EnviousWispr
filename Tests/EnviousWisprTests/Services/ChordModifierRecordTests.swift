@@ -21,7 +21,7 @@ struct ChordModifierRecordTests {
   private static let controlKey: UInt16 = 59
   private static let optionKey: UInt16 = 58
   private static let controlSpace = ChordModifierRecord.RecordKey(
-    keyCode: space, families: [.control])
+    keyCode: space, modifiers: [.control])
 
   private static func started(clear: Set<Family> = [.control, .option]) -> ChordModifierRecord {
     var record = ChordModifierRecord()
@@ -141,13 +141,34 @@ struct ChordModifierRecordTests {
   }
 
   @Test func controlAndOptionAreIndependent() {
-    let both = ChordModifierRecord.RecordKey(keyCode: Self.space, families: [.control, .option])
+    let both = ChordModifierRecord.RecordKey(keyCode: Self.space, modifiers: [.control, .option])
     var record = Self.started()
     Self.chord(&record, flags: Self.control | Self.option, keys: [both])
     #expect(record.pairs.last?.proof == [.control, .option])
     // An Option edge that does not carry Control leaves Control's proof alone.
     _ = record.observeModifierChange(familyKey: .option, rawFlags: 0)
     #expect(record.pairs.last?.proof == [.control])
+  }
+
+  @Test func twoRecordShortcutsOnOneKeyArePickedByTheDownsModifiers() {
+    let controlJ = ChordModifierRecord.RecordKey(keyCode: 38, modifiers: [.control])
+    let optionJ = ChordModifierRecord.RecordKey(keyCode: 38, modifiers: [.option])
+    var record = Self.started()
+    record.observeKey(
+      isDown: true, keyCode: 38, rawFlags: Self.option, timestamp: 10, isAutorepeat: false,
+      recordKeys: [controlJ, optionJ], generation: 1)
+    #expect(record.pairs.last?.families == [.option])
+    #expect(record.pairs.last?.proof == [.option])
+  }
+
+  @Test func aStickyTransitionRetiresItsFamilyAndOnOffRetiresBoth() {
+    let both = ChordModifierRecord.RecordKey(keyCode: Self.space, modifiers: [.control, .option])
+    var record = Self.started()
+    Self.chord(&record, flags: Self.control | Self.option, keys: [both])
+    record.observeStickyTransition(family: .option)
+    #expect(record.pairs.last?.proof == [.control])
+    record.observeStickyTransition(family: nil)
+    #expect(record.pairs.last?.proof == [])
   }
 
   @Test func anotherModifierCarryingTheFamilyRetiresIt() {
@@ -181,7 +202,7 @@ struct ChordModifierRecordTests {
       bindings: bindings, armed: [.record, .recordUnpolished, .recordTranslated])
     #expect(
       ChordModifierRecord.recordKeys(configuration) == [
-        .init(keyCode: Self.space, families: [.control])
+        .init(keyCode: Self.space, modifiers: [.control])
       ])
     let unarmed = KeyStateTracker.Configuration(bindings: bindings, armed: [])
     #expect(ChordModifierRecord.recordKeys(unarmed).isEmpty)
@@ -207,10 +228,11 @@ struct ChordModifierIngressTests {
     let tables = OSAllocatedUnfairLock<(session: UInt64, hid: UInt64)>(initialState: (0, 0))
     let ingress: KeyboardListenerIngress
 
-    @MainActor init() {
+    @MainActor init(bindings custom: ShortcutBindings? = nil) {
       timers = HotkeyTestScheduler(clock: clock)
       var bindings = ShortcutBindings.shipped
       bindings.record = .keyboard(keyCode: ChordModifierIngressTests.space, modifiers: [.control])
+      if let custom { bindings = custom }
       engine = RecordGestureEngine(
         binding: bindings.record, mode: .toggle, clock: clock.uptime, scheduler: timers.scheduler)
       engine.configure(bindings: bindings, mode: .toggle)
@@ -303,6 +325,30 @@ struct ChordModifierIngressTests {
         kind: .secureInputChanged, keyCode: 0, rawFlags: 0, timestamp: nil,
         secureInput: SecureInputObservation(enabled: false, ownerPID: nil)))
     #expect(rig.ingress.chordModifierRecord.epochOpen)
+  }
+
+  @Test func aDeliveredStickyTransitionRetiresPendingChordProof() {
+    // Bare Right Option Sticky tap for Record, Option+J for Record Unpolished.
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: ModifierKeyCodes.rightOption, modifiers: [])
+    bindings.stickyRecordTapEnabled = true
+    bindings.recordUnpolished = .keyboard(keyCode: 38, modifiers: [.option])
+    let rig = Rig(bindings: bindings)
+    rig.ingress.setStickyKeysTap(true, osStickyKeysOn: true)
+    rig.ingress.start()
+    let option = CGEventFlags.maskAlternate.rawValue
+    for down in [true, false] {
+      _ = rig.ingress.receive(
+        KeyEventValue(
+          kind: down ? .keyDown : .keyUp, keyCode: 38, rawFlags: option, timestamp: 10,
+          isHardwareHID: false))
+    }
+    #expect(rig.ingress.chordModifierRecord.pairs.last?.proof == [.option])
+    _ = rig.ingress.receive(
+      KeyEventValue(
+        kind: .stickyKeysTransition, keyCode: 0, rawFlags: 0, timestamp: 11,
+        stickyKeysSubtype: 112))
+    #expect(rig.ingress.chordModifierRecord.pairs.last?.proof == [])
   }
 
   @Test func aRealControlPressBeforeTheChordEarnsNoProof() {

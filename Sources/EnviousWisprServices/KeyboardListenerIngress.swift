@@ -452,6 +452,11 @@ package final class KeyboardListenerIngress: Sendable {
       let transition = StickyKeysModifierPolicy.stickyTransition(
         subtype: subtype, family: info.flag)
       s.osStickyKeysOn = subtype != StickyKeysModifierPolicy.stickyKeysOffSubtype
+      // L8 (#5331): a latch, lock, release or on/off retires record-chord proof.
+      if let transition {
+        s.chord.observeStickyTransition(
+          family: transition == .reset ? nil : Self.chordFamily(forModifier: info.flag))
+      }
       switch transition {
       case .latched:
         Self.setStickyPhase(&s, .latched)
@@ -677,9 +682,15 @@ package final class KeyboardListenerIngress: Sendable {
   }
 
   private static func chordFamily(forKeyCode keyCode: UInt16) -> ChordModifierRecord.Family? {
-    switch ModifierKeyCodes.flag(for: keyCode) {
-    case .control?: return .control
-    case .option?: return .option
+    ModifierKeyCodes.flag(for: keyCode).flatMap(chordFamily(forModifier:))
+  }
+
+  private static func chordFamily(forModifier flag: NSEvent.ModifierFlags)
+    -> ChordModifierRecord.Family?
+  {
+    switch flag {
+    case .control: return .control
+    case .option: return .option
     default: return nil
     }
   }
