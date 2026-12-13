@@ -557,7 +557,7 @@ private struct EGOneSizeCardView: View {
       GeometryReader { proxy in
         ZStack(alignment: .leading) {
           Capsule().fill(Color.stDivider)
-          Capsule().fill(Color.stTextTertiary)
+          Capsule().fill(Color.stGraphicQuiet)
             .frame(width: proxy.size.width * memory.usedFraction)
           Capsule().fill(sizeColor)
             .frame(width: proxy.size.width * memory.peakFraction)

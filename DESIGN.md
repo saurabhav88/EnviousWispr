@@ -62,6 +62,11 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "light": [0.391, 0.343, 0.489, 1], "dark": [0.574, 0.549, 0.645, 1],
       "group": "Settings text", "usage": "Quiet text and disabled labels (#64577d / #928ca4)."
     },
+    "Color.stGraphicQuiet": {
+      "light": [0.420, 0.369, 0.525, 1], "dark": [0.478, 0.447, 0.565, 1],
+      "group": "Settings text", "usage": "Quiet grey for bars in graphics, never text: History playback bars not yet played, the memory-in-use bar on model size cards (#6b5e86 / #7a7290).",
+      "note": "Keeps the pre-#4804 quiet grey for bars drawn next to stAccent or stWarning bars, so the two stay easy to tell apart after stTextTertiary was raised for text contrast."
+    },
     "Color.stTextBody": {
       "light": [0.200, 0.176, 0.278, 1], "dark": [0.835, 0.820, 0.886, 1],
       "group": "Settings text", "usage": "Descriptions (#332d47 / #d5d1e2).",
