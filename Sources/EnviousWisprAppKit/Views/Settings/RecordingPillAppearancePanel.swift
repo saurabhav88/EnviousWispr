@@ -624,7 +624,8 @@ private struct RecordingPillPreview: View {
   var body: some View {
     let display = RecordingPillPreviewTile.sampleDisplay(for: design)
     RecordingOverlayView(
-      audioLevelProvider: { RecordingPillPreviewTile.sampleLevel },
+      // A picture reads no voice; the level is the seed below.
+      levelSampleProvider: nil,
       recordingElapsedProvider: { RecordingPillPreviewTile.sampleElapsed },
       livePreviewProvider: { display },
       onContentHeightChange: { _ in },

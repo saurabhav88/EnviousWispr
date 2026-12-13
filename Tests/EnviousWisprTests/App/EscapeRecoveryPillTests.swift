@@ -312,7 +312,7 @@ struct EscapeRecoveryPillTests {
         $0.present(
           .recording(
             RecordingPillInput(
-              audioLevel: 0, audioLevelProvider: { 0 },
+              audioLevel: 0, levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
               recordingElapsedProvider: { nil }, isLocked: false)))
       }),
       ("processing", { $0.present(.processing(phase: .transcribing)) }),

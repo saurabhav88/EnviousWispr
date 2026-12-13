@@ -138,7 +138,7 @@ enum RenderedPillHarness {
   ) -> CGSize {
     let model = OverlayRenderModel()
     model.setRecordingProviders(
-      audioLevel: { audioLevel },
+      levelSample: { AudioLevelSample(level: audioLevel, capturedAt: 0) },
       recordingElapsed: { elapsed },
       livePreview: { display },
       design: design,
@@ -173,7 +173,7 @@ enum RenderedPillHarness {
   ) throws -> CGFloat {
     let log = HeightLog()
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0.4 },
+      levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
       recordingElapsedProvider: { 127 },
       livePreviewProvider: { display },
       onContentHeightChange: { log.record($0) },
@@ -219,7 +219,7 @@ enum RenderedPillHarness {
     display: LivePreviewDisplay = .off
   ) -> CGFloat {
     let view = RecordingOverlayView(
-      audioLevelProvider: { 0.4 },
+      levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
       recordingElapsedProvider: { 127 },
       livePreviewProvider: { display },
       onContentHeightChange: { _ in },

@@ -351,7 +351,7 @@ final class DictationLifecycleCoordinator {
         .recording(
           RecordingPillInput(
             audioLevel: level,
-            audioLevelProvider: { audioCapture.audioLevel },
+            levelSampleProvider: { audioCapture.audioLevelSample },
             recordingElapsedProvider: { [weak driver] in driver?.recordingElapsedSeconds },
             isLocked: recordingLockedAccess.get())))
 

@@ -32,7 +32,7 @@ final class OverlayRenderModel: ObservableObject {
   private var staged = StagedRecordingInputs()
 
   private struct StagedRecordingInputs {
-    var audioLevelProvider: () -> Float = { 0 }
+    var levelSampleProvider: () -> AudioLevelSample = { .none }
     var recordingElapsedProvider: () -> TimeInterval? = { nil }
     var livePreviewProvider: () -> LivePreviewDisplay = { .off }
     var onContentHeightChange: (CGFloat) -> Void = { _ in }
@@ -43,14 +43,14 @@ final class OverlayRenderModel: ObservableObject {
   /// nothing.** The director publishes once, after it has decided the whole
   /// plan.
   func setRecordingProviders(
-    audioLevel: @escaping () -> Float,
+    levelSample: @escaping () -> AudioLevelSample,
     recordingElapsed: @escaping () -> TimeInterval?,
     livePreview: @escaping () -> LivePreviewDisplay,
     design: RecordingPillDesign,
     position: OverlayPillPosition,
     onContentHeightChange: @escaping (CGFloat) -> Void
   ) {
-    staged.audioLevelProvider = audioLevel
+    staged.levelSampleProvider = levelSample
     staged.recordingElapsedProvider = recordingElapsed
     // **Gated off the DESIGN, exactly as the shipped site gates it.** A pill that
     // cannot hold words is handed `{ .off }` rather than the live provider, so a
@@ -129,7 +129,7 @@ final class OverlayRenderModel: ObservableObject {
       notice: notice.map {
         RecordingNoticeDisplay(reason: $0.reason, text: DictationNarrator.copy(for: $0.reason))
       },
-      audioLevelProvider: staged.audioLevelProvider,
+      levelSampleProvider: staged.levelSampleProvider,
       recordingElapsedProvider: staged.recordingElapsedProvider,
       livePreviewProvider: staged.livePreviewProvider,
       onContentHeightChange: staged.onContentHeightChange)

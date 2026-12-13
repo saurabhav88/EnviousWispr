@@ -19,6 +19,7 @@ import EnviousWisprAppKitTestSupport
 final class RouterTestAudioCapture: AudioCaptureInterface {
   var isCapturing: Bool = false
   var audioLevel: Float = 0
+  var audioLevelSample: AudioLevelSample { AudioLevelSample(level: audioLevel, capturedAt: 0) }
   var capturedSamples: [Float] = []
   var currentAudioRoute: String = "built_in_mic"
   var currentResolvedRoute: ResolvedRouteTransports? = nil

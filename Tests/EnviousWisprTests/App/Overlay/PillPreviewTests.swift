@@ -508,7 +508,7 @@
       // A real recording replaces a feature pill preview (an import notice would be refused).
       let recording = PillRequest.recording(
         RecordingPillInput(
-          audioLevel: 0, audioLevelProvider: { 0 }, recordingElapsedProvider: { nil },
+          audioLevel: 0, levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) }, recordingElapsedProvider: { nil },
           isLocked: false))
       guard let real = director.present(recording) else {
         Issue.record("the real recording was refused")

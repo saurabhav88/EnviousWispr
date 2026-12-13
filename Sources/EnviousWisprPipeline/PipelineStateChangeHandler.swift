@@ -79,7 +79,7 @@ package struct PipelineCompletionCardTerms {
 public final class PipelineStateChangeHandler {
   /// Overlay show is now a closure rather than a protocol existential. The
   /// caller wires this directly to the concrete `RecordingOverlayPanel.show(
-  /// intent:audioLevelProvider:isRecordingLocked:)` so dispatch is static,
+  /// intent:levelSampleProvider:isRecordingLocked:)` so dispatch is static,
   /// matching commit-1's inline behavior exactly.
   public typealias ShowOverlay = @MainActor (OverlayIntent) -> Void
 

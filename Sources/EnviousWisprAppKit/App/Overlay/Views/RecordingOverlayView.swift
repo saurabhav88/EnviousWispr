@@ -273,7 +273,10 @@ package struct RecordingPollCadence: Sendable {
 
 /// Compact recording indicator overlay.
 struct RecordingOverlayView: View {
-  let audioLevelProvider: () -> Float
+  /// #5354: the live voice reading (level plus the time its buffer was taken).
+  /// `nil` means this pill is a PICTURE (Settings tile, Setup film, tours,
+  /// atlas): nothing is read and the level stays at `initialAudioLevel`.
+  let levelSampleProvider: (() -> AudioLevelSample)?
   /// #1393: monotonic elapsed recording time, read from the shared kernel
   /// source of truth instead of a per-view-instance stamp — a panel-recreate
   /// (e.g. transitionToRecording) must not reset the displayed timer.
@@ -378,7 +381,7 @@ struct RecordingOverlayView: View {
   /// overwrites this on the first tick regardless — so a wrong value here cannot
   /// survive into a real recording, which is what makes the seam cheap.
   init(
-    audioLevelProvider: @escaping () -> Float,
+    levelSampleProvider: (() -> AudioLevelSample)?,
     recordingElapsedProvider: @escaping () -> TimeInterval? = { nil },
     livePreviewProvider: @escaping () -> LivePreviewDisplay,
     onContentHeightChange: @escaping (CGFloat) -> Void,
@@ -393,7 +396,7 @@ struct RecordingOverlayView: View {
     initialAudioLevel: Float = 0,
     initialElapsed: TimeInterval = 0
   ) {
-    self.audioLevelProvider = audioLevelProvider
+    self.levelSampleProvider = levelSampleProvider
     self.recordingElapsedProvider = recordingElapsedProvider
     self.livePreviewProvider = livePreviewProvider
     self.onContentHeightChange = onContentHeightChange
@@ -523,7 +526,7 @@ struct RecordingOverlayView: View {
     )
     .task {
       while !Task.isCancelled {
-        audioLevel = audioLevelProvider()
+        if let levelSampleProvider { audioLevel = levelSampleProvider().level }
         audioTick &+= 1
         elapsed = recordingElapsedProvider() ?? 0
         preview = livePreviewProvider()

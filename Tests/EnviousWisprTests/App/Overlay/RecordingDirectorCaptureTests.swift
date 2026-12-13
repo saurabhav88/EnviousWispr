@@ -79,7 +79,7 @@ struct RecordingDirectorCaptureTests {
       .recording(
         RecordingPillInput(
           audioLevel: level,
-          audioLevelProvider: { level },
+          levelSampleProvider: { AudioLevelSample(level: level, capturedAt: 0) },
           recordingElapsedProvider: { nil },
           isLocked: locked)))
   }
@@ -240,7 +240,7 @@ struct RecordingDirectorCaptureTests {
     let model = OverlayRenderModel()
 
     model.setRecordingProviders(
-      audioLevel: { 0 },
+      levelSample: { AudioLevelSample(level: 0, capturedAt: 0) },
       recordingElapsed: { nil },
       livePreview: {
         counts.displayReads += 1
@@ -270,7 +270,7 @@ struct RecordingDirectorCaptureTests {
     let model = OverlayRenderModel()
 
     model.setRecordingProviders(
-      audioLevel: { 0 },
+      levelSample: { AudioLevelSample(level: 0, capturedAt: 0) },
       recordingElapsed: { nil },
       livePreview: {
         counts.displayReads += 1

@@ -59,7 +59,7 @@ struct OverlayDirectorTests {
         requestedWidth: .fixed(design.width),
         reservesFixedHeight: nil))
     #expect(
-      model.state.recording?.audioLevelProvider() == 0,
+      model.state.recording?.levelSampleProvider().level == 0,
       "the released dictation's level closure was staged and reappeared on the next pill")
     #expect(
       model.state.recording?.recordingElapsedProvider() == nil,
@@ -88,7 +88,7 @@ struct OverlayDirectorTests {
       .recording(
         RecordingPillInput(
           audioLevel: level,
-          audioLevelProvider: { level },
+          levelSampleProvider: { AudioLevelSample(level: level, capturedAt: 0) },
           recordingElapsedProvider: elapsed,
           isLocked: locked)))
   }
@@ -660,7 +660,7 @@ struct OverlayDirectorTests {
     let (d, _, _) = Self.director()
     defer { Self.closeAllWindows() }
     d.renderModel.setRecordingProviders(
-      audioLevel: { 0.9 }, recordingElapsed: { 12 }, livePreview: { .off },
+      levelSample: { AudioLevelSample(level: 0.9, capturedAt: 0) }, recordingElapsed: { 12 }, livePreview: { .off },
       design: .classic, position: .top, onContentHeightChange: { _ in })
     Self.record(d, level: 0.2)
 
@@ -681,7 +681,7 @@ struct OverlayDirectorTests {
     let (d, _, _) = Self.director()
     defer { Self.closeAllWindows() }
     d.renderModel.setRecordingProviders(
-      audioLevel: { 0.9 }, recordingElapsed: { 12 }, livePreview: { .off },
+      levelSample: { AudioLevelSample(level: 0.9, capturedAt: 0) }, recordingElapsed: { 12 }, livePreview: { .off },
       design: .classic, position: .top, onContentHeightChange: { _ in })
     Self.record(d, level: 0.2)
 
@@ -716,7 +716,7 @@ struct OverlayDirectorTests {
     Self.record(d, level: 0.7, elapsed: { 12 })
 
     #expect(
-      d.renderModel.state.recording?.audioLevelProvider() == 0.7,
+      d.renderModel.state.recording?.levelSampleProvider().level == 0.7,
       "an audio tick emptied the meter it was reporting to")
     #expect(
       d.renderModel.state.recording?.recordingElapsedProvider() == 12,
@@ -1088,7 +1088,7 @@ struct OverlayDirectorTests {
       .recording(
         RecordingPillInput(
           audioLevel: 0,
-          audioLevelProvider: { 0 },
+          levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
           recordingElapsedProvider: { nil },
           isLocked: false)))
 
@@ -1472,14 +1472,14 @@ struct OverlayDirectorTests {
       d.present(
         .recording(
           RecordingPillInput(
-            audioLevel: 0.2, audioLevelProvider: { 0.2 },
+            audioLevel: 0.2, levelSampleProvider: { AudioLevelSample(level: 0.2, capturedAt: 0) },
             recordingElapsedProvider: { nil }, isLocked: false)),
         onResult: { firstResults.append($0) }))
     let secondReceipt = try #require(
       d.present(
         .recording(
           RecordingPillInput(
-            audioLevel: 0.4, audioLevelProvider: { 0.4 },
+            audioLevel: 0.4, levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
             recordingElapsedProvider: { nil }, isLocked: false)),
         onResult: { secondResults.append($0) }))
 
@@ -1521,13 +1521,13 @@ struct OverlayDirectorTests {
     d.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.2, audioLevelProvider: { 0.2 },
+          audioLevel: 0.2, levelSampleProvider: { AudioLevelSample(level: 0.2, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)),
       onResult: { firstResults.append($0) })
     d.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.4, audioLevelProvider: { 0.4 },
+          audioLevel: 0.4, levelSampleProvider: { AudioLevelSample(level: 0.4, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)),
       onResult: { secondResults.append($0) })
 
@@ -2262,7 +2262,7 @@ struct OverlayDirectorTests {
       .recording(
         RecordingPillInput(
           audioLevel: 0.5,
-          audioLevelProvider: { 0.5 },
+          levelSampleProvider: { AudioLevelSample(level: 0.5, capturedAt: 0) },
           recordingElapsedProvider: { 3 },
           isLocked: true)))
 

@@ -163,6 +163,7 @@ private final class LockBox<T>: @unchecked Sendable {
 private final class SettableAudioCapture: AudioCaptureInterface {
   var isCapturing: Bool = false
   var audioLevel: Float = 0
+  var audioLevelSample: AudioLevelSample { AudioLevelSample(level: audioLevel, capturedAt: 0) }
   var capturedSamples: [Float] = []
   var currentAudioRoute: String = "built_in_mic"
   var currentResolvedRoute: ResolvedRouteTransports? = nil
@@ -214,6 +215,7 @@ private final class SettableAudioCapture: AudioCaptureInterface {
 private final class ObservableAudioCapture: AudioCaptureInterface {
   var isCapturing: Bool = false
   var audioLevel: Float = 0
+  var audioLevelSample: AudioLevelSample { AudioLevelSample(level: audioLevel, capturedAt: 0) }
   var capturedSamples: [Float] = []
   var currentAudioRoute: String = "built_in_mic"
   var currentResolvedRoute: ResolvedRouteTransports? = nil

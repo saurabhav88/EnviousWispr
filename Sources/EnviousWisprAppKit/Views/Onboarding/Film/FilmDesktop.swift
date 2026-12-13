@@ -265,7 +265,7 @@ struct FilmRecordingPill: View {
 
   var body: some View {
     RecordingOverlayView(
-      audioLevelProvider: { Self.level },
+      levelSampleProvider: nil,
       recordingElapsedProvider: { seconds },
       livePreviewProvider: { .off },
       onContentHeightChange: { _ in },

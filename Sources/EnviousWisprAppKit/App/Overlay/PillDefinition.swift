@@ -422,7 +422,7 @@ struct NoticeModel: Equatable, Sendable {
 /// time; there is no second slot and no parallel channel.
 enum OverlayContent: Equatable, Sendable {
   /// **`audioLevel` is a SNAPSHOT and the shipped path is a PULL.**
-  /// `show(intent:audioLevelProvider:recordingElapsedProvider:isRecordingLocked:)`
+  /// `show(intent:levelSampleProvider:recordingElapsedProvider:isRecordingLocked:)`
   /// (`05411427:Sources/EnviousWisprAppKit/App/RecordingOverlayPanel.swift`) hands the panel two CLOSURES that
   /// the view calls per frame, plus the initial lock. The reducer models the
   /// lock (persistent, in `OverlayState`) and carries a level snapshot, but it

@@ -109,7 +109,7 @@ struct LevelRailDesignTests {
     var growthReports: [CGFloat] = []
 
     model.setRecordingProviders(
-      audioLevel: { 0.4 },
+      levelSample: { AudioLevelSample(level: 0.4, capturedAt: 0) },
       recordingElapsed: { 127 },
       livePreview: {
         displayReads += 1

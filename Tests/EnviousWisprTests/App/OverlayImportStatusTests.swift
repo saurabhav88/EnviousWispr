@@ -3,6 +3,7 @@
 // `#if DEBUG` on the director. It now reads the render model, which is the
 // production surface.
   import AppKit
+  import EnviousWisprCore
   import EnviousWisprPipeline
   import Testing
 
@@ -33,7 +34,7 @@
         .recording(
           RecordingPillInput(
             audioLevel: 0,
-            audioLevelProvider: { 0 },
+            levelSampleProvider: { AudioLevelSample(level: 0, capturedAt: 0) },
             recordingElapsedProvider: { nil },
             isLocked: false)))
     }

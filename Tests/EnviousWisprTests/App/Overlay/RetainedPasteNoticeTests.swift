@@ -588,7 +588,7 @@ struct EscapeRecoveryNoticeTests {
 
   private func recordingInput() -> RecordingPillInput {
     RecordingPillInput(
-      audioLevel: 0.2, audioLevelProvider: { 0.2 }, recordingElapsedProvider: { nil },
+      audioLevel: 0.2, levelSampleProvider: { AudioLevelSample(level: 0.2, capturedAt: 0) }, recordingElapsedProvider: { nil },
       isLocked: false)
   }
 

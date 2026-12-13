@@ -242,7 +242,7 @@ struct PillRequestParityTests {
     let recording = rig.director.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.3, audioLevelProvider: { 0.3 },
+          audioLevel: 0.3, levelSampleProvider: { AudioLevelSample(level: 0.3, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)))
     #expect(recording != nil)
     let refused = rig.director.present(
@@ -273,7 +273,7 @@ struct PillRequestParityTests {
       rig.director.present(
         .recording(
           RecordingPillInput(
-            audioLevel: 0.3, audioLevelProvider: { 0.3 },
+            audioLevel: 0.3, levelSampleProvider: { AudioLevelSample(level: 0.3, capturedAt: 0) },
             recordingElapsedProvider: { nil }, isLocked: false))))
 
     let refused = rig.director.present(
@@ -295,12 +295,12 @@ struct PillRequestParityTests {
     let first = rig.director.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.1, audioLevelProvider: { 0.1 },
+          audioLevel: 0.1, levelSampleProvider: { AudioLevelSample(level: 0.1, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)))
     let morph = rig.director.present(
       .recording(
         RecordingPillInput(
-          audioLevel: 0.8, audioLevelProvider: { 0.8 },
+          audioLevel: 0.8, levelSampleProvider: { AudioLevelSample(level: 0.8, capturedAt: 0) },
           recordingElapsedProvider: { nil }, isLocked: false)))
     #expect(first != nil)
     #expect(morph != nil, "a morph is accepted, not refused")

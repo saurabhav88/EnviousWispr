@@ -120,6 +120,7 @@ final class FakeAudioCapture: AudioCaptureInterface {
   var exactZeroRunWhileCapturing = ExactZeroRun(sampleCount: 0, sinceTakeStart: false)
   var exactZeroRun: ExactZeroRun? { isCapturing ? exactZeroRunWhileCapturing : nil }
   var audioLevel: Float { 0 }
+  var audioLevelSample: AudioLevelSample { AudioLevelSample(level: audioLevel, capturedAt: 0) }
   var capturedSamples: [Float] { accumulatedSamples }
   /// #1780: tests mutate this to prove the record-start markers carry the
   /// route captured at monitor start, not a later value. Default unchanged.
