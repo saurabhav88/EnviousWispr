@@ -162,6 +162,8 @@ package final class ModifierReleaseGate: Sendable {
     var owed: Set<StopToken> = []
     /// L13: presses whose take ended while their clear still ran; that clear keeps no receipt.
     var retired: Set<StopToken> = []
+    /// How each recent clear ended, for a delivery waiting on it (`awaitReceipt`); newest last.
+    var ended: [(press: Press, timedOut: Bool, receipt: Receipt)] = []
     /// L11: at most one post per listener pair, across installations and epochs.
     var postedPairs: Set<PairKey> = []
   }
@@ -205,6 +207,16 @@ package final class ModifierReleaseGate: Sendable {
         return claims.withLock { c -> Receipt in
           c.inFlight[press] = nil
           let wasRetired = c.retired.remove(press.token) != nil
+          let timedOut: Bool
+          if case .retry = outcome { timedOut = true } else { timedOut = false }
+          let result: Receipt
+          if case .final(let receipt) = outcome { result = receipt } else { result = .none }
+          if !wasRetired {
+            c.ended.append((press, timedOut, result))
+            if c.ended.count > Self.receiptLimit {
+              c.ended.removeFirst(c.ended.count - Self.receiptLimit)
+            }
+          }
           guard case .final(let receipt) = outcome else { return .none }
           if !wasRetired {
             c.finished.append((press, receipt))
@@ -233,48 +245,52 @@ package final class ModifierReleaseGate: Sendable {
       if let token { c.owed.remove(token) }
       let owed = c.owed
       c.finished.removeAll { !owed.contains($0.press.token) }
+      c.ended.removeAll { !owed.contains($0.press.token) }
       for press in c.inFlight.keys where !owed.contains(press.token) {
         c.retired.insert(press.token)
       }
     }
   }
 
-  /// The receipt of the clear for the stop `token`: an existing one, the in-flight one, or the one
-  /// its Carbon release starts within `upWait`; nothing found after `upWait` counts. With
-  /// `mayRetry` (the dictation paste only), a joined clear that ended at L12 is tried once more,
-  /// and only within `upWait`, since the listener may have seen the up by now; the wait is then at
-  /// most `upWait` plus one clear's own bound. Nil when no release for that press came in time;
-  /// the live checks decide as before.
+  /// The receipt of the clear for the stop `token`, read by its take's delivery within one
+  /// `upWait` from the call, across finding the clear, waiting for it and any retry: an existing
+  /// receipt, the in-flight clear's once it ends, or the one its Carbon release starts. With
+  /// `mayRetry` (the dictation paste only), a clear that ended at L12 is started once more, since
+  /// the listener may have seen the up by now. Nil when no receipt is ready by then (the clear may
+  /// still finish on its own); the live checks decide as before.
   package func awaitReceipt(for token: StopToken, mayRetry: Bool) async -> Receipt? {
+    enum State {
+      case done(Receipt)
+      case timedOut(Press)
+      case waiting
+    }
     let started = environment.now()
-    while true {
-      guard environment.now() - started <= Self.upWait else { return nil }
-      enum Found {
-        case done(Receipt)
-        case running(Press, Task<Receipt, Never>)
-      }
-      let found = claims.withLock { c -> Found? in
+    var retried = false
+    while environment.now() - started <= Self.upWait {
+      let state = claims.withLock { c -> State in
         if let done = c.finished.last(where: { $0.press.token == token }) {
           return .done(done.receipt)
         }
-        if let (press, task) = c.inFlight.first(where: { $0.key.token == token }) {
-          return .running(press, task)
+        if c.inFlight.keys.contains(where: { $0.token == token }) { return .waiting }
+        if let end = c.ended.last(where: { $0.press.token == token }) {
+          return end.timedOut ? .timedOut(end.press) : .done(end.receipt)
         }
-        return nil
+        return .waiting
       }
-      switch found {
+      switch state {
       case .done(let receipt):
         return receipt
-      case .running(let press, let task):
-        let result = await task.value
-        if let stored = receipt(for: press) { return stored }
-        if result != .none { return result }
-        guard mayRetry, environment.now() - started <= Self.upWait else { return nil }
-        return await clear(press)
-      case nil:
-        await environment.sleep(Self.pollInterval)
+      case .timedOut(let press):
+        guard mayRetry, !retried else { return nil }
+        retried = true
+        claims.withLock { $0.ended.removeAll { $0.press == press } }
+        Task.detached { [self] in await clear(press) }
+      case .waiting:
+        break
       }
+      await environment.sleep(Self.pollInterval)
     }
+    return nil
   }
 
   private static func evict(_ c: inout Claims) {

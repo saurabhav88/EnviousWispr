@@ -484,6 +484,29 @@ struct ModifierReleaseGateTests {
     #expect(await rig.gate.awaitReceipt(for: press.token, mayRetry: true) == nil)
   }
 
+  @MainActor @Test func theDeliveryStopsWaitingAtItsDeadlineWhileTheClearRunsOn() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.landing = .lost }
+    rig.helperChord(down: 10, up: nil)
+    let press = Self.ordinaryPress(rig)
+    let upSent = OSAllocatedUnfairLock(initialState: false)
+    // The up comes late in the key-up clear's wait, so its settle runs past the delivery's bound.
+    rig.onPoll.withLock {
+      $0 = { _ in
+        if rig.fakeNow.withLock({ $0 }) >= 0.15, !upSent.withLock({ $0 }) {
+          upSent.withLock { $0 = true }
+          rig.key(false, at: 10.005)
+        }
+      }
+    }
+    async let keyUp = rig.gate.clear(press)
+    let joined = await rig.gate.awaitReceipt(for: press.token, mayRetry: true)
+    #expect(joined == nil)
+    #expect(rig.gate.receipt(for: press) == nil, "the clear was still running")
+    #expect(await keyUp == .unconfirmed([.control]))
+    #expect(rig.postCount == 1)
+  }
+
   @MainActor @Test func onlyThePasteRetriesAKeyUpClearThatTimedOut() async {
     for mayRetry in [false, true] {
       let rig = Rig()
