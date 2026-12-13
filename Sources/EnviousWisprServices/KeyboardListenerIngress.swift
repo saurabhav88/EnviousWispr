@@ -307,6 +307,31 @@ package final class KeyboardListenerIngress: Sendable {
     }
   }
 
+  /// L11: the gate claims families of `pairID` for a release it is about to post.
+  package func beginChordRelease(
+    pairID: UInt64, epoch: UInt64, families: Set<ChordModifierRecord.Family>, nonce: UInt32
+  ) -> Set<ChordModifierRecord.Family> {
+    state.withLock { s in
+      guard !s.closed else { return [] }
+      return s.chord.beginRelease(pairID: pairID, epoch: epoch, families: families, nonce: nonce)
+    }
+  }
+
+  /// L7: confirm the gate's release from a table read taken after `serialAtRead`.
+  package func confirmChordRelease(
+    nonce: UInt32, families: Set<ChordModifierRecord.Family>, serialAtRead: UInt64
+  ) -> Set<ChordModifierRecord.Family> {
+    state.withLock { s in
+      guard !s.closed else { return [] }
+      return s.chord.confirmRelease(nonce: nonce, families: families, serialAtRead: serialAtRead)
+    }
+  }
+
+  /// The gate's settle deadline passed for `nonce`.
+  package func abandonChordRelease(nonce: UInt32) {
+    state.withLock { $0.chord.abandonRelease(nonce: nonce) }
+  }
+
   /// L1: start observing from both tables (install, re-enable, leaving Secure Input).
   private func startChordEpoch() {
     let clearNow = tablesClearFamilies()
@@ -648,6 +673,14 @@ package final class KeyboardListenerIngress: Sendable {
   /// sweep's two-reading count: an event the tracker could not place (a duplicate press, a release of
   /// a key never seen down, aggregate-only evidence for a held key) is left to the next two sweeps.
   private func ingest(_ event: KeyEventValue) -> KeyboardEventDisposition {
+    if let nonce = event.releaseNonce {
+      // L6 (#5331): the release gate's own release; counts toward its confirmation only.
+      state.withLock { s in
+        guard !s.closed else { return }
+        s.chord.observeGateRelease(nonce: nonce, rawFlags: event.rawFlags)
+      }
+      return .pass
+    }
     guard !event.isOurs, event.keyCode != Self.ignoredGlobeKeyCode else { return .pass }
     let handled = clock()
     let classification = engine.listenerClassification()

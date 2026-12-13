@@ -129,11 +129,14 @@ package struct KeyEventValue: Sendable, Equatable {
   package let stickyKeysSubtype: Int?
   /// The observed Secure Input state, on `.secureInputChanged` only; nil on every other kind.
   package let secureInput: SecureInputObservation?
+  /// The release gate's nonce on its own marked `flagsChanged` release (#5331); nil otherwise.
+  package let releaseNonce: UInt32?
 
   package init(
     kind: Kind, keyCode: UInt16, rawFlags: UInt64, timestamp: TimeInterval?,
     isAutorepeat: Bool = false, isOurs: Bool = false, isHardwareHID: Bool = true,
-    stickyKeysSubtype: Int? = nil, secureInput: SecureInputObservation? = nil
+    stickyKeysSubtype: Int? = nil, secureInput: SecureInputObservation? = nil,
+    releaseNonce: UInt32? = nil
   ) {
     self.kind = kind
     self.keyCode = keyCode
@@ -144,6 +147,7 @@ package struct KeyEventValue: Sendable, Equatable {
     self.isHardwareHID = isHardwareHID
     self.stickyKeysSubtype = kind == .stickyKeysTransition ? stickyKeysSubtype : nil
     self.secureInput = kind == .secureInputChanged ? secureInput : nil
+    self.releaseNonce = kind == .flagsChanged && isOurs ? releaseNonce : nil
   }
 }
 

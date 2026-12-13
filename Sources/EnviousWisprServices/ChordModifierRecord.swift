@@ -100,6 +100,15 @@ package struct ChordModifierRecord: Sendable, Equatable {
   /// Advances on every event that can change a family's state, so a table read taken outside the
   /// lock applies only if nothing moved meanwhile.
   package private(set) var serial: UInt64 = 0
+  /// L8: families with an unmarked modifier event since both tables last read them clear. With
+  /// Sticky Keys on, a latch or lock always starts with such an event, and the lock tap after it
+  /// sends none, so the gate vetoes these families until both tables read clear again.
+  package private(set) var edgeSinceClear: Set<Family> = []
+  /// L6/L7: the gate's release in flight, per family, by its nonce.
+  package private(set) var pendingRelease: [Family: UInt32] = [:]
+  /// L6: families whose in-flight release the listener saw (the nonce matched and the event left
+  /// the family clear).
+  package private(set) var releaseSeen: Set<Family> = []
   private var nextPairID: UInt64 = 0
 
   package init() {}
@@ -114,6 +123,9 @@ package struct ChordModifierRecord: Sendable, Equatable {
     serial &+= 1
     pairs.removeAll()
     baselineClear = clearNow
+    edgeSinceClear = Set(Family.allCases).subtracting(clearNow)
+    pendingRelease.removeAll()
+    releaseSeen.removeAll()
   }
 
   /// L0 (and L9): observation stopped or events may have been hidden. Nothing proves anything
@@ -124,6 +136,9 @@ package struct ChordModifierRecord: Sendable, Equatable {
     serial &+= 1
     pairs.removeAll()
     baselineClear = []
+    edgeSinceClear = Set(Family.allCases)
+    pendingRelease.removeAll()
+    releaseSeen.removeAll()
   }
 
   /// Seed families from a table read taken outside the lock (L3's seeding, and the gate's settle
@@ -131,6 +146,7 @@ package struct ChordModifierRecord: Sendable, Equatable {
   package mutating func seedBaseline(clearNow: Set<Family>, serialAtRead: UInt64) {
     guard epochOpen, serial == serialAtRead else { return }
     baselineClear.formUnion(clearNow)
+    edgeSinceClear.subtract(clearNow)
   }
 
   // MARK: - Events (L3, L4, L5, L5a)
@@ -145,6 +161,7 @@ package struct ChordModifierRecord: Sendable, Equatable {
     var seedCandidates: Set<Family> = []
     if let family = familyKey {
       invalidate(family)
+      edgeSinceClear.insert(family)
       if carried.contains(family) {
         // L4: the family is now set by an edge.
         baselineClear.remove(family)
@@ -158,6 +175,7 @@ package struct ChordModifierRecord: Sendable, Equatable {
     for family in carried where family != familyKey {
       invalidate(family)
       baselineClear.remove(family)
+      edgeSinceClear.insert(family)
     }
     return seedCandidates
   }
@@ -198,6 +216,7 @@ package struct ChordModifierRecord: Sendable, Equatable {
       for family in carried {
         for other in pairs.indices where other != index { pairs[other].proof.remove(family) }
         baselineClear.remove(family)
+        cancelRelease(family)
       }
       return
     }
@@ -219,9 +238,62 @@ package struct ChordModifierRecord: Sendable, Equatable {
     }
   }
 
-  /// L4 for every pending pair: the family's proof is gone.
+  /// L4 for every pending pair: the family's proof is gone, and a release in flight for it can no
+  /// longer confirm anything.
   package mutating func invalidate(_ family: Family) {
     for index in pairs.indices { pairs[index].proof.remove(family) }
+    cancelRelease(family)
+  }
+
+  private mutating func cancelRelease(_ family: Family) {
+    pendingRelease[family] = nil
+    releaseSeen.remove(family)
+  }
+
+  // MARK: - Gate (L6, L7, L11)
+
+  /// L11: the gate is about to post a release for `families` of pair `pairID`. Re-checked under
+  /// the lock: the epoch is still `epoch`, the pair still holds proof, and no release is in flight
+  /// for the family. Returns the families the gate may post now.
+  package mutating func beginRelease(
+    pairID: UInt64, epoch expected: UInt64, families: Set<Family>, nonce: UInt32
+  ) -> Set<Family> {
+    guard epochOpen, epoch == expected,
+      let pair = pairs.first(where: { $0.id == pairID && $0.isComplete })
+    else { return [] }
+    let granted = families.intersection(pair.proof).filter { pendingRelease[$0] == nil }
+    for family in granted {
+      pendingRelease[family] = nonce
+      releaseSeen.remove(family)
+    }
+    return granted
+  }
+
+  /// L6: a marked `flagsChanged` carrying a gate nonce. Counts only for the family whose release
+  /// is in flight with that nonce, and only if the event leaves the family clear.
+  package mutating func observeGateRelease(nonce: UInt32, rawFlags: UInt64) {
+    for (family, pending) in pendingRelease
+    where pending == nonce && rawFlags & family.flag.rawValue == 0 {
+      releaseSeen.insert(family)
+    }
+  }
+
+  /// L7: the gate read both tables clear for `families` after the listener saw its release, with
+  /// `serialAtRead` taken before that read. Confirms the families still pending with `nonce`.
+  package mutating func confirmRelease(
+    nonce: UInt32, families: Set<Family>, serialAtRead: UInt64
+  ) -> Set<Family> {
+    let confirmed = families.filter { pendingRelease[$0] == nonce && releaseSeen.contains($0) }
+    guard epochOpen, serial == serialAtRead, !confirmed.isEmpty else { return [] }
+    for family in confirmed { cancelRelease(family) }
+    baselineClear.formUnion(confirmed)
+    edgeSinceClear.subtract(confirmed)
+    return confirmed
+  }
+
+  /// The settle deadline passed: the release in flight with `nonce` confirms nothing.
+  package mutating func abandonRelease(nonce: UInt32) {
+    for (family, pending) in pendingRelease where pending == nonce { cancelRelease(family) }
   }
 
   /// Every armed record binding with Control or Option, as `observeKey` pairs them. Bare-modifier

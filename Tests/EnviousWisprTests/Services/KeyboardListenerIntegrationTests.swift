@@ -60,6 +60,30 @@ struct KeyboardListenerIntegrationTests {
     }
   }
 
+  @Test("a Toggle record chord's Carbon release hands its two times to the release gate (#5331)")
+  func recordChordReleaseRequestsAModifierClear() {
+    let rig = Rig()
+    rig.service.toggleKeyCode = 49
+    rig.service.toggleModifiers = [.control]
+    var requests: [ModifierReleaseGate.Press] = []
+    rig.service.onChordModifierClearRequestedForTesting = { requests.append($0) }
+    rig.service.start()
+    rig.service.handleCarbonHotkey(id: 1, isRelease: false, timestamp: 10.003)
+    rig.service.handleCarbonHotkey(id: 1, isRelease: true, timestamp: 10.012)
+    #expect(requests.count == 1)
+    #expect(requests.first?.pressTime == 10.003)
+    #expect(requests.first?.releaseTime == 10.012)
+    #expect(requests.first?.families == [.control])
+    #expect(requests.first?.installation == rig.service.listenerGeneration)
+    // A missing Carbon time clears nothing.
+    rig.service.handleCarbonHotkey(id: 1, isRelease: false, timestamp: nil)
+    rig.service.handleCarbonHotkey(id: 1, isRelease: true, timestamp: 20.012)
+    rig.service.handleCarbonHotkey(id: 1, isRelease: false, timestamp: 30.003)
+    rig.service.handleCarbonHotkey(id: 1, isRelease: true, timestamp: nil)
+    #expect(requests.count == 1)
+    rig.service.stop()
+  }
+
   @Test("start installs one listener and stop removes it")
   func startAndStop() throws {
     let rig = Rig()
@@ -622,8 +646,8 @@ struct KeyboardListenerIntegrationTests {
     let liveRelease = try #require(judged.last)
     try #require(
       liveRelease.0.role == .copyLast && liveRelease.0.keyCode == key
-      && liveRelease.0.isPress == false && liveRelease.0.installation == installation
-      && liveRelease.0.generation == generation && liveRelease.1)
+        && liveRelease.0.isPress == false && liveRelease.0.installation == installation
+        && liveRelease.0.generation == generation && liveRelease.1)
     let sink = try #require(ptt.effects.keyboardListenerSink)
     let flags = ListenerKeyboard.rawFlags([key])
     Self.onWorkerWhileMainWaits {
@@ -635,7 +659,8 @@ struct KeyboardListenerIntegrationTests {
     try #require(engine.listenerConfigurationGeneration == generation)
     try #require(ptt.service.isEnabled && ptt.service.isSuspended == false)
     let stale = try #require(judged.last)
-    try #require(stale.0.installation == installation && stale.0.role == .copyLast && stale.0.isPress)
+    try #require(
+      stale.0.installation == installation && stale.0.role == .copyLast && stale.0.isPress)
     #expect(stale.1 == false && copies == 1)
     ptt.clock.now = 560
     ptt.timers.fireDue()
@@ -653,8 +678,8 @@ struct KeyboardListenerIntegrationTests {
     let freshRelease = try #require(judged.last)
     #expect(
       freshRelease.0.role == .copyLast && freshRelease.0.keyCode == key
-      && freshRelease.0.isPress == false && freshRelease.0.installation == replacement
-      && freshRelease.0.generation == generation)
+        && freshRelease.0.isPress == false && freshRelease.0.installation == replacement
+        && freshRelease.0.generation == generation)
     #expect(freshRelease.1)
     #expect(copies == 2, "a release fired another copy")
   }
@@ -742,7 +767,8 @@ struct KeyboardListenerIntegrationTests {
     await ListenerKeyboard.mainTurn()
   }
 
-  @Test("an early other key dismisses exactly the session its press started, once, and stops nothing")
+  @Test(
+    "an early other key dismisses exactly the session its press started, once, and stops nothing")
   func dismissalEndsTheStartedSession() async {
     let ptt = PTT()
     defer { ptt.service.stop() }
@@ -845,7 +871,8 @@ struct KeyboardListenerIntegrationTests {
   /// The session a press found may end before main runs that press (a stop the engine never
   /// saw). With no ordinary key held the press becomes the fresh take it would have been; with one
   /// held it creates nothing (a new take would start during typing, past typing protection).
-  @Test("a joining press whose session ended before it ran starts fresh only with no key held",
+  @Test(
+    "a joining press whose session ended before it ran starts fresh only with no key held",
     arguments: [false, true])
   func expiredJoin(ordinaryKeyHeld: Bool) async {
     let ptt = PTT()

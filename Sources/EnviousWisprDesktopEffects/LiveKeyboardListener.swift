@@ -333,6 +333,7 @@ final class LiveKeyboardListener: @unchecked Sendable {
     // runs only after this callback returns.
     guard state.withLock({ $0.delivering && !$0.stopRequested }) else { return .pass }
     let isKeyboard = kind == .flagsChanged || kind == .keyDown || kind == .keyUp
+    let userData = event.getIntegerValueField(.eventSourceUserData)
     let value = KeyEventValue(
       kind: kind,
       keyCode: isKeyboard
@@ -340,10 +341,10 @@ final class LiveKeyboardListener: @unchecked Sendable {
       rawFlags: event.flags.rawValue,
       timestamp: TimeInterval(event.timestamp) / 1_000_000_000,
       isAutorepeat: isKeyboard && event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-      isOurs: event.getIntegerValueField(.eventSourceUserData)
-        == SyntheticKeyboardEventMarker.userData,
+      isOurs: SyntheticKeyboardEventMarker.isOurs(userData),
       isHardwareHID: event.getIntegerValueField(.eventSourceUnixProcessID) == 0,
-      stickyKeysSubtype: stickyKeysSubtype)
+      stickyKeysSubtype: stickyKeysSubtype,
+      releaseNonce: SyntheticKeyboardEventMarker.releaseNonce(userData))
     return sink(value)
   }
 

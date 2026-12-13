@@ -267,6 +267,11 @@ public final class HotkeyService {
   /// Secure Input as the current listener installation last observed it (#3544 P4); false while
   /// no listener is installed. Logged and noticed only; it never ends, cancels or locks a take.
   private var secureInputOn = false
+  /// Whether the current installation has reported Secure Input at all (#5331): until it has, the
+  /// release gate treats Secure Input as unknown and posts nothing.
+  private var secureInputKnown = false
+  /// The last Carbon press of each record chord in Toggle mode, for the release gate (#5331).
+  private var carbonChordPresses: [ShortcutRole: ChordPressNote] = [:]
   /// Whether this Secure Input period has already been told to the user.
   private var secureInputNoticeShown = false
 
@@ -683,6 +688,8 @@ public final class HotkeyService {
   private let stickyKeysReader: @Sendable () -> Bool
   /// Nonisolated Sticky Keys paste-allowance bridge for `PasteService` (#5060).
   package let stickyPasteAllowanceBox: StickyPasteAllowanceBox
+  /// Releases a record chord's own leftover Control or Option (#5331).
+  @ObservationIgnored package private(set) var modifierReleaseGate: ModifierReleaseGate?
 
   /// `package`, not `public`: `DesktopHotkeyEffects` is `package`, and Swift will
   /// not let a public initializer take a package type. That is the right
@@ -698,7 +705,11 @@ public final class HotkeyService {
     // the stop deadline is computed from the release's own time, so a test must control when the
     // wait ends rather than race a real timer.
     scheduler: @escaping RecordGestureEngine.Scheduler = RecordGestureEngine.liveScheduler,
-    stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn }
+    stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn },
+    // #5331: the gate's environment around this service's live answer; tests inject readers.
+    releaseGateEnvironment: @escaping @Sendable (
+      @escaping @Sendable (ModifierReleaseGate.Press) async -> ModifierReleaseGate.Live?
+    ) -> ModifierReleaseGate.Environment = { ModifierReleaseGate.Environment(live: $0) }
   ) {
     self.effects = effects
     self.telemetry = telemetry
@@ -716,6 +727,10 @@ public final class HotkeyService {
       hopsMainInput: true)
     engine.setSink { @MainActor [weak self] batch, valid in self?.execute(batch, valid: valid) }
     configureEngine()
+    modifierReleaseGate = ModifierReleaseGate(
+      environment: releaseGateEnvironment { [weak self] press in
+        await MainActor.run { self?.releaseGateLive(press) }
+      })
   }
 
   /// The single release path for anything this service installed.
@@ -1644,6 +1659,7 @@ public final class HotkeyService {
     listenerRetry = nil
     listenerGeneration &+= 1
     let generation = listenerGeneration
+    secureInputKnown = false
     // Close any previous ingress before replacing or retrying removal (covers direct calls such as
     // `accessibilityLimitCleared()`, #5060).
     stickyPasteAllowanceBox.setActiveIngress(nil)
@@ -1824,6 +1840,7 @@ public final class HotkeyService {
     guard installation == listenerGeneration else { return }
     onSecureInputLoggedForTesting?(observation)
     secureInputOn = observation.enabled
+    secureInputKnown = true
     // A Secure Input period ends here: the next one may tell the user again.
     if !observation.enabled { secureInputNoticeShown = false }
     // Entered during an accepted take whose other-key rule still applies: the same policy as a
@@ -1875,6 +1892,9 @@ public final class HotkeyService {
 
   /// Test seam: a Secure Input observation was accepted for logging. Production never sets it.
   package var onSecureInputLoggedForTesting: (@MainActor (SecureInputObservation) -> Void)?
+  /// Observes each record-chord release handed to the release gate (#5331); observation only.
+  package var onChordModifierClearRequestedForTesting:
+    (@MainActor (ModifierReleaseGate.Press) -> Void)?
 
   /// The listener `installation` stopped itself after a disable storm. Remove it (its final health
   /// is accounted then) and install a fresh one after the cooldown. Ignored for an installation
@@ -2059,6 +2079,7 @@ public final class HotkeyService {
     installedListenerHasStickyKeysTap = nil
     // Unknown until the next installation's first sample.
     secureInputOn = false
+    secureInputKnown = false
     // A bare-modifier action held now (Paste Last, Copy Last) can no longer see its release: the
     // next installation's tracker starts empty. Retire the hold without firing it, so the next
     // press acts (and Paste takes a fresh target); Carbon chord holds are not the listener's.
@@ -2385,7 +2406,11 @@ public final class HotkeyService {
     switch id {
     case HotkeyID.toggle.rawValue:
       if recordingMode == .toggle {
-        guard !isRelease else { return }
+        guard !isRelease else {
+          requestChordModifierClear(role: .record, releaseTime: timestamp)
+          return
+        }
+        noteChordPress(role: .record, pressTime: timestamp)
         queueToggleRecording(role: .record, listenerInstallation: nil, carbonRegistration: nil)
         emitHotkeyPressed(
           .toggle, trigger: .toggle, role: .record, frozen: (toggleKeyCode, .toggle))
@@ -2401,9 +2426,13 @@ public final class HotkeyService {
       // arrives after its registration went inactive has nothing left to end.
       guard let role = activeOptionalRecordRole(forCarbonID: id) else { return }
       if recordingMode == .toggle {
-        guard !isRelease, carbonEventIsCurrent(for: role),
-          case .keyboard(let keyCode, _) = binding(for: role)
+        guard !isRelease else {
+          requestChordModifierClear(role: role, releaseTime: timestamp)
+          return
+        }
+        guard carbonEventIsCurrent(for: role), case .keyboard(let keyCode, _) = binding(for: role)
         else { return }
+        noteChordPress(role: role, pressTime: timestamp)
         queueToggleRecording(
           role: role, listenerInstallation: nil, carbonRegistration: (role, id),
           translateEligibilityRevision: engine.translateEligibilityRevision)
@@ -2585,6 +2614,67 @@ public final class HotkeyService {
   private func carbonEventIsCurrent(for role: ShortcutRole) -> Bool {
     isEnabled && !isSuspended && mayRegisterAppShortcut(role) && reconciledChordTokens[role] != nil
       && reconciledChordRegisteredBindings[role] == binding(for: role)
+  }
+
+  // MARK: - Record-chord modifier release (#5331)
+
+  /// A Toggle-mode Carbon record-chord press, kept until its release.
+  struct ChordPressNote {
+    let keyCode: UInt16
+    let modifiers: NSEvent.ModifierFlags
+    let pressTime: TimeInterval
+    let installation: UInt64
+  }
+
+  /// Remember the press of a record chord with Control or Option, with its binding frozen, while a
+  /// listener is installed. Anything unknown forgets the press, so its release clears nothing.
+  private func noteChordPress(role: ShortcutRole, pressTime: TimeInterval?) {
+    guard let pressTime, keyboardListenerIngress != nil,
+      case .keyboard(let keyCode, let modifiers) = binding(for: role),
+      !ChordModifierRecord.Family.families(in: modifiers).isEmpty
+    else {
+      carbonChordPresses[role] = nil
+      return
+    }
+    carbonChordPresses[role] = ChordPressNote(
+      keyCode: keyCode, modifiers: modifiers, pressTime: pressTime,
+      installation: listenerGeneration)
+  }
+
+  /// The chord's Carbon release: hand the press to the gate and return at once. The gate waits
+  /// off the main actor for the listener's matching key-up.
+  private func requestChordModifierClear(role: ShortcutRole, releaseTime: TimeInterval?) {
+    guard let note = carbonChordPresses.removeValue(forKey: role), let releaseTime,
+      let gate = modifierReleaseGate
+    else { return }
+    let press = ModifierReleaseGate.Press(
+      role: role, keyCode: note.keyCode, modifiers: note.modifiers, pressTime: note.pressTime,
+      releaseTime: releaseTime, installation: note.installation)
+    onChordModifierClearRequestedForTesting?(press)
+    Task {
+      let receipt = await gate.clear(press)
+      await AppLogger.shared.log(
+        "Chord modifier clear: role=\(role), receipt=\(receipt)", level: .info,
+        category: "HotkeyService")
+    }
+  }
+
+  /// What the gate needs to know right now (L9, L10): this installation's ingress, the
+  /// configuration generation, whether the role still owns the same chord in Toggle mode, and
+  /// whether Secure Input reads off.
+  private func releaseGateLive(_ press: ModifierReleaseGate.Press) -> ModifierReleaseGate.Live? {
+    guard let ingress = keyboardListenerIngress, ingress.installation == listenerGeneration else {
+      return nil
+    }
+    let frozen = ShortcutBinding.keyboard(
+      keyCode: press.keyCode, modifiers: NSEvent.ModifierFlags(rawValue: press.modifiersRaw))
+    let eligible =
+      isEnabled && !isSuspended && recordingMode == .toggle && binding(for: press.role) == frozen
+      && (press.role == .record || carbonEventIsCurrent(for: press.role))
+    return ModifierReleaseGate.Live(
+      ingress: ingress, installation: listenerGeneration,
+      configurationGeneration: engine.listenerConfigurationGeneration, eligible: eligible,
+      secureInputOff: secureInputKnown && !secureInputOn)
   }
 
   /// One press or release of Paste Last or Copy Last, from either dispatch path (#3106).

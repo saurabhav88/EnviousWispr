@@ -1,0 +1,418 @@
+import AppKit
+import CoreGraphics
+import EnviousWisprCore
+import EnviousWisprServices
+import Foundation
+import Testing
+import os
+
+/// #5331 Phase A: the release gate posts one release for a Control or Option the record chord set
+/// by itself (a helper's Control-flagged chord with no modifier event), and nothing else.
+///
+/// Product Outcome: when this fails, a take started or stopped by such a helper ends "Copied"
+/// instead of pasting, or the app releases a Control or Option a person, Voice Control or Sticky
+/// Keys is holding.
+///
+/// Time is a fake clock that the gate's own `sleep` advances, so no test waits on a wall clock.
+@Suite(.tags(.productOutcome), .timeLimit(.minutes(1)))
+struct ModifierReleaseGateTests {
+
+  private typealias Family = ChordModifierRecord.Family
+  private typealias Press = ModifierReleaseGate.Press
+  nonisolated private static let space: UInt16 = 49
+  nonisolated private static let control = CGEventFlags.maskControl.rawValue
+  nonisolated private static let shift = CGEventFlags.maskShift.rawValue
+  nonisolated private static let controlSide: UInt64 = 0x1
+
+  /// A real listener ingress, fake flag tables, and a fake post that can land the release.
+  private final class Rig: Sendable {
+    enum Landing: Sendable {
+      /// The release reaches the listener with its nonce and both tables clear.
+      case lands
+      /// Nothing reaches the listener and the tables stay as they are.
+      case lost
+      /// Our paste chord's marked Control up (no nonce) arrives and the tables clear.
+      case foreignMarked
+      /// The release lands, then a real Control press arrives before the gate reads the tables.
+      case realPressAfter
+    }
+
+    struct Knobs: Sendable {
+      var eligible = true
+      var secureInputOff = true
+      var stickyOn = false
+      var landing = Landing.lands
+      /// Called from the gate's sleep at this poll number (1-based).
+      var atPoll: Int?
+    }
+
+    let clock = HotkeyTestClock(500)
+    let timers: HotkeyTestScheduler
+    let engine: RecordGestureEngine
+    let tables = OSAllocatedUnfairLock<(session: UInt64, hid: UInt64)>(initialState: (0, 0))
+    let knobs = OSAllocatedUnfairLock(initialState: Knobs())
+    let posts = OSAllocatedUnfairLock<[(Set<Family>, UInt64, UInt32)]>(initialState: [])
+    let polls = OSAllocatedUnfairLock(initialState: 0)
+    let fakeNow = OSAllocatedUnfairLock<TimeInterval>(initialState: 0)
+    let onPoll = OSAllocatedUnfairLock<(@Sendable (Int) -> Void)?>(initialState: nil)
+    let ingress: KeyboardListenerIngress
+    let gate: ModifierReleaseGate
+
+    @MainActor init(modifiers: NSEvent.ModifierFlags = [.control]) {
+      timers = HotkeyTestScheduler(clock: clock)
+      var bindings = ShortcutBindings.shipped
+      bindings.record = .keyboard(keyCode: ModifierReleaseGateTests.space, modifiers: modifiers)
+      engine = RecordGestureEngine(
+        binding: bindings.record, mode: .toggle, clock: clock.uptime, scheduler: timers.scheduler)
+      engine.configure(bindings: bindings, mode: .toggle)
+      let tables = self.tables
+      ingress = KeyboardListenerIngress(
+        installation: 1, engine: engine, reader: { _ in [:] }, clock: clock.uptime,
+        scheduler: timers.scheduler, toMain: { _ in },
+        modifierTables: { tables.withLock { $0 } })
+      engine.openListenerAdmission(installation: 1)
+      ingress.start()
+      let ingress = self.ingress
+      let engine = self.engine
+      let knobs = self.knobs
+      let posts = self.posts
+      let polls = self.polls
+      let fakeNow = self.fakeNow
+      let onPoll = self.onPoll
+      gate = ModifierReleaseGate(
+        environment: ModifierReleaseGate.Environment(
+          live: { _ in
+            let k = knobs.withLock { $0 }
+            return ModifierReleaseGate.Live(
+              ingress: ingress, installation: 1,
+              configurationGeneration: engine.listenerConfigurationGeneration,
+              eligible: k.eligible, secureInputOff: k.secureInputOff)
+          },
+          tables: { tables.withLock { $0 } },
+          stickyKeysOn: { knobs.withLock { $0.stickyOn } },
+          post: { families, held, nonce in
+            posts.withLock { $0.append((families, held, nonce)) }
+            let remaining = held & ~ModifierReleaseGateTests.control & ~0x2001
+            switch knobs.withLock({ $0.landing }) {
+            case .lands, .realPressAfter:
+              _ = ingress.receive(
+                KeyEventValue(
+                  kind: .flagsChanged, keyCode: 59, rawFlags: remaining, timestamp: nil,
+                  isOurs: true, isHardwareHID: false, releaseNonce: nonce))
+              tables.withLock { $0 = (remaining, remaining) }
+              if knobs.withLock({ $0.landing }) == .realPressAfter {
+                _ = ingress.receive(
+                  KeyEventValue(
+                    kind: .flagsChanged, keyCode: 59, rawFlags: ModifierReleaseGateTests.control,
+                    timestamp: nil))
+              }
+            case .lost:
+              break
+            case .foreignMarked:
+              _ = ingress.receive(
+                KeyEventValue(
+                  kind: .flagsChanged, keyCode: 59, rawFlags: remaining, timestamp: nil,
+                  isOurs: true, isHardwareHID: false))
+              tables.withLock { $0 = (remaining, remaining) }
+            }
+          },
+          now: { fakeNow.withLock { $0 } },
+          sleep: { interval in
+            fakeNow.withLock { $0 += interval }
+            let poll = polls.withLock { p -> Int in
+              p += 1
+              return p
+            }
+            onPoll.withLock { $0 }?(poll)
+            await Task.yield()
+          },
+          nonce: { 7 }))
+    }
+
+    /// A helper's chord: Control-flagged down and up with no modifier event; it sets Control in
+    /// both tables.
+    func helperChord(down: TimeInterval, up: TimeInterval?) {
+      tables.withLock { $0 = (ModifierReleaseGateTests.control, ModifierReleaseGateTests.control) }
+      key(true, at: down)
+      if let up { key(false, at: up) }
+    }
+
+    func key(_ down: Bool, at t: TimeInterval, flags: UInt64 = ModifierReleaseGateTests.control) {
+      _ = ingress.receive(
+        KeyEventValue(
+          kind: down ? .keyDown : .keyUp, keyCode: ModifierReleaseGateTests.space,
+          rawFlags: flags, timestamp: t, isHardwareHID: false))
+    }
+
+    func modifier(_ flags: UInt64) {
+      _ = ingress.receive(
+        KeyEventValue(kind: .flagsChanged, keyCode: 59, rawFlags: flags, timestamp: nil))
+    }
+
+    func press(at pressTime: TimeInterval, released releaseTime: TimeInterval) -> Press {
+      Press(
+        role: .record, keyCode: ModifierReleaseGateTests.space,
+        modifiers: [.control],
+        pressTime: pressTime, releaseTime: releaseTime, installation: 1)
+    }
+
+    var postCount: Int { posts.withLock { $0.count } }
+    var record: ChordModifierRecord { ingress.chordModifierRecord }
+  }
+
+  /// Carbon press 3 ms after the down, release 7 ms after the up (inside the measured offsets).
+  private static func ordinaryPress(_ rig: Rig, down: TimeInterval = 10) -> Press {
+    rig.press(at: down + 0.003, released: down + 0.012)
+  }
+
+  // MARK: - The reporter's case
+
+  @MainActor @Test func aHelperChordsOwnControlIsReleasedAndConfirmed() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let receipt = await rig.gate.clear(Self.ordinaryPress(rig))
+    #expect(receipt == .confirmed([.control]))
+    #expect(rig.postCount == 1)
+    #expect(rig.record.baselineClear.contains(.control))
+  }
+
+  @MainActor @Test func theZeroGapHelperWhoseUpPrecedesTheCarbonPressIsReleased() async {
+    // Measured: the helper's up is 1.0-5.9 ms BEFORE Carbon's press time, 20/20.
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.001)
+    let receipt = await rig.gate.clear(rig.press(at: 10.004, released: 10.006))
+    #expect(receipt == .confirmed([.control]))
+  }
+
+  @MainActor @Test func theGateWaitsForTheListenersUpThenClears() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: nil)
+    rig.onPoll.withLock { $0 = { poll in if poll == 3 { rig.key(false, at: 10.005) } } }
+    let receipt = await rig.gate.clear(Self.ordinaryPress(rig))
+    #expect(receipt == .confirmed([.control]))
+  }
+
+  @MainActor @Test func noUpWithinTheWaitPostsNothingAndLeavesTheClaimForALaterTrigger() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: nil)
+    let press = Self.ordinaryPress(rig)
+    #expect(await rig.gate.clear(press) == .none)
+    #expect(rig.postCount == 0)
+    rig.key(false, at: 10.005)
+    #expect(await rig.gate.clear(press) == .confirmed([.control]))
+  }
+
+  @MainActor @Test func aStartClearThatConfirmsMakesTheStopChordClearable() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 10)) == .confirmed([.control]))
+    rig.helperChord(down: 20, up: 20.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 20)) == .confirmed([.control]))
+    #expect(rig.postCount == 2)
+  }
+
+  @MainActor @Test func aStartClearThatIsNotConfirmedLeavesTheStopChordAsBefore() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.landing = .lost }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 10)) == .unconfirmed([.control]))
+    rig.knobs.withLock { $0.landing = .lands }
+    rig.helperChord(down: 20, up: 20.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 20)) == .none)
+    #expect(rig.postCount == 1)
+  }
+
+  @MainActor @Test func aChordWhoseControlAlreadyClearedNeedsNoReleaseAndTheNextChordStillClears()
+    async
+  {
+    // Measured: the zero-gap helper's Control cleared by itself in 14/20 trials, with no event.
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    rig.tables.withLock { $0 = (0, 0) }
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 10)) == .none)
+    #expect(rig.postCount == 0)
+    rig.helperChord(down: 20, up: 20.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig, down: 20)) == .confirmed([.control]))
+  }
+
+  // MARK: - A modifier someone holds is never released
+
+  @MainActor @Test func aRealControlPressBeforeTheChordIsNeverReleased() async {
+    let rig = Rig()
+    rig.modifier(Self.control | Self.controlSide)
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aControlEventAfterTheChordRetiresItsProof() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    rig.modifier(Self.control | Self.controlSide)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aControlEventDuringTheWaitForTheUpPostsNothing() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: nil)
+    rig.onPoll.withLock {
+      $0 = { poll in
+        if poll == 2 { rig.modifier(Self.control | Self.controlSide) }
+        if poll == 3 { rig.key(false, at: 10.005) }
+      }
+    }
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aRealPressAfterTheReleaseIsNotTakenAsConfirmation() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.landing = .realPressAfter }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .unconfirmed([.control]))
+    #expect(!rig.record.baselineClear.contains(.control))
+  }
+
+  // MARK: - Vetoes and unknowns
+
+  @MainActor @Test(arguments: [false, true])
+  func secureInputOnOrUnknownPostsNothing(_ eligible: Bool) async {
+    let rig = Rig()
+    rig.knobs.withLock {
+      $0.secureInputOff = false
+      $0.eligible = eligible
+    }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aRoleThatLostItsChordPostsNothing() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.eligible = false }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func aRebindAfterThePressPostsNothing() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    var bindings = ShortcutBindings.shipped
+    bindings.record = .keyboard(keyCode: 38, modifiers: [.control])
+    rig.engine.configure(bindings: bindings, mode: .toggle)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func stickyKeysOnWithAControlEventSinceClearVetoes() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.stickyOn = true }
+    // A latch: Control down and up edges, Control still set in the tables (Sticky holds it).
+    rig.tables.withLock { $0 = (Self.control, Self.control) }
+    rig.modifier(Self.control | Self.controlSide)
+    rig.modifier(0)
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .none)
+    #expect(rig.postCount == 0)
+  }
+
+  @MainActor @Test func stickyKeysOnWithOnlyTheHelpersChordStillClears() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.stickyOn = true }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .confirmed([.control]))
+  }
+
+  @Test func anOlderPairOrTwoPairsInTheWindowNeverMatch() {
+    var record = ChordModifierRecord()
+    record.startEpoch(clearNow: [.control, .option])
+    let key = ChordModifierRecord.RecordKey(keyCode: Self.space, modifiers: [.control])
+    func chord(_ down: TimeInterval, _ up: TimeInterval) {
+      record.observeKey(
+        isDown: true, keyCode: Self.space, rawFlags: Self.control, timestamp: down,
+        isAutorepeat: false, recordKeys: [key], generation: 0)
+      record.observeKey(
+        isDown: false, keyCode: Self.space, rawFlags: Self.control, timestamp: up,
+        isAutorepeat: false, recordKeys: [key], generation: 0)
+    }
+    chord(10, 10.005)
+    let press = Press(
+      role: .record, keyCode: Self.space, modifiers: [.control], pressTime: 20.003,
+      releaseTime: 20.012, installation: 1)
+    // Only the older pair exists: the search stays open, it is never chosen.
+    #expect(ModifierReleaseGate.match(press, in: record) == .waiting)
+    chord(19.99, 19.995)
+    chord(20.0, 20.005)
+    #expect(ModifierReleaseGate.match(press, in: record) == .none)
+  }
+
+  // MARK: - One release per press
+
+  @MainActor @Test func twoCallersForOnePressShareOneRelease() async {
+    let rig = Rig()
+    rig.helperChord(down: 10, up: 10.005)
+    let press = Self.ordinaryPress(rig)
+    async let first = rig.gate.clear(press)
+    async let second = rig.gate.clear(press)
+    let receipts = await [first, second]
+    #expect(receipts == [.confirmed([.control]), .confirmed([.control])])
+    #expect(rig.postCount == 1)
+    #expect(rig.gate.receipt(for: press) == .confirmed([.control]))
+  }
+
+  @MainActor @Test func ourPasteChordsMarkedControlUpDoesNotConfirm() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.landing = .foreignMarked }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .unconfirmed([.control]))
+    #expect(!rig.record.baselineClear.contains(.control))
+  }
+
+  @MainActor @Test func aLateReleaseAfterTheDeadlineChangesNothing() async {
+    let rig = Rig()
+    rig.knobs.withLock { $0.landing = .lost }
+    rig.helperChord(down: 10, up: 10.005)
+    #expect(await rig.gate.clear(Self.ordinaryPress(rig)) == .unconfirmed([.control]))
+    _ = rig.ingress.receive(
+      KeyEventValue(
+        kind: .flagsChanged, keyCode: 59, rawFlags: 0, timestamp: nil, isOurs: true,
+        isHardwareHID: false, releaseNonce: 7))
+    #expect(rig.record.releaseSeen.isEmpty)
+    #expect(!rig.record.baselineClear.contains(.control))
+  }
+
+  // MARK: - The release event (ported from the reporter's tests, 40a73d0c4)
+
+  @MainActor @Test func commandAndShiftAreNeverReleased() async throws {
+    let rig = Rig(modifiers: [.control, .shift])
+    rig.tables.withLock { $0 = (Self.control | Self.shift, Self.control | Self.shift) }
+    rig.key(true, at: 10, flags: Self.control | Self.shift)
+    rig.key(false, at: 10.005, flags: Self.control | Self.shift)
+    let press = Press(
+      role: .record, keyCode: Self.space, modifiers: [.control, .shift], pressTime: 10.003,
+      releaseTime: 10.012, installation: 1)
+    #expect(await rig.gate.clear(press) == .confirmed([.control]))
+    let posted = try #require(rig.posts.withLock { $0.first })
+    #expect(posted.0 == [.control])
+    #expect(posted.1 & Self.shift != 0)
+  }
+
+  @Test func theReleaseIsAMarkedControlKeyUpThatKeepsEveryOtherModifier() throws {
+    let held = Self.control | Self.shift | Self.controlSide
+    let events = ModifierReleaseGate.releaseEvents(
+      releasing: [.control], held: held, nonce: 7, source: CGEventSource(stateID: .privateState))
+    #expect(events.count == 1)
+    let release = try #require(events.first)
+    #expect(release.type == .flagsChanged)
+    #expect(release.getIntegerValueField(.keyboardEventKeycode) == 59)
+    #expect(!release.flags.contains(.maskControl))
+    #expect(release.flags.rawValue & Self.controlSide == 0)
+    #expect(release.flags.contains(.maskShift))
+    let userData = release.getIntegerValueField(.eventSourceUserData)
+    #expect(SyntheticKeyboardEventMarker.isOurs(userData))
+    #expect(SyntheticKeyboardEventMarker.releaseNonce(userData) == 7)
+    #expect(SyntheticKeyboardEventMarker.releaseNonce(SyntheticKeyboardEventMarker.userData) == nil)
+  }
+}
