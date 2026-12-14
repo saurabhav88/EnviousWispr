@@ -1282,8 +1282,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       activeSource = nil
     }
 
-    /// Test seams (#3878): the warm-engine state `releaseUnstartedCapture()` changes, and a
-    /// completion signal for the teardown's asynchronous `source.stop()`.
+    /// Test seams (#3878): the warm-engine state `releaseUnstartedCapture()` changes.
     var hasActiveSourceForTesting: Bool { activeSource != nil }
     /// #4601: stands in for a previous take's attribution.
     func setCurrentInputResolutionSourceForTesting(_ source: String?) {
@@ -1291,8 +1290,6 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
     var hasPendingWarmTeardownForTesting: Bool { warmEngineTeardownTask != nil }
     var isIdleTrackedForTesting: Bool { idleSince != nil }
-    /// Test seam: waits until every release this manager's sources queued has run.
-    func awaitAudioUnitLaneForTesting() async -> Bool { await lane.drainForTesting() }
 
     /// Test seam: fired with each request ID the moment `resolveSource()` mints it, so a test
     /// can release a gated older read only after the newer request exists.

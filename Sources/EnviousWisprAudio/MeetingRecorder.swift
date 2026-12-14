@@ -386,7 +386,6 @@ public final class MeetingRecorder {
   }
   public var callSoundLevel: Float { callSound?.currentLevel ?? 0 }
   public var microphoneHealth: MeetingTrackWriter.Health? { micWriter?.currentHealth }
-  public var callSoundHealth: MeetingTrackWriter.Health? { callWriter?.currentHealth }
   public var microphoneSourceHealth: MicrophoneHealth { micHealthBox.withLock { $0 } }
 
   // MARK: - Start

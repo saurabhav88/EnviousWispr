@@ -150,18 +150,13 @@ struct MeetingTrackAudioTests {
     #expect(F.matches(samples[16_000..<24_000], (8_000..<16_000).map { F.value($0, seed: 2) }))
   }
 
-  @Test("the diarizer's copy path zeroes gaps in a dirty destination and copies exact audio")
-  func diarizerCopyPath() throws {
+  @Test("a read across a leading gap returns zeros for the gap and the exact audio after it")
+  func leadingGapReadsAsSilence() throws {
     let dir = try F.folder("MeetingTrackAudioTests")
     let a = try F.writeSegment(in: dir, index: 1, startMs: 100, frames: 3_200, seed: 3)
     let audio = MeetingTrackAudio(files: [(a, 100)])
-    let source = audio.diarizerSource
-    #expect(source.sampleCount == 4_800)
-    let destination = UnsafeMutablePointer<Float>.allocate(capacity: 4_800)
-    defer { destination.deallocate() }
-    destination.initialize(repeating: 7, count: 4_800)
-    try source.copySamples(into: destination, offset: 0, count: 4_800)
-    let out = Array(UnsafeBufferPointer(start: destination, count: 4_800))
+    #expect(audio.endSample == 4_800)
+    let out = try audio.read(from: 0, count: 4_800)
     #expect(out[0..<1_600].allSatisfy { $0 == 0 })
     #expect(F.matches(out[1_600..<4_800], (0..<3_200).map { F.value($0, seed: 3) }))
   }
