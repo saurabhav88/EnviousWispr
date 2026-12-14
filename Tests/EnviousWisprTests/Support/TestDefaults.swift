@@ -61,13 +61,24 @@ enum TestDefaults {
   }()
 }
 
-/// The suite `TestDefaults.suite(_:)` returns. Tests reset a suite with
-/// `removePersistentDomain(forName: <the plain name they chose>)`; this sends that reset to the
-/// suite's real domain in the temporary folder, so it still clears the values (and can never reach
+/// The suite `TestDefaults.suite(_:)` returns. Tests and the code under test address a suite's
+/// domain by the plain name the test chose (`removePersistentDomain(forName:)`, and
+/// `persistentDomain(forName:)` in `AppLanguagePreference`); these send that name to the suite's
+/// real domain in the temporary folder, so they still read and clear the suite (and can never reach
 /// a real domain of the same name in `~/Library/Preferences`).
 /// `@unchecked Sendable` as for `UserDefaults` itself: this subclass adds no stored state.
 final class TestSuiteDefaults: UserDefaults, @unchecked Sendable {
+  private static func mapped(_ name: String) -> String { TestDefaults.domainName(for: name) ?? name }
+
   override func removePersistentDomain(forName domainName: String) {
-    super.removePersistentDomain(forName: TestDefaults.domainName(for: domainName) ?? domainName)
+    super.removePersistentDomain(forName: Self.mapped(domainName))
+  }
+
+  override func persistentDomain(forName domainName: String) -> [String: Any]? {
+    super.persistentDomain(forName: Self.mapped(domainName))
+  }
+
+  override func setPersistentDomain(_ domain: [String: Any], forName domainName: String) {
+    super.setPersistentDomain(domain, forName: Self.mapped(domainName))
   }
 }
