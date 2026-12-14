@@ -15,6 +15,9 @@ struct TestTemporaryDirectoryTests {
     "Tests/EnviousWisprTests/Services/FeedbackRefusalTelemetryTests.swift",
     // This file names the forbidden spellings.
     "Tests/EnviousWisprTests/Support/TestTemporaryDirectoryTests.swift",
+    // The cloud critical bundle compiles it without EnviousWisprAppKitTestSupport, so it
+    // builds the same `EnviousWisprTests-<pid>` root itself and removes its folder at exit.
+    "Tests/EnviousWisprTests/Support/TestDefaults.swift",
   ]
 
   @Test("the root is this process's own folder under the system temporary directory")
