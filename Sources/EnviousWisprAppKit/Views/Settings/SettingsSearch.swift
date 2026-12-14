@@ -236,6 +236,12 @@ struct SettingsSearchIndex: Sendable {
     /// polish searches ("polish", "retouche", "pulido", "nachbearbeitung") landing on Enable AI
     /// Polish first while explicit unpolished-shortcut searches still put this row first.
     static let recordUnpolishedKeybind = -1.0
+    /// #5393: Faster polish carries AI Polish's localized name in its title ("Retouche plus
+    /// rapide", "Pulido más rápido") and in reviewed words ("retouche rapide", "pulido rápido"),
+    /// so a bare generic polish word meets it as an exact word (110) while Enable AI Polish meets
+    /// it only by title (100). One point under that gap keeps generic polish searches on Enable
+    /// AI Polish first; the row's own title or "fast mode" still finds it first.
+    static let fasterPolish = -(meaningExact - titlePrefix + 1)
   }
 
   static let resultCap = 30
@@ -353,6 +359,7 @@ struct SettingsSearchIndex: Sendable {
       return Weight.meetingSummaryEngineChoice
     }
     if node.id == .recordUnpolishedKeybind { return Weight.recordUnpolishedKeybind }
+    if node.id == .fasterPolish { return Weight.fasterPolish }
     return 0
   }
 

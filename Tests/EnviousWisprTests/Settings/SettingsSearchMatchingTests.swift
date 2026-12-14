@@ -489,6 +489,34 @@ struct SettingsSearchMatchingTests {
       "en generic query 'ai polish' ranked \(enAIPolish.prefix(5))")
   }
 
+  /// #5393: Faster polish starts its title with AI Polish's localized name, so its own title finds
+  /// it first while the bare generic word still lands on Enable AI Polish ahead of it.
+  @Test("Faster polish is found by its title in four languages without taking the generic polish word")
+  func fasterPolishMatchesInFourLanguages() throws {
+    let cases: [(lang: String, index: Result<SettingsSearchIndex, Error>, title: String, generic: String)] = [
+      ("en", Self.english, "Faster polish", "polish"),
+      ("de", Self.german, "Schnellere Nachbearbeitung", "nachbearbeitung"),
+      ("fr", Self.french, "Retouche plus rapide", "retouche"),
+      ("es", Self.spanish, "Pulido más rápido", "pulido"),
+    ]
+    for (lang, index, title, generic) in cases {
+      let resolved = try index.get()
+      let titled = resolved.results(for: title).map(\.entryID)
+      #expect(titled.first == "fasterPolish", "\(lang) query '\(title)' ranked \(titled.prefix(5))")
+      let genericIDs = resolved.results(for: generic).map(\.entryID)
+      let polishRank = try #require(
+        genericIDs.firstIndex(of: "enableAIPolish"),
+        "\(lang) generic query '\(generic)' missed enableAIPolish; got \(genericIDs.prefix(5))")
+      if let fastRank = genericIDs.firstIndex(of: "fasterPolish") {
+        #expect(
+          polishRank < fastRank,
+          "\(lang) generic query '\(generic)' put fasterPolish ahead of enableAIPolish: \(genericIDs.prefix(5))")
+      }
+      let fastMode = resolved.results(for: "fast mode").map(\.entryID)
+      #expect(fastMode.first == "fasterPolish", "\(lang) query 'fast mode' ranked \(fastMode.prefix(5))")
+    }
+  }
+
   /// #5005: the output language moved from the AI Polish picker to the Record and translate
   /// keybind, so translation and output-language searches land on that Keybinds row. The row is
   /// always mapped and is its own arrival target, so a greyed (ineligible) row is still found.
