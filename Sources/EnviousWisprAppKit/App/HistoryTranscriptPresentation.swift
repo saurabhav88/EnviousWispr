@@ -17,7 +17,9 @@ enum HistoryTranscriptPresentation {
   /// attempt. Transcribe again with keeps the row id and mints a new attempt, so the replaced
   /// text starts with no open rename and no diffs of the old words.
   struct DocumentKey: Hashable, Sendable {
+    // periphery:ignore - field of a synthesized Hashable; it takes part in equality
     let rowID: UUID
+    // periphery:ignore - field of a synthesized Hashable; it takes part in equality
     let importAttemptID: UUID?
 
     init(_ row: Transcript) {
@@ -302,24 +304,6 @@ enum HistoryTranscriptPresentation {
       createdAt: row.createdAt, backend: row.backendType.displayName,
       polishModel: row.polishedText != nil ? row.llmModel : nil,
       aiPolished: row.polishedText != nil)
-  }
-
-  /// The plain document shown when a row has no turns (`nil` or empty), as the legacy detail
-  /// draws it: polished or processed output with the original below, or the raw words alone.
-  enum PlainDocument: Equatable, Sendable {
-    /// AI polish rewrote the text.
-    case polished(output: String, original: String)
-    /// Processing (numbers, saved words) ran without AI polish; never labelled AI Polished.
-    case processed(output: String, original: String)
-    case raw(String)
-  }
-
-  static func plainDocument(for row: Transcript) -> PlainDocument {
-    if let polished = row.polishedText { return .polished(output: polished, original: row.text) }
-    if let processed = row.processedText {
-      return .processed(output: processed, original: row.text)
-    }
-    return .raw(row.text)
   }
 
   /// `nil` and `[]` turns are the same "nothing turn-shaped" outcome.

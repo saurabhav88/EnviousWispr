@@ -382,6 +382,7 @@ final class HistoryBrowser {
   /// carries, so a page overtaken by a content publish still displays but cannot authorize
   /// selection, paging or open (`isCurrentHistoryResult`) until the follow-up read lands.
   struct HistoryQueryKey: Equatable, Sendable {
+    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let revision: Int
     let request: Request
 
@@ -405,11 +406,8 @@ final class HistoryBrowser {
         localizations: localizations, calendar: calendar, draftNotes: draftNotes)
     }
 
-    var pulse: Int { request.pulse }
     var context: HistoryPaging.Context { request.context }
     var echoShown: Set<UUID> { request.echoShown }
-    var locale: String { request.locale }
-    var localizations: [String] { request.localizations }
     var calendar: Calendar { request.calendar }
     var draftNotes: [UUID: String] { request.draftNotes }
   }

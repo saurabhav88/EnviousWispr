@@ -54,6 +54,7 @@ enum FileImportDocumentMath {
   /// One cleanup passage as the scan placed it in the raw transcript (#2851 §3c: computed
   /// ONCE here and shared by the marked-up view and the turn-text alignment).
   struct PlacedPassage: Equatable, Sendable {
+    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let placement: PiecePlacement
     /// The passage's original text: from the previous cursor to the piece's end, so the gap
     /// BEFORE the piece rides with it; the unplaceable case carries the piece itself.

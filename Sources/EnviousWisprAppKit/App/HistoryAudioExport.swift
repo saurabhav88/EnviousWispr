@@ -65,7 +65,6 @@ final class HistoryAudioExport {
 
   /// How one save ended, for tests and the caller's own bookkeeping.
   enum Outcome: Equatable {
-    case alreadySaving
     case cancelled
     case saved(URL)
     case notSaved(Notice)

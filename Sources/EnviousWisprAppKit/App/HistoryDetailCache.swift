@@ -141,7 +141,6 @@ final class HistoryDetailCache {
   }
 
   #if DEBUG
-    func entryCountForTesting() -> Int { entries.count }
     func payloadCountForTesting() -> Int { order.count }
   #endif
 }

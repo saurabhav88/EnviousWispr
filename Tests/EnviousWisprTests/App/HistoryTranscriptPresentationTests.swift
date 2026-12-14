@@ -149,18 +149,12 @@ struct HistoryTranscriptPresentationTests {
     #expect(P.provenance(for: processed).aiPolished == false)
   }
 
-  @Test("nil and empty turns fall back to the plain document, Processed never reads as polished")
+  @Test("nil and empty turns have nothing turn-shaped to render")
   func plainFallback() {
     let raw = Transcript(text: "raw words", importedFileName: "f")
-    #expect(P.plainDocument(for: raw) == .raw("raw words"))
     #expect(P.hasRenderableTurns(raw) == false)
     let empty = Transcript(text: "raw", importedFileName: "f", turns: [])
     #expect(P.hasRenderableTurns(empty) == false)
-    let processed = Transcript(text: "raw", importedFileName: "f", processedText: "Raw.")
-    #expect(P.plainDocument(for: processed) == .processed(output: "Raw.", original: "raw"))
-    let polished = Transcript(
-      text: "raw", polishedText: "Polished.", importedFileName: "f", processedText: "Raw.")
-    #expect(P.plainDocument(for: polished) == .polished(output: "Polished.", original: "raw"))
     let turned = Transcript(
       text: "hi", importedFileName: "f", turns: [Self.turn("t1", "s1", 0..<2, startMs: 0)])
     #expect(P.hasRenderableTurns(turned))
