@@ -32,6 +32,25 @@
 
 https://github.com/user-attachments/assets/2655d632-1ad8-4a00-bac8-d6c3cc2f6aad
 
+## Quick Start
+
+Install with [Homebrew](https://brew.sh) (macOS 14+, Apple Silicon M1+):
+
+```bash
+brew install --cask saurabhav88/tap/enviouswispr
+```
+
+Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_readme&utm_source=github&utm_medium=referral&utm_campaign=enviouswispr-evergreen-readme) from the latest release, drag it to Applications, launch, grant **Microphone** and **Accessibility** permissions (plus **Automation** on first paste fallback), set your keybind on the Keybinds page, and start talking.
+
+- **For meetings:** click **EnviousMeet** in the sidebar and follow the short setup. Then choose **Start Meeting Recording** from the menu bar, or let EnviousMeet offer to take notes when a call starts.
+- **Optional AI polish:** turn on AI polish on the **AI Polish** page. Keep it fully on-device with **EG-1** (recommended, macOS 14+), **S1-mini** by Superwhisper, **Apple Intelligence** (macOS 26+), or **Ollama**, or add an OpenAI, Gemini, or Claude API key.
+
+## Proof & Benchmarks
+
+- **Independent 7-app review ([Mostly Mac on YouTube](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s)):** In a sponsor-free test of seven Mac dictation apps using identical passages, voice, and microphone on an M2 MacBook Pro, Mostly Mac ranked EnviousWispr **joint #1 overall at 8.5/10** (10/10 value, 8/10 accuracy, 7/10 features), tied with FluidVoice and ahead of paid WisprFlow (7.5/10 overall; WisprFlow scored 9/10 on accuracy alone). In the reviewer's tests, EnviousWispr was the only app of the seven to get dictated app names right. *(Reviewer's results, not ours.)*
+- **On-device EG-1 benchmark ([`scripts/eval/`](scripts/eval/)):** On our own benchmark of **1,890 real dictation-cleanup cases**, our on-device **EG-1** model passed **93.7%**, ahead of GPT-5.4-mini (83.8%) and Gemini 3.5 Flash (92.6%) on the same cases with the same judge. This is our own benchmark, not an independent review; the eval harness and exact prompts are public in [`scripts/eval/`](scripts/eval/) so you can inspect or rerun them, while personal dictation test cases stay private.
+- **Open-source app, free custom model ([License](#license)):** The EnviousWispr application code (including EnviousMeet) is **open source under the [GPLv3](LICENSE)**. **EG-1** is our own free on-device polish model, downloaded separately under the [EG-1 Community Model License](EG-1-MODEL-LICENSE.txt) rather than the GPLv3 (free to use in EnviousWispr and for personal, research, or benchmarking use; no redistribution or commercial embedding).
+
 ## What is this?
 
 EnviousWispr is a free Mac app with two tools: dictation for everything you write, and EnviousMeet for your meetings.
@@ -159,7 +178,7 @@ Transcription gets your words down. AI polish cleans them up: it drops filler, f
 
 **EG-1** is our own AI model, fine-tuned specifically for dictation cleanup and optimized for Apple Silicon. It runs entirely on your Mac with no internet required, and it closes the gaps a general on-device model leaves: reliably turning a spoken list into a real list, splitting a wall of speech into clean paragraphs, and keeping only the corrected version when you fix yourself mid-sentence. Because it is our own model rather than Apple's, it works across the full supported range (macOS 14 and later), not just macOS 26. EG-1 is distributed under its own model license, not the GPLv3 that covers the app code (see [License](#license)).
 
-On our own benchmark of 1,890 real dictation-cleanup cases, EG-1 passed 93.7%, ahead of both GPT-5.4-mini (83.8%) and Gemini 3.5 Flash (92.6%) on the same cases with the same judge. This is our own benchmark, not an independent review. The eval harness and the exact prompts are public in [`scripts/eval/`](scripts/eval/) so you can inspect or rerun them; the test cases are personal dictations and stay private.
+On our own benchmark of 1,890 real dictation-cleanup cases, EG-1 passed 93.7% (see [Proof & Benchmarks](#proof--benchmarks) and the public eval harness in [`scripts/eval/`](scripts/eval/)).
 
 ## Features
 
@@ -192,7 +211,7 @@ On our own benchmark of 1,890 real dictation-cleanup cases, EG-1 passed 93.7%, a
 
 ## Recent improvements
 
-EnviousWispr ships often. A few of the user-facing improvements from recent releases:
+Highlights from the latest release (**v2.6.3**):
 
 - **Introducing "Record and translate".** Speak in one language and paste in another, in any of 100 languages. Set your key in Settings > Keybinds. It works with Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish. (v2.6.3)
 - **Introducing "EG-M".** A dedicated, custom-tuned local model for high-quality call summaries. It is now the main summary model in EnviousMeet on Macs with 16 GB or more memory. (v2.6.3)
@@ -205,118 +224,8 @@ EnviousWispr ships often. A few of the user-facing improvements from recent rele
 - **Manually Add Words to Self-Learning Dictionary.** Forgot to fix a word before hitting Enter? You can now highlight the misspelling and add it directly to the dictionary as part of the Self-Learning system. (v2.6.3)
 - **Works with Sticky Keys.** Use macOS Sticky Keys? One tap of Option or Control can now start and stop recording. Turn it on in Settings > Keybinds, with Recording mode set to Toggle. (v2.6.3)
 - **A steadier, more helpful app.** Fewer freezes, step-by-step help when a permission stops your dictation key, clearer Apple Intelligence notices, and Live Preview now asks macOS to keep your downloaded languages. (v2.6.3)
-- **Now in French and Spanish.** The EnviousWispr app is now available in French and Spanish, natively. Choose Français or Español in Settings > App Settings > Appearance > Language, then relaunch to apply. (v2.6.2)
-- **Better audio exporting capabilities.** Save your dictation and meeting recordings as audio files. In History, open the ··· menu and choose Save audio…. Saved dictations are named with the app and the time. (v2.6.2)
-- **More control over your Self-Learning Dictionary.** The Self-Learning Dictionary blocks a word after you undo or delete the same fix twice. You can now unblock those words yourself in Settings > Dictionary > Learn from.... (v2.6.2)
-- **Fixed a bug with dictations ending on their own.** We found out that certain microphones emit dead silence between speech, and that could trick the app into ending a dictation prematurely. We've now fixed this. (v2.6.2)
-- **Paste it yourself if you prefer.** Turn off Paste dictations automatically in Settings > Dictation Settings > Clipboard, and each dictation goes to your clipboard for you to paste with Cmd+V. (v2.6.2)
-- **Custom Words in meeting transcripts.** Finished EnviousMeet transcripts now use your Custom Words, so names and terms you added are spelled your way more often. (v2.6.2)
-- **Meeting recordings take less space.** Finished meeting recordings now use much less disk space on your Mac. Playback and everything else work as before. (v2.6.2)
-- **Better speaker labels in calls.** Speaker labels group voices better and find names in more Zoom and Teams calls. (v2.6.2)
-- **Free memory from the polish model.** With EG-1 or S1-mini, choose Unload polish model after in Settings > AI Polish to free its memory when you are not dictating. (v2.6.2)
-- **Fixed a bug with dictation models not working.** 2.6.1 introduced a bug where some users were no longer able to use the Parakeet dictation engine. We've now addressed this. (v2.6.2)
-- **Fixed freezes and other bugs.** Closing the main window no longer quits the app. We also fixed a few freezes and a case where Whisper could get stuck. (v2.6.2)
-- **A Brand New History Tab Experience.** The UX has been redesigned to make engaging with your Dictations, Transcripts and Meetings more natural and enjoyable. We added a bunch of new functionality as well for power users. (v2.6.1)
-- **Play back your dictations.** Introducing dictation playback. EnviousWispr now keeps a recording of your dictations on your Mac, so you can play it back in History. Recordings stay until you delete them, or for a keep period you choose in Settings > App Settings > Recordings. (v2.6.1)
-- **Brand new, faster EG-1.** Brand new EG-1 models are faster, and the full-size EG-1 is more accurate, in English and 10 more languages. Pick the size that fits your Mac in Settings > AI Polish: EG-1, EG-1 Mini or EG-1 Micro. If you turned polishing off because it felt slow, give it another try. (v2.6.1)
-- **EnviousWispr is now in the Share menu.** Share an audio or video file from a Mac app with Transcribe with EnviousWispr to get a transcript. Turn it on once in the macOS Share menu, check your settings, then press Start transcription. (v2.6.1)
-- **The latest cloud AI models, plus smaller fixes.** EnviousWispr has been updated to support the latest cloud AI models. (v2.6.1)
-- **Introducing "EnviousMeet" (Beta).** Meet your new AI meeting notepad: free, offline, and open source, with no awkward bots joining your calls. Jot down your own notes while EnviousMeet transcribes the conversation in the background and generates a clean summary right inside EnviousWispr. Every recording, transcript, and note stays on your Mac. Open EnviousMeet in Settings to set it up. (v2.6.0)
-- **Faster History and new tabs.** History opens, searches, and scrolls quickly even with a very large library, and Delete All now finishes in the background. The tabs are now A, D, T, and M for All, Dictations, Transcripts, and Meetings (hover over any tab to see its full name). (v2.6.0)
-- **Sticky cloud models and smarter AI Polish.** Dictation, Transcribe a File, and EnviousMeet each remember your chosen model per cloud provider, add new models without an app update, and let you download any Ollama library model by exact name in AI Polish. Polishing also preserves openings like "Sure," and "Got it.", restarts EG-1 or S1-mini on your next dictation if stopped externally, and updates Apple Intelligence status and warnings without a relaunch. (v2.6.0)
-- **Smarter word learning, imports, and punctuation.** Learn from edits now picks up a name spelling if you fix it a second time, stops after two undos, preserves endings like "ChatGPT's", and shows blocked fixes in Dictionary with a Forget button to clear them. You can also import words and snippets from another dictation app, or turn off the spoken English "period" command via the new Configure… button next to Spoken punctuation. (v2.6.0)
-- **More reliable pasting.** Pasting works across more apps and text boxes, including Raycast, Alfred, and Dvorak or other keyboard layouts, with fewer false "Copied" notices. (v2.6.0)
-- **Easier mic setup and steadier performance.** Your first dictation asks for microphone access before recording, offers a quick button to fix missing permissions or microphones, and no longer ends early during pauses on certain USB webcam mics. This update also fixes a crash when quitting and resolves a macOS 14 issue where Transcribe a File could quit while finding speakers. (v2.6.0)
-- **Fixed a Crash at Launch.** Fixed a crash at launch for some people using EnviousWispr in German. (v2.5.5)
-- **Smoother Quitting.** More reliable quitting after using Whisper or Universal Live Preview, and less memory in use. (v2.5.5)
-- **Pills Fit Long Messages.** Long pill messages now wrap across more lines. (v2.5.5)
-- **Improved Dictation Engine: Parakeet Ultra.** In our tests across 24 languages, Parakeet Ultra made about 19% fewer word errors than the old Parakeet, at the same speed. It downloads and switches over on its own. (v2.5.4)
-- **Improved Whisper Engine.** Whisper now runs on a new engine built for Apple Silicon. In our tests it made about 13% fewer errors, transcribed long recordings more than twice as fast, and stayed steady through a full day of dictation. (v2.5.4)
-- **Introducing "Hold plus Space".** In Push to Talk with a modifier key such as Right Option, hold it and press Space to go hands-free. (v2.5.4)
-- **Introducing "Casual mode".** Leave off the full stop at the end of each dictation. (v2.5.4)
-- **Say More Symbols.** Say brackets, quotes, ampersands and more. (v2.5.4)
-- **Introducing "Keep Out of Clipboard History".** A new switch asks clipboard history apps to skip your dictations. (v2.5.4)
-- **Smoother Every Day.** Steadier record key, Bottom pills above the Dock, better Chrome pasting and fewer crashes. (v2.5.4)
-- **Streamlined Settings with Instant Search.** Completely redesigned the settings UI to eliminate clutter, featuring a new search bar to quickly jump to any configuration option. (v2.5.3)
-- **Modernized Menu Bar.** Refreshed the menu bar interface with a cleaner layout and faster access to primary controls. (v2.5.3)
-- **Launcher Support (Raycast).** Dictation now works inside Raycast. (v2.5.3)
-- **Quiet Update Notifications.** Added a toggle to prevent the menu bar icon from changing states when an update is available. (v2.5.3)
-- **Spoken Punctuation (DE, FR, ES, IT).** Added spoken punctuation support for German, French, Spanish, and Italian using localized trigger words (e.g., "Diktiere Punkt" in German). (v2.5.3)
-- **Expanded Regional Formatting.** Dictated phone numbers, timestamps, and email addresses now format accurately in more European languages. (v2.5.3)
-- **Faster Local Polishing with EG-1.** Reduced latency when cleaning up and formatting longer dictations using the on-device EG-1 engine. (v2.5.3)
-- **Updated Model Support.** Added support for Claude 5.5 and OpenAI gpt-6, alongside significant speed improvements when using Gemini 3.8 Flash. (v2.5.3)
-- **Smarter Self-Learning Dictionary.** Tuned phrase detection to apply learned vocabulary fixes more consistently. (v2.5.3)
-- **Escape Recovery & Undo.** Undo after Escape now pastes your words into the field you were in, or copies them to your clipboard if it can't paste. (v2.5.3)
-- **Privacy controls.** Choose whether to share usage metrics and crash reports in Settings > Permissions. Crash report changes apply after a restart. When sending feedback, choose whether to attach diagnostics and preview the file first. (v2.5.2)
-- **Word check loads on demand.** Envious Word Check now loads when a dictation or file transcription needs it instead of when EnviousWispr starts, and normally leaves memory after about 10 minutes without use. (v2.5.2)
-- **Help before you send feedback.** When you press Send in Send Feedback, EnviousWispr shows up to three help articles that might answer your question. Read one, or send your message as you wrote it. On macOS 26 or later with Apple Intelligence on, you can mark each part of your message solved and choose not to send it. (v2.5.2)
-- **Shortcut warning in Keybinds.** If macOS says a key combination is already taken, Settings > Keybinds shows a warning under that shortcut. (v2.5.2)
-- **Clipboard fix for Chrome and ChatGPT.** Your clipboard comes back after you dictate into Chrome, Brave, Edge, Vivaldi, Arc or the ChatGPT app. (v2.5.2)
-- **Pastes go to the Chrome window you started in.** Start dictating in one Chrome window, switch to another before you stop, and EnviousWispr goes back to the first window and pastes there. If you closed it, your words stay on the clipboard. (v2.5.2)
-- **More time to Undo a learned word.** When Self-Learning saves a word, the Undo button stays for 4 seconds, with a bar showing the time left. (v2.5.2)
-- **Smarter Self-Learning.** The Self-Learning Dictionary no longer learns edits that only add punctuation, such as "e mail" to "e-mail", and needs to be more certain before it learns from an edit you may not have finished. (v2.5.2)
-- **Introducing the Self-Learning Dictionary.** When you correct a dictation, EnviousWispr detects the change and adds the intended term to your dictionary. (v2.5.1)
-- **Now available natively in German.** Choose Deutsch in Settings > Appearance > Language, then relaunch to apply. (v2.5.1)
-- **Paste Last Dictation.** ⌃⌘V drops your most recent transcription wherever your cursor is and ⌃⌘C copies it; Paste Last Dictation is in the menu bar too, and both shortcuts can be changed in Settings > Keybinds. (v2.5.1)
-- **Better at remembering the text box.** EnviousWispr is better at pasting where it is supposed to paste. (v2.5.1)
-- **Introducing Send Feedback.** Click the bug button beside Record to tell us what works and what doesn't, with an optional email if you'd like a reply. Your draft is saved on your Mac as you type. (v2.5.1)
-- **Apple Intelligence polish is faster and cleaner.** On macOS 26 and 27 it finishes sooner, lays out spoken lists as lists and resolves more of your spoken corrections. (v2.5.1)
-- **Lower, mute or pause audio while dictating.** Choose what your music and videos do while you dictate: Continue, Lower, Mute or Pause, on the Microphone page in Settings. (v2.5.1)
-- **Import your snippets.** Bring snippets in from an exported file, a CSV, a pasted list, or straight from Wispr Flow or TypeWhisper, and review the list before anything is saved. (v2.5.1)
-- **Dynamic variables in snippets.** Insert the current date, current time or your last copied text into a snippet. (v2.5.1)
-- **English (UK) spelling.** Choose English (UK) as your dictation language and your text comes out in British spelling, like colour, organisation and centre. (v2.5.1)
-- **A Dock icon, and a window that opens in front.** EnviousWispr appears in your Dock and the ⌘⇥ app switcher; turn off Show app in Dock under Settings > Appearance to keep it in the menu bar only. (v2.5.1)
-- **Addresses, links and codes in eight languages.** With your dictation language set to French, Spanish, Polish, Dutch, German, Russian, Portuguese or Italian, spoken URLs, emails and technical codes come out written. (v2.5.1)
-- **Versions, IP addresses and codes come out whole.** "version two point five point zero" becomes version 2.5.0 and "localhost colon three thousand" becomes localhost:3000. (v2.5.1)
-- **Better support for /commands.** Spoken slash commands such as "slash clear" format as /clear, even with Spoken punctuation turned off. (v2.5.1)
-- **Mouse wheel scrolling glides.** The mouse wheel moves farther per notch with a short smooth glide; trackpad scrolling is unchanged. (v2.5.1)
-- **Introducing Transcribe a File.** Drop in a voice memo, lecture, meeting or video you already have and get back clean text, with speaker turns when the app can tell the voices apart, and, with a polisher selected, spoken lists laid out as real lists and the words the polisher removed, replaced or added marked up so you can see them. It takes one file at a time, transcribes it on your Mac, and the recording never leaves it; polish follows the polisher you pick, on-device by default. (v2.5.0)
-- **Apple Intelligence polish improved on macOS 27.** On macOS 27, Apple Intelligence now removes the opening ums, lays out spoken lists and resolves more of your self-corrections, and long dictations that fit its larger model are no longer skipped. The Apple Intelligence card in Settings shows which model is running and its capacity on both versions. On macOS 26 the polishing itself is unchanged. (v2.5.0)
-- **Improved capitalization when dictating into an existing sentence.** When you dictate after words you already typed, EnviousWispr matches your capitalization. If the app was busy, that matching could switch itself off until you relaunched; it now stays on in far more cases. (v2.5.0)
-- **Dictated measurements keep their unit.** Say "the gap is 5 mm" or "120 mm Hg" and the unit comes through with the number. (v2.5.0)
-- **No more freeze after sitting idle.** The speech engine now runs directly inside EnviousWispr instead of a separate helper that macOS could shut down behind its back, so the silent few-second freeze on the first press after idling is gone. (v2.5.0)
-- **Spoken email addresses convert in more languages' own words.** While dictating in English, an address spoken with another language's words for at and dot, such as "marco arroba esempio punto com", comes back as marco@esempio.com, and addresses ending in a country domain such as .de, .nl or .fr convert too. (v2.5.0)
-- **The recording pill honours Reduce Motion.** With Reduce Motion on in macOS, the pill no longer breathes, flashes or pulses; the colours stay so a warning still reads as a warning. (v2.5.0)
-- **History tells a dictation from a transcript.** Each row says which kind it is, and All, Dictations and Transcripts buttons above the list show one kind or both. (v2.5.0)
-- **Eight small fixes** across dictation, paste and History, including a cancel that stops waiting on a stalled transcription and keeps your audio for recovery on the next launch, digit-by-digit decimals that format as one number, and a paste that no longer waits on an unresponsive target app. (v2.5.0)
-- **A second on-device polish model, S1-mini by Superwhisper.** A small open model for cleaning up dictation, now an option beside EG-1 in AI Polish settings. A 484 MB download, runs on your Mac, and free. Three writing style settings, Tone, Structure and Context, let you choose how it writes. Happiest in English. EG-1 stays the recommended choice. (v2.4.7)
-- **Snippets.** Say a keyword, then a short phrase, and the text you saved is pasted word for word. A fresh install starts with six working examples to try. (v2.4.7)
-- **More of EnviousWispr is switched on from the start.** Escape Recovery, Live Preview and the recording sounds are now on by default, and each is a switch you can turn off. Quick Add has moved to Control Shift W so it no longer shares a key with recording. (v2.4.7)
-- **Add a custom word to your dictionary with a click of a button.** Highlight a misheard word anywhere on macOS, press the Quick Add keybind, and save the right spelling without opening Settings. A small panel ranks it against the words you have already saved, so one Return usually finishes the job. It is also in the menu bar menu. (v2.4.6)
-- **A new pill design for recording, and a practice run during setup.** Choose between recording pill designs in Appearance, and try dictation before onboarding ends. (v2.4.6)
-- **Dictated web addresses come out ready to use.** Stray periods and dot words around a spoken address are cleaned up, a garbled https is repaired before polish sees it, and pasting into a browser's address bar no longer adds a trailing space. (v2.4.6)
-- **Real German, Dutch, Danish and Norwegian words are no longer deleted.** Filler removal now reads the language you are dictating in, so "er" and "um" survive where they are real words. (v2.4.6)
-- **Recover a dictation you cancelled by mistake.** Escape Recovery is on by default, so hitting your cancel keybind keeps the text for 24 hours instead of throwing it away. The Cancel button still discards deliberately. Only the transcript is kept, never the audio. (v2.4.5)
-- **See your words as you speak.** The recording pill can now show what it is hearing, live, with a choice of two preview engines. The text you actually get is unchanged: it is still transcribed from the whole recording when you stop. (v2.4.5)
-- **Dictation no longer records silence on a virtual microphone.** If your Mac's default input was a virtual device (Krisp, Loopback, BlackHole, an aggregate, a meeting app's mic), the app bound it and captured nothing at all. It now prefers a real microphone. (v2.4.5)
-- **EG-1 retrained on its weakest spots.** Announcing a list out loud produces a real list far more often, and changes of mind mid-sentence now land level with a frontier cloud model on our held-out benchmark. It is also about 14% faster. (v2.4.5)
-- **Bring your vocabulary over from another dictation app.** Custom words import from eight other Mac dictation apps, from a file, or from a pasted list, and export to a backup you own. (v2.4.1, expanded in v2.4.5)
-- **Use the Globe key for dictation.** The Globe key, marked Fn on many Macs, works as your keybind. (v2.4.4)
-- **Bluetooth and USB audio properly supported**, with customizable sound cues and your choice of recording pill location. (v2.4.0)
-- **Meet EG-1**, our own on-device polish model, and a full visual refresh of Settings. (v2.3.0)
-- **Dark mode, and recordings up to an hour long.** (v2.2.0)
 
-See the [full release history](https://github.com/saurabhav88/EnviousWispr/releases) for every version.
-
-## Quick Start
-
-Install with [Homebrew](https://brew.sh):
-
-```bash
-brew install --cask saurabhav88/tap/enviouswispr
-```
-
-Or download manually:
-
-1. Download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_readme&utm_source=github&utm_medium=referral&utm_campaign=enviouswispr-evergreen-readme) from the latest release
-2. Drag to Applications, launch
-3. Grant **Microphone**, **Accessibility**, and (on first paste fallback) **Automation** permissions when prompted
-4. Set your preferred keybind on the Keybinds page
-5. Start talking
-
-**For meetings:** click **EnviousMeet** in the sidebar and follow the short setup. Then choose **Start Meeting Recording** from the menu bar, or let EnviousMeet offer to take notes when a call starts.
-
-**Optional:** Turn on AI polish on the AI Polish page. Keep it fully on-device with EG-1 (recommended, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama, or add an OpenAI, Gemini, or Claude API key.
+See [GitHub Releases](https://github.com/saurabhav88/EnviousWispr/releases) for earlier versions and full release notes.
 
 ## Requirements
 
