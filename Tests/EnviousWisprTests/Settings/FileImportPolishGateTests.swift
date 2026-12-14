@@ -479,13 +479,15 @@ struct FileImportPolishGateTests {
   /// raw output from every part. Found by the cloud review of PR #2786.
   @Test("an Ollama model is armed only when the daemon's list has it, matched canonically")
   func anArmedOllamaModelMustBeDownloaded() {
-    let downloaded = ["llama3:latest", "mistral:7b"]
-    #expect(FileImportPolishGate.ollamaModelIsArmed("llama3", downloaded: downloaded))
-    #expect(FileImportPolishGate.ollamaModelIsArmed("llama3:latest", downloaded: downloaded))
-    #expect(FileImportPolishGate.ollamaModelIsArmed("mistral:7b", downloaded: downloaded))
-    #expect(!FileImportPolishGate.ollamaModelIsArmed("mistral", downloaded: downloaded))
-    #expect(!FileImportPolishGate.ollamaModelIsArmed("gemma", downloaded: downloaded))
-    #expect(!FileImportPolishGate.ollamaModelIsArmed("", downloaded: downloaded))
+    let rows = OllamaSetupService.parseDownloadedModels(fromTagsModels: [
+      ["name": "llama3:latest"], ["name": "mistral:7b"],
+    ])
+    #expect(OllamaModelFact.from(model: "llama3", models: rows) == .installed)
+    #expect(OllamaModelFact.from(model: "llama3:latest", models: rows) == .installed)
+    #expect(OllamaModelFact.from(model: "mistral:7b", models: rows) == .installed)
+    #expect(OllamaModelFact.from(model: "mistral", models: rows) == .notInstalled)
+    #expect(OllamaModelFact.from(model: "gemma", models: rows) == .notInstalled)
+    #expect(OllamaModelFact.from(model: "", models: rows) == .notChosen)
     // And the gate itself: a ready daemon with the model gone is "needs setup", not ready.
     #expect(
       Self.readiness(provider: .ollama, ollamaSetup: .ready, ollamaModelIsArmed: false)

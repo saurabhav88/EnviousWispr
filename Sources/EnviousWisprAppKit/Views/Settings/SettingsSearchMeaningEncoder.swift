@@ -2,14 +2,12 @@ import CoreML
 import EnviousWisprCore
 import Foundation
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// Turns one typed search into a vector. Production is `CoreMLQueryEncoder`; tests give the worker
 /// their own so its rules (skip, generation, cancellation) are exercised without a model.
 protocol SettingsSearchQueryEncoding {
   func encode(_ text: String) throws -> [Float]
 }
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// The Phase 0 winner's query encoder: the fine-tuned multilingual-e5-small as a 6-bit palettized,
 /// precompiled Core ML model, CPU only, with its own tokenizer (#3482 plan §3.7a). The raw typed
 /// text is encoded (never the stop-filtered text the word matcher uses) with the model's "query: "
@@ -83,7 +81,6 @@ struct CoreMLQueryEncoder: SettingsSearchQueryEncoding {
   }
 }
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// Owns the meaning pass's heavy work for ONE Settings window session, off the main thread
 /// (#3482 plan §3.7 items 6 and 8, §3.7a). Word results never wait for it; a caller shows them
 /// first and asks this for the search's vector afterwards.

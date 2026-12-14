@@ -801,10 +801,6 @@ struct ProviderSetupSection: View {
     PolishSettings.ollamaModel(on: surface, in: settings)
   }
 
-  private func setProvider(_ newValue: LLMProvider) {
-    PolishSettings.setProvider(newValue, on: surface, in: settings)
-  }
-
   private func setCloudModel(_ newValue: String) {
     PolishSettings.setCloudModel(newValue, on: surface, in: settings)
   }
@@ -1654,7 +1650,6 @@ struct ProviderSetupSection: View {
     /// the providers that have no key field.
     let mapID: SettingsMapID?
     let placeholder: String
-    let keychainId: String
     let accessibilityLabel: String
     let privacySentence: String
     /// The line under the key's name: what this provider receives (#3385).
@@ -1670,7 +1665,6 @@ struct ProviderSetupSection: View {
       return APIKeyDescriptor(
         mapID: .apiKeyOpenAI,
         placeholder: "sk-proj-…",
-        keychainId: KeychainManager.openAIKeyID,
         accessibilityLabel: SettingsMapRef.id(.apiKeyOpenAI).title,
         privacySentence: String(
           localized:
@@ -1686,7 +1680,6 @@ struct ProviderSetupSection: View {
     case .gemini:
       return APIKeyDescriptor(
         mapID: .apiKeyGemini, placeholder: "AI…",
-        keychainId: KeychainManager.geminiKeyID,
         accessibilityLabel: SettingsMapRef.id(.apiKeyGemini).title,
         privacySentence: String(
           localized:
@@ -1711,7 +1704,6 @@ struct ProviderSetupSection: View {
       return APIKeyDescriptor(
         mapID: .apiKeyClaude,
         placeholder: "sk-ant-…",
-        keychainId: KeychainManager.claudeKeyID,
         accessibilityLabel: SettingsMapRef.id(.apiKeyClaude).title,
         privacySentence: String(
           localized:
@@ -1729,7 +1721,7 @@ struct ProviderSetupSection: View {
     // sentence. Naming the non-cloud set makes the compiler ask.
     case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
       return APIKeyDescriptor(
-        mapID: nil, placeholder: "", keychainId: "", accessibilityLabel: "", privacySentence: "")
+        mapID: nil, placeholder: "", accessibilityLabel: "", privacySentence: "")
     }
   }
 

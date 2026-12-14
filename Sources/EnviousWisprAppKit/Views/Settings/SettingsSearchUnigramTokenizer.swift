@@ -1,6 +1,5 @@
 import Foundation
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// The tokenizer of the Settings search meaning model: multilingual-e5's SentencePiece Unigram
 /// (XLM-R vocabulary of 250,002 pieces), in Swift, with no dependency (#3482 plan §3.7a).
 ///

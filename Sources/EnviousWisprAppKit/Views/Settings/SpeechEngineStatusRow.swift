@@ -1,7 +1,5 @@
 import EnviousWisprASR
 import EnviousWisprCore
-import EnviousWisprModelDelivery
-import EnviousWisprPipeline
 import EnviousWisprServices
 import SwiftUI
 
@@ -348,8 +346,6 @@ struct SpeechEngineStatusRow: View {
     Text(text).font(.stHelper).foregroundStyle(.stTextSecondary)
       .fixedSize(horizontal: false, vertical: true)
   }
-
-  private func note(_ text: LocalizedStringResource) -> some View { note(String(localized: text)) }
 
   // MARK: - Buttons
 

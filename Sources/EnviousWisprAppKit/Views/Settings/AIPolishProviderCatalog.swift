@@ -25,8 +25,6 @@ import SwiftUI
 struct ProviderStatusContext: Equatable {
   let selected: Bool
   let healthApplies: Bool
-
-  static let unselected = ProviderStatusContext(selected: false, healthApplies: false)
 }
 
 /// The one place provider -> (label, tone) is decided. Pure, so `ProviderStatusMappingTests`

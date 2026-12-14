@@ -1,9 +1,9 @@
 import EnviousWisprCore
-import EnviousWisprLLM
 import EnviousWisprLocalPolish
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
 
 /// #3438. Whether the chosen AI polish model's setup is unfinished, which decides whether the
 /// app warns. When this is wrong, a person whose polish is silently off is never told, or a
@@ -210,8 +210,9 @@ struct PolishSetupReadinessTests {
 
   @Test("the Ollama model fact matches names canonically against the daemon's list")
   func ollamaModelFact() {
-    #expect(OllamaModelFact.from(model: "", downloaded: ["llama2:latest"]) == .notChosen)
-    #expect(OllamaModelFact.from(model: "llama2", downloaded: ["llama2:latest"]) == .installed)
-    #expect(OllamaModelFact.from(model: "qwen3:4b", downloaded: ["llama2:latest"]) == .notInstalled)
+    let rows = OllamaSetupService.parseDownloadedModels(fromTagsModels: [["name": "llama2:latest"]])
+    #expect(OllamaModelFact.from(model: "", models: rows) == .notChosen)
+    #expect(OllamaModelFact.from(model: "llama2", models: rows) == .installed)
+    #expect(OllamaModelFact.from(model: "qwen3:4b", models: rows) == .notInstalled)
   }
 }

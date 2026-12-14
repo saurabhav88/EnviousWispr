@@ -1,4 +1,3 @@
-import EnviousWisprCore
 import SwiftUI
 
 /// #2450: the language dropdown of the Start word row, drawn like the microphone dropdown
