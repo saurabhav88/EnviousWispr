@@ -5,7 +5,7 @@
 <h1 align="center">EnviousWispr</h1>
 
 <p align="center">
-  <strong>Talk naturally. Paste perfectly.</strong><br/>
+  <strong>Talk naturally. Capture perfectly.</strong><br/>
   A free, open-source macOS app for on-device AI dictation and bot-free meeting notes.<br/>
   Built for Apple Silicon. No account, no subscription, and your voice never leaves your Mac.
 </p>
@@ -34,7 +34,7 @@
 
 https://github.com/user-attachments/assets/2655d632-1ad8-4a00-bac8-d6c3cc2f6aad
 
-*In the GitHub mobile app? Watch the [30-second intro on YouTube](https://www.youtube.com/watch?v=srS5OgTj3O4) or try the [interactive pipeline demo](https://enviouswispr.com/how-it-works).*
+*In the GitHub mobile app? Watch the [30-second intro on YouTube](https://www.youtube.com/watch?v=srS5OgTj3O4) or explore the [interactive feature demos](https://enviouswispr.com/features/).*
 
 ## Quick Start
 
@@ -50,10 +50,12 @@ Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_r
 
 - **Meetings:** click **EnviousMeet** in the sidebar for setup, then start from the menu bar or let it offer when a call begins.
 - **AI polish:** optional on-device or cloud cleanup on the **AI Polish** page ([How it works](#how-it-works), [Privacy](#privacy)).
+- **Also on Android:** free on-device speech recognition with optional on-device or BYOK cloud AI polish on Google Play ([EnviousWispr for Android](https://enviouswispr.com/android/), Android 13+, 64-bit ARM, 6 GB+ memory; source at [EnviousWispr-Android](https://github.com/Envious-Labs-LLC/EnviousWispr-Android)).
 
 ## Proof & Benchmarks
 
 - **Independent 7-app review ([Mostly Mac on YouTube](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s)):** Testing seven Mac dictation apps with identical passages on an M2 MacBook Pro, Mostly Mac ranked EnviousWispr **joint #1 overall at 8.5/10** (10/10 value, 8/10 accuracy, 7/10 features), tied with FluidVoice and ahead of paid WisprFlow (7.5/10 overall; 9/10 accuracy), and found it was the only app to get dictated app names right. *(Reviewer's results, not ours.)*
+- **Press & creator picks:** Recommended as *"the best dictation app, period"* in [SlashGear's roundup of 14 free Mac apps](https://www.slashgear.com/2307518/free-apps-add-helpful-features-to-mac/), featured first in Arthur Brs's *[15 Mac Apps I Can't Live Without](https://www.youtube.com/watch?v=NiPDCmpLn-k&t=34s)*, and covered in German Apple press ([ifun.de](https://www.ifun.de/enviouswispr-kostenlose-mac-app-bringt-lokale-diktate-mit-ki-korrektur-283196/), [Apfeltalk](https://www.apfeltalk.de/magazin/ki/enviouswispr-kostenlose-wispr-flow-alternative-fuer-lokale-diktate-auf-dem-mac/)).
 - **On-device EG-1 benchmark ([`scripts/eval/`](scripts/eval/)):** On our own 1,890-case dictation-cleanup benchmark (not an independent review), on-device **EG-1** passed **93.7%**, ahead of GPT-5.4-mini (83.8%) and Gemini 3.5 Flash (92.6%) under the same judge. The eval harness and prompts are public; personal dictation cases stay private.
 - **Open-source app, free custom model:** The app (dictation and EnviousMeet) is **open source under [GPLv3](LICENSE)**, while **EG-1** is our own free on-device model downloaded separately under the [EG-1 Community Model License](EG-1-MODEL-LICENSE.txt) (see [License](#license) for full terms).
 
@@ -83,14 +85,15 @@ Recording laws vary; get participant consent where required. Guide: [Record a Me
 ## How it works
 
 ```
-Press keybind -->  Record  -->  Transcribe  -->  Polish (optional)  -->  Paste
-    ~0ms          live        ~400-800ms         ~200-500ms            instant
+Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> Paste
+    ~0ms           live      ~400-800ms     instant         ~200-500ms        instant
 ```
 
-1. **Trigger anywhere:** push-to-talk, toggle, or hands-free lock (double-press), with optional Silero VAD auto-stop.
+1. **Trigger anywhere:** push-to-talk, toggle, or hands-free lock (double-press), with optional Silero VAD auto-stop and silence trimming before batch transcription.
 2. **Transcribe on-device:** Parakeet Ultra (fastest, 25 European languages) or Whisper (99+ languages, with automatic language detection).
-3. **Polish (optional):** removes filler and false starts, fixes grammar, and formats spoken lists in your spoken language; falls back cleanly to transcribed text if an optional step fails.
-4. **Paste reliably:** multi-step paste fallback into your active app, or clipboard copy.
+3. **Clean up locally:** expands spoken snippets, applies custom words, removes filler words, converts spoken emoji, and formats English numbers, dates, and times using your cleanup settings, even when AI polish is off.
+4. **Polish (optional):** resolves mid-sentence self-corrections and false starts, fixes grammar and punctuation, and formats spoken lists in your spoken language while treating dictation as text rather than commands; output checks can reject empty, repetitive, or unusually long results and fall back to the last successful cleaned text.
+5. **Paste reliably:** multi-step paste fallback into your active app, or clipboard copy.
 
 ### Speech recognition engines (100% on-device)
 
@@ -107,7 +110,7 @@ Press keybind -->  Record  -->  Transcribe  -->  Polish (optional)  -->  Paste
 | **S1-mini** by Superwhisper | Compact open cleanup model with Tone/Structure/Context | On-device, macOS 14+ | ~484 MB |
 | **Apple Intelligence** | Built-in Foundation Models | On-device, macOS 26+ | none |
 | **Ollama** | Downloaded local model or hosted Ollama model | On-device or Ollama's servers | varies (local); none (hosted) |
-| **OpenAI / Gemini / Claude** | Bring-your-own-key cloud cleanup (text only) | Cloud (your API key) | none |
+| **OpenAI / Gemini / Claude** | Direct bring-your-own-key cloud cleanup (text only, no EnviousWispr markup; provider charges may apply) | Cloud (your API key) | none |
 
 ## Features
 
@@ -117,7 +120,7 @@ Press keybind -->  Record  -->  Transcribe  -->  Polish (optional)  -->  Paste
 - **Record and Translate:** speak in one language and paste in another across 100 languages (with Claude, OpenAI, Gemini, or an Ollama cloud model).
 - **Transcribe a File & Subtitles:** transcribe local audio/video files (or via macOS Share menu) with speaker turns and SRT/WebVTT export.
 - **Escape Recovery & Paste Last:** recover accidental keybind cancels for 24 hours (text only) and re-paste (`⌃⌘V`) or re-copy (`⌃⌘C`) your last dictation.
-- **Deterministic formatting & emoji:** formats English numbers, dates, currency, and `"thumbs up emoji"` phrases, plus spoken links, emails, and punctuation across supported languages.
+- **Smart formatting & emoji:** formats English numbers, dates, currency, and `"thumbs up emoji"` phrases (with optional British spelling), plus spoken links, emails, and punctuation commands across supported languages.
 - **Searchable History:** browse dictations, transcripts, and meetings with audio playback and export.
 - **Remote desktops & Sticky Keys:** paste into Apple Screen Sharing and VMs, or toggle recording with one modifier tap under Sticky Keys.
 - **Localized UI:** English, German, Spanish, and French.
@@ -166,7 +169,7 @@ EnviousWispr is built on one rule: **your voice is yours.**
 - **Audio stays on your Mac:** dictation and meeting audio are processed locally and never uploaded (local crash recovery can temporarily retain audio on disk).
 - **Dictation polish:** runs with zero network calls when using **EG-1**, **S1-mini**, **Apple Intelligence**, or a **local Ollama model**. Choosing **OpenAI**, **Gemini**, or **Claude** sends text (transcript plus polish instructions, never audio) directly to that provider under your own API key; choosing a **hosted Ollama** model sends that text to Ollama under your Ollama sign-in.
 - **EnviousMeet summaries:** transcripts, speaker labels, notes, and local summaries (**EG-M**, **Apple Intelligence**, or **local Ollama**) stay on your Mac. Choosing a cloud summary engine sends the transcript, your notes, optional **About you** details, and meeting details directly to that provider under your key (or to Ollama for hosted Ollama); if **Your name** is blank, a cloud summary can still include your name from a matched calendar invite or your macOS account.
-- **Telemetry controls:** anonymous usage analytics (PostHog) and redacted crash reports (Sentry, excluding dictated text and audio) are on by default and can each be turned off in **App Settings > Privacy** (crash-reporting changes apply after restart). Full details: [What Data Is Collected](https://enviouswispr.com/help/what-data-is-collected/).
+- **Telemetry controls:** anonymous usage analytics (PostHog) and redacted crash reports (Sentry, excluding dictated text and audio) are on by default and can each be turned off in **App Settings > Privacy** (crash-reporting changes apply after restart). Full details: [Why Offline?](https://enviouswispr.com/why-offline/) and [What Data Is Collected](https://enviouswispr.com/help/what-data-is-collected/).
 
 ## License
 
@@ -181,5 +184,13 @@ The EnviousWispr name and logo are trademarks of Envious Labs and are not covere
 ---
 
 <p align="center">
-  Built by <a href="https://enviouslabs.co">Envious Labs</a> · <a href="https://enviouswispr.com">enviouswispr.com</a> · <a href="https://x.com/EnviousLabs">@EnviousLabs</a> · <a href="mailto:hello@enviouswispr.com">hello@enviouswispr.com</a>
+  Built by <a href="https://enviouslabs.co">Envious Labs</a> ·
+  <a href="https://enviouswispr.com">Website</a> ·
+  <a href="https://enviouswispr.com/features/">Features</a> ·
+  <a href="https://enviouswispr.com/meetings/">EnviousMeet</a> ·
+  <a href="https://enviouswispr.com/android/">Android</a> ·
+  <a href="https://enviouswispr.com/compare/">Compare</a> ·
+  <a href="https://enviouswispr.com/help/">Help</a> ·
+  <a href="https://x.com/EnviousLabs">@EnviousLabs</a> ·
+  <a href="mailto:hello@enviouswispr.com">hello@enviouswispr.com</a>
 </p>
