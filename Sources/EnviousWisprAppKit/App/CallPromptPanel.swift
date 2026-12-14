@@ -1,5 +1,4 @@
 import AppKit
-import EnviousWisprCore
 import SwiftUI
 
 /// What the call panel under the menu bar shows (#4012 D2, D3, D6, D10; #4232 redesign).

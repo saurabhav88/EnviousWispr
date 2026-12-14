@@ -283,7 +283,6 @@ struct MeetingMuteFollowerTests {
     let zoom = MeetingMuteFollower.Timing.for(.zoomApp)
     #expect(zoom.window == 2.5)
     #expect(zoom.hold == 3.0)
-    #expect(MeetingMuteFollower.Timing.requiredHold(window: 2.5, delivery: 0.2, margin: 0.3) == 3.0)
     var f = follower(.zoomApp)
     _ = read(&f, .muted, at: 10)
     // The unmuted reading copied at 20 arrives 1 s later; the gate released up to 21 - 3.

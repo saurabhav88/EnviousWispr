@@ -471,7 +471,6 @@ final class CallSpeakerObserver {
   #if DEBUG
     /// Copies delivered to the main actor, counted or dropped.
     private(set) var deliveriesForTesting = 0
-    var laneBusy: Bool { deps.lane.isBusy }
   #endif
 }
 

@@ -94,8 +94,6 @@ final class MeetingPlaybackController {
   private(set) var staleReadsDropped = 0
   let durationMs: Int
 
-  /// Each track's segment files and their start times on the meeting timeline.
-  typealias TrackFiles = [MeetingTrackKind: [(url: URL, startMs: Int)]]
   /// #3147 PR4B: each track's files as a reader opens them (a compacted file with the
   /// recorder's frame count).
   typealias TrackSources = [MeetingTrackKind: [MeetingTrackAudio.SourceFile]]
@@ -159,18 +157,6 @@ final class MeetingPlaybackController {
     } else {
       receipt.acknowledgeFromDeinit()
     }
-  }
-
-  /// A meeting player for `files` (the original meeting-only entry).
-  convenience init(
-    files: TrackFiles, durationMs: Int, output: MeetingPlaybackOutput, windowMs: Int = 250,
-    read: @escaping Reader = MeetingPlaybackController.readWindow
-  ) {
-    self.init(
-      media: .meeting(
-        files.mapValues { list in
-          list.map { MeetingTrackAudio.SourceFile(url: $0.url, startMs: $0.startMs, logicalFrames: nil) }
-        }), durationMs: durationMs, output: output, windowMs: windowMs, read: read)
   }
 
   /// A player for `source`'s files and length, known to the shared now-playing owner.

@@ -1,5 +1,4 @@
 import EnviousWisprCore
-import EnviousWisprStorage
 import Foundation
 import Observation
 
@@ -179,18 +178,8 @@ final class MeetingRecordPersistence {
   }
 
   /// `saveBounded` for Delete All, which suspends instead of blocking (#4102): the same
-  /// deadline, answers and late report.
-  func saveWithin(
-    _ record: MeetingRecord, until deadline: DispatchTime,
-    lateSuccess: (@MainActor () -> Void)? = nil
-  ) async -> Bool {
-    await saveWithinStatus(
-      record, until: deadline,
-      lateOutcome: { ok in if ok { lateSuccess?() } }) == .saved
-  }
-
-  /// `saveWithin` reporting whether the write landed in time, remained in flight at the deadline
-  /// (`lateOutcome` runs once when it finishes), or failed/withdrew.
+  /// deadline, answers and late report. Reports whether the write landed in time, remained in
+  /// flight at the deadline (`lateOutcome` runs once when it finishes), or failed/withdrew.
   func saveWithinStatus(
     _ record: MeetingRecord, until deadline: DispatchTime,
     lateOutcome: (@MainActor (Bool) -> Void)? = nil

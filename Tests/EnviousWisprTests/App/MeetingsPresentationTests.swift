@@ -87,11 +87,6 @@ struct MeetingsPresentationTests {
     #expect(P.clock(ms: 0) == "0:00")
     #expect(P.clock(ms: 754_900) == "12:34")
     #expect(P.clock(ms: 3_725_000) == "1:02:05")
-    #expect(P.meterFraction(-1) == 0)
-    #expect(P.meterFraction(0.5) == 0.5)
-    #expect(P.meterFraction(7) == 1)
-    #expect(P.meterFraction(.nan) == 0)
-    #expect(P.meterFraction(.infinity) == 0)
   }
 
   @Test("the mute line says muted, checking or cannot-see, and nothing otherwise (#4248)")

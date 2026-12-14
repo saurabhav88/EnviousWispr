@@ -345,12 +345,6 @@ enum MeetingsPresentation {
       from: Date(timeIntervalSince1970: 0), to: Date(timeIntervalSince1970: Double(ms) / 1_000))
   }
 
-  /// A meter's fill, 0 to 1. A level that is not a number reads as silence.
-  static func meterFraction(_ level: Float) -> Double {
-    guard level.isFinite else { return 0 }
-    return Double(min(1, max(0, level)))
-  }
-
   /// The line under the meters about the call sound, or nil before a recording reports it.
   /// A capture that failed is never called a refusal: the recorder cannot tell the two apart.
   static func callSoundLine(_ status: MeetingTrackStatus?) -> String? {

@@ -265,8 +265,6 @@ final class MeetingSummaryOwner {
   /// #4724: attempts that entered the local queue.
   private var localQueued: Set<UUID> = []
 
-  /// A local summary waits for its turn or calls (previews give way to it).
-  var localSummaryActive: Bool { lane.summaryActive }
   /// A local summary call runs (a final pass unit waits for it).
   var localSummaryCallRunning: Bool { lane.summaryCallRunning }
   /// #4287: the Ollama model a running local summary call is using, from the attempt's own
@@ -280,9 +278,6 @@ final class MeetingSummaryOwner {
   /// physically ends. A dictation polishing with the same local engine skips polish meanwhile
   /// (`SummaryEngineClash`). Hosted calls are never recorded here.
   var runningLocalSummaryProvider: LLMProvider? { runningLocalCall?.provider }
-
-  /// Test seam (#4319): the wired local-turn predicate for `provider`.
-  func isLocalTurnForTesting(_ provider: LLMProvider) -> Bool { deps.isLocalTurn(provider) }
 
   /// An attempt is calling a model or saving: a relaunch must wait. One waiting for its turn
   /// does not hold it (it is owed on disk and resumes).
@@ -767,7 +762,7 @@ final class MeetingSummaryOwner {
     }
     // Read after that wait: a newer attempt may have replaced this one meanwhile.
     finish(
-      meetingID, attempt: attempt, end: settled ? ending.end : .problem(.storageFailed),
+      meetingID, end: settled ? ending.end : .problem(.storageFailed),
       kind: kind, provider: selection.provider,
       fallback: settled ? ending.fallback : nil,
       failureReason: settled ? ending.failureReason : nil, settled: settled,
@@ -1456,7 +1451,7 @@ final class MeetingSummaryOwner {
   // MARK: - Ending
 
   private func finish(
-    _ meetingID: UUID, attempt: UUID, end: End,
+    _ meetingID: UUID, end: End,
     kind: MeetingSummaryFinishedTelemetry.ProviderKind, provider: LLMProvider,
     fallback endingFallback: MeetingSummaryFinishedTelemetry.Fallback? = nil,
     failureReason endingFailureReason: MeetingSummaryFinishedTelemetry.FailureReason?,

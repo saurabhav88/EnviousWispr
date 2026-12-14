@@ -119,14 +119,6 @@ final class MeetingTranscriptEngineRowModel {
   /// meeting active), so a press never saves a model that cannot run for the next meeting.
   var canSwitchToWhisper: Bool { whisperReady || !isMeetingActive }
 
-  /// The chosen engine's lockable languages (`LanguageLockOptions`); Auto is offered beside
-  /// these. No English (UK): it is dictation's British spelling choice, not a language.
-  var transcriptLanguageOptions: [LanguageCatalog.Entry] {
-    LanguageLockOptions.pickerRows(
-      lockableCodes: LanguageLockOptions.lockableCodes(for: selectedEngine.backendType),
-      query: "", offersEnglishUK: false)
-  }
-
   /// The locked transcript language when the chosen engine cannot decode it (a new meeting then
   /// runs with Auto), or nil.
   var unsupportedTranscriptLanguage: String? {

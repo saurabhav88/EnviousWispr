@@ -97,7 +97,7 @@ enum MeetingAfterPresentation {
       length: record.recordedDurationMs > 0
         ? MeetingsPresentation.duration(ms: record.recordedDurationMs) : nil,
       speakers: hasRow ? MeetingsPresentation.speakers(inputs.row?.speakerAnalysis ?? inputs.catalog?.meetingAnalysis) : nil,
-      status: status == .ready ? nil : cardStatus(status, record: record, inputs: inputs),
+      status: status == .ready ? nil : cardStatus(status, inputs: inputs),
       line: cardLine(record, status: status, hasRow: hasRow, inputs: inputs),
       attentionLine: hasRow ? attentionLine(record, status: status, inputs: inputs) : nil,
       footer: footer(record, committed: committed, inputs: inputs),
@@ -106,7 +106,7 @@ enum MeetingAfterPresentation {
   }
 
   private static func cardStatus(
-    _ status: MeetingsPresentation.Status, record: MeetingRecord, inputs: CardInputs
+    _ status: MeetingsPresentation.Status, inputs: CardInputs
   ) -> Status {
     let tone: Tone
     switch status {

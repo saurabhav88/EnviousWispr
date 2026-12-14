@@ -888,3 +888,21 @@ struct MeetingPlaybackControllerTests {
     player3.stop()
   }
 }
+
+extension MeetingPlaybackController {
+  /// A meeting player for `files`: each track's segment files and their start times on the
+  /// meeting timeline.
+  fileprivate convenience init(
+    files: [MeetingTrackKind: [(url: URL, startMs: Int)]], durationMs: Int,
+    output: MeetingPlaybackOutput, windowMs: Int = 250,
+    read: @escaping Reader = MeetingPlaybackController.readWindow
+  ) {
+    self.init(
+      media: .meeting(
+        files.mapValues { list in
+          list.map {
+            MeetingTrackAudio.SourceFile(url: $0.url, startMs: $0.startMs, logicalFrames: nil)
+          }
+        }), durationMs: durationMs, output: output, windowMs: windowMs, read: read)
+  }
+}

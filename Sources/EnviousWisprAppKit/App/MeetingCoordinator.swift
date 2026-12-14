@@ -820,8 +820,6 @@ final class MeetingCoordinator {
   /// (`PlaybackArbiter.holdStarts`), so playback never starts on the old files and is then
   /// replaced.
   private var publishingCompaction: Set<UUID> = []
-  /// Prepares compacted audio; wired by the composition root (nil in most tests).
-  @ObservationIgnored var audioCompactor: (any MeetingAudioCompacting)?
   /// The background owner that compacts eligible meetings one at a time; wired by the root.
   @ObservationIgnored var audioCompaction: MeetingAudioCompactionScheduler?
   /// Checkpoint writes running off the main actor right now.
@@ -904,9 +902,6 @@ final class MeetingCoordinator {
   var isMeetingModelWorkActive: Bool {
     (job?.isEngineResident ?? false) || (job?.isUnitInFlight ?? false)
   }
-
-  var microphoneLevel: Float { recorder?.microphoneLevel ?? 0 }
-  var callSoundLevel: Float { recorder?.callSoundLevel ?? 0 }
 
   /// The meeting as it is on disk (the last successful write).
   func record(id: UUID) -> MeetingRecord? { records[id] }
@@ -4442,15 +4437,6 @@ final class MeetingCoordinator {
     lateSuccess: (@MainActor () -> Void)? = nil
   ) -> Bool {
     persistence.saveBounded(
-      recordingCheckpoint(record), until: deadline, lateSuccess: lateSuccess)
-  }
-
-  /// `persistBounded` for Delete All, which suspends instead of blocking (#4102).
-  private func persistWithin(
-    _ record: MeetingRecord, until deadline: DispatchTime,
-    lateSuccess: (@MainActor () -> Void)? = nil
-  ) async -> Bool {
-    await persistence.saveWithin(
       recordingCheckpoint(record), until: deadline, lateSuccess: lateSuccess)
   }
 

@@ -866,7 +866,6 @@ final class MeetingModelClaim {
   }
 
   var selection: ParakeetModelSelection? { held?.selection }
-  var key: String? { held?.key }
 
   /// Model and revision of the held selection, for checkpoint identity. Nil when the revision
   /// is unknown, so pieces from an unnamed model are never reused.
