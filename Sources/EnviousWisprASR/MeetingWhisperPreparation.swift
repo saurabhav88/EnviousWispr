@@ -1,6 +1,5 @@
 import Darwin
 import EnviousWisprAudio
-import EnviousWisprCore
 import Foundation
 import os
 

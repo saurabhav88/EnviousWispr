@@ -57,7 +57,6 @@ public enum MicrophoneStartBudget {
 @MainActor
 public protocol AudioCaptureInterface: AnyObject {
   // Observable state (read-only externally)
-  // periphery:ignore - protocol requirement; prod reads concrete impls
   var isCapturing: Bool { get }
   var audioLevel: Float { get }
   /// #5354: the latest level together with the time its buffer was ingested.

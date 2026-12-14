@@ -628,10 +628,6 @@ public enum PasteService {
     return nil
   }
 
-  /// Default live HIServices snapshot reader executed inside `ClipboardReadLane`'s serial worker.
-  package static let defaultSnapshotWorkerReader: SnapshotWorkerReader =
-    makeDefaultSnapshotWorkerReader(declaredTypesPerItem: nil)
-
   private static func makeDefaultSnapshotWorkerReader(
     declaredTypesPerItem: [[String]]?
   ) -> SnapshotWorkerReader {
@@ -3100,7 +3096,7 @@ public enum PasteService {
   /// `.general`, where the skip is unreachable and behaviour is unchanged.
   ///
   /// `postKeystroke` posts the Cmd+V, and every caller names one (#3437). The front route passes
-  /// `postPasteKeystroke(keyCode:)`, which posts at the annotated session tap that the window
+  /// `postPasteKeystrokeResult(keyCode:)`, which posts at the annotated session tap that the window
   /// server delivers to the FRONT application. A destination that owns the keyboard focus without
   /// being front (a non-activating launcher panel, #3423) never receives that post, so its caller
   /// passes a poster aimed at the destination's process instead.
@@ -3333,7 +3329,8 @@ public enum PasteService {
     return .refused
   }
 
-  /// Post Cmd+V to the frontmost app and report whether it was posted (#3106).
+  /// Post a modifier-framed paste chord (Cmd+V or Ctrl+V) to the frontmost app and return a typed
+  /// outcome separating held-modifier refusal from CGEvent creation failure (#1070).
   ///
   /// Writes NOTHING to the clipboard: the caller has already put the text there inside its own
   /// clipboard transaction (`ClipboardCleanup.manualPaste`), which Paste Last Dictation and
@@ -3342,15 +3339,6 @@ public enum PasteService {
   ///
   /// `keyCode` is the key that means "v" on the active layout (#3437); Pipeline resolves it
   /// (`SyntheticCopyChord.commandVKeyCode()`), because the layout resolver lives there.
-  @MainActor
-  public static func postPasteKeystroke(
-    keyCode: CGKeyCode, modifier: PasteKeyModifier = .command
-  ) -> Bool {
-    postPasteKeystrokeResult(keyCode: keyCode, modifier: modifier) == .posted
-  }
-
-  /// Post a modifier-framed paste chord (Cmd+V or Ctrl+V) to the frontmost app and return a typed
-  /// outcome separating held-modifier refusal from CGEvent creation failure (#1070).
   @MainActor
   public static func postPasteKeystrokeResult(
     keyCode: CGKeyCode,
@@ -3791,13 +3779,5 @@ public enum PasteService {
     }
     return PasteChordEvents(
       modifierDown: modifierDown, keyDown: keyDown, keyUp: keyUp, modifierUp: modifierUp)
-  }
-
-  /// The two key events `dispatchPaste` posts for Command+V, preserved for layout tests.
-  static func commandVEvents(keyCode: CGKeyCode, source: CGEventSource) -> (CGEvent, CGEvent)? {
-    guard let events = pasteEvents(keyCode: keyCode, modifier: .command, source: source) else {
-      return nil
-    }
-    return (events.keyDown, events.keyUp)
   }
 }

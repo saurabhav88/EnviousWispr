@@ -133,7 +133,6 @@ package final class RecordGestureEngine: Sendable {
   }
 
   package struct Cancel: Sendable {
-    package let keyCode: UInt16
     /// The attempt that was live when the cancel arrived, or nil when none was.
     package let attemptID: UInt64?
   }
@@ -152,7 +151,6 @@ package final class RecordGestureEngine: Sendable {
     package let keyCode: UInt16
     package let input: RecordGesture.InputTime
     package let elapsedMs: Int
-    package let usesOccurrence: Bool
   }
 
   package struct QuickReleaseTrace: Sendable {
@@ -233,17 +231,12 @@ package final class RecordGestureEngine: Sendable {
 
   private struct PendingTimer: Sendable {
     let token: UInt64
-    let role: ShortcutRole
     /// Binding captured when the quick-release timer was armed, so a mid-window rebind or clear
     /// never prevents `checkLoneTap` from stopping the active take (#5109).
     let binding: ShortcutBinding
     let attemptID: UInt64
     let capturedGeneration: UInt64
     let trace: QuickReleaseTrace
-    /// Whether the wait's fire is delivered through the main queue: true when the release that
-    /// armed it came through main (Carbon chords), so the decision queues behind key events
-    /// main already holds (#3544 P1). Captured when armed, so a later rebind cannot change it.
-    let viaMain: Bool
     var handle: TimerHandle?
   }
 
@@ -848,7 +841,7 @@ package final class RecordGestureEngine: Sendable {
       var effects: [Effect] = []
       Self.cleanupAttempt(&s)
       Self.cancelTimer(&s, into: &work, effects: &effects)
-      effects.append(.cancel(Cancel(keyCode: keyCode, attemptID: attempt)))
+      effects.append(.cancel(Cancel(attemptID: attempt)))
       var batch = Batch(epoch: s.epoch, attemptID: attempt ?? s.gesture.attemptID, effects: effects)
       batch.attemptScoped = false
       s.outbox.append(batch)
@@ -940,7 +933,7 @@ package final class RecordGestureEngine: Sendable {
         .lockHeld(
           LockHeld(
             inputSequence: s.inputSequence, role: owned.role, mode: s.mode, keyCode: owned.keyCode,
-            input: input, elapsedMs: held.elapsedMs, usesOccurrence: held.usesOccurrence)))
+            input: input, elapsedMs: held.elapsedMs)))
       s.outbox.append(Batch(epoch: s.epoch, attemptID: owned.attemptID, effects: effects))
       return (true, work, Self.claimAsyncDrain(&s))
     }
@@ -1187,9 +1180,8 @@ package final class RecordGestureEngine: Sendable {
         s.nextTimerToken &+= 1
         let token = s.nextTimerToken
         s.timer = PendingTimer(
-          token: token, role: releaseRole, binding: releaseBinding, attemptID: s.gesture.attemptID,
-          capturedGeneration: quick.capturedGeneration, trace: trace,
-          viaMain: fromMain, handle: nil)
+          token: token, binding: releaseBinding, attemptID: s.gesture.attemptID,
+          capturedGeneration: quick.capturedGeneration, trace: trace, handle: nil)
         work.schedule = (token, quick.deadline, fromMain)
         effects.append(.quickRelease(trace))
       case .hold:

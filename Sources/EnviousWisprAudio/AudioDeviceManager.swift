@@ -278,18 +278,6 @@ public enum AudioDeviceEnumerator {
     InputDeviceResolver().resolve(preferredUID: nil).selectedDeviceID
   }
 
-  /// Returns the UID of the current system-default input device, or nil if
-  /// none. Used by Sentry extras (`capture.input_device_uid_system_default`)
-  /// so divergence vs the preferred device is measured correctly.
-  ///
-  /// Deliberately the SYSTEM DEFAULT and not the resolved device: its whole
-  /// purpose is to let divergence be measured, so it must keep reporting what
-  /// macOS says even when the ladder refuses it.
-  public static func defaultInputDeviceUID() -> String? {
-    guard let id = defaultInputDeviceID() else { return nil }
-    return stringProperty(for: id, selector: kAudioDevicePropertyDeviceUID)
-  }
-
   /// The persistent UID of a specific device ID. Used when a source knows the
   /// bound numeric CoreAudio ID and needs the stable UID for telemetry evidence.
   static func inputDeviceUID(for deviceID: AudioDeviceID) -> String? {
@@ -297,13 +285,6 @@ public enum AudioDeviceEnumerator {
   }
 
   // MARK: - Bluetooth & Smart Device Selection
-
-  /// Returns true if the given device uses Bluetooth transport (Classic or LE).
-  public static func isBluetoothDevice(_ deviceID: AudioDeviceID) -> Bool {
-    let transport = transportType(for: deviceID)
-    return transport == kAudioDeviceTransportTypeBluetooth
-      || transport == kAudioDeviceTransportTypeBluetoothLE
-  }
 
   /// Returns the default system output device ID, or nil if unavailable.
   public static func defaultOutputDeviceID() -> AudioDeviceID? {
@@ -382,13 +363,6 @@ public enum AudioDeviceEnumerator {
     transportLabel(forTransportType: transportTypeRaw(for: deviceID))
   }
 
-  /// Transport label for an input-device UID, or nil if the UID resolves to no
-  /// currently-connected input device.
-  public static func transportLabel(forUID uid: String) -> String? {
-    guard let id = deviceID(forUID: uid) else { return nil }
-    return transportLabel(for: id)
-  }
-
   /// #1845: which BUILT-IN-family input a UID names, or nil for anything else.
   ///
   /// `transportLabel` reports `built_in` for BOTH the internal microphone and a
@@ -437,8 +411,7 @@ public enum AudioDeviceEnumerator {
   // MARK: - Private Helpers
 
   /// Raw CoreAudio transport-type constant, or nil if the property read fails.
-  /// The single low-level read behind both `transportType(for:)` and
-  /// `transportLabel(for:)` (#1376).
+  /// The single low-level read behind `transportLabel(for:)` (#1376).
   static func transportTypeRaw(for deviceID: AudioDeviceID) -> UInt32? {
     var transport: UInt32 = 0
     var size = UInt32(MemoryLayout<UInt32>.size)
@@ -450,10 +423,6 @@ public enum AudioDeviceEnumerator {
     let status = AudioObjectGetPropertyData(deviceID, &addr, 0, nil, &size, &transport)
     guard status == noErr else { return nil }
     return transport
-  }
-
-  static func transportType(for deviceID: AudioDeviceID) -> UInt32 {
-    transportTypeRaw(for: deviceID) ?? 0
   }
 
   /// Total native input channel count for a device, summed across every input
@@ -636,21 +605,6 @@ public final class AudioDeviceMonitor: Sendable {
   /// The most recent registration epoch queued on `listenerQueue` (0 before first registration).
   package var currentRegistrationEpoch: UInt64 {
     state.withLock { $0.registrationEpoch }
-  }
-
-  public convenience init(onDevicesChanged: @escaping @Sendable () -> Void) {
-    self.init(
-      listenerQueue: DispatchQueue(label: "com.enviouswispr.audio.device-monitor", qos: .utility),
-      outputListenerQueue: DispatchQueue(
-        label: "com.enviouswispr.audio.device-monitor.output", qos: .utility),
-      callbackQueue: DispatchQueue(
-        label: "com.enviouswispr.audio.device-monitor.callbacks", qos: .utility),
-      native: .live,
-      onDevicesChanged: onDevicesChanged,
-      onOutputDevicesChanged: nil,
-      onListenersRegistered: nil,
-      onOutputListenersRegistered: nil
-    )
   }
 
   package init(
@@ -1026,7 +980,7 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   }
 
   /// Transport label for a listed device UID, or nil when the UID is not listed or its
-  /// transport is unreadable (same as `AudioDeviceEnumerator.transportLabel(forUID:)`).
+  /// transport is unreadable.
   package func transportLabel(forUID uid: String) -> String? {
     devices.first { $0.uid == uid }?.transportLabel
   }
@@ -1050,8 +1004,7 @@ package struct AudioDeviceSnapshot: Sendable, Equatable {
   }
 
   /// Whether Auto would open a Bluetooth device. Nil only when Auto resolves to no device.
-  /// An unreadable transport answers false, matching today's
-  /// `AudioDeviceEnumerator.isBluetoothDevice` (preserved on purpose: the Bluetooth presenter
+  /// An unreadable transport answers false (preserved on purpose: the Bluetooth presenter
   /// treats nil as "fall back", so turning an unreadable read into nil would change behaviour).
   package var autoInputIsBluetooth: Bool? {
     guard let id = resolvedAutoDeviceID else { return nil }
@@ -1204,7 +1157,7 @@ package enum AudioDeviceSnapshotReader {
       return AudioDeviceSnapshot(
         listReadSucceeded: false, devices: [], channelsComplete: false, identitiesComplete: false,
         resolvedAutoDeviceID: resolveAuto(
-          defaultID: defaultID, defaultTransport: defaultTransport, inventory: .readFailed,
+          defaultID: defaultID, inventory: .readFailed,
           transports: transportMemo.compactMapValues { $0 }),
         defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
         defaultInputDeviceUID: nil)
@@ -1245,7 +1198,7 @@ package enum AudioDeviceSnapshotReader {
       listReadSucceeded: true, devices: devices, channelsComplete: channelsComplete,
       identitiesComplete: identitiesComplete,
       resolvedAutoDeviceID: resolveAuto(
-        defaultID: defaultID, defaultTransport: defaultTransport,
+        defaultID: defaultID,
         inventory: .success(candidates: candidates, complete: channelsComplete),
         transports: transportMemo.compactMapValues { $0 }),
       defaultDeviceID: defaultID, defaultDeviceTransport: defaultTransport,
@@ -1256,7 +1209,7 @@ package enum AudioDeviceSnapshotReader {
   /// single selection authority (#2022 virtual-default divert, #1714 fallback), and it cannot
   /// reach live Core Audio from here.
   private static func resolveAuto(
-    defaultID: AudioDeviceID?, defaultTransport: UInt32?, inventory: InputDeviceSnapshot,
+    defaultID: AudioDeviceID?, inventory: InputDeviceSnapshot,
     transports: [AudioDeviceID: UInt32]
   ) -> AudioDeviceID? {
     InputDeviceResolver(

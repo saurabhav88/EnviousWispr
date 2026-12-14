@@ -127,37 +127,37 @@ public enum MeetingEchoResetReason: Sendable, Hashable {
   case divergence
 }
 
-public final class MeetingEchoCanceller: @unchecked Sendable {
+package final class MeetingEchoCanceller: @unchecked Sendable {
   // @unchecked Sendable: every stored property is either immutable, the lock-protected
   // `shared`, or `worker`, which only the serial executor touches (see `Worker`).
 
   /// Counters for the recording's end report (read with `counters`).
-  public struct Counters: Sendable, Equatable {
-    public var cleanedIntervals = 0
-    public var substitutedIntervals: [MeetingEchoSubstitution: Int] = [:]
-    public var capturedFrames = 0
-    public var renderFrames = 0
-    public var renderSamplesDropped = 0
-    public var foreignRenderChunks = 0
-    public var resets = 0
-    public var resetRequests: [MeetingEchoResetReason: Int] = [:]
+  package struct Counters: Sendable, Equatable {
+    package var cleanedIntervals = 0
+    package var substitutedIntervals: [MeetingEchoSubstitution: Int] = [:]
+    package var capturedFrames = 0
+    package var renderFrames = 0
+    package var renderSamplesDropped = 0
+    package var foreignRenderChunks = 0
+    package var resets = 0
+    package var resetRequests: [MeetingEchoResetReason: Int] = [:]
     /// #4355 telemetry: the causes of the resets that RAN, each counted once per reset.
-    public var resetCauses: [MeetingEchoSummary.ResetCause: Int] = [:]
+    package var resetCauses: [MeetingEchoSummary.ResetCause: Int] = [:]
     /// Whether the native instance was created; nil until the worker first tried.
-    public var nativeCreated: Bool?
+    package var nativeCreated: Bool?
   }
 
-  public static let frameSamples = Int(EW_AEC_FRAME_SAMPLES)
+  package static let frameSamples = Int(EW_AEC_FRAME_SAMPLES)
   /// The plan's raw-substitution bound (§3.2): 500 ms of waiting microphone audio, or an
   /// oldest waiting interval admitted 500 ms ago.
-  public static let backlogSamples = Int(MeetingAudioFormat.sampleRate) / 2
-  public static let backlogNanos: UInt64 = 500_000_000
+  package static let backlogSamples = Int(MeetingAudioFormat.sampleRate) / 2
+  package static let backlogNanos: UInt64 = 500_000_000
   /// Render reference kept ahead of the microphone (1 s); older reference is dropped and
   /// AEC3 restarts, because a hole in the reference breaks its echo path.
-  public static let renderCapacitySamples = Int(MeetingAudioFormat.sampleRate)
+  package static let renderCapacitySamples = Int(MeetingAudioFormat.sampleRate)
   /// Settled audio kept for `takeResults` (2 s); past it new microphone audio is refused and
   /// stays the caller's.
-  public static let readyCapacitySamples = Int(MeetingAudioFormat.sampleRate) * 2
+  package static let readyCapacitySamples = Int(MeetingAudioFormat.sampleRate) * 2
   /// Metrics are read once per this many captured frames (1 s of audio).
   static let metricsEveryFrames = 100
   /// Consecutive metric reads with a delay estimate before cleaned output is trusted. The
@@ -234,7 +234,7 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
   }
 
   /// The production worker: the shipped library on its own serial queue.
-  public convenience init(recording: UUID) {
+  package convenience init(recording: UUID) {
     let queue = DispatchQueue(label: "com.enviouswispr.meeting.echo", qos: .userInitiated)
     let timers = DispatchQueue(label: "com.enviouswispr.meeting.echo.deadline")
     self.init(
@@ -250,7 +250,7 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
 
   /// Admits one microphone interval (16 kHz mono, any length). Never waits for native work.
   @discardableResult
-  public func admitMicrophone(
+  package func admitMicrophone(
     _ samples: UnsafeBufferPointer<Float>, acquired: MeetingAcquisitionTime, run: Int
   ) -> MeetingEchoAdmission {
     guard acquired.recording == recording else { return .refusedOtherRecording }
@@ -293,7 +293,7 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
   /// Admits render reference (16 kHz mono). Reference of another meeting is ignored and
   /// counted. Keeps at most `renderCapacitySamples` waiting; older reference is dropped and
   /// AEC3 restarts.
-  public func admitRender(
+  package func admitRender(
     _ samples: UnsafeBufferPointer<Float>, acquired: MeetingAcquisitionTime, run: Int
   ) {
     guard !samples.isEmpty else { return }
@@ -332,7 +332,7 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
   }
 
   /// Asks AEC3 to start over before the next frame; output is raw until it reacquires.
-  public func requestReset(_ reason: MeetingEchoResetReason) {
+  package func requestReset(_ reason: MeetingEchoResetReason) {
     shared.withLock {
       $0.resetRequested = true
       $0.counters.resetRequests[reason, default: 0] += 1
@@ -367,7 +367,7 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
   /// before that is waiting audio (at most `backlogSamples`, moved here by a substitution) plus
   /// at most one more `backlogSamples` admitted with it, so this store holds at most
   /// `readyCapacitySamples + 2 × backlogSamples` samples.
-  public func takeResults() -> [MeetingEchoResult] {
+  package func takeResults() -> [MeetingEchoResult] {
     shared.withLock { s in
       defer {
         s.ready.removeAll(keepingCapacity: true)
@@ -377,13 +377,13 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
     }
   }
 
-  public var counters: Counters { shared.withLock { $0.counters } }
+  package var counters: Counters { shared.withLock { $0.counters } }
 
   // MARK: Stop
 
   /// Closes admission. Already admitted audio is still processed; the final drain cleans the
   /// last partial frame and then releases the native instance. Idempotent.
-  public func close() {
+  package func close() {
     let first: Bool = shared.withLock { s in
       defer { s.closed = true }
       return !s.closed
@@ -394,7 +394,7 @@ public final class MeetingEchoCanceller: @unchecked Sendable {
   /// Waits until every admitted interval is settled or `deadline` (monotonic nanoseconds, the
   /// caller's shared Stop deadline) passes; then substitutes raw for anything unsettled and
   /// returns all results not yet taken. Never waits for a native call to return.
-  public func settle(deadline: UInt64) -> [MeetingEchoResult] {
+  package func settle(deadline: UInt64) -> [MeetingEchoResult] {
     close()
     settled.lock()
     while shared.withLock({ !$0.pending.isEmpty }) {

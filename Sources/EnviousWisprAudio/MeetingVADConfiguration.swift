@@ -1,5 +1,4 @@
 import CoreML
-import EnviousWisprCore
 @preconcurrency import FluidAudio
 import Foundation
 

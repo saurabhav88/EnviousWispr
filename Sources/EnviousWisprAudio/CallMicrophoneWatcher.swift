@@ -1,6 +1,5 @@
 import CoreAudio
 import Darwin
-import EnviousWisprCore
 import Foundation
 
 /// Watches which call-app processes hold the microphone (#4012 §3.1, R7, R12).
@@ -111,9 +110,6 @@ public final class CallMicrophoneWatcher {
       }
     self.onReading = onReading
   }
-
-  /// Whether the process-list listener is registered; without it the caller polls all the time.
-  public var isListening: Bool { listener != nil }
 
   public func start() {
     guard Self.isSupported, !running else { return }

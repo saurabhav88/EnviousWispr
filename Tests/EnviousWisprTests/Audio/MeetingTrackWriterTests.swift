@@ -119,7 +119,7 @@ struct MeetingTrackWriterTests {
     await writer.finish()
   }
 
-  @Test("a resumed writer continues numbering past existing files and never overwrites them")
+  @Test("a writer in a folder with existing files continues numbering past them and never overwrites them")
   func resumeNeverOverwrites() async throws {
     let dir = try folder()
     let existing = dir.appendingPathComponent(
@@ -128,7 +128,6 @@ struct MeetingTrackWriterTests {
     let collector = Collector()
     let anchor = mach_absolute_time()
     let writer = makeWriter(dir, anchor: anchor, collector)
-    writer.resumeNumbering(after: 3)
     writer.append(tone(seconds: 1), hostTime: anchor)
     await writer.finish()
     #expect(collector.segments.withLock { $0 }.map(\.index) == [4])

@@ -2536,6 +2536,7 @@ final class HALUnitResources: @unchecked Sendable {
   private(set) var stage: Stage = .created
   fileprivate private(set) var context: HALRenderContext?
   private var unmanaged: Unmanaged<HALRenderContext>?
+  // periphery:ignore - holds the consumer Thread for the unit's lifetime; never read
   private var consumerThread: Thread?
   private(set) var listeners: [ListenerRegistration] = []
   fileprivate let native: HALNativeCalls
@@ -2605,9 +2606,6 @@ final class HALUnitResources: @unchecked Sendable {
     }
     if runNow { dispatch() }
   }
-
-  /// Whether `retire()` has run. Read on the audio-unit lane, where retirement runs too.
-  var isRetired: Bool { report != nil }
 
   /// Whether the render callback's storage (scratch + unmanaged retain) is still
   /// held. True from attach until a SAFE retirement; stays true after an unsafe one.

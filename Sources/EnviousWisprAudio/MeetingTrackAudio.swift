@@ -194,20 +194,6 @@ public final class MeetingTrackAudio: @unchecked Sendable {
     }
   }
 
-  /// The whole track timeline as the diarizer's input, gaps as silence, read lazily.
-  public var diarizerSource: some AudioSampleSource { TimelineSource(audio: self) }
-
-  struct TimelineSource: AudioSampleSource {
-    let audio: MeetingTrackAudio
-    var sampleCount: Int { audio.endSample }
-    func copySamples(into destination: UnsafeMutablePointer<Float>, offset: Int, count: Int) throws
-    {
-      guard count > 0 else { return }
-      destination.initialize(repeating: 0, count: count)
-      try audio.copy(into: destination, from: offset, count: count)
-    }
-  }
-
   // MARK: - File inspection
 
   static let samplesPerMs = Int(MeetingAudioFormat.sampleRate) / 1_000

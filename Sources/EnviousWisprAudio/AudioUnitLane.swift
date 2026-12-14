@@ -316,7 +316,6 @@ package final class AudioUnitLane: Sendable {
     let id: UInt64
     let name: String
     var phase: RetirePhase
-    let registeredAt: ContinuousClock.Instant
     let progress: ReleaseProgress?
     var slotToken: UnitSlotToken?
     var exceeded = false
@@ -327,14 +326,12 @@ package final class AudioUnitLane: Sendable {
       id: UInt64,
       name: String,
       phase: RetirePhase,
-      registeredAt: ContinuousClock.Instant,
       progress: ReleaseProgress?,
       slotToken: UnitSlotToken?
     ) {
       self.id = id
       self.name = name
       self.phase = phase
-      self.registeredAt = registeredAt
       self.progress = progress
       self.slotToken = slotToken
     }
@@ -1038,7 +1035,6 @@ package final class AudioUnitLane: Sendable {
       id: id,
       name: name,
       phase: initialPhase,
-      registeredAt: registeredAt,
       progress: progress,
       slotToken: slotToken)
     state.retireOutstanding[id] = job

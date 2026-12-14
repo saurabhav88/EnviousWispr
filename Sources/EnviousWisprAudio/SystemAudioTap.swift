@@ -25,9 +25,9 @@ import os
 /// `AudioHardwareDestroyProcessTap`. Synchronous, so the quit path can call `stop()`.
 @available(macOS 14.2, *)
 public final class SystemAudioTap: @unchecked Sendable {
-  public typealias SampleHandler = CallSoundPipeline.SampleHandler
+  package typealias SampleHandler = CallSoundPipeline.SampleHandler
 
-  public enum Event: Sendable {
+  package enum Event: Sendable {
     /// The output device, the aggregate's rate or the buffer layout changed and capture was
     /// rebuilt. A completed rebuild, not yet a verified recovery.
     case rebuilt
@@ -41,8 +41,8 @@ public final class SystemAudioTap: @unchecked Sendable {
   /// #4121: one call-sound rebuild or stop, as content-free facts: rates, a reason, an outcome
   /// and the output device's transport class. A success describes the capture the rebuild
   /// produced; a failure or stop describes the retired capture, frozen before teardown.
-  public struct CaptureReport: Sendable, Equatable {
-    public enum Outcome: String, Sendable, CaseIterable {
+  package struct CaptureReport: Sendable, Equatable {
+    package enum Outcome: String, Sendable, CaseIterable {
       case startRebuilt = "start_rebuilt"
       case startRebuildFailed = "start_rebuild_failed"
       case rebuilt
@@ -50,21 +50,21 @@ public final class SystemAudioTap: @unchecked Sendable {
       case stoppedRateMismatch = "stopped_rate_mismatch"
       case stoppedLayout = "stopped_layout"
     }
-    public var outcome: Outcome
+    package var outcome: Outcome
     /// Nil only for `stoppedLayout`.
-    public var reason: RebuildReason?
-    public var configuredRateHz: Int?
-    public var nominalRateHz: Int?
+    package var reason: RebuildReason?
+    package var configuredRateHz: Int?
+    package var nominalRateHz: Int?
     /// `CallSoundRateBucket` label of the measured rate; only for rate-mismatch rows.
-    public var measuredRateBucket: String?
-    public var outputTransport: String?
+    package var measuredRateBucket: String?
+    package var outputTransport: String?
   }
 
   /// #4121: change rows sent per tap (one meeting) before they are only counted.
   static let maxReports = 24
 
   /// #4117: what a fresh reading found different from the capture's commitment.
-  public enum RebuildReason: String, Sendable, CaseIterable {
+  package enum RebuildReason: String, Sendable, CaseIterable {
     case outputDevice
     case nominalRate
     case layout
@@ -78,7 +78,7 @@ public final class SystemAudioTap: @unchecked Sendable {
     case rateMismatch
 
     /// #4121: the closed telemetry vocabulary.
-    public var telemetryValue: String {
+    package var telemetryValue: String {
       switch self {
       case .outputDevice: "output_device"
       case .nominalRate: "nominal_rate"
@@ -90,7 +90,7 @@ public final class SystemAudioTap: @unchecked Sendable {
     }
   }
 
-  public enum TapError: Error, Equatable {
+  package enum TapError: Error, Equatable {
     case status(operation: String, value: OSStatus)
     case unusableFormat
     case alreadyStarted
@@ -98,21 +98,21 @@ public final class SystemAudioTap: @unchecked Sendable {
   }
 
   /// Counters for status and telemetry. Content-free.
-  public struct Health: Sendable, Equatable {
-    public var pipeline = CallSoundPipeline.Health()
-    public var rebuilds = 0
+  package struct Health: Sendable, Equatable {
+    package var pipeline = CallSoundPipeline.Health()
+    package var rebuilds = 0
     /// #4117: completed rebuilds, by what changed.
-    public var rebuildReasons: [RebuildReason: Int] = [:]
-    public var rebuildFailures = 0
+    package var rebuildReasons: [RebuildReason: Int] = [:]
+    package var rebuildFailures = 0
     /// Core Audio calls in a teardown or listener change that returned an error.
-    public var teardownFailures = 0
-    public var listenerFailures = 0
+    package var teardownFailures = 0
+    package var listenerFailures = 0
     /// #4117: sustained mismatches whose rebuild the 5 s recovery interval held back; mismatch
     /// rebuilds confirmed by a later qualified window that agreed; and mismatches that remained
     /// after a mismatch rebuild, which stopped the call-sound track.
-    public var suppressedMismatchRecoveries = 0
-    public var verifiedRecoveries = 0
-    public var persistentMismatches = 0
+    package var suppressedMismatchRecoveries = 0
+    package var verifiedRecoveries = 0
+    package var persistentMismatches = 0
   }
 
   private let backend: CallSoundBackend
@@ -168,7 +168,7 @@ public final class SystemAudioTap: @unchecked Sendable {
   /// #4121: the start facts and counts the recorder reads at stop, from any thread.
   private let summaryState = OSAllocatedUnfairLock(initialState: CallSoundSummary())
 
-  public convenience init(
+  package convenience init(
     onSamples: @escaping SampleHandler, onEvent: @escaping @Sendable (Event) -> Void
   ) {
     self.init(
@@ -198,7 +198,7 @@ public final class SystemAudioTap: @unchecked Sendable {
   /// RMS of the latest callback, 0...1, for the meter.
   public var currentLevel: Float { pipeline.currentLevel }
 
-  public var health: Health {
+  package var health: Health {
     var health = counters.withLock { $0 }
     health.pipeline = pipeline.health
     return health
@@ -206,11 +206,11 @@ public final class SystemAudioTap: @unchecked Sendable {
 
   /// #4121: the transport and rate the capture started on (set only once listeners and the
   /// startup revalidation succeeded), with the rebuild and omitted-row counts so far.
-  public var summary: CallSoundSummary { summaryState.withLock { $0 } }
+  package var summary: CallSoundSummary { summaryState.withLock { $0 } }
 
   /// Starts capture. Throws, with everything released, when any step fails. Must not be called
   /// on the tap's queue.
-  public func start() throws {
+  package func start() throws {
     dispatchPrecondition(condition: .notOnQueue(queue))
     try queue.sync {
       guard !stopped else { throw TapError.stopped }
@@ -245,7 +245,7 @@ public final class SystemAudioTap: @unchecked Sendable {
   /// Stops capture for good: no rebuild queued before or after this call restarts it. Hands
   /// over the audio already captured, including the converter's tail, before returning. Must
   /// not be called on the tap's queue. Repeatable.
-  public func stop() {
+  package func stop() {
     dispatchPrecondition(condition: .notOnQueue(queue))
     queue.sync { stopOnQueue() }
   }

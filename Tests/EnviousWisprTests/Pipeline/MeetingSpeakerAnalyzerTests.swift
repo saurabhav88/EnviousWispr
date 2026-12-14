@@ -98,8 +98,7 @@ struct MeetingSpeakerAnalyzerTests {
   func neuralBudgetExhausted() async throws {
     let starts = OSAllocatedUnfairLock(initialState: 0)
     let result = await MeetingSpeakerAnalyzer.analyzeNeural(
-      try track(), directory: URL(fileURLWithPath: "/unused"), preset: .offline,
-      remainingBudgetSeconds: 0, canContinue: { true },
+      try track(), remainingBudgetSeconds: 0,
       makeWork: { _ in
         starts.withLock { $0 += 1 }
         return Task { [] }
@@ -112,8 +111,7 @@ struct MeetingSpeakerAnalyzerTests {
   func neuralDeadlineJoins() async throws {
     let finished = OSAllocatedUnfairLock(initialState: false)
     let result = await MeetingSpeakerAnalyzer.analyzeNeural(
-      try track(), directory: URL(fileURLWithPath: "/unused"), preset: .offline,
-      remainingBudgetSeconds: 0.05, canContinue: { true },
+      try track(), remainingBudgetSeconds: 0.05,
       makeWork: { _ in
         Task {
           // test-fixture-timer: work deliberately outlasts the supplied deadline.
@@ -133,8 +131,7 @@ struct MeetingSpeakerAnalyzerTests {
     let audio = try track()
     let subject = Task {
       await MeetingSpeakerAnalyzer.analyzeNeural(
-        audio, directory: URL(fileURLWithPath: "/unused"), preset: .low,
-        remainingBudgetSeconds: 30, canContinue: { true },
+        audio, remainingBudgetSeconds: 30,
         makeWork: { _ in
           Task {
             entered.fire()

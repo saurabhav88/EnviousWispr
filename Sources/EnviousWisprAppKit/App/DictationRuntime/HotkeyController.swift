@@ -5,9 +5,8 @@ import Foundation
 /// PR10 of #763 — wires `HotkeyService`'s six recording callbacks to
 /// `RecordingStarter` + `RecordingFinalizer` and pushes the initial
 /// key/modifier/mode configuration at install. Exposes `startIfEnabled()`
-/// for the post-runloop launch path, `suspend()`/`resume()` for the
-/// Settings + Onboarding hotkey-recorder UI, and a read-through
-/// `hotkeyDescription` for the main window status label.
+/// for the post-runloop launch path and `suspend()`/`resume()` for the
+/// Settings + Onboarding hotkey-recorder UI.
 ///
 /// **Does NOT own `HotkeyService`** — the service instance is owned by
 /// `EnviousWisprApp` as `@State` and shared with `PipelineSettingsSync`
@@ -46,8 +45,6 @@ final class HotkeyController {
   /// instant the service has just found the press current, and `RecordingStarter` asks
   /// `translateStartIsCurrent` with it after a meeting wait and right before creating the session.
   private var translateEligibilityRevision: UInt64 = 0
-
-  var hotkeyDescription: String { hotkeyService.hotkeyDescription }
 
   /// #3273: is `role`'s currently saved shortcut the one Carbon most recently refused with -9878
   /// (the cause is unknown)?

@@ -439,19 +439,6 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     return box.withLock { $0 } ?? .failed
   }
 
-  /// Whether `close(until:)` ended before `deadline`, whatever its result.
-  @discardableResult
-  public func closeSynchronously(until deadline: DispatchTime) -> Bool {
-    close(until: deadline) != .timedOut
-  }
-
-  /// Continues numbering after `highestIndex` (a resumed meeting). The writer also scans its
-  /// folder before its first segment and never reuses an index it finds there. Call before the
-  /// first `append`; must not be called on the writer's own queue.
-  public func resumeNumbering(after highestIndex: Int) {
-    queue.sync { segmentIndex = max(segmentIndex, highestIndex) }
-  }
-
   // MARK: - Queue work
 
   private func closeOnQueue() -> CloseOutcome {
@@ -504,7 +491,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
         let twin =
           config.cleanedCopy && chunk.hasCleaned
           ? UnsafeBufferPointer(rebasing: twins[chunk.offset..<end]) : nil
-        if config.cleanedCopy, !chunk.hasCleaned { stopCleaned(reason: "copy missing") }
+        if config.cleanedCopy, !chunk.hasCleaned { stopCleaned() }
         // The append adapter: the producers hand scalar host ticks without saying how they got
         // them (the microphone estimates from arrival, `MeetingRecorder`; the call-sound tap's
         // validity is not passed through yet), so nothing here may claim hardware acquisition.
@@ -620,7 +607,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
       health.withLock { $0.preAnchorFrames += trim }
     }
     guard !frames.isEmpty else { return }
-    if config.cleanedCopy, twin == nil { stopCleaned(reason: "copy missing") }
+    if config.cleanedCopy, twin == nil { stopCleaned() }
     let written = write(
       frames, cleaned: twin, arrival: arrival, afterDrop: info.afterDrop,
       sourceBreak: info.sourceBreak)
@@ -815,7 +802,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     let fd = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
     guard fd >= 0 else {
       // An existing twin name is not ours to reuse or erase.
-      stopCleaned(reason: "reserve errno=\(errno)", removePartial: false)
+      stopCleaned(removePartial: false)
       return
     }
     Darwin.close(fd)
@@ -824,7 +811,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     var status = ExtAudioFileCreateWithURL(
       url as CFURL, kAudioFileCAFType, &fileFormat, nil, AudioFileFlags.eraseFile.rawValue, &ref)
     guard status == noErr, let ref else {
-      stopCleaned(reason: "create status=\(status)")
+      stopCleaned()
       return
     }
     var clientFormat = Self.clientFormat
@@ -833,7 +820,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
       UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &clientFormat)
     guard status == noErr, chmod(url.path, 0o600) == 0 else {
       ExtAudioFileDispose(ref)
-      stopCleaned(reason: "format status=\(status)")
+      stopCleaned()
       return
     }
     cleanedFile = ref
@@ -843,7 +830,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     guard let ref = cleanedFile, let base = frames.baseAddress, !cleanedStopped else { return }
     #if DEBUG
       if cleanedFaultForTesting == .write {
-        stopCleaned(reason: "write (test fault)")
+        stopCleaned()
         return
       }
     #endif
@@ -853,7 +840,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
         mNumberChannels: 1, mDataByteSize: UInt32(frames.count * MemoryLayout<Float>.size),
         mData: UnsafeMutableRawPointer(mutating: base)))
     let status = ExtAudioFileWrite(ref, UInt32(frames.count), &list)
-    if status != noErr { stopCleaned(reason: "write status=\(status)") }
+    if status != noErr { stopCleaned() }
   }
 
   /// Finalizes the cleaned twin of the raw segment just published, in the same durability order.
@@ -865,14 +852,14 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     let status = ExtAudioFileDispose(ref)
     #if DEBUG
       if cleanedFaultForTesting == .finalize {
-        stopCleaned(reason: "finalize (test fault)")
+        stopCleaned()
         return
       }
     #endif
-    guard status == noErr else { return stopCleaned(reason: "dispose status=\(status)") }
-    if let code = Self.fullSync(partialURL) { return stopCleaned(reason: "sync errno=\(code)") }
+    guard status == noErr else { return stopCleaned() }
+    if Self.fullSync(partialURL) != nil { return stopCleaned() }
     if renamex_np(partialURL.path, finalURL.path, UInt32(RENAME_EXCL)) != 0 {
-      return stopCleaned(reason: "rename errno=\(errno)")
+      return stopCleaned()
     }
     #if DEBUG
       let syncFailure =
@@ -881,7 +868,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     #else
       let syncFailure = Self.syncDirectory(config.folder)
     #endif
-    if let code = syncFailure {
+    if syncFailure != nil {
       // The rename happened but is not durable. Removed where possible (it is ours: we just
       // renamed it); whether or not that works, the stop means no proof lists it.
       #if DEBUG
@@ -889,7 +876,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
       #else
         unlink(finalURL.path)
       #endif
-      return stopCleaned(reason: "directory sync errno=\(code)", removePartial: false)
+      return stopCleaned(removePartial: false)
     }
     cleanedFinalized.append(
       MeetingSegmentInfo(
@@ -909,27 +896,27 @@ public final class MeetingTrackWriter: @unchecked Sendable {
     let finalURL = config.folder.appendingPathComponent(
       MeetingSegmentNaming.cleanedProofName(first: first.index, last: last.index))
     let temporary = config.folder.appendingPathComponent(".proof-\(UUID().uuidString).tmp")
-    func give(up reason: String) {
+    func giveUp() {
       unlink(temporary.path)
-      stopCleaned(reason: reason, removePartial: false)
+      stopCleaned(removePartial: false)
     }
     #if DEBUG
-      if cleanedFaultForTesting == .proof { return give(up: "proof (test fault)") }
+      if cleanedFaultForTesting == .proof { return giveUp() }
     #endif
     guard let data = try? JSONEncoder().encode(MeetingCleanedProof(segments: cleanedFinalized))
-    else { return give(up: "proof encode") }
+    else { return giveUp() }
     let fd = Darwin.open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-    guard fd >= 0 else { return give(up: "proof create errno=\(errno)") }
+    guard fd >= 0 else { return giveUp() }
     let wrote = data.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
     Darwin.close(fd)
-    guard wrote == data.count else { return give(up: "proof write") }
-    if let code = Self.fullSync(temporary) { return give(up: "proof sync errno=\(code)") }
+    guard wrote == data.count else { return giveUp() }
+    if Self.fullSync(temporary) != nil { return giveUp() }
     guard renamex_np(temporary.path, finalURL.path, UInt32(RENAME_EXCL)) == 0 else {
-      return give(up: "proof rename errno=\(errno)")
+      return giveUp()
     }
-    if let code = Self.syncDirectory(config.folder) {
+    if Self.syncDirectory(config.folder) != nil {
       unlink(finalURL.path)
-      return give(up: "proof directory sync errno=\(code)")
+      return giveUp()
     }
     cleanedProofWritten = true
   }
@@ -937,7 +924,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
   /// Stops the cleaned copy for the rest of the recording. Its open twin is closed and, unless it
   /// is not ours (`removePartial` false), its unfinished `.partial` removed, so no incomplete
   /// twin is left to look like a finished one. Raw writing goes on as before.
-  private func stopCleaned(reason: String, removePartial: Bool = true) {
+  private func stopCleaned(removePartial: Bool = true) {
     guard config.cleanedCopy, !cleanedStopped else { return }
     cleanedStopped = true
     if let ref = cleanedFile {
@@ -979,7 +966,7 @@ public final class MeetingTrackWriter: @unchecked Sendable {
   private func fail(_ error: Error) {
     guard !failed else { return }
     // The raw audio stopped: no twin may outlive it as if it were complete.
-    stopCleaned(reason: "raw writer failed")
+    stopCleaned()
     failed = true
     health.withLock { $0.failed = true }
     pending.withLock { $0.accepting = false }

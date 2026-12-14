@@ -173,8 +173,6 @@ final class MeetingMicrophoneSilence {
   /// (for example an expired mute) decide the audio about to leave. Set once by the writer.
   var beforeRelease: (() -> Void)?
 
-  var isEmpty: Bool { chunks.isEmpty }
-
   /// When the oldest held chunk becomes due; nil when nothing is held. Calculated, so estimated.
   var nextDue: MeetingAcquisitionTime? {
     chunks.first.map {

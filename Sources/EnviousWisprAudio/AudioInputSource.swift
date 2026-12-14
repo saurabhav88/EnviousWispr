@@ -96,7 +96,7 @@ protocol AudioInputSource: AnyObject {
   func deactivateCapture()
 
   // State
-  var isCapturing: Bool { get }  // periphery:ignore - used by conformers for internal guards
+  var isCapturing: Bool { get }
   var isRunning: Bool { get }
   /// #4601 §3.5: the running check without touching hardware on the caller's actor, answered
   /// within `deadline`. False also when the answer could not be had in time.

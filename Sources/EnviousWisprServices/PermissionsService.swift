@@ -355,11 +355,6 @@ public final class PermissionsService {
       self.accessibilityGranted = accessibilityGranted
       self.accessibilityEventPosting = accessibilityEventPosting
     }
-
-    public static let authorized = Snapshot(
-      microphoneStatus: .authorized,
-      calendarStatus: .granted,
-      accessibilityGranted: true)
   }
 
   public enum Domain: Sendable {
@@ -698,7 +693,6 @@ public final class PermissionsService {
   }
 
   private struct SnapshotWaiter {
-    let id: UUID
     let deadline: ContinuousClock.Instant
     let emit: @MainActor () -> Void
   }
@@ -834,11 +828,9 @@ public final class PermissionsService {
   }
 
   private let accessibilityReader: @Sendable () -> Bool
-  private let microphoneReader: @Sendable () -> AVAuthorizationStatus
   private let microphoneRequester: @MainActor () async -> Bool
   private let openMicrophoneSettings: @MainActor (URL) -> Void
   private let accessibilityPrompter: @MainActor () -> Bool
-  private let calendarReader: @Sendable () -> CalendarAccess.Status
   private let calendarRequester: @Sendable () async -> Bool
   private let emitTelemetry: @MainActor (String, String, String) -> Void
   private let emitLimitedRelaunchOutcome: @MainActor (String, String, Bool) -> Void
@@ -890,11 +882,9 @@ public final class PermissionsService {
   ) {
     self.accessibilityReader = accessibilityReader
     self.eventPostingCheckEnabled = eventPostingReader != nil
-    self.microphoneReader = microphoneReader
     self.microphoneRequester = microphoneRequester
     self.openMicrophoneSettings = openMicrophoneSettings
     self.accessibilityPrompter = accessibilityPrompter
-    self.calendarReader = calendarReader
     self.calendarRequester = calendarRequester
     self.emitTelemetry = emitTelemetry
     self.emitLimitedRelaunchOutcome = emitLimitedRelaunchOutcome
@@ -1574,11 +1564,6 @@ public final class PermissionsService {
     openMicrophoneSettings(url)
   }
 
-  /// Whether microphone permission has been granted.
-  public var hasMicrophonePermission: Bool {
-    microphoneStatus == .authorized
-  }
-
   /// Microphone authorization as a stable, content-free telemetry string.
   /// Telemetry Bible Phase 3 (#1172): fed into the launch `settings.snapshot`.
   public var microphoneStatusString: String {
@@ -2119,7 +2104,7 @@ public final class PermissionsService {
 
     let id = UUID()
     let workItem = Self.makeSnapshotExpireWorkItem(service: WeakServiceBox(self), id: id)
-    initialSnapshotWaiters[id] = SnapshotWaiter(id: id, deadline: deadline, emit: emit)
+    initialSnapshotWaiters[id] = SnapshotWaiter(deadline: deadline, emit: emit)
     initialSnapshotTimers.insert(id, workItem: workItem)
 
     DispatchQueue.global(qos: .userInitiated).asyncAfter(

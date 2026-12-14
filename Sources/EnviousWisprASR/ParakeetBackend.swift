@@ -35,8 +35,11 @@ public actor ParakeetBackend: ASRBackend {
   nonisolated(unsafe) private var streamingManager: SlidingWindowAsrManager?
 
   private struct HeavyResources {
+    // periphery:ignore - holds the model alive until OffMainModelTeardown frees it off main
     let fluidAsrManager: AsrManager?
+    // periphery:ignore - holds the model alive until OffMainModelTeardown frees it off main
     let fluidModels: AsrModels?
+    // periphery:ignore - holds the model alive until OffMainModelTeardown frees it off main
     let streamingManager: SlidingWindowAsrManager?
   }
 

@@ -1,10 +1,10 @@
 import AVFoundation
+import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
 
 @testable import EnviousWisprAudio
 @testable import EnviousWisprCore
-import EnviousWisprAppKitTestSupport
 
 /// Files and known audio for the meeting audio suites, written with AVFoundation directly so
 /// the reader is checked against files its own writer did not make.
@@ -155,7 +155,7 @@ struct MeetingTrackAudioTests {
     let dir = try F.folder("MeetingTrackAudioTests")
     let a = try F.writeSegment(in: dir, index: 1, startMs: 100, frames: 3_200, seed: 3)
     let audio = MeetingTrackAudio(files: [(a, 100)])
-    let source = audio.diarizerSource
+    let source = OfflineSpeakerAnalyzer.CachedMeetingSource(audio: audio)
     #expect(source.sampleCount == 4_800)
     let destination = UnsafeMutablePointer<Float>.allocate(capacity: 4_800)
     defer { destination.deallocate() }

@@ -56,23 +56,6 @@ package enum MeetingSpeakerAnalyzer {
 
   /// An optional neural probe uses the caller's remaining meeting budget, with the same
   /// labeler-owned race and physical join as the bundled analysis. It never fetches bytes.
-  package static func analyzeNeural(
-    _ audio: MeetingTrackAudio, directory: URL, preset: MeetingNeuralSpeakerPreset,
-    remainingBudgetSeconds: Double,
-    canContinue: @escaping MeetingNeuralSpeakerAnalyzer.Admission,
-    makeWork: MakeWork? = nil
-  ) async -> MeetingSpeakerAnalysis {
-    let work: MakeWork = makeWork ?? { audio in
-      Task {
-        try Task.checkCancellation()
-        return try await MeetingNeuralSpeakerAnalyzer.analyze(
-          audio, directory: directory, preset: preset, canContinue: canContinue)
-      }
-    }
-    return await analyzeNeural(
-      audio, remainingBudgetSeconds: remainingBudgetSeconds, makeWork: work)
-  }
-
   /// A claimed byte-use scope wraps numerical work inside the raced worker, so acquisition,
   /// admission recheck, loading and inference all consume this same remaining budget (#4424).
   package static func analyzeNeural(

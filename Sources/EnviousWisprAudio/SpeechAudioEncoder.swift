@@ -38,8 +38,6 @@ public enum SpeechAudioEncoder {
     /// Frames the finished file decodes to (the encoder's priming and padding excluded).
     public let frames: Int64
     public let bytes: Int64
-
-    public var seconds: Double { Double(frames) / SpeechAudioEncoder.sampleRate }
   }
 
   public enum Failure: Error, Equatable {

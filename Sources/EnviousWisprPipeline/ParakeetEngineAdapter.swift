@@ -1,7 +1,6 @@
 @preconcurrency import AVFoundation
 import EnviousWisprASR
 import EnviousWisprCore
-import EnviousWisprModelDelivery
 import EnviousWisprServices
 import Foundation
 
