@@ -429,7 +429,7 @@ final class MeetingCoordinator {
       { target, family, protectedRoles in
         CallSpeakerCapture.live(
           pid: target.pid,
-          bounds: CallSpeakerSurfaceChoice.captureBounds(family: family, rule: target.rule),
+          bounds: CallSpeakerSurfaceChoice.captureBounds(rule: target.rule),
           policy: CallSpeakerSurfaceChoice.capturePolicy(family: family, rule: target.rule),
           protectedRoles: protectedRoles, opensWebContent: target.rule == .callApp(.teams),
           keepPage: { CallSpeakerSurfaceChoice.keepsPage($0, family: family, rule: target.rule) })
@@ -820,8 +820,6 @@ final class MeetingCoordinator {
   /// (`PlaybackArbiter.holdStarts`), so playback never starts on the old files and is then
   /// replaced.
   private var publishingCompaction: Set<UUID> = []
-  /// Prepares compacted audio; wired by the composition root (nil in most tests).
-  @ObservationIgnored var audioCompactor: (any MeetingAudioCompacting)?
   /// The background owner that compacts eligible meetings one at a time; wired by the root.
   @ObservationIgnored var audioCompaction: MeetingAudioCompactionScheduler?
   /// Checkpoint writes running off the main actor right now.

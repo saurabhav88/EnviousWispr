@@ -780,7 +780,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     #if canImport(FoundationModels)
       if #available(macOS 26.0, *), let apple = polisher as? AppleIntelligenceConnector {
         let out = try await apple.polish(
-          text: text, instructions: instructions, config: config, onToken: onToken,
+          text: text, config: config,
           prepared: claimed as? AppleIntelligenceConnector.AFMPreparedSession)
         return (out.result, out.prewarm)
       }

@@ -624,26 +624,26 @@ public final class SystemAudioTap: @unchecked Sendable {
 /// another (a dropped buffer, a full handoff, an output-device change) end the current run:
 /// the converter's tail is handed over and the next run starts at its own time, so audio is
 /// never stamped with another buffer's clock.
-public final class CallSoundPipeline: @unchecked Sendable {
+package final class CallSoundPipeline: @unchecked Sendable {
   /// `startsNewRun` is true for the first samples of each run after the first: they do not
   /// continue what was handed over before, and the consumer must not join them to it.
-  public typealias SampleHandler = @Sendable (
+  package typealias SampleHandler = @Sendable (
     _ samples: UnsafeBufferPointer<Float>, _ hostTime: UInt64, _ startsNewRun: Bool
   ) -> Void
 
-  public struct Health: Sendable, Equatable {
-    public var framesCaptured = 0
-    public var framesDelivered = 0
+  package struct Health: Sendable, Equatable {
+    package var framesCaptured = 0
+    package var framesDelivered = 0
     /// Frames the handoff had no room for.
-    public var droppedFrames = 0
+    package var droppedFrames = 0
     /// IOProc buffers with no data pointer or no channels.
-    public var unreadableBuffers = 0
-    public var conversionFailures = 0
+    package var unreadableBuffers = 0
+    package var conversionFailures = 0
     /// Runs ended because the next buffer's time did not continue the last one.
-    public var discontinuities = 0
+    package var discontinuities = 0
     /// #4117: sustained disagreements found: three consecutive qualified windows, each more
     /// than 5% from the configured rate and within 5% of their shared median.
-    public var rateMismatches = 0
+    package var rateMismatches = 0
   }
 
   struct InputFormat: Equatable, Sendable {
@@ -980,7 +980,7 @@ public final class CallSoundPipeline: @unchecked Sendable {
     return BufferLayout(buffers: seen.0, channels: (0..<count).map { seen.1[$0] })
   }
 
-  public var health: Health {
+  package var health: Health {
     var health = stats.withLock { $0 }
     let live = handoff.withLock { ($0.droppedFrames, $0.unreadableBuffers, $0.framesCaptured) }
     health.droppedFrames += live.0

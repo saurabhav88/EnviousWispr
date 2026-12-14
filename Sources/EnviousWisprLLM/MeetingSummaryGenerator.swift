@@ -912,7 +912,7 @@ public enum MeetingSummary {
   /// its own, and cancellation is checked after the wait for admission and after the answer.
   /// The time limit covers the model call only, never the wait in `admit`. Non-Apple providers
   /// cancel and wait for the call (`withThrowingTimeout`, R44). When `abandonsTimedOutCall` is
-  /// true (Apple Intelligence on macOS 26, #5027), `withCancellableDeadline` returns at the
+  /// true (Apple Intelligence on macOS 26, #5027), `withCancellableDeadlineImpl` returns at the
   /// deadline or cancellation without awaiting a model call that ignores `Task.cancel()`.
   private static func call(
     _ prompt: String, instructions: String, timeoutSeconds: Double, abandonsTimedOutCall: Bool,

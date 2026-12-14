@@ -364,7 +364,7 @@ public enum AppleIntelligenceDiagnosticsService {
   /// Shared process-wide diagnostics physical gate (#5027).
   package static let defaultPhysicalGateSlot = PhysicalGateSlot()
 
-  /// Runs one diagnostics gate under `withCancellableDeadline` (#5027), returning `.timedOut` on
+  /// Runs one diagnostics gate under `withCancellableDeadlineImpl` (#5027), returning `.timedOut` on
   /// timeout or cancellation without awaiting an abandoned `FoundationModels` child on macOS 26.
   /// If an earlier physical call is still running, waits up to `slotBudgetSeconds` before failing.
   package static func gateWithinDeadline(

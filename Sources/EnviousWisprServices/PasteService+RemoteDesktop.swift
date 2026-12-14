@@ -265,25 +265,6 @@ extension PasteService {
     }
   }
 
-  /// Read `AXWindow` of a focused element (used by manual paste to pin both field and window).
-  @MainActor
-  public static func windowOfElement(
-    _ element: AXUIElement?,
-    timeout: Double = 0.25
-  ) -> AXUIElement? {
-    guard AXIsProcessTrusted(), let element, timeout > 0 else { return nil }
-    let deadline = ContinuousClock.now.advanced(by: .milliseconds(Int(timeout * 1000)))
-    defer { _ = AXUIElementSetMessagingTimeout(element, 0) }
-    guard admitFreshHandle(element, deadline: deadline) else { return nil }
-    var winRef: CFTypeRef?
-    guard
-      AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &winRef) == .success,
-      ContinuousClock.now <= deadline,
-      let win = asAXUIElement(winRef)
-    else { return nil }
-    return win
-  }
-
   /// Read an application's current `AXFocusedUIElement` and `AXFocusedWindow` under one monotonic
   /// deadline, returning nil if unreadable or expired.
   @MainActor

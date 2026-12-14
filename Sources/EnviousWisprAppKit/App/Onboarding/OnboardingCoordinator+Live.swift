@@ -156,7 +156,7 @@ extension OnboardingRuntime.Inputs {
   /// The runtime's production inputs over the same owners.
   @MainActor
   static func live(
-    _ owners: OnboardingLiveOwners, facts: OnboardingLiveFacts, coordinator: OnboardingCoordinator
+    _ owners: OnboardingLiveOwners, coordinator: OnboardingCoordinator
   ) -> Self {
     Self(
       readObservedFacts: { [weak coordinator] in

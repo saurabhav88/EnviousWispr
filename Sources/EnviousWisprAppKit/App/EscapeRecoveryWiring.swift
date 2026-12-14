@@ -149,7 +149,7 @@ enum EscapeRecoveryWiring {
   /// extracted: this is where the feature's wiring lives, and the composition
   /// root is not.
   @MainActor
-  static func wire(_ history: TranscriptCoordinator) -> PrepareEscapeRecovery {
+  static func wire() -> PrepareEscapeRecovery {
     writer()
   }
 }

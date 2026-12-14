@@ -283,14 +283,14 @@ public func withOffActorOrderedDeadline<T: Sendable>(
   }
 }
 
-/// Outcome of a cancellable deadline race (`withCancellableDeadline`, #5027).
+/// Outcome of a cancellable deadline race (`withCancellableDeadlineImpl`, #5027).
 public enum DeadlineOutcome<T: Sendable>: Sendable {
   case completed(T)
   case timedOut
   case cancelled
 }
 
-/// Exposes the enclosing `withCancellableDeadline` race's locked terminal state to the running
+/// Exposes the enclosing `withCancellableDeadlineImpl` race's locked terminal state to the running
 /// worker task, including across actor hops (`@MainActor` claim guards), so a worker starting
 /// right as timeout/cancellation wins sees the loss atomically before `Task.cancel()` runs (#5027).
 package enum CancellableDeadlineScope {
@@ -316,17 +316,8 @@ private struct CancellableDeadlineState<T: Sendable>: Sendable {
 /// caller immediately on outer task cancellation (`onCancel`) with `.cancelled` rather than waiting
 /// for the full sleep timer (#5027). Uses `withUnsafeContinuation` + `@_optimize(none)` (#2718,
 /// #3299). Worker cancellation is detached off the caller/timer return path so a blocking worker
-/// `onCancel` handler cannot delay resumption.
-public func withCancellableDeadline<T: Sendable>(
-  seconds: Double,
-  operation: @escaping @Sendable () async -> T
-) async -> DeadlineOutcome<T> {
-  await withCancellableDeadlineImpl(
-    seconds: seconds, waitForDeadline: nil, operation: operation)
-}
-
-/// Package seam for deterministic signal-based deadline tests (#5027). Production callers use
-/// `withCancellableDeadline(seconds:operation:)`.
+/// `onCancel` handler cannot delay resumption. `deadline` and `waitForDeadline` let tests drive
+/// the race deterministically by signal; production callers leave `waitForDeadline` nil.
 @_optimize(none)
 package func withCancellableDeadlineImpl<T: Sendable>(
   seconds: Double,

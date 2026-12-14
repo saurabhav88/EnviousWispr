@@ -592,7 +592,7 @@ public struct AppleIntelligenceConnector: TranscriptPolisher {
       }
 
       return try await polish(
-        text: text, instructions: instructions, config: config, onToken: onToken, prepared: nil
+        text: text, config: config, prepared: nil
       ).result
     #else
       throw LLMError.frameworkUnavailable(
@@ -878,9 +878,7 @@ public struct AppleIntelligenceConnector: TranscriptPolisher {
     @available(macOS 26.0, *)
     package func polish(
       text: String,
-      instructions: PolishInstructions,
       config: LLMProviderConfig,
-      onToken: (@Sendable (String) -> Void)?,
       prepared: AFMPreparedSession?
     ) async throws -> (result: LLMResult, prewarm: AFMPrewarmOutcome) {
       // Check provider availability BEFORE the per-request language gate so the

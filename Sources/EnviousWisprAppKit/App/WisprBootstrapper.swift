@@ -960,7 +960,7 @@ package final class WisprBootstrapper {
         additionalLocalRuntimes: additionalLocalRuntimes,
         s1MiniRuntime: s1MiniRuntime,
         batchDecodeFaultController: batchDecodeFaultController,
-        escapeRecovery: EscapeRecoveryWiring.wire(transcriptCoordinator),
+        escapeRecovery: EscapeRecoveryWiring.wire(),
         transcriptionCheckpoint: transcriptionCheckpoint,
         onTakeAccepted: { [retainedPasteNotice] takeID in
           retainedPasteNotice.takeAccepted(takeID)
@@ -1039,7 +1039,7 @@ package final class WisprBootstrapper {
         additionalLocalRuntimes: additionalLocalRuntimes,
         s1MiniRuntime: s1MiniRuntime,
         batchDecodeFaultController: batchDecodeFaultController,
-        escapeRecovery: EscapeRecoveryWiring.wire(transcriptCoordinator),
+        escapeRecovery: EscapeRecoveryWiring.wire(),
         transcriptionCheckpoint: transcriptionCheckpoint,
         onTakeAccepted: { [retainedPasteNotice] takeID in
           retainedPasteNotice.takeAccepted(takeID)

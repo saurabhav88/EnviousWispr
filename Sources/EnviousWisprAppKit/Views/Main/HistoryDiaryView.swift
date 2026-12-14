@@ -641,7 +641,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
       onOpen: { open(item) },
       onLocate: { locatingRowID = rowID })
     if isSelecting && canSelect {
-      openableCard(item, items: items) { card.allowsHitTesting(false) }
+      openableCard(item) { card.allowsHitTesting(false) }
     } else {
       card.historyTranscriptLocate(
         rowID: rowID, sources: importedSources,
@@ -661,7 +661,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
     let card = HistoryMeetingCard(
       meetingID: meetingID, onOpen: { open(item) }, query: query, summary: summary)
     if isSelecting && canSelect {
-      openableCard(item, items: items) { card.allowsHitTesting(false) }
+      openableCard(item) { card.allowsHitTesting(false) }
     } else {
       card
     }
@@ -669,7 +669,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
 
   /// A short card that opens its destination, or ticks itself while selecting.
   private func openableCard<Content: View>(
-    _ id: HistoryItemID, items: [HistoryListItem], @ViewBuilder content: () -> Content
+    _ id: HistoryItemID, @ViewBuilder content: () -> Content
   ) -> some View {
     Button {
       guard isSelecting && canSelect else { return }
