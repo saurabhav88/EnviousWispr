@@ -1258,7 +1258,7 @@ struct MeetingSummaryOwnerTests {
     func list(_ id: String) throws -> CloudModelList {
       try CloudModelList.validated(
         from: Data(
-          #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"openAI","id":"\#(id)","recommended":false,"hidden":false,"request":{"openAIEffort":"low","temperature":"omit"},"supportsChatCompletions":true,"allowsFileBatch":true}]}"#
+          #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"openAI","id":"\#(id)","recommended":false,"hidden":false,"request":{"openAIEffort":"low","temperature":"omit"},"supportsChatCompletions":true,"allowsFileBatch":true}]}"#
             .utf8)
       ).get()
     }

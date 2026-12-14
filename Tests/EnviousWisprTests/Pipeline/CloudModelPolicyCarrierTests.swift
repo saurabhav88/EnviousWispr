@@ -19,7 +19,7 @@ struct CloudModelPolicyCarrierTests {
   /// One OpenAI row per policy under test, each the opposite of the compiled fallback.
   static let list: CloudModelList = {
     let data = Data(
-      #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-4o-mini","recommended":false,"hidden":false,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":true,"allowsFileBatch":true},{"provider":"openAI","id":"gpt-6-locked","recommended":false,"hidden":false,"request":{"openAIEffort":"low","temperature":"omit"},"supportsChatCompletions":false,"allowsFileBatch":false},{"provider":"claude","id":"claude-new","recommended":false,"hidden":false,"request":{"claudeShape":"effortLow"},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
+      #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-4o-mini","recommended":false,"hidden":false,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":true,"allowsFileBatch":true},{"provider":"openAI","id":"gpt-6-locked","recommended":false,"hidden":false,"request":{"openAIEffort":"low","temperature":"omit"},"supportsChatCompletions":false,"allowsFileBatch":false},{"provider":"claude","id":"claude-new","recommended":false,"hidden":false,"request":{"claudeShape":"effortLow"},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
         .utf8)
     guard case .success(let list) = CloudModelList.validated(from: data) else {
       preconditionFailure("fixture list is invalid")

@@ -4,8 +4,9 @@ name: Cloud model routine sweep
 # providers' catalogs are polished three times through the shipped Swift connectors with the
 # routine's own capped keys; a list-only PR adds the rows that passed and hides listed rows the
 # provider retired (complete catalog lacks it and one test call answers HTTP 404; #5339
-# supersedes founder decision 14 for hiding). Stage 2 (a separate Claude cloud session)
-# reviews and merges.
+# supersedes founder decision 14 for hiding). Since #5393 each listed OpenAI and Claude row also
+# gets one fast-lane test call, and the PR sets or clears that row's `fastMode` (founder
+# 2026-12-14). Stage 2 (a separate Claude cloud session) reviews and merges.
 #
 # Trust boundaries:
 # - `sweep` is the only job with the provider keys, and only its one sweep step reads them.

@@ -101,6 +101,57 @@ public struct ClaudeConnector: TranscriptPolisher {
       )
     }
 
+    let request = try Self.makeHTTPRequest(url: url, apiKey: apiKey, body: body)
+
+    // Allocate the call number once per logical polish. Retries reuse the
+    // same number so logs never mistake a retried polish for multiple
+    // independent calls (mirrors GeminiConnector/OpenAIConnector).
+    let callNumber = LLMNetworkSession.shared.nextCallNumber()
+
+    // #5393: Faster polish. One fast-lane send first; on any miss the standard request above
+    // answers, under the same call number. Claude's standard lane needs no field: an omitted
+    // `speed` is standard.
+    guard let fast = config.fastAttempt else {
+      return try await performWithRetry(config: config) {
+        try await self.polishBatch(request: request, config: config, callNumber: callNumber)
+      }
+    }
+    let outcome: FastPolishOutcome
+    var detail: String?
+    if FastModeRefusals.contains(.claude, model: config.model) {
+      outcome = .refused
+    } else {
+      let fastRequest = try Self.makeHTTPRequest(
+        url: url, apiKey: apiKey,
+        body: Self.makeRequestBody(
+          model: config.model, list: cloudModelList, maxTokens: maxTokens,
+          system: instructions.systemPrompt, userText: text, fast: true))
+      let send: @Sendable () async throws -> FastSendResult = { [self] in
+        try await fastSend(request: fastRequest, config: config, callNumber: callNumber)
+      }
+      switch try await FastAttemptRunner.run(budgetSeconds: fast.budgetSeconds, send: send) {
+      case .success(let answer):
+        let served: FastPolishOutcome = answer.served ? .served : .notServed
+        FastAttemptRunner.log(provider: "claude", model: config.model, outcome: served, detail: nil)
+        return answer.0.with(fastPolish: served)
+      case .failure(.refused):
+        FastModeRefusals.record(.claude, model: config.model)
+        outcome = .refused
+      case .failure(.notServed(let why)):
+        outcome = .notServed
+        detail = why
+      }
+    }
+    FastAttemptRunner.log(provider: "claude", model: config.model, outcome: outcome, detail: detail)
+    let result = try await performWithRetry(config: config) {
+      try await self.polishBatch(request: request, config: config, callNumber: callNumber)
+    }
+    return result.with(fastPolish: outcome)
+  }
+
+  private static func makeHTTPRequest(
+    url: URL, apiKey: String, body: [String: Any]
+  ) throws -> URLRequest {
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
     request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
@@ -110,15 +161,89 @@ public struct ClaudeConnector: TranscriptPolisher {
     // #2635: no per-request timeout. `LLMNetworkSession`'s configuration owns
     // the idle ceiling for every request on the shared session, and a
     // per-request value would SHADOW it (measured; see that file).
+    return request
+  }
 
-    // Allocate the call number once per logical polish. Retries reuse the
-    // same number so logs never mistake a retried polish for multiple
-    // independent calls (mirrors GeminiConnector/OpenAIConnector).
-    let callNumber = LLMNetworkSession.shared.nextCallNumber()
-
-    return try await performWithRetry(config: config) {
-      try await self.polishBatch(request: request, config: config, callNumber: callNumber)
+  /// #5393: the weekly cloud model routine's fast probe: the same one send a Faster polish
+  /// makes first, with no fallback.
+  func fastProbe(envelope: PromptEnvelope, config: LLMProviderConfig) async throws -> FastSendResult {
+    let apiKey = try getAPIKey(config: config)
+    guard let pair = envelope.asSingleTurn(), let url = URL(string: baseURL) else {
+      throw LLMError.requestFailed("Claude fast probe needs a single-turn prompt envelope")
     }
+    let request = try Self.makeHTTPRequest(
+      url: url, apiKey: apiKey,
+      body: Self.makeRequestBody(
+        model: config.model, list: cloudModelList,
+        maxTokens: Self.resolvedMaxTokens(config.outputTokens).value, system: pair.system,
+        userText: pair.user, fast: true))
+    return try await fastSend(
+      request: request, config: config, callNumber: LLMNetworkSession.shared.nextCallNumber())
+  }
+
+  /// #5393: one fast-lane send. No retries: a failure is the caller's cue to send the
+  /// standard request. Shared with the weekly cloud model routine.
+  func fastSend(
+    request: URLRequest, config: LLMProviderConfig, callNumber: Int
+  ) async throws -> FastSendResult {
+    let collector = LLMTaskMetricsCollector()
+    var statusForLog = "fast_pending"
+    defer {
+      let line = LLMTaskMetricsCollector.format(
+        provider: "claude", model: config.model, callNumber: callNumber,
+        status: statusForLog, metrics: collector.metrics)
+      Task { await AppLogger.shared.log(line, level: .info, category: "LLM") }
+    }
+    let data: Data
+    let response: URLResponse
+    do {
+      (data, response) = try await requestExecutor(request, collector)
+    } catch {
+      statusForLog = "fast_error:\(Self.shortError(error))"
+      throw error
+    }
+    guard let http = response as? HTTPURLResponse else {
+      statusForLog = "fast_error:non_http_response"
+      throw LLMError.requestFailed("Invalid response")
+    }
+    statusForLog = "fast_\(http.statusCode)"
+    guard http.statusCode == 200 else {
+      let body = String(data: data, encoding: .utf8) ?? ""
+      if http.statusCode == 400, Self.isFastLaneRefusal(errorBody: body) { return .refused }
+      throw LLMError.classified(Self.classify(statusCode: http.statusCode, bodyString: body))
+    }
+    do {
+      let extracted = try Self.extractResponseText(from: data)
+      try Self.rejectTruncationIfNeeded(truncated: extracted.truncated, config: config)
+      return .answered(
+        LLMResult(polishedText: extracted.text.trimmingCharacters(in: .whitespacesAndNewlines)),
+        served: Self.responseSpeed(from: data) == Self.fastSpeed)
+    } catch {
+      statusForLog = "fast_error_after_200:\(Self.shortError(error))"
+      throw error
+    }
+  }
+
+  /// #5393: Anthropic's request and `usage.speed` value for its fast lane.
+  static let fastSpeed = "fast"
+
+  /// #5393: `usage.speed` of a 200 answer, nil when absent.
+  static func responseSpeed(from data: Data) -> String? {
+    let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    return (json?["usage"] as? [String: Any])?["speed"] as? String
+  }
+
+  /// #5393: Anthropic's refusal of the fast lane for a model: HTTP 400
+  /// `invalid_request_error` whose message names the `speed` parameter (live, 2026-12-14:
+  /// "'<id>' does not support the `speed` parameter."). Any other 400 is not a refusal.
+  static func isFastLaneRefusal(errorBody: String) -> Bool {
+    guard let data = errorBody.data(using: .utf8),
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let error = json["error"] as? [String: Any],
+      error["type"] as? String == "invalid_request_error",
+      let message = error["message"] as? String
+    else { return false }
+    return message.contains("`speed`")
   }
 
   public func polish(
@@ -186,7 +311,8 @@ public struct ClaudeConnector: TranscriptPolisher {
     list: CloudModelList?,
     maxTokens: Int,
     system: String?,
-    userText: String
+    userText: String,
+    fast: Bool = false
   ) -> [String: Any] {
     // Which thinking field a model accepts is a per-model API quirk, not
     // something the catalog's declared capability shape predicts (GitHub cloud
@@ -210,6 +336,10 @@ public struct ClaudeConnector: TranscriptPolisher {
     }
     if let system, !system.isEmpty {
       body["system"] = system
+    }
+    // #5393: Faster polish only. Absent means standard speed.
+    if fast {
+      body["speed"] = fastSpeed
     }
     return body
   }

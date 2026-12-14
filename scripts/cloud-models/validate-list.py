@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Validate the cloud model list (#4353 D6) before it is published. Standard library only.
 
-  validate-list.py [FILE ...]      validate each file (default: website/public/cloud-models.json)
-  validate-list.py --self-test     run the shared fixtures in scripts/cloud-models/fixtures/
-  validate-list.py --same A B      also require two files to be byte-identical
+  validate-list.py [FILE ...]          validate each file (default: website/public/cloud-models-v2.json)
+  validate-list.py --self-test         run the shared fixtures in scripts/cloud-models/fixtures/
+  validate-list.py --same V2 B V1      also require bundled B to equal public V2 byte for byte,
+                                       and public V1 to equal derive_v1(V2) byte for byte
+
+Since #5393 the published contract is schema 2 (`cloud-models-v2.json`, which may carry
+`fastMode`). Installed older apps read schema 1 from `cloud-models.json`, refuse any key they do
+not know, and therefore get a DERIVED copy: `derive_v1` drops every `fastMode` and sets schema 1.
+It is the one owner of that derivation; `propose.py` publishes with it.
 
 The contract is the Swift one, `Sources/EnviousWisprLLM/CloudModelList.swift`
 (`CloudModelList.validated(from:)`), which the app runs on every fetched copy. The two must
@@ -22,10 +28,11 @@ import unicodedata
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FILE = REPO_ROOT / "website/public/cloud-models.json"
+DEFAULT_FILE = REPO_ROOT / "website/public/cloud-models-v2.json"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
-SUPPORTED_SCHEMA = 1
+SUPPORTED_SCHEMA = 2
+V1_SCHEMA = 1
 MAX_DOCUMENT_BYTES = 262_144
 MAX_ROWS = 500
 MAX_ID = 100
@@ -37,7 +44,7 @@ GEMINI_LEVELS = {"minimal", "low", "medium", "high"}
 TOP_KEYS = {"schema", "updated", "models"}
 ROW_KEYS = {
     "provider", "id", "released", "recommended", "hidden", "hiddenReason", "displayName",
-    "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs",
+    "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs", "fastMode",
 }
 REQUIRED_ROW_KEYS = {
     "provider", "id", "recommended", "hidden", "request", "supportsChatCompletions",
@@ -173,6 +180,13 @@ def validate_row(row, path):
     validate_request(row["request"], provider, f"{path}.request")
     if provider != "openAI" and supports_chat:
         raise Invalid(f"{path}.supportsChatCompletions must be false for {provider}")
+    # #5393: present only as true; only Claude rows and OpenAI Chat Completions rows (the fast
+    # request needs today's request as its fallback).
+    if "fastMode" in row:
+        if boolean(row["fastMode"], f"{path}.fastMode") is not True:
+            raise Invalid(f"{path}.fastMode is present only as true")
+        if not (provider == "claude" or (provider == "openAI" and supports_chat)):
+            raise Invalid(f"{path}.fastMode is only for Claude and OpenAI Chat Completions rows")
     return f"{provider}/{model_id}"
 
 
@@ -210,6 +224,23 @@ def validate_bytes(data):
     return len(models)
 
 
+def canonical_bytes(document):
+    """The one published layout: two-space JSON, UTF-8, trailing newline."""
+    return (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def derive_v1(v2_bytes):
+    """The schema-1 list for installed older apps: the valid schema-2 document with every
+    `fastMode` removed and `schema` set to 1, in the canonical layout. Raises Invalid when the
+    input is not a valid schema-2 document."""
+    validate_bytes(v2_bytes)
+    document = json.loads(v2_bytes.decode("utf-8"))
+    document["schema"] = V1_SCHEMA
+    document["models"] = [{k: v for k, v in row.items() if k != "fastMode"}
+                          for row in document["models"]]
+    return canonical_bytes(document)
+
+
 def self_test():
     failures = []
     valid = sorted((FIXTURES / "valid").glob("*.json"))
@@ -229,13 +260,13 @@ def self_test():
         except Invalid:
             pass
     # Generated cases too large to keep as files.
-    oversized = b'{"schema":1,"updated":"2026-11-04","models":[]}' + b" " * MAX_DOCUMENT_BYTES
+    oversized = b'{"schema":2,"updated":"2026-11-04","models":[]}' + b" " * MAX_DOCUMENT_BYTES
     row = {"provider": "claude", "recommended": False, "hidden": False,
            "request": {"claudeShape": "thinkingDisabled"}, "supportsChatCompletions": False,
            "allowsFileBatch": True}
-    too_many = json.dumps({"schema": 1, "updated": "2026-11-04", "models": [
+    too_many = json.dumps({"schema": 2, "updated": "2026-11-04", "models": [
         dict(row, id=f"claude-row-{n}") for n in range(MAX_ROWS + 1)]}).encode()
-    at_limit = json.dumps({"schema": 1, "updated": "2026-11-04", "models": [
+    at_limit = json.dumps({"schema": 2, "updated": "2026-11-04", "models": [
         dict(row, id=f"claude-row-{n}") for n in range(MAX_ROWS)]}).encode()
     for name, data, ok in [("oversized", oversized, False), ("too-many-rows", too_many, False),
                            ("rows-at-limit", at_limit, True)]:
@@ -246,7 +277,14 @@ def self_test():
         except Invalid as error:
             if ok:
                 failures.append(f"{name}: should pass, refused: {error}")
-    total = len(valid) + len(invalid) + 3
+    # derive_v1: drops fastMode, sets schema 1, keeps every other byte of the canonical layout.
+    fast_row = dict(row, id="claude-fast", fastMode=True)
+    plain_row = dict(row, id="claude-fast")
+    v2 = canonical_bytes({"schema": 2, "updated": "2026-11-04", "models": [fast_row]})
+    expected = canonical_bytes({"schema": 1, "updated": "2026-11-04", "models": [plain_row]})
+    if derive_v1(v2) != expected:
+        failures.append("derive-v1: wrong bytes")
+    total = len(valid) + len(invalid) + 4
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     print(f"self-test: {total - len(failures)} of {total} passed")
@@ -258,11 +296,12 @@ def main(argv):
         return self_test()
     same = None
     if argv[:1] == ["--same"]:
-        if len(argv) != 3:
-            print("usage: validate-list.py --same A B", file=sys.stderr)
+        if len(argv) != 4:
+            print("usage: validate-list.py --same V2 BUNDLED V1", file=sys.stderr)
             return 1
         same = argv[1:]
-        argv = argv[1:]
+        # The V1 file is checked by derivation, not by the schema-2 validator.
+        argv = argv[1:3]
     files = [Path(arg) for arg in argv] or [DEFAULT_FILE]
     status = 0
     for path in files:
@@ -276,11 +315,22 @@ def main(argv):
             print(f"FAIL {path}: {error}", file=sys.stderr)
             status = 1
     if same and status == 0:
-        if Path(same[0]).read_bytes() != Path(same[1]).read_bytes():
-            print(f"FAIL {same[0]} and {same[1]} differ", file=sys.stderr)
+        v2, bundled, v1 = (Path(name) for name in same)
+        if v2.read_bytes() != bundled.read_bytes():
+            print(f"FAIL {v2} and {bundled} differ", file=sys.stderr)
             status = 1
         else:
-            print(f"ok {same[0]} and {same[1]} are byte-identical")
+            print(f"ok {v2} and {bundled} are byte-identical")
+        try:
+            v1_bytes = v1.read_bytes()
+        except OSError as error:
+            print(f"FAIL {v1}: cannot read: {error}", file=sys.stderr)
+            return 1
+        if v1_bytes != derive_v1(v2.read_bytes()):
+            print(f"FAIL {v1} is not the schema-1 copy derived from {v2}", file=sys.stderr)
+            status = 1
+        else:
+            print(f"ok {v1} is the schema-1 copy derived from {v2}")
     return status
 
 

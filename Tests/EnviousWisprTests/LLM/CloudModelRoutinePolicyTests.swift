@@ -29,7 +29,7 @@ struct CloudModelRoutinePolicyTests {
         "request":\(request),"supportsChatCompletions":\(provider == "openAI"),"allowsFileBatch":true}
         """
     }
-    let json = #"{"schema":1,"updated":"2026-11-01","models":[\#(models.joined(separator: ","))]}"#
+    let json = #"{"schema":2,"updated":"2026-11-01","models":[\#(models.joined(separator: ","))]}"#
     return try CloudModelList.validated(from: Data(json.utf8)).get()
   }
 

@@ -12,9 +12,9 @@ import Testing
 @Suite("Cloud model list (#4353)", .tags(.productOutcome))
 struct CloudModelListTests {
   private static let fixtures = RepoRoot.sourceURL("scripts/cloud-models/fixtures")
-  private static let websiteSeed = RepoRoot.sourceURL("website/public/cloud-models.json")
+  private static let websiteSeed = RepoRoot.sourceURL("website/public/cloud-models-v2.json")
   private static let bundledSeed = RepoRoot.sourceURL(
-    "Sources/EnviousWispr/Resources/cloud-models.json")
+    "Sources/EnviousWispr/Resources/cloud-models-v2.json")
 
   private static func files(_ kind: String) throws -> [URL] {
     try FileManager.default.contentsOfDirectory(
@@ -48,7 +48,7 @@ struct CloudModelListTests {
 
   @Test("document size and row count limits")
   func bounds() {
-    var oversized = Data(#"{"schema":1,"updated":"2026-11-04","models":[]}"#.utf8)
+    var oversized = Data(#"{"schema":2,"updated":"2026-11-04","models":[]}"#.utf8)
     oversized.append(Data(repeating: 0x20, count: CloudModelList.maxDocumentBytes))
     #expect((try? CloudModelList.validated(from: oversized).get()) == nil)
     func rows(_ count: Int) -> Data {
@@ -56,7 +56,7 @@ struct CloudModelListTests {
         #"{"provider":"claude","id":"claude-row-\#(n)","recommended":false,"hidden":false,"request":{"claudeShape":"thinkingDisabled"},"supportsChatCompletions":false,"allowsFileBatch":true}"#
       }
       let body = (0..<count).map(row).joined(separator: ",")
-      return Data(#"{"schema":1,"updated":"2026-11-04","models":[\#(body)]}"#.utf8)
+      return Data(#"{"schema":2,"updated":"2026-11-04","models":[\#(body)]}"#.utf8)
     }
     #expect(
       (try? CloudModelList.validated(from: rows(CloudModelList.maxRows)).get())?.models.count
@@ -67,7 +67,7 @@ struct CloudModelListTests {
   @Test("omit and none are different requests; a listed row never falls back")
   func explicitSemantics() throws {
     let data = Data(
-      #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-a","recommended":false,"hidden":false,"request":{"openAIEffort":"none","temperature":"omit"},"supportsChatCompletions":true,"allowsFileBatch":false},{"provider":"openAI","id":"gpt-b","recommended":true,"hidden":true,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":false,"allowsFileBatch":true},{"provider":"gemini","id":"gemini-a","recommended":false,"hidden":false,"request":{"geminiThinking":"none"},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
+      #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-a","recommended":false,"hidden":false,"request":{"openAIEffort":"none","temperature":"omit"},"supportsChatCompletions":true,"allowsFileBatch":false},{"provider":"openAI","id":"gpt-b","recommended":true,"hidden":true,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":false,"allowsFileBatch":true},{"provider":"gemini","id":"gemini-a","recommended":false,"hidden":false,"request":{"geminiThinking":"none"},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
         .utf8)
     let list = try CloudModelList.validated(from: data).get()
     #expect(list.models[0].request == .openAI(effort: .none, temperature: .omit))
@@ -79,8 +79,8 @@ struct CloudModelListTests {
 
   @Test("revision is the updated date plus the SHA-256 of the exact bytes")
   func revision() throws {
-    let compact = Data(#"{"schema":1,"updated":"2026-11-04","models":[]}"#.utf8)
-    let spaced = Data(#"{"schema": 1, "updated": "2026-11-04", "models": []}"#.utf8)
+    let compact = Data(#"{"schema":2,"updated":"2026-11-04","models":[]}"#.utf8)
+    let spaced = Data(#"{"schema": 2, "updated": "2026-11-04", "models": []}"#.utf8)
     let a = try CloudModelList.validated(from: compact).get()
     let b = try CloudModelList.validated(from: spaced).get()
     #expect(a.revision.hasPrefix("2026-11-04-"))
@@ -229,7 +229,7 @@ struct CloudModelListTests {
     // Each row says the opposite of what the compiled fallback would say for its id.
     let list = try CloudModelList.validated(
       from: Data(
-        #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-6-new","recommended":false,"hidden":false,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":false,"allowsFileBatch":false},{"provider":"openAI","id":"gpt-4o-mini","recommended":false,"hidden":false,"request":{"openAIEffort":"minimal","temperature":"omit"},"supportsChatCompletions":true,"allowsFileBatch":true},{"provider":"gemini","id":"gemini-9-flash","recommended":false,"hidden":false,"request":{"geminiThinking":{"budget":0}},"supportsChatCompletions":false,"allowsFileBatch":false},{"provider":"claude","id":"claude-new","recommended":false,"hidden":false,"request":{"claudeShape":"effortLow"},"supportsChatCompletions":false,"allowsFileBatch":true},{"provider":"claude","id":"claude-new-20260101","recommended":false,"hidden":false,"request":{"claudeShape":"thinkingBetweenTools"},"supportsChatCompletions":false,"allowsFileBatch":false}]}"#
+        #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-6-new","recommended":false,"hidden":false,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":false,"allowsFileBatch":false},{"provider":"openAI","id":"gpt-4o-mini","recommended":false,"hidden":false,"request":{"openAIEffort":"minimal","temperature":"omit"},"supportsChatCompletions":true,"allowsFileBatch":true},{"provider":"gemini","id":"gemini-9-flash","recommended":false,"hidden":false,"request":{"geminiThinking":{"budget":0}},"supportsChatCompletions":false,"allowsFileBatch":false},{"provider":"claude","id":"claude-new","recommended":false,"hidden":false,"request":{"claudeShape":"effortLow"},"supportsChatCompletions":false,"allowsFileBatch":true},{"provider":"claude","id":"claude-new-20260101","recommended":false,"hidden":false,"request":{"claudeShape":"thinkingBetweenTools"},"supportsChatCompletions":false,"allowsFileBatch":false}]}"#
           .utf8)
     ).get()
     let gpt6 = LLMProvider.openAI.modelCapabilities(model: "gpt-6-new", list: list)

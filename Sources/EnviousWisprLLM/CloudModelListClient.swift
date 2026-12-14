@@ -1,6 +1,8 @@
 import Foundation
 
-/// #4353 D6: the ONLY place the app fetches `https://enviouswispr.com/cloud-models.json`.
+/// #4353 D6: the ONLY place the app fetches the cloud model list. Since #5393 that is
+/// `https://enviouswispr.com/cloud-models-v2.json` (schema 2); installed older apps keep
+/// fetching `cloud-models.json`, which the publisher derives from it.
 ///
 /// Fetch safety (host allowlist, https-and-same-host redirect rule, total-transfer timeout,
 /// bounded streaming read, no cookies) is owned by `OllamaCloudCatalogClient.liveTransport` and
@@ -8,7 +10,7 @@ import Foundation
 /// answer is trusted only after `CloudModelList.validated(from:)` accepts the whole document.
 package struct CloudModelListClient: Sendable {
   package static let allowedHost = "enviouswispr.com"
-  package static let endpoint = "https://enviouswispr.com/cloud-models.json"
+  package static let endpoint = "https://enviouswispr.com/cloud-models-v2.json"
 
   /// Why a fetch produced no list. Every case is a failure: nothing here ever becomes an empty
   /// list, so an unreachable network is never mistaken for "no models".

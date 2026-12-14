@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Stage 1 orchestration for the weekly cloud model routine (#4353 PR 5, D7: Runner, Secret
 scoping, PR authentication, Stage 1 execution, Failure handling; founder decisions 12 and 14,
-14 superseded for hiding by #5339). One routine PR carries both permitted operations: rows
-added for new models and rows hidden for models a provider retired. Standard library only.
+14 superseded for hiding by #5339 and for fast mode by #5393). One routine PR carries every
+permitted operation: rows added for new models, rows hidden for models a provider retired, and a
+listed row's fast-mode flag set or cleared from its fast probe. Standard library only.
 
   workflow.py authorize                     the run may use provider keys (event, repo, ref, SHA)
   workflow.py finish-sweep --log L --receipt R --out DIR
@@ -42,8 +43,11 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 PROPOSE = HERE / "propose.py"
 VALIDATE = HERE / "validate-list.py"
-PUBLIC = "website/public/cloud-models.json"
-BUNDLED = "Sources/EnviousWispr/Resources/cloud-models.json"
+PUBLIC = "website/public/cloud-models-v2.json"
+BUNDLED = "Sources/EnviousWispr/Resources/cloud-models-v2.json"
+# #5393: the schema-1 copy installed older apps read, derived from PUBLIC by `derive_v1`.
+PUBLIC_V1 = "website/public/cloud-models.json"
+LIST_FILES = (PUBLIC, BUNDLED, PUBLIC_V1)
 
 REPOSITORY = "saurabhav88/EnviousWispr"
 WORKFLOW_PATH = ".github/workflows/cloud-models-sweep.yml"
@@ -73,6 +77,18 @@ MAX_ZIP_BYTES = 8_000_000
 
 class Refused(Exception):
     """A controlled refusal; the message names a rule, never a secret or provider text."""
+
+
+def derive_v1(v2_bytes):
+    """`validate-list.py` `derive_v1`, the one owner of the schema-1 copy."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("validate_list", VALIDATE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.derive_v1(v2_bytes)
+    except module.Invalid:
+        raise Refused("the proposed list cannot be derived for older apps")
 
 
 class Temporary(Refused):
@@ -193,7 +209,9 @@ def generate(repo, base, receipt_path, context_path, work):
                  "--context", str(context_path), "--output-root", str(output),
                  "--result", str(result_path)])
     result = json.loads(result_path.read_bytes())
-    listed = (output / PUBLIC).read_bytes() if result["proposal"] else None
+    # A run measured before #5393 proposes only the schema-1 list (`propose.py` `list_pair`).
+    listed = next(((output / path).read_bytes() for path in (PUBLIC, PUBLIC_V1)
+                   if (output / path).exists()), None) if result["proposal"] else None
     return result, result_path.read_bytes(), listed
 
 
@@ -203,18 +221,26 @@ def op_counts(result):
     return ops.count("add"), ops.count("hide")
 
 
+def fast_changes(result):
+    return [op for op in result["operations"] if op["op"] == "fastMode"]
+
+
 def change_summary(result):
-    """`add 2 model(s)`, `hide 1 model(s)` or both; an add-only title is unchanged."""
+    """`add 2 model(s)`, `hide 1 model(s)`, `update fast mode for 3 model(s)` or a mix; an
+    add-only title is unchanged."""
     added, hidden = op_counts(result)
-    parts = [f"add {added} model(s)"] if added or not hidden else []
-    return ", ".join(parts + ([f"hide {hidden} model(s)"] if hidden else []))
+    fast = len(fast_changes(result))
+    parts = [f"add {added} model(s)"] if added or not (hidden or fast) else []
+    parts += [f"hide {hidden} model(s)"] if hidden else []
+    return ", ".join(parts + ([f"update fast mode for {fast} model(s)"] if fast else []))
 
 
 def pr_body(result, facts):
     lines = [f"Weekly cloud model routine, run {facts['runID']} attempt {facts['runAttempt']}.", ""]
     adds = [op for op in result["operations"] if op["op"] == "add"]
     hides = [op for op in result["operations"] if op["op"] == "hide"]
-    if adds or not hides:  # an add-only or no-proposal body is byte-identical to before #5339
+    fasts = fast_changes(result)
+    if adds or not (hides or fasts):  # add-only and no-proposal bodies are unchanged since #5339
         lines += ["New models that passed three real dictations through the shipped connectors:", ""]
         lines += [f"- `{op['provider']}/{op['id']}`: `{op['setting']}` ({op['via']})" for op in adds]
     if hides:
@@ -222,6 +248,12 @@ def pr_body(result, facts):
         lines += ["Models hidden because the provider's complete catalog no longer lists them and a "
                   "test call answered HTTP 404:", ""]
         lines += [f"- `{op['provider']}/{op['id']}`" for op in hides]
+    if fasts:
+        lines += [""] if adds or hides else []
+        lines += ["Fast mode changed from one test call each (on: the provider said its fast lane "
+                  "answered; off: the provider refused the fast lane for that model):", ""]
+        lines += [f"- `{op['provider']}/{op['id']}`: fast mode {'on' if op['fastMode'] else 'off'}"
+                  for op in fasts]
     lines += [
         "",
         f"Outcome: {result['outcome']}. Source commit: `{facts['sourceSHA']}`.",
@@ -461,9 +493,10 @@ def open_pr(github, checkout, remote, branch, facts, listed, body, result, bot):
         raise Refused("the source commit is not in the checkout")
     for relative in (PUBLIC, BUNDLED):
         (Path(checkout) / relative).write_bytes(listed)
+    (Path(checkout) / PUBLIC_V1).write_bytes(derive_v1(listed))
     message = f"chore(cloud-models): {change_summary(result)} from routine run {facts['runID']}\n\nPart of #4353.\n"
     identity = ["-c", f"user.name={bot}", "-c", f"user.email={bot}@users.noreply.github.com"]
-    for args in (["add", PUBLIC, BUNDLED], [*identity, "commit", "-q", "-m", message]):
+    for args in (["add", *LIST_FILES], [*identity, "commit", "-q", "-m", message]):
         rc, _ = git(args, checkout)
         if rc != 0:
             raise Refused("the proposal commit could not be made")
@@ -809,8 +842,8 @@ def check_pr(event, github, bot, trusted, pr_checkout, work):
     rc, changed = git(["diff", "--name-only", f"{base_sha}...{head_sha}"], pr_checkout)
     if rc != 0:
         raise Refused("the PR diff could not be read")
-    if set(changed.splitlines()) - {PUBLIC, BUNDLED}:
-        raise Refused("a routine PR changes files other than the two list copies")
+    if set(changed.splitlines()) - set(LIST_FILES):
+        raise Refused("a routine PR changes files other than the three list files")
     rc, current = git(["rev-parse", "HEAD"], pr_checkout)
     if rc != 0 or current != head_sha:
         raise Refused("the checked-out PR is not the current head")

@@ -22,7 +22,7 @@ struct AIPolishClassifierTests {
   /// A fixed visible, recommended Luna row, so the weekly routine hiding Luna in the live list
   /// (#5339) cannot break the two lookups below; they test the lookup, not the live list.
   static let lunaList: CloudModelList? = {
-    let json = #"{"schema": 1, "updated": "2026-12-12", "models": [{"provider": "openAI", "id": "gpt-5.6-luna", "recommended": true, "hidden": false, "request": {"openAIEffort": "none", "temperature": "omit"}, "supportsChatCompletions": true, "allowsFileBatch": true}]}"#
+    let json = #"{"schema": 2, "updated": "2026-12-12", "models": [{"provider": "openAI", "id": "gpt-5.6-luna", "recommended": true, "hidden": false, "request": {"openAIEffort": "none", "temperature": "omit"}, "supportsChatCompletions": true, "allowsFileBatch": true}]}"#
     return try? CloudModelList.validated(from: Data(json.utf8)).get()
   }()
 

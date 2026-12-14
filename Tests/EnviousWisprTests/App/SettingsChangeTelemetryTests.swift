@@ -71,7 +71,7 @@ import Testing
         return #"{"provider":"\#(provider)","id":"\#(id)","recommended":false,"hidden":\#(hidden),"request":\#(request),"supportsChatCompletions":\#(chat),"allowsFileBatch":true}"#
       }.joined(separator: ",")
       return try? CloudModelList.validated(
-        from: Data(#"{"schema":1,"updated":"2026-11-04","models":[\#(rows)]}"#.utf8)
+        from: Data(#"{"schema":2,"updated":"2026-11-04","models":[\#(rows)]}"#.utf8)
       ).get()
     }
 

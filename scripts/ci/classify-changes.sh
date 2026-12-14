@@ -53,7 +53,7 @@ classify() {
   # Sources/, which already forces the build, but the build does not compare it with the
   # website copy: only website-check's byte-equality step does, so a bundled-only edit must
   # reach website-check as well.
-  if grep -qE '^(website/|\.github/workflows/pr-check\.yml$|scripts/ci/classify-changes\.sh$|scripts/ollama-library/|scripts/cloud-models/|Sources/EnviousWispr/Resources/cloud-models\.json$)' <<<"$changed"; then
+  if grep -qE '^(website/|\.github/workflows/pr-check\.yml$|scripts/ci/classify-changes\.sh$|scripts/ollama-library/|scripts/cloud-models/|Sources/EnviousWispr/Resources/cloud-models-v2\.json$)' <<<"$changed"; then
     website=true
   else
     website=false
@@ -379,13 +379,15 @@ self_test() {
   # the byte-equality step run there; a valid list change also edits the bundled copy, which
   # builds). The bundled copy, the validator and its fixtures run both lanes. Near misses do not
   # reach website-check.
+  # #5393: the bundled copy is schema 2 (`cloud-models-v2.json`); the website keeps both files.
   _expect_classify "website/public/cloud-models.json" false "cloud list alone -> website check" true
-  _expect_classify $'website/public/cloud-models.json\nSources/EnviousWispr/Resources/cloud-models.json' true "both list copies -> build and website" true
-  _expect_classify "Sources/EnviousWispr/Resources/cloud-models.json" true "bundled list alone -> build and website" true
+  _expect_classify "website/public/cloud-models-v2.json" false "schema-2 list alone -> website check" true
+  _expect_classify $'website/public/cloud-models-v2.json\nwebsite/public/cloud-models.json\nSources/EnviousWispr/Resources/cloud-models-v2.json' true "all three list files -> build and website" true
+  _expect_classify "Sources/EnviousWispr/Resources/cloud-models-v2.json" true "bundled list alone -> build and website" true
   _expect_classify "scripts/cloud-models/validate-list.py" true "list validator validates itself" true
   _expect_classify "scripts/cloud-models/fixtures/invalid/not-json.json" true "shared list fixtures run both lanes" true
   _expect_classify "website/public/cloud-models.json.bak" false "near-miss list name -> website only" true
-  _expect_classify "Sources/EnviousWispr/Resources/cloud-models.json.bak" true "near-miss bundled name -> build only" false
+  _expect_classify "Sources/EnviousWispr/Resources/cloud-models-v2.json.bak" true "near-miss bundled name -> build only" false
   _expect_classify "Sources/EnviousWispr/Resources/other.json" true "another bundled resource -> build only" false
   _expect_classify "scripts/cloud-models-other/tool.py" true "near-miss list tooling directory is not website" false
   # 2026-10-08: content no app build or test reads skips the build. Two-way controls: the

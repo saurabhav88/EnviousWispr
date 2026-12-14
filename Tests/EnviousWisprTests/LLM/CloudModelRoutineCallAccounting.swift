@@ -26,6 +26,9 @@ enum CloudModelRoutineCalls {
     /// #5339: one dictation, one physical send, with a LISTED row's own setting, after a
     /// complete catalog omitted that row. Counted apart from the new-model candidates.
     case retirement
+    /// #5393: one dictation, one physical send asking a LISTED visible row's model for the
+    /// provider's fast lane, with the row's own setting. Counted apart from the candidates.
+    case fast
   }
 
   enum Limits {
@@ -36,6 +39,9 @@ enum CloudModelRoutineCalls {
     static let confirmationsPerSetting = 3
     /// From the selection policy, not a second copy.
     static let retirementPairsPerProvider = CloudModelRoutinePolicy.retirementProbesPerProvider
+    /// #5393: fast probes per provider, one per listed visible row. A bound, not a target:
+    /// today's list has 29 eligible OpenAI rows and 16 Claude rows. `propose.py` FAST_PAIRS.
+    static let fastPairsPerProvider = 100
 
     /// D7 Settings search: the search menu minus the fallback setting. OpenAI 8 - 1 = 7,
     /// Gemini 5 - 1 = 4, Claude 3 - 1 = 2. When a model's fallback is outside the menu (a
@@ -66,7 +72,7 @@ enum CloudModelRoutineCalls {
     }
 
     static func physicalLimit(_ call: LogicalCallID) -> Int {
-      call.phase == .retirement ? 1 : physicalPerLogical(call.provider)
+      call.phase == .retirement || call.phase == .fast ? 1 : physicalPerLogical(call.provider)
     }
   }
 
@@ -202,7 +208,7 @@ enum CloudModelRoutineCalls {
   /// - Gemini `usageMetadata.promptTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`;
   ///   thinking is reported separately and response pricing is output plus thinking
   ///   (ai.google.dev/gemini-api/docs/generate-content/tokens).
-  static func usage(provider: LLMProvider, body: Data) -> UsageReading {
+  static func usage(provider: LLMProvider, body: Data, responsesAPI: Bool = false) -> UsageReading {
     guard let root = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
       return .malformed
     }
@@ -211,6 +217,12 @@ enum CloudModelRoutineCalls {
         String, String, String, String?, String, Bool
       )
     switch provider {
+    case .openAI where responsesAPI:
+      // #5393: the Responses API (the fast probe) names the same counts differently.
+      (key, input, output, details, thinking, included) = (
+        "usage", "input_tokens", "output_tokens", "output_tokens_details", "reasoning_tokens",
+        true
+      )
     case .openAI:
       (key, input, output, details, thinking, included) = (
         "usage", "prompt_tokens", "completion_tokens", "completion_tokens_details",
@@ -286,6 +298,9 @@ enum CloudModelRoutineCalls {
     /// nil when there was no reply; otherwise what the reply's usage was: reported, absent
     /// or malformed, kept apart.
     let usage: UsageReading?
+    /// #5393: on a replied fast probe only, what the reply said about the fast lane, in the
+    /// closed vocabulary of `CloudModelRoutine.FastEcho`. Absent on every other exchange.
+    var fastEcho: String? = nil
   }
 
   // MARK: - Ledger
@@ -297,6 +312,7 @@ enum CloudModelRoutineCalls {
     case invalidSetting
     case candidateLimit(provider: LLMProvider)
     case retirementLimit(provider: LLMProvider)
+    case fastLimit(provider: LLMProvider)
     case inputOutOfRange(Int)
     case phaseLimit(LogicalCallID)
     case settingLimit(provider: LLMProvider, model: String)
@@ -320,11 +336,14 @@ enum CloudModelRoutineCalls {
         throw Refusal.unsupportedProvider
       }
       if call.phase == .retirement { return try admitRetirement(call) }
+      if call.phase == .fast { return try admitFast(call) }
       guard call.setting.provider == call.provider,
         call.phase == .fallback || Setting.searchMenu(call.provider).contains(call.setting)
       else { throw Refusal.invalidSetting }
       let models = Set(
-        admitted.filter { $0.provider == call.provider && $0.phase != .retirement }.map(\.model))
+        admitted.filter {
+          $0.provider == call.provider && $0.phase != .retirement && $0.phase != .fast
+        }.map(\.model))
       if !models.contains(call.model), models.count >= Limits.candidatesPerProvider {
         throw Refusal.candidateLimit(provider: call.provider)
       }
@@ -333,7 +352,7 @@ enum CloudModelRoutineCalls {
       case .fallback: perPhaseInputs = Limits.fallbackDictations
       case .screening: perPhaseInputs = Limits.screeningsPerSetting
       case .confirmation: perPhaseInputs = Limits.confirmationsPerSetting
-      case .retirement: perPhaseInputs = 1
+      case .retirement, .fast: perPhaseInputs = 1
       }
       guard (0..<Limits.fallbackDictations).contains(call.input) else {
         throw Refusal.inputOutOfRange(call.input)
@@ -356,7 +375,7 @@ enum CloudModelRoutineCalls {
         let alternatives = Set(
           admitted.filter {
             $0.provider == call.provider && $0.model == call.model && $0.phase != .fallback
-              && $0.phase != .retirement
+              && $0.phase != .retirement && $0.phase != .fast
           }.map(\.setting))
         if !alternatives.contains(call.setting),
           alternatives.count >= Limits.alternativeSettings(call.provider)
@@ -382,6 +401,23 @@ enum CloudModelRoutineCalls {
       admitted.append(call)
     }
 
+    /// #5393: one fast probe per OpenAI or Claude provider/model pair, input 0, any setting of
+    /// the matching provider, at most `fastPairsPerProvider` pairs, apart from the candidates.
+    private mutating func admitFast(_ call: LogicalCallID) throws {
+      guard call.provider == .openAI || call.provider == .claude else {
+        throw Refusal.unsupportedProvider
+      }
+      guard call.setting.provider == call.provider else { throw Refusal.invalidSetting }
+      guard call.input == 0 else { throw Refusal.inputOutOfRange(call.input) }
+      let probed = Set(
+        admitted.filter { $0.provider == call.provider && $0.phase == .fast }.map(\.model))
+      if probed.contains(call.model) { throw Refusal.phaseLimit(call) }
+      if probed.count >= Limits.fastPairsPerProvider {
+        throw Refusal.fastLimit(provider: call.provider)
+      }
+      admitted.append(call)
+    }
+
     /// Permission for the next physical exchange of an admitted logical call; ask before
     /// sending. Each grant is a distinct exchange.
     mutating func admitExchange(for call: LogicalCallID) throws -> PhysicalExchangeID {
@@ -398,7 +434,8 @@ enum CloudModelRoutineCalls {
 
     /// Record a granted exchange's outcome exactly once.
     mutating func record(
-      _ id: PhysicalExchangeID, outcome: ExchangeOutcome, usage: UsageReading?
+      _ id: PhysicalExchangeID, outcome: ExchangeOutcome, usage: UsageReading?,
+      fastEcho: String? = nil
     ) throws {
       guard openExchanges.remove(id) != nil else { throw Refusal.unknownOrRecordedExchange }
       let reading: UsageReading?
@@ -408,7 +445,10 @@ enum CloudModelRoutineCalls {
       case .replied:
         reading = usage ?? .malformed
       }
-      records.append(ExchangeRecord(id: id, outcome: outcome, usage: reading))
+      records.append(
+        ExchangeRecord(
+          id: id, outcome: outcome, usage: reading,
+          fastEcho: outcome == .noReply ? nil : fastEcho))
     }
 
     var logicalCount: Int { admitted.count }

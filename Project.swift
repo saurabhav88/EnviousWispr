@@ -867,7 +867,8 @@ let project = Project(
         // #4443: EG-M meeting summary model (24-shard Gemma 4 12B IQ4_XS + DPO LoRA).
         "Sources/EnviousWispr/Resources/egm-delivery-manifest.json",
         // #4353 D6: the bundled cloud model list, the offline fallback (Bundle.main).
-        "Sources/EnviousWispr/Resources/cloud-models.json",
+        // #5393: schema 2, the same bytes as `website/public/cloud-models-v2.json`.
+        "Sources/EnviousWispr/Resources/cloud-models-v2.json",
         "Sources/EnviousWispr/Resources/S1-MINI-LICENSE.txt",
         "Sources/EnviousWispr/Resources/S1-MINI-NOTICE.txt",
         "Sources/EnviousWispr/Resources/llama-server",

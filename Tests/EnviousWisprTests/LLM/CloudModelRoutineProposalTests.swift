@@ -119,7 +119,8 @@ struct CloudModelRoutineProposalTests {
   }
 
   static func publicList(_ inputs: Inputs) throws -> Data {
-    try Data(contentsOf: inputs.output.appendingPathComponent("website/public/cloud-models.json"))
+    try Data(
+      contentsOf: inputs.output.appendingPathComponent("website/public/cloud-models-v2.json"))
   }
 
   // MARK: - Tests
@@ -130,7 +131,7 @@ struct CloudModelRoutineProposalTests {
     let receipt = await CloudModelRoutine.run(
       keys: H.keys, list: H.seed, observedAt: H.observedAt,
       transports: H.vendorsWithNewModels().transports,
-      provenance: .from(environment: Self.environment(sourceSHA: base)))
+      provenance: .from(environment: Self.environment(sourceSHA: base)), probeFastMode: false)
     let inputs = try Self.inputs(receipt, sourceSHA: base)
 
     let generated = try Self.generate(inputs, base: base)
@@ -165,7 +166,7 @@ struct CloudModelRoutineProposalTests {
     let edited = String(decoding: proposed, as: UTF8.self).replacingOccurrences(
       of: "\"recommended\": false", with: "\"recommended\": true")
     for path in [
-      "website/public/cloud-models.json", "Sources/EnviousWispr/Resources/cloud-models.json",
+      "website/public/cloud-models-v2.json", "Sources/EnviousWispr/Resources/cloud-models-v2.json",
     ] {
       try Data(edited.utf8).write(to: inputs.output.appendingPathComponent(path))
     }
@@ -184,7 +185,7 @@ struct CloudModelRoutineProposalTests {
     let receipt = await CloudModelRoutine.run(
       keys: H.keys, list: H.seed, observedAt: H.observedAt,
       transports: vendors.transports,
-      provenance: .from(environment: Self.environment(sourceSHA: base)))
+      provenance: .from(environment: Self.environment(sourceSHA: base)), probeFastMode: false)
     let inputs = try Self.inputs(receipt, sourceSHA: base)
     let generated = try Self.generate(inputs, base: base)
     #expect(generated.status == 0, "\(generated.output)")
@@ -220,7 +221,7 @@ struct CloudModelRoutineProposalTests {
     let receipt = await CloudModelRoutine.run(
       keys: H.keys, list: H.seed, observedAt: H.observedAt,
       transports: vendors.transports,
-      provenance: .from(environment: Self.environment(sourceSHA: base)))
+      provenance: .from(environment: Self.environment(sourceSHA: base)), probeFastMode: false)
     #expect(
       sent.settings(.openAI) == [
         "omit/include", "omit/omit", "omit/omit", "omit/omit", "none/include", "none/include",
@@ -248,18 +249,21 @@ struct CloudModelRoutineProposalTests {
     return vendors
   }
 
-  /// A throwaway repository whose one commit holds the fixed retirement list in both copies, in
-  /// the canonical form, so Python checks the real base binding without the live seed.
+  /// A throwaway repository whose one commit holds the fixed retirement list in the three list
+  /// files, in the canonical form, so Python checks the real base binding without the live seed.
   struct Fixed {
     typealias P = CloudModelRoutineProposalTests
     let repo: URL
     let base: String
     let list: CloudModelList
 
-    func run(_ transports: CloudModelRoutine.Transports) async -> CloudModelRoutineReceipt {
+    func run(
+      _ transports: CloudModelRoutine.Transports, probeFastMode: Bool = false
+    ) async -> CloudModelRoutineReceipt {
       await CloudModelRoutine.run(
         keys: H.keys, list: list, observedAt: H.observedAt, transports: transports,
-        provenance: .from(environment: P.environment(sourceSHA: base)))
+        provenance: .from(environment: P.environment(sourceSHA: base)),
+        probeFastMode: probeFastMode)
     }
 
     func operations(_ receipt: CloudModelRoutineReceipt) throws -> (String?, [String]) {
@@ -275,11 +279,15 @@ struct CloudModelRoutineProposalTests {
   static func fixed() throws -> Fixed {
     let repo = TestTemporaryDirectory.url.appendingPathComponent("cloud-model-\(UUID().uuidString)")
     let script = """
-      import json, os, subprocess, sys
-      repo, text = sys.argv[1], json.dumps(json.loads(sys.argv[2]), indent=2) + "\\n"
+      import importlib.util, json, os, subprocess, sys
+      spec = importlib.util.spec_from_file_location("validate_list", sys.argv[3])
+      validate = importlib.util.module_from_spec(spec)
+      spec.loader.exec_module(validate)
+      repo, v2 = sys.argv[1], validate.canonical_bytes(json.loads(sys.argv[2]))
       for path in ("website/public", "Sources/EnviousWispr/Resources"):
           os.makedirs(f"{repo}/{path}")
-          open(f"{repo}/{path}/cloud-models.json", "w").write(text)
+          open(f"{repo}/{path}/cloud-models-v2.json", "wb").write(v2)
+      open(f"{repo}/website/public/cloud-models.json", "wb").write(validate.derive_v1(v2))
       git = ["git", "-C", repo, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
              "-c", "user.name=t", "-c", "user.email=t@example.com"]
       for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "list"]):
@@ -287,9 +295,11 @@ struct CloudModelRoutineProposalTests {
       print(subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True,
                            text=True).stdout.strip())
       """
-    let ran = try run("python3", ["-c", script, repo.path, H.retirementListJSON])
+    let validator = repoRoot.appendingPathComponent("scripts/cloud-models/validate-list.py").path
+    let ran = try run("python3", ["-c", script, repo.path, H.retirementListJSON, validator])
     try #require(ran.status == 0, "\(ran.output)")
-    let bytes = try Data(contentsOf: repo.appendingPathComponent("website/public/cloud-models.json"))
+    let bytes = try Data(
+      contentsOf: repo.appendingPathComponent("website/public/cloud-models-v2.json"))
     return Fixed(
       repo: repo, base: ran.output.trimmingCharacters(in: .whitespacesAndNewlines),
       list: try #require(H.list(bytes)))
@@ -300,7 +310,7 @@ struct CloudModelRoutineProposalTests {
     let fixed = try Self.fixed()
     let omitting = { H.vendorsWithNewModels(omitting: ["gpt-4.1-mini"], list: fixed.list) }
     let receipt = await fixed.run(Self.retiring(omitting()).transports)
-    #expect(receipt.schema == 2 && receipt.outcome == "success")
+    #expect(receipt.schema == 3 && receipt.outcome == "success")
     let inputs = try Self.inputs(receipt, sourceSHA: fixed.base, repo: fixed.repo)
     #expect(try Self.generate(inputs, base: fixed.base).status == 0)
     let list = try #require(H.list(try Self.publicList(inputs)))
@@ -349,12 +359,34 @@ struct CloudModelRoutineProposalTests {
     #expect(outcome == "nochange" && operations.isEmpty)
   }
 
+  @Test("a real fast-probe receipt: a served echo sets fast mode; a refusal or a standard tier does not")
+  func fastProbeRoundTrip() async throws {
+    let fixed = try Self.fixed()
+    let vendors = H.vendorsWithNewModels(newModels: false, list: fixed.list)
+    vendors.responder = H.fastLane(
+      openAI: ["gpt-4.1-mini": "priority", "gpt-4o": "default"], claudeRefuses: true)
+    let receipt = await fixed.run(vendors.transports, probeFastMode: true)
+    #expect(receipt.schema == 3 && receipt.outcome == "success")
+    // One probe per eligible row: no probe for the Responses-only OpenAI row or for Gemini.
+    #expect(
+      receipt.fastProbes.map { "\($0.id) \($0.verdict.rawValue)" } == [
+        "gpt-4.1-mini fast", "gpt-4o unknown", "claude-opus-4-1 notFast",
+      ])
+    let (outcome, operations) = try fixed.operations(receipt)
+    #expect(outcome == "success" && operations == ["fastMode gpt-4.1-mini"])
+    let inputs = try Self.inputs(receipt, sourceSHA: fixed.base, repo: fixed.repo)
+    #expect(try Self.generate(inputs, base: fixed.base).status == 0)
+    let list = try #require(H.list(try Self.publicList(inputs)))
+    #expect(list.models.filter(\.fastMode).map(\.id) == ["gpt-4.1-mini"])
+    #expect(try Self.check(inputs, base: fixed.base).status == 0)
+  }
+
   @Test("a receipt without GitHub provenance is refused and writes nothing")
   func missingProvenanceRefused() async throws {
     let base = try Self.head()
     let receipt = await CloudModelRoutine.run(
       keys: H.keys, list: H.seed, observedAt: H.observedAt,
-      transports: H.vendorsWithNewModels().transports, provenance: .from(environment: [:]))
+      transports: H.vendorsWithNewModels().transports, provenance: .from(environment: [:]), probeFastMode: false)
     let inputs = try Self.inputs(receipt, sourceSHA: base)
     let generated = try Self.generate(inputs, base: base)
     #expect(generated.status == 1)

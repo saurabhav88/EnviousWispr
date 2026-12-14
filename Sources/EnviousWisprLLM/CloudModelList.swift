@@ -2,7 +2,7 @@ import CryptoKit
 import EnviousWisprCore
 import Foundation
 
-/// #4353 D6: the cloud model list, `website/public/cloud-models.json` schema 1, validated.
+/// #4353 D6: the cloud model list, `website/public/cloud-models-v2.json` schema 2 (#5393), validated.
 ///
 /// The only way to get a value is `CloudModelList.validated(from:)`, which checks the WHOLE
 /// document and returns a typed failure for anything it does not accept: a policy document is
@@ -47,6 +47,10 @@ public struct CloudModelList: Sendable, Equatable {
     public let supportsChatCompletions: Bool
     public let allowsFileBatch: Bool
     public let medianPolishMs: Int?
+    /// #5393: the weekly routine saw this model answer a request for the provider's fast lane
+    /// in that lane. Only OpenAI Chat Completions rows and Claude rows can carry it; the
+    /// connectors own how the fast request is spelled.
+    public let fastMode: Bool
   }
 
   /// The closed request vocabulary, one case per provider so a field can never belong to the
@@ -81,7 +85,9 @@ public struct CloudModelList: Sendable, Equatable {
 
   // MARK: - Bounds (the Python validator states the same numbers)
 
-  public static let supportedSchema = 1
+  /// #5393: schema 2 adds `fastMode`. Installed apps read schema 1 from `cloud-models.json`,
+  /// which the publisher derives from this document by dropping `fastMode`.
+  public static let supportedSchema = 2
   public static let maxDocumentBytes = 262_144
   public static let maxRows = 500
   public static let maxIDScalars = 100
@@ -94,7 +100,7 @@ public struct CloudModelList: Sendable, Equatable {
   static let topLevelKeys: Set<String> = ["schema", "updated", "models"]
   static let rowKeys: Set<String> = [
     "provider", "id", "released", "recommended", "hidden", "hiddenReason", "displayName",
-    "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs",
+    "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs", "fastMode",
   ]
   static let requiredRowKeys: Set<String> = [
     "provider", "id", "recommended", "hidden", "request", "supportsChatCompletions",
@@ -204,11 +210,22 @@ public struct CloudModelList: Sendable, Equatable {
     if provider != .openAI, supportsChat {
       throw fail("\(path).supportsChatCompletions must be false for \(providerName)")
     }
+    // #5393: one spelling for "fast": present and true. A fast request needs today's request
+    // as its fallback, so an OpenAI row must be a Chat Completions row; Gemini has no switch.
+    let fastMode = row["fastMode"] != nil
+    if fastMode {
+      guard try boolean(row["fastMode"], at: "\(path).fastMode") else {
+        throw fail("\(path).fastMode is present only as true")
+      }
+      guard provider == .claude || (provider == .openAI && supportsChat) else {
+        throw fail("\(path).fastMode is only for Claude and OpenAI Chat Completions rows")
+      }
+    }
     return Row(
       provider: provider, id: id, released: released, recommended: recommended, hidden: hidden,
       hiddenReason: hiddenReason, displayName: displayName, request: request,
       supportsChatCompletions: supportsChat, allowsFileBatch: allowsFileBatch,
-      medianPolishMs: median)
+      medianPolishMs: median, fastMode: fastMode)
   }
 
   private static func validateRequest(

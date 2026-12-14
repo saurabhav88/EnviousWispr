@@ -415,9 +415,24 @@ class Hides(Case):
                                   result["evidence"]["proposal"]), ("verified", int(adds), "success", True))
                 git(self.remote, "branch", "-D", workflow.branch_name("101", "1"))
 
+    def test_fast_mode_changes_name_themselves_in_title_and_body(self):
+        """#5393: a fast-only proposal says what changed; a mixed one keeps the add and hide text."""
+        fast = [{"op": "fastMode", "provider": "openAI", "id": "gpt-a", "fastMode": True},
+                {"op": "fastMode", "provider": "claude", "id": "claude-a", "fastMode": False}]
+        result = {"operations": fast, "outcome": "success", "receiptSHA256": "r", "listSHA256": "l"}
+        facts = {"runID": "101", "runAttempt": "1", "sourceSHA": "s", "repository": "o/r"}
+        self.assertEqual(workflow.change_summary(result), "update fast mode for 2 model(s)")
+        body = workflow.pr_body(result, facts).decode()
+        self.assertIn("- `openAI/gpt-a`: fast mode on\n- `claude/claude-a`: fast mode off\n", body)
+        self.assertNotIn("New models", body)
+        mixed = dict(result, operations=[{"op": "hide", "provider": "openAI", "id": "gpt-b"}] + fast)
+        self.assertEqual(workflow.change_summary(mixed),
+                         "hide 1 model(s), update fast mode for 2 model(s)")
+
     def test_frozen_pre_change_evidence_replays_byte_for_byte(self):
-        """Evidence made by the pre-#5339 code (b0b2ccfc7) at a fixed commit: verify-run's own
-        byte comparisons of result.json, the list and pr-body.md must still pass."""
+        """Evidence made by the pre-#5339 code (b0b2ccfc7) at a fixed commit whose tree holds only
+        the schema-1 list files: verify-run's own byte comparisons of result.json, the list and
+        pr-body.md must still pass, so a run measured before #5393 and read after it verifies."""
         frozen = ROOT / "scripts/cloud-models/fixtures/routine-before-5339"
         repo = self.root / "frozen"
         repo.mkdir()
@@ -425,8 +440,15 @@ class Hides(Case):
         identity = {f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER") for what, value in
                     (("NAME", "routine-fixture"), ("EMAIL", "fixture@example.invalid"),
                      ("DATE", "2026-11-01T00:00:00Z"))}
+        base = (frozen / "base-list.json").read_bytes()
+        for relative in (workflow.PUBLIC_V1, "Sources/EnviousWispr/Resources/cloud-models.json"):
+            (repo / relative).parent.mkdir(parents=True, exist_ok=True)
+            (repo / relative).write_bytes(base)
         with unittest.mock.patch.dict(os.environ, identity):
-            self.commit = propose_test.commit_list(repo, (frozen / "base-list.json").read_bytes())
+            git(repo, "add", "-A")
+            git(repo, "commit", "-q", "-m", "list")
+        self.commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True,
+                                     capture_output=True).stdout.decode().strip()
         for name in ("add", "nochange"):
             with self.subTest(name=name):
                 files = {f.name: f.read_bytes() for f in (frozen / name).iterdir()}
@@ -569,7 +591,7 @@ class HeadAndBase(Case):
         git(pr, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "extra")
         event["pull_request"]["head"]["sha"] = git(pr, "rev-parse", "HEAD")
         self.refused(lambda: workflow.check_pr(event, github, BOT, self.repo, pr, self.root / "w3"),
-                     "other than the two list copies")
+                     "other than the three list files")
 
 
     def test_hide_pr_passes_and_altered_bytes_or_a_moved_base_list_are_refused(self):
