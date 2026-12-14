@@ -1,5 +1,4 @@
 import AppKit
-import EnviousWisprCore
 import Observation
 
 /// Owns the main-window bridge, Setup entry points and application activation policy.

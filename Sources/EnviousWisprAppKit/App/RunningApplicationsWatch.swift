@@ -42,6 +42,7 @@ final class RunningApplicationsWatch {
   /// Gone pids whose bundle ID read `nil` in the latest match.
   private var unclassified: Set<pid_t> = []
   /// Held for the watch's lifetime; releasing it ends the KVO subscription.
+  // periphery:ignore - lifetime keep: the stored token is what keeps the subscription alive
   private var observation: AnyObject?
 
   /// Watches the pids of running apps with `bundleIdentifier`, except `excluding`. The bundle ID

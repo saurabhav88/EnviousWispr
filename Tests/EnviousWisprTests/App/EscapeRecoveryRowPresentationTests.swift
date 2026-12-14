@@ -167,8 +167,9 @@ struct EscapeRecoveryRowPresentationTests {
   func keepPolicy(isHeld: Bool, inFlight: Bool, expected: Bool) {
     let row = isHeld ? held(ago: 3600) : Transcript(text: "ordinary")
     #expect(
-      EscapeRecoveryRowPresentation.allowsKeep(for: row, now: now, dictationInFlight: inFlight)
-        == expected)
+      EscapeRecoveryRowPresentation.allowsKeep(
+        escapeRecoveredAt: row.escapeRecoveredAt, takeID: row.escapeRecoveryTakeID, now: now,
+        dictationInFlight: inFlight) == expected)
   }
 
   @Test("Keep is refused for rows it does not apply to")
@@ -179,8 +180,9 @@ struct EscapeRecoveryRowPresentationTests {
       held(ago: window + 1),
     ] {
       #expect(
-        EscapeRecoveryRowPresentation.allowsKeep(for: row, now: now, dictationInFlight: false)
-          == false)
+        EscapeRecoveryRowPresentation.allowsKeep(
+          escapeRecoveredAt: row.escapeRecoveredAt, takeID: row.escapeRecoveryTakeID, now: now,
+          dictationInFlight: false) == false)
     }
   }
 

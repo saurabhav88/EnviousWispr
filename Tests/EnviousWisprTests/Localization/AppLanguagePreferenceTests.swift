@@ -113,11 +113,11 @@ struct AppLanguagePreferenceTests {
   func languageAtNextLaunch() {
     let (preference, _, suite) = Self.preference()
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-    #expect(preference.languageAtNextLaunch(systemPreferences: ["de-DE", "en-US"]) == "de")
-    #expect(preference.languageAtNextLaunch(systemPreferences: ["fr-FR", "en-US"]) == "en")
-    #expect(preference.languageAtNextLaunch(systemPreferences: ["fr-FR"]) == "en")
+    #expect(preference.language(forChoice: preference.choice, systemPreferences: ["de-DE", "en-US"]) == "de")
+    #expect(preference.language(forChoice: preference.choice, systemPreferences: ["fr-FR", "en-US"]) == "en")
+    #expect(preference.language(forChoice: preference.choice, systemPreferences: ["fr-FR"]) == "en")
     preference.choose("de")
-    #expect(preference.languageAtNextLaunch(systemPreferences: ["en-US"]) == "de")
+    #expect(preference.language(forChoice: preference.choice, systemPreferences: ["en-US"]) == "de")
     // The picker's own selection, before anything is saved.
     #expect(preference.language(forChoice: nil, systemPreferences: ["en-US"]) == "en")
     #expect(preference.language(forChoice: "fr", systemPreferences: ["de-DE"]) == "de")
@@ -131,7 +131,7 @@ struct AppLanguagePreferenceTests {
     defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
     defaults.set(stored, forKey: "AppleLanguages")
     #expect(preference.choice == "de")
-    #expect(preference.languageAtNextLaunch(systemPreferences: ["en-US"]) == "de")
+    #expect(preference.language(forChoice: preference.choice, systemPreferences: ["en-US"]) == "de")
   }
 
   @Test("Each language is named in its own language")

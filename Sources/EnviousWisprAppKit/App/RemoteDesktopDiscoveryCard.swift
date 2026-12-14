@@ -265,9 +265,7 @@ final class RemoteDesktopDiscoveryPresenter {
   }
 
   #if DEBUG
-    var isPendingForTesting: Bool { pending != nil }
     var isShowingForTesting: Bool { current != nil }
-    var hasShownThisLaunchForTesting: Bool { shownThisLaunch }
   #endif
 
   static func appLog(_ message: String) {

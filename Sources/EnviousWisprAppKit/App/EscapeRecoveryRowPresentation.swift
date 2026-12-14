@@ -92,13 +92,7 @@ enum EscapeRecoveryRowPresentation {
   ///
   /// Unconditionally in-flight-guarded, because Keep exists only for a held row:
   /// there is no ordinary-row behaviour to preserve.
-  static func allowsKeep(for transcript: Transcript, now: Date, dictationInFlight: Bool) -> Bool {
-    allowsKeep(
-      escapeRecoveredAt: transcript.escapeRecoveredAt, takeID: transcript.escapeRecoveryTakeID, now: now,
-      dictationInFlight: dictationInFlight)
-  }
-
-  /// The same decision from the two fields it reads (#4609).
+  /// Decided from the two fields it reads (#4609).
   static func allowsKeep(escapeRecoveredAt: Date?, takeID: String?, now: Date, dictationInFlight: Bool) -> Bool {
     guard case .held = badge(escapeRecoveredAt: escapeRecoveredAt, takeID: takeID, now: now) else { return false }
     return !dictationInFlight
