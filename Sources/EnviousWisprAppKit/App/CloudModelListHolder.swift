@@ -34,7 +34,7 @@ final class CloudModelListHolder {
 
   /// Builds the store from the app's bundled copy and the Application Support file.
   static func live() -> CloudModelListHolder {
-    let bundled = Bundle.main.url(forResource: "cloud-models", withExtension: "json")
+    let bundled = Bundle.main.url(forResource: "cloud-models-v2", withExtension: "json")
       .flatMap { try? Data(contentsOf: $0) }
     let client = CloudModelListClient()
     let store = CloudModelListStore(

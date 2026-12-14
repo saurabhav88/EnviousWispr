@@ -443,14 +443,15 @@ jobs:
 
       # #4353 D6: the cloud model list the app fetches and bundles. Offline: the validator's own
       # shared fixtures first (both valid and invalid, plus generated bounds), then both committed
-      # copies, which must be valid and byte-identical. Every failure exits nonzero, a missing file
+      # copies, which must be valid and byte-identical, and the schema-1 copy installed older apps
+      # read, which must be the one derived from them (#5393). Every failure exits nonzero, a missing file
       # included. This proves the JSON contract only; `CloudModelListTests` (the Swift parser on the
       # same fixtures and the seed) runs in the full local lane, not in the fixed critical bundle.
       - name: Cloud model list (offline)
         if: steps.changes.outputs.needs_website == 'true'
         run: |
           python3 -I scripts/cloud-models/validate-list.py --self-test
-          python3 -I scripts/cloud-models/validate-list.py --same website/public/cloud-models.json Sources/EnviousWispr/Resources/cloud-models.json
+          python3 -I scripts/cloud-models/validate-list.py --same website/public/cloud-models-v2.json Sources/EnviousWispr/Resources/cloud-models-v2.json website/public/cloud-models.json
 
 
   # #4353 PR 5: a PR opened by the cloud model routine's App must be exactly what its
@@ -514,7 +515,8 @@ jobs:
           python3 -I trusted/scripts/cloud-models/workflow.py check-pr \
             --event "$GITHUB_EVENT_PATH" --trusted trusted --pr pr --work "$RUNNER_TEMP/routine-check"
           python3 -I trusted/scripts/cloud-models/validate-list.py --same \
-            pr/website/public/cloud-models.json pr/Sources/EnviousWispr/Resources/cloud-models.json
+            pr/website/public/cloud-models-v2.json pr/Sources/EnviousWispr/Resources/cloud-models-v2.json \
+            pr/website/public/cloud-models.json
 
   # A PR adding more than a floor of test lines and touching core-path source
   # (CORE_PATHS in the script, founder 2026-10-19) must name how those tests are

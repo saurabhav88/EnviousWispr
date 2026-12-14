@@ -1,6 +1,6 @@
 # Cloud model routine, Stage 2 (#4353 PR 5)
 
-Stage 1 is `.github/workflows/cloud-models-sweep.yml`. Each week it tests new OpenAI, Claude and Gemini models through the shipped app connectors and opens one list-only PR, from the routine's GitHub App, with the rows that passed and the rows it hides. Stage 2 is a separate Claude Code cloud routine (Sonnet 5.5). It checks that PR against the run's own evidence, merges it when every gate passes and keeps one durable record per Stage 1 run. This is not a Worker; nothing here is deployed with `wrangler`.
+Stage 1 is `.github/workflows/cloud-models-sweep.yml`. Each week it tests new OpenAI, Claude and Gemini models through the shipped app connectors and opens one list-only PR, from the routine's GitHub App, with the rows that passed, the rows it hides and the fast-mode flags it changes. Stage 2 is a separate Claude Code cloud routine (Sonnet 5.5). It checks that PR against the run's own evidence, merges it when every gate passes and keeps one durable record per Stage 1 run. This is not a Worker; nothing here is deployed with `wrangler`.
 
 | Piece | Where |
 |---|---|
@@ -12,6 +12,8 @@ Stage 1 is `.github/workflows/cloud-models-sweep.yml`. Each week it tests new Op
 | Trust boundaries, artifacts, App identity | `scripts/cloud-models/README.md` |
 
 The routine adds rows for new models and hides a listed row when, in the same run, the provider's complete catalog lacks it and one test call answers HTTP 404 (#5339, superseding founder decision 14 for hiding). A hidden row loses Recommended and gets the reason "<Provider> no longer offers this model (checked <date>)." The routine never deletes, un-hides or otherwise edits a row. A user with a hidden model saved keeps it; the app's "no longer works" card handles it.
+
+Since #5393 (founder 2026-12-14) each visible listed OpenAI row with Chat Completions and each visible Claude row the catalog still lists gets one fast-lane test call per run (input 0, the row's own setting, no retries; at most 45 calls on today's list). The routine sets `fastMode: true` when the reply says the fast lane answered (OpenAI `service_tier` `fast` or `priority`, Claude `usage.speed` `fast`) and clears it only when the provider refuses the fast lane for that model. Any other reply changes nothing. The app's Faster polish setting reads this flag; the app ships no compiled list of fast models. A PR now changes three files: `website/public/cloud-models-v2.json`, its bundled copy, and `website/public/cloud-models.json`, the schema-1 copy older apps read, which `validate-list.py` `derive_v1` builds.
 
 ## Status: ACTIVATION IN PROGRESS
 
@@ -114,7 +116,7 @@ Proven in the cloud (activation run 3, session `cse_018PEvKK1gHsLY4GBHU5GU6N`, 2
 **Output:** a JSON object (schema 1), on stdout and in `<work>/verify-run.json`. It holds:
 - `status` and `reason`
 - `run`: id, attempt, source SHA, event, `createdAt` (the run's creation), `completedAt` (when this attempt's last job finished, or `null` when GitHub does not report it for every job), run status and conclusion, and the `sweep` and `publish` job conclusions
-- `evidence`: artifact, receipt hash, list hash and `proposal` (true when the evidence adds rows, hides rows, or both)
+- `evidence`: artifact, receipt hash, list hash and `proposal` (true when the evidence adds rows, hides rows, changes fast mode, or a mix)
 - `receipt`: `providers`, `candidates`, `added` (additions only), `failed` and `outcome` (the evidence outcome)
 - `runOutcome`: the outcome for the run-log receipt (see "Field meanings"); `null` when the result is `temporary` or `refused`
 - `measured`: whether the counts come from authenticated measurement evidence

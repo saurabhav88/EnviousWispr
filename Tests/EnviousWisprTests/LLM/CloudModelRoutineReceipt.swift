@@ -11,8 +11,9 @@ import Foundation
 /// reply text, header, key or raw provider error. It is NOT publication-ready: binding the
 /// receipt to the exact proposed list bytes is the proposal step's job (Chunk 6).
 struct CloudModelRoutineReceipt: Encodable {
-  /// 2 since #5339: the ledger arrays may carry `retirement` exchanges.
-  static let schema = 2
+  /// 2 since #5339: the ledger arrays may carry `retirement` exchanges. 3 since #5393: they may
+  /// carry `fast` exchanges, and `fastProbes` names each probed row's verdict.
+  static let schema = 3
 
   struct Provenance: Encodable {
     let repository: String?
@@ -77,6 +78,13 @@ struct CloudModelRoutineReceipt: Encodable {
     let resolution: [CloudModelRoutine.VariantResolution]?
   }
 
+  /// #5393: one listed row's fast probe. `propose.py` re-derives the verdict from the ledger.
+  struct FastProbe: Encodable {
+    let provider: String
+    let id: String
+    let verdict: CloudModelRoutine.FastVerdict
+  }
+
   struct ExcludedModel: Encodable {
     let id: String
     /// A `LLMModelDiscovery.CatalogExclusion` raw value.
@@ -108,6 +116,7 @@ struct CloudModelRoutineReceipt: Encodable {
   /// classification and never upgrades `failure` or `partial`.
   let outcome: String
   let providers: [ProviderResult]
+  let fastProbes: [FastProbe]
   let calls: [CloudModelRoutineCalls.ExchangeRecord]
   /// One entry per granted physical exchange, in send order.
   let physicalRequests: [CloudModelRoutine.PhysicalRequestEvidence]
@@ -142,8 +151,11 @@ extension CloudModelRoutine {
 
   /// One routine run over the three providers, serially. Requires all keys (the caller
   /// checks `Keys.from(environment:)` first, before any request).
+  /// `probeFastMode` (#5393) has no default: the weekly sweep passes true; a test of another
+  /// phase passes false so the listed rows' fast probes do not enter its counts.
   static func run(
-    keys: Keys, list: CloudModelList, observedAt: Date, transports: Transports, provenance: CloudModelRoutineReceipt.Provenance
+    keys: Keys, list: CloudModelList, observedAt: Date, transports: Transports,
+    provenance: CloudModelRoutineReceipt.Provenance, probeFastMode: Bool
   ) async -> CloudModelRoutineReceipt {
     let meter = Meter()
     let keychain = keys.keychain
@@ -151,6 +163,7 @@ extension CloudModelRoutine {
     var catalogFailed = false
     var anyCandidateFailed = false
     var anyProposal = false
+    var fastProbes: [CloudModelRoutineReceipt.FastProbe] = []
 
     for provider in [LLMProvider.openAI, .claude, .gemini] {
       let discovery = LLMModelDiscovery(cloudModelList: list, transport: transports.catalog)
@@ -195,6 +208,20 @@ extension CloudModelRoutine {
             anyProposal = true
           }
         }
+        // #5393: one fast probe per visible listed row the catalog still lists (an absent row
+        // is the retirement probe's), OpenAI rows only where Chat Completions is the request.
+        for row in probeFastMode
+          ? fastProbeRows(provider: provider, list: list, absent: Set(absent)) : []
+        {
+          guard
+            let verdict = await probeFast(
+              row, keychain: keychain, list: list, meter: meter, transports: transports)
+          else { continue }
+          fastProbes.append(.init(provider: provider.rawValue, id: row.id, verdict: verdict))
+          if (verdict == .fast && !row.fastMode) || (verdict == .notFast && row.fastMode) {
+            anyProposal = true
+          }
+        }
       }
 
       providers.append(
@@ -224,11 +251,22 @@ extension CloudModelRoutine {
       inputs: inputs.map {
         .init(id: $0.id, sha256: CloudModelRoutineReceipt.sha256(Data($0.text.utf8)))
       },
-      outcome: outcome, providers: providers, calls: ledger.records,
+      outcome: outcome, providers: providers, fastProbes: fastProbes, calls: ledger.records,
       physicalRequests: meter.requestEvidence,
       logicalCalls: ledger.logicalCount, physicalExchanges: ledger.physicalCount,
       unrecordedExchanges: ledger.unrecordedCount, refusals: meter.refusals,
       publicationReady: false)
+  }
+
+  /// #5393: the rows a run fast-probes for `provider`, in list order.
+  static func fastProbeRows(
+    provider: LLMProvider, list: CloudModelList, absent: Set<String>
+  ) -> [CloudModelList.Row] {
+    guard provider == .openAI || provider == .claude else { return [] }
+    return list.models.filter {
+      $0.provider == provider && !$0.hidden && !absent.contains($0.id)
+        && (provider == .claude || $0.supportsChatCompletions)
+    }
   }
 
   /// #5339: one send of input 0 with a listed row's own setting, retries off. True when the

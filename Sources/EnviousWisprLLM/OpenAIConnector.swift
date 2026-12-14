@@ -22,6 +22,9 @@ public struct OpenAIConnector: TranscriptPolisher {
   /// request this connector sends, including a strip-and-retry rebuild, reads its policy here.
   private let cloudModelList: CloudModelList?
   private let baseURL = "https://api.openai.com/v1/chat/completions"
+  /// #5393: Faster polish only. OpenAI's fast lane answers measurably sooner here than on
+  /// Chat Completions (median 0.62-0.66 s against 0.94-1.08 s, gpt-6-luna, 2026-12-14).
+  private let responsesURL = "https://api.openai.com/v1/responses"
 
   /// Params the strip-retry may remove after a qualifying 400. Never
   /// `model`/`messages` — they are the request itself. `max_completion_tokens`
@@ -78,7 +81,41 @@ public struct OpenAIConnector: TranscriptPolisher {
       ["role": "user", "content": text],
     ]
 
-    return try await performWithRetry(apiKey: apiKey, messages: messages, config: config)
+    // #5393: Faster polish. One fast-lane send first; on any miss the standard request below
+    // answers, under the same call number.
+    guard let fast = config.fastAttempt else {
+      return try await performWithRetry(apiKey: apiKey, messages: messages, config: config)
+    }
+    let callNumber = LLMNetworkSession.shared.nextCallNumber()
+    let outcome: FastPolishOutcome
+    var detail: String?
+    if FastModeRefusals.contains(.openAI, model: config.model) {
+      outcome = .refused
+    } else {
+      let send: @Sendable () async throws -> FastSendResult = { [self] in
+        try await fastSend(
+          apiKey: apiKey, messages: messages, config: config, callNumber: callNumber)
+      }
+      switch try await FastAttemptRunner.run(budgetSeconds: fast.budgetSeconds, send: send) {
+      case .success(let answer):
+        let served: FastPolishOutcome = answer.served ? .served : .notServed
+        FastAttemptRunner.log(provider: "openai", model: config.model, outcome: served, detail: nil)
+        return answer.0.with(fastPolish: served)
+      case .failure(.refused):
+        FastModeRefusals.record(.openAI, model: config.model)
+        outcome = .refused
+      case .failure(.notServed(let why)):
+        outcome = .notServed
+        detail = why
+      }
+    }
+    FastAttemptRunner.log(provider: "openai", model: config.model, outcome: outcome, detail: detail)
+    // A Faster polish that falls back asks for standard speed outright: an omitted tier would
+    // take the OpenAI project's own default, which may be the paid fast lane.
+    let result = try await performWithRetry(
+      apiKey: apiKey, messages: messages, config: config, callNumber: callNumber,
+      serviceTier: Self.standardServiceTier)
+    return result.with(fastPolish: outcome)
   }
 
   public func polish(
@@ -115,7 +152,8 @@ public struct OpenAIConnector: TranscriptPolisher {
     config: LLMProviderConfig,
     list: CloudModelList?,
     messages: [[String: String]],
-    omitting: Set<String> = []
+    omitting: Set<String> = [],
+    serviceTier: String? = nil
   ) -> [String: Any] {
     let capabilities = LLMProvider.openAI.modelCapabilities(model: config.model, list: list)
 
@@ -124,6 +162,10 @@ public struct OpenAIConnector: TranscriptPolisher {
       "messages": messages,
       "store": false,
     ]
+    // #5393: set only by a Faster polish fallback. Nil keeps today's body byte for byte.
+    if let serviceTier {
+      body["service_tier"] = serviceTier
+    }
     // #1710: only `.capped` serializes a limit; `.providerDefault` sends
     // none, so the provider's own per-model maximum applies.
     if case .capped(let value) = config.outputTokens {
@@ -140,6 +182,161 @@ public struct OpenAIConnector: TranscriptPolisher {
       body["reasoning_effort"] = value
     }
     return body
+  }
+
+  /// #5393: OpenAI's request value for its standard lane.
+  static let standardServiceTier = "default"
+  /// #5393: OpenAI's request value for its fast lane.
+  static let fastServiceTier = "fast"
+  /// #5393: the reply echoes that mean the fast lane answered. Models up to GPT-5.6 echo
+  /// `priority` for a fast request (OpenAI Fast mode guide); later models echo `fast`.
+  static let servedEchoes: Set<String> = ["fast", "priority"]
+
+  /// #5393: the Responses API body for one fast-lane send. Same policy as
+  /// `makeRequestBody` (temperature, reasoning effort, output cap, memoized omissions), in
+  /// the Responses vocabulary, plus `service_tier: "fast"`.
+  static func makeResponsesRequestBody(
+    config: LLMProviderConfig,
+    list: CloudModelList?,
+    messages: [[String: String]],
+    omitting: Set<String> = []
+  ) -> [String: Any] {
+    let capabilities = LLMProvider.openAI.modelCapabilities(model: config.model, list: list)
+    var body: [String: Any] = [
+      "model": config.model,
+      "input": messages,
+      "store": false,
+      "service_tier": fastServiceTier,
+    ]
+    if case .capped(let value) = config.outputTokens {
+      body["max_output_tokens"] = value
+    }
+    if capabilities.temperaturePolicy == .include && !omitting.contains("temperature") {
+      body["temperature"] = config.temperature
+    }
+    if case .effort(let value) = config.thinking, !omitting.contains("reasoning_effort") {
+      body["reasoning"] = ["effort": value]
+    }
+    return body
+  }
+
+  /// #5393: one fast-lane send on the Responses API. No retries and no strip-and-retry: a
+  /// failure is the caller's cue to send the standard request. A 400 naming an allowlisted
+  /// param it sent is still learned, so the next Faster polish omits it.
+  func fastSend(
+    apiKey: String, messages: [[String: String]], config: LLMProviderConfig, callNumber: Int
+  ) async throws -> FastSendResult {
+    let omitting = Self.memoizedOmissions(model: config.model)
+    let body = Self.makeResponsesRequestBody(
+      config: config, list: cloudModelList, messages: messages, omitting: omitting)
+    guard let url = URL(string: responsesURL) else {
+      throw LLMError.requestFailed("Invalid OpenAI URL")
+    }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+    let collector = LLMTaskMetricsCollector()
+    var statusForLog = "fast_pending"
+    defer {
+      let line = LLMTaskMetricsCollector.format(
+        provider: "openai", model: config.model, callNumber: callNumber,
+        status: statusForLog, metrics: collector.metrics)
+      Task { await AppLogger.shared.log(line, level: .info, category: "LLM") }
+    }
+    let data: Data
+    let response: URLResponse
+    do {
+      (data, response) = try await requestExecutor(request, collector)
+    } catch {
+      statusForLog = "fast_error:\(Self.shortError(error))"
+      throw error
+    }
+    guard let http = response as? HTTPURLResponse else {
+      statusForLog = "fast_error:non_http_response"
+      throw LLMError.requestFailed("Invalid response")
+    }
+    statusForLog = "fast_\(http.statusCode)"
+    let bodyString = String(data: data, encoding: .utf8) ?? ""
+    guard http.statusCode == 200 else {
+      if http.statusCode == 400, Self.isFastLaneRefusal(errorBody: bodyString) {
+        return .refused
+      }
+      if http.statusCode == 400,
+        let param = Self.responsesStrippableParam(errorBody: bodyString, sentBody: body)
+      {
+        Self.recordOmission(model: config.model, param: param)
+      }
+      throw LLMError.classified(Self.classify(statusCode: http.statusCode, bodyString: bodyString))
+    }
+    do {
+      let parsed = try Self.parseResponsesSuccess(data: data)
+      return .answered(
+        LLMResult(polishedText: parsed.text),
+        served: parsed.serviceTier.map(Self.servedEchoes.contains) ?? false)
+    } catch {
+      statusForLog = "fast_error_after_200:\(Self.shortError(error))"
+      throw error
+    }
+  }
+
+  /// #5393: the weekly cloud model routine's fast probe: the same one send a Faster polish
+  /// makes first, with no fallback.
+  func fastProbe(envelope: PromptEnvelope, config: LLMProviderConfig) async throws -> FastSendResult {
+    let apiKey = try getAPIKey(config: config)
+    guard let pair = envelope.asSingleTurn() else {
+      throw LLMError.requestFailed("OpenAI fast probe needs a single-turn prompt envelope")
+    }
+    let messages: [[String: String]] = [
+      ["role": "system", "content": pair.system ?? ""], ["role": "user", "content": pair.user],
+    ]
+    return try await fastSend(
+      apiKey: apiKey, messages: messages, config: config,
+      callNumber: LLMNetworkSession.shared.nextCallNumber())
+  }
+
+  /// #5393: OpenAI's refusal of the fast lane for a model: HTTP 400 whose structured error
+  /// names `service_tier`. Any other 400 is not a refusal.
+  static func isFastLaneRefusal(errorBody: String) -> Bool {
+    guard let data = errorBody.data(using: .utf8),
+      let envelope = try? JSONDecoder().decode(OpenAIErrorEnvelope.self, from: data)
+    else { return false }
+    return envelope.error.param == "service_tier"
+  }
+
+  /// #5393: the Chat Completions name of an allowlisted param a Responses 400 rejected, when
+  /// that param was sent. Responses names reasoning effort `reasoning.effort`.
+  static func responsesStrippableParam(errorBody: String, sentBody: [String: Any]) -> String? {
+    var sent: Set<String> = []
+    if sentBody["temperature"] != nil { sent.insert("temperature") }
+    if sentBody["reasoning"] != nil { sent.insert("reasoning_effort") }
+    let renamed = errorBody.replacingOccurrences(
+      of: "\"reasoning.effort\"", with: "\"reasoning_effort\"")
+    return strippableParam(fromErrorBody: renamed, sentParams: sent)
+  }
+
+  /// #5393: a 200 from the Responses API. An `incomplete` answer (the output cap) is refused
+  /// before any text is read, as Chat Completions refuses `finish_reason: "length"`.
+  static func parseResponsesSuccess(data: Data) throws -> (text: String, serviceTier: String?) {
+    let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    if (json?["status"] as? String) == "incomplete" {
+      throw LLMError.classified(.outputTruncated)
+    }
+    guard let output = json?["output"] as? [[String: Any]] else {
+      throw LLMError.emptyResponse
+    }
+    let text =
+      output
+      .filter { $0["type"] as? String == "message" }
+      .flatMap { ($0["content"] as? [[String: Any]]) ?? [] }
+      .filter { $0["type"] as? String == "output_text" }
+      .compactMap { $0["text"] as? String }
+      .joined()
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { throw LLMError.emptyResponse }
+    return (text, json?["service_tier"] as? String)
   }
 
   private func makeRequest(
@@ -165,14 +362,17 @@ public struct OpenAIConnector: TranscriptPolisher {
     apiKey: String,
     messages: [[String: String]],
     config: LLMProviderConfig,
+    callNumber givenCallNumber: Int? = nil,
+    serviceTier: String? = nil,
     maxRetries defaultRetries: Int = LLMRetryPolicy.defaultMaxRetries,
     delays: [UInt64] = LLMRetryPolicy.defaultDelays
   ) async throws -> LLMResult {
     // Allocate the call number once per logical polish. Transient retries
     // AND shape-strip re-issues reuse the same number so logs never mistake
     // one logical polish for multiple independent calls; each physical
-    // request still emits its own metrics line via executeOnce.
-    let callNumber = LLMNetworkSession.shared.nextCallNumber()
+    // request still emits its own metrics line via executeOnce. A Faster polish
+    // fallback passes the number its fast send used (#5393).
+    let callNumber = givenCallNumber ?? LLMNetworkSession.shared.nextCallNumber()
     var lastError: Error?
     // #2641: what this attempt waited, so its outcome row can say so.
     var sleptBeforeAttempt: UInt64 = 0
@@ -200,7 +400,8 @@ public struct OpenAIConnector: TranscriptPolisher {
         while true {
           let omitting = Self.memoizedOmissions(model: config.model)
           let body = Self.makeRequestBody(
-            config: config, list: cloudModelList, messages: messages, omitting: omitting)
+            config: config, list: cloudModelList, messages: messages, omitting: omitting,
+            serviceTier: serviceTier)
           let sentStrippable = Self.strippableParams.filter { body[$0] != nil }
           let request = try makeRequest(apiKey: apiKey, body: body)
 

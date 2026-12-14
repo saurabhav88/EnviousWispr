@@ -174,8 +174,13 @@ enum CloudModelRoutine {
           }
         }
         let params = Self.strippableParamsSent(request, provider: provider)
+        let isFast = exchange.call.phase == .fast
+        let responsesAPI = request.url?.path == "/v1/responses"
         lock.withLock {
-          evidence.append(PhysicalRequestEvidence(id: exchange, sentOpenAIParams: params))
+          evidence.append(
+            PhysicalRequestEvidence(
+              id: exchange, sentOpenAIParams: params,
+              fastRequested: isFast ? Self.asksForFastLane(request, provider: provider) : nil))
         }
         do {
           let (data, response) = try await inner(request, collector)
@@ -184,7 +189,11 @@ enum CloudModelRoutine {
           try lock.withLock {
             try ledger.record(
               exchange, outcome: .replied(status: status),
-              usage: CloudModelRoutineCalls.usage(provider: provider, body: data))
+              usage: CloudModelRoutineCalls.usage(
+                provider: provider, body: data, responsesAPI: responsesAPI),
+              fastEcho: isFast
+                ? CloudModelRoutine.fastEcho(provider: provider, status: status, body: data).rawValue
+                : nil)
           }
           return (data, response)
         } catch let error as CloudModelRoutineCalls.Refusal {
@@ -193,6 +202,23 @@ enum CloudModelRoutine {
           try? lock.withLock { try ledger.record(exchange, outcome: .noReply, usage: nil) }
           throw error
         }
+      }
+    }
+
+    /// #5393: the request asks for the fast lane the way the shipped connector does: OpenAI
+    /// `service_tier: "fast"` on the Responses API, Claude `speed: "fast"`.
+    static func asksForFastLane(_ request: URLRequest, provider: LLMProvider) -> Bool {
+      guard let body = request.httpBody,
+        let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+      else { return false }
+      switch provider {
+      case .openAI:
+        return request.url?.path == "/v1/responses"
+          && object["service_tier"] as? String == OpenAIConnector.fastServiceTier
+      case .claude:
+        return object["speed"] as? String == ClaudeConnector.fastSpeed
+      case .gemini, .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none:
+        return false
       }
     }
 
@@ -208,6 +234,115 @@ enum CloudModelRoutine {
   struct PhysicalRequestEvidence: Encodable, Equatable, Sendable {
     let id: CloudModelRoutineCalls.PhysicalExchangeID
     let sentOpenAIParams: [String]
+    /// #5393: on a fast probe only, whether the request asked for the fast lane.
+    var fastRequested: Bool? = nil
+  }
+
+  // MARK: - Fast probe (#5393)
+
+  /// What a fast probe's reply said about the fast lane. Closed, so no provider text survives;
+  /// `propose.py` FAST_ECHOES is the same vocabulary.
+  enum FastEcho: String, Encodable, Sendable {
+    case fast, priority, `default`, flex, auto, standard
+    /// A 200 whose body carries no tier (OpenAI) or speed (Claude) field.
+    case absent
+    /// Any other value, a non-JSON body, a 200 the shipped connector would not use (cut off at
+    /// the output cap, empty, or declined), or a non-200 reply that is not a refusal.
+    case other
+    /// HTTP 400 that the shipped connector reads as a refusal of the fast lane.
+    case refused
+  }
+
+  static func fastEcho(provider: LLMProvider, status: Int, body: Data) -> FastEcho {
+    if status == 400 {
+      let text = String(decoding: body, as: UTF8.self)
+      let refused =
+        provider == .openAI
+        ? OpenAIConnector.isFastLaneRefusal(errorBody: text)
+        : ClaudeConnector.isFastLaneRefusal(errorBody: text)
+      return refused ? .refused : .other
+    }
+    guard status == 200,
+      let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+      usable(provider: provider, body: body)
+    else { return .other }
+    let value: Any? =
+      provider == .openAI
+      ? object["service_tier"] : (object["usage"] as? [String: Any])?["speed"]
+    guard let value else { return .absent }
+    guard let text = value as? String else { return .other }
+    return FastEcho(rawValue: text).flatMap { $0 == .absent || $0 == .other || $0 == .refused ? nil : $0 }
+      ?? .other
+  }
+
+  /// Whether the shipped connector's own success parser accepts a 200 body. A fast tier on a
+  /// reply the app would throw away proves nothing about the fast lane.
+  static func usable(provider: LLMProvider, body: Data) -> Bool {
+    if provider == .openAI { return (try? OpenAIConnector.parseResponsesSuccess(data: body)) != nil }
+    guard let parsed = try? ClaudeConnector.extractResponseText(from: body) else { return false }
+    return !parsed.truncated
+  }
+
+  /// The one verdict rule; `propose.py` `fast_verdict` is the same rule. Only an explicit
+  /// refusal clears a flag: OpenAI also echoes a standard tier when it downgrades a fast
+  /// request under load, so a standard echo proves nothing.
+  enum FastVerdict: String, Encodable, Sendable { case fast, notFast, unknown }
+
+  static func fastVerdict(provider: LLMProvider, status: Int?, echo: FastEcho?) -> FastVerdict {
+    let served: Set<FastEcho> = provider == .openAI ? [.fast, .priority] : [.fast]
+    if status == 200, let echo, served.contains(echo) { return .fast }
+    if status == 400, echo == .refused { return .notFast }
+    return .unknown
+  }
+
+  /// One fast probe of a listed row: input 0, the row's own setting, one send through the
+  /// shipped connector's fast operation. Returns the verdict the ledger's record supports, or
+  /// nil when nothing was sent (the ledger refused, which already fails the run).
+  static func probeFast(
+    _ row: CloudModelList.Row, keychain: KeychainManager, list: CloudModelList, meter: Meter,
+    transports: Transports
+  ) async -> FastVerdict? {
+    let provider = row.provider
+    guard provider == .openAI || provider == .claude,
+      let setting = CloudModelRoutineCalls.Setting(row.request, provider: provider),
+      let keyID = keyID(provider)
+    else { return nil }
+    do {
+      let call = CloudModelRoutineCalls.LogicalCallID(
+        provider: provider, model: row.id, setting: setting, phase: .fast, input: 0)
+      do { try meter.begin(call) } catch { return nil }
+      defer { meter.end() }
+      if provider == .openAI { OpenAIConnector.resetOmissions(model: row.id) }
+      var executor = meter.wrap(transports.polish(provider), provider: provider)
+      if let edit = transports.requestEdit {
+        let metered = executor
+        executor = { request, collector in try await metered(edit(request), collector) }
+      }
+      let input = inputs[0]
+      let capabilities = provider.modelCapabilities(model: row.id, list: list)
+      let config = LLMProviderConfig(
+        model: row.id, apiKeyKeychainId: keyID,
+        outputTokens: LLMPolishStep.outputTokenPolicy(
+          provider: provider, textCount: input.text.count, thinks: nil),
+        temperature: 0, thinking: capabilities.thinkingControl.resolved, maxRetries: 0)
+      let envelope = LiveSweepSupport.productionEnvelope(
+        provider: provider, modelID: row.id, transcript: input.text)
+      if provider == .openAI {
+        _ = try? await OpenAIConnector(
+          keychainManager: keychain, cloudModelList: list, requestExecutor: executor
+        ).fastProbe(envelope: envelope, config: config)
+      } else {
+        _ = try? await ClaudeConnector(
+          keychainManager: keychain, cloudModelList: list, requestExecutor: executor
+        ).fastProbe(envelope: envelope, config: config)
+      }
+      guard meter.requestEvidence.contains(where: { $0.id.call == call }) else { return nil }
+      let record = meter.snapshot.records.last { $0.id.call == call }
+      var status: Int?
+      if case .replied(let code)? = record?.outcome { status = code }
+      return fastVerdict(
+        provider: provider, status: status, echo: record?.fastEcho.flatMap(FastEcho.init(rawValue:)))
+    }
   }
 
   static func connector(

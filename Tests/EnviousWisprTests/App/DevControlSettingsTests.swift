@@ -1300,7 +1300,7 @@
       settings.llmProvider = .openAI
       let list = try CloudModelList.validated(
         from: Data(
-          #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-hidden","recommended":false,"hidden":true,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":true,"allowsFileBatch":true}]}"#
+          #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-hidden","recommended":false,"hidden":true,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":true,"allowsFileBatch":true}]}"#
             .utf8)
       ).get()
       let catalog = DevControlSettings.ModelCatalog(
@@ -1327,7 +1327,7 @@
       func list(chat: Bool) throws -> CloudModelList {
         try CloudModelList.validated(
           from: Data(
-            #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-maybe","recommended":false,"hidden":false,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":\#(chat),"allowsFileBatch":true}]}"#
+            #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"openAI","id":"gpt-maybe","recommended":false,"hidden":false,"request":{"openAIEffort":"omit","temperature":"include"},"supportsChatCompletions":\#(chat),"allowsFileBatch":true}]}"#
               .utf8)
         ).get()
       }

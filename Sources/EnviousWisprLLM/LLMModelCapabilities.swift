@@ -156,6 +156,14 @@ extension LLMProvider {
     }
   }
 
+  /// #5393: whether Faster polish may ask this model for the provider's fast lane. Only the
+  /// listed row answers: the weekly cloud model routine sets `fastMode` from a live send, and
+  /// there is no compiled fallback, so an unlisted id or a missing list never asks.
+  public func allowsFastMode(model: String, list: CloudModelList?) -> Bool {
+    guard self == .openAI || self == .claude else { return false }
+    return listedRow(model: model, list: list)?.fastMode ?? false
+  }
+
   /// The list row that decides `model` for this provider: exact id first, then the dated
   /// base. Nil for a non-cloud provider, a missing list, or an unlisted id.
   public func listedRow(model: String, list: CloudModelList?) -> CloudModelList.Row? {
@@ -273,7 +281,7 @@ extension LLMProvider {
 // MARK: - Seed provenance
 //
 // #4353 D6 moved the exact-id tables below into `cloud-models.json` (bundled copy
-// `Sources/EnviousWispr/Resources/cloud-models.json`). Their evidence stays here, verbatim,
+// `Sources/EnviousWispr/Resources/cloud-models-v2.json` since #5393). Their evidence stays here, verbatim,
 // because the JSON cannot carry it. Change a row's value in the list only with new live
 // evidence (plan D7: a failing-then-passing sweep receipt).
 //

@@ -20,7 +20,7 @@ struct CloudModelRoutineHarnessTests {
   /// #5339: a fixed list for retirement tests, so a routine PR that hides one of these rows in
   /// the live seed cannot break them. One row per request shape the probe must handle.
   static let retirementListJSON = """
-    {"schema": 1, "updated": "2026-12-12", "models": [
+    {"schema": 2, "updated": "2026-12-12", "models": [
     {"provider": "openAI", "id": "gpt-4.1-mini", "recommended": true, "hidden": false, "request": {"openAIEffort": "omit", "temperature": "include"}, "supportsChatCompletions": true, "allowsFileBatch": true},
     {"provider": "openAI", "id": "gpt-4o", "recommended": false, "hidden": false, "request": {"openAIEffort": "omit", "temperature": "include"}, "supportsChatCompletions": true, "allowsFileBatch": true},
     {"provider": "openAI", "id": "gpt-5.2-pro", "recommended": false, "hidden": false, "request": {"openAIEffort": "low", "temperature": "omit"}, "supportsChatCompletions": false, "allowsFileBatch": true},
@@ -162,13 +162,112 @@ struct CloudModelRoutineHarnessTests {
   static func run(_ vendors: Vendors) async -> CloudModelRoutineReceipt {
     await CloudModelRoutine.run(
       keys: keys, list: seed, observedAt: observedAt,
-      transports: vendors.transports, provenance: .from(environment: [:]))
+      transports: vendors.transports, provenance: .from(environment: [:]), probeFastMode: false)
+  }
+
+  /// #5393: fast-lane replies. An OpenAI Responses request for a model in `openAI` answers 200
+  /// with that tier echoed; for another model, the fast-lane refusal. A Claude `speed: fast`
+  /// request is refused when `claudeRefuses`, else served. Everything else is echoed.
+  static func fastLane(openAI: [String: String], claudeRefuses: Bool) -> Vendors.Responder {
+    { provider, request, count in
+      let body =
+        (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any]
+      let model = body?["model"] as? String ?? ""
+      let text = Vendors.inputText(request)
+      if provider == .openAI, request.url?.path == "/v1/responses" {
+        guard let tier = openAI[model] else {
+          return (400, Vendors.json(["error": [
+            "type": "invalid_request_error", "param": "service_tier",
+            "message": "Unsupported value for service_tier.",
+          ]]))
+        }
+        return (200, Vendors.json([
+          "status": "completed", "service_tier": tier,
+          "output": [["type": "message", "content": [["type": "output_text", "text": text]]]],
+          "usage": ["input_tokens": 900, "output_tokens": 40],
+        ]))
+      }
+      if provider == .claude, body?["speed"] as? String == "fast" {
+        if claudeRefuses {
+          return (400, Vendors.json(["type": "error", "error": [
+            "type": "invalid_request_error",
+            "message": "'\(model)' does not support the `speed` parameter.",
+          ]]))
+        }
+        return (200, Vendors.json([
+          "content": [["type": "text", "text": text]], "stop_reason": "end_turn",
+          "usage": ["input_tokens": 900, "output_tokens": 40, "speed": "fast"],
+        ]))
+      }
+      return Vendors.echo(provider, request, count)
+    }
   }
 
   static func candidates(_ receipt: CloudModelRoutineReceipt, _ provider: LLMProvider)
     -> [CloudModelRoutineReceipt.CandidateResult]
   {
     receipt.providers.first { $0.provider == provider.rawValue }?.candidates ?? []
+  }
+
+  // MARK: - Fast probes (#5393)
+
+  @Test("each listed OpenAI chat row and Claude row gets one fast probe, apart from the candidates")
+  func fastProbes() async throws {
+    let vendors = Self.vendorsWithNewModels(newModels: false)
+    let served = Dictionary(
+      uniqueKeysWithValues: Self.seed.models.filter { $0.provider == .openAI }.map { ($0.id, "fast") })
+    vendors.responder = Self.fastLane(openAI: served, claudeRefuses: false)
+    let receipt = await CloudModelRoutine.run(
+      keys: Self.keys, list: Self.seed, observedAt: Self.observedAt,
+      transports: vendors.transports, provenance: .from(environment: [:]), probeFastMode: true)
+
+    // The run's provider order (OpenAI, then Claude), list order within each.
+    let expected = [LLMProvider.openAI, .claude].flatMap { provider in
+      Self.seed.models.filter {
+        $0.provider == provider && !$0.hidden
+          && (provider == .claude || $0.supportsChatCompletions)
+      }
+    }
+    #expect(receipt.schema == 3 && receipt.refusals == 0)
+    #expect(receipt.fastProbes.map(\.id) == expected.map(\.id))
+    #expect(receipt.fastProbes.allSatisfy { $0.verdict == .fast })
+    #expect(vendors.polishRequests.count == expected.count)
+    // One send each, attempt 1, input 0, asking for the fast lane, the echo recorded.
+    #expect(receipt.physicalRequests.count == expected.count)
+    #expect(
+      receipt.physicalRequests.allSatisfy {
+        $0.id.call.phase == .fast && $0.id.attempt == 1 && $0.id.call.input == 0
+          && $0.fastRequested == true
+      })
+    #expect(receipt.calls.allSatisfy { $0.fastEcho == "fast" && $0.usage != nil })
+  }
+
+  @Test("the fast verdict: only a served echo sets the flag; only a refusal clears it")
+  func fastVerdict() {
+    typealias R = CloudModelRoutine
+    #expect(R.fastVerdict(provider: .openAI, status: 200, echo: .priority) == .fast)
+    #expect(R.fastVerdict(provider: .claude, status: 200, echo: .priority) == .unknown)
+    #expect(R.fastVerdict(provider: .openAI, status: 200, echo: .default) == .unknown)
+    #expect(R.fastVerdict(provider: .claude, status: 400, echo: .refused) == .notFast)
+    #expect(R.fastVerdict(provider: .openAI, status: 400, echo: .other) == .unknown)
+    #expect(R.fastVerdict(provider: .openAI, status: nil, echo: nil) == .unknown)
+    let output = #""output":[{"type":"message","content":[{"type":"output_text","text":"Hi."}]}]"#
+    let absent = Data(#"{"status":"completed",\#(output)}"#.utf8)
+    #expect(R.fastEcho(provider: .openAI, status: 200, body: absent) == .absent)
+    let odd = Data(#"{"status":"completed","service_tier":"turbo",\#(output)}"#.utf8)
+    #expect(R.fastEcho(provider: .openAI, status: 200, body: odd) == .other)
+    // A fast tier on a reply the app throws away is no evidence: cut off, or with no text.
+    let incomplete = Data(#"{"status":"incomplete","service_tier":"fast",\#(output)}"#.utf8)
+    #expect(R.fastEcho(provider: .openAI, status: 200, body: incomplete) == .other)
+    let noText = Data(#"{"status":"completed","service_tier":"fast","output":[]}"#.utf8)
+    #expect(R.fastEcho(provider: .openAI, status: 200, body: noText) == .other)
+    let served = Data(#"{"status":"completed","service_tier":"fast",\#(output)}"#.utf8)
+    #expect(R.fastEcho(provider: .openAI, status: 200, body: served) == .fast)
+    let claude = #""content":[{"type":"text","text":"Hi."}],"usage":{"speed":"fast"}"#
+    let capped = Data(#"{\#(claude),"stop_reason":"max_tokens"}"#.utf8)
+    #expect(R.fastEcho(provider: .claude, status: 200, body: capped) == .other)
+    let finished = Data(#"{\#(claude),"stop_reason":"end_turn"}"#.utf8)
+    #expect(R.fastEcho(provider: .claude, status: 200, body: finished) == .fast)
   }
 
   // MARK: - Keys
@@ -467,7 +566,7 @@ struct CloudModelRoutineHarnessTests {
       polish: leaky.transports.polish)
     let second = await CloudModelRoutine.run(
       keys: Self.keys, list: Self.seed, observedAt: Self.observedAt,
-      transports: throwing, provenance: .from(environment: [:]))
+      transports: throwing, provenance: .from(environment: [:]), probeFastMode: false)
     let secondRoot = try Self.json(second, refusing: Array(Self.keys.values.values))
     #expect(Self.providerJSON(secondRoot, "claude")?["catalogFailure"] as? String == "other")
   }

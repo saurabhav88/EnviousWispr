@@ -11,7 +11,7 @@ admission records (ModelDelivery), the cached signed Setup rules (SetupRules), t
 Parakeet cache (Application Support/FluidAudio/Models: shared with other FluidAudio apps, so
 quit those too) and both settings domains (com.enviouswispr.app, com.enviouswispr.app.dev, which
 hold onboarding completion and the Setup checkpoint). It is a MODEL AND SETTINGS reset, not a
-complete scratch install: cloud keys (Keychain and the dev key file), cloud-models.json,
+complete scratch install: cloud keys (Keychain and the dev key file), cloud-models-v2.json,
 History, custom words, recordings and privacy grants stay as they are.
 
 Safety, in order (review fresh-mac-review-r1, 2026-11-13):

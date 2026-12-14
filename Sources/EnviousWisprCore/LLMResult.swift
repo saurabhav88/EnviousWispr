@@ -175,15 +175,49 @@ public struct LLMResult: Sendable {
   /// Same-language polish ignores it. A translation and the meeting summary (#3972) refuse
   /// such an answer.
   public let stoppedEarly: Bool
+  /// #5393: what became of a Faster polish request. Nil when none was made.
+  public let fastPolish: FastPolishOutcome?
 
   public init(
     polishedText: String, polishMetadata: PolishMetadata? = nil, stoppedEarly: Bool = false,
-    localDecode: LocalDecodeStats? = nil
+    localDecode: LocalDecodeStats? = nil, fastPolish: FastPolishOutcome? = nil
   ) {
     self.polishedText = polishedText
     self.polishMetadata = polishMetadata
     self.stoppedEarly = stoppedEarly
     self.localDecode = localDecode
+    self.fastPolish = fastPolish
+  }
+
+  /// The same answer with a Faster polish outcome attached.
+  public func with(fastPolish: FastPolishOutcome?) -> LLMResult {
+    LLMResult(
+      polishedText: polishedText, polishMetadata: polishMetadata, stoppedEarly: stoppedEarly,
+      localDecode: localDecode, fastPolish: fastPolish)
+  }
+}
+
+/// #5393: what became of a request for the provider's fast lane. The raw values are the
+/// telemetry vocabulary the polish completion event reports (#5393 PR B).
+public enum FastPolishOutcome: String, Sendable, Equatable {
+  /// The provider said it answered in its fast lane (OpenAI `service_tier` `fast` or
+  /// `priority`, Claude `usage.speed` `fast`).
+  case served
+  /// The answer came at standard speed: the fast lane answered another way, or the fast
+  /// request failed for a reason that is not a refusal and the standard request answered.
+  case notServed = "not_served"
+  /// The provider refused the fast request for this model (now or earlier this app run), and
+  /// the standard request answered.
+  case refused
+}
+
+/// #5393: ask the provider for its fast lane first. One send, no retries, given at most
+/// `budgetSeconds`; any failure falls back to the standard request inside the same polish.
+public struct FastAttempt: Codable, Sendable, Equatable {
+  public let budgetSeconds: Double
+
+  public init(budgetSeconds: Double) {
+    self.budgetSeconds = budgetSeconds
   }
 }
 
@@ -243,6 +277,8 @@ public struct LLMProviderConfig: Codable, Sendable {
   /// own window and its cutting, as every polish does. The meeting summary sets the window it
   /// planned its parts against, so a long part is never silently cut (#3972 R44).
   public let contextTokens: Int?
+  /// #5393: nil (every caller but a Faster polish dictation) sends today's request unchanged.
+  public let fastAttempt: FastAttempt?
 
   public init(
     model: String,
@@ -252,7 +288,8 @@ public struct LLMProviderConfig: Codable, Sendable {
     thinking: ResolvedThinking?,
     detectedLanguage: String? = nil,
     maxRetries: Int? = nil,
-    contextTokens: Int? = nil
+    contextTokens: Int? = nil,
+    fastAttempt: FastAttempt? = nil
   ) {
     self.model = model
     self.apiKeyKeychainId = apiKeyKeychainId
@@ -262,6 +299,7 @@ public struct LLMProviderConfig: Codable, Sendable {
     self.detectedLanguage = detectedLanguage
     self.maxRetries = maxRetries
     self.contextTokens = contextTokens
+    self.fastAttempt = fastAttempt
   }
 }
 

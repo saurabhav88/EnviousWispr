@@ -49,7 +49,7 @@ struct CloudModelRoutineSweepTests {
 
     let receipt = await CloudModelRoutine.run(
       keys: keys, list: list, observedAt: Date(), transports: .live,
-      provenance: .from(environment: environment))
+      provenance: .from(environment: environment), probeFastMode: true)
     let data = try receipt.encoded(refusing: Array(keys.values.values))
     try data.write(to: URL(fileURLWithPath: receiptPath), options: .atomic)
     print(

@@ -19,7 +19,7 @@ struct CloudModelListStoreTests {
     let rows = ids.map {
       #"{"provider":"claude","id":"\#($0)","recommended":false,"hidden":false,"request":{"claudeShape":"thinkingDisabled"},"supportsChatCompletions":false,"allowsFileBatch":true}"#
     }.joined(separator: ",")
-    return Data(#"{"schema":1,"updated":"\#(updated)","models":[\#(rows)]}"#.utf8)
+    return Data(#"{"schema":2,"updated":"\#(updated)","models":[\#(rows)]}"#.utf8)
   }
 
   static func list(_ data: Data) throws -> CloudModelList {
@@ -249,7 +249,7 @@ struct CloudModelListStoreTests {
     try folder.write(saved)
     let client = CloudModelListClient { request, _ in
       (
-        Data(#"{"schema":2,"updated":"2026-11-09","models":[]}"#.utf8),
+        Data(#"{"schema":3,"updated":"2026-11-09","models":[]}"#.utf8),
         HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
       )
     }
@@ -413,7 +413,7 @@ struct CloudModelListStoreTests {
     #expect(list.documentBytes == body)
 
     let (request, maximumBytes) = try #require(seen.withLock { $0.first })
-    #expect(request.url?.absoluteString == "https://enviouswispr.com/cloud-models.json")
+    #expect(request.url?.absoluteString == "https://enviouswispr.com/cloud-models-v2.json")
     #expect(request.url?.query == nil)
     #expect(request.httpMethod == "GET")
     #expect(request.httpBody == nil && request.httpBodyStream == nil)

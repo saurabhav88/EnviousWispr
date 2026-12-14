@@ -16,7 +16,7 @@ struct CloudModelPresentationTests {
   /// Every value is the opposite of what the compiled heuristics would say for its id.
   static func list(_ rows: String) -> CloudModelList? {
     try? CloudModelList.validated(
-      from: Data(#"{"schema":1,"updated":"2026-11-04","models":[\#(rows)]}"#.utf8)
+      from: Data(#"{"schema":2,"updated":"2026-11-04","models":[\#(rows)]}"#.utf8)
     ).get()
   }
 

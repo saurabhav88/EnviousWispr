@@ -41,18 +41,24 @@ BASE_MODELS = [
 
 
 def list_bytes(models=None, updated="2026-11-01"):
-    return propose.encode_list({"schema": 1, "updated": updated, "models": models or BASE_MODELS})
+    return propose.encode_list({"schema": 2, "updated": updated, "models": models or BASE_MODELS})
 
 
 def git(repo, *args):
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
-def commit_list(repo, data, message="list"):
-    for relative in (propose.PUBLIC, propose.BUNDLED):
-        path = repo / relative
+def write_lists(root, data):
+    """The three published files: schema 2 twice and the derived schema-1 copy (#5393)."""
+    for relative, content in ((propose.PUBLIC, data), (propose.BUNDLED, data),
+                              (propose.PUBLIC_V1, propose.derived_v1(data))):
+        path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        path.write_bytes(content)
+
+
+def commit_list(repo, data, message="list"):
+    write_lists(repo, data)
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", message)
     return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True,
@@ -78,6 +84,7 @@ class Receipt:
         self.excluded_ids = []
         self.identity_count = None
         self.dispositions = {}
+        self.probes = []
 
     def send(self, provider, model, label, phase, index, status=200, params=None, attempts=1):
         for attempt in range(1, attempts + 1):
@@ -169,6 +176,22 @@ class Receipt:
         self.schema = 2
         self.send(provider, model, label, "retirement", index, status=status, params=params)
 
+    def fast(self, model="gpt-a", provider="openAI", label="openAI:omit/include", status=200,
+             echo="fast", verdict=None, requested=True, index=0):
+        """One fast probe of a listed row; the model is in the catalog unless the test says not."""
+        self.schema = 3
+        ident = call_id(provider, model, label, "fast", index)
+        record = ({"id": ident, "outcome": {"noReply": {}}} if status is None else
+                  {"id": ident, "outcome": {"replied": {"status": status}}, "usage": {"absent": {}},
+                   "fastEcho": echo})
+        self.calls.append(record)
+        self.physical.append({"id": ident, "fastRequested": requested, "sentOpenAIParams":
+                              propose.openai_params(label) if provider == "openAI" else []})
+        self.logical.add((provider, model, label, "fast", index))
+        self.dispositions.setdefault(model, "listed")
+        self.probes.append({"provider": provider, "id": model, "verdict": verdict or
+                            propose.fast_verdict(provider, status, echo if status else None)})
+
     def failed_candidate(self, model="gpt-bad"):
         self.send("openAI", model, "openAI:omit/include", "fallback", 0, status=401)
         self.candidates["openAI"].append({
@@ -194,7 +217,8 @@ class Receipt:
         proposes = any("row" in c for items in self.candidates.values() for c in items)
         outcome = self.outcome or ("failure" if failed else "partial" if unfinished
                                    else "success" if proposes else "nochange")
-        return {
+        extra = {"fastProbes": self.probes} if self.schema == 3 else {}
+        return extra | {
             "schema": self.schema,
             "provenance": {"repository": "example/repo", "workflow": "cloud-models-sweep",
                            "runID": "101", "runAttempt": "1", "event": "schedule",
@@ -713,9 +737,7 @@ class OutcomesAndCheck(Case):
         self.proposed()
         document = self.generated_list()
         change(document)
-        data = propose.encode_list(document)
-        for relative in (propose.PUBLIC, propose.BUNDLED):
-            (self.root / "out" / relative).write_bytes(data)
+        write_lists(self.root / "out", propose.encode_list(document))
         status, text = self.check()
         self.assertEqual(status, 1, text)
         self.assertIn(needle, text)
@@ -885,7 +907,151 @@ class Retirements(Case):
                 self.refused(receipt, needle)
 
 
-CATEGORIES = (InputsAndTrust, Additions, OutcomesAndCheck, Retirements)
+class FastMode(Case):
+    """#5393: the weekly fast probe sets a row's `fastMode` on a served reply and clears it only
+    on an explicit refusal. Expected rows are literals."""
+
+    def run_receipt(self, receipt):
+        self.inputs(receipt)
+        status, text, _ = self.generate()
+        self.assertEqual(status, 0, text)
+        return self.result()
+
+    def fast_base(self):
+        self.base = list_bytes([row("openAI", "gpt-a", OPENAI_FALLBACK, chat=True) | {"fastMode": True}]
+                               + BASE_MODELS[1:])
+        self.commit = commit_list(self.repo, self.base, "fast")
+
+    def test_served_replies_set_the_flag_and_publish_all_three_files(self):
+        receipt = self.receipt("success")
+        receipt.fast()
+        receipt.fast(model="claude-a", provider="claude", label="claude:thinkingDisabled")
+        result = self.run_receipt(receipt)
+        self.assertEqual(result["operations"], [
+            {"op": "fastMode", "provider": "claude", "id": "claude-a", "fastMode": True},
+            {"op": "fastMode", "provider": "openAI", "id": "gpt-a", "fastMode": True}])
+        models = self.generated_list()["models"]
+        self.assertEqual(models[0], row("openAI", "gpt-a", OPENAI_FALLBACK, chat=True) | {"fastMode": True})
+        self.assertEqual(models[2], row("claude", "claude-a", {"claudeShape": "thinkingDisabled"})
+                         | {"fastMode": True})
+        v1 = json.loads((self.root / "out" / propose.PUBLIC_V1).read_bytes())
+        self.assertEqual(v1["schema"], 1)
+        self.assertEqual(v1["models"][0], row("openAI", "gpt-a", OPENAI_FALLBACK, chat=True))
+        self.assertEqual(self.check()[0], 0)
+
+    def test_a_run_from_before_the_schema_2_list_replays_in_its_own_layout(self):
+        """A commit from before #5393 holds only the schema-1 list and its old bundled copy. Its
+        run replays there, a schema-3 receipt against it is refused, and the PR check refuses it."""
+        self.base = propose.derived_v1(self.base)
+        git(self.repo, "rm", "-q", propose.PUBLIC, propose.BUNDLED)
+        for relative in (propose.PUBLIC_V1, propose.LEGACY_BUNDLED):
+            path = self.repo / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.base)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "before 5393")
+        self.commit = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], check=True,
+                                     capture_output=True).stdout.decode().strip()
+        result = self.run_receipt(self.receipt("nochange"))
+        self.assertEqual((result["outcome"], result["operations"]), ("nochange", []))
+        self.assertIn("before #5393", self.check()[1])
+        (self.root / "result.json").unlink()
+        receipt = self.receipt("success")
+        receipt.fast()
+        self.refused(receipt, "a schema-3 receipt was measured against a schema-1 list")
+
+    def test_priority_is_served_for_openai_only(self):
+        receipt = self.receipt("success")
+        receipt.fast(echo="priority")
+        self.assertEqual(len(self.run_receipt(receipt)["operations"]), 1)
+        receipt = self.receipt("nochange")
+        receipt.fast(model="claude-a", provider="claude", label="claude:thinkingDisabled",
+                     echo="priority")
+        self.assertEqual(self.run_receipt(receipt)["operations"], [])
+
+    def test_only_a_refusal_clears_the_flag(self):
+        self.fast_base()
+        for name, edit in {"default echo": dict(echo="default"), "absent": dict(echo="absent"),
+                           "429": dict(status=429, echo="other"), "no reply": dict(status=None),
+                           "other 400": dict(status=400, echo="other")}.items():
+            with self.subTest(name):
+                receipt = self.receipt("nochange")
+                receipt.fast(**edit)
+                self.assertEqual(self.run_receipt(receipt)["operations"], [])
+        receipt = self.receipt("success")
+        receipt.fast(status=400, echo="refused")
+        self.assertEqual(self.run_receipt(receipt)["operations"], [
+            {"op": "fastMode", "provider": "openAI", "id": "gpt-a", "fastMode": False}])
+        self.assertNotIn("fastMode", self.generated_list()["models"][0])
+        self.assertEqual(self.check()[0], 0)
+
+    def test_an_unchanged_flag_is_no_change(self):
+        self.fast_base()
+        receipt = self.receipt("nochange")
+        receipt.fast()
+        self.assertEqual(self.run_receipt(receipt)["operations"], [])
+
+    def test_check_refuses_a_flag_the_evidence_does_not_permit(self):
+        receipt = self.receipt("success")
+        receipt.fast()
+        self.run_receipt(receipt)
+        document = self.generated_list()
+        document["models"][2]["fastMode"] = True
+        write_lists(self.root / "out", propose.encode_list(document))
+        status, text = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("row claude/claude-a differs", text)
+
+    def test_check_refuses_a_schema_1_copy_that_is_not_derived(self):
+        receipt = self.receipt("success")
+        receipt.fast()
+        self.run_receipt(receipt)
+        (self.root / "out" / propose.PUBLIC_V1).write_bytes(self.base)
+        status, text = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn("schema-1 list", text)
+
+    def test_an_addition_cannot_carry_the_flag(self):
+        receipt = self.receipt()
+        new = receipt.fallback_pass()
+        new["fastMode"] = True
+        self.refused(receipt, "not a plain new row")
+
+    def test_impossible_probes_are_refused(self):
+        for needle, edit in {"input 0 with the listed setting": dict(index=1),
+                             "one send of input 0": dict(label="openAI:low/omit"),
+                             "visible row that can": dict(model="gpt-p"),
+                             "not a row of": dict(model="gpt-missing"),
+                             "no fast lane": dict(model="gemini-a", provider="gemini",
+                                                  label="gemini:none"),
+                             "did not ask": dict(requested=False),
+                             "verdict is not": dict(verdict="fast", echo="default"),
+                             "no longer lists": {}, "do not match the fast probes": {},
+                             "schemas 1 and 2 have no fast phase": {},
+                             "not a fast probe": {}}.items():
+            with self.subTest(needle):
+                receipt = self.receipt("success")
+                if needle == "no fast lane":
+                    receipt.schema = 3
+                    receipt.probes.append({"provider": "gemini", "id": "gemini-a", "verdict": "fast"})
+                    self.refused(receipt, "is not an allowed value")
+                    continue
+                receipt.fast(**edit)
+                if needle == "input 0 with the listed setting":
+                    needle = "one send of input 0"
+                if needle == "no longer lists":
+                    receipt.dispositions = {}
+                if needle == "do not match the fast probes":
+                    receipt.probes = []
+                if needle.startswith("schemas"):
+                    receipt.schema = 2
+                if needle == "not a fast probe":
+                    receipt.physical[-1].pop("fastRequested")
+                    needle = "present only on a fast probe"
+                self.refused(receipt, needle)
+
+
+CATEGORIES = (InputsAndTrust, Additions, OutcomesAndCheck, Retirements, FastMode)
 
 
 def run():

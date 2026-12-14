@@ -49,7 +49,9 @@ package struct CloudModelListSnapshot: Sendable, Equatable {
 /// selection policy. Its client reuses the existing bounded transport.
 package actor CloudModelListStore {
   package static let refreshInterval: TimeInterval = 24 * 60 * 60
-  package static let persistedFileName = "cloud-models.json"
+  /// #5393: a new name for the schema-2 copy, so an older app run after this one never reads
+  /// a document it would refuse, and keeps its own last good `cloud-models.json`.
+  package static let persistedFileName = "cloud-models-v2.json"
 
   package enum PersistResult: Equatable, Sendable {
     case written

@@ -3,7 +3,13 @@
 D7 Receipt and proposal contract; founder decisions 10-12). Standard library only, offline.
 It ADDS rows for new models and, from receipt schema 2 (#5339, superseding founder decision 14
 for hiding only), HIDES a visible row whose same-run retirement probe got HTTP 404 after a
-complete catalog omitted it. It never un-hides, deletes, reorders or otherwise edits a row.
+complete catalog omitted it. From receipt schema 3 (#5393, founder 2026-12-14) it also SETS or
+CLEARS a visible row's `fastMode` from that row's same-run fast probe: set on a reply that says
+the fast lane answered, cleared only on an explicit refusal of the fast lane. It never un-hides,
+deletes, reorders or otherwise edits a row.
+
+It publishes three files: the schema-2 list (`cloud-models-v2.json`, website and bundled copies)
+and the schema-1 copy installed older apps read, derived by `validate-list.py` `derive_v1`.
 
   propose.py generate --base REV --receipt FILE --context FILE
                       --output-root DIR --result FILE [--repo DIR]
@@ -41,11 +47,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
-PUBLIC = "website/public/cloud-models.json"
-BUNDLED = "Sources/EnviousWispr/Resources/cloud-models.json"
+PUBLIC = "website/public/cloud-models-v2.json"
+BUNDLED = "Sources/EnviousWispr/Resources/cloud-models-v2.json"
+# #5393: derived from PUBLIC for installed apps that read schema 1; never edited on its own.
+PUBLIC_V1 = "website/public/cloud-models.json"
+# The bundled schema-1 copy before #5393. A run measured at a commit from before the move holds
+# only PUBLIC_V1 and this file; it is replayed in that layout (`list_pair`).
+LEGACY_BUNDLED = "Sources/EnviousWispr/Resources/cloud-models.json"
 PROVIDERS = ("openAI", "claude", "gemini")
 INPUT_IDS = ("realDictations[0]", "realDictations[1]", "realDictations[2]")
-RECEIPT_SCHEMAS = {1, 2}
+RECEIPT_SCHEMAS = {1, 2, 3}
 RESULT_SCHEMA = 1
 CONTEXT_SCHEMA = 1
 CONTEXT_FIELDS = ("repository", "workflow", "runID", "runAttempt", "event", "ref", "sourceSHA")
@@ -54,6 +65,16 @@ PHASES = {"fallback", "screening", "confirmation"}
 # Schema 2 adds this phase: a listed row probed after a complete catalog omitted it (#5339).
 RETIREMENT = "retirement"
 RETIREMENT_PAIRS = 5  # CloudModelRoutinePolicy.retirementProbesPerProvider
+# Schema 3 adds this phase: one send asking a listed row's model for its fast lane (#5393).
+FAST = "fast"
+FAST_PAIRS = 100  # CloudModelRoutineCalls.Limits.fastPairsPerProvider
+FAST_PROVIDERS = ("openAI", "claude")
+# The reply fields the Swift meter reads, as a closed vocabulary (`CloudModelRoutine.fastEcho`).
+FAST_ECHOES = {"fast", "priority", "default", "flex", "auto", "standard", "absent", "other", "refused"}
+# What each provider says when its fast lane answered (OpenAI echoes `priority` for models up to
+# GPT-5.6; Anthropic reports `usage.speed`).
+FAST_SERVED = {"openAI": {"fast", "priority"}, "claude": {"fast"}}
+FAST_VERDICTS = {"fast", "notFast", "unknown"}
 PROVIDER_NAMES = {"openAI": "OpenAI", "claude": "Anthropic", "gemini": "Google"}
 ERROR_CLASSES = {
     "requestRejected", "notAvailable", "keyRejected", "quotaOrRate", "transient",
@@ -216,7 +237,7 @@ def parse_call_id(value, path):
     call = keys(ident["call"], f"{path}.call", ("input", "model", "phase", "provider", "setting"))
     integer(call["input"], f"{path}.call.input", 0, 2)
     string(call["model"], f"{path}.call.model")
-    string(call["phase"], f"{path}.call.phase", PHASES | {RETIREMENT})
+    string(call["phase"], f"{path}.call.phase", PHASES | {RETIREMENT, FAST})
     string(call["provider"], f"{path}.call.provider", PROVIDERS)
     setting = keys(call["setting"], f"{path}.call.setting", ("label", "provider"))
     string(setting["label"], f"{path}.call.setting.label")
@@ -257,10 +278,12 @@ def parse_receipt(data):
     receipt = keys(load_json(data, "receipt"), "receipt", (
         "schema", "provenance", "observedAt", "list", "inputs", "outcome", "providers", "calls",
         "physicalRequests", "logicalCalls", "physicalExchanges", "unrecordedExchanges", "refusals",
-        "publicationReady"))
+        "publicationReady"), ("fastProbes",))
     schema = integer(receipt["schema"], "receipt.schema", 1)
     if schema not in RECEIPT_SCHEMAS:
         raise Refused("receipt.schema is not supported")
+    if (schema == 3) != ("fastProbes" in receipt):
+        raise Refused("receipt.fastProbes is present only in schema 3")
     provenance = keys(receipt["provenance"], "receipt.provenance", (), CONTEXT_FIELDS)
     for field in CONTEXT_FIELDS:
         if field not in provenance:
@@ -284,10 +307,15 @@ def parse_receipt(data):
         integer(receipt[field], f"receipt.{field}")
 
     calls = {}
+    echoes = {}
     for index, record in enumerate(array(receipt["calls"], "receipt.calls")):
         path = f"receipt.calls[{index}]"
-        keys(record, path, ("id", "outcome"), ("usage",))
+        keys(record, path, ("id", "outcome"), ("usage", "fastEcho"))
         call, attempt = parse_call_id(record["id"], f"{path}.id")
+        if "fastEcho" in record:
+            if call[3] != FAST:
+                raise Refused(f"{path}.fastEcho is on an exchange that did not ask for the fast lane")
+            echoes[(call, attempt)] = string(record["fastEcho"], f"{path}.fastEcho", FAST_ECHOES)
         outcome = record["outcome"]
         if outcome == {"noReply": {}}:
             status = None
@@ -299,10 +327,15 @@ def parse_receipt(data):
             raise Refused(f"{path} repeats an exchange")
         calls[(call, attempt)] = status
     physical = {}
+    fast_requested = {}
     for index, item in enumerate(array(receipt["physicalRequests"], "receipt.physicalRequests")):
         path = f"receipt.physicalRequests[{index}]"
-        keys(item, path, ("id", "sentOpenAIParams"))
+        keys(item, path, ("id", "sentOpenAIParams"), ("fastRequested",))
         call, attempt = parse_call_id(item["id"], f"{path}.id")
+        if (call[3] == FAST) != ("fastRequested" in item):
+            raise Refused(f"{path}.fastRequested is present only on a fast probe")
+        if "fastRequested" in item:
+            fast_requested[(call, attempt)] = boolean(item["fastRequested"], f"{path}.fastRequested")
         params = array(item["sentOpenAIParams"], f"{path}.sentOpenAIParams")
         for p_index, param in enumerate(params):
             string(param, f"{path}.sentOpenAIParams[{p_index}]", {"temperature", "reasoning_effort"})
@@ -315,6 +348,17 @@ def parse_receipt(data):
         raise Refused("receipt.calls and physicalRequests do not reconcile")
     if schema == 1 and any(call[3] == RETIREMENT for call, _ in physical):
         raise Refused("receipt schema 1 has no retirement phase")
+    if schema < 3 and any(call[3] == FAST for call, _ in physical):
+        raise Refused("receipt schemas 1 and 2 have no fast phase")
+    probes = {}
+    for index, item in enumerate(array(receipt.get("fastProbes", []), "receipt.fastProbes")):
+        path = f"receipt.fastProbes[{index}]"
+        keys(item, path, ("provider", "id", "verdict"))
+        pair = (string(item["provider"], f"{path}.provider", FAST_PROVIDERS),
+                string(item["id"], f"{path}.id"))
+        if pair in probes:
+            raise Refused(f"{path} repeats a model")
+        probes[pair] = string(item["verdict"], f"{path}.verdict", FAST_VERDICTS)
     if receipt["logicalCalls"] < len({call for call, _ in physical}):
         raise Refused("receipt.logicalCalls is below the calls that sent requests")
 
@@ -350,7 +394,7 @@ def parse_receipt(data):
             raise Refused(f"{path} catalog identities are malformed")
         identities = set(listed)
         # One entry per identity, no overlap, and every tested candidate is a selected one.
-        if schema == 2 and complete and (len(listed) != len(identities) or len(listed) != item[
+        if schema >= 2 and complete and (len(listed) != len(identities) or len(listed) != item[
                 "identityCount"] or any(dispositions.get(c["id"]) != "selected" for c in candidates)):
             raise Refused(f"{path} catalog identities do not match identityCount or list an identity twice")
         parsed[provider] = {"complete": complete, "candidates": candidates,
@@ -367,7 +411,8 @@ def parse_receipt(data):
     if schema == 1 and receipt["outcome"] != expected:
         raise Refused("receipt.outcome contradicts its own evidence")
     return {"raw": receipt, "observed": observed, "providers": parsed, "calls": calls,
-            "physical": physical, "deferred": schema == 2 and (failed, unfinished)}
+            "physical": physical, "deferred": schema >= 2 and (failed, unfinished),
+            "echoes": echoes, "fastRequested": fast_requested, "fastProbes": probes}
 
 
 def parse_candidate(value, path, provider):
@@ -483,7 +528,8 @@ def addition_row(provider, candidate, receipt, base_ids):
         raise Refused(f"{where} row is invalid: {error}")
     if row["provider"] != provider or row["id"] != model:
         raise Refused(f"{where} row names another model")
-    if row["recommended"] or row["hidden"] or "hiddenReason" in row or "displayName" in row:
+    if row["recommended"] or row["hidden"] or "hiddenReason" in row or "displayName" in row \
+            or "fastMode" in row:
         raise Refused(f"{where} row is not a plain new row")
     if "released" in row:
         if "sourceDate" not in candidate or \
@@ -660,6 +706,67 @@ def retirement_hides(receipt, base):
     return hides
 
 
+# MARK: - Evidence for one fast-mode change (#5393)
+
+
+def fast_verdict(provider, status, echo):
+    """The one verdict rule, shared with the Swift run (`CloudModelRoutine.fastVerdict`): `fast`
+    when the reply says the fast lane answered, `notFast` only on an explicit refusal, and
+    `unknown` for everything else (a standard-lane echo included, which OpenAI also returns when
+    it downgrades a fast request under load), which changes nothing."""
+    if status == 200 and echo in FAST_SERVED[provider]:
+        return "fast"
+    if status == 400 and echo == "refused":
+        return "notFast"
+    return "unknown"
+
+
+def fast_changes(receipt, base):
+    """The fast-mode changes this receipt's fast probes permit, as (row index, flag, summary).
+    A probe the Swift run cannot produce refuses; an inconclusive reply changes nothing."""
+    probed = sorted({c[:2] for (c, _) in receipt["physical"] if c[3] == FAST})
+    if probed != sorted(receipt["fastProbes"]):
+        raise Refused("receipt.fastProbes do not match the fast probes sent")
+    rows = {(r["provider"], r["id"]): i for i, r in enumerate(base["models"])}
+    changes = []
+    for provider in PROVIDERS:
+        if sum(p == provider for p, _ in probed) > FAST_PAIRS:
+            raise Refused(f"receipt.providers.{provider} probes more than {FAST_PAIRS} fast lanes")
+    for provider, model in probed:
+        where = f"{provider}/{model} fast"
+        if provider not in FAST_PROVIDERS:
+            raise Refused(f"{where} is for a provider with no fast lane")
+        if not receipt["providers"][provider]["complete"]:
+            raise Refused(f"{where} has evidence from a failed catalog")
+        if (provider, model) not in rows:
+            raise Refused(f"{where} is not a row of the recorded base list")
+        row = base["models"][rows[(provider, model)]]
+        if row["hidden"] or (provider == "openAI" and not row["supportsChatCompletions"]):
+            raise Refused(f"{where} is not a visible row that can ask for the fast lane")
+        ids = {r["id"] for r in base["models"] if r["provider"] == provider}
+        if not any(model in listed_rows(i, ids) for i in receipt["providers"][provider]["identities"]):
+            raise Refused(f"{where} is a model the recorded catalog no longer lists")
+        label = request_label(provider, row["request"])
+        sent = [(c, a) for (c, a) in receipt["physical"] if c[:2] == (provider, model) and c[3] == FAST]
+        if len(sent) != 1 or sent[0][1] != 1 or (sent[0][0][2], sent[0][0][4]) != (label, 0):
+            raise Refused(f"{where} is not one send of input 0 with the listed setting")
+        if receipt["fastRequested"].get(sent[0]) is not True:
+            raise Refused(f"{where} request did not ask for the fast lane")
+        status = receipt["calls"].get(sent[0])
+        echo = receipt["echoes"].get(sent[0])
+        if (status is None) != (echo is None):
+            raise Refused(f"{where} reply and its fast-lane reading disagree")
+        verdict = fast_verdict(provider, status, echo)
+        if receipt["fastProbes"][(provider, model)] != verdict:
+            raise Refused(f"{where} verdict is not what its reply shows")
+        flag = {"fast": True, "notFast": False}.get(verdict)
+        if flag is None or flag == bool(row.get("fastMode")):
+            continue
+        changes.append((rows[(provider, model)], flag,
+                        {"op": "fastMode", "provider": provider, "id": model, "fastMode": flag}))
+    return changes
+
+
 def without_date(model_id):
     """`ProviderModelID.withoutDateSnapshot`: the id less a real trailing date, dashed first."""
     for pattern in (r"(.+)-([0-9]{4})-([0-9]{2})-([0-9]{2})", r"(.+)-([0-9]{4})([0-9]{2})([0-9]{2})"):
@@ -689,7 +796,7 @@ def hidden_row(row, provider, observed):
 
 
 ROW_ORDER = ("provider", "id", "released", "recommended", "hidden", "hiddenReason", "displayName",
-             "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs")
+             "request", "supportsChatCompletions", "allowsFileBatch", "medianPolishMs", "fastMode")
 
 
 def canonical_row(row):
@@ -703,9 +810,10 @@ def encode_list(document):
     return (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
-def plan(base_bytes, receipt, context, receipt_sha):
+def plan(base_bytes, receipt, context, receipt_sha, legacy=False):
     """Everything this evidence permits against the recorded base. Pure: no reads, no writes.
-    Returns (list bytes, result object)."""
+    Returns (list bytes, result object). `legacy`: the base is the schema-1 list of a commit
+    from before #5393; the proposal keeps that schema, and a schema-3 receipt is refused."""
     raw = receipt["raw"]
     provenance = raw["provenance"]
     for field in CONTEXT_FIELDS:
@@ -715,8 +823,10 @@ def plan(base_bytes, receipt, context, receipt_sha):
         raise Refused("receipt bytes do not match the caller's receipt hash")
     if sha256(base_bytes) != raw["list"]["sha256"]:
         raise Refused("the recorded base list is not the list the run measured")
+    if legacy and raw["schema"] >= 3:
+        raise Refused("a schema-3 receipt was measured against a schema-1 list")
     try:
-        validate_list.validate_bytes(base_bytes)
+        validate_list.validate_bytes(as_schema_2(base_bytes) if legacy else base_bytes)
     except validate_list.Invalid as error:
         raise Refused(f"the recorded base list is invalid: {error}")
     base = json.loads(base_bytes.decode("utf-8"))
@@ -735,10 +845,11 @@ def plan(base_bytes, receipt, context, receipt_sha):
                 additions.append(addition_row(provider, candidate, receipt, rows))
 
     hides = retirement_hides(receipt, base)
+    fast = fast_changes(receipt, base)
     if receipt["deferred"]:
         failed, unfinished = receipt["deferred"]
         if instrument != ("failure" if failed else "partial" if unfinished
-                          else "success" if additions or hides else "nochange"):
+                          else "success" if additions or hides or fast else "nochange"):
             raise Refused("receipt.outcome contradicts its own evidence")
 
     if instrument == "failure":
@@ -750,6 +861,14 @@ def plan(base_bytes, receipt, context, receipt_sha):
             document["models"][index] = hidden_row(
                 document["models"][index], summary["provider"], observed)
             result_ops.append(summary)
+        for index, flag, summary in fast:
+            row = dict(document["models"][index])
+            if flag:
+                row["fastMode"] = True
+            else:
+                row.pop("fastMode", None)
+            document["models"][index] = canonical_row(row)
+            result_ops.append(summary)
         for row, summary in additions:
             document["models"].append(canonical_row(row))
             result_ops.append(summary)
@@ -758,7 +877,7 @@ def plan(base_bytes, receipt, context, receipt_sha):
 
     output = encode_list(document) if result_ops else base_bytes
     try:
-        validate_list.validate_bytes(output)
+        validate_list.validate_bytes(as_schema_2(output) if legacy else output)
     except validate_list.Invalid as error:
         raise Refused(f"the proposed list is invalid: {error}")
     final = instrument if instrument in ("failure", "partial") else (
@@ -810,11 +929,47 @@ def read_file(path, label):
         raise Refused(f"{label} cannot be read")
 
 
+def derived_v1(v2_bytes):
+    try:
+        return validate_list.derive_v1(v2_bytes)
+    except validate_list.Invalid as error:
+        raise Refused(f"the schema-1 copy cannot be derived: {error}")
+
+
+def git_has(repo, commit, path):
+    done = subprocess.run(["git", "-C", str(repo), "ls-tree", "--name-only", commit, "--", path],
+                          capture_output=True)
+    if done.returncode != 0:
+        raise Refused(f"the tree at {commit[:12]} cannot be read")
+    return bool(done.stdout.strip())
+
+
+def as_schema_2(v1_bytes):
+    """A schema-1 list read as schema 2, for validation only: the schemas differ by `fastMode`."""
+    try:
+        document = json.loads(v1_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise Refused("the recorded base list is not JSON")
+    if not isinstance(document, dict) or document.get("schema") != 1:
+        raise Refused("the recorded base list is not a schema-1 list")
+    return validate_list.canonical_bytes(dict(document, schema=2))
+
+
 def list_pair(repo, commit):
+    """(list bytes, legacy) at `commit`. From #5393: the schema-2 list, refused unless its bundled
+    copy is byte-identical and its schema-1 copy is the derived one. Before #5393 (no schema-2
+    list in the tree): the schema-1 list, refused unless its old bundled copy is byte-identical."""
+    if not git_has(repo, commit, PUBLIC):
+        public, bundled = git_file(repo, commit, PUBLIC_V1), git_file(repo, commit, LEGACY_BUNDLED)
+        if public != bundled:
+            raise Refused(f"the two list copies differ at {commit[:12]}")
+        return public, True
     public, bundled = git_file(repo, commit, PUBLIC), git_file(repo, commit, BUNDLED)
     if public != bundled:
         raise Refused(f"the two list copies differ at {commit[:12]}")
-    return public
+    if git_file(repo, commit, PUBLIC_V1) != derived_v1(public):
+        raise Refused(f"the schema-1 list is not derived from the schema-2 list at {commit[:12]}")
+    return public, False
 
 
 def evaluate(args):
@@ -824,8 +979,9 @@ def evaluate(args):
     commit = git_commit(args.repo, args.base)
     if commit != context["sourceSHA"]:
         raise Refused("--base is not the commit the run measured")
-    base_bytes = list_pair(args.repo, commit)
-    return plan(base_bytes, receipt, context, sha256(receipt_bytes))
+    base_bytes, legacy = list_pair(args.repo, commit)
+    output, result = plan(base_bytes, receipt, context, sha256(receipt_bytes), legacy)
+    return output, result, legacy
 
 
 def write_atomically(path, data):
@@ -838,11 +994,16 @@ def write_atomically(path, data):
 
 
 def generate(args):
-    output, result = evaluate(args)
+    output, result, legacy = evaluate(args)
     if result["proposal"]:
         root = Path(args.output_root)
-        for relative in (PUBLIC, BUNDLED):
-            write_atomically(root / relative, output)
+        if legacy:  # the two files a run from before #5393 proposed, as it proposed them
+            for relative in (PUBLIC_V1, LEGACY_BUNDLED):
+                write_atomically(root / relative, output)
+        else:
+            for relative in (PUBLIC, BUNDLED):
+                write_atomically(root / relative, output)
+            write_atomically(root / PUBLIC_V1, derived_v1(output))
     # The result is written last: it exists only once both list copies are in place.
     write_atomically(Path(args.result), encode_result(result))
     print(f"{result['outcome']}: {len(result['operations'])} change(s); proposal "
@@ -875,7 +1036,9 @@ def describe(expected, current):
 
 
 def check(args):
-    output, result = evaluate(args)
+    output, result, legacy = evaluate(args)
+    if legacy:
+        raise Refused("the run measured the list from before #5393; run the routine again")
     target = git_commit(args.repo, args.target_base)
     if list_pair(args.repo, target) != list_pair(args.repo, git_commit(args.repo, args.base)):
         raise Refused("the list on the target base changed since the run; run the routine again "
@@ -887,6 +1050,8 @@ def check(args):
         raise Refused("the current public and bundled lists are not byte-identical")
     if public != output:
         raise Refused(f"current list refused: {describe(output, public)}")
+    if read_file(root / PUBLIC_V1, "the current schema-1 list") != derived_v1(output):
+        raise Refused("the current schema-1 list is not the one derived from the proposal")
     if read_file(args.result, "the result") != encode_result(result):
         raise Refused("the result file is not what this evidence produces")
     print(f"ok: {result['outcome']}; {len(result['operations'])} permitted change(s)")

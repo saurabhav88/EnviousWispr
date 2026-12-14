@@ -2,13 +2,13 @@ import Foundation
 
 @testable import EnviousWisprLLM
 
-/// #4353 D6: the committed seed list (`website/public/cloud-models.json`, byte-identical to the
+/// #4353 D6: the committed seed list (`website/public/cloud-models-v2.json`, byte-identical to the
 /// bundled copy), validated by the production parser. Tests that need today's listed request
 /// policy pass this as the operation's captured list.
 enum CloudModelListSeed {
   static func list() throws -> CloudModelList {
     try CloudModelList.validated(
-      from: Data(contentsOf: RepoRoot.sourceURL("website/public/cloud-models.json"))
+      from: Data(contentsOf: RepoRoot.sourceURL("website/public/cloud-models-v2.json"))
     ).get()
   }
 }
@@ -24,7 +24,7 @@ extension CloudModelListSeed {
   /// routine hide of a real model the provider retired (#5339) cannot change a test that names
   /// it. Every other field is the seed's; the routine never edits them.
   static func pinned(visible: Set<String>, recommended: Set<String>) -> CloudModelList? {
-    let url = RepoRoot.sourceURL("website/public/cloud-models.json")
+    let url = RepoRoot.sourceURL("website/public/cloud-models-v2.json")
     guard let data = try? Data(contentsOf: url),
       var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
       let rows = object["models"] as? [[String: Any]]

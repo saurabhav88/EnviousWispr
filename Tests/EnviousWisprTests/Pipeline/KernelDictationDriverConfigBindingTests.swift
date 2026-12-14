@@ -115,7 +115,7 @@ import Testing
       func list(_ id: String) throws -> CloudModelList {
         try CloudModelList.validated(
           from: Data(
-            #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"claude","id":"\#(id)","recommended":false,"hidden":false,"request":{"claudeShape":"effortLow"},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
+            #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"claude","id":"\#(id)","recommended":false,"hidden":false,"request":{"claudeShape":"effortLow"},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
               .utf8)
         ).get()
       }

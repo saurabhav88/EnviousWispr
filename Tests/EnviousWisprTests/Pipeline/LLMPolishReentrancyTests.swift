@@ -183,7 +183,7 @@ struct LLMPolishReentrancyTests {
   private static func geminiList(_ thinking: String) throws -> CloudModelList {
     try CloudModelList.validated(
       from: Data(
-        #"{"schema":1,"updated":"2026-11-04","models":[{"provider":"gemini","id":"gemini-x","recommended":false,"hidden":false,"request":{"geminiThinking":\#(thinking)},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
+        #"{"schema":2,"updated":"2026-11-04","models":[{"provider":"gemini","id":"gemini-x","recommended":false,"hidden":false,"request":{"geminiThinking":\#(thinking)},"supportsChatCompletions":false,"allowsFileBatch":true}]}"#
           .utf8)
     ).get()
   }
