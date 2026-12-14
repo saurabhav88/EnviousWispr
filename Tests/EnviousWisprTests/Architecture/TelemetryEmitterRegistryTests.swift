@@ -346,8 +346,10 @@ struct TelemetryEmitterRegistryTests {
   /// (existing single site, same per-take cadence; closed labels `paste_cgevent_failure` and
   /// `paste_modifier_clear`, omitted when nil; no content, zero new rows; registry row unchanged
   /// apart from its named reader).
+  /// #5375: `appLaunched` gains `physicalMemoryBytes:` (Int `memory_gb`, omitted on a 0 read),
+  /// which changes its existing site's identity only; same event, per_launch cadence, no new row.
   static let sitesFingerprint =
-    "208abcb054f568d87ee1eeea2ff3013f69f055ec9efffff98e667d1cb698dfd2"
+    "199c01c08c8b2685a1a952ed06a6872486e98b1728d09cf4bf47e6da18c488b8"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.
