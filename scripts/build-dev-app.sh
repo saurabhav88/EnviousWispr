@@ -78,7 +78,7 @@ fi
 # out, which is the outcome anyone actually cares about. This step only refuses
 # the case where there is nothing to sign with at all.
 echo "==> Step 1: Preflight (dev signing identity)..."
-if ! security find-identity -p codesigning | grep -q "$DEV_CERT_NAME"; then
+if ! grep -q "$DEV_CERT_NAME" < <(security find-identity -p codesigning); then
   echo "ERROR: no '$DEV_CERT_NAME' code-signing identity in the keychain."
   echo "Diagnose with the UNFILTERED list, which shows why:"
   echo "  security find-identity -p codesigning"
@@ -159,7 +159,7 @@ done
 EW_BUILD_LOCK_FD=8 "$PROJECT_ROOT/scripts/build-dev-only.sh"
 
 # Strict verification BEFORE copying out of DerivedData (copies can pick up
-# FileProvider xattrs that break --strict; we copy with --norsrc + xattr -cr).
+# FileProvider xattrs that break --strict; we copy via APFS clone or --norsrc + xattr -cr).
 echo "==> Step 5: Verifying signatures (strict, in DerivedData)..."
 codesign --verify --strict "$BUILT_APP"
 
@@ -167,7 +167,7 @@ codesign --verify --strict "$BUILT_APP"
 echo "==> Step 6: Deploying to $APP_PATH ..."
 rm -rf "$APP_PATH"
 mkdir -p "$PROJECT_ROOT/build"
-ditto --norsrc "$BUILT_APP" "$APP_PATH"
+cp -Rc "$BUILT_APP" "$APP_PATH" 2>/dev/null || { rm -rf "$APP_PATH"; ditto --norsrc "$BUILT_APP" "$APP_PATH"; }
 xattr -cr "$APP_PATH"
 
 # ─── Step 7: Verify the deployed bundle's identity, executable, feed, XPC ─────

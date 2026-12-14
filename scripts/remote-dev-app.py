@@ -30,6 +30,7 @@ import importlib.util
 import io
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -167,15 +168,101 @@ def checkout(host):
     return f"{host['root']}/EnviousWispr-uat"
 
 
-def ssh(host, script, input_bytes=None, stream=False, timeout=None):
-    cmd = mac_hosts.ssh_command(host, script)
+PROJECT_CACHE_CAPABILITY_EXPR = (
+    "[ -f scripts/lib/ensure-generated.sh ] && "
+    "[ -f scripts/lib/uat-project-cache-key.py ] && "
+    "/usr/bin/grep -qF 'ew_drop_generation_stamp' scripts/lib/ensure-generated.sh && "
+    "/usr/bin/grep -qF 'ew_required_generated_outputs_present' scripts/lib/ensure-generated.sh && "
+    "/usr/bin/grep -qF -- '--inputs-key' scripts/lib/uat-project-cache-key.py"
+)
+
+
+def project_cache_cleanup_script():
+    marker = "EnviousWispr.xcodeproj/.ew-uat-project-cache"
+    stamp = ".derivedData/tuist-generation-inputs.sha256"
+    outputs = ".derivedData/tuist-generation-outputs.list"
+    return (
+        f"if {PROJECT_CACHE_CAPABILITY_EXPR} && "
+        f"[ -s {marker} ] && "
+        "gen_key=$(bash -c '. ./scripts/lib/ensure-generated.sh && ew_generation_key \"$PWD\"' 2>/dev/null) && "
+        "[ -n \"$gen_key\" ] && "
+        "key=$(python3 scripts/lib/uat-project-cache-key.py --inputs-key \"$gen_key\" 2>/dev/null) && "
+        f"[ \"$(cat {marker})\" = \"$key\" ] && "
+        f"bash -c '. ./scripts/lib/ensure-generated.sh && ew_required_generated_outputs_present \"$PWD\" \"$PWD/{outputs}\"' >/dev/null 2>&1; then "
+        "git clean -q -ffdx -e .derivedData -e build "
+        "-e '/Derived/' -e '/EnviousWispr.xcodeproj/' -e '/EnviousWispr.xcworkspace/'; "
+        f"rm -f {marker}; "
+        "else "
+        "git clean -q -ffdx -e .derivedData -e build; "
+        f"rm -f {marker} {stamp} {outputs}; "
+        "fi"
+    )
+
+
+def project_cache_write_script():
+    marker = "EnviousWispr.xcodeproj/.ew-uat-project-cache"
+    return (
+        f"{{ if {PROJECT_CACHE_CAPABILITY_EXPR} && "
+        "gen_key=$(bash -c '. ./scripts/lib/ensure-generated.sh && ew_generation_key \"$PWD\"' 2>/dev/null) && "
+        "[ -n \"$gen_key\" ] && "
+        "key=$(python3 scripts/lib/uat-project-cache-key.py --inputs-key \"$gen_key\" 2>/dev/null); then "
+        f"printf '%s\\n' \"$key\" > {marker} || true; "
+        "fi; }"
+    )
+
+
+def ssh(host, script, input_bytes=None, stream=False, timeout=None, ssh_options=None):
+    cmd = ["ssh", *mac_hosts.SSH_OPTIONS, *(ssh_options or ()), host["ssh"], script]
     if stream:
         return subprocess.run(cmd, input=input_bytes, timeout=timeout)
     return subprocess.run(cmd, input=input_bytes, capture_output=True, timeout=timeout)
 
 
-def mount_ok(host):
-    r = ssh(host, f"( {mac_hosts.mount_check_script(host)} ) || exit $?", timeout=60)
+def scp_to(host, local, remote, ssh_options=None, timeout=600):
+    return subprocess.run(
+        ["scp", "-q", *mac_hosts.SSH_OPTIONS, *(ssh_options or ()), str(local), f"{host['ssh']}:{remote}"],
+        capture_output=True,
+        timeout=timeout,
+    )
+
+
+@contextlib.contextmanager
+def ssh_multiplex(host):
+    # Short directory directly under /tmp keeps the Unix socket well under macOS's 104-byte sun_path limit.
+    tmp = tempfile.mkdtemp(prefix="ew-ssh-", dir="/tmp")
+    os.chmod(tmp, 0o700)
+    sock = str(Path(tmp) / "s")
+    opts = [
+        "-o", "ControlMaster=auto",
+        "-o", "ControlPersist=60",
+        "-o", f"ControlPath={sock}",
+    ]
+    try:
+        yield opts
+    finally:
+        if Path(sock).exists():
+            subprocess.run(
+                ["ssh", *mac_hosts.SSH_OPTIONS, "-S", sock, "-O", "exit", host["ssh"]],
+                capture_output=True,
+                timeout=15,
+            )
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def mount_ok(host, ssh_options=None):
+    r = ssh(host, f"( {mac_hosts.mount_check_script(host)} ) || exit $?", timeout=60, ssh_options=ssh_options)
+    if r.returncode != 0:
+        raise SetupError({41: "work drive not mounted", 42: "work drive is the system disk",
+                          43: "work root is not on the work drive"}.get(
+                              r.returncode, (r.stderr or b"").decode(errors="replace").strip()
+                              or f"cannot reach {host['name']}"))
+
+
+def prepare_remote_inputs(host, ssh_options=None):
+    q = shlex.quote
+    inputs_dir = f"{host['root']}/uat-inputs"
+    script = f"( {mac_hosts.mount_check_script(host)} ) || exit $?; mkdir -p {q(inputs_dir)}"
+    r = ssh(host, script, timeout=60, ssh_options=ssh_options)
     if r.returncode != 0:
         raise SetupError({41: "work drive not mounted", 42: "work drive is the system disk",
                           43: "work root is not on the work drive"}.get(
@@ -184,65 +271,54 @@ def mount_ok(host):
 
 
 def build(host):
-    mount_ok(host)
-    tree = remote_ship.dev_snapshot_tree(ROOT)
-    remote_ship.refuse_unsupported(ROOT, tree)
-    run_id = uuid.uuid4().hex
-    q = shlex.quote
-    co = checkout(host)
-    b = f"{host['root']}/uat-inputs/{run_id}.bundle"
-    marker = "EnviousWispr.xcodeproj/.ew-uat-project-cache"
-    cache_key = f"python3 scripts/lib/uat-project-cache-key.py {q(tree)} 2>/dev/null"
-    # Keep the generated files only when their contents match the last successful
-    # build of this tree. Remove the marker before any build can modify them.
-    cleanup = (f"if [ -s {marker} ] && key=$({cache_key}) && "
-               f"[ \"$(cat {marker})\" = \"$key\" ]; then "
-               "git clean -q -ffdx -e .derivedData -e build "
-               "-e '/Derived/' -e '/EnviousWispr.xcodeproj/' -e '/EnviousWispr.xcworkspace/'; "
-               "else git clean -q -ffdx -e .derivedData -e build; fi; "
-               f"rm -f {marker}")
-    ref = None
-    with tempfile.TemporaryDirectory(prefix="ew-uat-") as tmp:
-        local = Path(tmp) / "uat.bundle"
-        try:
-            commit, ref, _ = remote_ship.make_bundle(ROOT, tree, run_id, local)
-            # The old stamp goes first, so a build that fails never looks like this tree.
-            fetch_script = (f"set -e; C={q(co)}; B={q(b)}; "
-                            f"[ -d \"$C/.git\" ] || git clone -q {q(host['repo_url'])} \"$C\"; cd \"$C\"; "
-                            "rm -f .ew-uat-tree; "
-                            + remote_ship.verify_bundle_script('"$B"', host["repo_url"], 'rm -f "$B";') + "; "
-                            f"git fetch -q \"$B\" {q(ref + ':' + ref)}; rm -f \"$B\"; "
-                            f"git checkout -q --detach {q(commit)}; git update-ref -d {q(ref)}; "
-                            + cleanup)
-            for attempt in (1, 2):
-                r = ssh(host, f"mkdir -p {q(host['root'] + '/uat-inputs')}", timeout=60)
-                if r.returncode == 0:
-                    r = subprocess.run(["scp", "-q", *mac_hosts.SSH_OPTIONS, str(local), f"{host['ssh']}:{b}"],
-                                       capture_output=True, timeout=600)
+    with ssh_multiplex(host) as mux_opts:
+        prepare_remote_inputs(host, ssh_options=mux_opts)
+        tree = remote_ship.dev_snapshot_tree(ROOT)
+        remote_ship.refuse_unsupported(ROOT, tree)
+        run_id = uuid.uuid4().hex
+        q = shlex.quote
+        co = checkout(host)
+        b = f"{host['root']}/uat-inputs/{run_id}.bundle"
+        cleanup = project_cache_cleanup_script()
+        ref = None
+        with tempfile.TemporaryDirectory(prefix="ew-uat-") as tmp:
+            local = Path(tmp) / "uat.bundle"
+            try:
+                commit, ref, _ = remote_ship.make_bundle(ROOT, tree, run_id, local)
+                # The old stamp goes first, so a build that fails never looks like this tree.
+                fetch_script = (f"set -e; C={q(co)}; B={q(b)}; "
+                                f"[ -d \"$C/.git\" ] || git clone -q {q(host['repo_url'])} \"$C\"; cd \"$C\"; "
+                                "rm -f .ew-uat-tree; "
+                                + remote_ship.verify_bundle_script('"$B"', host["repo_url"], 'rm -f "$B";') + "; "
+                                f"git fetch -q \"$B\" {q(ref + ':' + ref)}; rm -f \"$B\"; "
+                                f"git checkout -q --detach {q(commit)}; git update-ref -d {q(ref)}; "
+                                + cleanup)
+                for attempt in (1, 2):
+                    r = scp_to(host, local, b, ssh_options=mux_opts)
+                    if r.returncode != 0:
+                        raise SetupError("could not copy the code to " + host["name"])
+                    r = ssh(host, fetch_script, timeout=600, ssh_options=mux_opts)
+                    if r.returncode == 47 and attempt == 1:
+                        remote_ship.full_bundle(ROOT, ref, local)  # that checkout lacks newer main commits
+                        continue
+                    break
                 if r.returncode != 0:
-                    raise SetupError("could not copy the code to " + host["name"])
-                r = ssh(host, fetch_script, timeout=600)
-                if r.returncode == 47 and attempt == 1:
-                    remote_ship.full_bundle(ROOT, ref, local)  # that checkout lacks newer main commits
-                    continue
-                break
-            if r.returncode != 0:
-                raise SetupError({47: "the code bundle could not be verified there"}.get(
-                    r.returncode, (r.stderr or b"").decode(errors="replace").strip()
-                    or f"checkout step exit {r.returncode}"))
-        finally:
-            if ref:
-                remote_ship.drop_ref(ROOT, ref)
-    print(f"==> {host['name']}: building development snapshot tree {tree}", flush=True)
-    script = (f"cd {q(co)} && "
-              # Signing over SSH needs the host's dedicated signing keychain unlocked
-              # (same step as remote-job.py); its password file is never printed.
-              "K=\"$HOME/Library/Keychains/ew-dev.keychain-db\"; P=\"$HOME/.config/ew-dev-keychain-pass\"; "
-              "if [ -f \"$K\" ]; then security unlock-keychain -p \"$(cat \"$P\")\" \"$K\" || exit 49; fi; "
-              "bash scripts/build-dev-app.sh && "
-              f"{{ if key=$({cache_key}); then printf '%s\\n' \"$key\" > {marker} || true; fi; }} && "
-              f"printf '%s\\n' {q(tree)} > .ew-uat-tree")
-    return ssh(host, script, stream=True).returncode
+                    raise SetupError({47: "the code bundle could not be verified there"}.get(
+                        r.returncode, (r.stderr or b"").decode(errors="replace").strip()
+                        or f"checkout step exit {r.returncode}"))
+            finally:
+                if ref:
+                    remote_ship.drop_ref(ROOT, ref)
+        print(f"==> {host['name']}: building development snapshot tree {tree}", flush=True)
+        script = (f"cd {q(co)} && "
+                  # Signing over SSH needs the host's dedicated signing keychain unlocked
+                  # (same step as remote-job.py); its password file is never printed.
+                  "K=\"$HOME/Library/Keychains/ew-dev.keychain-db\"; P=\"$HOME/.config/ew-dev-keychain-pass\"; "
+                  "if [ -f \"$K\" ]; then security unlock-keychain -p \"$(cat \"$P\")\" \"$K\" || exit 49; fi; "
+                  "EW_SKIP_L10N_RECEIPT=1 bash scripts/build-dev-app.sh && "
+                  f"{project_cache_write_script()} && "
+                  f"printf '%s\\n' {q(tree)} > .ew-uat-tree")
+        return ssh(host, script, stream=True, ssh_options=mux_opts).returncode
 
 
 def warn_if_stale(host):
@@ -417,13 +493,134 @@ def self_test():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(relative)
         helper = ROOT / "scripts/lib/uat-project-cache-key.py"
-        command = [sys.executable, str(helper), "fixture-tree"]
+        command = [sys.executable, str(helper), "--inputs-key", "fixture-key"]
         before = subprocess.check_output(command, cwd=fixture)
         unchanged = subprocess.check_output(command, cwd=fixture)
+        changed_inputs = subprocess.check_output(
+            [sys.executable, str(helper), "--inputs-key", "fixture-key-2"], cwd=fixture)
         (fixture / files[-1]).unlink()
         after = subprocess.check_output(command, cwd=fixture)
-        case("same-tree project reuse requires the same generated files",
-             bool(before.strip()) and before == unchanged and before != after)
+        bad_empty = subprocess.run([sys.executable, str(helper), "--inputs-key", ""],
+                                   cwd=fixture, capture_output=True)
+        case("same-inputs project reuse requires the same generated files and inputs key",
+             bool(before.strip()) and before == unchanged and before != changed_inputs
+             and before != after and bad_empty.returncode != 0)
+        os.symlink("/etc/hosts", fixture / "Derived/Evil.txt")
+        bad_symlink = subprocess.run(command, cwd=fixture, capture_output=True)
+        case("uat-project-cache-key rejects symlinks in generated outputs", bad_symlink.returncode != 0)
+
+    # Exercise the real project-cache cleanup and write snippets across Swift edits,
+    # .strings edits, missing Derived/ outputs, and legacy->new->legacy transitions.
+    with tempfile.TemporaryDirectory(prefix="ew-uat-cache-flow-") as tmp:
+        co = Path(tmp) / "co"
+        co.mkdir()
+        subprocess.run(["git", "-C", str(co), "init", "-q", "-b", "main"], check=True)
+        subprocess.run(["git", "-C", str(co), "config", "user.email", "t@t"], check=True)
+        subprocess.run(["git", "-C", str(co), "config", "user.name", "t"], check=True)
+        (co / "scripts/lib").mkdir(parents=True)
+        for name in ("ensure-generated.sh", "uat-project-cache-key.py"):
+            shutil.copy(ROOT / "scripts/lib" / name, co / "scripts/lib" / name)
+        (co / "Project.swift").write_text("let p = 1\n")
+        (co / "Sources/Mod/en.lproj").mkdir(parents=True)
+        (co / "Sources/Mod/A.swift").write_text("let a = 1\n")
+        (co / "Sources/Mod/en.lproj/Localizable.strings").write_text('"k" = "v";\n')
+        subprocess.run(["git", "-C", str(co), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(co), "commit", "-qm", "init"], check=True)
+
+        def run_bash(script):
+            return subprocess.run(["bash", "-c", f"set -e; {script}"], cwd=co, capture_output=True, text=True)
+
+        def simulate_generate():
+            for rel, body in (
+                ("EnviousWispr.xcodeproj/project.pbxproj", "pbx\n"),
+                ("EnviousWispr.xcworkspace/contents.xcworkspacedata", "ws\n"),
+                ("Derived/InfoPlists/Mod-Info.plist", "<plist/>\n"),
+                ("Derived/Sources/TuistStrings+Mod.swift", "enum S {}\n"),
+            ):
+                p = co / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(body)
+            r = run_bash(
+                ". ./scripts/lib/ensure-generated.sh && "
+                "ew_write_generated_outputs_manifest \"$PWD\" \"$PWD/.derivedData/tuist-generation-outputs.list\" && "
+                "ew_generation_key \"$PWD\" > \"$PWD/.derivedData/tuist-generation-inputs.sha256\""
+            )
+            assert r.returncode == 0, r.stderr
+
+        simulate_generate()
+        assert run_bash(project_cache_write_script()).returncode == 0
+        marker = co / "EnviousWispr.xcodeproj/.ew-uat-project-cache"
+        case("capable build writes UAT project cache marker", marker.is_file() and bool(marker.read_text().strip()))
+
+        # Swift-content edit keeps Derived/, .xcodeproj, .xcworkspace and drops marker before build.
+        (co / "Sources/Mod/A.swift").write_text("let a = 2\n")
+        (co / "untracked-stray.txt").write_text("stray\n")
+        subprocess.run(["git", "-C", str(co), "commit", "-qam", "swift edit"], check=True)
+        r = run_bash(project_cache_cleanup_script())
+        case("Swift-content edit preserves generated project, removes stray files and old marker",
+             r.returncode == 0 and (co / "Derived/InfoPlists/Mod-Info.plist").is_file()
+             and (co / "EnviousWispr.xcodeproj/project.pbxproj").is_file()
+             and not (co / "untracked-stray.txt").exists() and not marker.exists())
+        assert run_bash(project_cache_write_script()).returncode == 0
+
+        # Missing Derived/ file forces full clean and deletes stamps.
+        (co / "Derived/InfoPlists/Mod-Info.plist").unlink()
+        r = run_bash(project_cache_cleanup_script())
+        case("missing Derived/ output forces clean and clears generation stamps",
+             r.returncode == 0 and not (co / "EnviousWispr.xcodeproj").exists()
+             and not (co / ".derivedData/tuist-generation-inputs.sha256").exists()
+             and not (co / ".derivedData/tuist-generation-outputs.list").exists())
+
+        simulate_generate()
+        assert run_bash(project_cache_write_script()).returncode == 0
+        # .strings content edit invalidates and cleans.
+        (co / "Sources/Mod/en.lproj/Localizable.strings").write_text('"k" = "v2";\n')
+        subprocess.run(["git", "-C", str(co), "commit", "-qam", "strings edit"], check=True)
+        r = run_bash(project_cache_cleanup_script())
+        case(".strings content edit forces clean and clears generation stamps",
+             r.returncode == 0 and not (co / "EnviousWispr.xcodeproj").exists()
+             and not (co / ".derivedData/tuist-generation-inputs.sha256").exists())
+
+        # Legacy snapshot (without capability) forces clean, drops stamps, and never writes marker.
+        simulate_generate()
+        assert run_bash(project_cache_write_script()).returncode == 0
+        (co / "scripts/lib/ensure-generated.sh").write_text("# legacy\n")
+        r1 = run_bash(project_cache_cleanup_script())
+        r1_cleaned = not (co / "EnviousWispr.xcodeproj/project.pbxproj").exists()
+        for rel, body in (
+            ("EnviousWispr.xcodeproj/project.pbxproj", "legacy-pbx\n"),
+            ("EnviousWispr.xcworkspace/contents.xcworkspacedata", "legacy-ws\n"),
+            ("Derived/InfoPlists/Mod-Info.plist", "<plist>legacy</plist>\n"),
+        ):
+            p = co / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body)
+        r2 = run_bash(project_cache_write_script())
+        case("legacy snapshot cleans generated files, drops stamps, and skips writing marker",
+             r1.returncode == 0 and r1_cleaned
+             and not (co / ".derivedData/tuist-generation-inputs.sha256").exists()
+             and r2.returncode == 0 and not marker.exists())
+
+        # Mixed-version return to a capable snapshot must clean the legacy project rather than reuse it.
+        shutil.copy(ROOT / "scripts/lib/ensure-generated.sh", co / "scripts/lib/ensure-generated.sh")
+        r3 = run_bash(project_cache_cleanup_script())
+        case("returning to capable snapshot cleans legacy project when marker is absent",
+             r3.returncode == 0 and not (co / "EnviousWispr.xcodeproj").exists()
+             and not (co / "Derived").exists())
+
+    # ssh_multiplex: short /tmp socket path (< 104-byte sun_path) and cleanup on exception.
+    sock_dirs = []
+    try:
+        with ssh_multiplex({"ssh": "dummy-host"}) as opts:
+            cp = next(o.split("=", 1)[1] for o in opts if o.startswith("ControlPath="))
+            sock_dir = Path(cp).parent
+            sock_dirs.append(sock_dir)
+            case("ssh_multiplex creates 0700 /tmp dir and short ControlPath",
+                 cp.startswith("/tmp/ew-ssh-") and len(cp) < 60 and (sock_dir.stat().st_mode & 0o777) == 0o700)
+            raise RuntimeError("boom")
+    except RuntimeError:
+        pass
+    case("ssh_multiplex cleans up socket dir on exception", bool(sock_dirs) and not sock_dirs[0].exists())
 
     real_locks, real_local, real_backups = HOST_LOCKS, local_lock, backups
     # A fixed holder identity (this process), so the result does not depend on
