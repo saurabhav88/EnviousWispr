@@ -52,6 +52,31 @@ import Testing
     #expect(disposition(run("x", "'s"), inputs()) == .candidate(.newWord))
   }
 
+  /// #3953: a fix of a name whose possessive ending both sides share teaches the bare name;
+  /// a contraction, a lowercase word or a fix that ADDS the 's is still refused.
+  @Test("a name fix with the same 's on both sides teaches the bare name; contractions stay out")
+  func possessiveOnBothSides() {
+    for (original, corrected) in [
+      ("Quentin's", "Qwen's"), ("Quentin\u{2019}s", "Qwen\u{2019}s"), ("Quentin's", "Qwen\u{2019}s"),
+      ("QUENTIN'S", "Qwen's"), ("Quentin's,", "Qwen's."),
+    ] {
+      let r = run(original, corrected)
+      #expect(r.coreOriginal == "Quentin" || r.coreOriginal == "QUENTIN", "\(original)")
+      #expect(r.coreReplacement == "Qwen", "\(corrected)")
+      #expect(disposition(r, inputs()) == .candidate(.newWord), "\(original) -> \(corrected)")
+    }
+    let multi = run("Open AI's", "OpenAI's")
+    #expect(multi.coreOriginal == "Open AI" && multi.coreReplacement == "OpenAI")
+    for (original, corrected) in [
+      ("its", "it's"), ("James", "James's"), ("os", "O's"), ("he's", "she's"), ("He's", "She's"),
+      ("That's", "What's"), ("quentin's", "qwen's"), ("can't", "won't"), ("Quentin's", "Qwen'll"),
+    ] {
+      #expect(
+        disposition(run(original, corrected), inputs()) == .ineligible(.contractionEnding),
+        "\(original) -> \(corrected)")
+    }
+  }
+
   /// #3969: one number word written as the same number in digits is the
   /// user's formatting choice, never a misheard word, so it never reaches the
   /// judge. English, German and Dutch number words are read by the app's own

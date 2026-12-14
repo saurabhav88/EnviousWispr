@@ -710,6 +710,16 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       let target = w.target
     else { return }
     let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
+    #if DEBUG
+      // Local debug log only: a settled edit that teaches nothing says why (#3953).
+      if alignment.limitExceeded {
+        LearnedCorrectionCoordinator.debugLog("not judged: text too long to align")
+      }
+      for d in alignment.dropped {
+        LearnedCorrectionCoordinator.debugLog(
+          "not judged \"\(d.run.original)\" -> \"\(d.run.replacement)\" reason=\(d.reason.rawValue)")
+      }
+    #endif
     guard !alignment.limitExceeded, !alignment.runs.isEmpty else { return }
     let language = w.event.language
     // The live words and the pairs the user blocked (#3975); no open-proposal
@@ -718,6 +728,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       userWords: deps.userWords(), packTerms: deps.packTerms(),
       blockedPairKeys: deps.memory.blockedKeys)
     var filtered = CorrectionCandidateFilter.filter(runs: alignment.runs, inputs: inputs)
+    #if DEBUG
+      for f in filtered {
+        if case .candidate = f.disposition { continue }
+        LearnedCorrectionCoordinator.debugLog(
+          "not judged \"\(f.run.coreOriginal)\" -> \"\(f.run.coreReplacement)\" reason=\(f.disposition)")
+      }
+    #endif
     filtered.removeAll { w.sentPairKeys.contains($0.pairKey) }
     for run in filtered where run.disposition == .ineligible(.blockedByUser) {
       countBlocked(run.pairKey, generation: gen)
@@ -1188,8 +1205,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       guard step.label == .substitute || step.label == .casing,
         let o = step.original, let e = step.edited
       else { continue }
-      let original = EditAlignment.lexicalCore(o)
-      let corrected = EditAlignment.lexicalCore(e)
+      // The same pair rule the run used (#3953), so a held "Quentin" -> "Qwen" is found here.
+      let (original, corrected) = EditAlignment.learnCores(original: o, replacement: e)
       guard !original.isEmpty, !corrected.isEmpty else { continue }
       record(CorrectionPairKey.make(original: original, corrected: corrected), original, corrected, start)
     }

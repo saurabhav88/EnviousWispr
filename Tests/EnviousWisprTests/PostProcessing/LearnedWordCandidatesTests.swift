@@ -77,6 +77,15 @@ struct LearnedWordCandidatesTests {
         for: text, learned: sales, knownSpellings: known
       ).isEmpty,
       "a sentence-final period still ends the settled word")
+    // #3953: a saved word before a possessive is still settled.
+    let possessive = "Check the pricing for Envious Labs\u{2019}s team and Envious Labs's plan."
+    #expect(
+      LearnedWordCandidates.questions(for: possessive, learned: sales).count == 2,
+      "control: without the known spellings both possessive spots are asked")
+    #expect(
+      LearnedWordCandidates.questions(
+        for: possessive, learned: sales, knownSpellings: known
+      ).isEmpty)
     // Only exact, whole-word, exact-case text is settled: a lowercase mishearing is asked.
     let misheard = "Another session is updating expense tracking for envious labs today"
     #expect(
@@ -172,6 +181,27 @@ struct LearnedWordCandidatesTests {
       .filter { $0.word == "Tuist" && String(text[$0.range]).lowercased() == "day toast" }
       .map { String(text[$0.range]) }
     #expect(actual == ["DAY TOAST"])
+  }
+
+  @Test("#3953: a learned name is found before a possessive ending, which stays outside the span")
+  func learnedNameBeforePossessive() {
+    let learned = [LearnedWord(canonical: "Qwen", observedMisspellings: ["Quentin"])]
+    for text in ["rate Quentin's model", "rate Quentin\u{2019}s.", "RATE QUENTIN'S MODEL", "Quentin's"] {
+      let spans = LearnedWordCandidates.questions(for: text, learned: learned).map {
+        String(text[$0.range])
+      }
+      #expect(spans.map { $0.lowercased() } == ["quentin"], "\(text)")
+    }
+    for text in ["rate Quentin'd go", "rate Quentin'sx", "rate Quentinx", "rate Quentin'"] {
+      #expect(LearnedWordCandidates.questions(for: text, learned: learned).isEmpty, "\(text)")
+    }
+  }
+
+  @Test("#3953: a word whose own spelling ends in 's is never asked about before an 's")
+  func ownPossessiveSpellingIsNotDoubled() {
+    let learned = [LearnedWord(canonical: "Nando's", observedMisspellings: ["Nano"])]
+    #expect(LearnedWordCandidates.questions(for: "dinner at Nano tonight", learned: learned).count == 1)
+    #expect(LearnedWordCandidates.questions(for: "dinner at Nano's tonight", learned: learned).isEmpty)
   }
 
   @Test("empty inputs have no questions")
