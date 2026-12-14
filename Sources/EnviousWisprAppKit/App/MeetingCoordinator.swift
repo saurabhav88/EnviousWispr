@@ -905,9 +905,6 @@ final class MeetingCoordinator {
     (job?.isEngineResident ?? false) || (job?.isUnitInFlight ?? false)
   }
 
-  var microphoneLevel: Float { recorder?.microphoneLevel ?? 0 }
-  var callSoundLevel: Float { recorder?.callSoundLevel ?? 0 }
-
   /// The meeting as it is on disk (the last successful write).
   func record(id: UUID) -> MeetingRecord? { records[id] }
 
@@ -4442,15 +4439,6 @@ final class MeetingCoordinator {
     lateSuccess: (@MainActor () -> Void)? = nil
   ) -> Bool {
     persistence.saveBounded(
-      recordingCheckpoint(record), until: deadline, lateSuccess: lateSuccess)
-  }
-
-  /// `persistBounded` for Delete All, which suspends instead of blocking (#4102).
-  private func persistWithin(
-    _ record: MeetingRecord, until deadline: DispatchTime,
-    lateSuccess: (@MainActor () -> Void)? = nil
-  ) async -> Bool {
-    await persistence.saveWithin(
       recordingCheckpoint(record), until: deadline, lateSuccess: lateSuccess)
   }
 

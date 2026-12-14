@@ -103,9 +103,6 @@ enum HistoryDictationPresentation {
     let texts: Texts
     let alignment: WordDiff.Alignment
     let markedUp: [MarkRun]
-
-    /// Show edits is offered only when there is something to show.
-    var hasChanges: Bool { !alignment.changes.isEmpty }
   }
 
   /// Aligns the two texts and builds the Marked up runs. Cost is `WordDiff`'s (linear in length
@@ -339,7 +336,7 @@ enum HistoryDictationPresentation {
       else { return nil }
       guard
         let range = projectForTiming(
-          anchor.utf16Start..<anchor.utf16End, original: exact, cleaned: original,
+          anchor.utf16Start..<anchor.utf16End, original: exact,
           alignment: alignment)
       else { return nil }
       return TimedSpan(range: range, seconds: anchor.startSeconds)
@@ -353,7 +350,7 @@ enum HistoryDictationPresentation {
   /// alignment cannot tell which copy the target kept, so the passage stays untimed rather than
   /// borrowing the other copy's time. Unique passages use the endpoint rule of `project`.
   static func projectForTiming(
-    _ range: Range<Int>, original: String, cleaned: String, alignment: WordDiff.Alignment
+    _ range: Range<Int>, original: String, alignment: WordDiff.Alignment
   ) -> Range<Int>? {
     guard let projected = project(range, through: alignment.equalSpans) else { return nil }
     let passage = slice(original, range).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -478,13 +475,6 @@ enum HistoryDictationPresentation {
   }
 
   static func statusFlags(for row: HistoryDictationDisplay) -> [StatusFlag] {
-    var flags: [StatusFlag] = []
-    if row.inputDeviceWasRemoved == true { flags.append(.interrupted) }
-    if row.isRecovered == true { flags.append(.recovered) }
-    return flags
-  }
-
-  static func statusFlags(for row: Transcript) -> [StatusFlag] {
     var flags: [StatusFlag] = []
     if row.inputDeviceWasRemoved == true { flags.append(.interrupted) }
     if row.isRecovered == true { flags.append(.recovered) }

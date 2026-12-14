@@ -125,8 +125,8 @@ struct MeetingRecordPersistenceTests {
     var second = first
     second.title = "Second"
     rig.failTitles.withLock { $0 = ["Second"] }
-    let failed = await rig.persistence.saveWithin(second, until: .now() + 5)
-    #expect(failed == false)
+    let failed = await rig.persistence.saveWithinStatus(second, until: .now() + 5)
+    #expect(failed != .saved)
     #expect(rig.persistence.live[first.id]?.title == "First")
     #expect(rig.failures == 1)
   }

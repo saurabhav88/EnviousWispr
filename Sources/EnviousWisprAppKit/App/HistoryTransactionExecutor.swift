@@ -223,10 +223,6 @@ import Foundation
     }
   }
 
-  var timingOperations: TranscriptTimingStore.Operations {
-    store.timingOperations()
-  }
-
   func readVerifiedHistoryRow(id: UUID, now: Date) async throws -> VerifiedHistoryRow? {
     let read = store.historyRowReader()
     let proof = store.historyRowProofReader()

@@ -60,11 +60,6 @@ struct MeetingMuteFollower: Sendable {
     static func `for`(_ surface: CallSpeakerSurface) -> Timing {
       Timing(window: surface == .zoomApp ? 2.5 : 1.0, hold: 3.0, staleness: 1.5)
     }
-
-    /// The least hold that keeps every correction inside it: W + L + margin (plan §3a).
-    static func requiredHold(window: Double, delivery: Double, margin: Double) -> Double {
-      window + delivery + margin
-    }
   }
 
   /// Audio the gate had already released when a reading that would change it arrived.

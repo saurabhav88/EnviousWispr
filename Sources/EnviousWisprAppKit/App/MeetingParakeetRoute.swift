@@ -114,9 +114,6 @@ final class MeetingParakeetRoute {
   /// waits until it is gone, so two copies never coexist).
   var isOwnParakeetResident: Bool { ownActive }
 
-  /// Whether this route holds the engine lease now.
-  var holdsSharedEngine: Bool { token != nil }
-
   var engineIdentity: String? {
     switch route {
     case .shared: deps.sharedClaim.engineIdentity

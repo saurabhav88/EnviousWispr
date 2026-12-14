@@ -150,6 +150,7 @@ final class MeetingLiveSpeakers {
     /// The ordered update handoff, its wake (finished at retirement) and its main-actor consumer.
     var handoff: Handoff?
     var wake: AsyncStream<Void>.Continuation?
+    // periphery:ignore - lifetime: holds the main-actor consumer Task that drains the handoff
     var consumer: Task<Void, Never>?
     var naming: Task<Void, Never>?
     /// Each released call chunk's written position and acquisition time (the writer queue notes

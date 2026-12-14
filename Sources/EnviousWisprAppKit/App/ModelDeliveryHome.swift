@@ -2264,10 +2264,6 @@ final class ModelDeliveryHome {
     lastAppliedEGMStateSeq = .max
     applyEGMState(state)
   }
-  var egmProgress: Double? {
-    if case .downloading(let fraction, _, _) = egmState { return fraction }
-    return nil
-  }
   var egmDirectory: URL? { egmRegistration?.installDirectory }
 
   private var lastAppliedEGMStateSeq: UInt64 = 0

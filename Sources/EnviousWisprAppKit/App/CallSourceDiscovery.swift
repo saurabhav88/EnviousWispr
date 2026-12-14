@@ -37,16 +37,6 @@ final class CallSourceDiscovery {
       self.listens = listens
       self.pollMicrophone = pollMicrophone
     }
-
-    /// Legacy Evidence-only fixtures feed the same engine, without inventing continuity/owners.
-    init(evidence: @escaping @Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Evidence,
-      now: @escaping @MainActor () -> Date = { Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime) },
-      scan: CallMicrophoneWatcher.Scan? = nil, listens: Bool = true) {
-      self.init(snapshot: { rule, pid, retained in
-        guard retained == nil else { return .init(startEvidence: .unknown) }
-        return .init(startEvidence: await evidence(rule, pid))
-      }, now: now, scan: scan, listens: listens)
-    }
   }
 
   static let pollInterval: TimeInterval = 1
@@ -836,7 +826,6 @@ final class CallSourceDiscovery {
   private struct SpeakerFrame {
     let id: Int
     let graphGeneration: Int
-    let sequence: Int
     let holders: [CallMicrophoneWatcher.Holder]
     let complete: Bool
     let ambiguous: Bool
@@ -904,7 +893,7 @@ final class CallSourceDiscovery {
     }
     nextSpeakerFrameID += 1
     return .init(id: nextSpeakerFrameID, graphGeneration: speakerGraphGeneration,
-      sequence: sequence, holders: holders, complete: complete, ambiguous: ambiguous,
+      holders: holders, complete: complete, ambiguous: ambiguous,
       capturedAt: takenAt, required: required)
   }
 

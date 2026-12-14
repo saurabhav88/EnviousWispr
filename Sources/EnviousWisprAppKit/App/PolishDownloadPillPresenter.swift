@@ -57,7 +57,6 @@ final class PolishDownloadPillPresenter {
   private var retryScheduled = false
   /// The latest attempt's check-and-request, for tests to await.
   private var attemptTask: Task<Void, Never>?
-  private var stopped = false
 
   init(overlay: any OverlayPresenting, inputs: Inputs) {
     self.overlay = overlay
@@ -70,11 +69,9 @@ final class PolishDownloadPillPresenter {
     attempt()
   }
 
-  func stop() { stopped = true }
-
   /// Setup finished, or something else freed the overlay: try now.
   func attempt() {
-    guard !stopped, inFlight == nil, inputs.setupComplete(),
+    guard inFlight == nil, inputs.setupComplete(),
       let (source, notice) = currentNotice()
     else { return }
     inFlight = notice.id
@@ -96,7 +93,7 @@ final class PolishDownloadPillPresenter {
   {
     let current = await source.isCurrent(notice)
     // Read again after the hop: Setup, the notice, the runtime's facts and admission.
-    guard !stopped, current, stillWanted(notice, from: source) else {
+    guard current, stillWanted(notice, from: source) else {
       inFlight = nil
       inputs.log("pill not requested yet: the notice is not current now")
       // Kept while it is pending: a release of the server, a new notice or the timer tries again.
@@ -125,7 +122,7 @@ final class PolishDownloadPillPresenter {
   private func stillWanted(
     _ notice: PolishDownloadNotice, from source: any PolishDownloadNoticeSource
   ) -> Bool {
-    !stopped && inputs.setupComplete() && source.pendingDownloadNotice == notice
+    inputs.setupComplete() && source.pendingDownloadNotice == notice
       && source.isLive(notice) && !inputs.summaryHoldsServer()
   }
 
@@ -153,7 +150,7 @@ final class PolishDownloadPillPresenter {
 
   /// One retry at a time, only while a notice is still waiting.
   private func scheduleRetry() {
-    guard !stopped, !retryScheduled, currentNotice() != nil else { return }
+    guard !retryScheduled, currentNotice() != nil else { return }
     retryScheduled = true
     inputs.schedule(Self.retryDelay) { [weak self] in
       guard let self else { return }
@@ -166,7 +163,6 @@ final class PolishDownloadPillPresenter {
   /// `sharedServerReleases` (the runtimes are `@Observable`): a new notice, or the server becoming
   /// free again with the same notice, tries again.
   private func observeNotices() {
-    guard !stopped else { return }
     withObservationTracking {
       for source in inputs.sources() {
         _ = source.pendingDownloadNotice
@@ -174,7 +170,7 @@ final class PolishDownloadPillPresenter {
       }
     } onChange: { [weak self] in
       Task { @MainActor [weak self] in
-        guard let self, !self.stopped else { return }
+        guard let self else { return }
         self.observeNotices()
         self.attempt()
       }

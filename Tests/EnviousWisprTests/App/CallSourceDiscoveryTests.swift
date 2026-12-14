@@ -400,7 +400,22 @@ import os
         { _, _ in .unknown }
     ) -> CallSourceDiscovery {
       CallSourceDiscovery(
-        dependencies: .init(evidence: evidence, scan: { scan.read() }, listens: false))
+        dependencies: Self.dependencies(evidence: evidence, scan: { scan.read() }, listens: false))
+    }
+
+    /// Evidence-only fixtures feed the same engine, without inventing continuity or owners.
+    private static func dependencies(
+      evidence: @escaping @Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Evidence,
+      now: @escaping @MainActor () -> Date = {
+        Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
+      },
+      scan: CallMicrophoneWatcher.Scan? = nil, listens: Bool = true
+    ) -> CallSourceDiscovery.Dependencies {
+      .init(
+        snapshot: { rule, pid, retained in
+          guard retained == nil else { return .init(startEvidence: .unknown) }
+          return .init(startEvidence: await evidence(rule, pid))
+        }, now: now, scan: scan, listens: listens)
     }
 
     private func eventually(_ label: String, _ condition: @escaping @MainActor () -> Bool) async {
@@ -529,7 +544,7 @@ import os
       let scan = Scan()
       // A frozen clock keeps the 1 s tick from asking for more scans (#4316).
       let sources = CallSourceDiscovery(
-        dependencies: .init(
+        dependencies: Self.dependencies(
           evidence: { _, _ in .unknown }, now: { Date(timeIntervalSinceReferenceDate: 0) },
           scan: { scan.read() }, listens: false))
       sources.beginRecordingDemand()

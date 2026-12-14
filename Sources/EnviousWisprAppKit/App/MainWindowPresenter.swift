@@ -1,5 +1,4 @@
 import AppKit
-import EnviousWisprCore
 import SwiftUI
 
 /// Owns the app's main window as an AppKit window that hosts the SwiftUI root (#4842).

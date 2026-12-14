@@ -82,10 +82,6 @@ final class CallDetectionCoordinator {
   nonisolated static let notesReadyLength: TimeInterval = 60
   nonisolated static let manualStartLength: TimeInterval = 2
 
-  /// Seconds between polls while a call may be on; without the process-list listener, between
-  /// every poll.
-  static let pollInterval = CallSourceDiscovery.pollInterval
-  static let unlistenedPollInterval = CallSourceDiscovery.unlistenedPollInterval
   static let presentationTick: TimeInterval = 0.5
 
   private let deps: Dependencies
@@ -328,10 +324,6 @@ final class CallDetectionCoordinator {
     CallDetectionPolicy.Mode(rawValue: deps.settings.meetingCallDetection) ?? .ask
   }
 
-  private var enabled: Bool {
-    deps.settings.meetingOnboardingComplete && mode != .off && CallMicrophoneWatcher.isSupported
-  }
-
   private func handleWake() {
     guard !readStopped else { return }
     if isInDecisionPass {
@@ -400,9 +392,6 @@ final class CallDetectionCoordinator {
     guard allowed else { return }
     await discovery.refreshNow(request)
   }
-
-  nonisolated static func sameProcess(_ a: CallMicrophoneWatcher.Holder,
-    _ b: CallMicrophoneWatcher.Holder) -> Bool { CallSourceDiscovery.sameProcess(a, b) }
 
   // MARK: - Policy
 
@@ -1169,10 +1158,6 @@ final class CallDetectionCoordinator {
   #endif
 
   // MARK: - Helpers
-
-  nonisolated static func callBundleID(bundle: String, executablePath: String?) -> String? {
-    CallSourceDiscovery.callBundleID(bundle: bundle, executablePath: executablePath)
-  }
 
   static func counts(_ text: String) -> [String: Int] {
     var result: [String: Int] = [:]

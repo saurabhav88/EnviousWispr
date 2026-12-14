@@ -304,24 +304,6 @@ enum HistoryTranscriptPresentation {
       aiPolished: row.polishedText != nil)
   }
 
-  /// The plain document shown when a row has no turns (`nil` or empty), as the legacy detail
-  /// draws it: polished or processed output with the original below, or the raw words alone.
-  enum PlainDocument: Equatable, Sendable {
-    /// AI polish rewrote the text.
-    case polished(output: String, original: String)
-    /// Processing (numbers, saved words) ran without AI polish; never labelled AI Polished.
-    case processed(output: String, original: String)
-    case raw(String)
-  }
-
-  static func plainDocument(for row: Transcript) -> PlainDocument {
-    if let polished = row.polishedText { return .polished(output: polished, original: row.text) }
-    if let processed = row.processedText {
-      return .processed(output: processed, original: row.text)
-    }
-    return .raw(row.text)
-  }
-
   /// `nil` and `[]` turns are the same "nothing turn-shaped" outcome.
   static func hasRenderableTurns(_ row: Transcript) -> Bool {
     guard let turns = row.turns else { return false }

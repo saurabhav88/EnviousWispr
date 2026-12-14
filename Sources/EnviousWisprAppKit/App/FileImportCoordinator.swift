@@ -438,8 +438,7 @@ final class FileImportCoordinator {
   /// and with it the pin, so a provider change could tear down a server the work
   /// was still inside. The pin now lives and dies with the physical hold. Found
   /// by Codex.
-  var pinnedLocalPolishProvider: LLMProvider? { pinnedLocalPolishModel?.provider }
-
+  ///
   /// #4473: the exact local model the run froze, while its engine is held.
   var pinnedLocalPolishModel: LocalPolishModelID? {
     isEngineHeld ? heldLocalPolishModel : nil
@@ -448,7 +447,7 @@ final class FileImportCoordinator {
   /// The Ollama model a RUNNING import has frozen, or nil.
   ///
   /// **A different pin from the one above, because it protects a different
-  /// thing.** `pinnedLocalPolishProvider` stops a bundled server being torn
+  /// thing.** `pinnedLocalPolishModel` stops a bundled server being torn
   /// down; this stops `reconcileOllamaEviction` unloading the WEIGHTS of the
   /// model this run's remaining passages are about to use. That rule's pin check
   /// reads the two dictation drivers' session configs, and an import has no

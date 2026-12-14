@@ -46,7 +46,7 @@ struct HistoryDictationPresentationTests {
       text: "hello there", language: nil, duration: 1, processingTime: 0.1,
       backendType: .parakeet)
     #expect(P.Texts(plain).differ == false)
-    #expect(P.prepare(P.Texts(plain)).hasChanges == false)
+    #expect(P.prepare(P.Texts(plain)).alignment.changes.isEmpty)
   }
 
   // MARK: - Marked up
@@ -55,7 +55,7 @@ struct HistoryDictationPresentationTests {
   func markedUpReads() {
     let t = Self.texts("so um the numbers are up", "So the numbers are up.")
     let p = P.prepare(t)
-    #expect(p.hasChanges)
+    #expect(!p.alignment.changes.isEmpty)
     #expect(Self.rendered(p.markedUp) == "so um So the numbers are up up.")
     let removed = p.markedUp.filter { $0.kind == .removed }.map(\.text)
     let added = p.markedUp.filter { $0.kind == .added }.map(\.text)
@@ -158,13 +158,16 @@ struct HistoryDictationPresentationTests {
 
   @Test("the card flags a dictation cut short by a removed microphone, and a recovered one")
   func statusFlagsFollowTheRow() {
-    #expect(P.statusFlags(for: Transcript(text: "a")).isEmpty)
-    #expect(P.statusFlags(for: Transcript(text: "a", inputDeviceWasRemoved: true)) == [.interrupted])
-    #expect(P.statusFlags(for: Transcript(text: "a", isRecovered: true)) == [.recovered])
+    func flags(_ row: Transcript) -> [P.StatusFlag] {
+      P.statusFlags(for: HistoryDictationDisplay(row))
+    }
+    #expect(flags(Transcript(text: "a")).isEmpty)
+    #expect(flags(Transcript(text: "a", inputDeviceWasRemoved: true)) == [.interrupted])
+    #expect(flags(Transcript(text: "a", isRecovered: true)) == [.recovered])
     #expect(
-      P.statusFlags(for: Transcript(text: "a", isRecovered: true, inputDeviceWasRemoved: true))
+      flags(Transcript(text: "a", isRecovered: true, inputDeviceWasRemoved: true))
         == [.interrupted, .recovered])
-    #expect(P.statusFlags(for: Transcript(text: "a", inputDeviceWasRemoved: false)).isEmpty)
+    #expect(flags(Transcript(text: "a", inputDeviceWasRemoved: false)).isEmpty)
   }
 
   @Test("a held Escape Recovery dictation shows its countdown; after Keep it shows Kept, never Recovered")
@@ -178,7 +181,8 @@ struct HistoryDictationPresentationTests {
     }
     let kept = held.promotedFromPending()
     #expect(EscapeRecoveryRowPresentation.badge(for: kept, now: now) == .kept)
-    #expect(P.statusFlags(for: kept).isEmpty, "Kept is not crash Recovered")
+    #expect(
+      P.statusFlags(for: HistoryDictationDisplay(kept)).isEmpty, "Kept is not crash Recovered")
     let expired = Transcript(
       text: "a", escapeRecoveredAt: now.addingTimeInterval(-3 * 86_400), escapeRecoveryTakeID: "t")
     #expect(EscapeRecoveryRowPresentation.badge(for: expired, now: now) == nil)

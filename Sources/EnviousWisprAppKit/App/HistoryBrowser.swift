@@ -405,11 +405,8 @@ final class HistoryBrowser {
         localizations: localizations, calendar: calendar, draftNotes: draftNotes)
     }
 
-    var pulse: Int { request.pulse }
     var context: HistoryPaging.Context { request.context }
     var echoShown: Set<UUID> { request.echoShown }
-    var locale: String { request.locale }
-    var localizations: [String] { request.localizations }
     var calendar: Calendar { request.calendar }
     var draftNotes: [UUID: String] { request.draftNotes }
   }

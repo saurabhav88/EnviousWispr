@@ -1304,7 +1304,7 @@ struct FileImportCoordinatorTests {
     // still this run's. Releasing the pin when the screen finished would let a
     // provider switch tear the server down under work still inside it.
     await settleUntil { coordinator.isEngineHeld == false }
-    #expect(coordinator.pinnedLocalPolishProvider == nil, "a released run pins nothing")
+    #expect(coordinator.pinnedLocalPolishModel == nil, "a released run pins nothing")
   }
 
   /// **Clean it again freezes a new polisher and keeps the engine that made the words.**

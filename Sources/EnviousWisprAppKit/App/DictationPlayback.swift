@@ -197,7 +197,6 @@ final class PlaybackArbiter {
   }
 
   private struct SilenceWaiter {
-    let id: UUID
     let matches: (PlaybackSourceID) -> Bool
     let resume: @MainActor (Bool) -> Void
   }
@@ -273,12 +272,6 @@ final class PlaybackArbiter {
     let next = max(0, groupHolds[group, default: 0] - 1)
     if next > 0 { groupHolds[group] = next } else { groupHolds.removeValue(forKey: group) }
   }
-
-  func beginAllDictationsHold() -> AllDictationsHoldToken { beginGroupHold(.dictation) }
-
-  func beginAllMeetingsHold() -> AllMeetingsHoldToken { beginGroupHold(.meeting) }
-
-  func beginAllTranscriptsHold() -> AllTranscriptsHoldToken { beginGroupHold(.transcript) }
 
   func beginSession(for player: MeetingPlaybackController) -> SilenceReceipt {
     let receipt = SilenceReceipt(sourceID: player.sourceID, owner: player, arbiter: self)
@@ -452,7 +445,7 @@ final class PlaybackArbiter {
         self?.silenceWaiters.removeValue(forKey: waiterID)
         continuation.resume(returning: ok)
       }
-      silenceWaiters[waiterID] = SilenceWaiter(id: waiterID, matches: predicate, resume: finish)
+      silenceWaiters[waiterID] = SilenceWaiter(matches: predicate, resume: finish)
       if !hasAnySilencing(matching: predicate) {
         finish(true)
         return

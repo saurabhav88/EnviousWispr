@@ -65,15 +65,11 @@ struct AppLanguagePreference {
     defaults.removeObject(forKey: Self.key)
   }
 
-  /// The language the app would show if launched now: the override, else the first of the Mac's
-  /// preferred languages (`systemPreferences`, `MacProfile.systemLanguages`) that the bundle ships,
-  /// else English.
-  func languageAtNextLaunch(systemPreferences: [String]) -> String {
-    language(forChoice: choice, systemPreferences: systemPreferences)
-  }
-
   /// The language a given choice resolves to (nil is "System default"), without reading or
-  /// writing the saved override; the picker asks this of its own selection.
+  /// writing the saved override; the picker asks this of its own selection. With the saved
+  /// `choice` it is the language the app would show if launched now: the override, else the first
+  /// of the Mac's preferred languages (`systemPreferences`, `MacProfile.systemLanguages`) that the
+  /// bundle ships, else English.
   func language(forChoice code: String?, systemPreferences: [String]) -> String {
     if let code, languages.contains(code) { return code }
     return Bundle.preferredLocalizations(from: languages, forPreferences: systemPreferences).first ?? "en"

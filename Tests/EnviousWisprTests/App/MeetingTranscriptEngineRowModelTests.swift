@@ -37,6 +37,14 @@ struct MeetingTranscriptEngineRowModelTests {
       model = MeetingTranscriptEngineRowModel(
         environment: .init(settings: settings, whisperSetup: setup))
     }
+
+    /// The chosen engine's lockable languages (`LanguageLockOptions`); Auto is offered beside
+    /// these. No English (UK): it is dictation's British spelling choice, not a language.
+    @MainActor var transcriptLanguageOptions: [LanguageCatalog.Entry] {
+      LanguageLockOptions.pickerRows(
+        lockableCodes: LanguageLockOptions.lockableCodes(for: model.selectedEngine.backendType),
+        query: "", offersEnglishUK: false)
+    }
   }
 
   /// #4578: the uniform rule. When this fails, picking an engine that is not downloaded does
@@ -147,14 +155,14 @@ struct MeetingTranscriptEngineRowModelTests {
   @Test("the language list follows the engine; a language the engine cannot transcribe is named")
   func languagesFollowTheEngine() async {
     let rig = Rig(whisper: .ready)
-    let parakeet = rig.model.transcriptLanguageOptions
+    let parakeet = rig.transcriptLanguageOptions
     let expected = LanguageCatalog.pickerEntries.filter {
       ParakeetBackend.lockableLanguageCodes.contains($0.lockCode) && $0 != LanguageCatalog.englishUK
     }
     #expect(parakeet == expected, "Parakeet's languages, one row each")
     #expect(!parakeet.contains(LanguageCatalog.englishUK), "British spelling is dictation's choice")
     rig.model.select(.whisper)
-    let whisper = rig.model.transcriptLanguageOptions
+    let whisper = rig.transcriptLanguageOptions
     #expect(whisper.count > parakeet.count)
     #expect(whisper.contains { $0.code == "haw" })
 
