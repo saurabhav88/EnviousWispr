@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "updated": "2026-12-12",
+  "updated": "2026-12-14",
   "models": [
     {
       "provider": "openAI",
       "id": "chatgpt-4o-latest",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-14).",
       "request": {
         "openAIEffort": "omit",
         "temperature": "include"
@@ -357,8 +358,9 @@
     {
       "provider": "openAI",
       "id": "o1-mini",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-14).",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -370,7 +372,8 @@
       "provider": "openAI",
       "id": "o1-preview",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-14).",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -394,8 +397,9 @@
     {
       "provider": "openAI",
       "id": "o3-mini",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-14).",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -406,8 +410,9 @@
     {
       "provider": "openAI",
       "id": "o4-mini",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-14).",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -418,8 +423,9 @@
     {
       "provider": "gemini",
       "id": "gemini-1.5-flash",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "Google no longer offers this model (checked 2026-12-14).",
       "request": {
         "geminiThinking": "none"
       },
@@ -429,8 +435,9 @@
     {
       "provider": "gemini",
       "id": "gemini-1.5-flash-8b",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "Google no longer offers this model (checked 2026-12-14).",
       "request": {
         "geminiThinking": "none"
       },
@@ -441,7 +448,8 @@
       "provider": "gemini",
       "id": "gemini-1.5-pro",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "Google no longer offers this model (checked 2026-12-14).",
       "request": {
         "geminiThinking": "none"
       },
@@ -451,8 +459,9 @@
     {
       "provider": "gemini",
       "id": "gemini-2.0-flash",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "Google no longer offers this model (checked 2026-12-14).",
       "request": {
         "geminiThinking": "none"
       },
@@ -462,8 +471,9 @@
     {
       "provider": "gemini",
       "id": "gemini-2.0-flash-lite",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "Google no longer offers this model (checked 2026-12-14).",
       "request": {
         "geminiThinking": "none"
       },
@@ -676,7 +686,8 @@
       "provider": "claude",
       "id": "claude-opus-4-1",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "Anthropic no longer offers this model (checked 2026-12-14).",
       "request": {
         "claudeShape": "thinkingDisabled"
       },
@@ -753,7 +764,8 @@
       "provider": "claude",
       "id": "claude-sonnet-4-5",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "Anthropic no longer offers this model (checked 2026-12-14).",
       "request": {
         "claudeShape": "thinkingDisabled"
       },
@@ -907,6 +919,62 @@
       "supportsChatCompletions": false,
       "allowsFileBatch": true,
       "medianPolishMs": 6242
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.3-astra",
+      "released": "2026-12-06",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 2295
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.3-astra-healthcare",
+      "released": "2026-12-05",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1665
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6-luna-healthcare",
+      "released": "2026-11-19",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1427
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.1-terra-healthcare",
+      "released": "2026-11-19",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1528
     }
   ]
 }
