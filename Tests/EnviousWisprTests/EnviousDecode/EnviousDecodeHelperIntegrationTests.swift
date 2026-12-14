@@ -521,7 +521,7 @@ struct EnviousDecodeHelperIntegrationTests {
   // MARK: - 1. Start, token, and the app's requests
 
   @Test(
-    "the built helper starts, answers only with the token, gives the app's polish and summary requests the engine's own answer, and with a word-check adapter scores the app's learned-word questions and leaves polish as it was",
+    "the built helper starts, answers only with the token, gives the app's polish request the engine's own answer, and with a word-check adapter scores the app's learned-word questions and leaves polish as it was",
     .enabled(if: EnviousDecodeHelperIntegrationTests.canRun))
   func theHelperStartsAndAnswersTheAppsRequests() async throws {
     let reference = try await Reference.load(size: "mini")
@@ -549,29 +549,6 @@ struct EnviousDecodeHelperIntegrationTests {
     #expect(answer.finish == "stop" && expected.finish == "stop")
     #expect(!expected.content.isEmpty)
 
-    // A summary, through the app's own summary call (it sends `stream: false` and its own cap).
-    let summary = try await EGOneSummaryCall.complete(
-      endpoint: helper.endpoint, instructions: english.system, prompt: english.user,
-      timeoutSeconds: 60)
-    let summaryBody = try EnviousDecodeRequestMapperTests.data(
-      EGOneSummaryCall.requestBody(instructions: english.system, prompt: english.user))
-    #expect(
-      summary
-        == (try reference.expected(summaryBody)).content.trimmingCharacters(
-          in: .whitespacesAndNewlines))
-
-    // A prompt that does not fit: the app's summary call reads it as "input too long".
-    do {
-      _ = try await EGOneSummaryCall.complete(
-        endpoint: helper.endpoint, instructions: english.system,
-        prompt: String(repeating: "word ", count: 20_000), timeoutSeconds: 60)
-      Issue.record("an overlong prompt was answered")
-    } catch {
-      guard case LLMError.classified(.inputTooLong) = error else {
-        Issue.record("an overlong prompt gave \(error)")
-        return
-      }
-    }
     // A setting the engine does not serve, a path it does not have, a method it does not take.
     var streamed = try #require(
       try JSONSerialization.jsonObject(with: body) as? [String: Any])

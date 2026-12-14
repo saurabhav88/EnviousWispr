@@ -18,7 +18,7 @@ import Testing
 /// fails stays unqualified (plain summary, no links).
 ///
 /// Real models, so it runs only in the real-world run, and only for the route it is given:
-/// `TEST_RUNNER_EW_SUMMARY_REFS_ROUTE=apple|ollama:<model>|eg1:<full|mini|micro>`
+/// `TEST_RUNNER_EW_SUMMARY_REFS_ROUTE=apple|ollama:<model>`
 /// `TEST_RUNNER_EW_SUMMARY_REFS_OUT=<file for the results JSON>` (outside the checkout)
 /// `scripts/xcode-test.sh --real-boundary --filter EnviousWisprTests/MeetingSummaryReferenceQualificationTests`
 /// No hosted route is ever called here.
@@ -148,25 +148,6 @@ struct MeetingSummaryReferenceQualificationTests {
       ).get()
       try #require(prepared.execution == .local, "the Ollama model runs on this Mac")
       return Route(window: prepared.window, complete: prepared.complete, stop: {})
-    }
-    if route.hasPrefix("eg1:") {
-      let size = String(route.dropFirst("eg1:".count))
-      let folder = size == "full" ? "eg-1" : "eg-1-\(size)"
-      let model = URL.applicationSupportDirectory
-        .appendingPathComponent("EnviousWispr/Models/\(folder)").path
-      let context = size == "micro" ? 8_192 : 16_384
-      let helper = try EnviousDecodeHelperIntegrationTests.Helper(
-        model: model, draft: model + "/helper", contextTokens: context)
-      try await helper.untilReady()
-      let endpoint = helper.endpoint
-      return Route(
-        window: .init(contextTokens: context, outputReserveTokens: MeetingSummary.outputTokens),
-        complete: { instructions, prompt in
-          try await EGOneSummaryCall.complete(
-            endpoint: endpoint, instructions: instructions, prompt: prompt,
-            timeoutSeconds: 300)
-        },
-        stop: { helper.stop() })
     }
     throw CancellationError()
   }

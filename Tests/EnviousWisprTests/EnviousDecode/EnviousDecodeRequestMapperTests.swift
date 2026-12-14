@@ -92,7 +92,7 @@ struct EnviousDecodeRequestMapperTests {
   // MARK: - 1. The app's bodies
 
   @Test(
-    "the bodies the app's polish and summary builders make become the two-turn prompt, and every setting the engine does not serve is refused by name"
+    "the body the app's polish builder makes becomes the two-turn prompt, and every setting the engine does not serve is refused by name"
   )
   func theAppsBodiesBecomeTheTwoTurnPromptAndOtherSettingsAreRefused() throws {
     let configuration = try Self.configuration()
@@ -115,22 +115,6 @@ struct EnviousDecodeRequestMapperTests {
           "<|im_start|>system\nClean the transcript.\nKeep the words.<|im_end|>\n"
             + "<|im_start|>user\n<TRANSCRIPT>\n"))
     #expect(polish.maxNewTokens == 300 && polish.stopTokenIDs == [901, 902])
-
-    // A summary, from the app's own builder: it sends `stream: false`, and its user text has
-    // no transcript tag, so the instruction prefix ends where the user text begins.
-    let summaryBody = EGOneSummaryCall.requestBody(
-      instructions: system, prompt: "Summarise:\nAda spoke.")
-    #expect(summaryBody["stream"] as? Bool == false)
-    let summary = try EnviousDecodeRequestMapper.prepare(
-      body: try Self.data(summaryBody), configuration: configuration, tokenizer: Self.fake)
-    #expect(
-      Self.fakeDecode(summary.promptTokenIDs)
-        == "<|im_start|>system\n" + system + "<|im_end|>\n<|im_start|>user\n"
-        + "Summarise:\nAda spoke.<|im_end|>\n<|im_start|>assistant\n")
-    #expect(
-      summary.instructionPrefixTokenIDs
-        == Self.fakeEncode("<|im_start|>system\n" + system + "<|im_end|>\n<|im_start|>user\n"))
-    #expect(summary.maxNewTokens == summaryBody["max_tokens"] as? Int)
 
     // The second known template ends with an empty think block, and refuses text it would trim.
     let thinking = try Self.configuration(
@@ -423,13 +407,9 @@ struct EnviousDecodeRequestMapperTests {
       #expect(read.finish == finish, "\(label): finish \(String(describing: read.finish))")
     }
 
-    // Ended on a stop token: that token goes, every other character stays. The app's own
-    // parser reads the answer.
+    // Ended on a stop token: that token goes, every other character stays.
     let stopped = try answer(Self.fakeEncode(text) + [901], stop: true)
     try check(stopped, content: text, finish: "stop", "end of turn")
-    // The app's parser does its own trimming; the engine leaves that to it.
-    #expect(
-      try EGOneSummaryCall.parse(stopped) == text.trimmingCharacters(in: .whitespacesAndNewlines))
     try check(
       try answer(Self.fakeEncode(text) + [902], stop: true), content: text, finish: "stop",
       "end of text")
@@ -437,15 +417,13 @@ struct EnviousDecodeRequestMapperTests {
     try check(
       try answer(Self.fakeEncode("a") + [901] + Self.fakeEncode("b") + [901], stop: true),
       content: "a<|im_end|>b", finish: "stop", "a stop token inside")
-    // The cap: nothing is removed and the app's parser refuses the cut text.
+    // The cap: nothing is removed.
     let capped = try answer(Self.fakeEncode(text), stop: false)
     try check(capped, content: text, finish: "length", "cap")
-    #expect(throws: (any Error).self) { try EGOneSummaryCall.parse(capped) }
     // An empty answer stays empty: the client decides what that means.
     try check(try answer([901], stop: true), content: "", finish: "stop", "empty")
 
-    // A prompt that fills the context is refused with the error type the app re-plans on,
-    // and the app's own detector recognises the body.
+    // A prompt that fills the context is refused with the error type the app re-plans on.
     let system = String(repeating: "word ", count: 40)
     let body = try Self.data(try Self.polishBody(system: system, user: "hello", cap: 50))
     let promptTokens = try EnviousDecodeRequestMapper.prepare(
@@ -456,14 +434,10 @@ struct EnviousDecodeRequestMapperTests {
       let error = try #require(Self.refusal(body, small))
       #expect(error == .contextExceeded(promptTokens: promptTokens, contextTokens: context))
       #expect(error.errorType == "exceed_context_size_error")
-      #expect(
-        EGOneSummaryCall.isContextOverflow(try EnviousDecodeRequestMapper.errorBody(for: error)))
     }
     // Any other refusal is not a context error.
     let other = EnviousDecodeRequestError.unsupported(field: "stream", reason: "x")
     #expect(other.errorType == "invalid_request_error")
-    #expect(
-      !EGOneSummaryCall.isContextOverflow(try EnviousDecodeRequestMapper.errorBody(for: other)))
     // A prompt that fits with less room than the cap asks for: the answer may only fill the room.
     let tight = try EnviousDecodeRequestMapper.prepare(
       body: body, configuration: try Self.configuration(context: promptTokens + 7),

@@ -130,28 +130,6 @@ struct SentryFingerprintTests {
     #expect(credits != rate)
   }
 
-  // MARK: - AI-failure fingerprint
-
-  @Test("AI-failure fingerprint is namespace + sorted reason rawValues")
-  func aiFailureSorted() {
-    let reasons: [AIFailureReason] = [.unsupportedOS, .modelNotReady]
-    let fp = SentryBreadcrumb.aiFailureFingerprint(for: reasons)
-    #expect(fp == ["ai_failure", "modelNotReady", "unsupportedOS"])
-  }
-
-  @Test("AI-failure fingerprint is order-independent")
-  func aiFailureOrderIndependent() {
-    let a = SentryBreadcrumb.aiFailureFingerprint(for: [.unsupportedOS, .modelNotReady])
-    let b = SentryBreadcrumb.aiFailureFingerprint(for: [.modelNotReady, .unsupportedOS])
-    #expect(a == b)
-  }
-
-  @Test("AI-failure fingerprint falls back to bare namespace when empty")
-  func aiFailureEmpty() {
-    let fp = SentryBreadcrumb.aiFailureFingerprint(for: [])
-    #expect(fp == ["ai_failure"])
-  }
-
   // MARK: - redaction passthrough
 
   @Test("sanitizeSentryEvent preserves a set fingerprint unchanged")
