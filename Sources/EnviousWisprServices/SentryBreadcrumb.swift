@@ -357,8 +357,8 @@ public enum SentryBreadcrumb {
     return event
   }
 
-  /// #3849: one error event for a consumed timeout note. Built directly (as `reportAIFailure`
-  /// is) rather than through `makeHandledErrorEvent`, whose merged extras would add ambient
+  /// #3849: one error event for a consumed timeout note. Built directly rather than through
+  /// `makeHandledErrorEvent`, whose merged extras would add ambient
   /// context: this event carries the note's declared fields and nothing else.
   ///
   /// It is sent by the NEXT launch, so the event takes its release and time from the note (the
@@ -572,14 +572,6 @@ public enum SentryBreadcrumb {
     return fingerprint
   }
 
-  /// Stable Sentry grouping key for the AI-availability failure event: namespace
-  /// + the sorted failure-reason set (bare namespace when empty). Sorted so the
-  /// key is order-independent across reports (#1144).
-  nonisolated static func aiFailureFingerprint(for reasons: [AIFailureReason]) -> [String] {
-    let sorted = reasons.map(\.rawValue).sorted()
-    return sorted.isEmpty ? ["ai_failure"] : ["ai_failure"] + sorted
-  }
-
   private static func mergedExtra(_ extra: [String: Any]?) -> [String: Any]? {
     let providedEnvironment = Self.audioEnvironmentProvider?()
     guard let providedEnvironment, !providedEnvironment.isEmpty else { return extra }
@@ -632,30 +624,6 @@ public enum SentryBreadcrumb {
 
   nonisolated static func writeAIDiagnostics(_ context: [String: Any], to scope: Scope) {
     scope.setContext(value: SentryEventSanitizer.redactDict(context), key: "apple_intelligence")
-  }
-
-  /// Report an AI failure that the user actually hit during dictation.
-  /// Attaches a fresh diagnostics report AND fires a Sentry warning event
-  /// so we can alert on real user-facing Apple Intelligence failures.
-  public static func reportAIFailure(_ report: AppleIntelligenceAvailabilityReport) {
-    // Update the persistent context with the fresh report
-    attachAIDiagnostics(report)
-
-    // Fire a warning event — this is a real user-facing failure, not just launch state
-    let event = Event(level: .warning)
-    event.message = SentryMessage(
-      formatted:
-        "Apple Intelligence failed during dictation: \(report.failureReasons.map(\.rawValue).joined(separator: ", "))"
-    )
-    event.tags = [
-      "ai.overall_status": report.overallStatus.rawValue,
-      "ai.failure_reasons": report.failureReasons.map(\.rawValue).joined(separator: ","),
-    ]
-    event.extra = report.sentryContext
-    // Group by the sorted failure-reason set so this stays one stable issue
-    // distinct from the handled-error groups (#1144).
-    event.fingerprint = Self.aiFailureFingerprint(for: report.failureReasons)
-    SentrySDK.capture(event: event)
   }
 
   // MARK: - Error Taxonomy

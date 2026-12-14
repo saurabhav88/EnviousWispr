@@ -9,31 +9,6 @@ import Foundation
 // Core because the file-import and smart-import leaf modules depend only on
 // Core, and LLM / PostProcessing / AppKit all need these types too.
 
-/// Core-level Apple Intelligence availability value for the import flow.
-///
-/// **UNPRODUCED AND UNCONSUMED**, the same status as its only case
-/// `.appleIntelligenceUnavailable` below: it is that case's payload and nothing else. No
-/// connector returns it and no screen renders it, because the shared enrichment stage
-/// (PR-P1) does not exist. To check, apply the live-case test stated at
-/// `CustomWordsImportNotice` — produced, consumed, tested — and look for all three.
-///
-/// **Do not confuse it with `AppleIntelligenceAvailabilityReport`**, a different and fully
-/// live type declared in THIS SAME MODULE at `AppleIntelligenceDiagnostics.swift:159` and
-/// consumed by AppKit, Services, LLM and Core. **Same module is what makes the confusion
-/// likely rather than remote** — nothing about where you are reading tells you which of the
-/// two you have, and a search for the shorter name matches the longer one, so an unanchored
-/// sweep reports this dead type as thoroughly used. Search with a word boundary.
-///
-/// The DESIGN INTENT is why it is not deleted: when enrichment cannot run the import UI
-/// should say so, unlike AI Polish, whose silent skip is deliberate — nobody asked polish
-/// for suggestions, but an importing user did. That describes what PR-P1 should build, not
-/// what any code does today.
-///
-package enum AppleIntelligenceAvailability: Sendable, Equatable {
-  case available
-  case unavailable(reason: AIFailureReason, message: String)
-}
-
 /// Authority carrier for the eight conditional fields on an import candidate.
 ///
 /// `.unspecified` means the source has NO OPINION — on Replace, the existing
@@ -155,39 +130,9 @@ package struct CustomWordsImportCandidate: Identifiable, Sendable, Hashable {
   }
 }
 
-/// One notices side-channel for a batch — never a second `warnings` field.
-/// **DECLARED-BUT-UNPRODUCED CASES ARE MARKED. Read the marker before wiring into one (#2048).**
-///
-/// Four cases are unproduced, and they belong to TWO different missing subsystems — do not scope
-/// them as one piece of work:
-///
-///   1. The three ENRICHMENT notices — `appleIntelligenceUnavailable`,
-///      `suggestionsPartiallyUnavailable`, `suggestionBudgetReached` — wait on the shared
-///      enrichment stage (PR-P1). Their comments used to assert in the present tense that this
-///      stage produces them, so a reader followed them and wired into nothing.
-///      `grounding-discipline.md` RULE: never-hand-a-reviewer-an-unchecked-premise ranks that
-///      highest-cost, because it retires the check rather than failing it.
-///   2. `fileParseWarning` is INDEPENDENT of all of that — an upload-parser concern. Its original
-///      comment never claimed an enrichment producer and was not misleading; it is listed here only
-///      because nothing emits it either. Building PR-P1 would not produce it, and building it would
-///      not need PR-P1.
-///
-/// `incompatibleSourceEntriesExcluded` is the one that works, and it is the template: produced in
-/// `SmartImportSource`, consumed in `CustomWordsImportFlowModel`, covered by
-/// `SmartImportSourceTests`. A case is live when all three exist.
+/// One notices side-channel for a batch, never a second `warnings` field.
+/// A case is live when it is produced by a source, consumed by a screen and covered by a test.
 package enum CustomWordsImportNotice: Sendable, Equatable {
-  /// **UNPRODUCED.** Designed for the shared enrichment stage (PR-P1) in the Paste and Upload
-  /// flows; that stage does not exist, and nothing constructs this case.
-  case appleIntelligenceUnavailable(AppleIntelligenceAvailability)
-  /// **UNPRODUCED.** Designed for the shared enrichment stage (PR-P1), which does not exist.
-  case suggestionsPartiallyUnavailable(count: Int)
-  /// **UNPRODUCED.** Designed for the shared enrichment stage, for when the per-import
-  /// suggestion-call budget is exhausted; `remainingCount` = candidates that would have proceeded
-  /// without suggestions. That stage does not exist.
-  case suggestionBudgetReached(remainingCount: Int)
-  /// **UNPRODUCED, and NOT an enrichment case.** An Upload-only row-level parse warning, independent
-  /// of PR-P1: no parser emits it, and building the enrichment stage would not change that.
-  case fileParseWarning(rowNumber: Int, reason: String)
   /// Smart Import: the source held entries and EVERY one was deliberately
   /// refused — Juno's built-in seed vocabulary, Spokenly's regex rules,
   /// TypeWhisper's disabled rows, Wispr Flow's snippets and soft-deletes.

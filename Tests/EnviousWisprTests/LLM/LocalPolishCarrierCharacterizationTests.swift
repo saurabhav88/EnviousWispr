@@ -9,7 +9,7 @@ import os
 @testable import EnviousWisprLlamaEngine
 @testable import EnviousWisprLocalPolish
 
-/// #4493 C0: what the six helper operations send and how each reads a fixed answer, frozen
+/// #4493 C0: what the helper operations send and how each reads a fixed answer, frozen
 /// against hand-written literals BEFORE the carrier changes from a loopback port to a private
 /// socket. The carrier switch must keep every row green without editing an expectation, except
 /// the OWNER rows, which describe the loopback carrier itself and are replaced with it.
@@ -30,7 +30,7 @@ import os
 /// compared byte for byte; a body the site builds from a dictionary is compared as parsed JSON,
 /// so key order is not frozen.
 ///
-/// Customer harm when a row breaks: a polish, word check or summary that asks the helper a
+/// Customer harm when a row breaks: a polish or word check that asks the helper a
 /// different question, or reads its answer differently, after a change that was meant to move
 /// only the connection.
 @Suite("Local polish carrier characterization (#4493)", .serialized, .tags(.driftGuard))
@@ -180,49 +180,7 @@ struct LocalPolishCarrierCharacterizationTests {
     }
   }
 
-  // MARK: - 4. summary
-
-  @Test(
-    "summary: REQUEST-OBJECT POST /v1/chat/completions, limit + 10 s, answer and failures read",
-    arguments: [(50.0, 60.0), (0.5, 10.5)])
-  func summary(limit: Double, expectedTimeout: Double) async throws {
-    let captured = Captured()
-    let answer = Data(
-      #"{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"  Title\nShip Friday.  "}}]}"#
-        .utf8)
-    let text = try await EGOneSummaryCall.complete(
-      endpoint: Self.endpoint, instructions: "Summarize.", prompt: "Meeting text.",
-      timeoutSeconds: limit
-    ) { request, endpoint in
-      captured.append(request, endpoint)
-      return LocalPolishHelperResponse(status: 200, body: answer)
-    }
-    #expect(text == "Title\nShip Friday.")
-    let (request, endpoint) = try #require(captured.all.first)
-    #expect(endpoint == Self.endpoint)
-    #expect(request.method == .post)
-    #expect(request.path == "/v1/chat/completions")
-    #expect(request.timeout == .seconds(expectedTimeout))
-    let expected = Data(
-      #"{"model":"eg-1","messages":[{"role":"system","content":"Summarize."},{"role":"user","content":"Meeting text."}],"max_tokens":1500,"temperature":0,"stream":false}"#
-        .utf8)
-    #expect(try Self.canonical(try #require(request.body)) == Self.canonical(expected))
-
-    await #expect(throws: LLMError.requestFailed("EG-1 summary HTTP 500")) {
-      _ = try await EGOneSummaryCall.complete(
-        endpoint: Self.endpoint, instructions: "Summarize.", prompt: "Meeting text.",
-        timeoutSeconds: limit
-      ) { _, _ in LocalPolishHelperResponse(status: 500, body: Data(#"{"error":"boom"}"#.utf8)) }
-    }
-    await #expect(throws: MeetingSummary.Failure.timedOut) {
-      _ = try await EGOneSummaryCall.complete(
-        endpoint: Self.endpoint, instructions: "Summarize.", prompt: "Meeting text.",
-        timeoutSeconds: limit
-      ) { _, _ in throw LocalPolishHelperClientError.timedOut }
-    }
-  }
-
-  // MARK: - 5. llama word check (S1-mini)
+  // MARK: - 4. llama word check (S1-mini)
 
   /// About one second: it starts the lifecycle fixture's fake helper as a real child.
   @Test("llama word check: WIRE POST /completion with the bearer, answer bytes read, 500 refused")
@@ -284,7 +242,7 @@ struct LocalPolishCarrierCharacterizationTests {
     #expect(text.contains(#"method: .post, path: "/completion","#))
   }
 
-  // MARK: - 6. DEBUG slots
+  // MARK: - 5. DEBUG slots
 
   #if DEBUG
     @Test("DEBUG slots: REQUEST-OBJECT GET /slots with the bearer, 2 s, answer and refusal read")
@@ -324,7 +282,7 @@ struct LocalPolishCarrierCharacterizationTests {
     }
   #endif
 
-  // MARK: - 7. the helper exchange on the private socket (C4)
+  // MARK: - 6. the helper exchange on the private socket (C4)
 
   /// What every operation's request becomes on the private socket: C0's bearer, content type
   /// and body, as the bytes a helper receives.
