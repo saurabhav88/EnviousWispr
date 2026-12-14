@@ -256,14 +256,18 @@ package struct RecordingPollCadence: Sendable {
 
   package init(_ wait: @escaping @Sendable () async -> Void) { self.wait = wait }
 
-  /// 50 ms, which is what shipped and what `RainbowLevelMeter`'s history depth
-  /// is scaled to.
+  /// The live poll interval, 50 ms: what shipped, what `RainbowLevelMeter`'s history
+  /// depth is scaled to, and the step the live meter drains at while the main thread is
+  /// busy (#5373, `RainbowLevelMeterLayerView.stepSeconds`).
+  package static let liveInterval: TimeInterval = 0.05
+
+  /// Sleeps `liveInterval` between reads.
   ///
   /// **`try?` here does NOT swallow cancellation into another read.** A cancelled
   /// sleep returns immediately and the loop's own `while !Task.isCancelled` is
   /// what ends it, so a cancelled poll performs no further provider read.
   package static let live = RecordingPollCadence {
-    try? await Task.sleep(for: .milliseconds(50))
+    try? await Task.sleep(for: .seconds(RecordingPollCadence.liveInterval))
   }
 
   /// Parks until the enclosing task is cancelled, so a pill rendered as a
@@ -460,9 +464,7 @@ struct RecordingOverlayView: View {
         .font(.system(size: 13, weight: .semibold, design: .monospaced))
         .foregroundStyle(PreviewPillPalette.timer)
 
-      RainbowLevelMeter(
-        audioLevel: levelSample.level, tick: audioTick, initialHistory: initialLevelHistory,
-        isFlat: isMicSilent)
+      levelMeter(.standard)
 
       Spacer(minLength: 8)
 
@@ -521,6 +523,26 @@ struct RecordingOverlayView: View {
         .accessibilityHidden(true)
     case .still:
       RainbowLipsIcon(size: box, tone: .rainbow)
+    }
+  }
+
+  /// #5373: the level meter of the Reading Well and the Level Rail. Live, it runs on
+  /// Core Animation so the bars keep moving while the main thread is busy; in a picture
+  /// (no voice reader) it is the drawn meter with `initialLevelHistory`. While the
+  /// microphone sends exact silence both lie flat (#4841).
+  @ViewBuilder
+  private func levelMeter(_ metrics: RainbowLevelMeter.Metrics) -> some View {
+    if levelSampleProvider != nil {
+      RainbowLevelMeterMotionView(
+        level: levelSample.level, tick: audioTick, isFlat: isMicSilent, metrics: metrics
+      )
+      .frame(width: metrics.width, height: metrics.height)
+      .accessibilityHidden(true)
+    } else {
+      RainbowLevelMeter(
+        audioLevel: levelSample.level, tick: audioTick, height: metrics.height,
+        barWidth: metrics.barWidth, spacing: metrics.spacing,
+        initialHistory: initialLevelHistory, isFlat: isMicSilent)
     }
   }
 
@@ -616,9 +638,7 @@ struct RecordingOverlayView: View {
           // than the clock is what the eye lands on. No lips mark: the rail IS
           // the audio-reactive element, and two of them would compete. While the
           // microphone is silent the level is exactly zero, so the dots lie flat.
-          RainbowLevelMeter(
-            audioLevel: levelSample.level, tick: audioTick, height: 24, barWidth: 3, spacing: 2,
-            initialHistory: initialLevelHistory, isFlat: isMicSilent)
+          levelMeter(.rail)
 
           // **The hands-free badge** (#2376 Phase 4, cloud review round 5, P1):
           // hands-free keeps recording after the key is released, so a user with
