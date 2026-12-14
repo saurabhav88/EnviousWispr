@@ -702,6 +702,9 @@ struct HotkeyRecorderView: View {
   }
 
   private func stopRecording() {
+    // Only a field that is capturing resumes hotkeys: an idle field leaving the view tree (#5374:
+    // Record and translate hidden while another row captures) must not end that row's suspension.
+    guard isRecording else { return }
     isRecording = false
     // Resume Carbon hotkeys
     dictationRuntime.resumeHotkeys()
