@@ -19,10 +19,9 @@ struct FasterTranscriptionSettingsTests {
 
   private func freshWriteStore(sourceLocation: SourceLocation = #_sourceLocation) throws -> StreamingWriteStore {
     let name = "ew.fasterTranscriptionWrites." + UUID().uuidString
-    // TestDefaults registers cleanup before the counting view opens the SAME owned suite.
-    _ = try #require(TestDefaults.suite(name), sourceLocation: sourceLocation)
-    try #require(TestDefaults.registeredSuiteNames.contains(name), sourceLocation: sourceLocation)
-    let store = try #require(StreamingWriteStore(suiteName: name), sourceLocation: sourceLocation)
+    // The counting view opens the suite TestDefaults owns, in the test's temporary folder (#2998).
+    let domain = try #require(TestDefaults.domainName(for: name), sourceLocation: sourceLocation)
+    let store = try #require(StreamingWriteStore(suiteName: domain), sourceLocation: sourceLocation)
     store.set(false, forKey: "useStreamingASR")
     try #require(
       store.takeStreamingWrites() == [false], "The witness must intercept a real write",
