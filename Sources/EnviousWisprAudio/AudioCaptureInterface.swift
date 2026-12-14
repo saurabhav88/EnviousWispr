@@ -277,10 +277,23 @@ public protocol AudioCaptureInterface: AnyObject {
   /// #4934: bump lifecycle generation and retire any idle warm AUHAL unit on system wake.
   func reconcileAfterSystemWake()
 
+  /// #4934: handle `kAudioHardwarePropertyServiceRestarted` (retire idle warm unit, fence
+  /// pending starts, or tear down + interrupt active capture once).
+  func handleAudioServiceRestarted()
+
   /// #4934: monotonic lifecycle generation incremented on system sleep, display sleep, screen lock,
   /// system wake, `ServiceRestarted`, and termination so callers awaiting format stabilization can
   /// distinguish lifecycle invalidation from a retryable format mismatch. Defaulted to 0.
   var audioLifecycleGeneration: UInt64 { get }
+
+  /// #4934: synchronous 0-ms-wait termination stop (abandon pending start, finalize active
+  /// recovery spool as `.interrupted` with unfed tail before clearing samples, queue teardown).
+  func stopForTermination()
+
+  /// #4934: bounded synchronous drain for any dictation recovery spool finalized by
+  /// `stopForTermination()`, run inside the shared quit deadline AFTER meeting durable saves.
+  @discardableResult
+  func waitForTerminationSpoolFlush(deadline: DispatchTime) -> Bool
 
   // VAD (Step 5)
   func configureVAD(autoStop: Bool, silenceTimeout: Double, sensitivity: Float, energyGate: Bool)
@@ -349,6 +362,10 @@ extension AudioCaptureInterface {
   public var audioLifecycleGeneration: UInt64 { 0 }
   public func tearDownWarmEngineForSystemSleep() {}
   public func reconcileAfterSystemWake() {}
+  public func handleAudioServiceRestarted() {}
+  public func stopForTermination() {}
+  @discardableResult
+  public func waitForTerminationSpoolFlush(deadline: DispatchTime) -> Bool { true }
 }
 
 /// #4841: one reading of the live exact-zero run. `sampleCount` is the length

@@ -37,7 +37,7 @@ protocol AudioInputSource: AnyObject {
   /// Liveness-watchdog callback — fires once per capture session if zero
   /// buffers are delivered within `Constants.audioCaptureStallWindowMs` of
   /// tap install. Set by `AudioCaptureManager` on every `resolveSource()`.
-  /// Source must cancel any pending watchdog on `rebuild()` / `deactivateCapture()`.
+  /// Source must cancel any pending watchdog on `stop()` / `deactivateCapture()`.
   var onCaptureStalled: ((CaptureStallContext) -> Void)? { get set }
 
   /// #1810: how many samples this session's `startCapture()` drained out of the
@@ -87,11 +87,12 @@ protocol AudioInputSource: AnyObject {
   /// means bound; anything else throws.
   func prepare() async throws -> BoundInputDevice
   func startCapture() async throws -> AsyncStream<AVAudioPCMBuffer>
+  func stop() async -> [Float]
 
   /// Deactivate live capture but keep engine/session and tap warm.
   /// The forwarder returns to preRolling mode so the ring buffer continues
   /// capturing audio for instant first-word capture on next recording.
-  /// Call rebuild() for full teardown.
+  /// Call stop() for full teardown.
   func deactivateCapture()
 
   // State

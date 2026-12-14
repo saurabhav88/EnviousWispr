@@ -969,7 +969,13 @@ final class HALDeviceInputSource: AudioInputSource {
       "HALDeviceInputSource deactivated — unit stays warm, pre-roll capturing")
   }
 
-  /// Full synchronous stop, which never suspends. #3972: EnviousMeet's quit path must stop its
+  func stop() async -> [Float] {
+    stopSynchronously()
+    // Source does not own samples — manager accumulates via onSamples callback.
+    return []
+  }
+
+  /// `stop()`'s whole body, which never suspends. #3972: EnviousMeet's quit path must stop its
   /// own HAL client synchronously inside `applicationWillTerminate`; this is the same teardown
   /// authority, not a second copy of it.
   func stopSynchronously() {
