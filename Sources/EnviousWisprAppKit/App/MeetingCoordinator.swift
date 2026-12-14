@@ -820,6 +820,8 @@ final class MeetingCoordinator {
   /// (`PlaybackArbiter.holdStarts`), so playback never starts on the old files and is then
   /// replaced.
   private var publishingCompaction: Set<UUID> = []
+  /// Prepares compacted audio; wired by the composition root (nil in most tests).
+  @ObservationIgnored var audioCompactor: (any MeetingAudioCompacting)?
   /// The background owner that compacts eligible meetings one at a time; wired by the root.
   @ObservationIgnored var audioCompaction: MeetingAudioCompactionScheduler?
   /// Checkpoint writes running off the main actor right now.
