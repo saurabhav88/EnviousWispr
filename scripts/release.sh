@@ -42,9 +42,9 @@ sys.exit(0 if a > b else 1)
 PY
 }
 
-# Replace the README "Recent improvements" section with version $2's highlights from rendered
-# notes file $3 and the GitHub Releases archive link, so the README keeps only the latest
-# release highlights and same-version reruns never leak into later sections (#5377).
+# Replace the README "Recent improvements" section with version $2's highlights in a collapsed
+# <details> block from rendered notes file $3 plus the GitHub Releases archive link, so the
+# README stays scannable and same-version reruns never leak into later sections (#5377, #5386).
 readme_insert() {
   python3 - "$1" "$2" "$3" <<'PY'
 import re, sys
@@ -62,11 +62,14 @@ had_tag = any(
     for ln in m.group(0).splitlines()
 )
 bullets = "".join(f"{line} {tag}\n" for line in items)
+noun = "highlight" if len(items) == 1 else "highlights"
 trail = "\n" if m.end() < len(text) else ""
 replacement = (
     "## Recent improvements\n\n"
-    f"Highlights from the latest release (**v{version}**):\n\n"
+    "<details>\n"
+    f"<summary>What's new in v{version} ({len(items)} {noun})</summary>\n\n"
     f"{bullets}\n"
+    "</details>\n\n"
     "See [GitHub Releases](https://github.com/saurabhav88/EnviousWispr/releases) "
     "for earlier versions and full release notes.\n"
     f"{trail}"
@@ -243,19 +246,19 @@ cmd_self_test() {
   check "newer minor beats patch" 'version_newer 2.6.0 2.5.9'
   check "same is not newer" '! version_newer 2.5.4 2.5.4'
   check "10 beats 9 numerically" 'version_newer 2.10.0 2.9.0'
-  # README section replacement (#5377: keeps only latest release + preserves following sections)
-  printf '# X\n\n## Recent improvements\n\nHighlights from the latest release (**v1.0.0**):\n\n- **Old.** Text. (v1.0.0)\n\nSee [GitHub Releases](https://github.com/saurabhav88/EnviousWispr/releases) for earlier versions and full release notes.\n\n## Requirements\n\n- macOS 14 or later\n' > "$tmp/README.md"
+  # README section replacement (#5377, #5386: collapsed <details> latest release + preserves following sections)
+  printf '# X\n\n## Recent improvements\n\n<details>\n<summary>What'"'"'s new in v1.0.0 (1 highlight)</summary>\n\n- **Old.** Text. (v1.0.0)\n\n</details>\n\nSee [GitHub Releases](https://github.com/saurabhav88/EnviousWispr/releases) for earlier versions and full release notes.\n\n## Building from Source\n\n- macOS 14 or later\n' > "$tmp/README.md"
   printf '## What'"'"'s new in v1.0.1\n\n- **New thing.** Does it.\n- **Second.** Too.\n' > "$tmp/notes.md"
   readme_insert "$tmp/README.md" 1.0.1 "$tmp/notes.md" >/dev/null
-  check "README replaces section with latest release highlights and keeps following section intact" \
-    'grep -q "Highlights from the latest release (\*\*v1.0.1\*\*):" "$tmp/README.md" && [ "$(grep -c "(v1.0.1)" "$tmp/README.md")" = 2 ] && ! grep -q "(v1.0.0)" "$tmp/README.md" && grep -q "^## Requirements$" "$tmp/README.md" && [ "$(tail -n 1 "$tmp/README.md")" = "- macOS 14 or later" ]'
+  check "README replaces section with collapsed latest release highlights and keeps following section intact" \
+    'grep -q "<summary>What'"'"'s new in v1.0.1 (2 highlights)</summary>" "$tmp/README.md" && [ "$(grep -c "(v1.0.1)" "$tmp/README.md")" = 2 ] && ! grep -q "(v1.0.0)" "$tmp/README.md" && grep -q "^## Building from Source$" "$tmp/README.md" && [ "$(tail -n 1 "$tmp/README.md")" = "- macOS 14 or later" ]'
   readme_insert "$tmp/README.md" 1.0.1 "$tmp/notes.md" >/dev/null
-  check "README same-version rerun is idempotent and never leaks into Requirements" \
-    '[ "$(grep -c "(v1.0.1)" "$tmp/README.md")" = 2 ] && [ "$(grep -c "^## Requirements$" "$tmp/README.md")" = 1 ] && [ "$(tail -n 1 "$tmp/README.md")" = "- macOS 14 or later" ]'
+  check "README same-version rerun is idempotent and never leaks into following section" \
+    '[ "$(grep -c "(v1.0.1)" "$tmp/README.md")" = 2 ] && [ "$(grep -c "^## Building from Source$" "$tmp/README.md")" = 1 ] && [ "$(tail -n 1 "$tmp/README.md")" = "- macOS 14 or later" ]'
   printf '## x\n\n- **New thing.** Does it better.\n' > "$tmp/notes2.md"
   readme_insert "$tmp/README.md" 1.0.1 "$tmp/notes2.md" >/dev/null
-  check "changed notes replace this version'\''s README lines without touching Requirements" \
-    '[ "$(grep -c "(v1.0.1)" "$tmp/README.md")" = 1 ] && grep -q "Does it better. (v1.0.1)" "$tmp/README.md" && [ "$(tail -n 1 "$tmp/README.md")" = "- macOS 14 or later" ]'
+  check "changed notes replace this version'\''s README lines and singularize summary" \
+    'grep -q "<summary>What'"'"'s new in v1.0.1 (1 highlight)</summary>" "$tmp/README.md" && [ "$(grep -c "(v1.0.1)" "$tmp/README.md")" = 1 ] && grep -q "Does it better. (v1.0.1)" "$tmp/README.md" && [ "$(tail -n 1 "$tmp/README.md")" = "- macOS 14 or later" ]'
   # skeleton detection
   write_skeletons "$tmp/notes" 1.0.1
   check "skeleton notes are not ready" '! notes_ready "$tmp/notes/v1.0.1.md" "$tmp/notes/v1.0.1.probes" 2>/dev/null'
