@@ -77,6 +77,15 @@ struct LearnedWordCandidatesTests {
         for: text, learned: sales, knownSpellings: known
       ).isEmpty,
       "a sentence-final period still ends the settled word")
+    // #3953: a saved word before a possessive is still settled.
+    let possessive = "Check the pricing for Envious Labs\u{2019}s team and Envious Labs's plan."
+    #expect(
+      LearnedWordCandidates.questions(for: possessive, learned: sales).count == 2,
+      "control: without the known spellings both possessive spots are asked")
+    #expect(
+      LearnedWordCandidates.questions(
+        for: possessive, learned: sales, knownSpellings: known
+      ).isEmpty)
     // Only exact, whole-word, exact-case text is settled: a lowercase mishearing is asked.
     let misheard = "Another session is updating expense tracking for envious labs today"
     #expect(

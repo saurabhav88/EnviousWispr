@@ -187,8 +187,7 @@ public enum LearnedWordCandidates: Sendable {
             let sameLettersIgnoringCase = matched.lowercased().unicodeScalars.elementsEqual(
               variant.text.lowercased().unicodeScalars)
             if sameLettersIgnoringCase
-              && (isWholeWord(range, in: text)
-                || (possessiveAllowed && isWholeWordBeforePossessive(range, in: text))),
+              && isWholeWord(range, in: text, allowPossessive: possessiveAllowed),
               add(range, word: entry.canonical, variant: variant)
             {
               added += 1
@@ -283,7 +282,9 @@ public enum LearnedWordCandidates: Sendable {
       scalars[end - 1].properties.isWhitespace == false
         && (end == scalars.count || isWordScalar(scalars[end]) == false
           || isSentencePeriod(in: alias, at: alias.unicodeScalars.index(
-            alias.unicodeScalars.startIndex, offsetBy: end)))
+            alias.unicodeScalars.startIndex, offsetBy: end))
+          || endsBeforePossessive(
+            in: alias, at: alias.unicodeScalars.index(alias.unicodeScalars.startIndex, offsetBy: end)))
     }
     // Only a word INSIDE the phrase: a phrase that is itself another learned word (#3105's
     // "Envious Labs" taught as a misspelling of "EnviousSales") is never rebuilt from that
@@ -378,8 +379,11 @@ public enum LearnedWordCandidates: Sendable {
   }
 
   /// Whole word in `text`: nothing word-like right before or after, or a sentence-ending
-  /// period after.
-  private static func isWholeWord(_ range: Range<String.Index>, in text: String) -> Bool {
+  /// period after. With `allowPossessive` (#3953), also a word followed by a possessive
+  /// ending ("Quentin" in "Quentin's team"); the ending stays outside the range.
+  private static func isWholeWord(
+    _ range: Range<String.Index>, in text: String, allowPossessive: Bool
+  ) -> Bool {
     let startsAtBoundary =
       range.lowerBound == text.startIndex
       || isWordScalar(
@@ -388,21 +392,19 @@ public enum LearnedWordCandidates: Sendable {
       range.upperBound == text.endIndex
       || isWordScalar(text.unicodeScalars[range.upperBound]) == false
       || Self.isSentencePeriod(in: text, at: range.upperBound)
+      || (allowPossessive && endsBeforePossessive(in: text, at: range.upperBound))
     return startsAtBoundary && endsAtBoundary
   }
 
-  /// #3953: a word that starts on a boundary and is followed by a complete "'s"/"’s" (either
-  /// case of s) and then the end, a non-word character or a sentence-ending period:
-  /// "Quentin" in "Quentin's team", not in "Quentin'd" or "Quentin'sx".
-  static func isWholeWordBeforePossessive(_ range: Range<String.Index>, in text: String) -> Bool {
+  /// #3953: at `index` a complete "'s"/"’s" (either case of s) follows, then the end, a
+  /// non-word character or a sentence-ending period. True for "Quentin|'s team", false for
+  /// "Quentin|'d" and "Quentin|'sx".
+  static func endsBeforePossessive(in text: String, at index: String.Index) -> Bool {
     let scalars = text.unicodeScalars
-    let startsAtBoundary =
-      range.lowerBound == text.startIndex
-      || isWordScalar(scalars[scalars.index(before: range.lowerBound)]) == false
-    guard startsAtBoundary, range.upperBound < scalars.endIndex,
-      scalars[range.upperBound] == "'" || scalars[range.upperBound] == "\u{2019}"
-    else { return false }
-    let s = scalars.index(after: range.upperBound)
+    guard index < scalars.endIndex, scalars[index] == "'" || scalars[index] == "\u{2019}" else {
+      return false
+    }
+    let s = scalars.index(after: index)
     guard s < scalars.endIndex, scalars[s] == "s" || scalars[s] == "S" else { return false }
     let after = scalars.index(after: s)
     return after == scalars.endIndex || isWordScalar(scalars[after]) == false
@@ -417,7 +419,8 @@ public enum LearnedWordCandidates: Sendable {
       while searchStart < text.endIndex,
         let range = text.range(of: spelling, options: .literal, range: searchStart..<text.endIndex)
       {
-        if isWholeWord(range, in: text) { ranges.append(range) }
+        // A saved word before a possessive is still the user's word ("EnviousWispr's").
+        if isWholeWord(range, in: text, allowPossessive: true) { ranges.append(range) }
         searchStart = text.unicodeScalars.index(after: range.lowerBound)
       }
     }
