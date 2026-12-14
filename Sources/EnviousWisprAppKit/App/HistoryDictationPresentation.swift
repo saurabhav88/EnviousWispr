@@ -103,7 +103,6 @@ enum HistoryDictationPresentation {
     let texts: Texts
     let alignment: WordDiff.Alignment
     let markedUp: [MarkRun]
-
   }
 
   /// Aligns the two texts and builds the Marked up runs. Cost is `WordDiff`'s (linear in length
