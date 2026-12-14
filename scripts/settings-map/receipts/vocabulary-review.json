@@ -336,6 +336,11 @@
       "id": "stickyKeysRecordTap",
       "review": "additions/stickyKeysRecordTap.json",
       "reviewSHA256": "3125096794b9cabe95c9ef9750cf4e1649b4ed4f677c25b494dba811b19ef5c1"
+    },
+    {
+      "id": "fasterPolish",
+      "review": "additions/fasterPolish.json",
+      "reviewSHA256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
     }
   ],
   "retiredIDs": [
@@ -356,8 +361,8 @@
     }
   ],
   "resource": {
-    "sha256": "2ecfa978a2196b143b758086cf7db013078120cc9dba0a5f598452448ea572aa",
-    "bytes": 1997165
+    "sha256": "9a9cd73e9f4c371495465ceea71c3657f5a6bb4507ae341452b9ea42d6c08ae0",
+    "bytes": 2008166
   },
   "sources": [
     {
@@ -641,7 +646,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "1d91e03a19c4b1f59aa41a83c187a5a2c887030c46969b692d74881be60eaa60",
+      "contentSHA256": "ae5752af3572ff253f8ffa41d1164a2ddf43e1e9ab1442fa694b414b73b2e0d3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2121,13 +2126,37 @@
             "sha256": "c376247e9dbe253da9f3e5d04c39833de243a77d6baf96cd8edc3d33b17da609"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-ar.txt",
+            "sha256": "0aa7ed9ccd081756ba046182dce24fc34d1d2151643ce6760679bf57e59f1897"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ar.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "dd4c11fffd4167fffd318b485f982b0fe3d3680fdcacf4cfcc28058d98eb942f",
+      "contentSHA256": "f3591e2eaea8fcf743256a97d9dceaed8fbdb34a7f4eb395303bd6c8f93d83d3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3598,13 +3627,37 @@
             "sha256": "27a0cb5cc547e09110bf7fb779a27e9726219702795793ff5d8a9f057e63c187"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-bg.txt",
+            "sha256": "b4d3aa451df7a4b4e504b592c01c76e90e6288a6513d39d797161040aeaef214"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-bg.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "658823db379904e66403cd2819db6575185dc9b1069d1bf26f40528851d10138",
+      "contentSHA256": "5ce59175699685b7869846d01260459a5fdcef05917c4ba61a8dc3d4548a4f7c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -5075,13 +5128,37 @@
             "sha256": "ac5fd81604a51b0fca6874e7f49a4bff98b92d4b7604fbbde2e55a31b925767d"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-cs.txt",
+            "sha256": "bdebe1f0ef94cc307cb5f2771a709f8dc3f023171d68a6ca4ee85668dd7c7277"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-cs.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "35beab712c17872c78e266a3da8915358521c82f9f6ed53861fd019bff434072",
+      "contentSHA256": "e6d76c416bdccdb059e655d2b2964e17669fcf38c5e80625f9fabde6fa56a670",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6552,13 +6629,37 @@
             "sha256": "9bab06bb9f0eef568b3b5db79a6d672e076cbc62ef12d5dd22eaefa8f7e274c7"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-da.txt",
+            "sha256": "4fd74d061d80aa1e41e4ee3ba81987240e7ed5a78b7cd39dc6ffac3e3d5e90fd"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-da.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "4b05dbaadf27d0c2a8715c1921e231071c2ce8a5581478e29379a2baaaf24c9a",
+      "contentSHA256": "a8aba75bb34d6244a5c3118c96b7af25eeb3b49b5ea68c55acc79fd093273a6a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8378,13 +8479,49 @@
             "sha256": "6c518c9d51b01d69d837ac69055936c6456c31dd740d6c1d942a92d6261682ec"
           },
           "disposition": "Adopted after the GPT + Gemini council review (gpt-6-2-sol + gemini-4-hydrogen, session ew-5354-capsule-line-l10n-2026-12-13) aligned the block with the app's own words; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-de.txt",
+            "sha256": "51ba1772513690ceb76a8dac07fbef2c7ee03903215752a46b9de52a97cb63a6"
+          },
+          "disposition": "Adopted after reconciling additions/fasterPolish/review-de.txt with the GPT + Gemini German council review (additions/fasterPolish/council-de-digest.md)."
+        },
+        {
+          "kind": "german-council",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5393-faster-polish-l10n-2026-12-14",
+          "output": {
+            "path": "additions/fasterPolish/council-de-digest.md",
+            "sha256": "567e7a2f612da95b1d5ea0be1ad30d884587af0a3ff5231724179c64c63bbd2f"
+          },
+          "disposition": "Adopted short du-free German searches (Diktat schneller nachbearbeiten, Nachbearbeitung beschleunigen) and kept Schnellmodus, Priorität, Aufpreis with the English provider terms; nothing about transcription speed."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "10930fa42e903aa91f982b5d28414af31b4454c3ea6c063febd9126dd546ae83",
+      "contentSHA256": "38cc94aa0f4cf557e860da4a2011fffff214b0b8d40efe24a6fa3e470073fc15",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9864,13 +10001,37 @@
             "sha256": "8aaa90b0bc78f122e9b1b282a141e48168f6bdb8196881df42bf7358b2e15e2d"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-el.txt",
+            "sha256": "d7541c93727ce18ebd0a2606bce1f86de4c4f05b4954b9c2f9740d2f2288ccd4"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-el.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "9d1fa62992bf7d16a111078845b1b98ccc96c3832214c3925be13d2a21b0f3c2",
+      "contentSHA256": "19f486beedac42f4f5e5917839ca3aafc0b96aff5d1020d6c3b9cc9b1dac4fe5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11375,13 +11536,37 @@
             "sha256": "dd6583c0e485e8f8752e5866e9e9e18c6047fb8c3ad87bdaf3cb429e65b29345"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-en.txt",
+            "sha256": "bf06faa993cae56b1717679afcb4c5e0d8754a0372998087a1818a7c5fc85835"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-en.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "6e81440f7d8f4de4bd4e7a115403ddac74f41692ef8762dd1312c17ce4921aa5",
+      "contentSHA256": "326b1d34d547f2ffa6b10e108e112e7ea885604c5132efa17189ec7a7d3a5b11",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12898,13 +13083,37 @@
             "sha256": "6c518c9d51b01d69d837ac69055936c6456c31dd740d6c1d942a92d6261682ec"
           },
           "disposition": "Adopted after the GPT + Gemini council review (gpt-6-2-sol + gemini-4-hydrogen, session ew-5354-capsule-line-l10n-2026-12-13) aligned the block with the app's own words; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-es.txt",
+            "sha256": "be894bd77bb2a4174bbbe13afee9ac82ae4fbcb79adc33654bf25d4ca308fc6c"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-es.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "a14655f2bfbcd44a8d0faeab867829d7f6a8b7c48cf55e7e7e11948702fc31da",
+      "contentSHA256": "7fc270c793b19ddc0d29c7d61927ccf9af3f6cca39b1bda22e43c33e816882e5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14375,13 +14584,37 @@
             "sha256": "0a67d1f9bcf79f132839b7248c295309dd64973d30cdc538a038f332c823d118"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-et.txt",
+            "sha256": "91718d79026070bf57d9b2b840d9f511290a58b7d0dcbcb341ac98261c6a8225"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-et.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "9a8fcb1258a6a5388678ae3d917deedc3ced1849c9a0592857875a20e4e6c6a8",
+      "contentSHA256": "152a5f193c90c7db2dbbcfe18643d568d409b390934ac1da4014389f1c6a8786",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15852,13 +16085,37 @@
             "sha256": "cadb562f17633e03e384ba9e5458f606eaaf9527b2ace1f378ec2d653e35cd97"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-fi.txt",
+            "sha256": "e0383fd71ea8dbc69b14b8a379fd7861d0540112cd4a9d0ba2842433415a7bea"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-fi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "f6370288e67510774eba0b46cdd8a4e9dc14e35e8fa13f7607b3cdfd287ab851",
+      "contentSHA256": "2e60303fbdb1d46a87dc79841f4ba7641e81a491c123b5be739eadb6430de6e5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17366,13 +17623,37 @@
             "sha256": "6c518c9d51b01d69d837ac69055936c6456c31dd740d6c1d942a92d6261682ec"
           },
           "disposition": "Adopted after the GPT + Gemini council review (gpt-6-2-sol + gemini-4-hydrogen, session ew-5354-capsule-line-l10n-2026-12-13) aligned the block with the app's own words; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-fr.txt",
+            "sha256": "8a35ccc3cc32a77f70c21f70d28ffb9d7cc375cc0755265fc7665894d86154e0"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-fr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "2908d1faf07df72beba9c28599d877fca8f8316a5c2ac0fd4fd5c326e4bda262",
+      "contentSHA256": "be7e2c89b8193233275dc952e92582a02bc7f120f74f6f0d2f6ffc8693f01dff",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18843,13 +19124,37 @@
             "sha256": "66fb2c7e4d685bf4813f69a47fab436a1a73e32a320a30b8b9122f7f9c626c4c"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-hi.txt",
+            "sha256": "2f2d7b6c4c72222dd154bd4c13c092fde2938af6dc6535a114b7278db3297a11"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-hi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "c9c3d1547fde9849fc318a596fb7d7d60e1ae4e5c5193b805fb484e54d007531",
+      "contentSHA256": "44bbdeb78a1bd837b208e26a83dde455ca8676a7103ef0e837e1cd520e96bca7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20320,13 +20625,37 @@
             "sha256": "594c63a3171e0522c41d81dc666fa392ea64cfe570257da9c73d82b32d6cbc69"
           },
           "disposition": "Adopted as returned plus one restored word, \"kompaktni pokazivač\" (compact indicator, still true of the Capsule; Codex whole-diff review round 1); recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-hr.txt",
+            "sha256": "758aee249dcdb7143870761eab3c32df241e7b9e9c56458b5e5d711072aea238"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-hr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "5c34255208136e5859a572576291b086c1aa848febf55b1d1c92a6f739828e66",
+      "contentSHA256": "01ceae185249141e43c5e18545b1d566a291e4619b6ea656e763b21ae1126037",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21797,13 +22126,37 @@
             "sha256": "b2de6cb4f8055fbd94214d96f3e84b90a3b49d7fc05f7cbff194bbbd387612af"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-hu.txt",
+            "sha256": "e99f5903a9c64c456cf3e1e5bac00b394419807a6b9a7b94d92ac4d6c33ffbbb"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-hu.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "739bdf2b38986d43dc0765481611c5c9e9e41b22cf5998e15d6e896a8ab57882",
+      "contentSHA256": "af526f495b46bedd9b81a448d166f7a4363a34394004fa3da690026691b96725",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23283,13 +23636,37 @@
             "sha256": "9bf119bc57bdd5fe9599c7f241aa4f8754a639014e37a58898fc0efa251e50e6"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-it.txt",
+            "sha256": "7bf7a9aa8906f9018cfcdd477f79b2d11e557030d41b38dcfe3594fd459abde6"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-it.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "3cbd9abf4e79c2a2ea1ffcf625a641320190f06709cd72fa91c174833b1bff25",
+      "contentSHA256": "795485aeb42c7e571f44e85d65f70bea5723cd5b660b122b7d0f651b0dadb26b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24760,13 +25137,37 @@
             "sha256": "4e49b6ee0d459c980e3efb4ba05e8e083ce8e3a3ef5628f716b5c70a7c1e074c"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-ja.txt",
+            "sha256": "889c69a5613e0c0646164a811524cd17677f8533e94251864e0576dac50dc685"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ja.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "e57d69c33ca4b3910633da04cdcabb780261196d3a3793251457e8616492c8f4",
+      "contentSHA256": "1737f9636ddf9baaade156f2ea25b11bf44939c67991e5ddfac5d79e5ca5199b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26237,13 +26638,37 @@
             "sha256": "fb72ba64d0400ccd0bff6b8b995687359d2c0c8ea6885c9f2ada44241c8446a6"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-ko.txt",
+            "sha256": "ea5276bbd453f9dafe7dabef7e7230a91883b517513ee7125691a6bfd8d39513"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ko.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "3d2247eb0f98311c84d0670db19cfa4bc335522ca3ed428cdc9f1496db1cafaa",
+      "contentSHA256": "c26320e90a19952596c6a43aefb23a5579c7e7a237b95f8a9f8bf25ea08f4309",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27723,13 +28148,37 @@
             "sha256": "c87338fdba37c4b2c8aadb698d83395c71c315036d620142e2d979219c688cc8"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-lt.txt",
+            "sha256": "2b3024eaa4e68ef14355d699b6116a28a339536736afd9f8fe42c7445b391108"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-lt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "b420e0dba985cf6ccc852f157dae698d86782dac023e1da12aa8735ccd675f6e",
+      "contentSHA256": "d8ad8aeb994f3fdb625923a471e2e3197fc0f95ddb7ae71ee78dd6d47878bc15",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29200,13 +29649,37 @@
             "sha256": "072535f721f741229cf378cf50617d1d21f96c1f4b0af80a192b27380afc9e9a"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-lv.txt",
+            "sha256": "235d12794837958ddb2bb7e73d3015091352facbb787f344b6ba6f4fe2354db7"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-lv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "8577f40764b9ca054e91b34a1ea38ae01334966ddb3a74d88f7bef4930c74a7a",
+      "contentSHA256": "63dcbfd78290af773b882e95967ee398f31acdd985b8d184a802013d72e9f53b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30686,13 +31159,37 @@
             "sha256": "5d3953163991739a28bf6cb588f0d5ba2eb553f698c8e34065584bdb00f71254"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-mt.txt",
+            "sha256": "b880b22bb16a13d9db6838c07ce487f52a4a1102a02bbe769e3a5a2c4582af96"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-mt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "3d6b46426407b414b8735b72269ae7a8e5c43c7267aaabe088819eafe2afd32c",
+      "contentSHA256": "61dea6ac3f8292c2cc39f5f64290f2b21b124ca62826c0cf4fb0365a64b3fb3c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32163,13 +32660,37 @@
             "sha256": "f509b0db6161a2b9f35afc62f3fbccc625378561c5b8ce9b374b627afc3b03a3"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-nl.txt",
+            "sha256": "eedccbe07208ab9a69c325926b7074580854927d165ebb58a831065b41cb4a23"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-nl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "3e8c94390cbfae7d1b03db26f8fbedadec835ba79117039e36556186c18eac95",
+      "contentSHA256": "3e0472c7379527d1a1b8aed0f9cdb93c577b965e56595c909c4c78934e562c8c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33640,13 +34161,37 @@
             "sha256": "24e73b3d94d668236bf43f21f8f3614994e088114d49e44c092aee50ea589695"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-pl.txt",
+            "sha256": "18a0a2544ad8826fc5bc7166733eba649c3e5f00dbdbdcc8ecb5bb320a40178e"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-pl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "a72993f42f394ff35cd2ce9a74229b844dc8eaaeabe3fda5a47a878518abfb0b",
+      "contentSHA256": "98c43a78731abc4ed352e018287030959465d3e78d1a3388c70a1a2230929f4b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35125,13 +35670,37 @@
             "sha256": "c1cf474de313cf96a15826ef78ed143c5c35adb4f19a724245be0c5e63f7d787"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-pt.txt",
+            "sha256": "89eb0e964d5c8cec7d51083f5d0349530e81377d41b25489af98cb742108ad2e"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-pt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "5e3e5e46b04dc9914268ff21a2c4356badeca6060c1f8045d617510ff7377f98",
+      "contentSHA256": "eaa9fba5ee7e65c7b48a2f6357775cf1bc8c11550eefc80d01bbbd70e063f6d5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36602,13 +37171,37 @@
             "sha256": "a436a7e4cf6f358aa7f612eab219b0395001c135f24766101b0db1a1ebfb4fc7"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-ro.txt",
+            "sha256": "234effcb5364903af804de397320a9db9914644dfe06ef9016da9dc9b14caeeb"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ro.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "2fb802d1b081c67a9fee1b9342212c36d3143a215cd869c14d3000b13cc8a42c",
+      "contentSHA256": "e055181043ce4b71168c0ab69a1b31c34de2ac0e803c444da98ac7a6b08ccb8c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38079,13 +38672,37 @@
             "sha256": "775b318a9e8b5553f73fcf604dc82053863ca968573d4df049599c5728954703"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-ru.txt",
+            "sha256": "fede61ac321741c093d4b8c5242b347a1bcb40a79d9660de0c3a4814689d09c5"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ru.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "6416f8def67bc9a90ee2628d220f250a15648820d0c29940a3eed1226823c6a3",
+      "contentSHA256": "9b3b56a0088c370fe5051d198e1681d2b5dff451f0bb81c0a03af9950c005930",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39556,13 +40173,37 @@
             "sha256": "ce9d9bef5ca08dc61219400ec367d8e656bfd9a686224d4cf2b8f68bb3d7021c"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-sk.txt",
+            "sha256": "79422006b8aa79d45a3b4ecb3578c1974b5101b8fbfd0abf0973f804b5d58d1c"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-sk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "e73f2d4d9e45de3a5d10dd068689cc0c2e1c826dc0fa9ead8f5cf6b49784961f",
+      "contentSHA256": "e952d26617fb021a05e91875f77292da121e924d4d95a11f7ceaa1931a442467",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41042,13 +41683,37 @@
             "sha256": "19c8092da1d076faee1093ce372626e493f1b7ccf186e318287903a28cef9d5e"
           },
           "disposition": "Adopted as returned plus one restored word, \"kompaktni kazalnik\" (compact indicator, still true of the Capsule; Codex whole-diff review round 1); recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-sl.txt",
+            "sha256": "de1b423e21cd2444df5100a8c1dbd112fc6fa178768c42086c9aab6ba5e603ae"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-sl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "bbb2cedc993f6f6a823e80db2e7a47929e350628e26eb49689b7ca6394446122",
+      "contentSHA256": "dca0dad69901244877f5415f3904f576fad3f37a4de4f2a9175b53e4ed7d909d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42519,13 +43184,37 @@
             "sha256": "d600a4c6c97d6733635ef5fdc59df953d2f399dd4d9a50035c8ee3ef8b222788"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-sv.txt",
+            "sha256": "7e44f2a7bc8af8ea82beb0f5e6fc04c504f3621ebb6dd2b320e7c6d7a93ebabc"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-sv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "6e6760f4a66341f161aa9f3d94c1d070acb56a102f97b834297cb4cf5c493c0f",
+      "contentSHA256": "458c86f6054481a1da94e14b2f11715b56077aff181884a1b5649a901797e852",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43996,13 +44685,37 @@
             "sha256": "2afeabcc9b2771c972a20e4f44b7614d4b6ac511c8fa17b048210559966efda8"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-tr.txt",
+            "sha256": "080cae0587eefb624fa4f1a420006d4bf0243ce4b4437e7d682113e63e057ac4"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-tr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "66d94bc76b2d9da90f6e1eafb48f12671213cef0454d90f37412120619d1e509",
+      "contentSHA256": "1806722c14d52784bfea80df2fb7b1f8f841c4abcab13053b21e3e53bdb25e5c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45482,13 +46195,37 @@
             "sha256": "ec513aa94f4bdae54dc8992eee35082de093513c6dbd2c6164b2865d74960889"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-uk.txt",
+            "sha256": "cfcab2a8104108cf507d8883b6064da2ef2027cc6e326feadab1b24b05c34032"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-uk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "52817ae3c73a7f4e9ece86cb817e10f2ebc8c79bffe8a9282da9d6102dfcf58a",
+      "contentSHA256": "5c137e3ae7408687690977f147e8881f9ff5e4145713177dd0f49dab43b0c19c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46959,13 +47696,37 @@
             "sha256": "5bfded3a6c396a77551ea1db9d42d5466bcf27e8c954066b5d2fb29e4a34e511"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-vi.txt",
+            "sha256": "cb66c1f178eab3a6be92aeaa67b799e27d83502ffd0091ba618b93205ffae458"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-vi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "22618bb92e713bf357970c00f37f8b88e2901e52ddc9a1a8607bb2a43851022e",
+      "contentSHA256": "01cb8e4123c842ed58b3a20103d52941ed17b8864606a6f24e79ee12d3be5f9c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -48436,6 +49197,30 @@
             "sha256": "7b3b951f1b11e22b0dfe6524b025216d181c087124a8e292e1d06670b4b5e546"
           },
           "disposition": "Adopted as returned after the mechanical check; recorded in reviewed-edits.json blocks.pillStyle.capsule (edits/5354-capsule-line/disposition.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "fasterPolish",
+          "issue": 5393,
+          "date": "2026-12-14",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/fasterPolish/draft.json, prompt additions/fasterPolish/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/fasterPolish/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/fasterPolish/draft.json",
+            "sha256": "a17138575901cfa0306114d7277f1a8229f0978bd068243868838fb2a07b772d"
+          },
+          "prompt": {
+            "path": "additions/fasterPolish/review-driver.py.txt",
+            "sha256": "038f11ed7193275c9a961da1ca4ec2501fa50bf136e15372a5f4be69f6d39173"
+          },
+          "output": {
+            "path": "additions/fasterPolish.json",
+            "sha256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+          },
+          "review": {
+            "path": "additions/fasterPolish/review-zh.txt",
+            "sha256": "5f74cfb2eb3477d82e90a0364f62c7d18ce484a238c84c125c9adbf9e70748a8"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-zh.txt."
         }
       ],
       "phraseExemptions": []
@@ -48751,7 +49536,8 @@
     "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
     "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02",
     "recordTranslatedKeybind": "903a85ae9332d2ab7f6d35fbd4c76102311d7a177e1843e6e71ef93273873e88",
-    "stickyKeysRecordTap": "20cf4b1494385e97f84d1c9362bfae0ec2b1e1b4d42a1164b016eb20fb7ff274"
+    "stickyKeysRecordTap": "20cf4b1494385e97f84d1c9362bfae0ec2b1e1b4d42a1164b016eb20fb7ff274",
+    "fasterPolish": "b1cba11020964434299af6edff181a3e024729a9c13136948649de77ef973793"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

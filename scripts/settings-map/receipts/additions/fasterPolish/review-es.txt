@@ -1,0 +1,14 @@
+{
+  "language": "es",
+  "words": [
+    "modo rápido",
+    "fast mode",
+    "procesamiento prioritario",
+    "pulido rápido"
+  ],
+  "phrases": [
+    "haz que OpenAI corrija el dictado más rápido",
+    "usa el modo rápido de Claude para corregir el dictado",
+    "paga el doble por corregir el dictado más rápido"
+  ]
+}

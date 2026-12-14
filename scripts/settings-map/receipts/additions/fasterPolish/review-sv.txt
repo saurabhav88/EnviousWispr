@@ -1,0 +1,15 @@
+{
+  "language": "sv",
+  "title": "snabbare textbearbetning",
+  "words": [
+    "snabbläge",
+    "prioriterad bearbetning",
+    "OpenAI priority",
+    "Claude fast mode"
+  ],
+  "phrases": [
+    "snabbare svar från OpenAI när den dikterade texten putsas",
+    "snabbare svar från Claude när den dikterade texten putsas",
+    "betala dubbelt för snabbare textbearbetning"
+  ]
+}

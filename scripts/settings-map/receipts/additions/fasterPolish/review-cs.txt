@@ -1,0 +1,14 @@
+{
+  "language": "cs",
+  "title": "rychlejší úpravy textu",
+  "words": [
+    "fast mode",
+    "rychlý režim úprav",
+    "prioritní zpracování OpenAI"
+  ],
+  "phrases": [
+    "jak zrychlit úpravy diktovaného textu přes OpenAI",
+    "jak zapnout rychlý režim úprav diktátu u Claude",
+    "rychlejší úpravy diktátu za dvojnásobnou cenu"
+  ]
+}

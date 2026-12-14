@@ -320,6 +320,39 @@ struct SettingsDefaultsRoutingTests {
     #expect(SettingsManager(defaults: suite).stickyKeysModifierTap == true)
   }
 
+  @Test("Faster polish defaults off per provider, persists, notifies once and is unified (#5393)")
+  func fasterPolishDefaultsAndPersists() {
+    let suite = Self.freshSuite()
+    let settings = SettingsManager(defaults: suite)
+    let all: [LLMProvider] = [
+      .openAI, .claude, .gemini, .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none,
+    ]
+    #expect(all.allSatisfy { settings.fasterPolish(for: $0) == false })
+    for key in ["fasterPolishOpenAI", "fasterPolishClaude"] {
+      #expect(suite.object(forKey: key) == nil)
+      #expect(SettingsManager.unifiedDefaultsKeys.filter { $0 == key }.count == 1)
+    }
+    var changes: [String] = []
+    settings.onChange = {
+      switch $0 {
+      case .fasterPolishOpenAI: changes.append("openAI")
+      case .fasterPolishClaude: changes.append("claude")
+      default: break
+      }
+    }
+    settings.fasterPolishClaude = true
+    settings.fasterPolishClaude = true  // no change, no notification
+    #expect(changes == ["claude"])
+    #expect(settings.fasterPolish(for: .claude) && !settings.fasterPolish(for: .openAI))
+    #expect(suite.object(forKey: "fasterPolishClaude") as? Bool == true)
+    let reloaded = SettingsManager(defaults: suite)
+    #expect(reloaded.fasterPolishClaude && !reloaded.fasterPolishOpenAI)
+    settings.fasterPolishOpenAI = true
+    #expect(changes == ["claude", "openAI"])
+    // Only OpenAI and Claude have the switch.
+    #expect(all.filter { settings.fasterPolish(for: $0) } == [.openAI, .claude])
+  }
+
   // MARK: - Privacy switches (#3269)
 
   /// Both switches ship ON and the user opts out (founder 2026-09-28). A fresh install

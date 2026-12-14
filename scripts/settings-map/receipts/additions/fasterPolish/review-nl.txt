@@ -1,0 +1,15 @@
+{
+  "language": "nl",
+  "title": "Tekst sneller opschonen",
+  "words": [
+    "fast mode",
+    "OpenAI priority",
+    "Claude fast mode",
+    "snellere tekstcorrectie"
+  ],
+  "phrases": [
+    "hoe laat ik OpenAI mijn tekst sneller opschonen",
+    "hoe laat ik Claude mijn tekst sneller opschonen",
+    "kost het meer om mijn tekst sneller te laten opschonen"
+  ]
+}

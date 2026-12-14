@@ -488,6 +488,8 @@ public final class FileImportRunner {
     // that no longer works fails at request time and the user picks a new one.
     llmPolish.llmModel = settings.llmModel
     llmPolish.cloudModelList = frozenCloudModelList
+    // #5393: imports, History re-polish and re-transcription polish at standard speed.
+    llmPolish.fasterPolish = false
     llmPolish.backend = settings.backendType
     llmPolish.s1Control = settings.s1Control ?? .default
     llmPolish.languageDetection = nil

@@ -1,0 +1,367 @@
+{
+ "id": "fasterPolish",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "تحسين النص بشكل أسرع",
+   "words": [
+    "تسريع التنقيح"
+   ],
+   "phrases": [
+    "كيف أسرّع تحسين النص بالذكاء الاصطناعي؟",
+    "تقليل وقت الانتظار بعد الإملاء"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "По-бързо изглаждане на текста",
+   "words": [
+    "бърза дообработка"
+   ],
+   "phrases": [
+    "как да ускоря редактирането с ИИ",
+    "по-малко чакане за обработка след диктовка"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "Rychlejší doladění textu",
+   "words": [
+    "rychlost úprav"
+   ],
+   "phrases": [
+    "jak zrychlit úpravy textu pomocí AI",
+    "kratší čekání na úpravu po diktování"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "Hurtigere finpudsning",
+   "words": [
+    "hastighed for tekstretning"
+   ],
+   "phrases": [
+    "få AI til at rette teksten hurtigere",
+    "kortere ventetid på tekstretning efter diktering"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Nachbearbeitungsdauer",
+    "Wartezeit bei der Textkorrektur"
+   ],
+   "phrases": [
+    "mach die KI-Textkorrektur schneller",
+    "weniger auf die Nachbearbeitung nach dem Diktieren warten"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "Ταχύτερη βελτίωση κειμένου",
+   "words": [
+    "ταχύτητα επιμέλειας"
+   ],
+   "phrases": [
+    "πώς να τελειώνει πιο γρήγορα η διόρθωση κειμένου με AI",
+    "λιγότερη αναμονή για διόρθωση μετά την υπαγόρευση"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "polish speed",
+    "polish latency"
+   ],
+   "phrases": [
+    "make AI polish run faster",
+    "spend less time waiting for text cleanup after dictation"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "velocidad de corrección",
+    "tiempo de pulido"
+   ],
+   "phrases": [
+    "haz que la IA corrija el texto antes",
+    "reduce la espera del pulido después de dictar"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "Kiirem teksti viimistlemine",
+   "words": [
+    "järeltöötluse kiirus"
+   ],
+   "phrases": [
+    "kuidas tehisintellektiga teksti kiiremini parandada",
+    "pärast dikteerimist vähem teksti parandamise ootamist"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "Nopeampi tekstin viimeistely",
+   "words": [
+    "jälkikäsittelyn nopeus"
+   ],
+   "phrases": [
+    "miten saan tekoälyn korjaamaan tekstin nopeammin",
+    "lyhyempi odotus sanelun jälkeisissä korjauksissa"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "vitesse de correction",
+    "délai de retouche"
+   ],
+   "phrases": [
+    "accélérez la correction du texte par l’IA",
+    "réduisez l’attente liée à la retouche après la dictée"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "टेक्स्ट में तेज़ी से सुधार",
+   "words": [
+    "एआई करेक्शन की स्पीड"
+   ],
+   "phrases": [
+    "एआई से टेक्स्ट जल्दी ठीक कैसे करवाएँ",
+    "बोलकर लिखने के बाद टेक्स्ट सुधारने में कम समय लगे"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "Brže dotjerivanje teksta",
+   "words": [
+    "brzina dorade"
+   ],
+   "phrases": [
+    "kako ubrzati sređivanje teksta uz AI",
+    "manje čekanja na doradu nakon diktiranja"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "Gyorsabb szövegcsiszolás",
+   "words": [
+    "utószerkesztés sebessége"
+   ],
+   "phrases": [
+    "hogyan javítsa gyorsabban a szöveget az MI",
+    "kevesebb várakozás a javításra diktálás után"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "Rifinitura più rapida",
+   "words": [
+    "velocità di revisione",
+    "tempo di correzione"
+   ],
+   "phrases": [
+    "come velocizzare la correzione del testo con l’IA",
+    "aspettare meno per la revisione dopo aver dettato"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "文章の仕上げを高速化",
+   "words": [
+    "推敲速度",
+    "校正の待ち時間"
+   ],
+   "phrases": [
+    "AIで文章をもっと早く整えたい",
+    "音声入力後の文章修正を速くしたい"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "텍스트 더 빠르게 다듬기",
+   "words": [
+    "교정 속도",
+    "후처리 속도"
+   ],
+   "phrases": [
+    "AI가 문장을 더 빨리 다듬게 하려면",
+    "받아쓰기 후 문장 교정 기다리는 시간 줄이기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "Spartesnis teksto gludinimas",
+   "words": [
+    "taisymo greitis"
+   ],
+   "phrases": [
+    "kaip pagreitinti teksto taisymą su DI",
+    "trumpiau laukti, kol pataisys tekstą po diktavimo"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "Ātrāka teksta noslīpēšana",
+   "words": [
+    "labošanas ātrums"
+   ],
+   "phrases": [
+    "kā paātrināt teksta labošanu ar MI",
+    "īsāk gaidīt, kamēr pēc diktēšanas izlabo tekstu"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "Irfinar aktar mgħaġġel",
+   "words": [
+    "veloċità tal-korrezzjoni"
+   ],
+   "phrases": [
+    "kif inġiegħel lill-AI tirranġa t-test aktar malajr",
+    "inqas stennija għall-korrezzjoni wara d-dettatura"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "Sneller tekst bijwerken",
+   "words": [
+    "correctiesnelheid",
+    "snelheid van nabewerking"
+   ],
+   "phrases": [
+    "hoe laat ik AI mijn tekst sneller verbeteren",
+    "minder lang wachten op tekstcorrectie na het dicteren"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "Szybsze dopracowywanie tekstu",
+   "words": [
+    "szybkość korekty",
+    "czas korekty"
+   ],
+   "phrases": [
+    "jak przyspieszyć poprawianie tekstu przez AI",
+    "krótsze czekanie na poprawki po dyktowaniu"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "Refinamento mais rápido",
+   "words": [
+    "velocidade de revisão",
+    "tempo de correção"
+   ],
+   "phrases": [
+    "como fazer a IA corrigir o texto mais rápido",
+    "esperar menos pela correção depois de ditar"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "Finisare mai rapidă a textului",
+   "words": [
+    "viteză de corectare"
+   ],
+   "phrases": [
+    "cum fac ca AI-ul să corecteze textul mai repede",
+    "mai puțin timp de așteptare pentru corectare după dictare"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "Ускоренная доработка текста",
+   "words": [
+    "скорость правки",
+    "время постобработки"
+   ],
+   "phrases": [
+    "как ускорить исправление текста с помощью ИИ",
+    "меньше ждать правок после диктовки"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "Rýchlejšie doladenie textu",
+   "words": [
+    "rýchlosť úprav"
+   ],
+   "phrases": [
+    "ako zrýchliť úpravu textu pomocou AI",
+    "kratšie čakanie na opravu po diktovaní"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "Hitrejše piljenje besedila",
+   "words": [
+    "hitrost popravkov"
+   ],
+   "phrases": [
+    "kako pospešim popravljanje besedila z umetno inteligenco",
+    "manj čakanja na popravke po nareku"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "Snabbare finputsning",
+   "words": [
+    "hastighet för textbearbetning"
+   ],
+   "phrases": [
+    "få AI att fixa texten snabbare",
+    "kortare väntan på textkorrigering efter diktering"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "Daha hızlı metin düzeltme",
+   "words": [
+    "iyileştirme hızı"
+   ],
+   "phrases": [
+    "yapay zekâ metni nasıl daha çabuk düzeltir",
+    "dikte sonrası metin düzeltilirken daha az bekleme"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "Швидше доопрацювання тексту",
+   "words": [
+    "швидкість редагування",
+    "час постобробки"
+   ],
+   "phrases": [
+    "як прискорити виправлення тексту за допомогою ШІ",
+    "менше чекати на правки після диктування"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "Chỉnh sửa văn bản nhanh hơn",
+   "words": [
+    "tốc độ trau chuốt",
+    "thời gian hậu xử lý"
+   ],
+   "phrases": [
+    "làm sao để AI sửa văn bản nhanh hơn",
+    "bớt chờ AI sửa câu chữ sau khi đọc chính tả"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "加快文本润色",
+   "words": [
+    "润色速度",
+    "润色耗时"
+   ],
+   "phrases": [
+    "怎么让 AI 改得更快",
+    "语音输入后少等一会儿就能润色好"
+   ]
+  }
+ ]
+}

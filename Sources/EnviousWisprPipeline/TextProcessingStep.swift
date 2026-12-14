@@ -126,6 +126,10 @@ public struct TextProcessingContext: Sendable {
   /// measured draft counts of that request). nil unless a local engine answered.
   public var polishLocalDecode: LocalDecodeStats?
 
+  /// #5393: what became of this answer's fast-lane request (`LLMResult.fastPolish`), stamped
+  /// with `polishLocalDecode` after a completed polish. nil when none was asked or on a bypass.
+  public var polishFastOutcome: FastPolishOutcome?
+
   /// True when `LLMPolishStep` DECLINED to send this text — a bypass, not a
   /// failure (#2648).
   ///

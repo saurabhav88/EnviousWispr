@@ -1,0 +1,15 @@
+{
+  "language": "it",
+  "title": "correzione più rapida",
+  "words": [
+    "modalità veloce",
+    "fast mode Claude",
+    "elaborazione prioritaria OpenAI",
+    "priority OpenAI"
+  ],
+  "phrases": [
+    "come velocizzare la correzione del testo dettato con OpenAI",
+    "come usare la modalità veloce di Claude per correggere il testo dettato",
+    "la correzione più rapida del testo dettato costa il doppio?"
+  ]
+}

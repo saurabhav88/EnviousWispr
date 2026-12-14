@@ -1,0 +1,15 @@
+{
+  "language": "lv",
+  "title": "ātrāka teksta uzlabošana",
+  "words": [
+    "maksas ātrais režīms",
+    "fast mode",
+    "prioritārā apstrāde",
+    "priority processing"
+  ],
+  "phrases": [
+    "kā ātrāk saņemt OpenAI atbildi ar izlaboto diktēto tekstu",
+    "kā izmantot Claude ātro režīmu diktētā teksta uzlabošanai",
+    "vai par ātrāku teksta uzlabošanu jāmaksā divreiz vairāk"
+  ]
+}

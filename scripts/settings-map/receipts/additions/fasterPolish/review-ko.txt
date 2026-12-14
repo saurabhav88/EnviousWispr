@@ -1,0 +1,15 @@
+{
+  "language": "ko",
+  "title": "더 빠른 텍스트 다듬기",
+  "words": [
+    "OpenAI 우선 처리",
+    "Claude 빠른 모드",
+    "Claude fast mode",
+    "다듬기 응답 속도"
+  ],
+  "phrases": [
+    "OpenAI로 받아쓴 글 더 빨리 다듬기",
+    "Claude 글 다듬기 응답 빨리 받기",
+    "글 다듬기 빠른 모드는 요금이 두 배인가요"
+  ]
+}

@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-338 nodes, 310 searchable, 9920 vocabulary blocks.
+339 nodes, 311 searchable, 9952 vocabulary blocks.
 
-Fingerprints: mapSHA256 `0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c445c28daf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2ecfa978a2196b143b758086cf7db013078120cc9dba0a5f598452448ea572aa`
+Fingerprints: mapSHA256 `ae6def0e9f91526236b7e62acf2fb30da8e9eb16463227cde51977b45856f97b`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `9a9cd73e9f4c371495465ceea71c3657f5a6bb4507ae341452b9ea42d6c08ae0`
 
 ## Structure
 
@@ -60,6 +60,7 @@ Fingerprints: mapSHA256 `0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c
           - [Model / Modell / Modelo / Modèle](#node-polishModel) `polishModel` (setting)
             - [Prepare model / Modell vorbereiten / Preparar modelo / Préparer le modèle](#node-ollama-prepareModel) `ollama.prepareModel` (action)
             - [Refresh available models / Verfügbare Modelle aktualisieren / Actualizar modelos disponibles / Actualiser les modèles disponibles](#node-polishModel-refresh) `polishModel.refresh` (action)
+          - [Faster polish / Schnellere Nachbearbeitung / Pulido más rápido / Retouche plus rapide](#node-fasterPolish) `fasterPolish` (setting)
         - [EG-1](#node-aiPolishProvider-egOne) `aiPolishProvider.egOne` (choice)
           - [Why use EG-1 / Warum EG-1 verwenden? / Por qué usar EG-1 / Pourquoi utiliser EG-1](#node-aiPolish-whyUse-egOne) `aiPolish.whyUse.egOne` (feature)
         - [S1-mini](#node-aiPolishProvider-s1Mini) `aiPolishProvider.s1Mini` (choice)
@@ -4327,6 +4328,29 @@ Fingerprints: mapSHA256 `0bff9bb3e566dce53fd8c0a8ca76fd57e3654e3435f50ec6d49f59c
 | Search (de) | phrases: die Liste der verfügbaren Modelle neu laden; noch mal nach Modellen zum Überarbeiten suchen |
 | Search (es) | words: recargar lista de modelos, actualizar modelos disponibles<br>phrases: volver a cargar la lista de modelos de corrección disponibles |
 | Search (fr) | words: actualiser les modèles<br>phrases: recharger la liste des modèles disponibles pour AI Polish |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-fasterPolish"></a>
+
+### Faster polish / Schnellere Nachbearbeitung / Pulido más rápido / Retouche plus rapide (`fasterPolish`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`aiPolish.providerSection`](#node-aiPolish-providerSection) |
+| Title source | catalog key `Faster polish` |
+| Description | composed at display time from live state (not exported) |
+| Destination | `aiPolish` |
+| Dictionary tab | none |
+| Shown when | `fasterPolishProvider` |
+| Arrival target | [`fasterPolish`](#node-fasterPolish) |
+| Fallbacks, in order | [`polishModel`](#node-polishModel), [`aiPolishProvider`](#node-aiPolishProvider), [`enableAIPolish`](#node-enableAIPolish) |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: fast mode, priority processing, fast service tier<br>phrases: get faster dictation cleanup with OpenAI priority processing; use Claude fast mode for faster dictation cleanup; pay more for faster AI polish replies |
+| Search (de) | words: Schnellmodus, fast mode, priority processing, Priorität, Aufpreis<br>phrases: Diktat schneller nachbearbeiten; Nachbearbeitung beschleunigen; Nachbearbeitung schneller und teurer |
+| Search (es) | words: modo rápido, fast mode, procesamiento prioritario, pulido rápido<br>phrases: haz que OpenAI corrija el dictado más rápido; usa el modo rápido de Claude para corregir el dictado; paga el doble por corregir el dictado más rápido |
+| Search (fr) | words: retouche rapide, traitement prioritaire OpenAI, mode rapide Claude, fast mode, retouche à tarif double<br>phrases: obtenez plus vite le texte corrigé de votre dictée avec OpenAI ou Claude; combien coûte le mode rapide pour corriger les dictées ? |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-enableDictionary"></a>

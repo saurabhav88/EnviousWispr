@@ -1,0 +1,15 @@
+{
+  "language": "hu",
+  "title": "gyorsabb szövegjavítás",
+  "words": [
+    "gyors mód",
+    "fast mode",
+    "elsőbbségi feldolgozás",
+    "kétszeres díj"
+  ],
+  "phrases": [
+    "gyorsabb válasz az OpenAI-tól a diktált szöveg javításakor",
+    "Claude gyors mód szövegjavításhoz",
+    "mennyibe kerül a gyorsabb szövegjavítás"
+  ]
+}

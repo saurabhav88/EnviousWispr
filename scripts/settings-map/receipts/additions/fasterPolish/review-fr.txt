@@ -1,0 +1,14 @@
+{
+  "language": "fr",
+  "words": [
+    "retouche rapide",
+    "traitement prioritaire OpenAI",
+    "mode rapide Claude",
+    "fast mode",
+    "retouche à tarif double"
+  ],
+  "phrases": [
+    "obtenez plus vite le texte corrigé de votre dictée avec OpenAI ou Claude",
+    "combien coûte le mode rapide pour corriger les dictées ?"
+  ]
+}

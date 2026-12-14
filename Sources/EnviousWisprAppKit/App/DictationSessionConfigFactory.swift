@@ -85,6 +85,8 @@ enum DictationSessionConfigFactory {
       // #2649: frozen here like provider and model, so a pick changed
       // mid-dictation applies to the next recording.
       s1Control: settings.s1Control,
+      // #5393: the switch of the provider this take polishes with, frozen like the model.
+      fasterPolish: settings.fasterPolish(for: polishModel.provider),
       translationTarget: translationTarget,
       polishIntent: polishIntent
     )

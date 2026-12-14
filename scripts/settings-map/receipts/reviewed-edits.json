@@ -29257,6 +29257,452 @@
           ]
         }
       }
+    },
+    "fasterPolish": {
+      "review": "additions/fasterPolish.json",
+      "reviewSHA256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50",
+      "blocks": {
+        "ar": {
+          "title": "تحسين النص بشكل أسرع",
+          "words": [
+            "الوضع السريع",
+            "المعالجة ذات الأولوية",
+            "fast mode",
+            "priority processing"
+          ],
+          "phrases": [
+            "رد أسرع من OpenAI لتحسين النص بعد الإملاء",
+            "الوضع السريع في Claude لتحسين النص بعد الإملاء",
+            "تحسين أسرع للنص بعد الإملاء بضعف السعر"
+          ]
+        },
+        "bg": {
+          "title": "по-бърза редакция на текста",
+          "words": [
+            "платен бърз режим",
+            "приоритетна обработка",
+            "fast mode"
+          ],
+          "phrases": [
+            "как да получавам по-бързо корекциите от OpenAI",
+            "как да ускоря редакцията на диктувания текст с Claude",
+            "колко повече струва бързата редакция след диктовка"
+          ]
+        },
+        "cs": {
+          "title": "rychlejší úpravy textu",
+          "words": [
+            "fast mode",
+            "rychlý režim úprav",
+            "prioritní zpracování OpenAI"
+          ],
+          "phrases": [
+            "jak zrychlit úpravy diktovaného textu přes OpenAI",
+            "jak zapnout rychlý režim úprav diktátu u Claude",
+            "rychlejší úpravy diktátu za dvojnásobnou cenu"
+          ]
+        },
+        "da": {
+          "title": "hurtigere finpudsning",
+          "words": [
+            "fast mode",
+            "priority",
+            "prioriteret behandling"
+          ],
+          "phrases": [
+            "få OpenAI til at rette min dikterede tekst hurtigere",
+            "få Claude til at rette min dikterede tekst hurtigere",
+            "betal ekstra for hurtigere finpudsning af dikteret tekst"
+          ]
+        },
+        "de": {
+          "words": [
+            "Schnellmodus",
+            "fast mode",
+            "priority processing",
+            "Priorität",
+            "Aufpreis"
+          ],
+          "phrases": [
+            "Diktat schneller nachbearbeiten",
+            "Nachbearbeitung beschleunigen",
+            "Nachbearbeitung schneller und teurer"
+          ]
+        },
+        "el": {
+          "title": "Ταχύτερη βελτίωση κειμένου",
+          "words": [
+            "OpenAI priority",
+            "Claude fast mode",
+            "επεξεργασία με προτεραιότητα",
+            "διπλή χρέωση"
+          ],
+          "phrases": [
+            "πιο γρήγορη διόρθωση κειμένου με OpenAI",
+            "να απαντά πιο γρήγορα το Claude στη διόρθωση κειμένου",
+            "πόσο παραπάνω κοστίζει η γρήγορη διόρθωση μετά την υπαγόρευση"
+          ]
+        },
+        "en": {
+          "words": [
+            "fast mode",
+            "priority processing",
+            "fast service tier"
+          ],
+          "phrases": [
+            "get faster dictation cleanup with OpenAI priority processing",
+            "use Claude fast mode for faster dictation cleanup",
+            "pay more for faster AI polish replies"
+          ]
+        },
+        "es": {
+          "words": [
+            "modo rápido",
+            "fast mode",
+            "procesamiento prioritario",
+            "pulido rápido"
+          ],
+          "phrases": [
+            "haz que OpenAI corrija el dictado más rápido",
+            "usa el modo rápido de Claude para corregir el dictado",
+            "paga el doble por corregir el dictado más rápido"
+          ]
+        },
+        "et": {
+          "title": "Kiirem teksti viimistlemine",
+          "words": [
+            "kiirrežiim",
+            "fast mode",
+            "prioriteetne töötlus",
+            "priority processing",
+            "tasuline kiirrežiim"
+          ],
+          "phrases": [
+            "OpenAI kiirem vastus teksti viimistlemisel",
+            "Claude'i kiirrežiim dikteeritud teksti viimistlemiseks",
+            "kas kiirem teksti viimistlemine maksab topelt"
+          ]
+        },
+        "fi": {
+          "title": "nopeampi tekstin viimeistely",
+          "words": [
+            "maksullinen pikatila",
+            "prioriteettikäsittely",
+            "fast mode",
+            "priority processing"
+          ],
+          "phrases": [
+            "nopeampi sanelutekstin viimeistely OpenAI:lla",
+            "nopeampi sanelutekstin viimeistely Claudella",
+            "maksaako nopeampi viimeistely tuplasti"
+          ]
+        },
+        "fr": {
+          "words": [
+            "retouche rapide",
+            "traitement prioritaire OpenAI",
+            "mode rapide Claude",
+            "fast mode",
+            "retouche à tarif double"
+          ],
+          "phrases": [
+            "obtenez plus vite le texte corrigé de votre dictée avec OpenAI ou Claude",
+            "combien coûte le mode rapide pour corriger les dictées ?"
+          ]
+        },
+        "hi": {
+          "title": "तेज़ टेक्स्ट सुधार",
+          "words": [
+            "OpenAI priority",
+            "Claude fast mode",
+            "पोलिश फास्ट मोड",
+            "OpenAI प्रायोरिटी प्रोसेसिंग"
+          ],
+          "phrases": [
+            "OpenAI से डिक्टेशन का टेक्स्ट जल्दी कैसे सुधरवाएँ",
+            "Claude का फास्ट मोड टेक्स्ट सुधारने के लिए कैसे चालू करें",
+            "क्या तेज़ टेक्स्ट सुधार की कीमत दोगुनी है"
+          ]
+        },
+        "hr": {
+          "title": "Brže dotjerivanje teksta",
+          "words": [
+            "prioritetna obrada",
+            "brzi način rada",
+            "fast mode",
+            "dvostruka cijena dorade"
+          ],
+          "phrases": [
+            "kako dobiti brži odgovor od OpenAI-ja pri doradi diktata",
+            "kako uključiti brzi način rada za doradu diktata uz Claude",
+            "koliko košta brža dorada nakon diktiranja"
+          ]
+        },
+        "hu": {
+          "title": "gyorsabb szövegjavítás",
+          "words": [
+            "gyors mód",
+            "fast mode",
+            "elsőbbségi feldolgozás",
+            "kétszeres díj"
+          ],
+          "phrases": [
+            "gyorsabb válasz az OpenAI-tól a diktált szöveg javításakor",
+            "Claude gyors mód szövegjavításhoz",
+            "mennyibe kerül a gyorsabb szövegjavítás"
+          ]
+        },
+        "it": {
+          "title": "correzione più rapida",
+          "words": [
+            "modalità veloce",
+            "fast mode Claude",
+            "elaborazione prioritaria OpenAI",
+            "priority OpenAI"
+          ],
+          "phrases": [
+            "come velocizzare la correzione del testo dettato con OpenAI",
+            "come usare la modalità veloce di Claude per correggere il testo dettato",
+            "la correzione più rapida del testo dettato costa il doppio?"
+          ]
+        },
+        "ja": {
+          "title": "文章整形を高速化",
+          "words": [
+            "OpenAI 優先処理",
+            "Claude 高速モード",
+            "Claude fast mode",
+            "文章整形 高速モード"
+          ],
+          "phrases": [
+            "音声入力後に文章が整うまでの時間を短くしたい",
+            "OpenAIやClaudeの文章整形の応答を速くしたい",
+            "文章整形の高速モードは料金が約2倍になる？"
+          ]
+        },
+        "ko": {
+          "title": "더 빠른 텍스트 다듬기",
+          "words": [
+            "OpenAI 우선 처리",
+            "Claude 빠른 모드",
+            "Claude fast mode",
+            "다듬기 응답 속도"
+          ],
+          "phrases": [
+            "OpenAI로 받아쓴 글 더 빨리 다듬기",
+            "Claude 글 다듬기 응답 빨리 받기",
+            "글 다듬기 빠른 모드는 요금이 두 배인가요"
+          ]
+        },
+        "lt": {
+          "title": "Greitesnis teksto tvarkymas",
+          "words": [
+            "OpenAI prioritetinis apdorojimas",
+            "Claude fast mode",
+            "mokamas greitasis režimas"
+          ],
+          "phrases": [
+            "kaip greičiau gauti OpenAI pataisytą tekstą po diktavimo",
+            "kaip įjungti greitąjį Claude teksto tvarkymo režimą",
+            "kiek brangiau kainuoja greitesnis teksto tvarkymas po diktavimo"
+          ]
+        },
+        "lv": {
+          "title": "ātrāka teksta uzlabošana",
+          "words": [
+            "maksas ātrais režīms",
+            "fast mode",
+            "prioritārā apstrāde",
+            "priority processing"
+          ],
+          "phrases": [
+            "kā ātrāk saņemt OpenAI atbildi ar izlaboto diktēto tekstu",
+            "kā izmantot Claude ātro režīmu diktētā teksta uzlabošanai",
+            "vai par ātrāku teksta uzlabošanu jāmaksā divreiz vairāk"
+          ]
+        },
+        "mt": {
+          "title": "irfinar aktar mgħaġġel",
+          "words": [
+            "fast mode",
+            "modalità mgħaġġla",
+            "ipproċessar bi prijorità"
+          ],
+          "phrases": [
+            "irfinar tad-dettatura aktar malajr b'OpenAI",
+            "risposta aktar malajr mingħand Claude għall-irfinar",
+            "irfinar aktar malajr bi prezz ogħla"
+          ]
+        },
+        "nl": {
+          "title": "Tekst sneller opschonen",
+          "words": [
+            "fast mode",
+            "OpenAI priority",
+            "Claude fast mode",
+            "snellere tekstcorrectie"
+          ],
+          "phrases": [
+            "hoe laat ik OpenAI mijn tekst sneller opschonen",
+            "hoe laat ik Claude mijn tekst sneller opschonen",
+            "kost het meer om mijn tekst sneller te laten opschonen"
+          ]
+        },
+        "pl": {
+          "title": "szybsza korekta tekstu",
+          "words": [
+            "priorytetowe przetwarzanie OpenAI",
+            "szybki tryb Claude",
+            "Claude fast mode"
+          ],
+          "phrases": [
+            "jak skrócić czas oczekiwania na korektę w OpenAI",
+            "jak włączyć szybszą korektę tekstu w Claude",
+            "czy szybsza korekta po dyktowaniu kosztuje dwa razy więcej"
+          ]
+        },
+        "pt": {
+          "title": "Revisão mais rápida",
+          "words": [
+            "modo rápido",
+            "fast mode",
+            "processamento prioritário"
+          ],
+          "phrases": [
+            "como acelerar a revisão do ditado com a OpenAI",
+            "como usar o modo rápido do Claude para revisar o ditado",
+            "quanto custa a revisão mais rápida do ditado"
+          ]
+        },
+        "ro": {
+          "title": "Corectare mai rapidă",
+          "words": [
+            "mod rapid",
+            "fast mode",
+            "procesare prioritară",
+            "preț dublu"
+          ],
+          "phrases": [
+            "răspuns mai rapid de la OpenAI la corectarea textului dictat",
+            "modul rapid Claude pentru corectarea după dictare",
+            "cât costă corectarea mai rapidă după dictare"
+          ]
+        },
+        "ru": {
+          "title": "ускоренная правка текста",
+          "words": [
+            "быстрый режим Claude",
+            "приоритетная обработка OpenAI",
+            "Claude fast mode",
+            "OpenAI priority",
+            "платное ускорение правки"
+          ],
+          "phrases": [
+            "как ускорить правку текста после диктовки в OpenAI",
+            "как включить быстрый режим правки в Claude",
+            "почему быстрая правка текста стоит вдвое дороже"
+          ]
+        },
+        "sk": {
+          "title": "rýchlejšia úprava textu",
+          "words": [
+            "rýchly režim",
+            "fast mode",
+            "prioritné spracovanie",
+            "dvojnásobná cena"
+          ],
+          "phrases": [
+            "rýchlejšia úprava diktovaného textu cez OpenAI",
+            "rýchly režim úpravy textu v Claude",
+            "rýchlejšia úprava textu za dvojnásobnú cenu"
+          ]
+        },
+        "sl": {
+          "title": "hitrejša izboljšava besedila",
+          "words": [
+            "hitri način",
+            "prednostna obdelava",
+            "fast mode",
+            "dvojna cena"
+          ],
+          "phrases": [
+            "hitrejši popravki po nareku z OpenAI",
+            "Claude hitri način za popravke po nareku",
+            "koliko stanejo hitrejši popravki po nareku"
+          ]
+        },
+        "sv": {
+          "title": "snabbare textbearbetning",
+          "words": [
+            "snabbläge",
+            "prioriterad bearbetning",
+            "OpenAI priority",
+            "Claude fast mode"
+          ],
+          "phrases": [
+            "snabbare svar från OpenAI när den dikterade texten putsas",
+            "snabbare svar från Claude när den dikterade texten putsas",
+            "betala dubbelt för snabbare textbearbetning"
+          ]
+        },
+        "tr": {
+          "title": "Daha hızlı metin düzenleme",
+          "words": [
+            "öncelikli işleme",
+            "hızlı mod",
+            "fast mode",
+            "priority",
+            "iki kat ücret"
+          ],
+          "phrases": [
+            "OpenAI dikte metnimi daha hızlı düzenlesin",
+            "Claude metni düzeltirken hızlı modu kullansın",
+            "metni daha hızlı düzenletmek ne kadar tutar"
+          ]
+        },
+        "uk": {
+          "title": "Швидше доопрацювання тексту",
+          "words": [
+            "швидкий режим Claude",
+            "пріоритетна обробка OpenAI",
+            "fast mode",
+            "priority processing"
+          ],
+          "phrases": [
+            "як швидше отримати виправлений текст від OpenAI",
+            "як прискорити доопрацювання надиктованого тексту в Claude",
+            "чому швидке доопрацювання тексту коштує вдвічі дорожче"
+          ]
+        },
+        "vi": {
+          "title": "chỉnh văn bản nhanh hơn",
+          "words": [
+            "chế độ nhanh",
+            "fast mode",
+            "xử lý ưu tiên",
+            "phí gấp đôi"
+          ],
+          "phrases": [
+            "làm sao để OpenAI chỉnh văn bản nhanh hơn",
+            "bật chế độ nhanh để Claude sửa câu chữ nhanh hơn",
+            "chỉnh văn bản nhanh hơn bằng AI có tốn thêm phí không"
+          ]
+        },
+        "zh": {
+          "title": "加快润色",
+          "words": [
+            "润色提速",
+            "快速模式",
+            "优先处理",
+            "付费加速"
+          ],
+          "phrases": [
+            "怎么让 OpenAI 更快返回润色结果",
+            "怎么给 Claude 润色开快速模式",
+            "加快润色是不是要花两倍的钱"
+          ]
+        }
+      }
     }
   },
   "retired": {

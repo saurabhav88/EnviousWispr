@@ -539,6 +539,20 @@ import Testing
         "\($0.stringProps["from"] ?? "nil")->\($0.stringProps["to"] ?? "nil")"
       }
       #expect(stickyDeltas == ["off->on", "on->off"])
+      // #5393: one logical per provider switch.
+      #expect(SettingsProjection.logicals(for: .fasterPolishOpenAI) == [.fasterPolishOpenAI])
+      #expect(SettingsProjection.logicals(for: .fasterPolishClaude) == [.fasterPolishClaude])
+      #expect(SettingsProjection.Logical.fasterPolishOpenAI.rawValue == "faster_polish_openai")
+      #expect(SettingsProjection.Logical.fasterPolishClaude.rawValue == "faster_polish_claude")
+      settings.fasterPolishClaude = true
+      telemetry.flush()
+      #expect(
+        deltas(box, setting: "faster_polish_claude").map {
+          "\($0.stringProps["from"] ?? "nil")->\($0.stringProps["to"] ?? "nil")"
+        } == ["off->on"])
+      #expect(deltas(box, setting: "faster_polish_openai").isEmpty)
+      let snapshot = SettingsProjection.snapshotConfig(settings, list: CloudModelListSeed.current)
+      #expect(snapshot["faster_polish_claude"] == "on" && snapshot["faster_polish_openai"] == "off")
       #expect(
         SettingsProjection.value(
           for: .recordUnpolishedHotkeyShape, settings: settings, list: CloudModelListSeed.current)

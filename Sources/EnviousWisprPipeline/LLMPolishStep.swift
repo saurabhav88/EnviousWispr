@@ -43,6 +43,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// `llmModel` at the same three points (dictation start, the import freeze, recovery replay)
   /// and snapshotted at `process` entry with them. Nil means no list: every id is unlisted.
   public var cloudModelList: CloudModelList?
+  /// #5393 Faster polish: whether this take asks OpenAI or Claude for the fast lane. Set at
+  /// dictation start from the frozen session config (false for an Escape-recovered take);
+  /// file import and recovery replay leave it false. Snapshotted at `process` entry. The
+  /// listed row's `fastMode` still decides; a model without it never asks.
+  public var fasterPolish = false
   public var polishInstructions: PolishInstructions = .default
   /// #2649: the user's S1-mini control-line picks. Frozen per recording like
   /// provider and model (`DictationSessionConfig`), replayed from the spool on
@@ -104,6 +109,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     lhs.model == rhs.model && lhs.apiKeyKeychainId == rhs.apiKeyKeychainId
       && lhs.outputTokens == rhs.outputTokens && lhs.temperature == rhs.temperature
       && lhs.thinking == rhs.thinking && lhs.detectedLanguage == rhs.detectedLanguage
+      && lhs.fastAttempt == rhs.fastAttempt
   }
 
   /// Pure compatibility query for incremental packing; prepare uses the same decision.
@@ -885,6 +891,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // #4473: nothing was polished, so no size and no engine report ride a bypass either.
     ctx.polishModelSize = nil
     ctx.polishLocalDecode = nil
+    // #5393: nothing was polished, so no fast-lane outcome either.
+    ctx.polishFastOutcome = nil
     // #1948: same reasoning for the route receipt. A stale family riding a bypass would tell
     // `EmojiRestoreStep` that a polish it never saw used the local prompt.
     ctx.promptFamily = nil
@@ -1020,6 +1028,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // #4353 D6: the operation's cloud model list, read with provider and model; every request
     // policy below (thinking, connector body, chat preflight) comes from this local.
     let cloudModelList = cloudModelList
+    let fasterPolish = fasterPolish
     // Separate from usage telemetry: import/recovery's silent seam must not hide a crash.
     let diagnosticOperation = SentryBreadcrumb.beginPolishOperation(
       provider: provider, model: model)
@@ -1245,7 +1254,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       ? nil : translationTarget
     let config = providerConfig(
       context: context, provider: provider, model: model, cloudModelList: cloudModelList,
-      ollamaThinks: ollamaThinks, translating: effectiveTarget != nil)
+      ollamaThinks: ollamaThinks, translating: effectiveTarget != nil,
+      fasterPolish: fasterPolish)
     let outputTokens = config.outputTokens
     let thinking = config.thinking
 
@@ -1535,9 +1545,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
   }
 
+  /// `fasterPolish` (#5393) is false for file-batch configs: a batch never asks for the fast lane.
   private func providerConfig(
     context: TextProcessingContext, provider: LLMProvider, model: String,
-    cloudModelList: CloudModelList?, ollamaThinks: Bool?, translating: Bool = false
+    cloudModelList: CloudModelList?, ollamaThinks: Bool?, translating: Bool = false,
+    fasterPolish: Bool = false
   ) -> LLMProviderConfig {
     let keychainId: String? =
       switch provider {
@@ -1588,9 +1600,19 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       outputTokens: outputTokens,
       temperature: 0,
       thinking: thinking,
-      detectedLanguage: detectedLanguage
+      detectedLanguage: detectedLanguage,
+      fastAttempt: fasterPolish && provider.allowsFastMode(model: model, list: cloudModelList)
+        ? FastAttempt(budgetSeconds: Self.fastAttemptBudgetSeconds(maxDuration(for: context)))
+        : nil
     )
 
+  }
+
+  /// #5393: the fast lane gets one third of the polish budget, so the standard request that
+  /// follows a slow or failed fast attempt keeps at least two thirds of it.
+  static func fastAttemptBudgetSeconds(_ polishBudget: Duration) -> Double {
+    let parts = polishBudget.components
+    return (Double(parts.seconds) + Double(parts.attoseconds) / 1e18) / 3
   }
 
   /// Ordinary calls keep their existing validation. File-batch pieces omit only the
@@ -1675,6 +1697,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // the take); the engine report is what the engine sent with THIS answer.
     ctx.polishModelSize = provider == .egOne ? polishModelID?.size?.rawValue : nil
     ctx.polishLocalDecode = result.localDecode
+    // #5393: same stamp site: what became of this answer's fast-lane request, nil when none.
+    ctx.polishFastOutcome = result.fastPolish
     // #1948: same stamp site, same reasoning — set only after a real polish returned.
     ctx.promptFamily = family
     return ctx

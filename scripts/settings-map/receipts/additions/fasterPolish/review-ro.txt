@@ -1,0 +1,15 @@
+{
+  "language": "ro",
+  "title": "Corectare mai rapidă",
+  "words": [
+    "mod rapid",
+    "fast mode",
+    "procesare prioritară",
+    "preț dublu"
+  ],
+  "phrases": [
+    "răspuns mai rapid de la OpenAI la corectarea textului dictat",
+    "modul rapid Claude pentru corectarea după dictare",
+    "cât costă corectarea mai rapidă după dictare"
+  ]
+}

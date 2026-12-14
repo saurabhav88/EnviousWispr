@@ -4388,6 +4388,26 @@
    "seedParent": "polishModel"
   },
   {
+   "id": "fasterPolish",
+   "kind": "setting",
+   "destination": {
+    "page": "aiPolish"
+   },
+   "disposition": "mapped",
+   "parent": "aiPolish.providerSection",
+   "target": "fasterPolish",
+   "fallbacks": [
+    "polishModel",
+    "aiPolishProvider",
+    "enableAIPolish"
+   ],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "runtime"
+   }
+  },
+  {
    "id": "enableDictionary",
    "kind": "setting",
    "destination": {

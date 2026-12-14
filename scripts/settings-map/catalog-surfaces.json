@@ -488,6 +488,9 @@
   "mac-ctl-polish-model-refresh": [
    "polishModel.refresh"
   ],
+  "mac-ctl-faster-polish": [
+   "fasterPolish"
+  ],
   "mac-ctl-enable-dictionary": [
    "enableDictionary"
   ],
@@ -1028,6 +1031,11 @@
    "kind": "control",
    "parent": "mac-sec-clipboard",
    "label": "Remote desktop paste: Off (copy only) / Ctrl+V (Windows / Linux) / Cmd+V (Mac)"
+  },
+  "mac-ctl-faster-polish": {
+   "kind": "control",
+   "parent": "mac-sec-polish-setup",
+   "label": "Faster polish [switch; OpenAI and Claude]"
   }
  }
 }

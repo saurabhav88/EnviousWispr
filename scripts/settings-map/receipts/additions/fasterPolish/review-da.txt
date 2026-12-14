@@ -1,0 +1,14 @@
+{
+  "language": "da",
+  "title": "hurtigere finpudsning",
+  "words": [
+    "fast mode",
+    "priority",
+    "prioriteret behandling"
+  ],
+  "phrases": [
+    "få OpenAI til at rette min dikterede tekst hurtigere",
+    "få Claude til at rette min dikterede tekst hurtigere",
+    "betal ekstra for hurtigere finpudsning af dikteret tekst"
+  ]
+}

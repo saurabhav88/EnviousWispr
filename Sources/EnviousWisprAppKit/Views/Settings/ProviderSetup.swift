@@ -1435,6 +1435,51 @@ struct ProviderSetupSection: View {
     PolishRowDivider()
     modelSelectorRow
     cloudModelNotice
+    fasterPolishRow
+  }
+
+  /// #5393: Faster polish, for dictation with OpenAI or Claude. Greyed, and shown off, while the
+  /// chosen model has no fast lane in the cloud model list; the stored choice is kept for the
+  /// next model that has one. Imports and summaries always polish at standard speed.
+  @ViewBuilder
+  private var fasterPolishRow: some View {
+    if surface == .dictation, provider == .openAI || provider == .claude {
+      let list = cloudModelListHolder?.snapshot?.list
+      let available = provider.allowsFastMode(model: surfaceCloudModel, list: list)
+      let company = FasterPolishCopy.company(provider)
+      PolishRowDivider()
+      SettingsRow(
+        map: .id(.fasterPolish), icon: "bolt.fill",
+        runtimeShort: String(
+          localized: available ? FasterPolishCopy.shortFast : FasterPolishCopy.shortNoFast),
+        resolvedHelp: available
+          ? FasterPolishCopy.help(company: company)
+          : FasterPolishCopy.noFastHelp(
+            company: company, models: FasterPolishCopy.fastModels(provider, list: list))
+      ) {
+        Toggle("", isOn: available ? fasterPolishBinding : .constant(false))
+          .labelsHidden()
+          .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: available))
+          .fixedSize()
+          .disabled(!available)
+          .accessibilityLabel(Text(FasterPolishCopy.title))
+      }
+      .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+      .padding(.vertical, PolishSectionLayout.rowPaddingV)
+    }
+  }
+
+  private var fasterPolishBinding: Binding<Bool> {
+    let provider = provider
+    return Binding(
+      get: { settings.fasterPolish(for: provider) },
+      set: { on in
+        switch provider {
+        case .openAI: settings.fasterPolishOpenAI = on
+        case .claude: settings.fasterPolishClaude = on
+        case .gemini, .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: break
+        }
+      })
   }
 
   /// #4353 D4: one line under a cloud model row. A model live discovery confirmed unavailable for
@@ -2009,12 +2054,20 @@ struct ProviderSetupSection: View {
           comment: "AI Polish, Ollama model menu: the line under a hosted model.")
         : nil
     }
-    return CloudModelPresentation.isRecommended(info.id, provider: info.provider, list: list)
+    let recommended =
+      CloudModelPresentation.isRecommended(info.id, provider: info.provider, list: list)
       ? String(
         localized: "Recommended",
         comment:
           "AI Polish, cloud model menu: the line under a model the cloud model list recommends.")
       : nil
+    // #5393: from the cloud model list's `fastMode`, after "Recommended" when both apply.
+    // Dictation only: imports and summaries always polish at standard speed.
+    let fast =
+      surface == .dictation && info.provider.allowsFastMode(model: info.id, list: list)
+      ? String(localized: FasterPolishCopy.modelNote) : nil
+    let notes = [recommended, fast].compactMap { $0 }
+    return notes.isEmpty ? nil : notes.joined(separator: " · ")
   }
   // MARK: - WHY USE block (#1286, #3385)
 

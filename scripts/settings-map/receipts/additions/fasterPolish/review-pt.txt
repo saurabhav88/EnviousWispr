@@ -1,0 +1,14 @@
+{
+  "language": "pt",
+  "title": "Revisão mais rápida",
+  "words": [
+    "modo rápido",
+    "fast mode",
+    "processamento prioritário"
+  ],
+  "phrases": [
+    "como acelerar a revisão do ditado com a OpenAI",
+    "como usar o modo rápido do Claude para revisar o ditado",
+    "quanto custa a revisão mais rápida do ditado"
+  ]
+}

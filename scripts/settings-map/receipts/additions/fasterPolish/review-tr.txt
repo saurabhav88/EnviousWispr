@@ -1,0 +1,16 @@
+{
+  "language": "tr",
+  "title": "Daha hızlı metin düzenleme",
+  "words": [
+    "öncelikli işleme",
+    "hızlı mod",
+    "fast mode",
+    "priority",
+    "iki kat ücret"
+  ],
+  "phrases": [
+    "OpenAI dikte metnimi daha hızlı düzenlesin",
+    "Claude metni düzeltirken hızlı modu kullansın",
+    "metni daha hızlı düzenletmek ne kadar tutar"
+  ]
+}

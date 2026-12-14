@@ -266,6 +266,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case apiKeyGetKeyLink = "apiKey.getKeyLink"
   case polishModel = "polishModel"
   case polishModelRefresh = "polishModel.refresh"
+  case fasterPolish = "fasterPolish"
   case enableDictionary = "enableDictionary"
   case dictionaryTabYourWords = "dictionary.tab.yourWords"
   case dictionaryTabVocabularyPacks = "dictionary.tab.vocabularyPacks"

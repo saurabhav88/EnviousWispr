@@ -93,11 +93,15 @@ import Testing
         llmProvider: .openAI,
         llmModel: "gpt-4o-mini",
         polishInstructions: .default,
-        s1Control: picks)
+        s1Control: picks,
+        fasterPolish: true)
+      #expect(fx.steps.llmPolish.fasterPolish == false)
       try await fx.driver.handle(event: .toggleRecording(config))
       #expect(fx.steps.llmPolish.llmProvider == .openAI)
       #expect(fx.steps.llmPolish.llmModel == "gpt-4o-mini")
       #expect(fx.steps.llmPolish.s1Control == picks)
+      // #5393: the take's frozen Faster polish switch.
+      #expect(fx.steps.llmPolish.fasterPolish == true)
       // PolishInstructions is .default — set to the same value the config
       // carries; assertion is that the write happened (default == default).
       // No equality on PolishInstructions to assert further.

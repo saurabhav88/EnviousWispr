@@ -1593,6 +1593,9 @@ struct BrandedRow<Content: View>: View {
 /// History page's Timestamps switch is accent purple).
 struct BrandedToggleStyle: ToggleStyle {
   var onColor: Color = .stToggleOn
+  /// False while the switch is greyed: a Settings search arrival then lands on its row (read-only)
+  /// instead of asking keyboard focus of a control that cannot take it (#5393).
+  var arrivalFocusEnabled = true
 
   func makeBody(configuration: Configuration) -> some View {
     Button {
@@ -1613,7 +1616,7 @@ struct BrandedToggleStyle: ToggleStyle {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .settingsArrivalFocusControl()
+    .settingsArrivalFocusControl(enabled: arrivalFocusEnabled)
     // The style is a plain Button, so VoiceOver would otherwise announce only
     // "button" with no state. Surface on/off as an accessibility value + toggle
     // trait so the switch state is spoken (#1298; validate keyboard + VO in UAT).

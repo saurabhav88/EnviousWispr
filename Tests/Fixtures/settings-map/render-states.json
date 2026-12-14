@@ -23,6 +23,7 @@
    "apiKey.getKeyLink",
    "apiKey.save",
    "enableAIPolish",
+   "fasterPolish",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"
@@ -223,6 +224,7 @@
    "apiKey.openAI",
    "apiKey.save",
    "enableAIPolish",
+   "fasterPolish",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"
@@ -240,6 +242,7 @@
    "apiKey.reveal",
    "apiKey.save",
    "enableAIPolish",
+   "fasterPolish",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"
@@ -258,6 +261,7 @@
    "apiKey.reveal",
    "apiKey.save",
    "enableAIPolish",
+   "fasterPolish",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"

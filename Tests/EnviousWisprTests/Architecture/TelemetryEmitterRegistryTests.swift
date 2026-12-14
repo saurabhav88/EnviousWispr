@@ -346,8 +346,11 @@ struct TelemetryEmitterRegistryTests {
   /// (existing single site, same per-take cadence; closed labels `paste_cgevent_failure` and
   /// `paste_modifier_clear`, omitted when nil; no content, zero new rows; registry row unchanged
   /// apart from its named reader).
+  /// #5393: `llmPolishCompleted` gained `fastPolish:` (existing single site, same per-take
+  /// cadence; closed labels `served`, `not_served`, `refused` in `fast_polish`, omitted when no
+  /// Faster polish request was made; no content, zero new rows).
   static let sitesFingerprint =
-    "208abcb054f568d87ee1eeea2ff3013f69f055ec9efffff98e667d1cb698dfd2"
+    "050e099483ed4eaf26b79cb10550bb94d4858751808f254728d9bd8fa11afc77"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

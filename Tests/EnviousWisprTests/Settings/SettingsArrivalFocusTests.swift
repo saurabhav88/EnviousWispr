@@ -337,7 +337,9 @@ struct SettingsArrivalFocusTests {
       "aiPolish.openAI.savedKey",
       // #5005: the output language picker moved to the Record and translate keybind.
       [.apiKeyOpenAI, .apiKeySave, .apiKeyClear, .apiKeyGetKeyLink, .enableAIPolish, .aiPolishProvider, .polishModel],
-      [.sectionAiPolishModel, .aiPolishProviderSection]
+      // #5393: the render has no cloud model list, so no model has a fast lane and Faster polish
+      // is greyed: an arrival lands on its row, never on the disabled switch.
+      [.sectionAiPolishModel, .aiPolishProviderSection, .fasterPolish]
     ),
     ("snippets", [.snippetKeyword, .snippetsAdd, .snippetsSearch], [.snippets]),
     // #5005: the render's model cannot translate, so Record and translate is greyed: an arrival
