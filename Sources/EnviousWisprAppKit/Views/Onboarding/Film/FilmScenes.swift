@@ -78,7 +78,7 @@ struct FilmCaptionLine {
 }
 
 enum FilmCaptions {
-  static func lines(for scene: FilmScene, summary: FilmSummary) -> [FilmCaptionLine] {
+  static func lines(for scene: FilmScene) -> [FilmCaptionLine] {
     switch scene {
     case .ready:
       return [
@@ -258,7 +258,7 @@ struct FilmCaption: View {
   let frame: FilmFrame
 
   var body: some View {
-    let lines = FilmCaptions.lines(for: frame.scene, summary: frame.summary)
+    let lines = FilmCaptions.lines(for: frame.scene)
     ZStack {
       ForEach(lines.indices, id: \.self) { i in
         let shown =

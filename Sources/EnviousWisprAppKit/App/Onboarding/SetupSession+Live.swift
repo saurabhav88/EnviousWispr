@@ -24,7 +24,7 @@ extension SetupSession {
         coordinator: coordinator, runtime: runtime, telemetry: telemetry,
         downloadPhases: { choices in
           let downloads = OnboardingDownloads(
-            owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
+            owners: OnboardingLiveMapping.downloadOwners(owners))
           return (
             choices.speech.map { downloads.speechPhase($0) },
             choices.polish.flatMap { downloads.polishPhase($0) })
@@ -40,7 +40,7 @@ extension SetupSession {
               return OnboardingLiveMapping.downloadsFinished(
                 coordinator.state.choices,
                 downloads: OnboardingDownloads(
-                  owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)))
+                  owners: OnboardingLiveMapping.downloadOwners(owners)))
             },
             monitor: owners.setupShortcutMonitor,
             suspendHotkeys: { owners.dictationRuntime.suspendHotkeys() },
@@ -88,7 +88,7 @@ extension SetupSession {
               polishPhase: { _ in nil }, downloadsFinished: false)
           }
           let downloads = OnboardingDownloads(
-            owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
+            owners: OnboardingLiveMapping.downloadOwners(owners))
           return OnboardingDownloadsPresentation.make(
             state: coordinator.state, block: coordinator.block,
             warmFailed: coordinator.warmFailed, queuedPolish: coordinator.queuedPolishID,
@@ -100,7 +100,7 @@ extension SetupSession {
             polishResumable: { downloads.polishResumable($0) })
         },
         resolveInstalled: {
-          let read = OnboardingLiveMapping.downloadOwners(owners, facts: facts)
+          let read = OnboardingLiveMapping.downloadOwners(owners)
           for engine in [ASRBackendType.parakeet, .whisper] {
             _ = await read.speechInstalled(engine)
           }

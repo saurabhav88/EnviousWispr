@@ -122,6 +122,7 @@ final class OverlayWindowHost: OverlayWindowHosting {
   /// used: the notification centre guarantees the main thread, so hopping
   /// through a `Task` only adds a scheduling round trip and delays how fast the
   /// pill reacts to the swipe.
+  // periphery:ignore - holds the workspace observation alive; releasing it stops space-change callbacks
   private var spaceChangeObservation: (any WorkspaceObservation)?
 
   init(

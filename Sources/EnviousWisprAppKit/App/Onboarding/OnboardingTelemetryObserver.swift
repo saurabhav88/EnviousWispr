@@ -619,7 +619,7 @@ extension OnboardingTelemetryObserver.Inputs {
       },
       downloadPhase: { model in
         let downloads = OnboardingDownloads(
-          owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
+          owners: OnboardingLiveMapping.downloadOwners(owners))
         switch model {
         case .speech(let engine): return downloads.speechPhase(engine)
         case .polish(let id): return downloads.polishPhase(id)
