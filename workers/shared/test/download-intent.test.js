@@ -6,6 +6,7 @@ import {
   DOWNLOAD_INTENT_SQL,
   OFFSITE_REDIRECT_SQL,
   PRE_FILTER_BOT_UA_SQL,
+  DISGUISED_FETCHER_UA,
   isOffsiteRedirect,
   qualifiesDownloadIntent,
 } from "../download-intent.js";
@@ -42,35 +43,30 @@ test("the SQL renderings are exactly the predicate, byte for byte", () => {
   assert.equal(DOWNLOAD_INTENT.onsiteBucket, "onsite");
   assert.equal(
     OFFSITE_REDIRECT_SQL,
-    "(event = 'download_redirect' AND coalesce(properties.excluded_reason, '') = '' AND coalesce(properties.source_bucket, '') != 'onsite' AND NOT match(coalesce(properties.$raw_user_agent, ''), '(?i)^(Click/[0-9][0-9.]*|msh-pdfmin/[0-9][0-9.]*|Anthill|Mozilla/5[.]0 [(]X11; Linux x86_64[)] AppleWebKit/537[.]36 [(]KHTML, like Gecko[)] Chrome/70[.]0[.]3538[.]67 Safari/537[.]36)$'))",
+    "(event = 'download_redirect' AND coalesce(properties.excluded_reason, '') = '' AND coalesce(properties.source_bucket, '') != 'onsite' AND NOT ((coalesce(properties.$raw_user_agent, '') != '' AND NOT startsWith(coalesce(properties.$raw_user_agent, ''), 'Mozilla/')) OR coalesce(properties.$raw_user_agent, '') = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36'))",
   );
   assert.equal(
     DOWNLOAD_INTENT_SQL,
-    "(event = 'download_clicked' OR (event = 'download_redirect' AND coalesce(properties.excluded_reason, '') = '' AND coalesce(properties.source_bucket, '') != 'onsite' AND NOT match(coalesce(properties.$raw_user_agent, ''), '(?i)^(Click/[0-9][0-9.]*|msh-pdfmin/[0-9][0-9.]*|Anthill|Mozilla/5[.]0 [(]X11; Linux x86_64[)] AppleWebKit/537[.]36 [(]KHTML, like Gecko[)] Chrome/70[.]0[.]3538[.]67 Safari/537[.]36)$')))",
+    "(event = 'download_clicked' OR (event = 'download_redirect' AND coalesce(properties.excluded_reason, '') = '' AND coalesce(properties.source_bucket, '') != 'onsite' AND NOT ((coalesce(properties.$raw_user_agent, '') != '' AND NOT startsWith(coalesce(properties.$raw_user_agent, ''), 'Mozilla/')) OR coalesce(properties.$raw_user_agent, '') = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36')))",
   );
 });
 
-test("pre-filter robot clause matches only the WHOLE User-Agent of the named fetchers", () => {
-  // HogQL `match` is RE2; JS RegExp agrees on this pattern, so pin its behavior here.
-  const m = PRE_FILTER_BOT_UA_SQL.match(/'\(\?i\)(.*)'\)$/);
-  assert.ok(m, "the clause must carry one case-insensitive regex literal");
-  const re = new RegExp(m[1], "i");
-  for (const ua of ["Click/1.0", "click/2.13", "msh-pdfmin/1", "msh-pdfmin/1.2", "Anthill", "anthill", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36"]) {
-    assert.equal(re.test(ua), true, ua);
+test("pre-filter robot clause drops any non-browser UA and the named disguised fetcher, nothing else", () => {
+  // Evaluate the clause's own two tests in JS on the same inputs as the doorway.
+  const counts = (ua) => !((ua !== "" && !ua.startsWith("Mozilla/")) || ua === DISGUISED_FETCHER_UA);
+  for (const ua of ["Click/1.0", "msh-pdfmin/1", "Anthill", "firstpage/0.1", "Google-Safety", DISGUISED_FETCHER_UA]) {
+    assert.equal(counts(ua), false, ua);
   }
   for (const ua of [
     "",
-    "Click",
-    "msh-pdfmin",
-    "Mozilla/5.0 (Macintosh) Click/1.0 Safari/605.1.15",
-    "Mozilla/5.0 (Macintosh) msh-pdfmin/1 Safari/605.1.15",
-    "Google-Safety",
-    "Anthill/2.0",
-    "Mozilla/5.0 (Macintosh) Anthill Safari/605.1.15",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15",
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36 Extra",
+    `${DISGUISED_FETCHER_UA} Extra`,
   ]) {
-    assert.equal(re.test(ua), false, ua);
+    assert.equal(counts(ua), true, ua);
   }
+  assert.ok(PRE_FILTER_BOT_UA_SQL.includes("NOT startsWith(coalesce(properties.$raw_user_agent, ''), 'Mozilla/')"));
+  assert.ok(PRE_FILTER_BOT_UA_SQL.includes(`= '${DISGUISED_FETCHER_UA}'`));
+  assert.ok(!DISGUISED_FETCHER_UA.includes("'"), "the UA is inlined in a SQL string literal");
   assert.ok(OFFSITE_REDIRECT_SQL.endsWith(`AND ${PRE_FILTER_BOT_UA_SQL})`));
 });
