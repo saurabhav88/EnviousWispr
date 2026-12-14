@@ -107,7 +107,7 @@ Route change (2026-12-14): cloud sessions lost the GitHub tools above between 20
 - A `PATCH` of run-log comment 7187361929 with its own body succeeded as `saurabhav88`, and the body read back byte for byte (732 characters, footer once).
 - A `gh api` comment create from the Ollama routine on 2026-12-14 (#4215, comment 7702685241) came back with the footer once.
 - The same REST merge call, sent as `saurabhav88` from the founder's Mac with an all-zero `sha` on PR #5396, was refused with `409 Head branch was modified. Review and try the merge again.`, and #5396 stayed open on head `fb2b9616239dd2d4b9bffb77732721942221ad62`.
-- Still to prove before the next scheduled run (2026-12-17): one real head-locked merge through the cloud session's proxy, in a manual run started by the founder, with its commit title and message read back. If that run records `review-blocked` for the merge call, disable the routine's trigger before 2026-12-17 and record the refusal here.
+- The founder's manual run on 2026-12-14 (session `cse_018PEvKLKXcpDch5DkR1gh6a`) merged #5396 through this route on head `fb2b9616239dd2d4b9bffb77732721942221ad62` as `cf551d035d2e6f7288cefd1a58da4642de8fb8e0`. Its commit message read back as the PR title, a blank line and `Part of #4353.`. The same run created run-log records 7716584868, 7716585093 and 7716585323 on #4384 and updated each in place, as `saurabhav88`, with the footer once.
 
 ## Run verification (`workflow.py verify-run`)
 
