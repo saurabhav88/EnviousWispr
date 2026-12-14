@@ -648,10 +648,6 @@ final class DiagnosticsDiary: @unchecked Sendable {
     return (Array(byTake.values), summaries, clears)
   }
 
-  static func decode(_ data: Data) -> [Entry]? {
-    decodeDocument(data)?.entries
-  }
-
   private static func revalidate(
     _ fields: [String: DiagnosticsScalar], source: Source
   ) -> [String: DiagnosticsScalar] {

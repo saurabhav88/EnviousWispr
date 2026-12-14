@@ -130,7 +130,7 @@ enum FileImportPolishGate {
         savedKeyPresence: savedKeyPresence,
         cloudVerdicts: llmDiscovery.cloudVerdicts,
         // The import's own OLLAMA field, never the effective model, and present in the
-        // daemon's own list, not merely remembered. See `ollamaModelIsArmed(_:downloaded:)`.
+        // daemon's own list, not merely remembered (`OllamaModelFact.from(model:models:)`).
         ollamaModel: importOllamaModel,
         // #4353: the import gate decides whether an import may START. An empty or broken cloud
         // model does not block it: the import's polish step skips with deterministic text.
@@ -298,24 +298,6 @@ enum FileImportPolishGate {
     case .ready:
       return modelIsArmed ? .ready : .blocked(.needsSetup)
     }
-  }
-}
-
-// MARK: - Is the armed Ollama model really there?
-
-extension FileImportPolishGate {
-  /// Whether the import's remembered Ollama model is one the daemon actually has.
-  ///
-  /// `.ready` only says SOME model is installed. A remembered name that was removed or
-  /// renamed outside the app (`ollama rm` in a terminal) stayed armed, Continue enabled, and
-  /// every part then came back `modelMissing`: raw output from a run the gate admitted.
-  /// Found by the cloud review of PR #2786. Matched canonically, the way eviction and
-  /// discovery already match (`llama2` and `llama2:latest` are one model), against the
-  /// catalog the daemon reported.
-  static func ollamaModelIsArmed(_ model: String, downloaded: [String]) -> Bool {
-    guard !model.isEmpty else { return false }
-    let target = OllamaSetupService.canonicalModelName(model)
-    return downloaded.contains { OllamaSetupService.canonicalModelName($0) == target }
   }
 }
 

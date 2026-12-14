@@ -145,14 +145,14 @@ struct TerminalScreenParserTests {
 
   @Test("Claude Code's boxed input line is found, and the footer below it is not")
   func findsClaudeCodeInput() {
-    let located = TerminalScreenParser.locate(inScreenTail: Self.claudeBox("git commit -m fix the"))
+    let located = Self.located(inScreenTail: Self.claudeBox("git commit -m fix the"))
     #expect(located?.cli == .claudeCode)
     #expect(located?.inputLine == "git commit -m fix the")
   }
 
   @Test("Gemini's block-ruled box is found and its plain marker is stripped")
   func findsGeminiInput() {
-    let located = TerminalScreenParser.locate(inScreenTail: Self.geminiBox("explain this to me"))
+    let located = Self.located(inScreenTail: Self.geminiBox("explain this to me"))
     #expect(located?.cli == .geminiCLI)
     #expect(located?.inputLine == "explain this to me")
   }
@@ -162,7 +162,7 @@ struct TerminalScreenParserTests {
     // MEASURED failure this freezes: "take the last non-empty row" returned
     // `weekly 63% left` from Codex's status bar. Codex draws no box, so the box
     // search cannot find it either.
-    let located = TerminalScreenParser.locate(
+    let located = Self.located(
       inScreenTail: Self.codexScreen("refactor the handler"))
     #expect(located?.cli == .codex)
     #expect(located?.inputLine == "refactor the handler")
@@ -184,7 +184,7 @@ struct TerminalScreenParserTests {
     // screens, so no join rule can recover which was typed. The LAST row needs
     // no join — it is the verbatim tail, confirmed at every typed length from
     // 40 to 260 characters.
-    let located = TerminalScreenParser.locate(
+    let located = Self.located(
       inScreenTail: Self.claudeWrapped([
         "I want to test if this works as intended and works properly.",
         "Now I dictate",
@@ -199,7 +199,7 @@ struct TerminalScreenParserTests {
     // The two-way control. Without it the assertion above passes for a parser
     // that marked EVERY line as cut, which would refuse seam de-duplication on
     // every short field in every terminal.
-    let located = TerminalScreenParser.locate(inScreenTail: Self.claudeBox("git commit -m fix the"))
+    let located = Self.located(inScreenTail: Self.claudeBox("git commit -m fix the"))
     #expect(located?.inputLine == "git commit -m fix the")
     #expect(located?.leftWasCut == false)
   }
@@ -209,7 +209,7 @@ struct TerminalScreenParserTests {
     // Claude Code indents continuation rows by 2 and Gemini by 3, because their
     // markers are different widths. A hardcoded 2 would leave a stray space on
     // every wrapped Gemini line.
-    let located = TerminalScreenParser.locate(
+    let located = Self.located(
       inScreenTail: Self.geminiWrapped(["explain this to me in a lot", "more detail please"]))
     #expect(located?.cli == .geminiCLI)
     #expect(located?.inputLine == "more detail please")
@@ -223,7 +223,7 @@ struct TerminalScreenParserTests {
     // two. So it passed and returned the MARKER row — the text from BEFORE the
     // wrap — and the repair acted on stale context with nothing logged. A
     // silent wrong answer, worse than the boxed refusal it sat beside.
-    let located = TerminalScreenParser.locate(
+    let located = Self.located(
       inScreenTail: Self.codexWrapped([
         "refactor the handler so it stops swallowing the error",
         "and then run the tests",
@@ -235,7 +235,7 @@ struct TerminalScreenParserTests {
 
   @Test("A three-row Codex wrap is read too, not refused for having rows below")
   func codexDeepWrapIsRead() {
-    let located = TerminalScreenParser.locate(
+    let located = Self.located(
       inScreenTail: Self.codexWrapped(["first visual row", "second visual row", "third row"]))
     #expect(located?.inputLine == "third row")
   }
@@ -245,7 +245,7 @@ struct TerminalScreenParserTests {
     // The staleness scan used to start at the MARKER row, so any row of the
     // user's own wrapped text beginning `$`, `%`, `#` or `❯` read as a live
     // shell prompt and refused. It now starts after the input block.
-    let located = TerminalScreenParser.locate(
+    let located = Self.located(
       inScreenTail: Self.codexWrapped([
         "run this for me and explain what it does:",
         "$ git rebase --onto main feature",
@@ -269,7 +269,7 @@ struct TerminalScreenParserTests {
 
         gpt-5.6-sol high \u{00B7} /tmp \u{00B7} Ready
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: wrappedThenNewline) == nil)
+    #expect(Self.located(inScreenTail: wrappedThenNewline) == nil)
     if case .refused(let detail) = TerminalScreenParser.locateDetailed(
       inScreenTail: wrappedThenNewline)
     {
@@ -288,7 +288,7 @@ struct TerminalScreenParserTests {
         gpt-5.6-sol high \u{00B7} /tmp \u{00B7} Ready
       """
     #expect(
-      TerminalScreenParser.locate(inScreenTail: wrappedCaretAtEnd)?.inputLine
+      Self.located(inScreenTail: wrappedCaretAtEnd)?.inputLine
         == "wraps past the edge of this window")
   }
 
@@ -299,7 +299,7 @@ struct TerminalScreenParserTests {
     // text, then a row the user had indented ending the block early — so every
     // member is frozen here rather than the one that was reported.
     func line(_ tail: String) -> String? {
-      TerminalScreenParser.locate(inScreenTail: tail)?.inputLine
+      Self.located(inScreenTail: tail)?.inputLine
     }
     let status = "  gpt-5.6-sol high \u{00B7} /tmp \u{00B7} Ready"
 
@@ -377,7 +377,7 @@ struct TerminalScreenParserTests {
 
         gpt-5.6-sol high \u{00B7} /tmp \u{00B7} Ready
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: shortThenNewline) == nil)
+    #expect(Self.located(inScreenTail: shortThenNewline) == nil)
   }
 
   @Test("A blank row BELOW the text refuses — two inputs draw it and they disagree")
@@ -388,7 +388,7 @@ struct TerminalScreenParserTests {
     // the sentence continued in lower case; the second wants a capital. The
     // screen cannot tell them apart, so the app declines rather than guessing.
     #expect(
-      TerminalScreenParser.locate(
+      Self.located(
         inScreenTail: Self.claudeWrapped(["first line of text"], trailingBlank: true)) == nil)
 
     if case .refused(let detail) = TerminalScreenParser.locateDetailed(
@@ -471,8 +471,8 @@ struct TerminalScreenParserTests {
   func emptyBoxRefuses() {
     // The prototype's exact failure: an untouched box read back as
     // "/rc ⧉ seam-join-explainer". Joining onto that deletes words nobody typed.
-    #expect(TerminalScreenParser.locate(inScreenTail: Self.claudeBox("")) == nil)
-    #expect(TerminalScreenParser.locate(inScreenTail: Self.geminiBox("")) == nil)
+    #expect(Self.located(inScreenTail: Self.claudeBox("")) == nil)
+    #expect(Self.located(inScreenTail: Self.geminiBox("")) == nil)
   }
 
   @Test("A bare shell prompt refuses — it is deliberately unsupported")
@@ -484,7 +484,7 @@ struct TerminalScreenParserTests {
       drwxr-xr-x  5 user  staff  160 Jul 26 09:00 .
       \u{276F} git commit -m fix the
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: bare) == nil)
+    #expect(Self.located(inScreenTail: bare) == nil)
   }
 
   @Test("A box left in scrollback refuses once a live prompt sits below it")
@@ -497,7 +497,7 @@ struct TerminalScreenParserTests {
       \u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
       \u{276F} git commit -m fix the
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: stale) == nil)
+    #expect(Self.located(inScreenTail: stale) == nil)
   }
 
   @Test("A row that merely CONTAINS a marker is not an input row")
@@ -508,7 +508,7 @@ struct TerminalScreenParserTests {
       earlier output
       Press \u{203A} to continue
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: footer) == nil)
+    #expect(Self.located(inScreenTail: footer) == nil)
   }
 
   @Test(
@@ -521,7 +521,7 @@ struct TerminalScreenParserTests {
     // bar reads `81% | $107.40`, which anchored the prototype on the status bar.
     // A bare `>` is ordinary in mail, diffs and redirection — it is STRIPPED
     // once a box has identified the row, and never SEARCHED for.
-    #expect(TerminalScreenParser.locate(inScreenTail: "output\n\(row)") == nil)
+    #expect(Self.located(inScreenTail: "output\n\(row)") == nil)
   }
 
   @Test("Mismatched box rules refuse")
@@ -532,7 +532,7 @@ struct TerminalScreenParserTests {
       \u{276F} some text
       \u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: mixed) == nil)
+    #expect(Self.located(inScreenTail: mixed) == nil)
   }
 
   @Test("A short run of dashes is not a box rule")
@@ -542,13 +542,13 @@ struct TerminalScreenParserTests {
       \u{276F} some text
       \u{2500}\u{2500}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: prose) == nil)
+    #expect(Self.located(inScreenTail: prose) == nil)
   }
 
   @Test("An unrecognised screen refuses")
   func unrecognisedScreenRefuses() {
-    #expect(TerminalScreenParser.locate(inScreenTail: "") == nil)
-    #expect(TerminalScreenParser.locate(inScreenTail: "just some output\nand more") == nil)
+    #expect(Self.located(inScreenTail: "") == nil)
+    #expect(Self.located(inScreenTail: "just some output\nand more") == nil)
   }
 
   // MARK: - #1932: a top rule carrying the session title
@@ -561,7 +561,7 @@ struct TerminalScreenParserTests {
   @Test("#1932: a titled top rule is still the top of the box")
   func titledOpeningRuleIsFound() throws {
     let located = try #require(
-      TerminalScreenParser.locate(inScreenTail: Self.claudeTitledBox("Hey, so we")))
+      Self.located(inScreenTail: Self.claudeTitledBox("Hey, so we")))
     #expect(located.cli == .claudeCode)
     #expect(located.inputLine == "Hey, so we")
     #expect(located.leftWasCut == false)
@@ -586,7 +586,7 @@ struct TerminalScreenParserTests {
         \u{2588}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591}\u{2591} 87% | 5h:4%
         \u{23F5}\u{23F5} auto mode on (shift+tab to cycle)
       """
-    let located = try #require(TerminalScreenParser.locate(inScreenTail: screen))
+    let located = try #require(Self.located(inScreenTail: screen))
     #expect(located.cli == .claudeCode)
     #expect(located.inputLine == "So I'll wait for you to ")
     #expect(located.leftWasCut == false)
@@ -603,7 +603,7 @@ struct TerminalScreenParserTests {
         String(repeating: "\u{2500}", count: 36) + " session-title"
         + (trailing == 0 ? "" : " " + String(repeating: "\u{2500}", count: trailing))
       #expect(
-        TerminalScreenParser.locate(
+        Self.located(
           inScreenTail: Self.boxWithOpening(opening, input: "rendered output")) == nil,
         "trailing run \(trailing) must refuse")
     }
@@ -640,7 +640,7 @@ struct TerminalScreenParserTests {
           ? for shortcuts
         """
       let located = try #require(
-        TerminalScreenParser.locate(inScreenTail: screen), "title \(text) should still locate")
+        Self.located(inScreenTail: screen), "title \(text) should still locate")
       #expect(located.inputLine == "carry on")
     }
   }
@@ -659,7 +659,7 @@ struct TerminalScreenParserTests {
       \u{00A0}\u{00A0}and the tail after it wrapped
       \(rule)
       """
-    let located = try #require(TerminalScreenParser.locate(inScreenTail: screen))
+    let located = try #require(Self.located(inScreenTail: screen))
     #expect(located.inputLine == "and the tail after it wrapped")
     #expect(located.leftWasCut, "a wrapped titled box must still report the cut")
   }
@@ -677,7 +677,7 @@ struct TerminalScreenParserTests {
       \u{276F} some text
       \(titled)
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: a rule broken by text TWICE is decoration, not a border")
@@ -688,7 +688,7 @@ struct TerminalScreenParserTests {
       String(repeating: "\u{2500}", count: 6) + " a " + String(repeating: "\u{2500}", count: 6)
       + " b " + String(repeating: "\u{2500}", count: 6)
     #expect(
-      TerminalScreenParser.locate(
+      Self.located(
         inScreenTail: Self.boxWithOpening(decoration, input: "some text")) == nil)
   }
 
@@ -699,7 +699,7 @@ struct TerminalScreenParserTests {
       \u{276F} some text
       \(String(repeating: "\u{2500}", count: 8))
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: a titled rule whose glyph CLASS differs from the closing refuses")
@@ -708,7 +708,7 @@ struct TerminalScreenParserTests {
       String(repeating: "\u{2500}", count: 20) + " light on top "
       + String(repeating: "\u{2500}", count: 2)
     #expect(
-      TerminalScreenParser.locate(
+      Self.located(
         inScreenTail: Self.boxWithOpening(titled, input: "some text", closingGlyph: "\u{2580}"))
         == nil)
   }
@@ -725,7 +725,7 @@ struct TerminalScreenParserTests {
       just an ordinary line of a file
       \(String(repeating: "\u{2500}", count: 8))
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: a titled box left in scrollback still refuses under a live prompt")
@@ -739,7 +739,7 @@ struct TerminalScreenParserTests {
       \(String(repeating: "\u{2500}", count: 8))
       \u{276F} \u{00A0}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: glyph runs separated only by SPACES are not a title")
@@ -752,7 +752,7 @@ struct TerminalScreenParserTests {
       \u{276F} some text
       \(String(repeating: "\u{2500}", count: 8))
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: a tree-drawing row is not a border even with a box glyph in it")
@@ -762,7 +762,7 @@ struct TerminalScreenParserTests {
       \u{276F} some text
       \(String(repeating: "\u{2500}", count: 8))
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: a CENTRED titled rule is another tool's output, not our box")
@@ -776,7 +776,7 @@ struct TerminalScreenParserTests {
       String(repeating: "\u{2500}", count: 20) + " Chapter 2 "
       + String(repeating: "\u{2500}", count: 20)
     #expect(
-      TerminalScreenParser.locate(
+      Self.located(
         inScreenTail: Self.boxWithOpening(centred, input: "this is rendered output")) == nil)
   }
 
@@ -786,7 +786,7 @@ struct TerminalScreenParserTests {
       String(repeating: "\u{2500}", count: 2) + " Chapter 2 "
       + String(repeating: "\u{2500}", count: 30)
     #expect(
-      TerminalScreenParser.locate(
+      Self.located(
         inScreenTail: Self.boxWithOpening(leftAligned, input: "this is rendered output")) == nil)
   }
 
@@ -807,7 +807,7 @@ struct TerminalScreenParserTests {
       > explain this result
       \(String(repeating: "\u{2580}", count: 36))
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: an ordinary PLAIN Gemini box is untouched by any of this")
@@ -815,7 +815,7 @@ struct TerminalScreenParserTests {
     // The two-way control for the refusal above: Gemini must still work exactly
     // as before, or "restrict to light rules" would have broken it outright.
     let located = try #require(
-      TerminalScreenParser.locate(inScreenTail: Self.geminiBox("explain this to me")))
+      Self.located(inScreenTail: Self.geminiBox("explain this to me")))
     #expect(located.cli == .geminiCLI)
     #expect(located.inputLine == "explain this to me")
     #expect(located.boxOpeningKind == .plain)
@@ -832,7 +832,7 @@ struct TerminalScreenParserTests {
       String(repeating: "\u{2500}", count: 24) + " report "
       + String(repeating: "\u{2500}", count: 6)
     #expect(
-      TerminalScreenParser.locate(
+      Self.located(
         inScreenTail: Self.boxWithOpening(opening, input: "rendered output")) == nil)
   }
 
@@ -853,7 +853,7 @@ struct TerminalScreenParserTests {
         more typed text
       \(rule)
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("#1932: an UNPADDED title is a program divider, not our border")
@@ -874,7 +874,7 @@ struct TerminalScreenParserTests {
     ]
     for opening in cases {
       #expect(
-        TerminalScreenParser.locate(inScreenTail: Self.boxWithOpening(opening)) == nil,
+        Self.located(inScreenTail: Self.boxWithOpening(opening)) == nil,
         "unpadded title must refuse: \(opening)")
     }
   }
@@ -889,7 +889,7 @@ struct TerminalScreenParserTests {
         String(repeating: "\u{2500}", count: 24) + " a \(interloper) b "
         + String(repeating: "\u{2500}", count: 2)
       #expect(
-        TerminalScreenParser.locate(inScreenTail: Self.boxWithOpening(opening)) == nil,
+        Self.located(inScreenTail: Self.boxWithOpening(opening)) == nil,
         "box-drawing \(interloper) in a title must refuse")
     }
   }
@@ -904,7 +904,7 @@ struct TerminalScreenParserTests {
         String(repeating: "\u{2500}", count: 24) + "\(pad)Section\(pad)"
         + String(repeating: "\u{2500}", count: 2)
       #expect(
-        TerminalScreenParser.locate(inScreenTail: Self.boxWithOpening(opening)) == nil,
+        Self.located(inScreenTail: Self.boxWithOpening(opening)) == nil,
         "padding \(pad.debugDescription) must refuse")
     }
   }
@@ -932,7 +932,7 @@ struct TerminalScreenParserTests {
     ]
     for opening in cases {
       #expect(
-        TerminalScreenParser.locate(inScreenTail: Self.boxWithOpening(opening)) == nil,
+        Self.located(inScreenTail: Self.boxWithOpening(opening)) == nil,
         "mixed-glyph divider must refuse: \(opening)")
     }
   }
@@ -940,16 +940,16 @@ struct TerminalScreenParserTests {
   @Test("#1932: the opening kind is recorded, so the field can see this path")
   func openingKindIsRecorded() throws {
     let titled = try #require(
-      TerminalScreenParser.locate(inScreenTail: Self.claudeTitledBox("Hey, so we")))
+      Self.located(inScreenTail: Self.claudeTitledBox("Hey, so we")))
     #expect(titled.boxOpeningKind == .titled)
 
     let plain = try #require(
-      TerminalScreenParser.locate(inScreenTail: Self.claudeBox("Hey, so we")))
+      Self.located(inScreenTail: Self.claudeBox("Hey, so we")))
     #expect(plain.boxOpeningKind == .plain)
 
     // Codex draws no box at all, so it has no opening kind to report.
     let codex = try #require(
-      TerminalScreenParser.locate(inScreenTail: Self.codexScreen("Hey, so we")))
+      Self.located(inScreenTail: Self.codexScreen("Hey, so we")))
     #expect(codex.boxOpeningKind == nil)
   }
 
@@ -964,7 +964,7 @@ struct TerminalScreenParserTests {
       \u{276F} echo "\u{276F} this is not a real prompt"
       \u{276F} this is not a real prompt
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: spoof) == nil)
+    #expect(Self.located(inScreenTail: spoof) == nil)
   }
 
   @Test("Box-drawn output carrying no tool marker refuses")
@@ -988,8 +988,8 @@ struct TerminalScreenParserTests {
       text between rules
       \u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}\u{2580}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: claudeLike) == nil)
-    #expect(TerminalScreenParser.locate(inScreenTail: geminiLike) == nil)
+    #expect(Self.located(inScreenTail: claudeLike) == nil)
+    #expect(Self.located(inScreenTail: geminiLike) == nil)
   }
 
   @Test("A FAITHFUL spoof still passes — which is why Gate 1 is the authority")
@@ -1002,7 +1002,7 @@ struct TerminalScreenParserTests {
       \u{276F} text between rules
       \u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: faithful)?.inputLine == "text between rules")
+    #expect(Self.located(inScreenTail: faithful)?.inputLine == "text between rules")
   }
 
   @Test("A boundary must repeat ONE glyph")
@@ -1012,30 +1012,30 @@ struct TerminalScreenParserTests {
       \u{276F} old text
       \u{2500}\u{2501}\u{2500}\u{2501}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: mixed) == nil)
+    #expect(Self.located(inScreenTail: mixed) == nil)
   }
 
   @Test("Every row-boundary shape is index-safe")
   func rowBoundaryShapesAreSafe() {
     // Swift ranges TRAP on invalid bounds and this runs on the paste heart path,
     // so a crash would be worse than a wrong answer.
-    #expect(TerminalScreenParser.locate(inScreenTail: "") == nil)
-    #expect(TerminalScreenParser.locate(inScreenTail: "ordinary row") == nil)
+    #expect(Self.located(inScreenTail: "") == nil)
+    #expect(Self.located(inScreenTail: "ordinary row") == nil)
     #expect(
-      TerminalScreenParser.locate(inScreenTail: "\u{203A} final row")?.inputLine == "final row")
+      Self.located(inScreenTail: "\u{203A} final row")?.inputLine == "final row")
 
     let boundedAtEdges = """
       \u{2500}\u{2500}\u{2500}\u{2500}
       \u{276F} edge text
       \u{2500}\u{2500}\u{2500}\u{2500}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: boundedAtEdges)?.inputLine == "edge text")
+    #expect(Self.located(inScreenTail: boundedAtEdges)?.inputLine == "edge text")
 
     let adjacent = """
       \u{2500}\u{2500}\u{2500}\u{2500}
       \u{2500}\u{2500}\u{2500}\u{2500}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: adjacent) == nil)
+    #expect(Self.located(inScreenTail: adjacent) == nil)
 
     let blanksOnly = """
       \u{2500}\u{2500}\u{2500}\u{2500}
@@ -1043,7 +1043,7 @@ struct TerminalScreenParserTests {
 
       \u{2500}\u{2500}\u{2500}\u{2500}
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: blanksOnly) == nil)
+    #expect(Self.located(inScreenTail: blanksOnly) == nil)
   }
 
   @Test("A stale Codex row with a shell prompt below it refuses")
@@ -1058,7 +1058,7 @@ struct TerminalScreenParserTests {
       \u{203A} an old codex prompt
       \u{276F} git commit -m fix the
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: stale) == nil)
+    #expect(Self.located(inScreenTail: stale) == nil)
   }
 
   @Test("Both layout paths apply the SAME staleness rule", arguments: ["\u{203A}", "boxed"])
@@ -1077,7 +1077,7 @@ struct TerminalScreenParserTests {
       \u{203A} old codex input
       $ ls -la
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: screen) == nil)
+    #expect(Self.located(inScreenTail: screen) == nil)
   }
 
   @Test("Codex still matches when only its own status bar sits below")
@@ -1089,14 +1089,14 @@ struct TerminalScreenParserTests {
       \u{203A} refactor the handler
         weekly 63% left
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: live)?.cli == .codex)
+    #expect(Self.located(inScreenTail: live)?.cli == .codex)
   }
 
   // MARK: - Character handling
 
   @Test("The box's non-breaking padding becomes an ordinary space")
   func normalisesNonBreakingSpace() {
-    let located = TerminalScreenParser.locate(inScreenTail: Self.claudeBox("git\u{00A0}commit the"))
+    let located = Self.located(inScreenTail: Self.claudeBox("git\u{00A0}commit the"))
     #expect(located?.inputLine == "git commit the")
     #expect(located?.inputLine.contains("\u{00A0}") == false)
   }
@@ -1105,13 +1105,13 @@ struct TerminalScreenParserTests {
   func preservesTrailingWhitespace() {
     // Every dictation ends with a space, so the buffer is one character longer
     // than the visible sentence. Dropping it welds the next word onto the last.
-    let located = TerminalScreenParser.locate(inScreenTail: Self.claudeBox("fix the "))
+    let located = Self.located(inScreenTail: Self.claudeBox("fix the "))
     #expect(located?.inputLine == "fix the ")
   }
 
   @Test("A marker with no separating space still strips cleanly")
   func stripsMarkerWithoutSpace() {
-    let located = TerminalScreenParser.locate(inScreenTail: Self.claudeBox("\u{276F}no space"))
+    let located = Self.located(inScreenTail: Self.claudeBox("\u{276F}no space"))
     // The builder already supplies one marker; this adds a second immediately
     // before the text, which must survive as ordinary content.
     #expect(located?.inputLine == "\u{276F}no space")
@@ -1120,10 +1120,10 @@ struct TerminalScreenParserTests {
   @Test("Emoji and non-Latin text survive intact")
   func preservesNonLatinText() {
     #expect(
-      TerminalScreenParser.locate(inScreenTail: Self.claudeBox("ship it 🚀 déjà vu"))?.inputLine
+      Self.located(inScreenTail: Self.claudeBox("ship it 🚀 déjà vu"))?.inputLine
         == "ship it 🚀 déjà vu")
     #expect(
-      TerminalScreenParser.locate(inScreenTail: Self.codexScreen("日本語のテキスト"))?.inputLine
+      Self.located(inScreenTail: Self.codexScreen("日本語のテキスト"))?.inputLine
         == "日本語のテキスト")
   }
 
@@ -1137,6 +1137,14 @@ struct TerminalScreenParserTests {
       output line two
       output line three
       """
-    #expect(TerminalScreenParser.locate(inScreenTail: buried) == nil)
+    #expect(Self.located(inScreenTail: buried) == nil)
+  }
+
+  /// The located input line, or nil for any refusal: `locateDetailed` read as a plain optional.
+  private static func located(inScreenTail tail: String) -> TerminalScreenParser.Located? {
+    if case .located(let found) = TerminalScreenParser.locateDetailed(inScreenTail: tail) {
+      return found
+    }
+    return nil
   }
 }

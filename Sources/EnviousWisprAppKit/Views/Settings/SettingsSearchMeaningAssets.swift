@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// The bundled meaning-model assets for Settings search (#3482 plan §3.7a): a precompiled Core ML
 /// query encoder, its compact tokenizer, the place vectors and `manifest.json`. They live in
 /// `Sources/EnviousWispr/Resources/SettingsSearchMeaning/` and ride the APP target as a folder

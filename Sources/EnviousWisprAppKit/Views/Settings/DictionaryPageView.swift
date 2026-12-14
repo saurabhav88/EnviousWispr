@@ -1,4 +1,3 @@
-import EnviousWisprCore
 import EnviousWisprPostProcessing
 import EnviousWisprServices
 import SwiftUI

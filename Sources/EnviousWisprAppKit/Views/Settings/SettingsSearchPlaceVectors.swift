@@ -1,7 +1,6 @@
 import Accelerate
 import Foundation
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// The precomputed place vectors of the Settings search meaning pass (#3482 plan §3.7a): one
 /// 384-number vector per distinct place text, embedded ahead of time with the full-quality
 /// fine-tuned model and stored as float16 (the Phase 0 bench's practice set ranks identically with

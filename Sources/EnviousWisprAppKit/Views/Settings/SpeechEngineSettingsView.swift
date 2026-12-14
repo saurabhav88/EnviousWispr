@@ -681,9 +681,8 @@ struct SpeechEngineSettingsView: View {
   /// Ultra download (downloading or declined; idle, deferred and failed stay
   /// silent because dictation works); otherwise the serving model's own
   /// delivery states, unchanged.
-  func parakeetRow(_ delivery: ModelDeliveryHome) -> ParakeetRow? { Self.parakeetRow(of: delivery) }
-
-  /// #4578: the same row, read by the shared engine status line on both Settings tabs.
+  ///
+  /// #4578: also read by the shared engine status line on both Settings tabs.
   static func parakeetRow(of delivery: ModelDeliveryHome) -> ParakeetRow? {
     Self.parakeetRow(
       needsExplicitRetry: delivery.parakeetNeedsExplicitRetry,

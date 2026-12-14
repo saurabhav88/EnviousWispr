@@ -144,8 +144,6 @@
       self.selectedID = entries.first?.id ?? ""
     }
 
-    var isPlaying: Bool { playing != nil }
-
     func play() {
       lastEvent = nil
       guard let entry = entries.first(where: { $0.id == selectedID }) else {
@@ -191,7 +189,7 @@
             }
           if next != current.content {
             playing?.content = next
-            presenter.show(next, actions: actions(generation: current.generation, content: next))
+            presenter.show(next, actions: actions(generation: current.generation))
           }
         } else {
           // A real timer end hands the card over to the notes cards (#4232, #4249).
@@ -220,7 +218,7 @@
         entry: entry, content: content,
         deadline: lifetime.map { now().addingTimeInterval($0) },
         generation: generation, chained: chained)
-      presenter.show(content, actions: actions(generation: generation, content: content))
+      presenter.show(content, actions: actions(generation: generation))
       outcome = .shown(entry.title)
       startTimer()
     }
@@ -244,7 +242,7 @@
       timer = clock
     }
 
-    private func actions(generation: Int, content: CallPromptContent) -> CallPromptActions {
+    private func actions(generation: Int) -> CallPromptActions {
       func press(_ name: String) -> @MainActor () -> Void {
         { [weak self] in
           // A button on an older card cannot close a newer one.

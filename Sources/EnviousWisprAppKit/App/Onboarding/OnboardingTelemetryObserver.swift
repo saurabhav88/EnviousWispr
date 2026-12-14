@@ -586,7 +586,7 @@ extension OnboardingTelemetryObserver.Inputs {
   /// (consent unchanged).
   @MainActor
   static func live(
-    progress: OnboardingProgress, owners: OnboardingLiveOwners, facts: OnboardingLiveFacts,
+    progress: OnboardingProgress, owners: OnboardingLiveOwners,
     visitOwned: @escaping () -> Bool
   ) -> Self {
     let settings = owners.settings
@@ -619,7 +619,7 @@ extension OnboardingTelemetryObserver.Inputs {
       },
       downloadPhase: { model in
         let downloads = OnboardingDownloads(
-          owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
+          owners: OnboardingLiveMapping.downloadOwners(owners))
         switch model {
         case .speech(let engine): return downloads.speechPhase(engine)
         case .polish(let id): return downloads.polishPhase(id)

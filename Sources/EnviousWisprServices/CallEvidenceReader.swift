@@ -127,11 +127,6 @@ public enum CallEvidenceReader {
     }
   }
 
-  /// The evidence for a microphone-holding process of `rule`, `holderPID` being that process.
-  public static func evidence(for rule: CallAppCatalog.Rule, holderPID: Int32) -> Evidence {
-    snapshot(for: rule, holderPID: holderPID).startEvidence
-  }
-
   package static func snapshot(
     for rule: CallAppCatalog.Rule, holderPID: Int32, access: Access = .live
   ) -> Snapshot {
@@ -246,12 +241,6 @@ public enum CallEvidenceReader {
     case .browser(let browser):
       return browser.appBundleIDs.contains { $0.lowercased() == bundle }
     }
-  }
-
-  package static func nativeCallEvidence(
-    family: CallAppFamily, holderPID: Int32, access: Access = .live
-  ) -> Evidence {
-    nativeCallSnapshot(family: family, holderPID: holderPID, access: access).startEvidence
   }
 
   package static func nativeCallSnapshot(
@@ -565,12 +554,6 @@ public enum CallEvidenceReader {
 
   /// Zoom: a meeting window in any Zoom language (`ZoomCallWindow`, #4036; the main
   /// "Zoom Workplace" window is not a call). Slack: a huddle window.
-  package static func callWindow(
-    family: CallAppFamily, appPID: pid_t, access: Access = .live
-  ) -> Evidence {
-    callWindowSnapshot(family: family, appPID: appPID, access: access).startEvidence
-  }
-
   package static func callWindowSnapshot(
     family: CallAppFamily, appPID: pid_t, access: Access = .live
   ) -> Snapshot {
@@ -915,10 +898,6 @@ public enum CallEvidenceReader {
   /// The front window's web page address: the first `AXWebArea`'s `AXURL` within a bounded
   /// walk, else the window's `AXDocument`. Without a readable address, an incomplete walk
   /// is `.unknown`; a readable document address remains authoritative after a partial walk.
-  package static func meetingPage(appPID: pid_t, access: Access = .live) -> Evidence {
-    meetingPageSnapshot(appPID: appPID, access: access).startEvidence
-  }
-
   package static func meetingPageSnapshot(appPID: pid_t, access: Access = .live) -> Snapshot {
     meetingPageSnapshot(appPID: appPID, until: scanDeadline(access), access: access)
   }

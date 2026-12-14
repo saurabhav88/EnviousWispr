@@ -260,15 +260,15 @@ struct SentryEventSanitizerTests {
   @Test("redactUserPath replaces only the username segment, is a no-op otherwise, idempotent")
   func redactUserPathContract() {
     #expect(
-      ObservabilityBootstrap.redactUserPath("/Users/saurabh/dev/x.swift")
+      SentryEventSanitizer.redactUserPath("/Users/saurabh/dev/x.swift")
         == "/Users/[REDACTED]/dev/x.swift")
     // No /Users/<name> segment → unchanged.
     #expect(
-      ObservabilityBootstrap.redactUserPath("/Library/Frameworks/Foo.framework")
+      SentryEventSanitizer.redactUserPath("/Library/Frameworks/Foo.framework")
         == "/Library/Frameworks/Foo.framework")
     // Idempotent.
-    let once = ObservabilityBootstrap.redactUserPath("/Users/saurabh/x")
-    #expect(ObservabilityBootstrap.redactUserPath(once) == once)
+    let once = SentryEventSanitizer.redactUserPath("/Users/saurabh/x")
+    #expect(SentryEventSanitizer.redactUserPath(once) == once)
   }
 
   // MARK: - Layer D: PostHog shares the same redactor

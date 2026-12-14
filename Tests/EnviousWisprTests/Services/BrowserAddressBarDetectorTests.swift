@@ -77,9 +77,9 @@ struct BrowserAddressBarDetectorTests {
 
   @Test("Firefox and Arc are not recognized — not measured, per #2258")
   func unmeasuredBrowsersAreNotRecognized() {
-    #expect(!BrowserAddressBarDetector.recognizedBundleIdentifiers.contains("org.mozilla.firefox"))
+    #expect(BrowserAddressBarDetector.family(forBundleIdentifier: "org.mozilla.firefox") == nil)
     #expect(
-      !BrowserAddressBarDetector.recognizedBundleIdentifiers.contains("company.thebrowser.browser"))
+      BrowserAddressBarDetector.family(forBundleIdentifier: "company.thebrowser.browser") == nil)
   }
 
   // MARK: - family(forBundleIdentifier:) — the cheap, no-AX-call half (Codex review r1)

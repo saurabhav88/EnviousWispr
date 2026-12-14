@@ -1,6 +1,5 @@
 import Foundation
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// One word-search result, as the meaning pass takes it (#3482 plan §3.7 item 8). The word
 /// matcher produces these in its own order; this file defines only the shape it hands over.
 struct SettingsSearchWordHit: Equatable, Sendable {
@@ -12,7 +11,6 @@ struct SettingsSearchWordHit: Equatable, Sendable {
   let score: Double
 }
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// How similar each searchable entry is to the typed search, from the meaning model. One value per
 /// entry in `entryIDs` order; the order is the catalog's and decides ties.
 struct SettingsSearchMeaningSimilarities: Equatable, Sendable {
@@ -26,7 +24,6 @@ struct SettingsSearchMeaningSimilarities: Equatable, Sendable {
   }
 }
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// The fusion knobs the Phase 0 bench froze into the sealed finalists (`runs/final-*.json`: rerank,
 /// threshold 0.7, zMin 3.5, meaningWeight 200; the practice grid chose the same point), and the
 /// result cap the matcher uses (plan §3.2).
@@ -44,7 +41,6 @@ struct SettingsSearchMeaningKnobs: Equatable, Sendable {
     threshold: 0.7, zMin: 3.5, meaningWeight: 200, cap: 30)
 }
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// One result of the fused list. A meaning-only result matched no authored word, so the row shows
 /// no "Matches" hint for it (plan §3.7 item 8).
 struct SettingsSearchFusedResult: Equatable, Sendable {
@@ -52,7 +48,6 @@ struct SettingsSearchFusedResult: Equatable, Sendable {
   let isMeaningOnly: Bool
 }
 
-// periphery:ignore - meaning pass core for the Settings search UI chunk (#3482); tests drive it until then
 /// The Phase 0 winner's "rerank" fusion as a pure function (#3482 plan §3.7a). Word results are
 /// re-ordered by meaning, and entries only the meaning model found follow them. Ported from the
 /// bench's `rank` (`settings_search_bench`, `Sources/SettingsSearchBench/main.swift`, commit

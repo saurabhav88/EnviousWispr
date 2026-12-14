@@ -32,7 +32,6 @@ private struct SettingsRevealKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  // periphery:ignore - read by the reveal handler in a later PR B chunk (#3482)
   var settingsReveal: SettingsReveal? {
     get { self[SettingsRevealKey.self] }
     set { self[SettingsRevealKey.self] = newValue }

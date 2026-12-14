@@ -63,7 +63,7 @@ extension OnboardingCoordinator.Dependencies {
     }
     return Self(
       downloads: OnboardingDownloads(
-        owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)),
+        owners: OnboardingLiveMapping.downloadOwners(owners)),
       readinessSources: OnboardingLiveMapping.withFaults(
         .live(
           speechModels: owners.speechModels, engineCoordinator: owners.engineCoordinator,
@@ -177,7 +177,7 @@ extension OnboardingRuntime.Inputs {
         return OnboardingLiveMapping.downloadSnapshot(
           choices: coordinator.state.choices, queuedPolish: coordinator.queuedPolishID,
           downloads: OnboardingDownloads(
-            owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts)),
+            owners: OnboardingLiveMapping.downloadOwners(owners)),
           bytes: { model in
             OnboardingLiveMapping.downloadBytes(
               model, parakeet: owners.modelDelivery.parakeetHandle?.modelTotalBytes,
@@ -189,7 +189,7 @@ extension OnboardingRuntime.Inputs {
       downloadsFinished: { [weak coordinator] in
         guard let coordinator else { return false }
         let downloads = OnboardingDownloads(
-          owners: OnboardingLiveMapping.downloadOwners(owners, facts: facts))
+          owners: OnboardingLiveMapping.downloadOwners(owners))
         return OnboardingLiveMapping.downloadsFinished(
           coordinator.state.choices, downloads: downloads)
       },
@@ -217,9 +217,7 @@ extension OnboardingRuntime.Inputs {
 enum OnboardingLiveMapping {
   /// The download owners every live closure uses, with any DEBUG fault applied at that boundary.
   @MainActor
-  static func downloadOwners(_ owners: OnboardingLiveOwners, facts: OnboardingLiveFacts)
-    -> OnboardingDownloadOwners
-  {
+  static func downloadOwners(_ owners: OnboardingLiveOwners) -> OnboardingDownloadOwners {
     let live = OnboardingDownloadOwners.live(
       settings: owners.settings, modelDelivery: owners.modelDelivery,
       whisperSetup: owners.whisperSetup, speechModels: owners.speechModels,

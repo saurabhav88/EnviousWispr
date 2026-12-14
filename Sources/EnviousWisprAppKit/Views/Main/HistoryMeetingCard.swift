@@ -284,7 +284,7 @@ struct HistoryMeetingCard: View {
 
       Button {
         guard let anchor = moreAnchor.view else { return }
-        historyMenu.toggle(items: moreItems(card, record: record), from: anchor)
+        historyMenu.toggle(items: moreItems(record: record), from: anchor)
       } label: {
         Image(systemName: "ellipsis")
           .fontWeight(.bold)
@@ -301,7 +301,7 @@ struct HistoryMeetingCard: View {
   /// The card's More menu, built when it opens: Save audio (#4799, by the same rule as the
   /// meeting page), then the two deletions, each enabled by the same rules as the meeting
   /// page's More menu. No Rename: the title's pencil renames (founder #4611, 2026-11-17).
-  private func moreItems(_ card: P.Card, record: MeetingRecord?) -> [HistoryMenuItem] {
+  private func moreItems(record: MeetingRecord?) -> [HistoryMenuItem] {
     let offered = record.map {
       MeetingsPresentation.actions($0, isActive: isActive($0), canTranscribeAgain: false)
     }

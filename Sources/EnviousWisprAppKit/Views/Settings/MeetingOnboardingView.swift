@@ -43,7 +43,6 @@ struct MeetingOnboardingView: View {
 private extension Font {
   static let setupTitle = Font.system(size: 22, weight: .bold)
   static let setupLead = Font.system(size: 16, weight: .regular)
-  static let setupBody = Font.system(size: 15, weight: .regular)
   static let setupRowTitle = Font.system(size: 15, weight: .semibold)
   static let setupRowLine = Font.system(size: 14, weight: .regular)
 }

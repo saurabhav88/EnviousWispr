@@ -83,10 +83,10 @@ struct CallDetectionPolicyTests {
     case "stale":
       s.sequence += 1
       s.policy.observe(.init(sequence: s.sequence, takenAt: s.now.addingTimeInterval(-Policy.staleAfter - 1),
-        complete: true, holders: []))
+        complete: true, holders: [], ambiguous: false, sources: [], continuity: [], pendingSources: []))
       s.step()
     case "duplicate":
-      s.policy.observe(.init(sequence: s.sequence, takenAt: s.now, complete: true, holders: []))
+      s.policy.observe(.init(sequence: s.sequence, takenAt: s.now, complete: true, holders: [], ambiguous: false, sources: [], continuity: [], pendingSources: []))
       s.step()
     case "helper": s.read([zoom, Self.zoom(.active, pid: 101)])
     default: s.ready([Self.chrome(.active, url: Self.meetA)])
@@ -1165,18 +1165,6 @@ struct CallDetectionPolicyTests {
     #expect(s.meeting == .recording(meetingID: id))
   }
 
-  @Test("Legacy microphone frames provide no invented independent call observations")
-  func legacyFrameHasNoContinuity() {
-    let frame = Policy.Reading(sequence: 7, takenAt: Date(timeIntervalSince1970: 100),
-      complete: true, holders: [
-        .init(pid: 1, rule: .callWindow(.zoom), input: .inactive,
-          evidence: .call(family: .zoom, room: "same-call"))
-      ])
-    #expect(frame.sources.isEmpty)
-    #expect(frame.continuity.isEmpty)
-    #expect(frame.pendingSources.isEmpty)
-  }
-
   @Test("Read-only retained membership distinguishes browser rooms")
   func trackedRetainedRoomMembership() {
     var story = Story()
@@ -1476,8 +1464,8 @@ struct CallDetectionPolicyTests {
     s.read([
       .init(
         pid: fixture.pid, rule: .callApp(.teams), input: .active,
-        evidence: CallEvidenceReader.nativeCallEvidence(
-          family: .teams, holderPID: fixture.pid, access: fixture.access))
+        evidence: CallEvidenceReader.nativeCallSnapshot(
+          family: .teams, holderPID: fixture.pid, access: fixture.access).startEvidence)
     ])
     #expect(
       s.starts.isEmpty,
@@ -1536,7 +1524,7 @@ struct CallDetectionPolicyTests {
     #expect(s.interaction == .none)
     var stale = Story()
     stale.policy.observe(
-      .init(sequence: 1, takenAt: stale.now, complete: true, holders: [Self.zoom(.active)]))
+      .init(sequence: 1, takenAt: stale.now, complete: true, holders: [Self.zoom(.active)], ambiguous: false, sources: [], continuity: [], pendingSources: []))
     stale.wait(Policy.staleAfter + 1)
     stale.step()
     #expect(stale.interaction == .none)
@@ -1545,9 +1533,9 @@ struct CallDetectionPolicyTests {
   @Test("an older reading arriving late is never applied")
   func olderReadingDropped() {
     var s = Story()
-    s.policy.observe(.init(sequence: 5, takenAt: s.now, complete: true, holders: []))
+    s.policy.observe(.init(sequence: 5, takenAt: s.now, complete: true, holders: [], ambiguous: false, sources: [], continuity: [], pendingSources: []))
     s.policy.observe(
-      .init(sequence: 4, takenAt: s.now, complete: true, holders: [Self.zoom(.active)]))
+      .init(sequence: 4, takenAt: s.now, complete: true, holders: [Self.zoom(.active)], ambiguous: false, sources: [], continuity: [], pendingSources: []))
     s.step()
     #expect(s.interaction == .none)
   }

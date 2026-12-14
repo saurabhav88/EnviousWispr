@@ -5,7 +5,6 @@ import Foundation
 /// open, and "latest request wins" replaces it whole. Every field is the map node's own, so the
 /// request is never a second metadata authority and the selected entry is never rebuilt from its
 /// anchor, which several entries can share.
-// periphery:ignore - navigation plumbing for the search UI (PR B, #3482); tests construct it now
 struct SettingsSearchRequest: Equatable {
   /// The selected entry's stable map id.
   let entryID: String
@@ -43,7 +42,6 @@ struct SettingsSearchRequest: Equatable {
 /// navigation commits and read through `\.settingsReveal` (#3482 plan §3.4). The token increments
 /// on every commit, so choosing the same entry twice reveals twice and a stale reveal can be told
 /// from the current one.
-// periphery:ignore - read by the reveal handler in a later PR B chunk (#3482)
 struct SettingsReveal: Equatable {
   let entryID: String
   /// The control to arrive at (the plan's "anchor").

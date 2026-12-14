@@ -546,7 +546,7 @@ struct HistoryTranscriptView: View {
         id: "paste", title: EscapeRecoveryRowPresentation.pasteLabel,
         systemImage: "arrow.right.doc.on.clipboard",
         isEnabled: !permissions.accessibilityGranted || pasteAllowed(row),
-        kind: .action { pasteTapped(row) }),
+        kind: .action { pasteTapped() }),
       .init(
         id: "share", title: labels.share, systemImage: "square.and.arrow.up",
         isEnabled: availability == .content,
@@ -1083,7 +1083,7 @@ struct HistoryTranscriptView: View {
       for: row, now: Date(), dictationInFlight: liveRecordingState.pipelineState.isActive)
   }
 
-  private func pasteTapped(_ row: Transcript) {
+  private func pasteTapped() {
     guard permissions.accessibilityGranted else {
       // Permissions lives in the main window, which may be closed behind a transcript window.
       navigation.request(.appSettings(.permissions))

@@ -593,7 +593,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
       if isSelecting && canSelect {
         HistorySelectionBox(
           isSelected: selection.selectedIDs.contains(item.id),
-          toggle: { extending in tick(item.id, extending: extending, items: items) })
+          toggle: { extending in tick(item.id, extending: extending) })
       }
       HistoryDiaryTime(item: item)
       switch item {
@@ -602,7 +602,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
           .contentShape(Rectangle())
           .gesture(
             TapGesture().onEnded {
-              tick(item.id, extending: NSEvent.modifierFlags.contains(.shift), items: items)
+              tick(item.id, extending: NSEvent.modifierFlags.contains(.shift))
             },
             including: isSelecting && canSelect && row.escapeRecoveredAt == nil ? .all : .subviews)
       case .transcript(let row):
@@ -618,7 +618,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
           .contentShape(Rectangle())
           .gesture(
             TapGesture().onEnded {
-              tick(item.id, extending: NSEvent.modifierFlags.contains(.shift), items: items)
+              tick(item.id, extending: NSEvent.modifierFlags.contains(.shift))
             }, including: isSelecting && canSelect && summary.expiresAt == nil ? .all : .subviews)
         case .transcripts:
           transcriptCard(
@@ -673,7 +673,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
   ) -> some View {
     Button {
       guard isSelecting && canSelect else { return }
-      tick(id, extending: NSEvent.modifierFlags.contains(.shift), items: items)
+      tick(id, extending: NSEvent.modifierFlags.contains(.shift))
     } label: {
       content()
     }
@@ -697,7 +697,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
   }
 
   /// One tick from a tick box or a card: Shift extends the range from the last ticked item.
-  private func tick(_ id: HistoryItemID, extending: Bool, items: [HistoryListItem]) {
+  private func tick(_ id: HistoryItemID, extending: Bool) {
     guard let result, coordinator.browser.isCurrentHistoryResult(result) else { return }
     if extending {
       Task {

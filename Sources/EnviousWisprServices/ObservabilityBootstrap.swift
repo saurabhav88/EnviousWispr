@@ -612,16 +612,6 @@ public enum ObservabilityBootstrap {
     // `revision` survives the same way a Sentry context value does.
     SentryEventSanitizer.redactDict(properties)
   }
-
-  /// Forwarder to the shared username-path scrubber (#1095 tripwire seam).
-  static func redactUserPath(_ input: String) -> String {
-    SentryEventSanitizer.redactUserPath(input)
-  }
-
-  /// Forwarder to the shared recursive dictionary redactor (#1095 tripwire seam).
-  static func redactDict(_ input: [String: Any]) -> [String: Any] {
-    SentryEventSanitizer.redactDict(input)
-  }
 }
 
 /// #5022: which Sentry user a report without the current scope may carry.

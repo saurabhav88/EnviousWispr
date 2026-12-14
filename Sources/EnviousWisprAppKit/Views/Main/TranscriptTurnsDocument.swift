@@ -1,5 +1,4 @@
 import EnviousWisprCore
-import EnviousWisprPipeline
 import SwiftUI
 
 /// The turn-labeled document of one History row (#4001 H10): its rendered turns and its Marked

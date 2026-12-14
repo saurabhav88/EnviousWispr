@@ -31,7 +31,6 @@ public struct RecoveryKeyStore: Sendable {
   }
 
   private static let productionService = "com.enviouswispr.app.recovery-keys"
-  private static let logger = Logger(subsystem: "com.enviouswispr.app", category: "RecoveryKey")
 
   private let backend: Backend
   private let fileDirectory: URL

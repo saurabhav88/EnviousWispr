@@ -141,14 +141,6 @@ public struct CallDetectionPolicy: Sendable {
     package let continuity: [ContinuityObservation]
     package let pendingSources: [Source]
 
-    public init(
-      sequence: Int, takenAt: Date, complete: Bool, holders: [Holder], ambiguous: Bool = false
-    ) {
-      self.init(
-        sequence: sequence, takenAt: takenAt, complete: complete, holders: holders,
-        ambiguous: ambiguous, sources: [], continuity: [], pendingSources: [])
-    }
-
     package init(
       sequence: Int, takenAt: Date, complete: Bool, holders: [Holder], ambiguous: Bool,
       sources: [Source], continuity: [ContinuityObservation], pendingSources: [Source]
@@ -776,7 +768,7 @@ public struct CallDetectionPolicy: Sendable {
     }
     followMeeting(c)
     expire(c, &out)
-    trackEnds(c, &out)
+    trackEnds(c)
     noticeCalls(c)
     // After discovery, so a call that just appeared can take the recording (#4342).
     followHandStart(c)
@@ -1403,7 +1395,7 @@ public struct CallDetectionPolicy: Sendable {
 
   /// Only new, scoped completed UI observations confirm end. Cached IDs and microphone
   /// frames cannot contribute confirmations; unknown/conflict/staleness consumes old proof.
-  private mutating func trackEnds(_ c: Context, _ out: inout [Command]) {
+  private mutating func trackEnds(_ c: Context) {
     var questionShown = false
     switch interaction {
     case .ask, .switchCall: questionShown = true

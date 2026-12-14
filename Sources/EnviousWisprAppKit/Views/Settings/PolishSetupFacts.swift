@@ -97,12 +97,6 @@ enum OllamaModelFact: Equatable {
     else { return .notInstalled }
     return row.facts.isGenerationChoice ? .installed : .cannotGenerate
   }
-
-  static func from(model: String, downloaded: [String]) -> OllamaModelFact {
-    guard !model.isEmpty else { return .notChosen }
-    return FileImportPolishGate.ollamaModelIsArmed(model, downloaded: downloaded)
-      ? .installed : .notInstalled
-  }
 }
 
 /// A typed verdict about ONE provider's key, tied to the credential it was earned on. A

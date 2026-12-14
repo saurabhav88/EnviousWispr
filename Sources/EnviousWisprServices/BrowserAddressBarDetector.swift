@@ -68,13 +68,6 @@ package enum BrowserAddressBarDetector {
     "com.microsoft.edgemac",
   ]
 
-  /// Every recognized bundle identifier, lowercased, across both families —
-  /// for callers that only need "is this app worth asking at all", such as
-  /// tests pinning what is deliberately absent.
-  package static var recognizedBundleIdentifiers: Set<String> {
-    safariBundleIdentifiers.union(chromiumBundleIdentifiers)
-  }
-
   /// Which family owns `bundleIdentifier`, with NO accessibility call — the
   /// cheap half of the two-factor check, meant to run before any AX read.
   package static func family(forBundleIdentifier bundleIdentifier: String?) -> Family? {

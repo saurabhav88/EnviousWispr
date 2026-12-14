@@ -1,3 +1,4 @@
+import EnviousWisprObservabilityCore
 import Foundation
 import Testing
 
@@ -7,7 +8,7 @@ import Testing
 struct ObservabilityRedactionTests {
   @Test("redactDict recurses through nested dictionaries and arrays")
   func recursiveRedaction() {
-    let redacted = ObservabilityBootstrap.redactDict([
+    let redacted = SentryEventSanitizer.redactDict([
       "audio_environment": [
         "safe": "built_in_mic",
         "nested": [
