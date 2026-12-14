@@ -76,8 +76,7 @@ public struct RecoverySpoolStore: Sendable {
     // a single frame (Codex PR0 P2).
     if let header, header.cipher != cipher.mode {
       return RecoveredSpool(
-        recoverySessionID: recoverySessionID, header: header, settings: nil,
-        samples: [], frameCount: 0, terminationReason: nil, truncated: true)
+        settings: nil, samples: [], frameCount: 0, terminationReason: nil, truncated: true)
     }
 
     let settings: RecordingSettingsSnapshot? = {
@@ -134,8 +133,6 @@ public struct RecoverySpoolStore: Sendable {
     }
 
     return RecoveredSpool(
-      recoverySessionID: recoverySessionID,
-      header: header,
       settings: settings,
       samples: samples,
       frameCount: frameCount,
@@ -756,9 +753,6 @@ public struct RecoverySpoolStore: Sendable {
 /// The reconstructed result of a recovery read: the valid continuous prefix of
 /// captured audio plus the provenance the recovery flow needs.
 public struct RecoveredSpool: Sendable {
-  public let recoverySessionID: String
-  /// Provenance header, or nil if its JSON was unreadable (audio still recovers).
-  public let header: RecoverySpoolHeader?
   /// Record-time settings, decrypted from the header. Nil ⇒ replay under
   /// current settings.
   public let settings: RecordingSettingsSnapshot?
@@ -772,16 +766,12 @@ public struct RecoveredSpool: Sendable {
   public let truncated: Bool
 
   public init(
-    recoverySessionID: String,
-    header: RecoverySpoolHeader?,
     settings: RecordingSettingsSnapshot?,
     samples: [Float],
     frameCount: Int,
     terminationReason: RecoverySpoolTerminationReason?,
     truncated: Bool
   ) {
-    self.recoverySessionID = recoverySessionID
-    self.header = header
     self.settings = settings
     self.samples = samples
     self.frameCount = frameCount

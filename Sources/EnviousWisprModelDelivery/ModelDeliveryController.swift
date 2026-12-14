@@ -274,12 +274,6 @@ public actor ModelDeliveryController {
     }
   }
 
-  /// Test seam (#5266): the live generation, so a test can drive
-  /// `applyProgress` for the current attempt and for a superseded one.
-  func generationForTesting(_ identity: ModelIdentity) -> Int? {
-    entries[identity]?.generation
-  }
-
   public func state(of identity: ModelIdentity) -> DeliveryState {
     entries[identity]?.state ?? .notReady
   }

@@ -136,8 +136,6 @@ public actor RecordingArchive {
     public let committedBytes: Int64
     /// Encodes in progress or interrupted (`.partial`).
     public let temporaryBytes: Int64
-
-    public var totalBytes: Int64 { committedBytes + temporaryBytes }
   }
 
   public nonisolated let directory: URL
