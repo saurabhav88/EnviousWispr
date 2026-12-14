@@ -360,7 +360,8 @@ struct SpeechModelsLaunchPropertyTests {
     func properties(_ value: String?) -> [String: Any] {
       TelemetryService.appLaunchedProperties(
         version: "1", build: "1", osVersion: "26.0.0", hardware: "arm64", deviceModel: "Mac16,8",
-        isFreshInstall: false, aiCapable: true, aiEnabled: true, speechModelsInstalled: value)
+        isFreshInstall: false, aiCapable: true, aiEnabled: true, speechModelsInstalled: value,
+        physicalMemoryBytes: 0)
     }
     #expect(properties(nil)["speech_models_installed"] == nil)
     #expect(properties("both")["speech_models_installed"] as? String == "both")
@@ -369,5 +370,18 @@ struct SpeechModelsLaunchPropertyTests {
         == ["version", "build", "os_version", "hardware", "device_model", "is_fresh_install",
           "ai_capable", "ai_enabled"],
       "the eight existing properties are unchanged")
+  }
+
+  @Test("#5375: app.launched carries the Mac's memory in whole GB, and omits a zero read")
+  func appLaunchedMemory() {
+    func memoryGB(_ bytes: UInt64) -> Any? {
+      TelemetryService.appLaunchedProperties(
+        version: "1", build: "1", osVersion: "26.0.0", hardware: "arm64", deviceModel: "Mac14,3",
+        isFreshInstall: false, aiCapable: true, aiEnabled: true, speechModelsInstalled: nil,
+        physicalMemoryBytes: bytes)["memory_gb"]
+    }
+    #expect(memoryGB(8_589_934_592) as? Int == 8)  // Sentry's memory_size for an 8 GB Mac14,3
+    #expect(memoryGB(25_769_803_776) as? Int == 24)
+    #expect(memoryGB(0) == nil)
   }
 }

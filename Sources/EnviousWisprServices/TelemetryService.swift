@@ -778,16 +778,21 @@ public final class TelemetryService {
       properties: Self.appLaunchedProperties(
         version: version, build: build, osVersion: osVersion, hardware: hardware,
         deviceModel: deviceModel, isFreshInstall: isFreshInstall, aiCapable: aiCapable,
-        aiEnabled: aiEnabled, speechModelsInstalled: speechModelsInstalled))
+        aiEnabled: aiEnabled, speechModelsInstalled: speechModelsInstalled,
+        physicalMemoryBytes: ProcessInfo.processInfo.physicalMemory))
   }
 
   /// The `app.launched` row. #4578: `speech_models_installed` (`parakeet`, `whisper`, `both`,
   /// `none`) is absent when the installation reads did not settle; it does not tell a removed
   /// model from one never installed.
+  ///
+  /// #5375: `memory_gb` is the Mac's installed memory in whole GB (bytes / 2^30, rounded, the
+  /// figure the EG-1 size cards show), so EG-1 size use can be read by memory. Absent when the
+  /// read returns 0, never a made-up value. Once per launch on this existing row: no sampling.
   nonisolated static func appLaunchedProperties(
     version: String, build: String, osVersion: String, hardware: String,
     deviceModel: String, isFreshInstall: Bool, aiCapable: Bool, aiEnabled: Bool,
-    speechModelsInstalled: String?
+    speechModelsInstalled: String?, physicalMemoryBytes: UInt64
   ) -> [String: Any] {
     var properties: [String: Any] = [
       "version": version,
@@ -802,6 +807,9 @@ public final class TelemetryService {
       "ai_enabled": aiEnabled,
     ]
     if let speechModelsInstalled { properties["speech_models_installed"] = speechModelsInstalled }
+    if physicalMemoryBytes > 0 {
+      properties["memory_gb"] = Int((Double(physicalMemoryBytes) / 1_073_741_824).rounded())
+    }
     return properties
   }
 
