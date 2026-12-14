@@ -382,7 +382,6 @@ final class HistoryBrowser {
   /// carries, so a page overtaken by a content publish still displays but cannot authorize
   /// selection, paging or open (`isCurrentHistoryResult`) until the follow-up read lands.
   struct HistoryQueryKey: Equatable, Sendable {
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let revision: Int
     let request: Request
 

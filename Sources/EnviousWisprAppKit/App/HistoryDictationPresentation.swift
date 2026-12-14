@@ -230,7 +230,6 @@ enum HistoryDictationPresentation {
   /// One block of the card's text: a line of the shown text with its UTF-16 range in that
   /// text. Blank lines separate blocks and are not blocks themselves.
   struct Paragraph: Equatable, Sendable {
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let range: Range<Int>
     let text: String
   }

@@ -534,13 +534,9 @@ import Foundation
 
   /// One file on disk, by identity: the same path can later hold another file.
   struct FileStamp: Sendable, Equatable {
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let device: Int
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let fileNumber: UInt64
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let size: UInt64
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let modified: Date
 
     /// The file's identity now; nil when it is gone or cannot be read.

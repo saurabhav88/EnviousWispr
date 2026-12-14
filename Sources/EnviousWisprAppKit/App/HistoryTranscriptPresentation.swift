@@ -17,9 +17,7 @@ enum HistoryTranscriptPresentation {
   /// attempt. Transcribe again with keeps the row id and mints a new attempt, so the replaced
   /// text starts with no open rename and no diffs of the old words.
   struct DocumentKey: Hashable, Sendable {
-    // periphery:ignore - field of a synthesized Hashable; it takes part in equality
     let rowID: UUID
-    // periphery:ignore - field of a synthesized Hashable; it takes part in equality
     let importAttemptID: UUID?
 
     init(_ row: Transcript) {

@@ -94,14 +94,11 @@ import Foundation
   /// What a meeting's searchable text is made from (`Transcript` is not Equatable).
   private struct SearchTextInputs: Equatable {
     let text: String
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let turns: [Turn]
     let speakerNames: [String: String]
     let info: MeetingHistoryInfo?
     let showEcho: Bool
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let locale: String
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let localizations: [String]
   }
 

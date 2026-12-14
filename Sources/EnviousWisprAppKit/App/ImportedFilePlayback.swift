@@ -33,9 +33,7 @@ final class ImportedFilePlaybackAudio: PlaybackWindowAudio, @unchecked Sendable 
 
   /// The file's size and modification date when opened, re-read before every new reader.
   private struct DiskStamp: Equatable {
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let size: Int
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let modified: Date?
 
     static func read(_ url: URL) -> DiskStamp? {

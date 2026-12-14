@@ -1471,27 +1471,16 @@ final class FileImportCoordinator {
   }
 
   struct SubtitleCapabilitiesCacheKey: Equatable, Sendable {
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let hasDocument: Bool
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let attemptID: UUID?
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let generation: Int
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let stateKey: String
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let speakerStepFinished: Bool
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let documentView: DocumentView
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let subtitleMode: SubtitleTextMode
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let language: String?
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let sidecarAttemptID: UUID?
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let turns: [Turn]?
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let speakerNames: [String: String]
   }
 
@@ -2232,9 +2221,7 @@ final class FileImportCoordinator {
   /// at user-initiated priority for nothing). Switching to Marked up changes the id and starts
   /// the work then; switching away cancels it.
   struct TurnDiffRequest: Equatable, Sendable {
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let input: TurnDiffInput
-    // periphery:ignore - field of a synthesized Equatable; it takes part in equality
     let markedUp: Bool
   }
 
