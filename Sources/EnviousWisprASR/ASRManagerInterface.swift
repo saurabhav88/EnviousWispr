@@ -154,7 +154,7 @@ public protocol ASRManagerInterface: AnyObject {
   // into `ASRManager`; the reasons these two members carried moved with them to
   // `ASRManager.parakeetSelection`.
   func loadModel() async throws
-  func unloadModel() async  // periphery:ignore - called via existential type (ASRManager idle timer)
+  func unloadModel() async
   func setInitialBackendType(_ type: ASRBackendType)
   func switchBackend(to type: ASRBackendType) async
 

@@ -17,10 +17,10 @@ final class TranscribeCppSession: @unchecked Sendable {
   private var handle: OpaquePointer?
   private let abortFlag = TranscribeCppAbortFlag()
   /// The model file this session loaded, for identity checks by callers.
-  public let modelPath: String
+  package let modelPath: String
 
   /// Loads the GGUF at `modelPath` on Metal and opens a session that owns the model.
-  public init(modelPath: String) throws {
+  package init(modelPath: String) throws {
     self.modelPath = modelPath
     var loadParams = transcribe_model_load_params()
     transcribe_model_load_params_init(&loadParams)
@@ -50,26 +50,26 @@ final class TranscribeCppSession: @unchecked Sendable {
   }
 
   /// Frees the native session and its model. Callers must ensure no call is in flight.
-  public func close() {
+  package func close() {
     guard let session = handle else { return }
     handle = nil
     transcribe_session_free(session)
   }
 
   /// Asks an in-flight run to stop at its next poll point. Safe from any thread.
-  public func requestAbort() {
+  package func requestAbort() {
     abortFlag.set(true)
   }
 
   /// Clears a previous abort request before the next run.
-  public func clearAbort() {
+  package func clearAbort() {
     abortFlag.set(false)
   }
 
   /// Language identification with a confidence (fork API `transcribe_whisper_detect_language`):
   /// the first 30 s window only (trimmed natively before preprocessing), log-softmax of the
   /// winner over the language tokens.
-  public func detectLanguage(samples: [Float]) throws -> TranscribeCppLanguageObservation {
+  package func detectLanguage(samples: [Float]) throws -> TranscribeCppLanguageObservation {
     let session = try liveHandle()
     guard !samples.isEmpty else { throw TranscribeCppError(status: TRANSCRIBE_ERR_INVALID_ARG) }
     var code = [CChar](repeating: 0, count: 16)
@@ -98,7 +98,7 @@ final class TranscribeCppSession: @unchecked Sendable {
   ///   - shouldStop: the caller's cancellation, checked last, together with this session's
   ///     abort flag, immediately before that notification. A stopped run returns the aborted
   ///     status without notifying or entering native work.
-  public func run(
+  package func run(
     samples: [Float],
     language: String?,
     onProgress: ((Int64, Int64) -> Void)? = nil,

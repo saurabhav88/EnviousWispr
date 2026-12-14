@@ -645,11 +645,6 @@ package actor TranscribeCppWhisperBackend<Driver: WhisperExecutorDriving>: ASRBa
       isAdmitted: { await self.admitsMeetingDecode() })
   }
 
-  /// #4254: tests give meeting decodes their own detector.
-  package func setMeetingSpeechSpans(_ spans: @escaping MeetingSpeechSpans) {
-    meetingSpeechSpans = spans
-  }
-
   /// #4254: admission still open for a meeting decode about to enter native work.
   private func admitsMeetingDecode() -> Bool { !admissionClosed }
 

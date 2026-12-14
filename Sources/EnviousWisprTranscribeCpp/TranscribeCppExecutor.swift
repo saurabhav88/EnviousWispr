@@ -127,7 +127,6 @@ public actor TranscribeCppExecutor {
   /// `lane` and `work` are immutable; the cancellation latch is lock-protected because
   /// `onCancel` and the native queue read or set it off the actor.
   private final class Request: @unchecked Sendable {
-    let id = UUID()
     let lane: Lane
     let work: Work
     var continuation: CheckedContinuation<Outcome, any Error>?
