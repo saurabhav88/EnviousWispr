@@ -1,4 +1,4 @@
-import EnviousWisprAppKitTestSupport
+import Darwin
 import Foundation
 
 /// The one way a test makes a named `UserDefaults` suite (#2998).
@@ -12,12 +12,11 @@ import Foundation
 ///
 /// So every suite is opened by an ABSOLUTE PATH inside this process's own temporary folder, which
 /// `cfprefsd` honours: the plist is written there, never into `~/Library/Preferences`, and the folder
-/// goes away with `TestTemporaryDirectory` at exit (or the next process's dead-pid sweep after a
-/// crash). A late `cfprefsd` write into a removed folder does not recreate it (measured, same day).
+/// goes away at exit (or in `TestTemporaryDirectory`'s dead-pid sweep after a crash). A late `cfprefsd` write into a removed folder does not recreate it (measured, same day).
 ///
 /// `TestDefaultsTests` fails if a test file calls the raw initializer instead.
 /// The ASR test target has its own copy (`Tests/EnviousWisprASRTests/TestDefaults.swift`); keep
-/// the two identical apart from where the folder comes from.
+/// the two identical (only this target has `permissionFlags()`).
 enum TestDefaults {
   /// A fresh private store for `PermissionsService(flagStore:)`. #4532: a trusted read saves
   /// `ew.accessibility.everGranted`; in `.standard` it would cross parallel test workers and could
@@ -53,12 +52,29 @@ enum TestDefaults {
     return !reservedPrefixes.contains { lowered.hasPrefix($0) } && !reservedNames.contains(lowered)
   }
 
-  /// Where every suite of this process lives.
+  /// Where every suite of this process lives: `defaults/` under the root `TestTemporaryDirectory`
+  /// uses (`<system temp>/EnviousWisprTests-<pid>`). Built here, not through that helper, because
+  /// the targets that compile this file (the ASR tests, the cloud critical bundle) do not all link
+  /// `EnviousWisprAppKitTestSupport`. Removed at exit; if the process dies without running `atexit`,
+  /// `TestTemporaryDirectory`'s dead-pid sweep in a later test process removes the whole root.
   static let suitesDirectory: URL = {
-    let url = TestTemporaryDirectory.url.appendingPathComponent("defaults", isDirectory: true)
+    let root = FileManager.default.temporaryDirectory
+      .appendingPathComponent("EnviousWisprTests-\(getpid())", isDirectory: true)
+    let url = root.appendingPathComponent("defaults", isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    suitesPathForExit = strdup(url.path)
+    atexit {
+      guard let path = suitesPathForExit else { return }
+      let suites = String(cString: path)
+      try? FileManager.default.removeItem(atPath: suites)
+      // The root too, but only when nothing else is in it (it may be TestTemporaryDirectory's).
+      _ = rmdir((suites as NSString).deletingLastPathComponent)
+    }
     return url
   }()
+
+  /// `atexit` takes a C function that cannot capture, so the folder's path is parked here once.
+  nonisolated(unsafe) private static var suitesPathForExit: UnsafeMutablePointer<CChar>?
 }
 
 /// The suite `TestDefaults.suite(_:)` returns. Tests and the code under test address a suite's
