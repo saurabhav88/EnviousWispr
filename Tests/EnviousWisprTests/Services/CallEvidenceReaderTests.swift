@@ -520,7 +520,7 @@ struct CallEvidenceReaderTests {
   @Test("Healthy browser descendant URL still proves the call")
   func healthyBrowserURL() {
     let fixture = Fixture()
-    #expect(Reader.meetingPage(appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.meetingPageSnapshot(appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .googleMeet, room: "abc-defg-hij"))
   }
 
@@ -693,7 +693,7 @@ struct CallEvidenceReaderTests {
       }
     }
 
-    #expect(Reader.meetingPage(appPID: fixture.pid, access: fixture.access) == .none)
+    #expect(Reader.meetingPageSnapshot(appPID: fixture.pid, access: fixture.access).startEvidence == .none)
   }
 
   @Test("A meeting URL alone never becomes independent ongoing-call proof")
@@ -730,7 +730,7 @@ struct CallEvidenceReaderTests {
     #expect(value.startEvidence == .call(family: .googleMeet, room: "abc-defg-hij"))
     #expect(ownerSelections == 1)
     #expect(scannedOwners.count == 1 && scannedOwners.allSatisfy { CFEqual($0, owner) })
-    #expect(Reader.meetingPage(appPID: 72_000, access: access) == value.startEvidence)
+    #expect(Reader.meetingPageSnapshot(appPID: 72_000, access: access).startEvidence == value.startEvidence)
     #expect(scannedOwners.count == 2, "each real entry uses one protected scan")
   }
 
@@ -764,7 +764,7 @@ struct CallEvidenceReaderTests {
     #expect(value.owner?.pid == fixture.pid)
     #expect(value.owner?.bundleIdentifier == "us.zoom.xos")
     #expect(value.continuity == .ongoing(family: .zoom, room: "pid-70000"))
-    #expect(value.startEvidence == Reader.callWindow(family: .zoom, appPID: fixture.pid, access: fixture.access))
+    #expect(value.startEvidence == Reader.callWindowSnapshot(family: .zoom, appPID: fixture.pid, access: fixture.access).startEvidence)
   }
 
   @Test("Unverified owner metadata cannot authorize ended continuity",
@@ -1169,13 +1169,13 @@ struct CallEvidenceReaderTests {
   func meetPrefixedAddress() {
     let page = Fixture()
     page.pageURL = "https://meet.google.com/meet/abc-defg-hij"
-    #expect(Reader.meetingPage(appPID: page.pid, access: page.access)
+    #expect(Reader.meetingPageSnapshot(appPID: page.pid, access: page.access).startEvidence
       == .call(family: .googleMeet, room: "abc-defg-hij"))
     let document = Fixture()
     document.pageURL = nil
     document.document = "https://meet.google.com/meet/abc-defg-hij"
     document.response = { _, _, attribute in attribute == "AXChildren" ? .failed : nil }
-    #expect(Reader.meetingPage(appPID: document.pid, access: document.access)
+    #expect(Reader.meetingPageSnapshot(appPID: document.pid, access: document.access).startEvidence
       == .call(family: .googleMeet, room: "abc-defg-hij"))
   }
 
@@ -1184,7 +1184,7 @@ struct CallEvidenceReaderTests {
   func zoomWindowTimeout() {
     let fixture = Fixture()
     fixture.requireExactTimeout = true
-    let result = Reader.callWindow(family: .zoom, appPID: fixture.pid, access: fixture.access)
+    let result = Reader.callWindowSnapshot(family: .zoom, appPID: fixture.pid, access: fixture.access).startEvidence
     #expect(result == .call(family: .zoom, room: "pid-70000"),
       "Transport refused unconfigured window attributes: \(fixture.refused)")
   }
@@ -1196,7 +1196,7 @@ struct CallEvidenceReaderTests {
       if attribute == "AXWindows" { rig.instant = rig.instant.advanced(by: .milliseconds(900)) }
       return nil
     }
-    #expect(Reader.callWindow(family: .zoom, appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.callWindowSnapshot(family: .zoom, appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .zoom, room: "pid-70000"))
     #expect(fixture.issued == [0.25, 0.1])
   }
@@ -1230,7 +1230,7 @@ struct CallEvidenceReaderTests {
       if attribute == "AXIdentifier" { rig.instant = rig.instant.advanced(by: .seconds(1)) }
       return nil
     }
-    #expect(Reader.callWindow(family: .zoom, appPID: fixture.pid, access: fixture.access) == .unknown)
+    #expect(Reader.callWindowSnapshot(family: .zoom, appPID: fixture.pid, access: fixture.access).startEvidence == .unknown)
     #expect(fixture.messages == ["AXWindows", "AXIdentifier"])
   }
 
@@ -1243,7 +1243,7 @@ struct CallEvidenceReaderTests {
       guard CFEqual(node, uncertain) else { return nil }
       return attribute == "AXIdentifier" ? .failed : .missing
     }
-    #expect(Reader.callWindow(family: .zoom, appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.callWindowSnapshot(family: .zoom, appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .zoom, room: "pid-70000"))
   }
 
@@ -1254,7 +1254,7 @@ struct CallEvidenceReaderTests {
       if attribute == "AXRole" { rig.instant = rig.instant.advanced(by: .seconds(1)) }
       return nil
     }
-    #expect(Reader.meetingPage(appPID: fixture.pid, access: fixture.access) == .unknown)
+    #expect(Reader.meetingPageSnapshot(appPID: fixture.pid, access: fixture.access).startEvidence == .unknown)
     #expect(fixture.messages == ["AXRole"])
   }
 
@@ -1262,7 +1262,7 @@ struct CallEvidenceReaderTests {
   func refusedBrowserWake() {
     let fixture = Fixture()
     fixture.refuseSetup = true
-    #expect(Reader.meetingPage(appPID: fixture.pid, access: fixture.access) == .unknown)
+    #expect(Reader.meetingPageSnapshot(appPID: fixture.pid, access: fixture.access).startEvidence == .unknown)
     #expect(fixture.messages.isEmpty)
   }
 
@@ -1278,7 +1278,7 @@ struct CallEvidenceReaderTests {
       }
       return nil
     }
-    #expect(Reader.meetingPage(appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.meetingPageSnapshot(appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .googleMeet, room: "abc-defg-hij"))
     #expect(roleErrorObserved)
   }
@@ -1289,7 +1289,7 @@ struct CallEvidenceReaderTests {
     let fixture = Fixture()
     fixture.document = address
     fixture.response = { _, _, attribute in attribute == "AXChildren" ? .failed : nil }
-    let result = Reader.meetingPage(appPID: fixture.pid, access: fixture.access)
+    let result = Reader.meetingPageSnapshot(appPID: fixture.pid, access: fixture.access).startEvidence
     if address == "https://meet.google.com/abc-defg-hij" {
       #expect(result == .call(family: .googleMeet, room: "abc-defg-hij"))
     } else {
@@ -1301,10 +1301,10 @@ struct CallEvidenceReaderTests {
   func healthyNegativeScans() {
     let zoom = Fixture()
     zoom.identifier = nil
-    #expect(Reader.callWindow(family: .zoom, appPID: zoom.pid, access: zoom.access) == .none)
+    #expect(Reader.callWindowSnapshot(family: .zoom, appPID: zoom.pid, access: zoom.access).startEvidence == .none)
     let browser = Fixture()
     browser.pageURL = nil
-    #expect(Reader.meetingPage(appPID: browser.pid, access: browser.access) == .none)
+    #expect(Reader.meetingPageSnapshot(appPID: browser.pid, access: browser.access).startEvidence == .none)
   }
 
   func slackFixture(
@@ -1330,7 +1330,7 @@ struct CallEvidenceReaderTests {
       continuity: .ongoing(family: family, room: "pid-70000")))
     #expect(fixture.messages.filter { $0 == "AXWindows" }.count == 1)
     #expect(fixture.refused.isEmpty)
-    #expect(Reader.callWindow(family: family, appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.callWindowSnapshot(family: family, appPID: fixture.pid, access: fixture.access).startEvidence
       == snapshot.startEvidence)
     #expect(fixture.messages.filter { $0 == "AXWindows" }.count == 2,
       "each legacy or snapshot entry performs one scan")
@@ -1383,7 +1383,7 @@ struct CallEvidenceReaderTests {
       }
       return response?(f, node, attribute)
     }
-    #expect(Reader.callWindow(family: family, appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.callWindowSnapshot(family: family, appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: family, room: "pid-70000"))
     #expect(!touchedLaterWindow, "the outer worker must receive admitted start evidence immediately")
     #expect(Reader.callWindowSnapshot(family: family, appPID: fixture.pid, access: fixture.access)
@@ -1428,21 +1428,21 @@ struct CallEvidenceReaderTests {
     let fixture = slackFixture(
       control: .value([SlackHuddleWindow.leaveClass] as CFArray),
       role: button ? "AXButton" : "AXPopUpButton", title: "workspace")
-    let evidence = Reader.callWindow(family: .slack, appPID: fixture.pid, access: fixture.access)
+    let evidence = Reader.callWindowSnapshot(family: .slack, appPID: fixture.pid, access: fixture.access).startEvidence
     #expect(evidence == (button ? .call(family: .slack, room: "pid-70000") : .none))
   }
 
   @Test("Malformed Slack class data remains uncertainty")
   func slackMalformedControl() {
     let fixture = slackFixture(control: .value(SlackHuddleWindow.leaveClass as CFString))
-    #expect(Reader.callWindow(family: .slack, appPID: fixture.pid, access: fixture.access) == .unknown)
+    #expect(Reader.callWindowSnapshot(family: .slack, appPID: fixture.pid, access: fixture.access).startEvidence == .unknown)
   }
 
   @Test("A partial Slack traversal remains uncertainty")
   func slackPartialSearch() {
     let fixture = Fixture()
     fixture.response = { _, _, attribute in attribute == "AXChildren" ? .failed : nil }
-    #expect(Reader.callWindow(family: .slack, appPID: fixture.pid, access: fixture.access) == .unknown)
+    #expect(Reader.callWindowSnapshot(family: .slack, appPID: fixture.pid, access: fixture.access).startEvidence == .unknown)
   }
 
   @Test("Slack title fallback stays authoritative after missing or failed control reads",
@@ -1451,7 +1451,7 @@ struct CallEvidenceReaderTests {
     let control: Reader.CopyResult = malformed
       ? .value(SlackHuddleWindow.leaveClass as CFString) : .missing
     let fixture = slackFixture(control: control, title: "Huddle")
-    #expect(Reader.callWindow(family: .slack, appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.callWindowSnapshot(family: .slack, appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .slack, room: "pid-70000"))
   }
 
@@ -1466,7 +1466,7 @@ struct CallEvidenceReaderTests {
       if attribute == "AXDOMClassList" { return .value([SlackHuddleWindow.leaveClass] as CFArray) }
       return nil
     }
-    #expect(Reader.callWindow(family: .slack, appPID: fixture.pid, access: fixture.access)
+    #expect(Reader.callWindowSnapshot(family: .slack, appPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .slack, room: "pid-70000"))
   }
 
@@ -1486,7 +1486,7 @@ struct CallEvidenceReaderTests {
       let fixture = Fixture()
       var access = fixture.access
       access.wake = { _, _ in report }
-      #expect(Reader.callWindow(family: .slack, appPID: fixture.pid, access: access) == .unknown)
+      #expect(Reader.callWindowSnapshot(family: .slack, appPID: fixture.pid, access: access).startEvidence == .unknown)
       #expect(fixture.messages.isEmpty)
     }
   }
@@ -1501,7 +1501,7 @@ struct CallEvidenceReaderTests {
         manual: nil, manualEnabled: false)
     }
     access.regularTeamsPIDs = { Issue.record("Legacy native rule must not enumerate Teams"); return [] }
-    #expect(Reader.nativeCallEvidence(family: .facetime, holderPID: fixture.pid, access: access)
+    #expect(Reader.nativeCallSnapshot(family: .facetime, holderPID: fixture.pid, access: access).startEvidence
       == .call(family: .facetime, room: "pid-70000"))
     #expect(fixture.messages.isEmpty)
   }
@@ -1550,7 +1550,7 @@ struct CallEvidenceReaderTests {
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"))
   func teamsHomeIsNotStartEvidence() {
     let fixture = teamsFixture(home: true)
-    #expect(Reader.nativeCallEvidence(family: .teams, holderPID: fixture.pid, access: fixture.access)
+    #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: fixture.pid, access: fixture.access).startEvidence
       == .none)
   }
 
@@ -1789,7 +1789,7 @@ struct CallEvidenceReaderTests {
     }
     access.regularTeamsPIDs = { [72_000] }
     access.wake = { pid, seconds in woke.append(pid); return wake(pid, seconds) }
-    #expect(Reader.nativeCallEvidence(family: .teams, holderPID: fixture.pid, access: access)
+    #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: fixture.pid, access: access).startEvidence
       == .call(family: .teams, room: "pid-70000"))
     #expect(woke == [72_000])
     #expect(windowRequests.count == 1)
@@ -1805,7 +1805,7 @@ struct CallEvidenceReaderTests {
     ] {
       let fixture = teamsFixture(identifier: .value(identifier as CFString), role: role)
       fixture.title = "hangup-button"
-      #expect(Reader.nativeCallEvidence(family: .teams, holderPID: fixture.pid, access: fixture.access)
+      #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: fixture.pid, access: fixture.access).startEvidence
         == .microphoneOnly(family: .teams, room: "pid-70000"))
     }
   }
@@ -1822,7 +1822,7 @@ struct CallEvidenceReaderTests {
         return AccessibilityWake.Report(roleError: .cannotComplete, roleReadExhausted: false,
           manual: nil, manualEnabled: false)
       }
-      #expect(Reader.nativeCallEvidence(family: .teams, holderPID: fixture.pid, access: access)
+      #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: fixture.pid, access: access).startEvidence
         == .microphoneOnly(family: .teams, room: "pid-70000"))
       #expect(fixture.messages.isEmpty)
     }
@@ -1855,7 +1855,7 @@ struct CallEvidenceReaderTests {
         }
         return wake(pid, seconds)
       }
-      #expect(Reader.nativeCallEvidence(family: .teams, holderPID: fixture.pid, access: access)
+      #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: fixture.pid, access: access).startEvidence
         == .microphoneOnly(family: .teams, room: "pid-70000"), "Failure: \(failure)")
       if ["wake", "deadline", "timeoutSetup"].contains(failure) {
         #expect(fixture.messages.isEmpty, "Must not message after refusal: \(failure)")
@@ -1873,14 +1873,14 @@ struct CallEvidenceReaderTests {
       if CFEqual(node, bad) { return .failed }
       return response?(rig, node, attribute)
     }
-    #expect(Reader.nativeCallEvidence(family: .teams, holderPID: fixture.pid, access: fixture.access)
+    #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: fixture.pid, access: fixture.access).startEvidence
       == .call(family: .teams, room: "pid-70000"))
   }
 
   @Test("Teams depth and node limits cannot turn unsearched descendants into call proof")
   func teamsTraversalLimits() {
     let deep = teamsFixture(depth: 33)
-    #expect(Reader.nativeCallEvidence(family: .teams, holderPID: deep.pid, access: deep.access)
+    #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: deep.pid, access: deep.access).startEvidence
       == .microphoneOnly(family: .teams, room: "pid-70000"))
     let wide = Fixture()
     let children = (1...801).map { AXUIElementCreateApplication(Int32(73_000 + $0)) }
@@ -1892,27 +1892,8 @@ struct CallEvidenceReaderTests {
       default: return nil
       }
     }
-    #expect(Reader.nativeCallEvidence(family: .teams, holderPID: wide.pid, access: wide.access)
+    #expect(Reader.nativeCallSnapshot(family: .teams, holderPID: wide.pid, access: wide.access).startEvidence
       == .microphoneOnly(family: .teams, room: "pid-70000"))
   }
 
-}
-
-/// Test-only evidence views over the snapshot entry points the readers expose.
-extension CallEvidenceReader {
-  static func nativeCallEvidence(
-    family: CallAppFamily, holderPID: Int32, access: Access = .live
-  ) -> Evidence {
-    nativeCallSnapshot(family: family, holderPID: holderPID, access: access).startEvidence
-  }
-
-  static func callWindow(
-    family: CallAppFamily, appPID: pid_t, access: Access = .live
-  ) -> Evidence {
-    callWindowSnapshot(family: family, appPID: appPID, access: access).startEvidence
-  }
-
-  static func meetingPage(appPID: pid_t, access: Access = .live) -> Evidence {
-    meetingPageSnapshot(appPID: appPID, access: access).startEvidence
-  }
 }

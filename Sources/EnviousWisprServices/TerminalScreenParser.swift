@@ -350,10 +350,10 @@ package enum TerminalScreenParser {
 
   // MARK: - Entry point
 
-  /// Locate the input line, or nil to refuse.
+  /// Locate the input line, or refuse and say WHY.
   ///
   /// Refusals ARE the feature. An empty box, a stale box, an unrecognised
-  /// layout and a bare shell all return nil, and the user gets today's
+  /// layout and a bare shell all refuse, and the user gets today's
   /// behaviour unchanged.
   ///
   /// A WRAPPED box used to refuse too, and no longer does (#1926) — that
@@ -361,14 +361,6 @@ package enum TerminalScreenParser {
   /// 67-column terminal wraps at 63 characters and two sentences do not fit. It
   /// returns the LAST row instead. Rejoining rows is still impossible and still
   /// not attempted; the last row alone is exact.
-  ///
-  /// This shape is kept because the suite encodes its behaviour contract
-  /// through it.
-  ///
-  /// DELEGATES rather than re-deciding: a second copy of the matching rules
-  /// could drift from the first, and then the log would describe a decision the
-  /// product did not make.
-  /// The same decision, carrying WHY it refused.
   package static func locateDetailed(inScreenTail tail: String) -> LocateResult {
     let rows = tail.split(separator: "\n", omittingEmptySubsequences: false)
 
