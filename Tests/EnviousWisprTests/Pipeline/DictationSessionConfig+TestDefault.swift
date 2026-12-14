@@ -35,6 +35,7 @@ extension DictationSessionConfig {
     escapeRecoveryEnabled: Bool = false,
     recoverySessionID: String? = nil,
     s1Control: S1ControlSettings = .default,
+    fasterPolish: Bool = false,
     englishSpelling: EnglishSpelling = .american,
     translationTarget: DictationTranslationTarget? = nil,
     // #4841: on, like production, so a suite that never mentions it keeps the shipped value.
@@ -67,6 +68,7 @@ extension DictationSessionConfig {
       recoverySessionID: recoverySessionID,
       escapeRecoveryEnabled: escapeRecoveryEnabled,
       s1Control: s1Control,
+      fasterPolish: fasterPolish,
       translationTarget: translationTarget
     )
   }

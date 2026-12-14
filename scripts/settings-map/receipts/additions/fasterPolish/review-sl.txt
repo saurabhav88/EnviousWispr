@@ -1,0 +1,15 @@
+{
+  "language": "sl",
+  "title": "hitrejša izboljšava besedila",
+  "words": [
+    "hitri način",
+    "prednostna obdelava",
+    "fast mode",
+    "dvojna cena"
+  ],
+  "phrases": [
+    "hitrejši popravki po nareku z OpenAI",
+    "Claude hitri način za popravke po nareku",
+    "koliko stanejo hitrejši popravki po nareku"
+  ]
+}

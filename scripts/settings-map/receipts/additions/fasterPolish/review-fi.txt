@@ -1,0 +1,15 @@
+{
+  "language": "fi",
+  "title": "nopeampi tekstin viimeistely",
+  "words": [
+    "maksullinen pikatila",
+    "prioriteettikäsittely",
+    "fast mode",
+    "priority processing"
+  ],
+  "phrases": [
+    "nopeampi sanelutekstin viimeistely OpenAI:lla",
+    "nopeampi sanelutekstin viimeistely Claudella",
+    "maksaako nopeampi viimeistely tuplasti"
+  ]
+}

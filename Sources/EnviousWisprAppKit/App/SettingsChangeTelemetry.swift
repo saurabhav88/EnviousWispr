@@ -33,6 +33,10 @@ enum SettingsProjection {
     /// people choose a different engine for summaries than for dictation.
     case meetingSummaryLLMProvider = "meeting_summary_llm_provider"
     case autoCopy = "auto_copy"
+    /// #5393 Faster polish, per provider (`on` / `off`). Ships off; the question is how many
+    /// OpenAI and Claude users pay for the fast lane. On/off only.
+    case fasterPolishOpenAI = "faster_polish_openai"
+    case fasterPolishClaude = "faster_polish_claude"
     case hotkeyEnabled = "hotkey_enabled"
     case vadAutoStop = "vad_auto_stop"
     case silentMicWarnings = "silent_mic_warnings"
@@ -175,6 +179,8 @@ enum SettingsProjection {
     case .meetingSummaryLLMModel, .meetingSummaryOllamaModel: return []
     case .automaticDictationPasteEnabled: return []
     case .autoCopyToClipboard: return [.autoCopy]
+    case .fasterPolishOpenAI: return [.fasterPolishOpenAI]
+    case .fasterPolishClaude: return [.fasterPolishClaude]
     // #3972: no settings delta. `meeting.ended` carries the call-sound track status of every
     // meeting, which is the question this choice answers.
     case .meetingCaptureCallSound: return []
@@ -345,6 +351,8 @@ enum SettingsProjection {
       // Absent before migration (onboarding not finished) or unreadable after a downgrade.
       return settings.meetingSummaryLLMProvider?.rawValue ?? "unset"
     case .autoCopy: return onOff(settings.autoCopyToClipboard)
+    case .fasterPolishOpenAI: return onOff(settings.fasterPolishOpenAI)
+    case .fasterPolishClaude: return onOff(settings.fasterPolishClaude)
     case .hotkeyEnabled: return onOff(settings.hotkeyEnabled)
     case .vadAutoStop: return onOff(settings.vadAutoStop)
     case .silentMicWarnings: return onOff(settings.silentMicWarnings)

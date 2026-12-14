@@ -1,0 +1,16 @@
+{
+  "language": "et",
+  "title": "Kiirem teksti viimistlemine",
+  "words": [
+    "kiirrežiim",
+    "fast mode",
+    "prioriteetne töötlus",
+    "priority processing",
+    "tasuline kiirrežiim"
+  ],
+  "phrases": [
+    "OpenAI kiirem vastus teksti viimistlemisel",
+    "Claude'i kiirrežiim dikteeritud teksti viimistlemiseks",
+    "kas kiirem teksti viimistlemine maksab topelt"
+  ]
+}

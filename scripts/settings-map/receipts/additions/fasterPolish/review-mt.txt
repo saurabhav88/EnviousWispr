@@ -1,0 +1,14 @@
+{
+  "language": "mt",
+  "title": "irfinar aktar mgħaġġel",
+  "words": [
+    "fast mode",
+    "modalità mgħaġġla",
+    "ipproċessar bi prijorità"
+  ],
+  "phrases": [
+    "irfinar tad-dettatura aktar malajr b'OpenAI",
+    "risposta aktar malajr mingħand Claude għall-irfinar",
+    "irfinar aktar malajr bi prezz ogħla"
+  ]
+}

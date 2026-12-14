@@ -144,6 +144,11 @@ public struct DictationSessionConfig: Sendable {
   /// the user's value and is the site a test must watch.
   public let s1Control: S1ControlSettings
 
+  /// #5393 Faster polish for this take's provider (`SettingsManager.fasterPolish(for:)`),
+  /// frozen with the provider and model. Defaults to false, today's request, for a site that
+  /// forgets it. `KernelDictationDriver` gives an Escape-recovered take standard speed.
+  public let fasterPolish: Bool
+
   // MARK: Audio device selection
 
   /// Already de-facto frozen — `AudioCaptureManager` reads device UIDs at source
@@ -220,6 +225,7 @@ public struct DictationSessionConfig: Sendable {
     recoveryPayload: Data? = nil,
     escapeRecoveryEnabled: Bool = false,
     s1Control: S1ControlSettings = .default,
+    fasterPolish: Bool = false,
     translationTarget: DictationTranslationTarget? = nil,
     polishIntent: DictationPolishIntent = .configured
   ) {
@@ -254,6 +260,7 @@ public struct DictationSessionConfig: Sendable {
     self.recoveryPayload = recoveryPayload
     self.escapeRecoveryEnabled = escapeRecoveryEnabled
     self.s1Control = s1Control
+    self.fasterPolish = fasterPolish
   }
 
   /// The user's locked dictation language, or nil on Auto-detect. Single authority

@@ -26002,6 +26002,29 @@
         }
       }
     },
+    "Fast mode" : {
+      "comment" : "AI Polish, cloud model menu: the line under a model that has a fast lane.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellmodus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo rápido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode rapide"
+          }
+        }
+      }
+    },
     "Fast, even offline" : {
       "localizations" : {
         "de" : {
@@ -26066,6 +26089,81 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transcripción más rápida"
+          }
+        }
+      }
+    },
+    "Faster polish" : {
+      "comment" : "AI Polish: title of the switch that asks the provider for its fast lane.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellere Nachbearbeitung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido más rápido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche plus rapide"
+          }
+        }
+      }
+    },
+    "Faster polish asks %@ to put your cleanup in its fast lane. %@ charges twice its usual price for it. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead. Your text still goes only to %@." : {
+      "comment" : "AI Polish: help behind the question mark on Faster polish. %@ is OpenAI or Anthropic.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Faster polish asks %1$@ to put your cleanup in its fast lane. %2$@ charges twice its usual price for it. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead. Your text still goes only to %3$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Schnellere Nachbearbeitung“ bittet %1$@, deine Bereinigung über die schnelle Spur zu erledigen. %2$@ berechnet dafür den doppelten Preis. Ist die schnelle Spur ausgelastet oder langsam, bearbeitet EnviousWispr stattdessen in normaler Geschwindigkeit nach. Dein Text geht weiterhin nur an %3$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido más rápido pide a %1$@ que procese tu texto por su vía rápida. %2$@ cobra el doble de su precio habitual por ello. Cuando la vía rápida está ocupada o va lenta, EnviousWispr pule el texto a velocidad normal. Tu texto sigue yendo solo a %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Retouche plus rapide » demande à %1$@ de traiter votre texte en voie rapide. %2$@ facture ce service deux fois son prix habituel. Lorsque la voie rapide est saturée ou lente, EnviousWispr retouche le texte à vitesse normale. Votre texte est toujours envoyé uniquement à %3$@."
+          }
+        }
+      }
+    },
+    "Faster replies, at twice the price." : {
+      "comment" : "AI Polish: the line under Faster polish when the chosen model has a fast lane.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellere Antworten zum doppelten Preis."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuestas más rápidas, al doble de precio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponses plus rapides, pour le double du prix."
           }
         }
       }
@@ -62522,6 +62620,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este modelo no ha superado ninguna de nuestras pruebas de pulido."
+          }
+        }
+      }
+    },
+    "This model has no fast mode." : {
+      "comment" : "AI Polish: the line under the greyed Faster polish switch when the chosen model has no fast lane.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Modell hat keinen Schnellmodus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este modelo no tiene modo rápido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce modèle n’a pas de mode rapide."
+          }
+        }
+      }
+    },
+    "This model has no fast mode. Models with fast mode today: %@." : {
+      "comment" : "AI Polish: help on the greyed Faster polish switch. %@ is a list of model names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Modell hat keinen Schnellmodus. Modelle, die derzeit einen Schnellmodus haben: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este modelo no tiene modo rápido. Modelos con modo rápido hoy: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce modèle n’a pas de mode rapide. Modèles avec mode rapide actuellement : %@."
+          }
+        }
+      }
+    },
+    "This model has no fast mode. No %@ model has fast mode today." : {
+      "comment" : "AI Polish: help on the greyed Faster polish switch when no model of the provider has a fast lane. %@ is OpenAI or Anthropic.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Modell hat keinen Schnellmodus. Derzeit hat kein Modell von %@ einen Schnellmodus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este modelo no tiene modo rápido. Hoy ningún modelo de %@ tiene modo rápido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce modèle n’a pas de mode rapide. Aucun modèle %@ n’a de mode rapide pour le moment."
           }
         }
       }

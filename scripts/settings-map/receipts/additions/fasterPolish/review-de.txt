@@ -1,0 +1,13 @@
+{
+  "language": "de",
+  "words": [
+    "Schnellmodus",
+    "fast mode",
+    "priority processing"
+  ],
+  "phrases": [
+    "lass OpenAI mein Diktat schneller nachbearbeiten",
+    "Schnellmodus für die Nachbearbeitung mit Claude",
+    "schnellere Nachbearbeitung zum doppelten Preis"
+  ]
+}

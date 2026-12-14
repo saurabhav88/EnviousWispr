@@ -1,0 +1,13 @@
+{
+  "language": "en",
+  "words": [
+    "fast mode",
+    "priority processing",
+    "fast service tier"
+  ],
+  "phrases": [
+    "get faster dictation cleanup with OpenAI priority processing",
+    "use Claude fast mode for faster dictation cleanup",
+    "pay more for faster AI polish replies"
+  ]
+}

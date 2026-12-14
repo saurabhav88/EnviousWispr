@@ -74,6 +74,8 @@ public final class RecoveryTextProcessor {
     llmPolish.onToken = nil
     llmPolish.outputClassifierHolder = outputClassifierHolder
     llmPolish.cloudModelList = cloudModelList
+    // #5393: a recovered take polishes at standard speed.
+    llmPolish.fasterPolish = false
     // #1271: recovery polishes through the SAME EG-1 server as live dictation
     // (or silently skips when it is not ready) — never crashes on a nil handle.
     llmPolish.egOneRuntime = egOneRuntime

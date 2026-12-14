@@ -1,0 +1,15 @@
+{
+  "language": "sk",
+  "title": "rýchlejšia úprava textu",
+  "words": [
+    "rýchly režim",
+    "fast mode",
+    "prioritné spracovanie",
+    "dvojnásobná cena"
+  ],
+  "phrases": [
+    "rýchlejšia úprava diktovaného textu cez OpenAI",
+    "rýchly režim úpravy textu v Claude",
+    "rýchlejšia úprava textu za dvojnásobnú cenu"
+  ]
+}

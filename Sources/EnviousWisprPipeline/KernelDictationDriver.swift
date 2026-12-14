@@ -1984,6 +1984,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     steps.llmPolish.setPolish(provider: config.llmProvider, model: config.polishModelID)
     steps.llmPolish.llmModel = config.llmModel
     steps.llmPolish.cloudModelList = captureCloudModelList?()
+    steps.llmPolish.fasterPolish = config.fasterPolish
     steps.llmPolish.polishInstructions = config.polishInstructions
     steps.llmPolish.s1Control = config.s1Control
   }

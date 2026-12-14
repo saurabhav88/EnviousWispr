@@ -1098,6 +1098,14 @@ enum SettingsMap {
       description: nil,
       parent: .polishModel, destination: .aiPolish, dictionaryTab: nil,
       visibility: .providerSelected, target: .polishModelRefresh, fallbacks: [.aiPolishProvider, .enableAIPolish]),
+    // #5393: its line says whether the chosen model has a fast lane.
+    SettingsMapNode(
+      id: .fasterPolish, structure: .item, item: .setting,
+      title: .resource(FasterPolishCopy.title),
+      description: .runtime,
+      parent: .aiPolishProviderSection, destination: .aiPolish, dictionaryTab: nil,
+      visibility: .fasterPolishProvider, target: .fasterPolish,
+      fallbacks: [.polishModel, .aiPolishProvider, .enableAIPolish]),
     // Founder 2026-12-07: the first row of the Your Words card (was the page heading's switch).
     // Declared here, before its parent tab node, to keep its place in search order: the meaning
     // vectors and tokenizer fixture follow this order.

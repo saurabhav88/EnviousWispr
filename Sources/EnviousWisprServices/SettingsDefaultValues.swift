@@ -48,6 +48,8 @@ enum SettingsDefaultValues {
 
   static let automaticDictationPasteEnabled = true
   static let autoCopyToClipboard = true
+  /// #5393: Faster polish is off until the user turns it on (it costs about twice as much).
+  static let fasterPolish = false
   /// #3972: EnviousMeet records the call sound unless the user turns it off.
   static let meetingCaptureCallSound = true
   /// #3972: the call-sound explainer has not been read yet.

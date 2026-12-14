@@ -579,6 +579,25 @@ struct DualModePolishTelemetryTests {
     func polishCompletedWithoutSize() async throws {
       let event = try await polishCompleted(modelSize: nil, localDecode: nil)
       #expect(event.stringProps["model_size"] == nil)
+      #expect(event.stringProps["fast_polish"] == nil, "no Faster polish request, no key")
+    }
+
+    // #5393: loses whether a Faster polish take got the fast lane, the switch's only measure.
+    @Test("llm.polish_completed carries fast_polish when a Faster polish request was made")
+    func polishCompletedCarriesFastPolish() async throws {
+      for outcome in [FastPolishOutcome.served, .notServed, .refused] {
+        let waiter = TelemetryEventWaiter()
+        TelemetryService.shared.testEventHook = { @Sendable event in
+          MainActor.assumeIsolated { waiter.record(event) }
+        }
+        defer { TelemetryService.shared.testEventHook = nil }
+        TelemetryService.shared.llmPolishCompleted(
+          provider: "claude", model: "claude-opus-5-5", result: "success", latencySeconds: 0.9,
+          fastPolish: outcome.rawValue)
+        let event = try await waiter.waitForEvent(named: "llm.polish_completed")
+        #expect(event.stringProps["fast_polish"] == outcome.rawValue)
+      }
+      #expect(FastPolishOutcome.notServed.rawValue == "not_served")
     }
 
     // #4473: the skip and failure rows carry the size under the same key.

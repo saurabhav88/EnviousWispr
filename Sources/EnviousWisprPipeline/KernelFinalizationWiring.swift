@@ -112,6 +112,8 @@ final class KernelFinalizationOutcome {
   /// #4473: carried straight through from the context, like `polishRanRemote`.
   var polishModelSize: String?
   var polishLocalDecode: LocalDecodeStats?
+  /// #5393: carried straight through from the context, like `polishLocalDecode`.
+  var polishFastOutcome: FastPolishOutcome?
   /// #3195: whether a completed live Apple polish used the session prepared at
   /// key-up, and the take it belongs to (the driver reports it only when that take
   /// is the concluded one). Carried straight through from the context.
@@ -785,6 +787,7 @@ struct KernelFinalizationWiring {
       outcome.polishRanRemote = ctx.polishRanRemote
       outcome.polishModelSize = ctx.polishModelSize
       outcome.polishLocalDecode = ctx.polishLocalDecode
+      outcome.polishFastOutcome = ctx.polishFastOutcome
       outcome.afmPrewarmOutcome = ctx.afmPrewarmOutcome
       outcome.afmPrewarmTakeID = ctx.afmPrewarmOutcome == nil ? nil : ctx.takeID
       outcome.polishNotice = result.polishNotice
@@ -843,6 +846,8 @@ struct KernelFinalizationWiring {
         // (engine and draft counts) describes an answer nobody received, so it is dropped. The
         // size stays: a skipped EG-1 row still names the size that was asked.
         outcome.polishLocalDecode = nil
+        // #5393: same reason: the fast-lane outcome describes an answer nobody received.
+        outcome.polishFastOutcome = nil
         // #3195: same reason; the rejected polish reports no prewarm outcome.
         outcome.afmPrewarmOutcome = nil
         outcome.afmPrewarmTakeID = nil
@@ -2032,6 +2037,7 @@ struct KernelFinalizationWiring {
       polishRanRemote: outcome.polishRanRemote,
       polishModelSize: outcome.polishModelSize,
       polishLocalDecode: outcome.polishLocalDecode,
+      polishFastOutcome: outcome.polishFastOutcome,
       // #3038: same transport as `polishRanRemote`: stamped by `LLMPolishStep`, cleared by the
       // two non-validator fallbacks above, projected here without another policy.
       polishValidatorGuard: outcome.polishValidatorGuard,

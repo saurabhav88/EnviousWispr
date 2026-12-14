@@ -1,0 +1,15 @@
+{
+  "language": "hr",
+  "title": "Brže dotjerivanje teksta",
+  "words": [
+    "prioritetna obrada",
+    "brzi način rada",
+    "fast mode",
+    "dvostruka cijena dorade"
+  ],
+  "phrases": [
+    "kako dobiti brži odgovor od OpenAI-ja pri doradi diktata",
+    "kako uključiti brzi način rada za doradu diktata uz Claude",
+    "koliko košta brža dorada nakon diktiranja"
+  ]
+}

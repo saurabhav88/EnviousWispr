@@ -1,0 +1,14 @@
+{
+  "language": "lt",
+  "title": "Greitesnis teksto tvarkymas",
+  "words": [
+    "OpenAI prioritetinis apdorojimas",
+    "Claude fast mode",
+    "mokamas greitasis režimas"
+  ],
+  "phrases": [
+    "kaip greičiau gauti OpenAI pataisytą tekstą po diktavimo",
+    "kaip įjungti greitąjį Claude teksto tvarkymo režimą",
+    "kiek brangiau kainuoja greitesnis teksto tvarkymas po diktavimo"
+  ]
+}

@@ -219,6 +219,9 @@ public struct ExecutionMetrics: Codable, Sendable {
   /// Additive optionals: an older saved transcript decodes them as nil.
   public var polishModelSize: String?
   public var polishLocalDecode: LocalDecodeStats?
+  /// #5393: what became of the polish's fast-lane request; nil when none was asked. Additive
+  /// optional: an older saved transcript decodes it as nil.
+  public var polishFastOutcome: FastPolishOutcome?
   /// #3038: which `validatePolishOutput` guard discarded the polish (`expansion`,
   /// `content_drop`, `question_flip`, `symbol_drop`), nil when the output stood or the fallback
   /// was not a validator's; and the number of slash/backslash tokens the deterministic text
@@ -308,6 +311,7 @@ public struct ExecutionMetrics: Codable, Sendable {
     polishRanRemote: Bool? = nil,
     polishModelSize: String? = nil,
     polishLocalDecode: LocalDecodeStats? = nil,
+    polishFastOutcome: FastPolishOutcome? = nil,
     polishValidatorGuard: String? = nil,
     symbolTokens: Int? = nil,
     clipboardFallbackReason: String? = nil
@@ -384,6 +388,7 @@ public struct ExecutionMetrics: Codable, Sendable {
     self.polishRanRemote = polishRanRemote
     self.polishModelSize = polishModelSize
     self.polishLocalDecode = polishLocalDecode
+    self.polishFastOutcome = polishFastOutcome
     self.polishValidatorGuard = polishValidatorGuard
     self.symbolTokens = symbolTokens
     self.clipboardFallbackReason = clipboardFallbackReason

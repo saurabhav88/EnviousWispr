@@ -199,7 +199,7 @@ public struct LLMResult: Sendable {
 
 /// #5393: what became of a request for the provider's fast lane. The raw values are the
 /// telemetry vocabulary the polish completion event reports (#5393 PR B).
-public enum FastPolishOutcome: String, Sendable, Equatable {
+public enum FastPolishOutcome: String, Codable, Sendable, Equatable {
   /// The provider said it answered in its fast lane (OpenAI `service_tier` `fast` or
   /// `priority`, Claude `usage.speed` `fast`).
   case served

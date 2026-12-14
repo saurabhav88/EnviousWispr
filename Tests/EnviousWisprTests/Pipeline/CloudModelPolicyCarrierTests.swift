@@ -55,6 +55,8 @@ struct CloudModelPolicyCarrierTests {
 
     runner.freeze(settings: Self.settings, vocabulary: nil, cloudModelList: nil)
     #expect(runner.makeSteps(settings: Self.settings).llmPolish.cloudModelList == nil)
+    // #5393: imports, History re-polish and re-transcription never ask for the fast lane.
+    #expect(first.fasterPolish == false && second.fasterPolish == false)
   }
 
   @Test("file batching follows the captured list's row, and the fallback without one")
@@ -80,6 +82,8 @@ struct CloudModelPolicyCarrierTests {
     processor.applySettings(Self.settings)
     #expect(processor.llmPolishStep.cloudModelList?.revision == Self.list.revision)
     #expect(processor.llmPolishStep.llmModel == "gpt-4o-mini")
+    // #5393: a recovered take polishes at standard speed.
+    #expect(processor.llmPolishStep.fasterPolish == false)
   }
 
   @Test("discovery hides an id its captured list marks as not chat-capable")

@@ -93,6 +93,8 @@ enum SettingsMapVisibility: Sendable {
   case wordsListed
   case searchHasQuery
   case stickyKeysTapAvailable
+  /// #5393: dictation's provider is OpenAI or Claude.
+  case fasterPolishProvider
 }
 
 /// One node of the Settings Map.

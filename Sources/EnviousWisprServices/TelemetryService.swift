@@ -512,6 +512,8 @@ public final class TelemetryService {
         modelSize: m?.polishModelSize,
         // #4473: an engine report belongs to an answer that was delivered.
         localDecode: t.polishedText != nil ? m?.polishLocalDecode : nil,
+        // #5393: like the engine report, it belongs to a delivered answer.
+        fastPolish: t.polishedText != nil ? m?.polishFastOutcome?.rawValue : nil,
         validatorGuard: m?.polishValidatorGuard,
         symbolTokens: m?.symbolTokens,
         takeID: takeID,
@@ -3091,6 +3093,10 @@ public final class TelemetryService {
     /// `draft_proposed_tokens`, `draft_accepted_tokens` and `emitted_tokens` of that request.
     /// Each omit-when-nil; a measured zero is emitted. nil unless an engine answered.
     localDecode: LocalDecodeStats? = nil,
+    /// #5393 Faster polish: `served`, `not_served` or `refused` when this answer's polish asked
+    /// for the provider's fast lane. Omit-when-nil: absent when the switch was off, the model has
+    /// no fast mode, or the provider is not OpenAI or Claude.
+    fastPolish: String? = nil,
     /// #3038: the validator guard that discarded the polish, and the slash/backslash token
     /// count Guard 4 measured on the deterministic text. Both omit-when-nil; a measured zero is
     /// emitted. Read `symbol_drop` over takes whose `symbol_tokens` is nonzero, never as "how
@@ -3122,6 +3128,7 @@ public final class TelemetryService {
       if let n = localDecode.draftAcceptedTokens { props["draft_accepted_tokens"] = n }
       if let n = localDecode.emittedTokens { props["emitted_tokens"] = n }
     }
+    if let fastPolish { props["fast_polish"] = fastPolish }
     if let validatorGuard { props["polish_validator_guard"] = validatorGuard }
     if let symbolTokens { props["symbol_tokens"] = symbolTokens }
     if let takeID { props["take_id"] = takeID }
@@ -3150,7 +3157,7 @@ public final class TelemetryService {
         stringProps["polish_validator_guard"] = emitted
       }
       // #4473: read BACK OUT of `props`, same reason.
-      for key in ["model_size", "implementation_actual"] {
+      for key in ["model_size", "implementation_actual", "fast_polish"] {
         if let emitted = props[key] as? String { stringProps[key] = emitted }
       }
       testEventHook?(

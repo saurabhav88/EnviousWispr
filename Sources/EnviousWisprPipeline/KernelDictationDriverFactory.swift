@@ -444,6 +444,21 @@ public enum KernelDictationDriverFactory {
     }
   }
 
+  /// #5393: the kernel, bound after it is built, for the text steps' Escape Recovery check.
+  @MainActor
+  private final class KernelRef {
+    weak var kernel: RecordingSessionKernel?
+  }
+
+  /// #5393: an Escape-recovered take keeps its text for later, so nobody waits on it and it
+  /// polishes at standard speed. Every other take keeps the switch its start froze.
+  @MainActor
+  static func polishAtStandardSpeedIfEscapeRecovery(
+    _ step: LLMPolishStep, disposition: FinalizationDisposition?
+  ) {
+    if disposition?.isEscapeRecovery == true { step.fasterPolish = false }
+  }
+
   @MainActor
   private final class TelemetryRelay {
     var kernel: RecordingSessionKernel?
@@ -814,13 +829,25 @@ public enum KernelDictationDriverFactory {
     )
 
     // 7. Kernel.
+    // #5393: an Escape-recovered take polishes at standard speed. The kernel sets that
+    // disposition at the cancel, before it runs the text steps, so it is read here, at the
+    // moment the steps start. `applyLLMConfigToPolishStep` sets the take's own value again at
+    // the next start.
+    let kernelRef = KernelRef()
+    let processText:
+      @MainActor (_ raw: String, _ onPolishStarted: @escaping @MainActor () -> Void)
+        async throws -> String = { [limbSteps] raw, onPolishStarted in
+          Self.polishAtStandardSpeedIfEscapeRecovery(
+            limbSteps.llmPolish, disposition: kernelRef.kernel?.finalizationDisposition)
+          return try await wiring.processText(raw, onPolishStarted)
+        }
     let kernel = RecordingSessionKernel(
       adapter: adapter,
       audioCapture: audioCapture,
       vad: vad,
       currentTick: wiring.currentTick,
       sleepTicks: wiring.sleepTicks,
-      processText: wiring.processText,
+      processText: processText,
       store: wiring.store,
       deliver: wiring.deliver,
       // #2087: storage injection, alongside the other three. Reached only from
@@ -932,6 +959,7 @@ public enum KernelDictationDriverFactory {
       }
     )
     telemetryRelay.kernel = kernel
+    kernelRef.kernel = kernel
 
     // 8. Lifecycle sink (r6) — emits the PR-1 §B.7.2 kernel-owned events
     //     when the observer's lifecycle-event callback fires. Reads

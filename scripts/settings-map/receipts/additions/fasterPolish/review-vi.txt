@@ -1,0 +1,15 @@
+{
+  "language": "vi",
+  "title": "chỉnh văn bản nhanh hơn",
+  "words": [
+    "chế độ nhanh",
+    "fast mode",
+    "xử lý ưu tiên",
+    "phí gấp đôi"
+  ],
+  "phrases": [
+    "làm sao để OpenAI chỉnh văn bản nhanh hơn",
+    "bật chế độ nhanh để Claude sửa câu chữ nhanh hơn",
+    "chỉnh văn bản nhanh hơn bằng AI có tốn thêm phí không"
+  ]
+}

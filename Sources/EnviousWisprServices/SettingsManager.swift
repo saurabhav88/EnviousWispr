@@ -28,6 +28,9 @@ public final class SettingsManager {
     case s1MiniContext
     case automaticDictationPasteEnabled
     case autoCopyToClipboard
+    /// #5393 Faster polish, one key per provider so a delta names which provider moved.
+    case fasterPolishOpenAI
+    case fasterPolishClaude
     /// #3972: whether EnviousMeet records the call sound, remembered for the next meeting. Shown
     /// inverted as "Record only my voice" (#4058).
     case meetingCaptureCallSound
@@ -191,7 +194,8 @@ public final class SettingsManager {
     SettingsManager.meetingSummaryCloudModelMemoryKey,
     "s1MiniStyling", "s1MiniStructure", "s1MiniContext",
     "automaticDictationPasteEnabled",
-    "autoCopyToClipboard", "meetingCaptureCallSound", "meetingCallSoundExplained",
+    "autoCopyToClipboard", "fasterPolishOpenAI", "fasterPolishClaude",
+    "meetingCaptureCallSound", "meetingCallSoundExplained",
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
     "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
     "meetingSummaryUserContext", "meetingCallDetection",
@@ -1015,6 +1019,34 @@ public final class SettingsManager {
     didSet {
       defaults.set(autoCopyToClipboard, forKey: "autoCopyToClipboard")
       onChange?(.autoCopyToClipboard)
+    }
+  }
+
+  /// #5393 Faster polish: ask OpenAI for its fast lane on models the cloud model list marks
+  /// fast. Off by default; frozen per take (`DictationSessionConfig.fasterPolish`).
+  public var fasterPolishOpenAI: Bool {
+    didSet {
+      guard fasterPolishOpenAI != oldValue else { return }
+      defaults.set(fasterPolishOpenAI, forKey: "fasterPolishOpenAI")
+      onChange?(.fasterPolishOpenAI)
+    }
+  }
+
+  /// #5393 Faster polish for Claude, same contract as `fasterPolishOpenAI`.
+  public var fasterPolishClaude: Bool {
+    didSet {
+      guard fasterPolishClaude != oldValue else { return }
+      defaults.set(fasterPolishClaude, forKey: "fasterPolishClaude")
+      onChange?(.fasterPolishClaude)
+    }
+  }
+
+  /// #5393: the Faster polish switch for `provider`; false for every provider without one.
+  public func fasterPolish(for provider: LLMProvider) -> Bool {
+    switch provider {
+    case .openAI: fasterPolishOpenAI
+    case .claude: fasterPolishClaude
+    case .gemini, .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: false
     }
   }
 
@@ -2454,6 +2486,10 @@ public final class SettingsManager {
     autoCopyToClipboard =
       defaults.object(forKey: "autoCopyToClipboard") as? Bool
       ?? SettingsDefaultValues.autoCopyToClipboard
+    fasterPolishOpenAI =
+      defaults.object(forKey: "fasterPolishOpenAI") as? Bool ?? SettingsDefaultValues.fasterPolish
+    fasterPolishClaude =
+      defaults.object(forKey: "fasterPolishClaude") as? Bool ?? SettingsDefaultValues.fasterPolish
     meetingCaptureCallSound =
       defaults.object(forKey: "meetingCaptureCallSound") as? Bool
       ?? SettingsDefaultValues.meetingCaptureCallSound

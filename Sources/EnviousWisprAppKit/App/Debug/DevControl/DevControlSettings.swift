@@ -54,6 +54,7 @@
       .meetingSummaryLLMProvider, .meetingSummaryLLMModel, .meetingSummaryOllamaModel,
       .s1MiniStyling, .s1MiniStructure, .s1MiniContext,
       .automaticDictationPasteEnabled, .autoCopyToClipboard,
+      .fasterPolishOpenAI, .fasterPolishClaude,
       .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
       .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete,
       .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
@@ -102,6 +103,7 @@
       switch key {
       case .selectedBackend, .recordingMode, .llmProvider, .llmModel, .s1MiniStyling,
         .s1MiniStructure, .s1MiniContext, .automaticDictationPasteEnabled, .autoCopyToClipboard,
+        .fasterPolishOpenAI, .fasterPolishClaude,
         .meetingCaptureCallSound,
         .meetingCallSoundExplained, .meetingWriteSummary, .meetingTurnsOffDictation,
         .meetingFollowsCallMute, .meetingOnboardingComplete,
@@ -170,6 +172,8 @@
       case .s1MiniContext: return settings.s1MiniContext.rawValue
       case .automaticDictationPasteEnabled: return settings.automaticDictationPasteEnabled
       case .autoCopyToClipboard: return settings.autoCopyToClipboard
+      case .fasterPolishOpenAI: return settings.fasterPolishOpenAI
+      case .fasterPolishClaude: return settings.fasterPolishClaude
       case .meetingCaptureCallSound: return settings.meetingCaptureCallSound
       case .meetingCallSoundExplained: return settings.meetingCallSoundExplained
       case .meetingWriteSummary: return settings.meetingWriteSummary
@@ -345,6 +349,10 @@
         return set(Codec.bool(value)) { settings.automaticDictationPasteEnabled = $0 }
       case .autoCopyToClipboard:
         return set(Codec.bool(value)) { settings.autoCopyToClipboard = $0 }
+      case .fasterPolishOpenAI:
+        return set(Codec.bool(value)) { settings.fasterPolishOpenAI = $0 }
+      case .fasterPolishClaude:
+        return set(Codec.bool(value)) { settings.fasterPolishClaude = $0 }
       case .meetingCaptureCallSound:
         return set(Codec.bool(value)) { settings.meetingCaptureCallSound = $0 }
       case .meetingCallSoundExplained:
@@ -710,6 +718,7 @@
         return .shortcutField
       case .selectedBackend, .recordingMode, .llmProvider, .s1MiniStyling, .s1MiniStructure,
         .s1MiniContext, .automaticDictationPasteEnabled, .autoCopyToClipboard,
+        .fasterPolishOpenAI, .fasterPolishClaude,
         .meetingCaptureCallSound,
         .meetingCallSoundExplained,
         .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute,
