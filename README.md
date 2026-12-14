@@ -37,7 +37,7 @@ https://github.com/user-attachments/assets/2655d632-1ad8-4a00-bac8-d6c3cc2f6aad
 Install with [Homebrew](https://brew.sh) (macOS 14+, Apple Silicon M1+):
 
 ```bash
-brew install --cask saurabhav88/tap/enviouswispr
+brew install --cask enviouswispr
 ```
 
 Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_readme&utm_source=github&utm_medium=referral&utm_campaign=enviouswispr-evergreen-readme) from the latest release, drag it to Applications, launch, grant **Microphone** and **Accessibility** permissions (plus **Automation** on first paste fallback), set your keybind on the Keybinds page, and start talking.
