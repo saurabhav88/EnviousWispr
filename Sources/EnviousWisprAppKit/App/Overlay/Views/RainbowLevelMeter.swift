@@ -350,7 +350,7 @@ final class RainbowLevelMeterLayerView: NSView {
   private var lastTick: Int
   private var isFlat: Bool
   /// When the drain now on the bars began, on `currentTime`'s clock. `nil` while the
-  /// bars carry no drain.
+  /// bars carry no drain, so a quiet poll at rest sends nothing.
   private var drainBegan: CFTimeInterval?
   private let currentTime: () -> CFTimeInterval
 
@@ -401,8 +401,6 @@ final class RainbowLevelMeterLayerView: NSView {
     metrics = newMetrics
     buildBars()
     invalidateIntrinsicContentSize()
-    // Rebuilt bars carry no drain: send the current one again.
-    drainBegan = nil
     redraw(at: now)
   }
 
@@ -438,13 +436,13 @@ final class RainbowLevelMeterLayerView: NSView {
 
   /// The history catches up with the screen: one floor reading per drain step already
   /// shown, so after a busy spell the meter goes on from what was on screen and never
-  /// jumps back to what was there before it.
+  /// jumps back to what was there before it. Always followed by `redraw`, which starts
+  /// the next drain or clears `drainBegan`.
   private func catchUp(to now: CFTimeInterval) {
     guard let began = drainBegan else { return }
     for _ in 0..<Self.stepsShown(elapsed: now - began) {
       history = RainbowLevelMeter.pushed(history, level: 0)
     }
-    drainBegan = nil
   }
 
   private func redraw(at now: CFTimeInterval) {
@@ -454,7 +452,7 @@ final class RainbowLevelMeterLayerView: NSView {
       : RainbowLevelMeter.bars(history: history)
     let plans = bars.indices.map { Self.drainLevels(levels, bar: $0) }
     let isResting = plans.allSatisfy(\.isEmpty)
-    if isResting && !hasDrain { return }
+    if isResting && drainBegan == nil { return }
 
     let begin = layer?.convertTime(now, from: nil) ?? now
     CATransaction.begin()
@@ -467,13 +465,9 @@ final class RainbowLevelMeterLayerView: NSView {
       bar.add(drainAnimation(plan, beginTime: begin), forKey: Self.drainKey)
     }
     CATransaction.commit()
-    hasDrain = !isResting
     drainBegan = isResting ? nil : now
     commitCount += 1
   }
-
-  /// True while any bar carries a drain, so a quiet poll at rest sends nothing.
-  private var hasDrain = false
 
   private func drainAnimation(_ plan: [CGFloat], beginTime: CFTimeInterval) -> CAKeyframeAnimation {
     let times = Self.drainTimes(count: plan.count)
@@ -500,12 +494,13 @@ final class RainbowLevelMeterLayerView: NSView {
       private(set) var ticks = 0
       /// Polls that found the drain already stepped: later than `firstStepSeconds`.
       private(set) var late = 0
-      private(set) var longestGap: CFTimeInterval = 0
+      /// Seconds between delivered polls.
+      private(set) var gaps: [CFTimeInterval] = []
       private var lastTickAt: CFTimeInterval?
 
       mutating func record(at now: CFTimeInterval, drainBegan: CFTimeInterval?) {
         ticks += 1
-        if let lastTickAt { longestGap = max(longestGap, now - lastTickAt) }
+        if let lastTickAt { gaps.append(now - lastTickAt) }
         lastTickAt = now
         if let drainBegan, RainbowLevelMeterLayerView.stepsShown(elapsed: now - drainBegan) > 0 {
           late += 1
@@ -515,9 +510,15 @@ final class RainbowLevelMeterLayerView: NSView {
 
     func logPollTiming() {
       let timing = pollTiming
+      let gaps = timing.gaps.sorted()
+      func gapMS(_ percentile: Double) -> String {
+        guard !gaps.isEmpty else { return "n/a" }
+        let rank = max(1, Int((Double(gaps.count) * percentile).rounded(.up)))
+        return String(Int((gaps[rank - 1] * 1000).rounded()))
+      }
       let line =
         "level meter polls: ticks=\(timing.ticks) late=\(timing.late) "
-        + "longest_gap_ms=\(Int((timing.longestGap * 1000).rounded()))"
+        + "p50_gap_ms=\(gapMS(0.5)) p90_gap_ms=\(gapMS(0.9)) longest_gap_ms=\(gapMS(1))"
       Task { await AppLogger.shared.log(line, level: .info, category: "Overlay") }
     }
   #endif
@@ -541,7 +542,8 @@ final class RainbowLevelMeterLayerView: NSView {
       return bar
     }
     CATransaction.commit()
-    hasDrain = false
+    // Rebuilt bars carry no drain; the next `redraw` sends the current one.
+    drainBegan = nil
   }
 }
 
