@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/readme/icon.svg" width="80" alt="EnviousWispr icon" />
+  <img src="assets/readme/icon.svg" width="104" alt="EnviousWispr icon" />
 </p>
 
 <h1 align="center">EnviousWispr</h1>
@@ -28,10 +28,6 @@
   <a href="#building-from-source">Build</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#license">License</a>
-</p>
-
-<p align="center">
-  <img src="assets/readme/hero.gif" width="720" alt="EnviousWispr hero - Talk naturally, paste perfectly" />
 </p>
 
 ---
