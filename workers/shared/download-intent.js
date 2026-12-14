@@ -38,11 +38,12 @@ const p = DOWNLOAD_INTENT;
  * they carry no `excluded_reason` (#4456). A closed list of history, not a
  * second bot filter: live rows are excluded by `isLikelyBot` in
  * website/functions/download.js (`Click/<version>` from #4453,
- * `msh-pdfmin/<version>` from #4455). Each is matched as the WHOLE User-Agent,
+ * `msh-pdfmin/<version>` from #4455, `Anthill` and one stale Chrome 70 Linux
+ * UA from #5399). Each is matched as the WHOLE User-Agent,
  * like the doorway, so no browser row can match. Never add a fetcher here
  * without first adding it to the doorway. */
 export const PRE_FILTER_BOT_UA_SQL =
-  `NOT match(coalesce(properties.$raw_user_agent, ''), '(?i)^(Click/[0-9][0-9.]*|msh-pdfmin/[0-9][0-9.]*)$')`;
+  `NOT match(coalesce(properties.$raw_user_agent, ''), '(?i)^(Click/[0-9][0-9.]*|msh-pdfmin/[0-9][0-9.]*|Anthill|Mozilla/5[.]0 [(]X11; Linux x86_64[)] AppleWebKit/537[.]36 [(]KHTML, like Gecko[)] Chrome/70[.]0[.]3538[.]67 Safari/537[.]36)$')`;
 
 /** HogQL: an off-site redirect that counts. Null-safe on every property so a
  * pre-#2953 row (no `source_bucket`), a row with no `excluded_reason` and a

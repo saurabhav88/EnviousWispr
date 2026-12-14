@@ -40,6 +40,7 @@ const shapeCases = [
   [{ isBot: true, ua: "Google-Safety" }, "bot_filtered", "bot_ua"],
   [{ isBot: true, ua: "Click/1.0" }, "bot_filtered", "bot_ua"],
   [{ isBot: true, ua: "msh-pdfmin/1" }, "bot_filtered", "bot_ua"],
+  [{ isBot: true, ua: "Anthill" }, "bot_filtered", "bot_ua"],
 ];
 
 // Bot heuristic (cloud review PR #1240): crawler signatures match; real humans
@@ -60,6 +61,13 @@ const botCases = [
   ["msh-pdfmin/1.2", true],
   ["Mozilla/5.0 (Macintosh) msh-pdfmin/1 Safari/605.1.15", false],
   ["msh-pdfmin", false],
+  ["Anthill", true],
+  ["Mozilla/5.0 (Macintosh) Anthill Safari/605.1.15", false],
+  ["Anthill/2.0", false],
+  ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36", true],
+  // A current Linux Chrome is a person, not the stale fetcher.
+  ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", false],
+  ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36 Extra", false],
   // Real humans in in-app WebViews — bare app name, no "bot": MUST be false.
   ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Discord/200.0", false],
   ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 ... Telegram", false],
