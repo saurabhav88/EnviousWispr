@@ -30,9 +30,6 @@ public struct RecoveryTextOutcome: Sendable {
     self.polishedText = polishedText
     self.polishError = polishError
   }
-
-  /// What History should show — polished if available, else the raw floor.
-  public var displayText: String { polishedText ?? text }
 }
 
 /// Runs the standard post-ASR text chain on a recovered transcript.

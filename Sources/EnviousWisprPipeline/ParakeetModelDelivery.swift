@@ -5,9 +5,9 @@ import Foundation
 /// Thrown by `ParakeetEngineAdapter.warmUp()` when the delivery stage ends in
 /// a typed failure — carries the class/detail so the App layer can render the
 /// D6 state copy (7/8/10) through the existing warm-up-failed surface.
-public struct ParakeetDeliveryError: Error, Equatable {
-  public let reason: DeliveryFailureClass
-  public let detail: String?
+package struct ParakeetDeliveryError: Error, Equatable {
+  package let reason: DeliveryFailureClass
+  package let detail: String?
 
   init(_ failure: DeliveryFailure) {
     self.reason = failure.reason
@@ -250,7 +250,6 @@ public final class ParakeetDeliveryHandle {
   /// Ultra target it upgrades to).
   package var installDirectory: URL { registration.installDirectory }
   package var cacheKey: String { registration.manifest.identity.cacheKey }
-  package var metadataDirectory: URL { registration.metadataDirectory }
   /// The same two refusals `ensureModelLocationReady` makes before it acts:
   /// unavailable storage, or an install location inside the donor.
   package var locationIsUsable: Bool {

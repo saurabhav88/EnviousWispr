@@ -26,17 +26,6 @@ import os
 /// Everything the work needs is snapshotted into this value BEFORE the actor hop, so the closure never
 /// reads mutable settings or a context.
 struct ITNWorkRequest: Sendable {
-  enum Route: Sendable, Equatable {
-    /// The full English engine (`normalize`), exactly as before.
-    case english
-    /// The language-neutral subset, then, when `punctuationLanguage` is set, the start-word pass.
-    case languageNeutral
-    /// A take whose language has a vetted rule set (#1677). None exist in production yet; carried so
-    /// a request always names the route the gate chose.
-    case language(String)
-  }
-
-  let route: Route
   let input: String
   /// The whole setting as it stood when the run began. The English route reads only `.enabled`.
   let spokenPunctuation: SpokenPunctuationSettings
@@ -420,7 +409,6 @@ final class InverseTextNormalizationStep: TextProcessingStep {
     let admitted: Bool
     let skipReason: String?
     let routeLabel: String
-    let requestRoute: ITNWorkRequest.Route
     let punctuationLanguage: String?
     // #2450: the start-word pass belongs to the NEUTRAL route and to a vetted LANGUAGE route (German,
     // #1677: it runs after that language's passes, inside the same deadline), and to the ENGLISH route
@@ -433,7 +421,6 @@ final class InverseTextNormalizationStep: TextProcessingStep {
       admitted = true
       skipReason = nil
       routeLabel = "english"
-      requestRoute = .english
       punctuationLanguage = "en"
       plan = Self.englishPunctuationPlan(settings: spokenPunctuationSnapshot)
     case .language(let code):
@@ -441,7 +428,6 @@ final class InverseTextNormalizationStep: TextProcessingStep {
       admitted = true
       skipReason = nil
       routeLabel = "language:\(code)"
-      requestRoute = .language(code)
       punctuationLanguage = code
       plan = Self.punctuationPlan(
         language: language, englishVetoed: context.englishRulesVetoed,
@@ -451,7 +437,6 @@ final class InverseTextNormalizationStep: TextProcessingStep {
       admitted = false
       skipReason = reason
       routeLabel = "neutral"
-      requestRoute = .languageNeutral
       punctuationLanguage = LanguageNormalizer.baseCode(language)
       plan = Self.punctuationPlan(
         language: language, englishVetoed: context.englishRulesVetoed,
@@ -466,7 +451,7 @@ final class InverseTextNormalizationStep: TextProcessingStep {
     // keeps its whole input (the timeout fallback below).
     let normalizationDeadline = max(0, deadline - probeSeconds)
     let request = ITNWorkRequest(
-      route: requestRoute, input: input, spokenPunctuation: normalizerSettings,
+      input: input, spokenPunctuation: normalizerSettings,
       punctuationLanguage: plan?.attemptLanguage, startWord: plan?.startWord,
       protectedSentinels: protectedSentinels, deadlineSeconds: normalizationDeadline)
     let work: @Sendable (ITNWorkRequest) async -> ITNWorkResult
@@ -747,7 +732,7 @@ public enum InverseTextNormalizationGate {
   ///   (Parakeet-class, legacy English); defensively skip for LID backends
   ///   (Whisper), where nil means "couldn't identify" (`lid_backend_nil`).
 
-  public static func skipReason(language: String?, englishVetoed: Bool, backendSupportsLID: Bool)
+  package static func skipReason(language: String?, englishVetoed: Bool, backendSupportsLID: Bool)
     -> String?
   {
     if englishVetoed { return "language_vetoed" }

@@ -18,7 +18,7 @@ import Foundation
 
 /// The kind of stop-driving VAD signal (PR-1 §B.6). Both kinds latch a stop
 /// through the identical kernel path — there is no App-layer routing (D7).
-public enum VADStopKind: Equatable, Sendable {
+package enum VADStopKind: Equatable, Sendable {
   /// Silence hangover expired — stop now (when `vadAutoStop` config is on).
   case autoStopTriggered
   /// Recording hit `maxRecordingDuration`.

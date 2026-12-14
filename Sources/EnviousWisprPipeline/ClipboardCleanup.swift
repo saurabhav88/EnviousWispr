@@ -850,7 +850,7 @@ public enum ClipboardCleanup {
     else { return .clipboardBusy }
     if case .changedDuringRead = capture { return .clipboardBusy }
 
-    commitManualWriteTakeover(board: board)
+    commitManualWriteTakeover()
     let snapshot = capture.snapshot
     let marked = (snapshot != nil) && restore && markTransient
     let receipt = write(text, board, marked ? .temporary : .kept)
@@ -937,7 +937,7 @@ public enum ClipboardCleanup {
       return .clipboardBusy
     }
 
-    commitManualWriteTakeover(board: board)
+    commitManualWriteTakeover()
     let marked = restore && markTransient
     let receipt = write(text, board, marked ? .temporary : .kept)
     guard receipt.ownsBoard(on: board, previousCount: initialCount) else {
@@ -989,7 +989,7 @@ public enum ClipboardCleanup {
   }
 
   /// Cancel any stale pending task and record the manual commit generation right before mutation.
-  private static func commitManualWriteTakeover(board: NSPasteboard) {
+  private static func commitManualWriteTakeover() {
     if let current = pending {
       pending = nil
       current.task.cancel()
@@ -1085,7 +1085,7 @@ public enum ClipboardCleanup {
     else { return .clipboardBusy }
     if case .changedDuringRead = capture { return .clipboardBusy }
 
-    commitManualWriteTakeover(board: board)
+    commitManualWriteTakeover()
     let prior = capture.snapshot
     let receipt = write(text, board, .kept)
     guard receipt.ownsBoard(on: board, previousCount: initialCount) else {

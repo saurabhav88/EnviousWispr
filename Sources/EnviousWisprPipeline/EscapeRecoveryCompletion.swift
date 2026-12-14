@@ -102,12 +102,12 @@ package struct InsertionTakeFacts: Sendable, Equatable {
 /// and abandonment cannot present a pill even by mistake.
 ///
 /// One value rather than a sendable outcome passed beside a non-sendable
-/// payload: two parallel parameters can disagree, and this cannot. `public` for
-/// the same reason `CancelUndoPayload` is — it crosses into
-/// `PipelineStateChangeHandler.handle(...)`, which AppKit calls. Only the flat
+/// payload: two parallel parameters can disagree, and this cannot. `package`
+/// because it crosses into `PipelineStateChangeHandler.handle(...)` (a `package`
+/// entry point), which AppKit calls. Only the flat
 /// `outcome` continues into the planner's `Sendable` plan; the target stops here.
 @MainActor
-public enum EscapeRecoveryCompletion {
+package enum EscapeRecoveryCompletion {
   /// Text was durably written, and this is how to put it back. The only case
   /// that carries a target, because it is the only one with anything to restore.
   /// (Chunk 9 owns where the row lives and how long it lasts.)
@@ -129,7 +129,7 @@ public enum EscapeRecoveryCompletion {
   /// happened when the outcome labels moved to the approved snake_case schema
   /// and this twin was left on Swift's name-derived defaults; the existing test
   /// caught it, which is why it exists.
-  public enum NothingToRestore: String, Equatable, Sendable, CaseIterable {
+  package enum NothingToRestore: String, Equatable, Sendable, CaseIterable {
     case empty
     case transcriptionFailed = "transcription_failed"
     case saveFailed = "save_failed"
@@ -139,7 +139,7 @@ public enum EscapeRecoveryCompletion {
   /// The flat outcome the planner and telemetry speak in. Exhaustively switched,
   /// so a new `NothingToRestore` case is a compile error here rather than a
   /// silently unreported ending.
-  public var outcome: EscapeRecoveryTerminalOutcome {
+  package var outcome: EscapeRecoveryTerminalOutcome {
     switch self {
     case .saved: return .saved
     case .nothingToRestore(let reason):
@@ -153,7 +153,7 @@ public enum EscapeRecoveryCompletion {
   }
 
   /// The pill's paste target, or nil when there is nothing to offer.
-  public var payload: CancelUndoPayload? {
+  package var payload: CancelUndoPayload? {
     switch self {
     case .saved(let payload): return payload
     case .nothingToRestore: return nil
