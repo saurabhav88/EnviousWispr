@@ -1897,3 +1897,22 @@ struct CallEvidenceReaderTests {
   }
 
 }
+
+/// Test-only evidence views over the snapshot entry points the readers expose.
+extension CallEvidenceReader {
+  static func nativeCallEvidence(
+    family: CallAppFamily, holderPID: Int32, access: Access = .live
+  ) -> Evidence {
+    nativeCallSnapshot(family: family, holderPID: holderPID, access: access).startEvidence
+  }
+
+  static func callWindow(
+    family: CallAppFamily, appPID: pid_t, access: Access = .live
+  ) -> Evidence {
+    callWindowSnapshot(family: family, appPID: appPID, access: access).startEvidence
+  }
+
+  static func meetingPage(appPID: pid_t, access: Access = .live) -> Evidence {
+    meetingPageSnapshot(appPID: appPID, access: access).startEvidence
+  }
+}

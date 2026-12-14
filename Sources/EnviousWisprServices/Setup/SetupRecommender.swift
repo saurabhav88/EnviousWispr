@@ -77,8 +77,8 @@ public struct SetupRecommendation: Sendable, Equatable {
 
 /// Turns a Mac profile and rules into one recommended Setup (#4528 plan §3.2). Pure: it reads
 /// nothing, stores nothing, downloads nothing.
-public enum SetupRecommender {
-  public static func recommend(
+package enum SetupRecommender {
+  package static func recommend(
     profile: MacProfile, rules: SetupRules, languageMode: LanguageMode,
     capabilities: SpeechLanguageCapabilities
   ) -> SetupRecommendation {

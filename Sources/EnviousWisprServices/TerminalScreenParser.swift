@@ -368,11 +368,6 @@ package enum TerminalScreenParser {
   /// DELEGATES rather than re-deciding: a second copy of the matching rules
   /// could drift from the first, and then the log would describe a decision the
   /// product did not make.
-  package static func locate(inScreenTail tail: String) -> Located? {
-    if case .located(let found) = locateDetailed(inScreenTail: tail) { return found }
-    return nil
-  }
-
   /// The same decision, carrying WHY it refused.
   package static func locateDetailed(inScreenTail tail: String) -> LocateResult {
     let rows = tail.split(separator: "\n", omittingEmptySubsequences: false)

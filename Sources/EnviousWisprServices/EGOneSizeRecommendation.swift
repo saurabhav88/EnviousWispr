@@ -17,14 +17,14 @@ import Foundation
 ///   even with EG-1 history. The value meant a size this build cannot run.
 ///
 /// It never looks at which sizes are installed or published.
-public enum EGOneSizeResolution {
-  public enum Stored: Equatable, Sendable {
+package enum EGOneSizeResolution {
+  package enum Stored: Equatable, Sendable {
     case absent
     case known(EGOneSize)
     case unknown
   }
 
-  public static func resolve(stored: Stored, hasPriorEGOneUse: Bool, recommendation: EGOneSize)
+  package static func resolve(stored: Stored, hasPriorEGOneUse: Bool, recommendation: EGOneSize)
     -> EGOneSize
   {
     switch stored {

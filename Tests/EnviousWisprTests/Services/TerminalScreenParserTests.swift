@@ -1140,3 +1140,11 @@ struct TerminalScreenParserTests {
     #expect(TerminalScreenParser.locate(inScreenTail: buried) == nil)
   }
 }
+
+extension TerminalScreenParser {
+  /// The located input line, or nil for any refusal (test-only view of `locateDetailed`).
+  static func locate(inScreenTail tail: String) -> Located? {
+    if case .located(let found) = locateDetailed(inScreenTail: tail) { return found }
+    return nil
+  }
+}

@@ -195,15 +195,3 @@ package final class SetupRulesHolder<Key: SetupRulesSigningKey>: Sendable {
     }
   }
 }
-
-extension SignedSetupRules {
-  /// Why the rules in force came from where they did, for later telemetry: a bounded label.
-  package var loadReason: String {
-    switch origin {
-    case .bundled: "bundled"
-    case .cached: "cached"
-    case .downloaded: "downloaded"
-    case .empty: "built_in"
-    }
-  }
-}

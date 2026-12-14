@@ -29,7 +29,10 @@ struct CallDetectionPolicyTests {
       if case .startByUser(let id, .googleMeet) = command { return id }
       return nil
     }
-    guard userStarts.count == 1 else { Issue.record("no actual user Start issued"); return }
+    guard userStarts.count == 1 else {
+      Issue.record("no actual user Start issued")
+      return
+    }
     #expect(s.meeting == .idle, "setup has not accepted the user Start yet")
     s.hold([Self.zoom(.inactive)], for: Policy.questionInterval)
     let meet = Self.chrome(.active, url: Self.meetA)
@@ -41,15 +44,20 @@ struct CallDetectionPolicyTests {
     #expect(s.starts == [.zoom] && s.stops == 1)
   }
 
-  @Test("A later native mic-use opportunity asks again without inventing a call-end identity",
+  @Test(
+    "A later native mic-use opportunity asks again without inventing a call-end identity",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"),
-    arguments: [CallAppFamily.zoom, .slack, .teams, .facetime, .webex, .dialpadMeetings,
-      .gather, .lark, .voov], [false, true])
+    arguments: [
+      CallAppFamily.zoom, .slack, .teams, .facetime, .webex, .dialpadMeetings,
+      .gather, .lark, .voov,
+    ], [false, true])
   func nativeRepeatOpportunity(family: CallAppFamily, missing: Bool) {
     var s = Story()
-    let rule: CallAppCatalog.Rule = family == .zoom || family == .slack
+    let rule: CallAppCatalog.Rule =
+      family == .zoom || family == .slack
       ? .callWindow(family) : .callApp(family)
-    let call = Policy.Holder(pid: 100, rule: rule, input: .active,
+    let call = Policy.Holder(
+      pid: 100, rule: rule, input: .active,
       evidence: .call(family: family, room: "native-fixture"))
     s.ready([call])
     #expect(isAsk(s.interaction, family), "the first real Ask must be displayed")
@@ -57,18 +65,24 @@ struct CallDetectionPolicyTests {
     s.press(.close)
     s.hold([call], for: Policy.questionInterval)
     #expect(s.interaction == .none, "unchanged microphone polling cannot renew the Ask")
-    let inactive = Policy.Holder(pid: call.pid, rule: rule, input: .inactive,
+    let inactive = Policy.Holder(
+      pid: call.pid, rule: rule, input: .inactive,
       evidence: call.evidence)
     s.read(missing ? [] : [inactive])
     s.ready([call])
-    #expect(isAsk(s.interaction, family), "a fresh eligible edge must not stay suppressed for the app run")
+    #expect(
+      isAsk(s.interaction, family), "a fresh eligible edge must not stay suppressed for the app run"
+    )
     #expect(s.answers == [.no], "offering again neither invents No nor changes the previous answer")
     #expect(s.starts.isEmpty && s.stops == 0)
     #expect(s.observations.isEmpty, "this story supplies no logical-call end proof")
   }
 
-  @Test("Uncertain frames, duplicate projections and helper changes cannot renew an idle Ask",
-    arguments: ["unknown", "incomplete", "ambiguous", "stale", "duplicate", "helper", "replacement"])
+  @Test(
+    "Uncertain frames, duplicate projections and helper changes cannot renew an idle Ask",
+    arguments: [
+      "unknown", "incomplete", "ambiguous", "stale", "duplicate", "helper", "replacement",
+    ])
   func unusableQuestionEdges(kind: String) {
     var s = Story()
     let zoom = Self.zoom(.active)
@@ -82,8 +96,10 @@ struct CallDetectionPolicyTests {
     case "ambiguous": s.read([], ambiguous: true)
     case "stale":
       s.sequence += 1
-      s.policy.observe(.init(sequence: s.sequence, takenAt: s.now.addingTimeInterval(-Policy.staleAfter - 1),
-        complete: true, holders: []))
+      s.policy.observe(
+        .init(
+          sequence: s.sequence, takenAt: s.now.addingTimeInterval(-Policy.staleAfter - 1),
+          complete: true, holders: []))
       s.step()
     case "duplicate":
       s.policy.observe(.init(sequence: s.sequence, takenAt: s.now, complete: true, holders: []))
@@ -132,7 +148,8 @@ struct CallDetectionPolicyTests {
     #expect(isAsk(s.interaction, .googleMeet))
   }
 
-  @Test("An undisplayed opportunity cannot survive busy or an accepted manual recording",
+  @Test(
+    "An undisplayed opportunity cannot survive busy or an accepted manual recording",
     arguments: [false, true])
   func pendingQuestionDiscarded(manual: Bool) {
     var s = Story()
@@ -156,7 +173,8 @@ struct CallDetectionPolicyTests {
     #expect(s.starts.isEmpty && s.stops == 0)
   }
 
-  @Test("Off and incomplete setup require a new microphone frame before initial-positive eligibility",
+  @Test(
+    "Off and incomplete setup require a new microphone frame before initial-positive eligibility",
     arguments: [false, true])
   func questionBaselineRestarts(setup: Bool) {
     var s = Story()
@@ -227,7 +245,8 @@ struct CallDetectionPolicyTests {
 
   // #4249 superseded #4142's "microphone loss is not call end" for OWNED episodes (see the
   // release tests under Ending). An episode with no verified app run still never ends on it.
-  @Test("Microphone loss never ends a recording whose call has no verified app run",
+  @Test(
+    "Microphone loss never ends a recording whose call has no verified app run",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4249"), arguments: [true, false])
   func microphoneLossIsNotCallEnd(missing: Bool) throws {
     var story = Story()
@@ -243,7 +262,8 @@ struct CallDetectionPolicyTests {
     #expect(story.lastStop == nil, "an unowned episode's release is unknown, never an end")
   }
 
-  @Test("Two completed scoped end reads cross microphone polls; a cached ID and ticks cannot confirm")
+  @Test(
+    "Two completed scoped end reads cross microphone polls; a cached ID and ticks cannot confirm")
   func independentEndAcrossPolls() {
     var s = recordingZoom()
     let call = Self.zoom(.active)
@@ -260,7 +280,8 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 1)
   }
 
-  @Test("Completed uncertainty, ongoing or owner invalidation cancels countdown and consumes old proof",
+  @Test(
+    "Completed uncertainty, ongoing or owner invalidation cancels countdown and consumes old proof",
     arguments: [0, 1, 2, 3])
   func independentEndResets(kind: Int) {
     var s = recordingZoom()
@@ -270,10 +291,14 @@ struct CallDetectionPolicyTests {
     if kind == 3 {
       s.wait(Policy.staleAfter + 1)
     } else {
-      let value: CallEvidenceReader.Continuity = kind == 1
+      let value: CallEvidenceReader.Continuity =
+        kind == 1
         ? .ongoing(family: .zoom, room: "w") : .unknown
-      let owner = kind == 2 ? CallEvidenceReader.AppRun(pid: 100,
-        bundleIdentifier: "test.100", birthSeconds: 2, birthMicroseconds: 0) : nil
+      let owner =
+        kind == 2
+        ? CallEvidenceReader.AppRun(
+          pid: 100,
+          bundleIdentifier: "test.100", birthSeconds: 2, birthMicroseconds: 0) : nil
       s.observeCall(value, holder: Self.zoom(.active), owner: owner)
     }
     s.read([Self.zoom(.inactive)])
@@ -285,55 +310,75 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 0)
   }
 
-  @Test("Fresh ongoing blocks conflicting retained end; clearing it needs two new ends; other rooms do not block")
+  @Test(
+    "Fresh ongoing blocks conflicting retained end; clearing it needs two new ends; other rooms do not block"
+  )
   func retainedAndGenericReconciliation() {
     var s = Story()
     let call = Self.chrome(.active, url: Self.meetA)
     s.ongoing(call)
     s.press(.yes)
     s.startFinished(.recording(meetingID: UUID()))
-    let target = CallEvidenceReader.RetainedTarget(rule: call.rule, holderPID: call.pid,
+    let target = CallEvidenceReader.RetainedTarget(
+      rule: call.rule, holderPID: call.pid,
       owner: Story.owner(for: call), family: .googleMeet, room: "abc-defg-hij")
     s.observeCall(.ended(family: .googleMeet, room: "abc-defg-hij"), holder: call, retained: target)
     s.read([call])
     s.wait(2)
     s.observeCall(.ended(family: .googleMeet, room: "abc-defg-hij"), holder: call, retained: target)
     s.read([call])
-    #expect(!isEndConfirmation(s.interaction), "fresh same-scope ongoing in another slot prevents end")
+    #expect(
+      !isEndConfirmation(s.interaction), "fresh same-scope ongoing in another slot prevents end")
     #expect(s.stops == 0)
     s.observeCall(.unknown, holder: call)
     s.read([call])
-    #expect(!isEndConfirmation(s.interaction), "clearing the conflict cannot resurrect consumed ended IDs")
+    #expect(
+      !isEndConfirmation(s.interaction), "clearing the conflict cannot resurrect consumed ended IDs"
+    )
     s.observeCall(.ended(family: .googleMeet, room: "abc-defg-hij"), holder: call, retained: target)
     s.read([call])
-    #expect(!isEndConfirmation(s.interaction), "one new end after conflict clearing is insufficient")
+    #expect(
+      !isEndConfirmation(s.interaction), "one new end after conflict clearing is insufficient")
     s.wait(2)
     s.observeCall(.ended(family: .googleMeet, room: "abc-defg-hij"), holder: call, retained: target)
     s.read([call])
-    #expect(isEndConfirmation(s.interaction), "two new scoped page ends qualify consent once ongoing conflict is gone")
-    let other = CallEvidenceReader.RetainedTarget(rule: call.rule, holderPID: call.pid,
+    #expect(
+      isEndConfirmation(s.interaction),
+      "two new scoped page ends qualify consent once ongoing conflict is gone")
+    let other = CallEvidenceReader.RetainedTarget(
+      rule: call.rule, holderPID: call.pid,
       owner: target.owner, family: .googleMeet, room: "xyz-wxyz-xyz")
-    s.observeCall(.ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"), holder: call, retained: other)
+    s.observeCall(
+      .ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"), holder: call, retained: other)
     s.read([call])
-    #expect(isEndConfirmation(s.interaction), "another room's ongoing does not withdraw this recording's consent")
+    #expect(
+      isEndConfirmation(s.interaction),
+      "another room's ongoing does not withdraw this recording's consent")
     s.observeCall(.unknown, holder: call)
     s.read([call])
-    #expect(isEndConfirmation(s.interaction), "once qualified, uncertainty cannot erase unanswered consent")
+    #expect(
+      isEndConfirmation(s.interaction),
+      "once qualified, uncertainty cannot erase unanswered consent")
     #expect(s.stops == 0)
   }
 
-  @Test("Wrong room, family or process birth cannot end the established call", arguments: [0, 1, 2])
+  @Test(
+    "Wrong room, family or process birth cannot end the established call", arguments: [0, 1, 2])
   func wrongEndAttribution(kind: Int) {
     var s = Story()
     let call = Self.chrome(.active, url: Self.meetA)
     s.ongoing(call)
     s.press(.yes)
     s.startFinished(.recording(meetingID: UUID()))
-    let value: CallEvidenceReader.Continuity = kind == 0
+    let value: CallEvidenceReader.Continuity =
+      kind == 0
       ? .ended(family: .googleMeet, room: "xyz-wxyz-xyz")
       : .ended(family: kind == 1 ? .zoom : .googleMeet, room: "abc-defg-hij")
-    let owner = kind == 2 ? CallEvidenceReader.AppRun(pid: call.pid,
-      bundleIdentifier: "test.200", birthSeconds: 2, birthMicroseconds: 0) : nil
+    let owner =
+      kind == 2
+      ? CallEvidenceReader.AppRun(
+        pid: call.pid,
+        bundleIdentifier: "test.200", birthSeconds: 2, birthMicroseconds: 0) : nil
     for _ in 0..<2 {
       s.wait(2)
       s.observeCall(value, holder: call, owner: owner)
@@ -343,7 +388,8 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 0)
   }
 
-  @Test("Unknown cannot renew Not now; a determinate mic-use edge after cooldown can",
+  @Test(
+    "Unknown cannot renew Not now; a determinate mic-use edge after cooldown can",
     arguments: [0, 1, 2])
   func declinedCallSurvivesMicrophoneLoss(kind: Int) {
     var s = Story()
@@ -384,7 +430,8 @@ struct CallDetectionPolicyTests {
     #expect(tip.interaction == .none)
   }
 
-  @Test("Global interval starts at actual display; deferred proof is checked before another question")
+  @Test(
+    "Global interval starts at actual display; deferred proof is checked before another question")
   func globalQuestionIntervalAndDeferredProof() {
     var s = Story()
     s.dictation = true
@@ -458,10 +505,14 @@ struct CallDetectionPolicyTests {
     var s = Story()
     let call = Self.zoom(.active)
     s.ongoing(call)
-    guard case .ask(let first, _, _) = s.interaction else { Issue.record("no question"); return }
+    guard case .ask(let first, _, _) = s.interaction else {
+      Issue.record("no question")
+      return
+    }
     s.observeCall(.ended(family: .zoom, room: "w"), holder: call)
     s.read([Self.zoom(.inactive)])
-    let replacement = CallEvidenceReader.AppRun(pid: call.pid, bundleIdentifier: "test.100",
+    let replacement = CallEvidenceReader.AppRun(
+      pid: call.pid, bundleIdentifier: "test.100",
       birthSeconds: 2, birthMicroseconds: 0)
     s.observeCall(.ongoing(family: .zoom, room: "w"), holder: call, owner: replacement)
     s.read([call])
@@ -470,7 +521,10 @@ struct CallDetectionPolicyTests {
     s.read([Self.zoom(.inactive)])
     s.observeCall(.ongoing(family: .zoom, room: "w"), holder: call, owner: replacement)
     s.ready([call])
-    guard case .ask(let second, _, _) = s.interaction else { Issue.record("no replacement question"); return }
+    guard case .ask(let second, _, _) = s.interaction else {
+      Issue.record("no replacement question")
+      return
+    }
     #expect(first != second)
     s.press(.yes)
     s.startFinished(.recording(meetingID: UUID()))
@@ -482,7 +536,8 @@ struct CallDetectionPolicyTests {
 
   // #4249: the `.inactive` row moved to `browserReleaseStartsCountdown`: a browser that releases
   // the microphone now ends its linked call by founder decision. Unknown input keeps this contract.
-  @Test("An old same-room browser page end never stops a recording without an answer",
+  @Test(
+    "An old same-room browser page end never stops a recording without an answer",
     arguments: [Policy.Input.active, .unknown])
   func unansweredBrowserPageEndNeverStopsRecording(microphone: Policy.Input) {
     var s = Story()
@@ -499,25 +554,35 @@ struct CallDetectionPolicyTests {
     s.wait(0.5)
     s.observeCall(.ongoing(family: .googleMeet, room: "abc-defg-hij"), holder: call)
     s.read([call])
-    let oldPage = Policy.Holder(pid: call.pid, rule: call.rule, input: microphone,
+    let oldPage = Policy.Holder(
+      pid: call.pid, rule: call.rule, input: microphone,
       evidence: CallEvidenceReader.Evidence.none)
     end(&s, [oldPage], call: call)
     s.hold([oldPage], for: Policy.countdownLength + Policy.promptTimeout)
-    #expect(s.stops == 0, "a page-end heading is not permission to stop a possibly live browser call")
+    #expect(
+      s.stops == 0, "a page-end heading is not permission to stop a possibly live browser call")
     #expect(s.meeting == .recording(meetingID: recording))
   }
 
-  @Test("Browser end consent persists through silence, stale proof, busy work and wake",
+  @Test(
+    "Browser end consent persists through silence, stale proof, busy work and wake",
     arguments: ["silence", "unknown", "busy", "wake"])
   func browserConsentPersists(kind: String) throws {
     var s = recordingBrowser()
     let call = Self.chrome(.active, url: Self.meetA)
     end(&s, [call], call: call)
-    guard case .endConfirmation = s.interaction else { Issue.record("no end consent"); return }
+    guard case .endConfirmation = s.interaction else {
+      Issue.record("no end consent")
+      return
+    }
     let token = s.policy.token
     switch kind {
-    case "unknown": s.observeCall(.unknown, holder: call); s.read([Self.chromeUnknown(.inactive)])
-    case "busy": s.meeting = .busy; s.step()
+    case "unknown":
+      s.observeCall(.unknown, holder: call)
+      s.read([Self.chromeUnknown(.inactive)])
+    case "busy":
+      s.meeting = .busy
+      s.step()
     case "wake": s.policy.noteWakeOrRestart(at: s.now)
     default: break
     }
@@ -525,8 +590,11 @@ struct CallDetectionPolicyTests {
     s.step()
     #expect(s.stops == 0)
     if case .endConfirmation = s.interaction {} else { Issue.record("consent expired") }
-    if kind != "wake" { #expect(s.policy.token == token, "uncertainty never replays presentation") }
-    else { #expect(s.policy.token != token, "wake invalidates captured answers") }
+    if kind != "wake" {
+      #expect(s.policy.token == token, "uncertainty never replays presentation")
+    } else {
+      #expect(s.policy.token != token, "wake invalidates captured answers")
+    }
   }
 
   @Test("Only explicit browser Stop dispatches once, without a new Start answer")
@@ -549,7 +617,8 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 1)
   }
 
-  @Test("Browser Keep and dismissal survive old end pages and later live proof",
+  @Test(
+    "Browser Keep and dismissal survive old end pages and later live proof",
     arguments: [Policy.Button.keepRecording, .close])
   func browserConsentKeep(button: Policy.Button) {
     var s = recordingBrowser()
@@ -566,21 +635,28 @@ struct CallDetectionPolicyTests {
     #expect(s.answers == answers)
   }
 
-  @Test("Fresh ongoing browser proof withdraws consent; captured Stop cannot affect a new UUID",
+  @Test(
+    "Fresh ongoing browser proof withdraws consent; captured Stop cannot affect a new UUID",
     arguments: [false, true])
   func browserConsentInvalidation(newRecording: Bool) {
     var s = recordingBrowser()
     let call = Self.chrome(.active, url: Self.meetA)
     end(&s, [call], call: call)
     let oldToken = s.policy.token
-    if newRecording { s.meeting = .recording(meetingID: UUID()); s.step() }
-    else { s.observeCall(.ongoing(family: .googleMeet, room: "abc-defg-hij"), holder: call); s.read([call]) }
+    if newRecording {
+      s.meeting = .recording(meetingID: UUID())
+      s.step()
+    } else {
+      s.observeCall(.ongoing(family: .googleMeet, room: "abc-defg-hij"), holder: call)
+      s.read([call])
+    }
     #expect(s.interaction == .none)
     s.press(.stopRecording, token: oldToken)
     #expect(s.stops == 0)
   }
 
-  @Test("Disabling detection or its browser clears consent without stopping or accepting an old answer",
+  @Test(
+    "Disabling detection or its browser clears consent without stopping or accepting an old answer",
     arguments: [false, true])
   func browserConsentDisabled(appOnly: Bool) {
     var s = recordingBrowser()
@@ -594,7 +670,8 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 0)
   }
 
-  @Test("Switch has priority over pending browser consent, which returns after No or timeout",
+  @Test(
+    "Switch has priority over pending browser consent, which returns after No or timeout",
     arguments: [false, true])
   func browserConsentSwitchPriority(timeout: Bool) {
     var s = recordingBrowser()
@@ -608,13 +685,25 @@ struct CallDetectionPolicyTests {
     #expect(isSwitch(s.interaction))
     s.press(.stopRecording)
     #expect(s.stops == 0)
-    if timeout { s.wait(Policy.promptTimeout); s.step() } else { s.press(.no) }
-    if case .endConfirmation = s.interaction {} else { Issue.record("pending recording consent lost") }
+    if timeout {
+      s.wait(Policy.promptTimeout)
+      s.step()
+    } else {
+      s.press(.no)
+    }
+    if case .endConfirmation = s.interaction {
+    } else {
+      Issue.record("pending recording consent lost")
+    }
     #expect(s.stops == 0)
   }
 
-  @Test("A frozen manual browser Start survives only its matching uncertain page end",
-    arguments: ["matching", "foreignRoom", "foreignFamily", "changedRun", "stale", "off", "wake", "newRequest"])
+  @Test(
+    "A frozen manual browser Start survives only its matching uncertain page end",
+    arguments: [
+      "matching", "foreignRoom", "foreignFamily", "changedRun", "stale", "off", "wake",
+      "newRequest",
+    ])
   func browserManualEndDuringStart(kind: String) {
     var s = Story()
     let call = Self.chrome(.active, url: Self.meetA)
@@ -622,12 +711,19 @@ struct CallDetectionPolicyTests {
     let request = s.acceptManual()
     end(&s, [call], call: call)
     switch kind {
-    case "foreignRoom": s.observeCall(.ended(family: .googleMeet, room: "xyz-wxyz-xyz"), holder: call)
+    case "foreignRoom":
+      s.observeCall(.ended(family: .googleMeet, room: "xyz-wxyz-xyz"), holder: call)
     case "foreignFamily": s.observeCall(.ended(family: .teams, room: "abc-defg-hij"), holder: call)
-    case "changedRun": s.observeCall(.ended(family: .googleMeet, room: "abc-defg-hij"), holder: call,
-      owner: .init(pid: call.pid, bundleIdentifier: "test.200", birthSeconds: 2, birthMicroseconds: 0))
+    case "changedRun":
+      s.observeCall(
+        .ended(family: .googleMeet, room: "abc-defg-hij"), holder: call,
+        owner: .init(
+          pid: call.pid, bundleIdentifier: "test.200", birthSeconds: 2, birthMicroseconds: 0))
     case "stale": s.wait(Policy.staleAfter + 1)
-    case "off": s.mode = .off; s.step(); s.mode = .ask
+    case "off":
+      s.mode = .off
+      s.step()
+      s.mode = .ask
     case "wake": s.policy.noteWakeOrRestart(at: s.now)
     case "newRequest": _ = s.acceptManual(generation: 2)
     default: break
@@ -638,7 +734,10 @@ struct CallDetectionPolicyTests {
     s.settleManual(request, recordingID: recording)
     if kind == "matching" {
       end(&s, [call], call: call)
-      if case .endConfirmation = s.interaction {} else { Issue.record("frozen matching candidate lost") }
+      if case .endConfirmation = s.interaction {
+      } else {
+        Issue.record("frozen matching candidate lost")
+      }
       s.press(.stopRecording)
       #expect(s.stops == 1)
     } else {
@@ -648,11 +747,13 @@ struct CallDetectionPolicyTests {
     #expect(s.starts.isEmpty)
   }
 
-  @Test("Every browser rule treats service page ends as consent, never an automatic timer",
+  @Test(
+    "Every browser rule treats service page ends as consent, never an automatic timer",
     arguments: CallAppCatalog.Browser.allCases, [CallAppFamily.googleMeet, .teams, .zoom])
   func allBrowserPageEndsRequireConsent(browser: CallAppCatalog.Browser, family: CallAppFamily) {
     var s = Story()
-    let call = Policy.Holder(pid: 200, rule: .browser(browser), input: .active,
+    let call = Policy.Holder(
+      pid: 200, rule: .browser(browser), input: .active,
       evidence: .call(family: family, room: "browser-room"))
     s.ongoing(call)
     s.press(.yes)
@@ -666,7 +767,8 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 1)
   }
 
-  @Test("An uncertain page end cannot cancel an already running detected browser Start",
+  @Test(
+    "An uncertain page end cannot cancel an already running detected browser Start",
     arguments: [Policy.Mode.ask, .startByItself])
   func browserEndDoesNotCancelStart(mode: Policy.Mode) {
     var s = Story()
@@ -682,7 +784,8 @@ struct CallDetectionPolicyTests {
     #expect(isEndConfirmation(s.interaction) && s.stops == 0)
   }
 
-  @Test("A late explicit-stop completion cannot claim a newer recording or reset policy",
+  @Test(
+    "A late explicit-stop completion cannot claim a newer recording or reset policy",
     arguments: [false, true])
   func browserStopCompletionIsolation(reset: Bool) {
     var s = recordingBrowser()
@@ -690,7 +793,11 @@ struct CallDetectionPolicyTests {
     end(&s, [call], call: call)
     s.press(.stopRecording)
     #expect(s.stops == 1)
-    if reset { s.mode = .off; s.step(); s.mode = .ask }
+    if reset {
+      s.mode = .off
+      s.step()
+      s.mode = .ask
+    }
     s.stopFinished(meetingAfter: .recording(meetingID: UUID()))
     #expect(s.interaction == .none && s.stops == 1)
   }
@@ -707,20 +814,26 @@ struct CallDetectionPolicyTests {
     s.meeting = .recording(meetingID: id)
     s.settleManual(request, recordingID: id)
     end(&s)
-    #expect(isCountdown(s.interaction), "only scoped Zoom end, not foreign-family uncertainty, owns its end")
+    #expect(
+      isCountdown(s.interaction),
+      "only scoped Zoom end, not foreign-family uncertainty, owns its end")
     s.hold([Self.zoom(.inactive)], for: Policy.countdownLength)
     #expect(s.stops == 1)
     #expect(s.commands.contains { if case .stop(_, id, _) = $0 { true } else { false } })
   }
 
-  @Test("An old Stop cannot regain presentation after a newer recording has come and gone",
+  @Test(
+    "An old Stop cannot regain presentation after a newer recording has come and gone",
     arguments: [false, true])
   func stopCompletionChangeBack(native: Bool) {
     var s = native ? recordingZoom() : recordingBrowser()
     let call = native ? Self.zoom(.active) : Self.chrome(.active, url: Self.meetA)
     end(&s, [call], call: call)
-    if native { s.hold([Self.zoom(.inactive)], for: Policy.countdownLength) }
-    else { s.press(.stopRecording) }
+    if native {
+      s.hold([Self.zoom(.inactive)], for: Policy.countdownLength)
+    } else {
+      s.press(.stopRecording)
+    }
     #expect(s.stops == 1)
     s.meeting = .recording(meetingID: UUID())
     s.step()
@@ -728,11 +841,13 @@ struct CallDetectionPolicyTests {
     s.step()
     #expect(s.interaction == .none)
     s.stopFinished()
-    #expect(s.interaction == .none, "an old Stop has no presentation authority after a newer recording")
+    #expect(
+      s.interaction == .none, "an old Stop has no presentation authority after a newer recording")
     #expect(s.stops == 1)
   }
 
-  @Test("A newer menu Start retires an old Switch's Start and fallback notice",
+  @Test(
+    "A newer menu Start retires an old Switch's Start and fallback notice",
     arguments: [false, true])
   func newerManualStartRetiresPendingSwitch(unknownAtCompletion: Bool) {
     var s = recordingZoom()
@@ -760,12 +875,16 @@ struct CallDetectionPolicyTests {
     #expect(s.interaction == .none, "an old Switch cannot regain a stopped offer either")
   }
 
-  @Test("Turning a native app Off relinquishes automatic end ownership",
+  @Test(
+    "Turning a native app Off relinquishes automatic end ownership",
     arguments: [false, true])
   func nativeAppOffCancelsCountdown(alreadyCountingDown: Bool) {
     var s = recordingZoom()
     let recording = s.meeting
-    if alreadyCountingDown { end(&s); #expect(isCountdown(s.interaction)) }
+    if alreadyCountingDown {
+      end(&s)
+      #expect(isCountdown(s.interaction))
+    }
     s.appsOff = ["zoom"]
     s.step()
     #expect(!isCountdown(s.interaction), "Off cancels an existing countdown")
@@ -782,14 +901,16 @@ struct CallDetectionPolicyTests {
     return s
   }
 
-  @Test("A verified replacement source gets its own idle episode without borrowing an obsolete Yes",
+  @Test(
+    "A verified replacement source gets its own idle episode without borrowing an obsolete Yes",
     arguments: [false, true])
   func verifiedSourceReplacesOwnerlessIdleEpisode(offered: Bool) throws {
     var s = Story()
     let call = Self.zoom(.active)
     let original = Policy.Source(id: 41, pid: call.pid, rule: call.rule)
     let replacement = Policy.Source(id: 42, pid: call.pid, rule: call.rule)
-    let owner = CallEvidenceReader.AppRun(pid: call.pid, bundleIdentifier: "us.zoom.xos",
+    let owner = CallEvidenceReader.AppRun(
+      pid: call.pid, bundleIdentifier: "us.zoom.xos",
       birthSeconds: 1, birthMicroseconds: 0)
     s.observeCall(.unknown, holder: call, sourceObservation: (original, nil))
     s.read([call])
@@ -804,23 +925,29 @@ struct CallDetectionPolicyTests {
     // Discovery replaced the Core Audio object without changing its PID. A current frame
     // contains the new source only, not the historical source retained in the episode.
     s.sources = [replacement]
-    s.observeCall(.ongoing(family: .zoom, room: "w"), holder: call,
+    s.observeCall(
+      .ongoing(family: .zoom, room: "w"), holder: call,
       sourceObservation: (replacement, owner))
     s.read([call])
-    let current = try #require(s.policy.episodes.first { $0.id != oldEpisode && $0.owner == owner },
+    let current = try #require(
+      s.policy.episodes.first { $0.id != oldEpisode && $0.owner == owner },
       "a verified replacement must not stay trapped in an obsolete ownerless idle episode")
     #expect(!s.policy.episodes.contains { $0.id == oldEpisode })
     #expect(current.sources == [replacement])
     #expect(s.interaction == .none, "source replacement is not a fresh microphone-app opportunity")
     s.press(.yes, token: oldToken)
-    #expect(s.starts.isEmpty && s.stops == 0, "an obsolete captured Yes cannot start or switch the replacement")
+    #expect(
+      s.starts.isEmpty && s.stops == 0,
+      "an obsolete captured Yes cannot start or switch the replacement")
 
     let request = s.acceptManual()
     let recording = UUID()
     s.meeting = .recording(meetingID: recording)
     s.settleManual(request, recordingID: recording)
     end(&s, [Self.zoom(.inactive)], call: call, sourceObservation: (replacement, owner))
-    #expect(isCountdown(s.interaction), "the replacement's real ownership supports the matching manual fallback")
+    #expect(
+      isCountdown(s.interaction),
+      "the replacement's real ownership supports the matching manual fallback")
     s.hold([Self.zoom(.inactive)], for: Policy.countdownLength)
     #expect(s.commands.contains { if case .stop(_, recording, _) = $0 { true } else { false } })
     #expect(s.starts.isEmpty)
@@ -830,7 +957,8 @@ struct CallDetectionPolicyTests {
     case sameSource, coexistingSource, ambiguousReplacement, unverifiedReplacement, recording
   }
 
-  @Test("Source uncertainty, coexistence and recordings cannot be retired as obsolete idle offers",
+  @Test(
+    "Source uncertainty, coexistence and recordings cannot be retired as obsolete idle offers",
     arguments: OwnerlessSourceGuard.allCases)
   func ownerlessSourceTransitionGuards(kind: OwnerlessSourceGuard) throws {
     var s = Story()
@@ -846,25 +974,34 @@ struct CallDetectionPolicyTests {
     }
     let oldToken = s.policy.token
     let nextCall = Self.zoom(.active, pid: kind == .coexistingSource ? call.pid + 1 : call.pid)
-    let nextSource = kind == .sameSource ? original
+    let nextSource =
+      kind == .sameSource
+      ? original
       : Policy.Source(id: 42, pid: nextCall.pid, rule: nextCall.rule)
-    let nextOwner: CallEvidenceReader.AppRun? = kind == .unverifiedReplacement ? nil
-      : .init(pid: nextCall.pid, bundleIdentifier: "us.zoom.xos", birthSeconds: 1, birthMicroseconds: 0)
+    let nextOwner: CallEvidenceReader.AppRun? =
+      kind == .unverifiedReplacement
+      ? nil
+      : .init(
+        pid: nextCall.pid, bundleIdentifier: "us.zoom.xos", birthSeconds: 1, birthMicroseconds: 0)
     s.sources = kind == .coexistingSource ? [original, nextSource] : [nextSource]
-    s.observeCall(kind == .unverifiedReplacement ? .unknown : .ongoing(family: .zoom, room: "w"),
+    s.observeCall(
+      kind == .unverifiedReplacement ? .unknown : .ongoing(family: .zoom, room: "w"),
       holder: nextCall, sourceObservation: (nextSource, nextOwner))
-    s.read(kind == .coexistingSource ? [call, nextCall] : [nextCall],
+    s.read(
+      kind == .coexistingSource ? [call, nextCall] : [nextCall],
       ambiguous: kind == .ambiguousReplacement)
     let current = try #require(s.policy.episodes.first { $0.id == oldEpisode })
     #expect(s.policy.episodes.count == 1)
     #expect(current.sources == [original])
-    #expect(s.policy.token == oldToken, "uncertainty or compatible ownership does not renew the question")
+    #expect(
+      s.policy.token == oldToken, "uncertainty or compatible ownership does not renew the question")
     if kind == .sameSource {
       #expect(current.owner == nextOwner)
       s.press(.yes, token: oldToken)
       #expect(s.starts == [.zoom], "same-source owner adoption preserves the original valid Yes")
     } else {
-      #expect(current.owner == nil, "an unrelated or uncertain source cannot silently supply ownership")
+      #expect(
+        current.owner == nil, "an unrelated or uncertain source cannot silently supply ownership")
       if kind == .recording {
         #expect(s.meeting == .recording(meetingID: recording))
         #expect(s.starts == [.zoom] && s.stops == 0)
@@ -880,7 +1017,8 @@ struct CallDetectionPolicyTests {
     let call = Self.zoom(.active)
     let original = Policy.Source(id: 41, pid: call.pid, rule: call.rule)
     let replacement = Policy.Source(id: 42, pid: call.pid, rule: call.rule)
-    let owner = CallEvidenceReader.AppRun(pid: call.pid, bundleIdentifier: "us.zoom.xos",
+    let owner = CallEvidenceReader.AppRun(
+      pid: call.pid, bundleIdentifier: "us.zoom.xos",
       birthSeconds: 1, birthMicroseconds: 0)
     s.observeCall(.unknown, holder: call, sourceObservation: (original, nil))
     s.ready([call])
@@ -889,7 +1027,8 @@ struct CallDetectionPolicyTests {
     let unrelated = UUID()
     s.meeting = .recording(meetingID: unrelated)
     s.sources = [replacement]
-    s.observeCall(.ongoing(family: .zoom, room: "w"), holder: call,
+    s.observeCall(
+      .ongoing(family: .zoom, room: "w"), holder: call,
       sourceObservation: (replacement, owner))
     s.read([call])
     #expect(!s.policy.episodes.contains { $0.id == oldEpisode })
@@ -899,7 +1038,9 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 0 && s.starts.isEmpty)
   }
 
-  @Test("A timed-out native Ask can link the matching manual fallback once, without another Start or Yes")
+  @Test(
+    "A timed-out native Ask can link the matching manual fallback once, without another Start or Yes"
+  )
   func timedOutManualFallbackLinks() {
     var s = Story()
     let call = Self.zoom(.active)
@@ -923,11 +1064,14 @@ struct CallDetectionPolicyTests {
     #expect(s.starts.isEmpty)
   }
 
-  @Test("A browser hand start links on independent room proof, never on its URL alone", arguments: [true, false])
+  @Test(
+    "A browser hand start links on independent room proof, never on its URL alone",
+    arguments: [true, false])
   func browserManualProofRequired(ongoing: Bool) {
     var s = Story()
     let call = Self.chrome(.active, url: Self.meetA)
-    s.observeCall(ongoing ? .ongoing(family: .googleMeet, room: "abc-defg-hij") : .unknown, holder: call)
+    s.observeCall(
+      ongoing ? .ongoing(family: .googleMeet, room: "abc-defg-hij") : .unknown, holder: call)
     s.ready([call])
     let request = s.acceptManual(route: .history)
     let id = UUID()
@@ -946,7 +1090,8 @@ struct CallDetectionPolicyTests {
     #expect(s.starts.isEmpty)
   }
 
-  @Test("A call or browser room identified after acceptance cannot borrow earlier microphone activity",
+  @Test(
+    "A call or browser room identified after acceptance cannot borrow earlier microphone activity",
     arguments: [true, false])
   func lateCallCannotBecomeManualCandidate(browser: Bool) {
     var s = Story()
@@ -963,7 +1108,8 @@ struct CallDetectionPolicyTests {
     let id = UUID()
     s.meeting = .recording(meetingID: id)
     s.settleManual(request, recordingID: id)
-    let inactive = Policy.Holder(pid: call.pid, rule: call.rule, input: .inactive, evidence: call.evidence)
+    let inactive = Policy.Holder(
+      pid: call.pid, rule: call.rule, input: .inactive, evidence: call.evidence)
     end(&s, [inactive], call: call)
     #expect(!isCountdown(s.interaction) && s.stops == 0)
     #expect(s.meeting == .recording(meetingID: id))
@@ -987,14 +1133,16 @@ struct CallDetectionPolicyTests {
     #expect(s.meeting == .recording(meetingID: id))
   }
 
-  @Test("End/new call, changed run, feature reset, wake and app disable invalidate a frozen fallback",
+  @Test(
+    "End/new call, changed run, feature reset, wake and app disable invalidate a frozen fallback",
     arguments: [0, 1, 2, 3, 4])
   func frozenManualInvalidation(kind: Int) {
     var s = Story()
     let call = Self.zoom(.active)
     s.ongoing(call)
     let request = s.acceptManual()
-    let replacement = CallEvidenceReader.AppRun(pid: call.pid, bundleIdentifier: "test.100",
+    let replacement = CallEvidenceReader.AppRun(
+      pid: call.pid, bundleIdentifier: "test.100",
       birthSeconds: 2, birthMicroseconds: 0)
     switch kind {
     case 0:
@@ -1017,7 +1165,8 @@ struct CallDetectionPolicyTests {
     if kind == 3 { s.wait(Policy.wakeHoldoff) }
     for _ in 0..<2 {
       s.wait(2)
-      s.observeCall(.ended(family: .zoom, room: "w"), holder: call,
+      s.observeCall(
+        .ended(family: .zoom, room: "w"), holder: call,
         owner: kind == 1 ? replacement : nil)
       s.read([Self.zoom(.inactive)])
     }
@@ -1128,9 +1277,11 @@ struct CallDetectionPolicyTests {
     s.ready([b])
     s.observeCall(.unknown, holder: b)
     let owner = Story.owner(for: a)
-    let targetA = CallEvidenceReader.RetainedTarget(rule: a.rule, holderPID: a.pid,
+    let targetA = CallEvidenceReader.RetainedTarget(
+      rule: a.rule, holderPID: a.pid,
       owner: owner, family: .googleMeet, room: "abc-defg-hij")
-    let targetB = CallEvidenceReader.RetainedTarget(rule: b.rule, holderPID: b.pid,
+    let targetB = CallEvidenceReader.RetainedTarget(
+      rule: b.rule, holderPID: b.pid,
       owner: owner, family: .googleMeet, room: "xyz-wxyz-xyz")
     s.observeCall(.ongoing(family: .googleMeet, room: "abc-defg-hij"), holder: a, retained: targetA)
     s.observeCall(.ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"), holder: b, retained: targetB)
@@ -1149,7 +1300,8 @@ struct CallDetectionPolicyTests {
     #expect(s.meeting == .recording(meetingID: id))
   }
 
-  @Test("Wake holdoff keeps a newly accepted manual start manual and still retires its old question")
+  @Test(
+    "Wake holdoff keeps a newly accepted manual start manual and still retires its old question")
   func manualAcceptanceDuringWakeStaysManual() {
     var s = Story()
     s.ongoing(Self.zoom(.active))
@@ -1167,9 +1319,12 @@ struct CallDetectionPolicyTests {
 
   @Test("Legacy microphone frames provide no invented independent call observations")
   func legacyFrameHasNoContinuity() {
-    let frame = Policy.Reading(sequence: 7, takenAt: Date(timeIntervalSince1970: 100),
-      complete: true, holders: [
-        .init(pid: 1, rule: .callWindow(.zoom), input: .inactive,
+    let frame = Policy.Reading(
+      sequence: 7, takenAt: Date(timeIntervalSince1970: 100),
+      complete: true,
+      holders: [
+        .init(
+          pid: 1, rule: .callWindow(.zoom), input: .inactive,
           evidence: .call(family: .zoom, room: "same-call"))
       ])
     #expect(frame.sources.isEmpty)
@@ -1180,19 +1335,26 @@ struct CallDetectionPolicyTests {
   @Test("Read-only retained membership distinguishes browser rooms")
   func trackedRetainedRoomMembership() {
     var story = Story()
-    story.read([.init(pid: 1, rule: .browser(.chrome), input: .active,
-      evidence: .call(family: .googleMeet, room: "abc-defg-hij"))])
-    let owner = CallEvidenceReader.AppRun(pid: 2, bundleIdentifier: "com.google.Chrome",
+    story.read([
+      .init(
+        pid: 1, rule: .browser(.chrome), input: .active,
+        evidence: .call(family: .googleMeet, room: "abc-defg-hij"))
+    ])
+    let owner = CallEvidenceReader.AppRun(
+      pid: 2, bundleIdentifier: "com.google.Chrome",
       birthSeconds: 100, birthMicroseconds: 1)
-    let known = CallEvidenceReader.RetainedTarget(rule: .browser(.chrome), holderPID: 1,
+    let known = CallEvidenceReader.RetainedTarget(
+      rule: .browser(.chrome), holderPID: 1,
       owner: owner, family: .googleMeet, room: "abc-defg-hij")
-    let other = CallEvidenceReader.RetainedTarget(rule: .browser(.chrome), holderPID: 1,
+    let other = CallEvidenceReader.RetainedTarget(
+      rule: .browser(.chrome), holderPID: 1,
       owner: owner, family: .googleMeet, room: "xyz-wxyz-xyz")
     #expect(story.policy.isTracking(known))
     #expect(!story.policy.isTracking(other))
   }
 
-  @Test("Refresh projections retain the switch operation's intended call after its question changes")
+  @Test(
+    "Refresh projections retain the switch operation's intended call after its question changes")
   func refreshTargetFollowsOperationNotNewQuestion() throws {
     var story = Story()
     story.meeting = .recording(meetingID: UUID())
@@ -1204,8 +1366,11 @@ struct CallDetectionPolicyTests {
     let captured = try #require(story.policy.refreshTarget(operation: operation))
     #expect(captured.family == .zoom && captured.rule == .callWindow(.zoom))
     #expect(!story.policy.isCurrent(question))
-    story.read([.init(pid: 2, rule: .callApp(.teams), input: .active,
-      evidence: .call(family: .teams, room: "another-call"))])
+    story.read([
+      .init(
+        pid: 2, rule: .callApp(.teams), input: .active,
+        evidence: .call(family: .teams, room: "another-call"))
+    ])
     #expect(story.policy.refreshTarget(operation: operation) == captured)
     #expect(story.policy.isCurrent(captured))
   }
@@ -1215,15 +1380,21 @@ struct CallDetectionPolicyTests {
     func independentObservationUpdatesSameMicrophoneFrame() {
       let at = Date(timeIntervalSince1970: 100)
       let source = Policy.Source(id: 3, pid: 1, rule: .callWindow(.zoom))
-      let previous = Policy.ContinuityObservation(id: 41, source: source,
+      let previous = Policy.ContinuityObservation(
+        id: 41, source: source,
         beganAt: at.addingTimeInterval(-1), completedAt: at, owner: nil, value: .unknown)
       var policy = Policy()
-      policy.observe(.init(sequence: 7, takenAt: at, complete: true, holders: [], ambiguous: false,
-        sources: [source], continuity: [previous], pendingSources: [source]))
-      let completed = Policy.ContinuityObservation(id: 42, source: source, beganAt: at,
+      policy.observe(
+        .init(
+          sequence: 7, takenAt: at, complete: true, holders: [], ambiguous: false,
+          sources: [source], continuity: [previous], pendingSources: [source]))
+      let completed = Policy.ContinuityObservation(
+        id: 42, source: source, beganAt: at,
         completedAt: at.addingTimeInterval(1), owner: nil, value: .unknown)
-      policy.observe(.init(sequence: 7, takenAt: at, complete: true, holders: [], ambiguous: false,
-        sources: [source], continuity: [completed], pendingSources: []))
+      policy.observe(
+        .init(
+          sequence: 7, takenAt: at, complete: true, holders: [], ambiguous: false,
+          sources: [source], continuity: [completed], pendingSources: []))
       #expect(policy.inputForTesting?.sequence == 7)
       #expect(policy.inputForTesting?.takenAt == at)
       #expect(policy.inputForTesting?.continuity == [completed])
@@ -1256,25 +1427,35 @@ struct CallDetectionPolicyTests {
     var wordsHealthy = false
 
     /// Explicit test facts, never inferred from microphone state or absent windows.
-    mutating func observeCall(_ value: CallEvidenceReader.Continuity, holder: Policy.Holder,
+    mutating func observeCall(
+      _ value: CallEvidenceReader.Continuity, holder: Policy.Holder,
       owner: CallEvidenceReader.AppRun? = nil,
       retained: CallEvidenceReader.RetainedTarget? = nil,
-      sourceObservation: SourceObservation? = nil) {
-      let source = sourceObservation?.source ?? Policy.Source(id: Int(holder.pid), pid: holder.pid, rule: holder.rule)
+      sourceObservation: SourceObservation? = nil
+    ) {
+      let source =
+        sourceObservation?.source
+        ?? Policy.Source(id: Int(holder.pid), pid: holder.pid, rule: holder.rule)
       if !sources.contains(source) { sources.append(source) }
       // An explicit observation preserves nil attribution. Omitted observations keep the
       // original fixture defaults for the older stories.
       let run: CallEvidenceReader.AppRun?
-      if let sourceObservation { run = sourceObservation.owner }
-      else { run = owner ?? Self.owner(for: holder) }
+      if let sourceObservation {
+        run = sourceObservation.owner
+      } else {
+        run = owner ?? Self.owner(for: holder)
+      }
       observations.removeAll { $0.source == source && $0.retainedTarget == retained }
-      observations.append(.init(id: nextObservation, source: source, beganAt: now,
-        completedAt: now, owner: run, value: value, retainedTarget: retained))
+      observations.append(
+        .init(
+          id: nextObservation, source: source, beganAt: now,
+          completedAt: now, owner: run, value: value, retainedTarget: retained))
       nextObservation += 1
     }
 
     static func owner(for holder: Policy.Holder) -> CallEvidenceReader.AppRun {
-      .init(pid: holder.pid, bundleIdentifier: "test.\(holder.pid)",
+      .init(
+        pid: holder.pid, bundleIdentifier: "test.\(holder.pid)",
         birthSeconds: 1, birthMicroseconds: 0)
     }
 
@@ -1288,7 +1469,8 @@ struct CallDetectionPolicyTests {
     /// An explicitly attributed ongoing call, used only by stories that exercise independent end.
     mutating func ongoing(_ holder: Policy.Holder) {
       guard case .call(let family, let room)? = holder.evidence else {
-        Issue.record("ongoing fixture requires explicit call evidence"); return
+        Issue.record("ongoing fixture requires explicit call evidence")
+        return
       }
       observeCall(.ongoing(family: family, room: room), holder: holder)
       ready([holder])
@@ -1310,7 +1492,8 @@ struct CallDetectionPolicyTests {
       policy.observe(
         .init(
           sequence: sequence, takenAt: now, complete: complete, holders: holders,
-          ambiguous: ambiguous, sources: sources, continuity: observations, pendingSources: pending))
+          ambiguous: ambiguous, sources: sources, continuity: observations, pendingSources: pending)
+      )
       step()
     }
 
@@ -1328,7 +1511,9 @@ struct CallDetectionPolicyTests {
       }
     }
 
-    mutating func acceptManual(generation: Int = 1, route: MeetingEntryPoint = .menu) -> Policy.AcceptedStart {
+    mutating func acceptManual(generation: Int = 1, route: MeetingEntryPoint = .menu)
+      -> Policy.AcceptedStart
+    {
       let request = Policy.AcceptedStart(generation: generation, route: route, acceptedAt: now)
       record(policy.acceptedStart(request, context))
       return request
@@ -1452,15 +1637,20 @@ struct CallDetectionPolicyTests {
   }
 
   /// Two explicit completed UI end observations of the already-established call.
-  func end(_ s: inout Story, _ holders: [Policy.Holder] = [zoom(.inactive)],
-    call: Policy.Holder = zoom(.active), sourceObservation: Story.SourceObservation? = nil) {
+  func end(
+    _ s: inout Story, _ holders: [Policy.Holder] = [zoom(.inactive)],
+    call: Policy.Holder = zoom(.active), sourceObservation: Story.SourceObservation? = nil
+  ) {
     guard case .call(let family, let room)? = call.evidence else {
-      Issue.record("end fixture requires an explicit scoped call"); return
+      Issue.record("end fixture requires an explicit scoped call")
+      return
     }
-    s.observeCall(.ended(family: family, room: room), holder: call, sourceObservation: sourceObservation)
+    s.observeCall(
+      .ended(family: family, room: room), holder: call, sourceObservation: sourceObservation)
     s.read(holders)
     s.wait(2)
-    s.observeCall(.ended(family: family, room: room), holder: call, sourceObservation: sourceObservation)
+    s.observeCall(
+      .ended(family: family, room: room), holder: call, sourceObservation: sourceObservation)
     s.read(holders)
   }
 
@@ -1753,14 +1943,18 @@ struct CallDetectionPolicyTests {
   }
 
   /// Two microphone readings with Zoom released, `seconds` apart.
-  func release(_ s: inout Story, after seconds: TimeInterval = 2, _ holders: [Policy.Holder] = [zoom(.inactive)]) {
+  func release(
+    _ s: inout Story, after seconds: TimeInterval = 2,
+    _ holders: [Policy.Holder] = [zoom(.inactive)]
+  ) {
     s.wait(1)
     s.read(holders)
     s.wait(seconds)
     s.read(holders)
   }
 
-  @Test("#4249: a confirmed microphone release starts the countdown and the deadline stops once",
+  @Test(
+    "#4249: a confirmed microphone release starts the countdown and the deadline stops once",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4249"), arguments: [false, true])
   func releaseStartsCountdown(missing: Bool) {
     var s = armedZoom()
@@ -1799,7 +1993,8 @@ struct CallDetectionPolicyTests {
     #expect(s.interaction == .none && s.stops == 0)
   }
 
-  @Test("#4249: unknown input, a partial or ambiguous reading never confirms a release",
+  @Test(
+    "#4249: unknown input, a partial or ambiguous reading never confirms a release",
     arguments: [0, 1, 2])
   func uncertainReadingsNeverRelease(kind: Int) {
     var s = armedZoom()
@@ -1853,7 +2048,8 @@ struct CallDetectionPolicyTests {
     #expect(isCountdown(s.interaction), "the confirming reading at age 15 s starts it")
   }
 
-  @Test("#4249: unknown or stale window evidence does not cancel a release countdown; ongoing does",
+  @Test(
+    "#4249: unknown or stale window evidence does not cancel a release countdown; ongoing does",
     arguments: [0, 1, 2])
   func releaseCountdownSurvivesWindowUncertainty(kind: Int) {
     var s = armedZoom()
@@ -1924,7 +2120,8 @@ struct CallDetectionPolicyTests {
     #expect(t.stops == 1)
   }
 
-  @Test("#4249: a paused countdown resumes through unknown readings; speech pauses it during unknown",
+  @Test(
+    "#4249: a paused countdown resumes through unknown readings; speech pauses it during unknown",
     arguments: [true, false])
   func pauseFollowsWordsThroughUnknown(pausedFirst: Bool) {
     var t = armedZoom()
@@ -1938,14 +2135,17 @@ struct CallDetectionPolicyTests {
       #expect(t.interaction == .none)
       t.hold([Self.zoom(.unknown)], for: 6)
       #expect(isCountdown(t.interaction), "resumed although the microphone reads unknown")
-      #expect(t.policy.token == hiddenToken, "the same countdown keeps its token, so a hidden card stays hidden")
+      #expect(
+        t.policy.token == hiddenToken,
+        "the same countdown keeps its token, so a hidden card stays hidden")
       t.hold([Self.zoom(.unknown)], for: 8)
       #expect(t.stops == 1)
     } else {
       t.wait(2)
       t.callWordsAt = t.now
       t.read([Self.zoom(.unknown)])
-      #expect(t.interaction == .none && t.stops == 0, "speech pauses it while the microphone is unknown")
+      #expect(
+        t.interaction == .none && t.stops == 0, "speech pauses it while the microphone is unknown")
     }
   }
 
@@ -1957,11 +2157,14 @@ struct CallDetectionPolicyTests {
     s.wait(2)
     s.read([Self.zoom(.active), Self.zoom(.unknown, evidence: nil, pid: 101)])
     #expect(s.interaction == .none, "the call came back")
-    s.hold([Self.zoom(.active), Self.zoom(.unknown, evidence: nil, pid: 101)], for: Policy.countdownLength)
+    s.hold(
+      [Self.zoom(.active), Self.zoom(.unknown, evidence: nil, pid: 101)],
+      for: Policy.countdownLength)
     #expect(s.stops == 0)
   }
 
-  @Test("#4249: an unresolved helper or a changed source identity cannot prove a release",
+  @Test(
+    "#4249: an unresolved helper or a changed source identity cannot prove a release",
     arguments: [false, true])
   func unresolvedSourcesNeverRelease(changedIdentity: Bool) {
     var s = armedZoom()
@@ -2000,7 +2203,8 @@ struct CallDetectionPolicyTests {
     #expect(s.stops == 0, "old window proof was consumed")
   }
 
-  @Test("#4249: Keep or × on Did your call end? re-arms on the next real release",
+  @Test(
+    "#4249: Keep or × on Did your call end? re-arms on the next real release",
     arguments: [Policy.Button.keepRecording, .close])
   func endConfirmationKeepRearms(button: Policy.Button) {
     var s = recordingBrowser()
@@ -2014,7 +2218,8 @@ struct CallDetectionPolicyTests {
     #expect(isCountdown(s.interaction), "a new active-then-release cycle")
   }
 
-  @Test("#4249: Keep on a release countdown keeps the meeting and re-arms on the next real release",
+  @Test(
+    "#4249: Keep on a release countdown keeps the meeting and re-arms on the next real release",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4249"))
   func releaseKeepRearms() {
     var s = armedZoom()
@@ -2092,9 +2297,18 @@ struct CallDetectionPolicyTests {
   @Test("completed unknown, ongoing or stale independent proof restarts the end count")
   func uncertaintyRestartsTheEnd() {
     let breaks: [(inout Story) -> Void] = [
-      { $0.observeCall(.unknown, holder: Self.zoom(.active)); $0.read([], complete: false) },
-      { $0.observeCall(.unknown, holder: Self.zoom(.active)); $0.read([Self.zoom(.inactive)], ambiguous: true) },
-      { $0.observeCall(.ongoing(family: .zoom, room: "w"), holder: Self.zoom(.active)); $0.read([Self.zoom(.unknown)]) },
+      {
+        $0.observeCall(.unknown, holder: Self.zoom(.active))
+        $0.read([], complete: false)
+      },
+      {
+        $0.observeCall(.unknown, holder: Self.zoom(.active))
+        $0.read([Self.zoom(.inactive)], ambiguous: true)
+      },
+      {
+        $0.observeCall(.ongoing(family: .zoom, room: "w"), holder: Self.zoom(.active))
+        $0.read([Self.zoom(.unknown)])
+      },
       { s in
         s.wait(Policy.staleAfter + 1)
         s.step()
@@ -2157,7 +2371,8 @@ struct CallDetectionPolicyTests {
     #expect(s.followed == [.zoom] && s.interaction == .none)
   }
 
-  @Test("#4249: Keep on a window countdown keeps the meeting; old window proof cannot restart it",
+  @Test(
+    "#4249: Keep on a window countdown keeps the meeting; old window proof cannot restart it",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4249"))
   func countdownKeepKeepsRecording() {
     var s = recordingZoom()
@@ -2167,7 +2382,8 @@ struct CallDetectionPolicyTests {
     #expect(s.interaction == .none)
     s.hold([Self.zoom(.inactive)], for: Policy.countdownLength + 4)
     end(&s)
-    #expect(!isCountdown(s.interaction) && s.stops == 0,
+    #expect(
+      !isCountdown(s.interaction) && s.stops == 0,
       "window proof waits for a new active-then-release cycle")
   }
 
@@ -2232,18 +2448,25 @@ struct CallDetectionPolicyTests {
   // MARK: - Stop provenance (#4249)
 
   func lastStopReason(_ s: Story) -> MeetingEndedTelemetry.StopReason? {
-    for command in s.commands.reversed() { if case .stop(_, _, let reason) = command { return reason } }
+    for command in s.commands.reversed() {
+      if case .stop(_, _, let reason) = command { return reason }
+    }
     return nil
   }
 
-  @Test("#4249: every automatic stop names its route",
+  @Test(
+    "#4249: every automatic stop names its route",
     arguments: ["deadline", "end", "confirmed", "switch", "silence", "silenceEnd"])
   func stopReasons(route: String) {
     switch route {
     case "deadline", "end":
       var s = recordingZoom()
       end(&s)
-      if route == "end" { s.press(.endRecording) } else { s.hold([Self.zoom(.inactive)], for: Policy.countdownLength) }
+      if route == "end" {
+        s.press(.endRecording)
+      } else {
+        s.hold([Self.zoom(.inactive)], for: Policy.countdownLength)
+      }
       #expect(lastStopReason(s) == (route == "end" ? .callEndButton : .callCountdown))
     case "confirmed":
       var s = recordingBrowser()
@@ -2260,16 +2483,24 @@ struct CallDetectionPolicyTests {
     default:
       var s = quietRecording()
       quiet(&s, for: Policy.silenceAsk)
-      if route == "silenceEnd" { s.press(.endRecording) } else { quiet(&s, for: Policy.silenceAnswer) }
+      if route == "silenceEnd" {
+        s.press(.endRecording)
+      } else {
+        quiet(&s, for: Policy.silenceAnswer)
+      }
       #expect(lastStopReason(s) == (route == "silenceEnd" ? .silenceEndButton : .silenceTimeout))
     }
   }
 
-  @Test("#4249: Keep on Did your call end? counts once; its x keeps recording but does not count",
+  @Test(
+    "#4249: Keep on Did your call end? counts once; its x keeps recording but does not count",
     arguments: [Policy.Button.keepRecording, .close])
   func endConfirmationKeepCount(button: Policy.Button) {
     var s = recordingBrowser()
-    guard case .recording(let m) = s.meeting else { Issue.record("not recording"); return }
+    guard case .recording(let m) = s.meeting else {
+      Issue.record("not recording")
+      return
+    }
     let call = Self.chrome(.active, url: Self.meetA)
     end(&s, [call], call: call)
     s.press(button)
@@ -2280,7 +2511,10 @@ struct CallDetectionPolicyTests {
   @Test("#4249: call facts: prompt or auto link, the countdown trigger and every card's Keep")
   func callFactsRecorded() {
     var s = armedZoom()
-    guard case .recording(let m) = s.meeting else { Issue.record("not recording"); return }
+    guard case .recording(let m) = s.meeting else {
+      Issue.record("not recording")
+      return
+    }
     #expect(s.policy.callFacts(for: m).link == .prompt)
     release(&s)
     s.press(.keepRecording)
@@ -2326,7 +2560,8 @@ struct CallDetectionPolicyTests {
     return false
   }
 
-  @Test("#4249: 10 quiet healthy minutes ask Still in a meeting?; 30 s later the recording stops once",
+  @Test(
+    "#4249: 10 quiet healthy minutes ask Still in a meeting?; 30 s later the recording stops once",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4249"))
   func silenceAsksThenStops() {
     var s = quietRecording()
@@ -2341,11 +2576,13 @@ struct CallDetectionPolicyTests {
     quiet(&s, for: 4)
     #expect(s.stops == 1, "exactly once")
     s.stopFinished()
-    #expect(s.commands.contains { if case .followNotes(_, nil) = $0 { true } else { false } },
+    #expect(
+      s.commands.contains { if case .followNotes(_, nil) = $0 { true } else { false } },
       "the notes card follows a recording with no call")
   }
 
-  @Test("#4249: never asks before any words were heard, or while live words are unhealthy",
+  @Test(
+    "#4249: never asks before any words were heard, or while live words are unhealthy",
     arguments: [false, true])
   func silenceNeedsWordsAndHealth(unhealthy: Bool) {
     var s = Story()
@@ -2357,7 +2594,8 @@ struct CallDetectionPolicyTests {
     #expect(s.interaction == .none)
   }
 
-  @Test("#4249: an unhealthy moment, new words or a long gap restart or limit the silence count",
+  @Test(
+    "#4249: an unhealthy moment, new words or a long gap restart or limit the silence count",
     arguments: ["unhealthy", "words", "gap"])
   func silenceResets(kind: String) {
     var s = quietRecording()
@@ -2372,7 +2610,7 @@ struct CallDetectionPolicyTests {
       s.anyWordsAt = s.now
       s.step()
     default:
-      s.wait(3_600) // a sleep: one step counts at most 2 s
+      s.wait(3_600)  // a sleep: one step counts at most 2 s
       s.step()
     }
     quiet(&s, for: kind == "gap" ? 96 : 110)
@@ -2383,7 +2621,8 @@ struct CallDetectionPolicyTests {
     }
   }
 
-  @Test("#4249: new words withdraw the question; Keep restarts the 10 minutes; End stops now",
+  @Test(
+    "#4249: new words withdraw the question; Keep restarts the 10 minutes; End stops now",
     arguments: ["words", "keep", "end"])
   func silenceAnswers(kind: String) {
     var s = quietRecording()
@@ -2497,16 +2736,19 @@ struct CallDetectionPolicyTests {
     #expect(isCountdown(s.interaction), "the recording is watched for its end")
   }
 
-  @Test("An automatic Teams guest start still needs proof of the same browser call after waiting",
+  @Test(
+    "An automatic Teams guest start still needs proof of the same browser call after waiting",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4094"), arguments: [false, true])
   func automaticTeamsGuestStartRechecksJoinedCall(browserRelaunches: Bool) throws {
     var story = Story()
     story.mode = .startByItself
     let firstRoom = "teams.live.com/light-meetings/launch?p=first"
     let otherRoom = "teams.live.com/light-meetings/launch?p=other"
-    let call = Policy.Holder(pid: 16, rule: .browser(.brave), input: .active,
+    let call = Policy.Holder(
+      pid: 16, rule: .browser(.brave), input: .active,
       evidence: .call(family: .teams, room: firstRoom))
-    let owner = CallEvidenceReader.AppRun(pid: 14, bundleIdentifier: "com.brave.Browser",
+    let owner = CallEvidenceReader.AppRun(
+      pid: 14, bundleIdentifier: "com.brave.Browser",
       birthSeconds: 100, birthMicroseconds: 0)
     story.observeCall(.unknown, holder: call, owner: owner)
     story.read([call])
@@ -2515,26 +2757,31 @@ struct CallDetectionPolicyTests {
     #expect(story.policy.isStartWanted(story.context))
 
     if browserRelaunches {
-      let relaunched = CallEvidenceReader.AppRun(pid: owner.pid, bundleIdentifier: owner.bundleIdentifier,
+      let relaunched = CallEvidenceReader.AppRun(
+        pid: owner.pid, bundleIdentifier: owner.bundleIdentifier,
         birthSeconds: 101, birthMicroseconds: 0)
       story.observeCall(.unknown, holder: call, owner: relaunched)
       story.read([call])
     } else {
-      let changedRoom = Policy.Holder(pid: call.pid, rule: call.rule, input: .active,
+      let changedRoom = Policy.Holder(
+        pid: call.pid, rule: call.rule, input: .active,
         evidence: .call(family: .teams, room: otherRoom))
       story.read([changedRoom])
     }
     #expect(story.policy.isStartWanted(story.context) == false)
   }
 
-  @Test("Automatic Teams guest capture waits for a single joined room and browser run",
+  @Test(
+    "Automatic Teams guest capture waits for a single joined room and browser run",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4094"))
   func automaticTeamsGuestDoesNotChooseBetweenJoinedRooms() throws {
     var story = Story()
     story.mode = .startByItself
-    let first = Policy.Holder(pid: 16, rule: .browser(.brave), input: .active,
+    let first = Policy.Holder(
+      pid: 16, rule: .browser(.brave), input: .active,
       evidence: .call(family: .teams, room: "teams.live.com/light-meetings/launch?p=first"))
-    let second = Policy.Holder(pid: 19, rule: .browser(.chrome), input: .active,
+    let second = Policy.Holder(
+      pid: 19, rule: .browser(.chrome), input: .active,
       evidence: .call(family: .teams, room: "teams.live.com/light-meetings/launch?p=second"))
     let helper = Policy.Holder(pid: 17, rule: first.rule, input: .active, evidence: first.evidence)
     let owner = Story.owner(for: first)
@@ -2548,11 +2795,13 @@ struct CallDetectionPolicyTests {
     story.read([first, helper, unread])
     #expect(story.lastStart == nil)
 
-    let inconclusive = Policy.Holder(pid: second.pid, rule: second.rule, input: .active, evidence: .unknown)
+    let inconclusive = Policy.Holder(
+      pid: second.pid, rule: second.rule, input: .active, evidence: .unknown)
     story.read([first, helper, inconclusive])
     #expect(story.lastStart == nil)
 
-    let preview = Policy.Holder(pid: second.pid, rule: second.rule, input: .active,
+    let preview = Policy.Holder(
+      pid: second.pid, rule: second.rule, input: .active,
       evidence: .inconclusiveTeamsPreview(room: "teams.live.com/light-meetings/launch?p=second"))
     story.read([first, helper, preview])
     #expect(story.lastStart == nil)
@@ -2604,7 +2853,8 @@ struct CallDetectionPolicyTests {
     s.ready([Self.chrome(.active, url: Self.meetA)])
     #expect(isAsk(s.interaction, .googleMeet), "the next call's question owns the panel")
     s.startFinished(.couldNotStart)
-    #expect(isAsk(s.interaction, .googleMeet), "obsolete completion cannot cover the newer question")
+    #expect(
+      isAsk(s.interaction, .googleMeet), "obsolete completion cannot cover the newer question")
     s.press(.close)
     s.hold([Self.chrome(.active, url: Self.meetA)], for: 4)
     #expect(s.interaction == .none, "the failed call is not asked about again")
@@ -2648,14 +2898,16 @@ struct CallDetectionPolicyTests {
     #expect(s.followed.isEmpty, "a switch's old meeting gets no notes card")
   }
 
-  @Test("a live call during question cooldown cancels the old call's countdown",
+  @Test(
+    "a live call during question cooldown cancels the old call's countdown",
     .bug("https://github.com/saurabhav88/EnviousWispr/issues/4275"))
   func switchDuringCooldownCancelsCountdown() throws {
     var s = recordingZoom()
     let questionShownAt = s.now
     let original = try #require(s.policy.episodes.first { $0.family == .zoom })
     end(&s)
-    try #require(isCountdown(s.interaction), "call A has valid end evidence and a running countdown")
+    try #require(
+      isCountdown(s.interaction), "call A has valid end evidence and a running countdown")
 
     let next = [Self.zoom(.inactive), Self.chrome(.active, url: Self.meetA)]
     s.read(next)
@@ -2714,7 +2966,9 @@ struct CallDetectionPolicyTests {
   @Test("two Chrome processes showing one meeting are one call")
   func browserProcessesOneCall() {
     var s = Story()
-    s.ready([Self.chrome(.active, url: Self.meetA, pid: 1), Self.chrome(.active, url: Self.meetA, pid: 2)])
+    s.ready([
+      Self.chrome(.active, url: Self.meetA, pid: 1), Self.chrome(.active, url: Self.meetA, pid: 2),
+    ])
     s.press(.no)
     s.press(.close)
     s.read([
@@ -2736,7 +2990,8 @@ struct CallDetectionPolicyTests {
     #expect(s.interaction == .none, "an unreadable page changes nothing")
     // #4249: microphone still on, so this is the page-end consent path, not a release.
     end(&s, [Self.chromeUnknown(.active)], call: Self.chrome(.active, url: Self.meetA))
-    #expect(isEndConfirmation(s.interaction), "scoped page-end proof asks while another tab is selected")
+    #expect(
+      isEndConfirmation(s.interaction), "scoped page-end proof asks while another tab is selected")
     #expect(s.stops == 0)
     s.press(.stopRecording)
     #expect(s.stops == 1)
@@ -3159,7 +3414,8 @@ struct CallDetectionPolicyTests {
     s.startFinished(.recording(meetingID: UUID()))
     s.hold([Self.teams(evidence: .unknown)], for: 4)
     #expect(s.stops == 0, "Missing AX proof alone cannot end a recording")
-    end(&s, [Self.teams(.inactive, evidence: .unknown)],
+    end(
+      &s, [Self.teams(.inactive, evidence: .unknown)],
       call: Self.teams(evidence: .call(family: .teams, room: "pid-300")))
     #expect(isCountdown(s.interaction))
     s.hold([Self.teams(.inactive, evidence: .unknown)], for: Policy.countdownLength)
@@ -3178,4 +3434,16 @@ struct CallDetectionPolicyTests {
     #expect(s.starts == [.facetime])
   }
 
+}
+
+extension CallDetectionPolicy.Reading {
+  /// A reading with no source, continuity or pending-source facts (test-only convenience).
+  init(
+    sequence: Int, takenAt: Date, complete: Bool, holders: [CallDetectionPolicy.Holder],
+    ambiguous: Bool = false
+  ) {
+    self.init(
+      sequence: sequence, takenAt: takenAt, complete: complete, holders: holders,
+      ambiguous: ambiguous, sources: [], continuity: [], pendingSources: [])
+  }
 }

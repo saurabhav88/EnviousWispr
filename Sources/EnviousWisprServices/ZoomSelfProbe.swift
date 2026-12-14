@@ -1,6 +1,5 @@
 import ApplicationServices
 import Darwin
-import EnviousWisprCore
 import Foundation
 
 /// Learns which tile is the user in a Zoom app call by opening Zoom's Participants panel, reading

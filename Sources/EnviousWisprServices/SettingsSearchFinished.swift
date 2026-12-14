@@ -72,14 +72,14 @@ public struct SettingsSearchFinished: Equatable, Sendable {
 /// with colon/equal, listed word separators, or a digit in the first token after the label (#3526).
 /// Arbitrary personal text, unlabelled values, and a later value without a listed separator cannot be
 /// recognised; the privacy policy discloses failed-search text.
-public enum SettingsSearchQueryFilter {
+package enum SettingsSearchQueryFilter {
   /// The most words a sent failed search may have (#4843). In the 90 days to 2026-11-22, 53 of
   /// 83 sent production queries had 1 to 6 words and 30 had 7 to 17, the length of a spoken sentence.
-  public static let maxWords = 6
+  package static let maxWords = 6
 
   /// `wordCount` comes from the Settings search word splitter (`SearchText.words`); it is
   /// required so no caller can skip the word rule.
-  public static func reportable(_ text: String, wordCount: Int) -> String? {
+  package static func reportable(_ text: String, wordCount: Int) -> String? {
     guard wordCount <= maxWords else { return nil }
     let query = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     guard (3...80).contains(query.count), query.utf8.count <= 320 else { return nil }

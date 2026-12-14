@@ -7,19 +7,12 @@ import Foundation
   /// Typed buckets (not `[String: Any]`) so the hook signature is Swift 6
   /// `Sendable`. Debug-only: the entire observation seam is compiled out of
   /// release builds, so the struct itself lives inside the same `#if DEBUG`
-  /// region as `testEventHook`. Fields read by `@testable` tests — Periphery
-  /// runs with `--exclude-tests` and can't see those reads; the annotations
-  /// below declare the fields intentional test-facing surface.
+  /// region as `testEventHook`. Fields are read by `@testable` tests.
   public struct CapturedTelemetryEvent: Sendable, Equatable {
-    // periphery:ignore
     public let name: String
-    // periphery:ignore
     public let stringProps: [String: String]
-    // periphery:ignore
     public let intProps: [String: Int]
-    // periphery:ignore
     public let doubleProps: [String: Double]
-    // periphery:ignore
     public let boolProps: [String: Bool]
 
     public init(
