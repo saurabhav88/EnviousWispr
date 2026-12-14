@@ -59,7 +59,7 @@ Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_r
 
 - **Independent 7-app review ([Mostly Mac on YouTube](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s)):** Testing seven Mac dictation apps with identical passages on an M2 MacBook Pro, Mostly Mac ranked EnviousWispr **joint #1 overall at 8.5/10** (10/10 value, 8/10 accuracy, 7/10 features), tied with FluidVoice and ahead of paid WisprFlow (7.5/10 overall; 9/10 accuracy), and found it was the only app to get dictated app names right. *(Reviewer's results, not ours.)*
 - **On-device EG-1 benchmark ([`scripts/eval/`](scripts/eval/)):** On our own 1,890-case dictation-cleanup benchmark (not an independent review), on-device **EG-1** passed **93.7%**, ahead of GPT-5.4-mini (83.8%) and Gemini 3.5 Flash (92.6%) under the same judge. The eval harness and prompts are public; personal dictation cases stay private.
-- **Open-source app, free custom model ([License](#license)):** The app (dictation and EnviousMeet) is **open source under [GPLv3](LICENSE)**. **EG-1** downloads separately under the [EG-1 Community Model License](EG-1-MODEL-LICENSE.txt) (free in EnviousWispr and for personal, research, or benchmarking use; no redistribution or commercial embedding).
+- **Open-source app, free custom model:** The app (dictation and EnviousMeet) is **open source under [GPLv3](LICENSE)**, while **EG-1** is our own free on-device model downloaded separately under the [EG-1 Community Model License](EG-1-MODEL-LICENSE.txt) (see [License](#license) for full terms).
 
 ## Two Tools, One App
 
@@ -78,7 +78,7 @@ https://github.com/user-attachments/assets/c7626f5f-089b-42fa-b8aa-7a391684641b
 Private meeting notes on your Mac with no bot in the participant list:
 
 - **First-hand audio, AirPods included:** captures mic and call sound on macOS 14.2+, offering to start on Zoom, Teams, FaceTime, Slack, Webex, or active-tab browser calls (with Accessibility).
-- **Speaker names & mute following:** marks your mic **You** on calls with speech in call audio, reads real participant names in supported Zoom, Teams, and Google Meet sessions when evidence suffices (never guessing), numbers separate voices in-room, and omits muted side chatter in Zoom, Teams, and Google Meet (Chrome/Safari) when Accessibility can read your mute button.
+- **Speaker names & mute following:** marks your mic **You** on calls with speech in call audio, reads real participant names in supported Zoom, Teams, and Google Meet sessions when evidence suffices (never guessing), and numbers separate voices in-room. With **Leave my voice out when I'm muted** enabled, omits muted side chatter in the Zoom and Teams apps and in Google Meet on Chrome or Safari when Accessibility can read your mute button (a few seconds around a mute change may still be kept).
 - **Local or BYOK summaries:** summarize on-device with **EG-M**, **Apple Intelligence** (macOS 26+), or **local Ollama** (0.12.6+), or via **hosted Ollama**, **OpenAI**, **Gemini**, or **Claude** under your key.
 - **Playback & calendar titles:** replay timestamped audio, re-run **Transcribe again**, read optional Calendar titles, and keep dictating during meetings.
 
