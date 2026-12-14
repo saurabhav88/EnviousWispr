@@ -35,15 +35,17 @@ export const DOWNLOAD_INTENT = Object.freeze({
 const p = DOWNLOAD_INTENT;
 
 /** HogQL: robot rows recorded BEFORE the doorway learned to exclude them, so
- * they carry no `excluded_reason` (#4456). A closed list of history, not a
- * second bot filter: live rows are excluded by `isLikelyBot` in
- * website/functions/download.js (`Click/<version>` from #4453,
- * `msh-pdfmin/<version>` from #4455, `Anthill` and one stale Chrome 70 Linux
- * UA from #5399). Each is matched as the WHOLE User-Agent,
- * like the doorway, so no browser row can match. Never add a fetcher here
- * without first adding it to the doorway. */
+ * they carry no `excluded_reason` (#4456). The same rule as `isLikelyBot` in
+ * website/functions/download.js, so the history and the live doorway agree:
+ * a non-empty User-Agent that does not start with "Mozilla/" is a program,
+ * whatever its name, and one browser-disguised fetcher is named in full
+ * (#5399). A row with no captured User-Agent (before #2993) keeps counting.
+ * Plain string tests, no regex: HogQL `match` is RE2, which has no lookahead. */
+export const DISGUISED_FETCHER_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36";
+const RAW_UA = "coalesce(properties.$raw_user_agent, '')";
 export const PRE_FILTER_BOT_UA_SQL =
-  `NOT match(coalesce(properties.$raw_user_agent, ''), '(?i)^(Click/[0-9][0-9.]*|msh-pdfmin/[0-9][0-9.]*|Anthill|Mozilla/5[.]0 [(]X11; Linux x86_64[)] AppleWebKit/537[.]36 [(]KHTML, like Gecko[)] Chrome/70[.]0[.]3538[.]67 Safari/537[.]36)$')`;
+  `NOT ((${RAW_UA} != '' AND NOT startsWith(${RAW_UA}, 'Mozilla/')) OR ${RAW_UA} = '${DISGUISED_FETCHER_UA}')`;
 
 /** HogQL: an off-site redirect that counts. Null-safe on every property so a
  * pre-#2953 row (no `source_bucket`), a row with no `excluded_reason` and a

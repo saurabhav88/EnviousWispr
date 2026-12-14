@@ -56,18 +56,31 @@ const botCases = [
   ["Click/2.13", true],
   // Whole-UA match only: a token inside a longer UA, or a bare name, is not the fetcher.
   ["Mozilla/5.0 (Macintosh) Click/1.0 Safari/605.1.15", false],
-  ["Click", false],
+  ["Click", true],
   ["msh-pdfmin/1", true],
   ["msh-pdfmin/1.2", true],
   ["Mozilla/5.0 (Macintosh) msh-pdfmin/1 Safari/605.1.15", false],
-  ["msh-pdfmin", false],
+  ["msh-pdfmin", true],
   ["Anthill", true],
   ["Mozilla/5.0 (Macintosh) Anthill Safari/605.1.15", false],
-  ["Anthill/2.0", false],
+  ["Anthill/2.0", true],
   ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36", true],
   // A current Linux Chrome is a person, not the stale fetcher.
   ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", false],
   ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.67 Safari/537.36 Extra", false],
+  // Any non-browser program counts as a bot whatever its name (#5399).
+  ["firstpage/0.1", true],
+  ["UnrecognisedClient/1.0", true],
+  ["Claude-User (claude-code/2.1.326; +https://support.anthropic.com/)", true],
+  ["got (https://github.com/sindresorhus/got)", true],
+  ["AHC/2.1", true],
+  ["v2rayNG/1.8.19", true],
+  // An empty UA is not a bot here: the resolver tags it no_ua and keeps its bucket.
+  ["", false],
+  // Current browsers on every platform start with Mozilla/ and stay people.
+  ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36", false],
+  ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0", false],
+  ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS]", false],
   // Real humans in in-app WebViews — bare app name, no "bot": MUST be false.
   ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Discord/200.0", false],
   ["Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 ... Telegram", false],

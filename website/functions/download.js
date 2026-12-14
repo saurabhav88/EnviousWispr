@@ -54,23 +54,23 @@ const BOT_UA =
   /bot|crawl|spider|slurp|facebookexternalhit|bingpreview|embedly|vkshare|preview|scanner|monitor|curl|wget|python-requests|headless|w3c_validator/i;
 
 // Exported for unit testing the bot heuristic without the Cloudflare runtime.
-// Google-Safety is Google's documented fetcher for checking publicly posted links
-// (developers.google.com/crawling/docs/crawlers-fetchers/google-special-case-crawlers);
-// it carries no "bot" token, so it is named explicitly (#2993).
-// `Click/<version>` is a bare scripted fetcher with no browser token; on 2026-11-06/07
-// it replayed one tagged Reddit link every 30 minutes and was counted as 28 downloads.
-// `msh-pdfmin/<version>` is a non-browser fetcher seen since 2026-09-28 from a different
-// country on almost every hit, with no Referer, on README and on-site links (#4454).
-// `Anthill` and the exact Chrome 70 (2018) Linux UA below hit the X link of a launch
-// post from data-center IPs in 7 countries with no Referer: 25 hits counted in 13
-// minutes on 2026-12-14 (#5399). The Chrome 70 string is matched only in full, so a
-// current Linux Chrome stays a person.
-// Each is matched as the WHOLE User-Agent so no real browser UA can hit it.
-const NAMED_FETCHER_UA =
-  /^(Google-Safety|Click\/[0-9][0-9.]*|msh-pdfmin\/[0-9][0-9.]*|Anthill|Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/70\.0\.3538\.67 Safari\/537\.36)$/i;
+// Every real browser, in-app WebViews included, sends a User-Agent that starts
+// with "Mozilla/". A non-empty UA that does not is a program (scripted fetchers,
+// scrapers, AI agents, link checkers), whatever it calls itself. In the 90 days
+// to 2026-12-14 this shape covered every named fetcher (Google-Safety, Click,
+// msh-pdfmin, Anthill) plus 13 more counted hits from 7 other programs, and
+// no hit that carried our own site's cookie (#5399). An EMPTY UA is not matched here:
+// resolveSourceBucket tags it `no_ua` and keeps its bucket.
+const NON_BROWSER_UA = /^(?!Mozilla\/)./;
+// A fetcher that disguises itself as a browser needs its exact UA named. The
+// Chrome 70 (2018) Linux UA hit a launch post's X link from data-center IPs, 4
+// hits in 3 seconds (#5399). Matched only in full, so a current Chrome counts.
+const DISGUISED_FETCHER_UA =
+  /^Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/70\.0\.3538\.67 Safari\/537\.36$/;
 
 export function isLikelyBot(ua) {
-  return NAMED_FETCHER_UA.test(ua || "") || BOT_UA.test(ua || "");
+  const s = ua || "";
+  return NON_BROWSER_UA.test(s) || DISGUISED_FETCHER_UA.test(s) || BOT_UA.test(s);
 }
 
 // PostHog's browser SDK persists `{distinct_id, $sesid: [lastActivityMs,
