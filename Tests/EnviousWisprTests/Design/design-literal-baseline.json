@@ -94,8 +94,7 @@
       "fontSize" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/CustomTermsSection.swift" : {
-      "fontSize" : 3,
-      "radius" : 0
+      "fontSize" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/CustomWordEditSheet.swift" : {
       "fontSize" : 2,
@@ -122,8 +121,7 @@
       "radius" : 12
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/ImportSheetComponents.swift" : {
-      "fontSize" : 1,
-      "radius" : 0
+      "fontSize" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LanguageLockSheet.swift" : {
       "fontSize" : 2,
@@ -141,7 +139,7 @@
       "radius" : 5
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/MeetingOnboardingView.swift" : {
-      "fontSize" : 11,
+      "fontSize" : 10,
       "radius" : 6
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/MeetingRainbowLogo.swift" : {
@@ -252,7 +250,7 @@
   },
   "total" : {
     "color" : 88,
-    "fontSize" : 241,
-    "radius" : 224
+    "fontSize" : 203,
+    "radius" : 166
   }
 }
