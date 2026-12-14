@@ -61,8 +61,13 @@ const BOT_UA =
 // it replayed one tagged Reddit link every 30 minutes and was counted as 28 downloads.
 // `msh-pdfmin/<version>` is a non-browser fetcher seen since 2026-09-28 from a different
 // country on almost every hit, with no Referer, on README and on-site links (#4454).
+// `Anthill` and the exact Chrome 70 (2018) Linux UA below hit the X link of a launch
+// post from data-center IPs in 7 countries with no Referer: 25 hits counted in 13
+// minutes on 2026-12-14 (#5399). The Chrome 70 string is matched only in full, so a
+// current Linux Chrome stays a person.
 // Each is matched as the WHOLE User-Agent so no real browser UA can hit it.
-const NAMED_FETCHER_UA = /^(Google-Safety|Click\/[0-9][0-9.]*|msh-pdfmin\/[0-9][0-9.]*)$/i;
+const NAMED_FETCHER_UA =
+  /^(Google-Safety|Click\/[0-9][0-9.]*|msh-pdfmin\/[0-9][0-9.]*|Anthill|Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/70\.0\.3538\.67 Safari\/537\.36)$/i;
 
 export function isLikelyBot(ua) {
   return NAMED_FETCHER_UA.test(ua || "") || BOT_UA.test(ua || "");
