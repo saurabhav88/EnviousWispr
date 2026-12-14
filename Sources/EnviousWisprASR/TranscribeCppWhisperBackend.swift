@@ -189,7 +189,7 @@ package actor TranscribeCppWhisperBackend<Driver: WhisperExecutorDriving>: ASRBa
   // Operation and pressure bookkeeping.
   private var inFlight = 0
   private var admissionClosed = false
-  /// #4254: the speech detector each meeting decode creates fresh; tests set their own.
+  /// #4254: the speech detector each meeting decode creates fresh.
   private let meetingSpeechSpans: MeetingSpeechSpans = MeetingWhisperPreparation.bundled
   /// #3849: Whisper may load only while it is the active heart engine. Set by `park()` (engine
   /// switch away) or at construction when another engine is selected; cleared only by
