@@ -56,12 +56,10 @@ public struct LocalPolishTarget: Sendable {
 public struct LocalPolishServerLease: Sendable {
   fileprivate let id: UUID
   fileprivate let model: LocalPolishModelID
-  fileprivate let purpose: LocalPolishLeasePurpose
 
-  fileprivate init(model: LocalPolishModelID, purpose: LocalPolishLeasePurpose) {
+  fileprivate init(model: LocalPolishModelID) {
     id = UUID()
     self.model = model
-    self.purpose = purpose
   }
 }
 
@@ -84,7 +82,6 @@ public struct LocalPolishSummaryReservation: Sendable, Equatable {
   fileprivate let id: UUID
   /// The exact model the summary holds the server for (#4473).
   public let model: LocalPolishModelID
-  public var provider: LLMProvider { model.provider }
 }
 
 /// The answer to a summary's reservation request (#4319).
@@ -589,7 +586,7 @@ public actor LocalPolishServerCoordinator {
     for model: LocalPolishModelID, purpose: LocalPolishLeasePurpose
   ) -> LocalPolishLeaseAdmission {
     guard !changing, resident == model, summaryReservation == nil else { return .changing }
-    let lease = LocalPolishServerLease(model: model, purpose: purpose)
+    let lease = LocalPolishServerLease(model: model)
     leases[lease.id] = (model, purpose)
     return .granted(lease)
   }
@@ -626,17 +623,6 @@ public actor LocalPolishServerCoordinator {
       residentTarget?.configuration.spec.artifactIdentity == artifact
     else { return nil }
     return artifact
-  }
-
-  /// #4845: whether a dictation polish for `model` would be admitted on `endpoint` right now:
-  /// that model holds the process, nothing is changing it, no summary holds it, and the live
-  /// endpoint is that one. Read in one actor turn around the manager's answer.
-  public func dictationAdmissionOpen(
-    for model: LocalPolishModelID, endpoint: LocalPolishEndpoint
-  ) async -> Bool {
-    guard !changing, resident == model, summaryReservation == nil else { return false }
-    let live = await manager.activeEndpoint()
-    return live == endpoint && !changing && resident == model && summaryReservation == nil
   }
 
   public func hasLease(for model: LocalPolishModelID) -> Bool {

@@ -24,7 +24,9 @@ public actor KevWordCheckModel {
     let head: (qWeight: MLXArray, qBias: MLXArray, kWeight: MLXArray, kBias: MLXArray)
   }
   private struct HeavyResources {
+    // periphery:ignore - holds the MLX buffers alive until the release path drops them (#3289)
     let weights: Weights?
+    // periphery:ignore - held with the weights so both are released together (#3289)
     let tokenizer: ArgmaxKevTokenizer?
   }
 

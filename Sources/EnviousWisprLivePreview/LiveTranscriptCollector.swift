@@ -46,7 +46,6 @@ final class LiveTranscriptCollector: @unchecked Sendable {
   private var ended = false
   private var teardownTask: Task<Void, Never>?
   private let onEvent: @Sendable (LiveWordsEvent) -> Void
-  private let lookups: WordCorrector.Lookups?
   /// The results loop. Joined by `end()`, never cancelled by it, so queued finals arrive.
   private(set) var task: Task<Void, Never>?
 
@@ -60,7 +59,6 @@ final class LiveTranscriptCollector: @unchecked Sendable {
     consume: @escaping @Sendable (_ deliver: @escaping @Sendable (LiveTranscriptResult) -> Void)
       async throws -> Void
   ) {
-    self.lookups = lookups
     self.onEvent = onEvent
     task = Task { [self] in
       let corrector = WordCorrector()

@@ -378,15 +378,6 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   public var recordedDurationMs: Int {
     segments.values.compactMap { $0.last?.endMs }.max() ?? 0
   }
-
-  /// The state a meeting found at launch moves to (#3972 R3). Nil means leave it as it is.
-  public static func recoveredState(from state: MeetingState) -> MeetingState? {
-    switch state {
-    case .recording, .stopping: .interrupted
-    case .processing: .queued
-    case .interrupted, .queued, .ready, .failed, .notesOnly: nil
-    }
-  }
 }
 
 /// File names of meeting segment files (#3972 R3, R15), shared by the writer (Audio) and the

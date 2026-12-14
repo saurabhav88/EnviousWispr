@@ -47,8 +47,8 @@ struct MeetingSummaryTests {
 
   /// The same, counted with the planner's estimate (for windows that report an overflow).
   static func fitsInEstimate(_ prompt: String, _ window: MeetingSummary.Window) -> Bool {
-    MeetingSummary.estimatedTokens(prompt)
-      + MeetingSummary.estimatedTokens(MeetingSummary.instructions)
+    MeetingSummary.tokens(prompt, .estimate)
+      + MeetingSummary.tokens(MeetingSummary.instructions, .estimate)
       <= window.contextTokens - window.outputReserveTokens - MeetingSummary.safetyMarginTokens
   }
 
@@ -224,12 +224,12 @@ struct MeetingSummaryTests {
 
   @Test("the estimate counts every script; the byte count is the UTF-8 length")
   func counting() {
-    #expect(MeetingSummary.estimatedTokens("") == 0)
-    #expect(MeetingSummary.estimatedTokens("abc def gh") == 4)
-    #expect(MeetingSummary.estimatedTokens("2026") == 4)
-    #expect(MeetingSummary.estimatedTokens("会議の議事録") == 6)
-    #expect(MeetingSummary.estimatedTokens("Привет") == 6)
-    #expect(MeetingSummary.estimatedTokens("café") == 2)
+    #expect(MeetingSummary.tokens("", .estimate) == 0)
+    #expect(MeetingSummary.tokens("abc def gh", .estimate) == 4)
+    #expect(MeetingSummary.tokens("2026", .estimate) == 4)
+    #expect(MeetingSummary.tokens("会議の議事録", .estimate) == 6)
+    #expect(MeetingSummary.tokens("Привет", .estimate) == 6)
+    #expect(MeetingSummary.tokens("café", .estimate) == 2)
     for text in ["abc def gh", "会議の議事録", "Привет", "café", "👍🏽"] {
       #expect(MeetingSummary.tokens(text, .bytes) == text.utf8.count)
     }
@@ -278,7 +278,7 @@ struct MeetingSummaryTests {
     let budget = try MeetingSummary.inputBudget(Self.small, .estimate)
     let parts = MeetingSummary.parts(of: transcript, budget: budget, .estimate)
     #expect(parts.count > 1)
-    #expect(parts.allSatisfy { MeetingSummary.estimatedTokens($0) <= budget })
+    #expect(parts.allSatisfy { MeetingSummary.tokens($0, .estimate) <= budget })
     #expect(parts.joined(separator: "\n") == transcript, "no words lost or added by the cut")
     #expect(long.prompts.count == parts.count + 1, "one call per part and one join")
     #expect(
@@ -350,7 +350,7 @@ struct MeetingSummaryTests {
     // As long as an answer may be kept (#5041), so the answers need combining without any
     // shortening and the packing bound in `worstCaseCalls` is the one tested.
     let longest = Self.answer(of: line, withinTokens: MeetingSummary.acceptedAnswerCap(budget))
-    #expect(MeetingSummary.estimatedTokens(longest) > MeetingSummary.partialCap(budget))
+    #expect(MeetingSummary.tokens(longest, .estimate) > MeetingSummary.partialCap(budget))
     long.answers = Array(repeating: .success(longest), count: 200)
     let summary = try await Self.write(
       long, transcript: transcript, notes: "Ask Priya", window: Self.small)
@@ -389,7 +389,7 @@ struct MeetingSummaryTests {
   /// `line` repeated, one per line, as many times as fit in `cap` estimated tokens.
   static func answer(of line: String, withinTokens cap: Int) -> String {
     var text = ""
-    while MeetingSummary.estimatedTokens(text + line + "\n") <= cap { text += line + "\n" }
+    while MeetingSummary.tokens(text + line + "\n", .estimate) <= cap { text += line + "\n" }
     return text
   }
 
@@ -435,7 +435,7 @@ struct MeetingSummaryTests {
     // shorten, which failed the whole summary.
     let kept = Self.answer(
       of: "- point " + String(repeating: "x", count: 60), withinTokens: meeting.cap * 3 / 2)
-    #expect(MeetingSummary.estimatedTokens(kept) > meeting.cap, "over the quarter target")
+    #expect(MeetingSummary.tokens(kept, .estimate) > meeting.cap, "over the quarter target")
     let calls = Calls()
     calls.answers = [.success(kept)]
     _ = try await Self.write(calls, transcript: meeting.transcript, window: Self.small)
@@ -461,7 +461,7 @@ struct MeetingSummaryTests {
     #expect(calls.prompts[pieces].hasPrefix("Below are the key points"), "a combine call")
     #expect(calls.prompts[pieces + 1].hasPrefix("Shorten these bullets"))
     #expect(
-      MeetingSummary.estimatedTokens(Self.answer(of: line, withinTokens: cap * 3))
+      MeetingSummary.tokens(Self.answer(of: line, withinTokens: cap * 3), .estimate)
         > MeetingSummary.acceptedAnswerCap(plan.budget), "over the accepted limit (#5041)")
   }
 
@@ -536,7 +536,7 @@ struct MeetingSummaryTests {
   @Test("an answer too long even to send back for shortening fails as truncated without a call")
   func unsendableAnswerIsTruncated() async throws {
     let meeting = try Self.longMeeting(factor: 5)
-    #expect(MeetingSummary.estimatedTokens(meeting.oversized) > meeting.plan.budget)
+    #expect(MeetingSummary.tokens(meeting.oversized, .estimate) > meeting.plan.budget)
     let calls = Calls()
     calls.answers = [.success(meeting.oversized)]
     await #expect(throws: MeetingSummary.Failure.truncated) {
@@ -583,7 +583,7 @@ struct MeetingSummaryTests {
     let cap = MeetingSummary.partialCap(meeting.plan.budget)
     let oversized = Self.answer(of: line, withinTokens: cap * 3)
     #expect(
-      MeetingSummary.estimatedTokens(oversized)
+      MeetingSummary.tokens(oversized, .estimate)
         > MeetingSummary.acceptedAnswerCap(meeting.plan.budget))
     let calls = Calls()
     // Every part answer is too long; every shortening answer fits.

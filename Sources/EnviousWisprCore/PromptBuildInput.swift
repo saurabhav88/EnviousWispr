@@ -16,8 +16,6 @@ public struct PromptBuildInput: Sendable {
   /// Builders read `polishVocabulary.terms`.
   public let polishVocabulary: PolishVocabulary
 
-  public let focusSnapshot: FocusSnapshot?
-
   // MARK: - Multilingual v1 (W3)
 
   /// Confidence-tiered, language-aware prompt vocabulary. Migration default on
@@ -91,7 +89,6 @@ public struct PromptBuildInput: Sendable {
     appName: String?,
     language: String?,
     polishVocabulary: PolishVocabulary,
-    focusSnapshot: FocusSnapshot? = nil,
     customVocabulary: PromptVocabulary? = nil,
     languageDetection: LanguageDetectionResult? = nil,
     backend: ASRBackendType? = nil,
@@ -106,7 +103,6 @@ public struct PromptBuildInput: Sendable {
     self.appName = appName
     self.language = language
     self.polishVocabulary = polishVocabulary
-    self.focusSnapshot = focusSnapshot
     // Migration default: if no explicit customVocabulary is passed, derive it
     // from the polish lane terms (built-in + user). Pack terms (corrector
     // lane only) deliberately do NOT influence the polish-side vocabulary.
@@ -134,7 +130,6 @@ public struct PromptBuildInput: Sendable {
       appName: appName,
       language: language,
       polishVocabulary: newPolishVocabulary,
-      focusSnapshot: focusSnapshot,
       customVocabulary: customVocabulary,
       languageDetection: languageDetection,
       backend: backend,

@@ -185,7 +185,6 @@ struct LanguageHourFirstClockPass: Sendable {
 
   enum Outcome: Sendable, Equatable {
     case ran([LanguageTextEdit])
-    case unavailable(String)
   }
 
   func propose(in snapshot: LanguageTextSnapshot) -> Outcome {

@@ -235,15 +235,6 @@ struct CallSpeakerLogTests {
     }
   }
 
-  /// r2 item 2: lag is indicator time minus voice onset, so a positive lag moves the voice
-  /// earlier and a negative lag moves it later.
-  @Test("lag of either sign moves an observation onto the voice it points to")
-  func signedLag() {
-    #expect(CallSpeakerLag(milliseconds: 500).audioAlignedMs(10_000) == 9_500)
-    #expect(CallSpeakerLag(milliseconds: -250).audioAlignedMs(10_000) == 10_250)
-    #expect(CallSpeakerLag(milliseconds: 0).audioAlignedMs(42) == 42)
-  }
-
   @Test("a version below 1 is invalid, while a newer version stays its own answer")
   func unsupportedOlderVersions() {
     for version in [0, -1] {

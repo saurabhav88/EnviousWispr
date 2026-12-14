@@ -90,8 +90,6 @@ extension InverseTextNormalizer {
 
   /// A Unicode label: letters (with combining marks after a base), digits, inner `_`/`-`.
   static let uLabel = #"[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*(?<![_-])"#
-  /// Nothing that can continue a label may stand at a boundary.
-  static let uLabelChar = #"[\p{L}\p{M}\p{N}_]"#
   static let neutralTLDAlt = alt(
     Set(
       ["com", "org", "io", "co", "dev", "me", "net", "edu", "gov", "ai", "app", "xyz"]

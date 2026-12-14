@@ -172,7 +172,7 @@ struct LanguagePhonePrefixPass: Sendable {
     var candidates: [Candidate] = []
     var truncated = false
     var consumedUpTo = 0
-    let words = Self.words(of: chunks, snapshot: snapshot)
+    let words = Self.words(of: chunks)
     for index in chunks.indices where chunks[index].range.lowerBound >= consumedUpTo {
       guard let anchor = anchor(in: chunks[index], snapshot: snapshot) else {
         if let (marker, decision, end) = decideUnsigned(
@@ -275,7 +275,7 @@ struct LanguagePhonePrefixPass: Sendable {
   private static let sentenceEnders: Set<Character> = [".", "!", "?", ";"]
 
   private static func words(
-    of chunks: [LanguageProtectedSpans.Chunk], snapshot: LanguageTextSnapshot
+    of chunks: [LanguageProtectedSpans.Chunk]
   ) -> [Word] {
     chunks.map { chunk in
       var scalars = Array(chunk.text.unicodeScalars)

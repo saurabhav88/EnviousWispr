@@ -187,7 +187,7 @@ struct LanguagePhonePrefixPassTests {
     let edit = try #require(result.edits.first)
     #expect(snapshot.substring(edit.range) == "plus 49, 1, 7, 6, 9, 0, 8, 7, 6, 5, 4")
     #expect(edit.replacement == "+49 176 9087654")
-    #expect(edit.regroupsDigits)
+    #expect(edit.permission == .regroupsDigits)
     #expect(bytes(try converted(text)) == bytes("Notiere +49 176 9087654 bitte."))
   }
 
@@ -393,7 +393,7 @@ struct LanguagePhonePrefixPassTests {
       // Only the trigger word and its separator: no digit is inside the edit.
       #expect(try #require(snapshot.substring(edit.range)).allSatisfy { !$0.isNumber })
       #expect(edit.replacement == "+")
-      #expect(!edit.regroupsDigits)
+      #expect(edit.permission != .regroupsDigits)
     }
     // Too few digits after a real calling code: a sum or a quantity, never a sign.
     #expect(try converted("Ruf plus 44 123 an") == "Ruf plus 44 123 an")

@@ -65,7 +65,6 @@ public struct InverseTextNormalizer: Sendable {
     "thirtieth": 30, "fortieth": 40, "fiftieth": 50, "sixtieth": 60, "seventieth": 70,
     "eightieth": 80, "ninetieth": 90,
   ]
-  static let ordContextual: [String: Int] = ["first": 1, "second": 2, "third": 3]
   // "thirty second video" is a 30-SECOND duration, not the 32nd: guard the second/seconds collision.
   static let durationNouns: Set<String> = [
     "second", "seconds", "video", "clip", "ad", "ads", "advert", "advertisement",
@@ -156,12 +155,10 @@ public struct InverseTextNormalizer: Sendable {
   // to/through/slash/by endpoints allow an internal "and" so spoken hundreds parse whole
   // ("one hundred and five to one hundred and ten" -> "105-110", not "100 5-100 and 10").
   static let rangeRunAnd = #"(?:"# + rangeTok + #")(?:\s+(?:"# + rangeTokFull + #"))*"#
-  // bare number-word run (no "and"), for the cardinal pass.
-  static let numwordRun = #"(?:"# + numwordNoAndAlt + #")(?:\s+(?:"# + numwordAlt + #"))*"#
   static let ordTailAlt = alt(Array(ordTail.keys))
   static let ordScaleAlt = alt(Array(ordScale.keys))
   static let cardRun = #"(?:"# + numwordAlt + #")(?:\s+(?:"# + numwordAlt + #"))*"#
-  /// Horizontal-only variant of `numwordRun`, for the #2496 list-marker passes ONLY. A marker
+  /// Horizontal-only bare number-word run (no "and"), for the #2496 list-marker passes ONLY. A marker
   /// is one spoken phrase, so a number ending one line must never glue to a capital starting
   /// the next: with `\s+`, "There are twenty\nA dog ran home" became "There are 20A dog ran
   /// home" (Codex diff review r1). Every other pass keeps the `\s+` form — this narrowing is
@@ -2520,8 +2517,6 @@ public struct InverseTextNormalizer: Sendable {
     /// Core of the token after the marker; empty at the end of the utterance or when sentence
     /// punctuation is glued to the marker itself ("a missing slash.").
     var right: String = ""
-    /// Sentence punctuation is glued to the marker itself ("slash." / "slash,").
-    var markerCarriesPunctuation: Bool = false
     /// The single-letter tokens before the left neighbour spell a scheme ("h t t p" before "p:"),
     /// or before the token before it (for the second marker of "slash slash").
     var leftSpellsScheme: Bool = false
@@ -2951,7 +2946,6 @@ public struct InverseTextNormalizer: Sendable {
       ctx.left = left.core
       ctx.leftRaw = left.raw
       ctx.right = right.core
-      ctx.markerCarriesPunctuation = right.core.isEmpty && !right.raw.isEmpty
       if !left.raw.isEmpty {
         var beforeLeft = Self.slashNeighbour(ns, before: left.edge)
         if left.core == "slash", beforeLeft.core == "forward" {

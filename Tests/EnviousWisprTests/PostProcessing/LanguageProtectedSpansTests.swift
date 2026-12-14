@@ -386,7 +386,7 @@ struct LanguageProtectedSpansTests {
     #expect(snapshot.edit(replacing: crlf, with: " ").isSuccess)
     #expect(snapshot.edit(replacing: 3..<3, with: "X").failureReason == .emptyRange)
     #expect(
-      snapshot.edit(replacing: 0..<(snapshot.utf16Count + 1), with: "X").failureReason
+      snapshot.edit(replacing: 0..<(snapshot.units.count + 1), with: "X").failureReason
         == .outOfBounds)
     // Stale: an edit minted against another text.
     let other = LanguageTextSnapshot("Ab\u{0301}c 𝟘 x\r\nz")
@@ -452,7 +452,7 @@ struct LanguageProtectedSpansTests {
   func snapshotBoundaries() {
     let snapshot = LanguageTextSnapshot("a𝟘e\u{0301}\r\nz")
     // a(0) 𝟘(1,2) e+◌́(3,4) CR LF(5,6) z(7)
-    #expect(snapshot.utf16Count == 8)
+    #expect(snapshot.units.count == 8)
     let expectedCharacterBoundaries: Set<Int> = [0, 1, 3, 5, 7, 8]
     for offset in 0...8 {
       #expect(

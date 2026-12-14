@@ -933,7 +933,10 @@ struct LearnMemoryTests {
     let tieA = CorrectionPairKey.make(original: "Vesparize", corrected: Self.wispr)
     let tieB = Self.witness
     #expect(tieA < tieB)
-    #expect(LookAlikeMisheard.isLookAlike("Vesperise", Self.heardNow))
+    var scratch = WordCorrector.LevenshteinScratch()
+    let earlier = try #require(LookAlikeMisheard.Prepared("Vesperise"))
+    let heardNow = try #require(LookAlikeMisheard.Prepared(Self.heardNow))
+    #expect(LookAlikeMisheard.isLookAlike(earlier, heardNow, scratch: &scratch))
     func store(fillers: Int) -> [String: LearnMemory.Entry] {
       var pairs: [String: LearnMemory.Entry] = [
         older: Self.entry(seen: base),

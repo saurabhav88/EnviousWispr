@@ -142,17 +142,6 @@ struct MeetingRecordTests {
     #expect((try? decoder.decode(MeetingRecord.self, from: Data(json.utf8))) == nil)
   }
 
-  @Test(
-    "launch recovery: an unfinished recording becomes interrupted, a pass in flight is queued again"
-  )
-  func recoveredStates() {
-    #expect(MeetingRecord.recoveredState(from: .recording) == .interrupted)
-    #expect(MeetingRecord.recoveredState(from: .stopping) == .interrupted)
-    #expect(MeetingRecord.recoveredState(from: .processing) == .queued)
-    #expect(MeetingRecord.recoveredState(from: .ready) == nil)
-    #expect(MeetingRecord.recoveredState(from: .failed) == nil)
-  }
-
   @Test("#3973 C3: a Whisper attempt raises the record to format 4; a fallback commit keeps what ran and why")
   func whisperAttemptIsFormatFour() throws {
     var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])

@@ -167,7 +167,7 @@ struct MeetingSummaryFactsBlockTests {
     let cap = MeetingSummary.partialCap(plan.budget)
     let oversized = MeetingSummaryTests.answer(of: "- point xxxxxxxx", withinTokens: cap * 3)
     #expect(
-      MeetingSummary.estimatedTokens(oversized) > MeetingSummary.acceptedAnswerCap(plan.budget),
+      MeetingSummary.tokens(oversized, .estimate) > MeetingSummary.acceptedAnswerCap(plan.budget),
       "over the accepted limit (#5041)")
     let calls = Calls()
     calls.answers = [.success(oversized), .success("- short")]

@@ -433,9 +433,6 @@ package struct ImportFileRegistry: Sendable {
 
 /// Reads a user-chosen file and turns it into a batch.
 package struct FileImportSource: CustomWordsImportSource {
-  /// Shared with every other import source, so no door has a different limit.
-  package static var maximumCandidates: Int { CustomWordsImportLimits.maximumCandidates }
-
   private let url: URL
   private let registry: ImportFileRegistry
 

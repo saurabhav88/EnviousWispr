@@ -116,9 +116,4 @@ public enum OffMainModelTeardown {
     }
     return ReleaseHandle(pending: pending)
   }
-
-  /// Waits until all previously queued off-main releases have finished.
-  public static func flushForTesting() async {
-    await enqueue {}.wait()
-  }
 }

@@ -322,9 +322,6 @@ public enum MeetingSummary {
     return tally.tokens(counting)
   }
 
-  /// The planning estimate, for tests and callers that show a size.
-  static func estimatedTokens(_ text: String) -> Int { tokens(text, .estimate) }
-
   /// The longest head of `text` that fits `limit`, never splitting a character, except a single
   /// character larger than `limit` (many combining marks), which is cut between its scalars so
   /// the cut always moves forward and loses nothing. Non-empty for a non-empty `text` and a

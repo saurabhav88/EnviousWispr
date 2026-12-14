@@ -100,7 +100,7 @@ struct LanguageDutchClockTests {
       let snapshot = LanguageTextSnapshot(text)
       guard
         case .parsed(let number) = parser.parse(
-          .cardinal, in: snapshot, range: 0..<snapshot.utf16Count)
+          .cardinal, in: snapshot, range: 0..<snapshot.units.count)
       else { return nil }
       return number.value
     }

@@ -132,11 +132,6 @@ enum EnviousOutputFilter {
     }
   }
 
-  private static func firstLine(of text: String) -> String {
-    String(text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-
   private static func looksLikeCode(_ text: String) -> Bool {
     if text.hasPrefix("```") { return true }
 
