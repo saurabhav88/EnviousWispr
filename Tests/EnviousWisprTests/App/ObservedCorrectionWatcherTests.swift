@@ -754,6 +754,36 @@ struct ObservedCorrectionWatcherTests {
     #expect(presenter.offers.first?.canonical == "Saira")
   }
 
+  @Test("#3953: a held-back possessive name fix is saved as the bare name once, after a neighbour edit")
+  func weakHeldPossessiveSurvivesNeighbourEdit() async throws {
+    let watcher = makeWatcher()
+    judge.probability = 0.80
+    edits.outcomes = [
+      .captured(ObserverFake.target(pasted: "Ask Quentin's team today", pastedAtMs: 0))
+    ]
+    watcher.pasteCompleted(paste())
+    #expect(await waitUntil { observer.starts == 1 })
+
+    observer.fire(.changed(region: "Ask Qwen's team today"))
+    observer.fire(.settled(region: "Ask Qwen's team today", evidence: .weak))
+    #expect(await waitForEvents(telemetry, count: 1))
+    #expect(presenter.offers.isEmpty, "held back on weak evidence")
+    judge.answer = { _ in false }  // the merged "Quentin's team -> Qwen's group" run is refused
+    observer.fire(.changed(region: "Ask Qwen's group today"))
+    observer.fire(.settled(region: "Ask Qwen's group today", evidence: .strong))
+    #expect(await waitUntil { presenter.offers.count == 1 })
+    #expect(presenter.offers.first?.canonical == "Qwen")
+    let saved = library.userWords.first { $0.canonical == "Qwen" }
+    #expect(saved?.aliases == ["Quentin"], "the bare name is taught, not the possessive")
+    let asked = judge.requests.flatMap(\.candidates).filter {
+      $0.original == "Quentin" && $0.replacement == "Qwen"
+    }
+    #expect(asked.count == 1, "judged once across both settles")
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { watcher.isWatching == false })
+    #expect(presenter.offers.count == 1)
+  }
+
   @Test(
     "#3101: a held-back fix survives an edit to another word and is saved on the next strong settle"
   )

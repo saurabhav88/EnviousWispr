@@ -171,6 +171,10 @@ public enum LearnedWordCandidates: Sendable {
 
     let misspellings = misspellingsByWord(learned)
     for entry in learned {
+      // #3953: a learned name is also found before a possessive ("Quentin's"); the span stays
+      // on the name, so the ending is kept. Not for a word whose own spelling ends in 's
+      // ("Nando's" taught for "Nano"): that would write "Nando's's".
+      let possessiveAllowed = EditAlignment.possessiveStem(entry.canonical) == nil
       for observed in entry.observedMisspellings where observed.isEmpty == false {
         for variant in variants(of: observed, owner: entry.canonical, misspellings: misspellings) {
           var searchStart = text.startIndex
@@ -182,7 +186,9 @@ public enum LearnedWordCandidates: Sendable {
             let matched = text[range]
             let sameLettersIgnoringCase = matched.lowercased().unicodeScalars.elementsEqual(
               variant.text.lowercased().unicodeScalars)
-            if sameLettersIgnoringCase && isWholeWord(range, in: text),
+            if sameLettersIgnoringCase
+              && (isWholeWord(range, in: text)
+                || (possessiveAllowed && isWholeWordBeforePossessive(range, in: text))),
               add(range, word: entry.canonical, variant: variant)
             {
               added += 1
@@ -383,6 +389,24 @@ public enum LearnedWordCandidates: Sendable {
       || isWordScalar(text.unicodeScalars[range.upperBound]) == false
       || Self.isSentencePeriod(in: text, at: range.upperBound)
     return startsAtBoundary && endsAtBoundary
+  }
+
+  /// #3953: a word that starts on a boundary and is followed by a complete "'s"/"’s" (either
+  /// case of s) and then the end, a non-word character or a sentence-ending period:
+  /// "Quentin" in "Quentin's team", not in "Quentin'd" or "Quentin'sx".
+  static func isWholeWordBeforePossessive(_ range: Range<String.Index>, in text: String) -> Bool {
+    let scalars = text.unicodeScalars
+    let startsAtBoundary =
+      range.lowerBound == text.startIndex
+      || isWordScalar(scalars[scalars.index(before: range.lowerBound)]) == false
+    guard startsAtBoundary, range.upperBound < scalars.endIndex,
+      scalars[range.upperBound] == "'" || scalars[range.upperBound] == "\u{2019}"
+    else { return false }
+    let s = scalars.index(after: range.upperBound)
+    guard s < scalars.endIndex, scalars[s] == "s" || scalars[s] == "S" else { return false }
+    let after = scalars.index(after: s)
+    return after == scalars.endIndex || isWordScalar(scalars[after]) == false
+      || isSentencePeriod(in: text, at: after)
   }
 
   /// Every whole-word, exact-case occurrence in `text` of a spelling the user already has.

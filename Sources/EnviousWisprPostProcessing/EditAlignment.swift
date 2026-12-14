@@ -46,6 +46,8 @@ package enum EditAlignment {
     /// (`WordCorrector.stripPunctuationStatic`: leading/trailing punctuation
     /// runs; internal apostrophes, hyphens and identifier punctuation stay).
     /// Target resolution, ownership, the pair key and the judge read these.
+    /// A possessive ending both sides share is not part of the word either
+    /// (`learnCores`, #3953): "Quentin's" -> "Qwen's" has the cores "Quentin" -> "Qwen".
     package let coreOriginal: String
     package let coreReplacement: String
     package let originalRange: Range<Int>
@@ -58,8 +60,9 @@ package enum EditAlignment {
     ) {
       self.original = original
       self.replacement = replacement
-      self.coreOriginal = EditAlignment.lexicalCore(original)
-      self.coreReplacement = EditAlignment.lexicalCore(replacement)
+      let cores = EditAlignment.learnCores(original: original, replacement: replacement)
+      self.coreOriginal = cores.original
+      self.coreReplacement = cores.replacement
       self.originalRange = originalRange
       self.editedRange = editedRange
       self.labels = labels
@@ -174,6 +177,50 @@ package enum EditAlignment {
     let cr = CorrectionJudgeRequest.runText(lexicalCore(r))
     if co.isEmpty || cr.isEmpty || co == cr { return .decorationOnly }
     return nil
+  }
+
+  /// #3953: the pair a fix teaches. Each side's `lexicalCore`, and when both sides end in a
+  /// possessive "'s"/"’s" on a name ("Quentin's" -> "Qwen's"), that ending is peeled off both,
+  /// so the fix teaches "Quentin" -> "Qwen" and goes through every check an ordinary fix does.
+  /// Peeled only when the corrected stem starts with a capital letter and neither stem is a
+  /// word that takes an 's contraction ("he's" -> "she's", "That's" -> "What's" stay whole,
+  /// so `CorrectionCandidateFilter` still refuses them as contractions). A fix whose original
+  /// has no 's ("James" -> "James's", "dominoes" -> "Domino's") is not peeled.
+  /// The one owner of this rule: `Run.init` and the watcher's held-fix lookup both call it.
+  package static func learnCores(original: String, replacement: String) -> (
+    original: String, replacement: String
+  ) {
+    let o = lexicalCore(original)
+    let r = lexicalCore(replacement)
+    guard let oStem = possessiveStem(o), let rStem = possessiveStem(r),
+      let first = lastToken(of: rStem).first, first.isUppercase,
+      contractionHosts.contains(lastToken(of: oStem).lowercased()) == false,
+      contractionHosts.contains(lastToken(of: rStem).lowercased()) == false
+    else { return (o, r) }
+    return (oStem, rStem)
+  }
+
+  /// English words that take an 's contraction ("he's", "that's", "let's"): a fix between two
+  /// of them is grammar, never a misheard name. A closed word class, not tuned on our data.
+  package static let contractionHosts: Set<String> = [
+    "he", "she", "it", "that", "what", "who", "where", "there", "here", "let", "how", "when",
+    "why", "this", "everyone", "everybody", "someone", "somebody", "nobody", "nothing",
+    "something", "everything",
+  ]
+
+  /// The core without a final "'s"/"’s" (either case of s) on its last token, or nil when the
+  /// last token has no such ending or nothing before it.
+  static func possessiveStem(_ core: String) -> String? {
+    for ending in ["'s", "'S", "\u{2019}s", "\u{2019}S"] where core.hasSuffix(ending) {
+      let stem = String(core.dropLast(ending.count))
+      guard let last = stem.last, last.isLetter || last.isNumber else { return nil }
+      return stem
+    }
+    return nil
+  }
+
+  private static func lastToken(of core: String) -> Substring {
+    core.split(separator: " ").last ?? Substring(core)
   }
 
   /// The run without sentence decoration: each token stripped of leading and

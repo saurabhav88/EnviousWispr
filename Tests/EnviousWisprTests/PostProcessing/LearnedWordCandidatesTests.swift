@@ -174,6 +174,27 @@ struct LearnedWordCandidatesTests {
     #expect(actual == ["DAY TOAST"])
   }
 
+  @Test("#3953: a learned name is found before a possessive ending, which stays outside the span")
+  func learnedNameBeforePossessive() {
+    let learned = [LearnedWord(canonical: "Qwen", observedMisspellings: ["Quentin"])]
+    for text in ["rate Quentin's model", "rate Quentin\u{2019}s.", "RATE QUENTIN'S MODEL", "Quentin's"] {
+      let spans = LearnedWordCandidates.questions(for: text, learned: learned).map {
+        String(text[$0.range])
+      }
+      #expect(spans.map { $0.lowercased() } == ["quentin"], "\(text)")
+    }
+    for text in ["rate Quentin'd go", "rate Quentin'sx", "rate Quentinx", "rate Quentin'"] {
+      #expect(LearnedWordCandidates.questions(for: text, learned: learned).isEmpty, "\(text)")
+    }
+  }
+
+  @Test("#3953: a word whose own spelling ends in 's is never asked about before an 's")
+  func ownPossessiveSpellingIsNotDoubled() {
+    let learned = [LearnedWord(canonical: "Nando's", observedMisspellings: ["Nano"])]
+    #expect(LearnedWordCandidates.questions(for: "dinner at Nano tonight", learned: learned).count == 1)
+    #expect(LearnedWordCandidates.questions(for: "dinner at Nano's tonight", learned: learned).isEmpty)
+  }
+
   @Test("empty inputs have no questions")
   func emptyInputs() {
     let learned = [LearnedWord(canonical: "Tuist", observedMisspellings: ["day toast"])]
