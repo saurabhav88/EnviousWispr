@@ -113,15 +113,12 @@ struct KeybindsSettingsView: View {
           )
         }
         BrandedRow {
-          // #5005: greyed, never hidden, while the selected AI Polish model cannot translate. The
-          // row reads the one published eligibility the hotkey service arms on (§3.9).
+          // #5374: while the selected AI Polish model cannot translate, the row shows only its
+          // note; the key field and language line appear once it can (#5005 §3.9 eligibility).
           KeybindSettingsRow(
             map: .id(.recordTranslatedKeybind), icon: "character.bubble",
             help: KeybindsSettingsCopy.recordTranslatedHelp,
-            role: .recordTranslated,
-            accessory: AnyView(
-              TranslateKeyLanguageAccessory(
-                isEligible: dictationRuntime.recordTranslatedEligible))
+            role: .recordTranslated
           )
         }
         BrandedRow {
@@ -252,12 +249,6 @@ enum KeybindsSettingsCopy {
     "To turn this on, choose a cloud model in [AI Polish](enviouswispr://settings/ai-polish).",
     comment:
       "Keybinds, Record and translate: why the keybind is greyed out. Markdown: keep the link target in parentheses exactly as written and translate only the words in square brackets, which are the name of a Settings page.")
-  /// The same sentence without the link markup: what VoiceOver says and what logs read.
-  static var translateUnavailablePlain: String {
-    let markdown = String(localized: translateUnavailable)
-    guard let attributed = try? AttributedString(markdown: markdown) else { return markdown }
-    return String(attributed.characters)
-  }
   static func changeTranslateLanguage(_ language: String) -> String {
     String(
       localized: "Change translation language, \(language)",
@@ -312,9 +303,6 @@ private struct KeybindSettingsRow: View {
   /// SITES, where it applies to one row, reads as ordinary, and drifts alone. One here would apply
   /// to every row at once, which is the difference between a quiet wrong default and an obvious one.
   let role: ShortcutRole
-  /// A control under the key field, inside the row's control slot (#5005: the Record and
-  /// translate language). Rows without one are unchanged.
-  var accessory: AnyView? = nil
 
   @Environment(SettingsManager.self) private var settings
   @Environment(DictationRuntime.self) private var dictationRuntime
@@ -360,8 +348,8 @@ private struct KeybindSettingsRow: View {
     guidanceReturnFocus = true
   }
 
-  /// The key field. Disabled (and so unable to capture) while `captureEnabled` is false; a search
-  /// arrival then lands on the row itself, never on the disabled field.
+  /// The key field. Drawn only while `captureEnabled` is true (#5374); while it is false a search
+  /// arrival lands on the row itself.
   private var recorder: some View {
     HotkeyRecorderView(
       binding: binding,
@@ -377,14 +365,11 @@ private struct KeybindSettingsRow: View {
         ShortcutSettings.refusal(assigning: proposed, to: role, in: settings)
       },
       keyboardFocus: $recordingKeybindFocused,
-      accessibilityFocus: $guidanceReturnFocus,
-      unavailableReason: KeybindRowAvailability.unavailableReason(
-        role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible)
+      accessibilityFocus: $guidanceReturnFocus
     )
     .frame(width: HotkeyRecorderView.Style.prominent.fieldWidth)
-    .disabled(!captureEnabled)
     // A search arrival lands in the recorder through the focus states it already owns.
-    .settingsArrivalFocusControl(enabled: captureEnabled, voiceOver: false, textEntry: true) {
+    .settingsArrivalFocusControl(voiceOver: false, textEntry: true) {
       recordingKeybindFocused = true
       if NSWorkspace.shared.isVoiceOverEnabled { guidanceReturnFocus = true }
     }
@@ -404,8 +389,12 @@ private struct KeybindSettingsRow: View {
   var body: some View {
     SettingsRow(map: map, icon: icon, help: help) {
       VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-        recorder
-        if let accessory { accessory }
+        // Leaving the view tree mid-capture ends the capture and resumes hotkeys (`onDisappear`).
+        if captureEnabled { recorder }
+        if role == .recordTranslated {
+          // Mounted in both states so its language window survives an eligibility change.
+          TranslateKeyLanguageAccessory(isEligible: captureEnabled)
+        }
       }
     }
     .rowStatus {
@@ -436,17 +425,11 @@ private struct KeybindSettingsRow: View {
 
 /// Which key fields can capture now (#5005 §3.9). Every row can, except Record and translate while
 /// the published eligibility (`DictationRuntime.recordTranslatedEligible`, the value the hotkey
-/// service arms on) is false. The view never recomputes eligibility from settings. The key field,
-/// its spoken reason, Change and the reason note all read their state from here.
+/// service arms on) is false. The view never recomputes eligibility from settings. Whether the key
+/// field, the language line or the reason note shows is read from here (#5374).
 enum KeybindRowAvailability {
   static func captureEnabled(role: ShortcutRole, recordTranslatedEligible: Bool) -> Bool {
     role != .recordTranslated || recordTranslatedEligible
-  }
-
-  /// What VoiceOver hears as the key field's hint while it cannot capture; nil while it can.
-  static func unavailableReason(role: ShortcutRole, recordTranslatedEligible: Bool) -> String? {
-    captureEnabled(role: role, recordTranslatedEligible: recordTranslatedEligible)
-      ? nil : KeybindsSettingsCopy.translateUnavailablePlain
   }
 
   /// Whether the Record and translate row shows its "choose a cloud model" note.
@@ -466,25 +449,18 @@ enum KeybindRowAvailability {
   }
 }
 
-/// Everything the Record and translate language line shows and does, decided in one place so the
-/// view only binds to it (#5005 §3.5 E1-E2). Change is enabled by the same helper as the key field.
+/// Everything the Record and translate accessory shows and does, decided in one place so the
+/// view only binds to it (#5005 §3.5 E1-E2): the reason note while the key cannot be used, the
+/// language line otherwise (#5374).
 struct TranslateKeyAccessoryModel {
-  /// The published eligibility, handed down by the page (never recomputed).
+  /// The row's eligibility (`KeybindRowAvailability.captureEnabled`), never recomputed here.
   let isEligible: Bool
   /// The key's saved language, such as Spanish.
   let languageName: String
 
-  var changeEnabled: Bool {
-    KeybindRowAvailability.captureEnabled(
-      role: .recordTranslated, recordTranslatedEligible: isEligible)
-  }
-
   var showsReason: Bool {
     KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: isEligible)
   }
-
-  /// The reason without link markup (spoken hint).
-  var reason: String { KeybindsSettingsCopy.translateUnavailablePlain }
 
   /// The reason as Markdown, for the note that draws "AI Polish" as an inline link.
   var reasonMarkdown: String { String(localized: KeybindsSettingsCopy.translateUnavailable) }
@@ -494,14 +470,9 @@ struct TranslateKeyAccessoryModel {
     KeybindsSettingsCopy.changeTranslateLanguage(languageName)
   }
 
-  /// Change's VoiceOver hint: the reason while it is disabled, nothing otherwise.
-  var changeAccessibilityHint: String {
-    changeEnabled ? "" : reason
-  }
-
-  /// Focus returns to Change when the language window closes, unless Change was greyed meanwhile
-  /// (focus never goes to a disabled control).
-  var returnsFocusToChange: Bool { changeEnabled }
+  /// Focus returns to Change when the language window closes, unless the key became unusable
+  /// meanwhile and Change is no longer drawn.
+  var returnsFocusToChange: Bool { !showsReason }
 
   /// The reason note's link: open the AI Polish page.
   @MainActor
@@ -510,11 +481,12 @@ struct TranslateKeyAccessoryModel {
   }
 }
 
-/// The Record and translate row's language line and, while the key is greyed, its reason (#5005
-/// §3.5): "Translate into", the chosen language and a Change button that opens the searchable
-/// language window. Greyed together with the key field; the AI Polish link stays live.
+/// The Record and translate row's language line (#5005 §3.5): "Translate into", the chosen
+/// language and a Change button that opens the searchable language window. While the key cannot
+/// be used, only the reason note shows instead, at the key field's width, with its AI Polish link
+/// (#5374).
 struct TranslateKeyLanguageAccessory: View {
-  /// The published eligibility, handed down by the page (never recomputed here).
+  /// The row's eligibility, handed down by `KeybindSettingsRow` (never recomputed here).
   let isEligible: Bool
 
   @Environment(SettingsManager.self) private var settings
@@ -539,34 +511,35 @@ struct TranslateKeyLanguageAccessory: View {
 
   var body: some View {
     let model = model
-    VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-      HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.lg) {
-        Text(KeybindsSettingsCopy.translateIntoLabel)
-          .font(.stHelper)
-          .foregroundStyle(.stTextSecondary)
-          .accessibilityHidden(true)
-        Text(verbatim: model.languageName)
-          .font(.stRowLabel)
-          .foregroundStyle(model.changeEnabled ? Color.stTextPrimary : Color.stTextSecondary)
-          .accessibilityHidden(true)
-        Button {
-          showsLanguageWindow = true
-        } label: {
-          EnviousButtonLabel(KeybindsSettingsCopy.translateIntoChange, size: .regular)
-        }
-        // .regular is the smallest button size (12 pt), the Dictation page's language Change.
-        .settingsButton(.quiet, size: .regular, isEnabled: model.changeEnabled)
-        .focused($changeFocused)
-        .accessibilityFocused($changeVoiceOverFocused)
-        .accessibilityLabel(Text(verbatim: model.changeAccessibilityLabel))
-        .accessibilityHint(Text(verbatim: model.changeAccessibilityHint))
-        .accessibilityIdentifier("keybinds.recordTranslated.changeLanguage")
-      }
+    Group {
       if model.showsReason {
         InsetNotice(linkedMarkdown: model.reasonMarkdown) {
           TranslateKeyAccessoryModel.openAIPolish(navigation)
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(width: HotkeyRecorderView.Style.prominent.fieldWidth, alignment: .leading)
+      } else {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.lg) {
+          Text(KeybindsSettingsCopy.translateIntoLabel)
+            .font(.stHelper)
+            .foregroundStyle(.stTextSecondary)
+            .accessibilityHidden(true)
+          Text(verbatim: model.languageName)
+            .font(.stRowLabel)
+            .foregroundStyle(Color.stTextPrimary)
+            .accessibilityHidden(true)
+          Button {
+            showsLanguageWindow = true
+          } label: {
+            EnviousButtonLabel(KeybindsSettingsCopy.translateIntoChange, size: .regular)
+          }
+          // .regular is the smallest button size (12 pt), the Dictation page's language Change.
+          .settingsButton(.quiet, size: .regular, isEnabled: true)
+          .focused($changeFocused)
+          .accessibilityFocused($changeVoiceOverFocused)
+          .accessibilityLabel(Text(verbatim: model.changeAccessibilityLabel))
+          .accessibilityIdentifier("keybinds.recordTranslated.changeLanguage")
+        }
       }
     }
     // Neither Change nor the link stands for the row's place: a search arrival lands on the key

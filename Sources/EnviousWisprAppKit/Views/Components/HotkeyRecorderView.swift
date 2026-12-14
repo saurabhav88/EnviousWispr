@@ -425,12 +425,6 @@ struct HotkeyRecorderView: View {
   /// the capture field itself, never the explanatory row or the Reset button.
   var keyboardFocus: FocusState<Bool>.Binding? = nil
   var accessibilityFocus: AccessibilityFocusState<Bool>.Binding? = nil
-  /// #5005: why this field cannot be used now (the greyed Record and translate key), spoken as
-  /// its VoiceOver hint. The owner also applies `.disabled`, which stops capture here.
-  var unavailableReason: String? = nil
-
-  /// `.disabled` from the owner: no capture starts, and the field paints in the quiet text color.
-  @Environment(\.isEnabled) private var isEnabled
 
   // PR10 of #763: hotkey suspend/resume dispatch through DictationRuntime
   // façade; the shared HotkeyService is no longer accessible via the former root state.
@@ -500,12 +494,10 @@ struct HotkeyRecorderView: View {
       case .prominent: prominentBody
       }
     }
+    // Also ends a capture when the owner stops drawing the field mid-capture (#5374: the
+    // Record and translate key while the model stops translating), resuming hotkeys.
     .onDisappear {
       stopRecording()
-    }
-    // Greyed mid-capture (#5005: the model stopped translating): end the capture, resuming hotkeys.
-    .onChange(of: isEnabled) { _, enabled in
-      if !enabled, isRecording { stopRecording() }
     }
   }
 
@@ -627,15 +619,13 @@ struct HotkeyRecorderView: View {
       .foregroundStyle(
         isRecording
           ? Color.stAccent
-          : (!isEnabled
-            ? Color.stTextSecondary
-            : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary)))
+          : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary))
       Spacer(minLength: 8)
       if !isRecording {
         // Paint only: the whole field is the target, and VoiceOver hears the field.
         Text(chipTitle)
           .font(.stHelper.weight(.medium))
-          .foregroundStyle(isEnabled ? Color.stAccent : Color.stTextSecondary)
+          .foregroundStyle(Color.stAccent)
           .padding(.horizontal, 8)
           .padding(.vertical, 3)
           .background(Color.stAccentLight, in: RoundedRectangle(cornerRadius: 6))
@@ -647,7 +637,7 @@ struct HotkeyRecorderView: View {
     .padding(.leading, 12)
     .padding(.trailing, 6)
     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-    .settingsHoverRow(cornerRadius: Style.prominent.fieldRadius, isEnabled: !isRecording && isEnabled)
+    .settingsHoverRow(cornerRadius: Style.prominent.fieldRadius, isEnabled: !isRecording)
     .background(
       isRecording ? Color.stAccentLight : Color.stInputBg,
       in: RoundedRectangle(cornerRadius: Style.prominent.fieldRadius)
@@ -688,7 +678,6 @@ struct HotkeyRecorderView: View {
     KeyCaptureBehavior(
       isRecording: isRecording,
       label: label,
-      unavailableReason: isEnabled ? nil : unavailableReason,
       // Spoken projection, not the visible one (#1987): the visible label leads
       // with an emoji for the Globe key. Visible text is unchanged.
       valueDescription: spokenBinding,
@@ -701,7 +690,7 @@ struct HotkeyRecorderView: View {
   private func toggleRecording() {
     if isRecording {
       stopRecording()
-    } else if isEnabled {
+    } else {
       startRecording()
     }
   }
@@ -713,6 +702,9 @@ struct HotkeyRecorderView: View {
   }
 
   private func stopRecording() {
+    // Only a field that is capturing resumes hotkeys: an idle field leaving the view tree (#5374:
+    // Record and translate hidden while another row captures) must not end that row's suspension.
+    guard isRecording else { return }
     isRecording = false
     // Resume Carbon hotkeys
     dictationRuntime.resumeHotkeys()
@@ -930,8 +922,6 @@ struct HotkeyRecorderView: View {
 private struct KeyCaptureBehavior: ViewModifier {
   let isRecording: Bool
   let label: String
-  /// Spoken instead of the usual hint while the field cannot be used (#5005).
-  let unavailableReason: String?
   let valueDescription: String
   /// The radius of the visual field this behaviour is attached to, so the hover
   /// tint follows the same shape. The two styles draw 6 and 10; passing it in
@@ -971,10 +961,9 @@ private struct KeyCaptureBehavior: ViewModifier {
           : valueDescription
       )
       .accessibilityHint(
-        unavailableReason.map { Text(verbatim: $0) }
-          ?? Text(
-            "Activates recording. Then press the key combination you want.",
-            comment: "VoiceOver hint on a keybind field.")
+        Text(
+          "Activates recording. Then press the key combination you want.",
+          comment: "VoiceOver hint on a keybind field.")
       )
       .accessibilityAction { onToggle() }
   }
