@@ -145,7 +145,9 @@ struct LegacyProposalLedgerCleanup: Sendable {
 @MainActor
 final class LearnFromEditsWiring {
   let coordinator: LearnedCorrectionCoordinator
+  // periphery:ignore - lifetime: the wiring keeps the presenter alive
   let presenter: LearnedCorrectionOverlayPresenter
+  // periphery:ignore - lifetime: the wiring keeps the observer alive
   let observer: any PastedRegionObserving
   let watcher: ObservedCorrectionWatcher
   /// The step 7 selection: the rules/AFM rungs read ONCE at composition, then
@@ -808,6 +810,7 @@ final class LearnFromEditsWiring {
 
     let exportPath: String
     private(set) var state: State = .loading
+    // periphery:ignore - lifetime: the stored Task keeps the load running
     private var task: Task<Void, Never>?
 
     init(exportPath: String) {

@@ -1128,7 +1128,6 @@ final class CustomWordsCoordinator {
   // as it already is for every other Custom Words mutation.
 
   #if DEBUG
-    // periphery:ignore - test seam
     /// Forces the Nth call to `pendingEnrichmentWords()` this session to
     /// return `nil` (a read failure), letting a test deterministically target
     /// ONE specific call — e.g. the drain loop's final re-scan specifically,

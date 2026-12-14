@@ -135,10 +135,6 @@ final class ParakeetUpgradePillPresenter {
     log("\(allowance.rawValue) pill shown")
   }
 
-  #if DEBUG
-    var isDownloadingCurrentForTesting: Bool { downloading.map(overlay.isCurrent) ?? false }
-  #endif
-
   static func appLog(_ message: String) {
     Task {
       await AppLogger.shared.log(

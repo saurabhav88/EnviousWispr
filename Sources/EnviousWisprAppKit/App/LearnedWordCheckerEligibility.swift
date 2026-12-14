@@ -1,6 +1,5 @@
 import EnviousWisprCore
 import EnviousWisprLLM
-import EnviousWisprLlamaEngine
 import EnviousWisprLocalPolish
 import EnviousWisprModelDelivery
 import EnviousWisprPipeline
@@ -140,7 +139,7 @@ final class LearnedWordCheckerEligibility {
     let endpoint = adapterAdmitted ? await inputs.runtime.activeEndpoint() : nil
     let serverReason = adapterAdmitted ? await inputs.runtime.checkerFailureReason()?.rawValue : nil
     let answer = Self.evaluate(
-      engine: engine, language: language, baseAdmitted: baseAdmitted,
+      engine: engine, baseAdmitted: baseAdmitted,
       adapterAdmitted: adapterAdmitted, deliveryState: deliveryState,
       hostConfigured: ModelDeliveryHome.checkerHostIsConfigured(adapter.manifest, engine: engine),
       deliveryEnabled: delivery.checkerDeliveryEnabled(engine),
@@ -164,7 +163,7 @@ final class LearnedWordCheckerEligibility {
   }
 
   static func evaluate(
-    engine: LearnedWordCheckerEngine, language: String? = nil,
+    engine: LearnedWordCheckerEngine,
     baseAdmitted: Bool, adapterAdmitted: Bool,
     deliveryState: DeliveryState, hostConfigured: Bool = true, deliveryEnabled: Bool = true,
     contract: LearnedWordCheckerContract?,

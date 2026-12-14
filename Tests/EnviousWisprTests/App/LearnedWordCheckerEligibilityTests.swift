@@ -169,7 +169,7 @@ struct LearnedWordCheckerEligibilityTests {
       serverReason: String? = nil
     ) -> LearnedWordCheckerSelection {
       LearnedWordCheckerEligibility.evaluate(
-        engine: engine, language: "de", baseAdmitted: baseAdmitted,
+        engine: engine, baseAdmitted: baseAdmitted,
         adapterAdmitted: adapterAdmitted, deliveryState: state,
         hostConfigured: hostConfigured, deliveryEnabled: deliveryEnabled,
         contract: contract, admittedBase: admittedBase ?? base,

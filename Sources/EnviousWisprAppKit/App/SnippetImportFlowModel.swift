@@ -147,7 +147,6 @@ final class SnippetImportFlowModel {
   private var activeTask: Task<Void, Never>?
   /// Invoked on the main actor when an async load, comparison or commit task finishes
   /// reconciling, including cancelled and superseded runs that leave `step` unchanged (#5086).
-  // periphery:ignore - test seam
   @ObservationIgnored package var onTaskResolvedForTesting: (@MainActor () -> Void)?
 
   init(dependencies: Dependencies) {
