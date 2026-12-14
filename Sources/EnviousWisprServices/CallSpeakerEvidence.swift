@@ -56,7 +56,7 @@ package enum CallSpeakerSurfaceChoice {
 
   /// The copy's bounds: the Teams app gets its slower-answering bound; every other copy the
   /// standard one.
-  package static func captureBounds(family: CallAppFamily, rule: CallAppCatalog.Rule)
+  package static func captureBounds(rule: CallAppCatalog.Rule)
     -> CallAXBounds
   {
     switch rule {

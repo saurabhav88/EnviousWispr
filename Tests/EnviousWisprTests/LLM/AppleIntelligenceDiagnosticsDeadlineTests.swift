@@ -93,7 +93,7 @@ struct AppleIntelligenceDiagnosticsDeadlineTests {
     let release = AsyncStream<Void>.makeStream()
     defer { release.continuation.finish() }
     let task = Task {
-      await withCancellableDeadline(seconds: 60) {
+      await withCancellableDeadlineImpl(seconds: 60) {
         entered.continuation.finish()
         let stream = release.stream
         await Task { for await _ in stream {} }.value
@@ -126,7 +126,7 @@ struct AppleIntelligenceDiagnosticsDeadlineTests {
     let ran = OSAllocatedUnfairLock(initialState: false)
     let cancelledTask = Task {
       withUnsafeCurrentTask { $0?.cancel() }
-      return await withCancellableDeadline(seconds: 60) {
+      return await withCancellableDeadlineImpl(seconds: 60) {
         ran.withLock { $0 = true }
         return true
       }

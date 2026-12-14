@@ -469,14 +469,14 @@ struct CallSpeakerCaptureTests {
   @Test("only the Teams app's copies get the slower-answering bound")
   func teamsAppBounds() {
     #expect(
-      CallSpeakerSurfaceChoice.captureBounds(family: .teams, rule: .callApp(.teams)) == .teamsApp)
+      CallSpeakerSurfaceChoice.captureBounds(rule: .callApp(.teams)) == .teamsApp)
     #expect(
-      CallSpeakerSurfaceChoice.captureBounds(family: .teams, rule: .callWindow(.teams)) == .teamsApp
+      CallSpeakerSurfaceChoice.captureBounds(rule: .callWindow(.teams)) == .teamsApp
     )
     #expect(
-      CallSpeakerSurfaceChoice.captureBounds(family: .teams, rule: .browser(.chrome)) == .standard)
+      CallSpeakerSurfaceChoice.captureBounds(rule: .browser(.chrome)) == .standard)
     #expect(
-      CallSpeakerSurfaceChoice.captureBounds(family: .zoom, rule: .callApp(.zoom)) == .standard)
+      CallSpeakerSurfaceChoice.captureBounds(rule: .callApp(.zoom)) == .standard)
     #expect(CallAXBounds.teamsApp.budget == .milliseconds(1_000))
     #expect(CallAXBounds.teamsApp.maxNodes == CallAXBounds.standard.maxNodes)
   }

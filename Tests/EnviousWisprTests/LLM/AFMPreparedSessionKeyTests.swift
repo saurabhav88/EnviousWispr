@@ -148,7 +148,7 @@ struct AFMPreparedSessionKeyTests {
       let prepared = try await connector.prepareSession(detectedLanguage: nil)
       #expect(prepared.key.trailer == AppleIntelligenceConnector.onDevicePromptTrailerV56)
       let out = try await connector.polish(
-        text: text, instructions: .default, config: config(nil), onToken: nil, prepared: prepared)
+        text: text, config: config(nil), prepared: prepared)
       #expect(out.prewarm == .hit)
       #expect(!out.result.polishedText.isEmpty)
     }
@@ -160,7 +160,7 @@ struct AFMPreparedSessionKeyTests {
       let prepared = try await connector.prepareSession(detectedLanguage: "de")
       #expect(prepared.key.trailer.isEmpty)
       let out = try await connector.polish(
-        text: text, instructions: .default, config: config(nil), onToken: nil, prepared: prepared)
+        text: text, config: config(nil), prepared: prepared)
       #expect(out.prewarm == .missKey)
       #expect(!out.result.polishedText.isEmpty)
       #expect(prepared.countLifetime.task.isCancelled, "a rejected session's count is stopped")
@@ -195,7 +195,7 @@ struct AFMPreparedSessionKeyTests {
     func nothingOffered() async throws {
       guard #available(macOS 26.0, *) else { return }
       let out = try await AppleIntelligenceConnector().polish(
-        text: text, instructions: .default, config: config(nil), onToken: nil, prepared: nil)
+        text: text, config: config(nil), prepared: nil)
       #expect(out.prewarm == .none)
     }
   }

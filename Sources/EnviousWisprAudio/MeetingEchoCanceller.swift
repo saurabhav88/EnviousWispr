@@ -89,21 +89,21 @@ public enum MeetingEchoSubstitution: Sendable, Hashable {
 }
 
 /// One admitted microphone interval, settled.
-public struct MeetingEchoResult: Sendable {
-  public let acquired: MeetingAcquisitionTime
+package struct MeetingEchoResult: Sendable {
+  package let acquired: MeetingAcquisitionTime
   /// The producer run the interval was admitted with.
-  public let run: Int
+  package let run: Int
   /// The samples exactly as admitted.
-  public let raw: [Float]
+  package let raw: [Float]
   /// AEC3's output, or `raw` again when `substitution` is set. Always `raw.count` samples.
-  public let cleaned: [Float]
+  package let cleaned: [Float]
   /// Nil when `cleaned` is AEC3's output for every sample.
-  public let substitution: MeetingEchoSubstitution?
+  package let substitution: MeetingEchoSubstitution?
 }
 
 /// Whether the worker took a microphone interval. A refused interval stays the caller's: it
 /// delivers the raw samples itself.
-public enum MeetingEchoAdmission: Sendable, Hashable {
+package enum MeetingEchoAdmission: Sendable, Hashable {
   case accepted
   case refusedClosed
   case refusedOtherRecording
@@ -115,7 +115,7 @@ public enum MeetingEchoAdmission: Sendable, Hashable {
 }
 
 /// Why the caller asks AEC3 to start over (the next frame resets and reacquires).
-public enum MeetingEchoResetReason: Sendable, Hashable {
+package enum MeetingEchoResetReason: Sendable, Hashable {
   case microphoneReopened
   case callSoundRebuilt
   /// The call sound stopped or could not be rebuilt: no reference follows, so what AEC3 learned
