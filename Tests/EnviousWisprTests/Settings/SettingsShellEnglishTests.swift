@@ -234,7 +234,6 @@ struct SettingsShellEnglishTests {
     #expect(String(localized: KeybindsSettingsCopy.recordTranslatedHelp) == Self.recordTranslateEnglish[2])
     #expect(String(localized: KeybindsSettingsCopy.translateIntoLabel) == Self.recordTranslateEnglish[3])
     #expect(String(localized: KeybindsSettingsCopy.translateUnavailable) == Self.recordTranslateEnglish[4])
-    #expect(KeybindsSettingsCopy.translateUnavailablePlain == "To turn this on, choose a cloud model in AI Polish.")
     #expect(KeybindsSettingsCopy.changeTranslateLanguage("Spanish") == "Change translation language, Spanish")
     #expect(String(localized: KeybindsSettingsCopy.translateIntoChange) == "Change")
     let url = RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")

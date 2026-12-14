@@ -206,7 +206,8 @@ struct KeybindRowDefaultsTests {
     #expect(block.contains("map: .id(.recordTranslatedKeybind)"), "\(block)")
     #expect(block.contains("icon: \"character.bubble\""), "\(block)")
     #expect(block.contains("help: KeybindsSettingsCopy.recordTranslatedHelp"), "\(block)")
-    #expect(block.contains("TranslateKeyLanguageAccessory"), "the language line rides on the row")
+    // The row itself mounts the language accessory for this role (#5374), pinned in
+    // `rowReadsThePublishedEligibility` below.
     // Order on the page: the role's severity order, which puts it after Record without AI Polish.
     let finder = RowFinder(viewMode: .sourceAccurate)
     finder.walk(CachedSwiftParser.parse(source: try Self.executableSource()))
@@ -226,32 +227,21 @@ struct KeybindRowDefaultsTests {
     #expect(String(localized: KeybindsSettingsCopy.recordTranslatedTitle) == "Record and translate")
   }
 
-  @Test("Capture and Change are disabled exactly when the published eligibility is false")
+  @Test("The key field shows exactly when the published eligibility allows it; the note otherwise")
   func captureFollowsPublishedEligibility() {
     for role in ShortcutRole.allCases {
       for eligible in [false, true] {
         let enabled = KeybindRowAvailability.captureEnabled(
           role: role, recordTranslatedEligible: eligible)
         #expect(enabled == (role != .recordTranslated || eligible), "\(role) eligible=\(eligible)")
-        // The key field's spoken reason exists exactly when it cannot capture.
-        let reason = KeybindRowAvailability.unavailableReason(
-          role: role, recordTranslatedEligible: eligible)
-        #expect(
-          reason == (enabled ? nil : "To turn this on, choose a cloud model in AI Polish."),
-          "\(role) eligible=\(eligible)")
       }
     }
-    // Change, the reason note and focus return take their state from the same helper as the key
-    // field (the accessory binds `model.changeEnabled`, pinned structurally below).
+    // #5374: the note replaces the key field and language line; focus never goes to a Change that
+    // is not drawn.
     for eligible in [false, true] {
       let model = TranslateKeyAccessoryModel(isEligible: eligible, languageName: "Spanish")
-      #expect(model.changeEnabled == eligible)
-      #expect(
-        model.changeEnabled
-          == KeybindRowAvailability.captureEnabled(
-            role: .recordTranslated, recordTranslatedEligible: eligible))
       #expect(model.showsReason == !eligible)
-      #expect(model.returnsFocusToChange == eligible, "focus never goes to a greyed Change")
+      #expect(model.returnsFocusToChange == eligible, "focus never goes to an absent Change")
     }
     #expect(KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: false))
     #expect(!KeybindRowAvailability.showsTranslateUnavailableNote(recordTranslatedEligible: true))
@@ -299,15 +289,11 @@ struct KeybindRowDefaultsTests {
         == "dictationRuntime.isCurrentBindingConflicted(role)")
   }
 
-  @Test("The key field and Change have distinct VoiceOver names, and a greyed Change says why")
-  func accessibilityNamesAndReason() {
-    let greyed = TranslateKeyAccessoryModel(isEligible: false, languageName: "Spanish")
+  @Test("The key field and Change have distinct VoiceOver names")
+  func accessibilityNames() {
     let live = TranslateKeyAccessoryModel(isEligible: true, languageName: "Spanish")
-    #expect(greyed.changeAccessibilityLabel == "Change translation language, Spanish")
-    #expect(greyed.changeAccessibilityLabel != String(localized: "Record and translate keybind"))
-    #expect(greyed.changeAccessibilityHint == "To turn this on, choose a cloud model in AI Polish.")
-    #expect(live.changeAccessibilityHint.isEmpty)
-    #expect(live.changeAccessibilityLabel == greyed.changeAccessibilityLabel)
+    #expect(live.changeAccessibilityLabel == "Change translation language, Spanish")
+    #expect(live.changeAccessibilityLabel != String(localized: "Record and translate keybind"))
   }
 
   @Test("The reason note's link opens the AI Polish page")
@@ -328,7 +314,6 @@ struct KeybindRowDefaultsTests {
     let model = TranslateKeyAccessoryModel(isEligible: false, languageName: "Spanish")
     let attributed = InsetNotice<EmptyView>.linkedText(markdown: model.reasonMarkdown)
     #expect(String(attributed.characters) == "To turn this on, choose a cloud model in AI Polish.")
-    #expect(String(attributed.characters) == model.reason)
     let links = attributed.runs.filter { $0.link != nil }
     #expect(links.count == 1)
     #expect(InsetNotice<EmptyView>.linkName(in: attributed) == "AI Polish")
@@ -373,10 +358,11 @@ struct KeybindRowDefaultsTests {
         .first { $0.name.text == "KeybindSettingsRow" })
     let calls = CallCollector(viewMode: .sourceAccurate)
     calls.walk(accessory)
-    // Change: exactly one settings button, enabled by the model's flag, small (.regular) size.
+    // Change: exactly one settings button, small (.regular) size, never greyed (#5374: it is
+    // drawn only while the key can be used).
     let buttons = calls.calls.filter { $0.memberName == "settingsButton" }
     #expect(buttons.count == 1, "\(buttons.map(\.description))")
-    #expect(buttons.first?.argument("isEnabled") == "model.changeEnabled")
+    #expect(buttons.first?.argument("isEnabled") == "true")
     #expect(buttons.first?.argument("size") == ".regular")
     // The Change action, by the Button trailing closure's own statements; the AI Polish link is
     // the note's inline link, whose handler is the InsetNotice's trailing closure (no second Button).
@@ -389,11 +375,6 @@ struct KeybindRowDefaultsTests {
       notices.first?.trailingClosureBody == "TranslateKeyAccessoryModel.openAIPolish(navigation)")
     #expect(
       calls.calls.contains {
-        $0.memberName == "accessibilityHint"
-          && $0.description.contains("model.changeAccessibilityHint")
-      })
-    #expect(
-      calls.calls.contains {
         $0.memberName == "accessibilityLabel"
           && $0.description.contains("model.changeAccessibilityLabel")
       })
@@ -401,17 +382,34 @@ struct KeybindRowDefaultsTests {
       calls.calls.contains {
         $0.memberName == "sheet" && $0.argument("onDismiss") == "returnFocusToChange"
       })
-    // The key field: disabled by the same helper, reason handed in from the same helper.
+    // #5374: the note and the language line are the two branches of one `model.showsReason`.
+    let accessoryIfs = IfCollector(viewMode: .sourceAccurate)
+    accessoryIfs.walk(accessory)
+    let noteIf = try #require(
+      accessoryIfs.ifs.first { $0.conditions.trimmedDescription == "model.showsReason" })
+    #expect(noteIf.body.trimmedDescription.contains("InsetNotice("))
+    #expect(!noteIf.body.trimmedDescription.contains("settingsButton"))
+    let languageBranch = try #require(noteIf.elseBody?.trimmedDescription)
+    #expect(languageBranch.contains("settingsButton") && !languageBranch.contains("InsetNotice"))
+    // The key field is drawn only while it can capture, and the accessory is mounted in both
+    // states with the row's own eligibility (one read, no second one on the page).
     let rowCalls = CallCollector(viewMode: .sourceAccurate)
     rowCalls.walk(row)
-    #expect(
-      rowCalls.calls.contains {
-        $0.memberName == "disabled" && $0.firstArgument == "!captureEnabled"
-      })
+    #expect(!rowCalls.calls.contains { $0.memberName == "disabled" })
     let recorder = try #require(rowCalls.calls.first { $0.calleeName == "HotkeyRecorderView" })
-    #expect(
-      recorder.argument("unavailableReason")?.hasPrefix("KeybindRowAvailability.unavailableReason(")
-        == true)
+    #expect(recorder.argument("unavailableReason") == nil)
+    let rowIfs = IfCollector(viewMode: .sourceAccurate)
+    rowIfs.walk(row)
+    let fieldIf = try #require(
+      rowIfs.ifs.first { $0.conditions.trimmedDescription == "captureEnabled" })
+    #expect(fieldIf.body.statements.trimmedDescription == "recorder" && fieldIf.elseBody == nil)
+    let accessoryCall = try #require(
+      rowCalls.calls.first { $0.calleeName == "TranslateKeyLanguageAccessory" })
+    #expect(accessoryCall.argument("isEligible") == "captureEnabled")
+    let accessoryIf = try #require(
+      rowIfs.ifs.first { $0.conditions.trimmedDescription == "role == .recordTranslated" })
+    #expect(accessoryIf.body.trimmedDescription.contains("TranslateKeyLanguageAccessory("))
+    #expect(!source.contains("accessory: AnyView"), "the page hands the row no accessory")
   }
 
   @Test("The old AI Polish translation picker and its map node are gone")
@@ -471,6 +469,15 @@ private final class CommentStripper: SyntaxRewriter {
     token
       .with(\.leadingTrivia, withoutComments(token.leadingTrivia))
       .with(\.trailingTrivia, withoutComments(token.trailingTrivia))
+  }
+}
+
+/// Every `if` in a subtree (#5374: which branch draws the note, the language line, the key field).
+private final class IfCollector: SyntaxVisitor {
+  var ifs: [IfExprSyntax] = []
+  override func visit(_ node: IfExprSyntax) -> SyntaxVisitorContinueKind {
+    ifs.append(node)
+    return .visitChildren
   }
 }
 
