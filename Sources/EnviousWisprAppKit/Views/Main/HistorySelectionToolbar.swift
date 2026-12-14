@@ -30,7 +30,7 @@ struct HistorySelectionToolbar: View {
         Text(HistorySelectionCopy.selectedCount(tab: tab, count: count))
           .font(.stRowLabel)
           .foregroundStyle(.stTextPrimary)
-        Text(HistorySelectionCopy.detail(count: count, lastDeletion: selection.lastDeletion))
+        Text(HistorySelectionCopy.detail(lastDeletion: selection.lastDeletion))
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)
@@ -164,7 +164,7 @@ enum HistorySelectionCopy {
   }
 
   /// The line under the count: what the last deletion left, or how to tick items.
-  static func detail(count: Int, lastDeletion: HistorySelection.DeletionSummary?) -> String {
+  static func detail(lastDeletion: HistorySelection.DeletionSummary?) -> String {
     if let lastDeletion, lastDeletion.kept > 0 {
       return lastDeletion.kept == 1
         ? String(

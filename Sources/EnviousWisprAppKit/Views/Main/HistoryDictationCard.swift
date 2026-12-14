@@ -571,7 +571,7 @@ struct HistoryDictationCard: View {
         isEnabled: pasteAllowed(row) || !permissions.accessibilityGranted,
         kind: .action {
           if permissions.accessibilityGranted {
-            paste(row)
+            paste()
           } else {
             navigation.request(.appSettings(.permissions))
           }
@@ -724,7 +724,7 @@ struct HistoryDictationCard: View {
 
   /// History's Paste: the same clipboard transaction as Paste Last Dictation, into the app the
   /// user came from, reading the row's text at the press (#3875, #4101).
-  private func paste(_ row: HistoryDictationDisplay) {
+  private func paste() {
     historyPaste.paste(
       destination: previousApplication.lastOtherApplication,
       allowed: { [transcripts, liveRecordingState] in

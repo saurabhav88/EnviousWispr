@@ -1,5 +1,4 @@
 import AppKit
-import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 

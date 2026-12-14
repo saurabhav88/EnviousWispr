@@ -473,7 +473,7 @@ struct HistoryMeetingAfterView: View {
             record, snapshot: snapshot, visibleTurnIDs: visibleTurnIDs, proxy: proxy,
             canDeliver: canDeliver)
           VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-            transcriptHeader(row: row, projection: projection)
+            transcriptHeader(projection: projection)
             transcriptPane(record, row: row, projection: projection, loadsRoster: true)
           }
         }
@@ -505,7 +505,7 @@ struct HistoryMeetingAfterView: View {
         paneCard(onUserScroll: {
           followState.suspendIfPlaying(pagePlayer.player?.state == .playing)
         }) {
-          transcriptHeader(row: row, projection: projection)
+          transcriptHeader(projection: projection)
         } body: {
           transcriptPane(record, row: row, projection: projection, loadsRoster: true)
             .frame(maxWidth: 780, alignment: .leading)
@@ -563,7 +563,7 @@ struct HistoryMeetingAfterView: View {
   /// and Timestamps.
   @ViewBuilder
   fileprivate func transcriptHeader(
-    row: Transcript?, projection: MeetingHistoryPresentation.Projection?
+    projection: MeetingHistoryPresentation.Projection?
   ) -> some View {
     let options = transcriptOptions(projection)
     let canDeliver: Bool = {
@@ -655,7 +655,7 @@ struct HistoryMeetingAfterView: View {
     ) {
       MeetingInlineTitle(meetingID: meetingID, font: .stDayTitle)
     } actions: {
-      actions(record, row: row, projection: projection)
+      actions(record, projection: projection)
     } picker: {
       EmptyView()
     } switches: {
@@ -838,7 +838,7 @@ struct HistoryMeetingAfterView: View {
   // MARK: - Actions
 
   private func actions(
-    _ record: MeetingRecord, row: Transcript?, projection: MeetingHistoryPresentation.Projection?
+    _ record: MeetingRecord, projection: MeetingHistoryPresentation.Projection?
   ) -> some View {
     let canDeliver: Bool = {
       if case .visible? = projection { return true }
@@ -1900,7 +1900,7 @@ extension HistoryMeetingAfterView {
     } else {
       ScrollView {
         VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-          transcriptHeader(row: row, projection: projection)
+          transcriptHeader(projection: projection)
           // No speaker roster while recording, or while the narrow layout shows the notes tab
           // (the hidden transcript stays mounted).
           transcriptPane(
