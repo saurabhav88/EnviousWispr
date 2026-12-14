@@ -297,10 +297,3 @@ package protocol DesktopHotkeyEffects: AnyObject {
   func remove(_ token: DesktopEffectToken) -> Bool
 }
 
-extension DesktopHotkeyEffects {
-  package func installKeyboardListener(
-    _ sink: @escaping @Sendable (KeyEventValue) -> KeyboardEventDisposition
-  ) -> Result<DesktopEffectToken, KeyboardListenerStartFailure> {
-    installKeyboardListener(stickyKeysTap: false, sink)
-  }
-}

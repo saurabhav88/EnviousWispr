@@ -3147,7 +3147,7 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     handler: @escaping @MainActor (PastedRegionAXNotification, AXUIElement) -> Void
   ) -> (any PastedRegionAXRegistration)? {
     Registration.make(
-      pid: pid, element: element, application: application, admit: admit,
+      pid: pid, element: element, admit: admit,
       observerOperations: observerOperations, handler: handler)
   }
 
@@ -3170,7 +3170,7 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     handler: @escaping @MainActor (PastedRegionAXNotification) -> Void
   ) -> (any PastedRegionAXRegistration)? {
     Registration.make(
-      pid: pid, element: element, application: application, admit: admit,
+      pid: pid, element: element, admit: admit,
       observerOperations: observerOperations, handler: { kind, _ in handler(kind) })
   }
 
@@ -3201,7 +3201,7 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
     /// be verified within budget, element notifications are skipped in favor of app-only partial
     /// registration + polling.
     static func make(
-      pid: pid_t, element: AXUIElement?, application: AXUIElement,
+      pid: pid_t, element: AXUIElement?,
       admit: @MainActor (AXUIElement) -> Bool,
       observerOperations: ObserverOperations = ObserverOperations(),
       handler: @escaping @MainActor (PastedRegionAXNotification, AXUIElement) -> Void

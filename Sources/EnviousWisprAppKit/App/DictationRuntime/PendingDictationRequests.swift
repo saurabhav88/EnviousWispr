@@ -97,9 +97,6 @@ final class PendingDictationRequests {
     reference = now()
   }
 
-  /// A press is waiting for its turn now.
-  var isPending: Bool { pending != nil }
-
   /// Waits for the engine turn, as one request. Returns the granted turn, or nil when the
   /// request ended without one (cancelled, superseded, the calling task cancelled, or admission
   /// closed for quit). The token belongs to the caller; the caller ends the ticket with

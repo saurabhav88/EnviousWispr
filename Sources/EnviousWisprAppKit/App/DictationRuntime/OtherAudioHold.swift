@@ -124,7 +124,6 @@ final class OtherAudioHold {
   private struct ActiveRestore {
     let id: UUID
     let phase: OutputRestorePhase
-    let isOrphan: Bool
     let startedAtMicros: Int
     let mode: String
     let transport: String?
@@ -792,7 +791,7 @@ final class OtherAudioHold {
 
     let phase = OutputRestorePhase()
     let entry = ActiveRestore(
-      id: holdID, phase: phase, isOrphan: false, startedAtMicros: deps.nowMicros(),
+      id: holdID, phase: phase, startedAtMicros: deps.nowMicros(),
       mode: current.record.mode, transport: current.transport,
       applyMicros: current.applyMicros, recordMicros: current.recordMicros,
       media: current.record.media, failure: current.failure,
@@ -1007,7 +1006,7 @@ final class OtherAudioHold {
       let record = queuedOrphans.removeFirst()
       let phase = OutputRestorePhase()
       let entry = ActiveRestore(
-        id: record.id, phase: phase, isOrphan: true, startedAtMicros: deps.nowMicros(),
+        id: record.id, phase: phase, startedAtMicros: deps.nowMicros(),
         mode: record.mode, transport: nil, applyMicros: nil, recordMicros: nil,
         media: record.media, failure: nil, mediaRoute: nil, adapterFailure: nil, takeID: nil)
       activeRestore = entry

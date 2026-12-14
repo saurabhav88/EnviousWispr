@@ -221,8 +221,6 @@ final class DictationRuntime {
 
   // MARK: - Facade (UI / menus / AppDelegate command surface)
 
-  var hotkeyDescription: String { hotkeyController.hotkeyDescription }
-
   /// #3273: is `role`'s currently saved shortcut the one Carbon most recently refused with -9878
   /// (the cause is unknown)?
   func isCurrentBindingConflicted(_ role: ShortcutRole) -> Bool {

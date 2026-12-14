@@ -41,6 +41,7 @@ package final class WisprBootstrapper {
   /// #4611: History's click watcher, so clicking away from a rename field saves it.
   let historyClickMonitor: any HistoryClickMonitoring
   /// #4528 D5: the Setup shortcut screen's window-scoped rehearsal listener.
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the Setup shortcut listener alive
   let setupShortcutMonitor: any SetupShortcutMonitoring
   /// #3147 PR4A: the meeting page's macOS 14 scroll watcher (`HistoryScrollMonitoring`).
   let historyScrollMonitor: any HistoryScrollMonitoring
@@ -60,6 +61,7 @@ package final class WisprBootstrapper {
   /// #4355 PR C: the Speaker labels card (EnviousMeet > Models).
   let meetingSpeakerLabels: MeetingSpeakerLabelsModel
   /// #4325: starts a Universal download that waited for the meeting to end.
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the observer alive
   private let meetingIdleObserver: MeetingIdleObserver
   /// #3973 C3: EnviousMeet > Models' Transcript engine row.
   let meetingTranscriptEngineRow: MeetingTranscriptEngineRowModel
@@ -115,6 +117,7 @@ package final class WisprBootstrapper {
   /// #4799: History's Save audio, one owner for every surface, so a save in flight is seen by
   /// both meeting menus and by both retention sweeps.
   let historyAudioExport: HistoryAudioExport
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the menu bar item alive
   let menuBarController: MenuBarController
   let appLifecycleCoordinator: AppLifecycleCoordinator
   /// #4934: retained narrow quit closure bound to the concrete `AudioCaptureManager`
@@ -141,6 +144,7 @@ package final class WisprBootstrapper {
   let snippetsCoordinator: SnippetsCoordinator
   let contactsImportCoordinator: ContactsImportCoordinator
   /// #1701 Chunk 2 — UI Cancel routes through `customWordsCoordinator.cancelBulkImportEnrichment`.
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the coordinator alive
   let bulkImportEnrichmentCoordinator: BulkImportEnrichmentCoordinator
   let setup: SetupCoordinator
   /// #1271 — EG-1 native runtime home (model store + inference server).
@@ -161,12 +165,14 @@ package final class WisprBootstrapper {
   /// is reached only through closures (`SetupCoordinator` calls one once) that capture it
   /// weakly, and a closure capture cannot keep it alive. Held here, it lives as long as the
   /// app — which is what "runs on every launch" requires.
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the migration alive
   let whisperMigration: WhisperModelMigration
   let audioDeviceList: AudioDeviceList
   /// #2376 C7: the Appearance page's window onto the recording pill. A
   /// view-facing home like the nine beside it, injected into every window root
   /// that hosts Settings.
   let pillAppearance: PillAppearanceModel
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the reconciler alive
   let inputDevicePreferenceReconciler: InputDevicePreferenceReconciler
   let aiAvailability: AIAvailabilityCoordinator
   let keychainManager: KeychainManager
@@ -195,11 +201,13 @@ package final class WisprBootstrapper {
   /// App-owned output-safety classifier holder (#832/#913 PR8). The classifier
   /// is loaded asynchronously off the heart path at prewarm; the holder lets the
   /// live-dictation `LLMPolishStep`s pick it up once ready.
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the holder alive
   let outputClassifierHolder: OutputClassifierHolder
 
   /// Telemetry Bible Phase 4 (#1173). Observes the settings funnel for coalesced
   /// `settings.changed` deltas + the onboarding-completion baseline. Held
   /// app-lifetime (a weak-only hold would dealloc and silently stop emitting).
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the emitter alive
   let settingsChangeTelemetry: SettingsChangeTelemetry
 
   /// #2377 Phase 6 C4: the app-lifetime overlay owner, previously a local
@@ -246,6 +254,7 @@ package final class WisprBootstrapper {
   /// `fileprivate`, not `private`, from when a separate view type in this file was handed it
   /// (that type went with the SwiftUI main scene in #4842). Still unreachable from anywhere
   /// else, which is what the C3 seam is for.
+  // periphery:ignore - lifetime: the bootstrapper's reference keeps the activation seam alive
   fileprivate let application: any ApplicationActivating
 
   /// - Parameter presentationEffects: the activation and panel-presentation seams

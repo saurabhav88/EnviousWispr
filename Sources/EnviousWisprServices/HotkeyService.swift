@@ -1193,12 +1193,6 @@ public final class HotkeyService {
     await recordingTask?.value
   }
 
-  /// #3544 test seam: apply every decision the engine has queued (a lone-tap stop the timer
-  /// decided), through the production application path.
-  package func drainGestureForTesting() {
-    engine.drainForTesting()
-  }
-
   // MARK: - Hands-Free State Machine
 
   /// Unified PTT + hands-free state machine.
