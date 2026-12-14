@@ -15,7 +15,7 @@ extension SetupSession {
           onCompleted: { [weak session] in session?.complete() }))
       let telemetry = OnboardingTelemetryObserver(
         inputs: .live(
-          progress: progress, owners: owners, facts: facts,
+          progress: progress, owners: owners,
           visitOwned: { [weak session] in session?.ownsVisit ?? false }))
       var inputs = OnboardingRuntime.Inputs.live(owners, facts: facts, coordinator: coordinator)
       inputs.observeTelemetry = telemetry.attach(to: coordinator)

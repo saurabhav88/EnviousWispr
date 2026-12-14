@@ -586,7 +586,7 @@ extension OnboardingTelemetryObserver.Inputs {
   /// (consent unchanged).
   @MainActor
   static func live(
-    progress: OnboardingProgress, owners: OnboardingLiveOwners, facts: OnboardingLiveFacts,
+    progress: OnboardingProgress, owners: OnboardingLiveOwners,
     visitOwned: @escaping () -> Bool
   ) -> Self {
     let settings = owners.settings
