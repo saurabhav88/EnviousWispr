@@ -236,6 +236,7 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
   var committedTextForTests: String { committedText }
   var bufferStartForTests: Float { bufferStart }
   var heldBackTextForTests: String { heldBack.map(\.unit.text).joined() }
+  var decodeCountForTests: Int { decodeCount }
   var discardedUnstableAudioForTests: Bool { discardedUnstableAudio }
   var processedSampleMarkForTests: Int { lastDecodeSampleCount }
   var lastCommittedEndForTests: Float { lastCommittedEnd }
