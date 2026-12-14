@@ -1,9 +1,16 @@
 import AppKit
+import EnviousWisprCore
+import QuartzCore
 import SwiftUI
 
 // MARK: - RainbowLevelMeter
 
-/// #2202: the live level meter in the preview pill's header.
+/// #2202: the level meter in the preview pill's header and the Level Rail.
+///
+/// **This `Canvas` draws the meter in pictures** (Settings tiles, the onboarding film,
+/// anything with no voice reader). Live pills draw `RainbowLevelMeterMotionView` (#5373),
+/// which reuses this type's history, fill and colour math on Core Animation so the bars
+/// keep moving while the main thread is busy.
 ///
 /// **Replaces the lips mark in THIS box only.** The mark stays everywhere else —
 /// the menu bar, the polishing pill, settings. Founder direction, 2026-08-19: it
@@ -47,9 +54,9 @@ struct RainbowLevelMeter: View {
   /// the way a record of volume should.
   let tick: Int
 
-  var height: CGFloat = 16
-  var barWidth: CGFloat = 2
-  var spacing: CGFloat = 1.5
+  var height: CGFloat = Metrics.standard.height
+  var barWidth: CGFloat = Metrics.standard.barWidth
+  var spacing: CGFloat = Metrics.standard.spacing
 
   /// Outcome observer for the rendered history update. Production uses the
   /// no-op default; host-view tests use it to prove the SwiftUI trigger feeds
@@ -112,9 +119,9 @@ struct RainbowLevelMeter: View {
   init(
     audioLevel: Float,
     tick: Int,
-    height: CGFloat = 16,
-    barWidth: CGFloat = 2,
-    spacing: CGFloat = 1.5,
+    height: CGFloat = Metrics.standard.height,
+    barWidth: CGFloat = Metrics.standard.barWidth,
+    spacing: CGFloat = Metrics.standard.spacing,
     onHistoryChange: @escaping ([CGFloat]) -> Void = { _ in },
     initialHistory: [CGFloat] = [],
     isFlat: Bool = false
@@ -244,6 +251,299 @@ struct RainbowLevelMeter: View {
   /// literal, so the frame cannot drift from what the Canvas draws.
   static func width(barWidth: CGFloat, spacing: CGFloat) -> CGFloat {
     CGFloat(barCount) * barWidth + CGFloat(barCount - 1) * spacing
+  }
+}
+
+// MARK: - Metrics
+
+extension RainbowLevelMeter {
+  /// The two meter sizes the pills draw. One owner, so the picture (`Canvas`) and the
+  /// live layers (`RainbowLevelMeterLayerView`) cannot drift apart.
+  struct Metrics: Equatable {
+    var height: CGFloat
+    var barWidth: CGFloat
+    var spacing: CGFloat
+
+    /// The Reading Well header.
+    static let standard = Metrics(height: 16, barWidth: 2, spacing: 1.5)
+    /// The Level Rail: taller and wider-barred than the reading well's, so the rail rather
+    /// than the clock is what the eye lands on.
+    static let rail = Metrics(height: 24, barWidth: 3, spacing: 2)
+
+    var width: CGFloat { RainbowLevelMeter.width(barWidth: barWidth, spacing: spacing) }
+  }
+}
+
+// MARK: - RainbowLevelMeterMotionView
+
+/// #5373: the live level meter on Core Animation, for the Level Rail and Reading Well.
+///
+/// **Not the `Canvas`, and the reason is a busy app.** A `Canvas` redraws on the main
+/// thread, so while the main thread is blocked the bars stop wherever they were, often
+/// high (measured 2026-12-13: 0 to 1 picture changes in a 1.5 s block, M5 Max and M1).
+/// Here each poll hands the render server, for every bar, what that bar would show on
+/// each later poll if no reading came: the levels to its right, then the floor. A poll
+/// on time replaces that before its first step, so the screen is what the `Canvas`
+/// drew. A blocked main thread lets it play, so the waveform keeps scrolling left one
+/// slot per poll and drains to the floor, the way a pause in speech does. The bar
+/// layers' own heights never leave the floor; motion lives only in animations.
+///
+/// Pictures (no voice reader) keep the `Canvas` (`RecordingOverlayView.levelMeter(_:)`).
+struct RainbowLevelMeterMotionView: NSViewRepresentable {
+  let level: Float
+  let tick: Int
+  let isFlat: Bool
+  let metrics: RainbowLevelMeter.Metrics
+
+  func makeNSView(context: Context) -> RainbowLevelMeterLayerView {
+    RainbowLevelMeterLayerView(metrics: metrics, tick: tick, isFlat: isFlat)
+  }
+
+  func updateNSView(_ view: RainbowLevelMeterLayerView, context: Context) {
+    view.resize(to: metrics)
+    view.apply(level: level, tick: tick, isFlat: isFlat)
+  }
+
+  func sizeThatFits(
+    _ proposal: ProposedViewSize, nsView: RainbowLevelMeterLayerView, context: Context
+  ) -> CGSize? {
+    CGSize(width: metrics.width, height: metrics.height)
+  }
+
+  static func dismantleNSView(_ view: RainbowLevelMeterLayerView, coordinator: ()) {
+    #if DEBUG
+      view.logPollTiming()
+    #endif
+  }
+}
+
+// MARK: - RainbowLevelMeterLayerView
+
+/// `RainbowLevelMeter.barCount` plain bar layers, coloured and placed by the same
+/// formulas as the `Canvas`.
+final class RainbowLevelMeterLayerView: NSView {
+
+  /// The animation key on every bar. Read by tests.
+  static let drainKey = "drain"
+
+  /// One step of the drain: the live poll interval, so a drain scrolls at the speed
+  /// the polls do.
+  static let stepSeconds = RecordingPollCadence.liveInterval
+
+  /// How long the drain holds what is on screen before its first step. Two polls:
+  /// saved Level Rail and Reading Well frames (2026-12-13) showed picture-change gaps
+  /// of p50 50 ms, p90 60 to 67 ms, p99 100 to 159 ms (silent polls, which change
+  /// nothing, inflate the tail), so an ordinary late poll still arrives before the
+  /// drain moves.
+  static let firstStepSeconds = 2 * stepSeconds
+
+  private(set) var metrics: RainbowLevelMeter.Metrics
+  /// Left to right. Read by tests.
+  private(set) var bars: [CALayer] = []
+  /// What the meter has shown, oldest first, kept by `RainbowLevelMeter.pushed`. Read
+  /// by tests.
+  private(set) var history: [CGFloat] = []
+  /// How many times the bars reached the render server. Read by tests: a quiet poll at
+  /// rest must not count.
+  private(set) var commitCount = 0
+
+  private var lastTick: Int
+  private var isFlat: Bool
+  /// When the drain now on the bars began, on `currentTime`'s clock. `nil` while the
+  /// bars carry no drain, so a quiet poll at rest sends nothing.
+  private var drainBegan: CFTimeInterval?
+  private let currentTime: () -> CFTimeInterval
+
+  init(
+    metrics: RainbowLevelMeter.Metrics, tick: Int, isFlat: Bool = false,
+    currentTime: @escaping () -> CFTimeInterval = { CACurrentMediaTime() }
+  ) {
+    self.metrics = metrics
+    self.lastTick = tick
+    self.isFlat = isFlat
+    self.currentTime = currentTime
+    super.init(frame: NSRect(x: 0, y: 0, width: metrics.width, height: metrics.height))
+    wantsLayer = true
+    buildBars()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var intrinsicContentSize: NSSize { NSSize(width: metrics.width, height: metrics.height) }
+
+  /// Decorative: clicks pass through to the pill window.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func isAccessibilityElement() -> Bool { false }
+
+  /// One poll's reading. A new `tick` adds exactly one reading, the way the `Canvas`'s
+  /// `onChange(of: tick)` did; the same tick again adds nothing. Mounting adds nothing.
+  func apply(level: Float, tick: Int, isFlat: Bool) {
+    let isNewTick = tick != lastTick
+    guard isNewTick || isFlat != self.isFlat else { return }
+    let now = currentTime()
+    #if DEBUG
+      if isNewTick { pollTiming.record(at: now, drainBegan: drainBegan) }
+    #endif
+    catchUp(to: now)
+    self.isFlat = isFlat
+    if isNewTick {
+      lastTick = tick
+      history = RainbowLevelMeter.pushed(history, level: CGFloat(level))
+    }
+    redraw(at: now)
+  }
+
+  func resize(to newMetrics: RainbowLevelMeter.Metrics) {
+    guard newMetrics != metrics else { return }
+    let now = currentTime()
+    catchUp(to: now)
+    metrics = newMetrics
+    buildBars()
+    invalidateIntrinsicContentSize()
+    redraw(at: now)
+  }
+
+  // MARK: Drain
+
+  /// How many drain steps were on screen `elapsed` seconds after a drain began: none
+  /// during the first hold, then one per poll, at most `barCount`.
+  static func stepsShown(elapsed: CFTimeInterval) -> Int {
+    guard elapsed >= firstStepSeconds else { return 0 }
+    let later = min(
+      Double(RainbowLevelMeter.barCount),
+      ((elapsed - firstStepSeconds) / stepSeconds).rounded(.down))
+    return min(RainbowLevelMeter.barCount, 1 + Int(later))
+  }
+
+  /// What bar `bar` shows on each poll from now if no reading came: the levels at and
+  /// right of it in order, ending at the last one above the floor. Empty when it would
+  /// show only the floor.
+  static func drainLevels(_ levels: [CGFloat], bar: Int) -> [CGFloat] {
+    guard bar >= 0, bar < levels.count,
+      let last = levels[bar...].lastIndex(where: { $0 > 0 })
+    else { return [] }
+    return Array(levels[bar...last])
+  }
+
+  /// Start times of `count` drain steps plus the end, in seconds: the first step holds
+  /// `firstStepSeconds`, each later one `stepSeconds`. `count + 1` entries, as a
+  /// discrete keyframe animation needs.
+  static func drainTimes(count: Int) -> [CFTimeInterval] {
+    guard count > 0 else { return [] }
+    return [0] + (0..<count).map { firstStepSeconds + Double($0) * stepSeconds }
+  }
+
+  /// The history catches up with the screen: one floor reading per drain step already
+  /// shown, so after a busy spell the meter goes on from what was on screen and never
+  /// jumps back to what was there before it. Always followed by `redraw`, which starts
+  /// the next drain or clears `drainBegan`.
+  private func catchUp(to now: CFTimeInterval) {
+    guard let began = drainBegan else { return }
+    for _ in 0..<Self.stepsShown(elapsed: now - began) {
+      history = RainbowLevelMeter.pushed(history, level: 0)
+    }
+  }
+
+  private func redraw(at now: CFTimeInterval) {
+    let levels =
+      isFlat
+      ? Array(repeating: CGFloat(0), count: RainbowLevelMeter.barCount)
+      : RainbowLevelMeter.bars(history: history)
+    let plans = bars.indices.map { Self.drainLevels(levels, bar: $0) }
+    let isResting = plans.allSatisfy(\.isEmpty)
+    if isResting && drainBegan == nil { return }
+
+    let begin = layer?.convertTime(now, from: nil) ?? now
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (bar, plan) in zip(bars, plans) {
+      guard !plan.isEmpty else {
+        bar.removeAnimation(forKey: Self.drainKey)
+        continue
+      }
+      bar.add(drainAnimation(plan, beginTime: begin), forKey: Self.drainKey)
+    }
+    CATransaction.commit()
+    drainBegan = isResting ? nil : now
+    commitCount += 1
+  }
+
+  private func drainAnimation(_ plan: [CGFloat], beginTime: CFTimeInterval) -> CAKeyframeAnimation {
+    let times = Self.drainTimes(count: plan.count)
+    let duration = times.last ?? Self.firstStepSeconds
+    let animation = CAKeyframeAnimation(keyPath: "bounds.size.height")
+    animation.calculationMode = .discrete
+    animation.values = plan.map { RainbowLevelMeter.fill(level: $0) * metrics.height }
+    animation.keyTimes = times.map { NSNumber(value: $0 / duration) }
+    animation.duration = duration
+    animation.beginTime = beginTime
+    return animation
+  }
+
+  // MARK: Layers
+
+  private var floorHeight: CGFloat { RainbowLevelMeter.fill(level: 0) * metrics.height }
+
+  #if DEBUG
+    /// Debug builds only (#5373): how the polls reached this meter, written to `app.log`
+    /// when the pill goes away, so a run can check `firstStepSeconds` against real polls.
+    private var pollTiming = PollTiming()
+
+    struct PollTiming {
+      private(set) var ticks = 0
+      /// Polls that found the drain already stepped: later than `firstStepSeconds`.
+      private(set) var late = 0
+      /// Seconds between delivered polls.
+      private(set) var gaps: [CFTimeInterval] = []
+      private var lastTickAt: CFTimeInterval?
+
+      mutating func record(at now: CFTimeInterval, drainBegan: CFTimeInterval?) {
+        ticks += 1
+        if let lastTickAt { gaps.append(now - lastTickAt) }
+        lastTickAt = now
+        if let drainBegan, RainbowLevelMeterLayerView.stepsShown(elapsed: now - drainBegan) > 0 {
+          late += 1
+        }
+      }
+    }
+
+    func logPollTiming() {
+      let timing = pollTiming
+      let gaps = timing.gaps.sorted()
+      func gapMS(_ percentile: Double) -> String {
+        guard !gaps.isEmpty else { return "n/a" }
+        let rank = max(1, Int((Double(gaps.count) * percentile).rounded(.up)))
+        return String(Int((gaps[rank - 1] * 1000).rounded()))
+      }
+      let line =
+        "level meter polls: ticks=\(timing.ticks) late=\(timing.late) "
+        + "p50_gap_ms=\(gapMS(0.5)) p90_gap_ms=\(gapMS(0.9)) longest_gap_ms=\(gapMS(1))"
+      Task { await AppLogger.shared.log(line, level: .info, category: "Overlay") }
+    }
+  #endif
+
+  private func buildBars() {
+    guard let root = layer else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for bar in bars { bar.removeFromSuperlayer() }
+    frame.size = NSSize(width: metrics.width, height: metrics.height)
+    bars = (0..<RainbowLevelMeter.barCount).map { i in
+      let bar = CALayer()
+      bar.backgroundColor =
+        NSColor(RainbowLevelMeter.colour(at: i, of: RainbowLevelMeter.barCount)).cgColor
+      bar.cornerRadius = metrics.barWidth / 2
+      bar.bounds = CGRect(x: 0, y: 0, width: metrics.barWidth, height: floorHeight)
+      bar.position = CGPoint(
+        x: CGFloat(i) * (metrics.barWidth + metrics.spacing) + metrics.barWidth / 2,
+        y: metrics.height / 2)
+      root.addSublayer(bar)
+      return bar
+    }
+    CATransaction.commit()
+    // Rebuilt bars carry no drain; the next `redraw` sends the current one.
+    drainBegan = nil
   }
 }
 
