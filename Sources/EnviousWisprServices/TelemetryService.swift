@@ -771,8 +771,7 @@ public final class TelemetryService {
   public func appLaunched(
     version: String, build: String, osVersion: String, hardware: String,
     deviceModel: String, isFreshInstall: Bool,
-    aiCapable: Bool, aiEnabled: Bool, speechModelsInstalled: String? = nil,
-    physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
+    aiCapable: Bool, aiEnabled: Bool, speechModelsInstalled: String? = nil
   ) {
     postHogLane.capture(
       "app.launched",
@@ -780,7 +779,7 @@ public final class TelemetryService {
         version: version, build: build, osVersion: osVersion, hardware: hardware,
         deviceModel: deviceModel, isFreshInstall: isFreshInstall, aiCapable: aiCapable,
         aiEnabled: aiEnabled, speechModelsInstalled: speechModelsInstalled,
-        physicalMemoryBytes: physicalMemoryBytes))
+        physicalMemoryBytes: ProcessInfo.processInfo.physicalMemory))
   }
 
   /// The `app.launched` row. #4578: `speech_models_installed` (`parakeet`, `whisper`, `both`,
