@@ -60,6 +60,11 @@ ew_l10n_build_with_receipt() {
       "and the older one is usable only if verification still matches it." >&2
     publish=0
   fi
+  if [ "${EW_SKIP_L10N_RECEIPT:-0}" = "1" ]; then
+    echo "==> catalog receipt skipped (EW_SKIP_L10N_RECEIPT=1)"
+    if (cd "$root" && "$@"); then rc=0; else rc=$?; fi
+    return "$rc"
+  fi
   if [ "$publish" -eq 1 ]; then
     if digest="$(python3 "$helper" input-digest --repo "$root" --configuration Dev \
         | python3 -c 'import json, sys; print(json.load(sys.stdin)["input_digest"])')" && [ -n "$digest" ]; then :; else

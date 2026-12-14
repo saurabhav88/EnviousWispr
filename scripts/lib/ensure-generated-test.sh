@@ -42,8 +42,13 @@ trap cleanup EXIT
 # written BY the subject's own call path, never inferred from a marker beside it.
 new_fixture() {
   FIXTURE="$(mktemp -d "$FIXTURE_PARENT/fixture.XXXXXX")"
-  mkdir -p "$FIXTURE/Sources/Mod" "$FIXTURE/Tests/ModTests" "$FIXTURE/EnviousWispr.xcodeproj"
+  mkdir -p "$FIXTURE/Sources/Mod/en.lproj" "$FIXTURE/Sources/Mod/Media.xcassets/Icon.imageset" \
+    "$FIXTURE/Tests/ModTests" "$FIXTURE/EnviousWispr.xcodeproj" "$FIXTURE/EnviousWispr.xcworkspace" \
+    "$FIXTURE/Derived/InfoPlists" "$FIXTURE/Derived/Sources"
   printf 'let x = 1\n' > "$FIXTURE/Sources/Mod/A.swift"
+  printf '"hello" = "hello";\n' > "$FIXTURE/Sources/Mod/en.lproj/Localizable.strings"
+  printf '<plist/>\n' > "$FIXTURE/Sources/Mod/en.lproj/Localizable.stringsdict"
+  printf '{"info":{"version":1}}\n' > "$FIXTURE/Sources/Mod/Media.xcassets/Icon.imageset/Contents.json"
   printf 'let y = 2\n' > "$FIXTURE/Tests/ModTests/ATests.swift"
   printf 'manifest\n' > "$FIXTURE/Project.swift"
   printf 'resolved\n' > "$FIXTURE/Package.resolved"
@@ -52,6 +57,9 @@ new_fixture() {
   mkdir -p "$FIXTURE/Tuist"
   printf 'helper\n' > "$FIXTURE/Tuist/Helper.swift"
   printf 'pbx\n' > "$FIXTURE/EnviousWispr.xcodeproj/project.pbxproj"
+  printf 'ws\n' > "$FIXTURE/EnviousWispr.xcworkspace/contents.xcworkspacedata"
+  printf '<plist/>\n' > "$FIXTURE/Derived/InfoPlists/Mod-Info.plist"
+  printf 'enum ModStrings {}\n' > "$FIXTURE/Derived/Sources/TuistStrings+Mod.swift"
   COUNT_FILE="$FIXTURE/.generate-count"
   : > "$COUNT_FILE"
 }
@@ -60,7 +68,16 @@ new_fixture() {
 # `eval`-ed environment variable, which was an arbitrary-command seam reachable
 # in production for no benefit. Overriding the function is both safer and a more
 # faithful stub: it replaces exactly the call the subject makes.
-ew_run_tuist_generate() { printf 'x\n' >> "$COUNT_FILE"; }
+ew_run_tuist_generate() {
+  local root="${1:-$FIXTURE}"
+  mkdir -p "$root/EnviousWispr.xcodeproj" "$root/EnviousWispr.xcworkspace" \
+    "$root/Derived/InfoPlists" "$root/Derived/Sources"
+  printf 'pbx\n' > "$root/EnviousWispr.xcodeproj/project.pbxproj"
+  printf 'ws\n' > "$root/EnviousWispr.xcworkspace/contents.xcworkspacedata"
+  printf '<plist/>\n' > "$root/Derived/InfoPlists/Mod-Info.plist"
+  printf 'enum ModStrings {}\n' > "$root/Derived/Sources/TuistStrings+Mod.swift"
+  printf 'x\n' >> "$COUNT_FILE"
+}
 
 generate_count() { wc -l < "$COUNT_FILE" | tr -d ' '; }
 
@@ -188,6 +205,38 @@ settle
 printf 'workspace  // edited\n' > "$FIXTURE/Workspace.swift"
 check "editing Workspace.swift DOES regenerate" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
 
+new_fixture; settle
+printf '"hello" = "hallo";\n' > "$FIXTURE/Sources/Mod/en.lproj/Localizable.strings"
+check "CONTENT-only .strings edit DOES regenerate" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+new_fixture; settle
+printf '<plist>edited</plist>\n' > "$FIXTURE/Sources/Mod/en.lproj/Localizable.stringsdict"
+check "CONTENT-only .stringsdict edit DOES regenerate" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+new_fixture; settle
+printf '{"info":{"version":2}}\n' > "$FIXTURE/Sources/Mod/Media.xcassets/Icon.imageset/Contents.json"
+check "CONTENT-only .xcassets edit DOES regenerate" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+new_fixture; settle
+rm -f "$FIXTURE/Derived/InfoPlists/Mod-Info.plist"
+check "missing Derived/InfoPlists output regenerates" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+new_fixture; settle
+rm -f "$FIXTURE/EnviousWispr.xcworkspace/contents.xcworkspacedata"
+check "missing xcworkspace regenerates" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+new_fixture; settle
+rm -f "$FIXTURE/.derivedData/tuist-generation-outputs.list"
+check "missing outputs manifest regenerates" 1 "$(ew_ensure_generated "$FIXTURE" >/dev/null; generate_count)"
+
+new_fixture; settle
+ln -s /etc/hosts "$FIXTURE/Derived/Sources/Evil.swift"
+if ew_write_generated_outputs_manifest "$FIXTURE" "$FIXTURE/.derivedData/tuist-generation-outputs.list" 2>/dev/null; then
+  FAIL=$((FAIL + 1)); printf '  FAIL  symlink inside Derived/ was accepted\n'
+else
+  PASS=$((PASS + 1)); printf '  PASS  symlink inside Derived/ is refused\n'
+fi
+
 # --- Direction 2: MUST NOT regenerate ---------------------------------------
 # These are the twins. Without them, a function that always regenerates would
 # pass every case above and the check would be worth nothing.
@@ -274,8 +323,8 @@ fi
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 # Fail closed on an empty run: zero assertions is not a pass.
-if [ "$((PASS + FAIL))" -lt 29 ]; then
-  printf 'ERROR: expected at least 29 assertions, ran %s — the harness did not run fully\n' "$((PASS + FAIL))"
+if [ "$((PASS + FAIL))" -lt 36 ]; then
+  printf 'ERROR: expected at least 36 assertions, ran %s — the harness did not run fully\n' "$((PASS + FAIL))"
   exit 1
 fi
 [ "$FAIL" -eq 0 ] || exit 1

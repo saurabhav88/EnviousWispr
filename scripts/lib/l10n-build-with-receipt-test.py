@@ -378,6 +378,28 @@ def main():
         expect("13b build-dev-app.sh: a failed compile exits 65 and leaves no receipt",
                (r.returncode, (dd / "ew-l10n-receipt.json").exists()), (65, False))
 
+        # 14. EW_SKIP_L10N_RECEIPT=1: still validates .derivedData/Dev and invalidates any old
+        # receipt before building, then skips input-digest/publish and preserves build exit status.
+        repo = make_repo(root / "skip-l10n")
+        dd = repo / ".derivedData/Dev"
+        dd.mkdir(parents=True)
+        (dd / "ew-l10n-receipt.json").write_text('{"stale": true}')
+        r = wrap(repo, dd, EW_SKIP_L10N_RECEIPT="1")
+        expect("14 EW_SKIP_L10N_RECEIPT=1 invalidates old receipt, skips publish, and exits 0",
+               (r.returncode, "receipt-during-build:absent" in trace(repo),
+                (dd / "ew-l10n-receipt.json").exists(),
+                "catalog receipt skipped (EW_SKIP_L10N_RECEIPT=1)" in r.stdout,
+                "after-wrapper-rc:0" in r.stdout),
+               (0, True, False, True, True))
+        r_fail = wrap(repo, dd, STUB_RC=65, EW_SKIP_L10N_RECEIPT="1")
+        expect("14b EW_SKIP_L10N_RECEIPT=1 preserves failing build status",
+               (r_fail.returncode, (dd / "ew-l10n-receipt.json").exists()), (65, False))
+        other_dd = repo / ".derivedData/Other"
+        other_dd.mkdir(parents=True)
+        r_bad = wrap(repo, other_dd, EW_SKIP_L10N_RECEIPT="1")
+        expect("14c EW_SKIP_L10N_RECEIPT=1 still enforces .derivedData/Dev path check",
+               (r_bad.returncode, "refusing to build" in r_bad.stderr), (2, True))
+
     print(f"self-test: {cases} cases, {fails} failure(s)")
     return 1 if fails or not cases else 0
 

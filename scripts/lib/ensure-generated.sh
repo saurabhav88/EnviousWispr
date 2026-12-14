@@ -85,6 +85,23 @@ ew_generation_key() {
   )
 }
 
+# Hash path AND body for every matching regular file under $root/$tree.
+_ew_hash_tree_contents() {
+  local root="$1" tree="$2"
+  shift 2
+  (
+    cd "$root" || exit 1
+    find "$tree" -type f "$@" -print0 |
+      perl -0MDigest::SHA=sha256_hex -ne '
+        chomp;
+        open(my $fh, "<:raw", $_) or exit 1;
+        local $/; my $body = <$fh>; close $fh;
+        print sha256_hex($_), ":", sha256_hex(defined $body ? $body : ""), "\n";
+      ' |
+      LC_ALL=C sort
+  )
+}
+
 ew_generation_key_impl() {
   local root="$1" f d digest rows
   {
@@ -103,24 +120,21 @@ ew_generation_key_impl() {
     for d in "${EW_GENERATION_TREES[@]}"; do
       [ -d "$root/$d" ] || continue
       # -print0 then hash each path: newline-safe by construction (see header).
-      rows="$(find "$root/$d" -type f -print0 |
+      rows="$(cd "$root" && find "$d" -type f -print0 |
         perl -0MDigest::SHA=sha256_hex -ne 'chomp; print sha256_hex($_), "\n"' |
         LC_ALL=C sort)" || exit 1
       printf 'tree:%s\n%s\n' "$d" "$rows"
+      # Tuist synthesizes code from .strings/.stringsdict (TuistStrings+*) and
+      # .xcassets (TuistAssets+*), so content edits there change Derived/Sources/.
+      rows="$(_ew_hash_tree_contents "$root" "$d" \( -name '*.strings' -o -name '*.stringsdict' -o -path '*.xcassets/*' \))" || exit 1
+      printf 'resourcecode:%s\n%s\n' "$d" "$rows"
     done
     for d in "${EW_GENERATION_CODE_TREES[@]}"; do
       [ -d "$root/$d" ] || continue
       # Path AND content for each file, so a rename and an edit both move the key.
       # Same NUL-delimited, hash-each-token construction as above: joining raw
       # paths would let a newline in a filename forge a collision.
-      rows="$(find "$root/$d" -type f -print0 |
-        perl -0MDigest::SHA=sha256_hex -ne '
-          chomp;
-          open(my $fh, "<:raw", $_) or exit 1;
-          local $/; my $body = <$fh>; close $fh;
-          print sha256_hex($_), ":", sha256_hex(defined $body ? $body : ""), "\n";
-        ' |
-        LC_ALL=C sort)" || exit 1
+      rows="$(_ew_hash_tree_contents "$root" "$d")" || exit 1
       printf 'codetree:%s\n%s\n' "$d" "$rows"
     done
   } | shasum -a 256 | awk '{print $1}'
@@ -153,10 +167,99 @@ ew_drop_stale_package_checkouts() {
   return 0
 }
 
+ew_write_generated_outputs_manifest() {
+  local root="$1" manifest="$2"
+  python3 - "$root" "$manifest" <<'PYEOF'
+import os, sys, tempfile
+from pathlib import Path
+
+root = Path(sys.argv[1])
+manifest = Path(sys.argv[2])
+required_dirs = (
+    root / "Derived",
+    root / "EnviousWispr.xcodeproj",
+    root / "EnviousWispr.xcworkspace",
+)
+required_files = (
+    root / "EnviousWispr.xcodeproj/project.pbxproj",
+    root / "EnviousWispr.xcworkspace/contents.xcworkspacedata",
+)
+for d in required_dirs:
+    if not d.is_dir() or d.is_symlink():
+        raise SystemExit(1)
+for f in required_files:
+    if not f.is_file() or f.is_symlink():
+        raise SystemExit(1)
+
+derived = root / "Derived"
+entries = []
+for current, dirnames, filenames in os.walk(derived, followlinks=False):
+    cur_path = Path(current)
+    for dname in dirnames:
+        if (cur_path / dname).is_symlink():
+            raise SystemExit(1)
+    for fname in filenames:
+        full = cur_path / fname
+        if full.is_symlink() or not full.is_file():
+            raise SystemExit(1)
+        rel = full.relative_to(root).as_posix()
+        if "\n" in rel or "\r" in rel or not rel.startswith("Derived/"):
+            raise SystemExit(1)
+        entries.append(rel)
+
+if not entries:
+    raise SystemExit(1)
+
+manifest.parent.mkdir(parents=True, exist_ok=True)
+fd, tmp = tempfile.mkstemp(prefix=".tuist-outputs.", dir=manifest.parent)
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        for rel in sorted(entries):
+            fh.write(rel + "\n")
+    os.replace(tmp, manifest)
+except BaseException:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+    raise
+PYEOF
+}
+
+ew_required_generated_outputs_present() {
+  local root="$1" manifest="$2"
+  python3 - "$root" "$manifest" <<'PYEOF'
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+manifest = Path(sys.argv[2])
+for rel in ("Derived", "EnviousWispr.xcodeproj", "EnviousWispr.xcworkspace"):
+    p = root / rel
+    if not p.is_dir() or p.is_symlink():
+        raise SystemExit(1)
+for rel in ("EnviousWispr.xcodeproj/project.pbxproj", "EnviousWispr.xcworkspace/contents.xcworkspacedata"):
+    p = root / rel
+    if not p.is_file() or p.is_symlink():
+        raise SystemExit(1)
+if not manifest.is_file() or manifest.is_symlink():
+    raise SystemExit(1)
+
+lines = manifest.read_text(encoding="utf-8").splitlines()
+if not lines:
+    raise SystemExit(1)
+for rel in lines:
+    if not rel or rel.startswith("/") or ".." in rel.split("/") or not rel.startswith("Derived/"):
+        raise SystemExit(1)
+    p = root / rel
+    if p.is_symlink() or not p.is_file():
+        raise SystemExit(1)
+PYEOF
+}
+
 ew_ensure_generated() {
   local root="$1"
   local project_file="$root/EnviousWispr.xcodeproj/project.pbxproj"
   local stamp="$root/.derivedData/tuist-generation-inputs.sha256"
+  local outputs_manifest="$root/.derivedData/tuist-generation-outputs.list"
   local current previous=""
 
   # Guarded assignment: a bare `current=$(...)` would abort a caller running
@@ -171,6 +274,7 @@ ew_ensure_generated() {
     # than reusing a project we cannot vouch for.
     echo "==> Generating Xcode project (could not compute input key)"
     ew_drop_generation_stamp "$stamp" || return $?
+    ew_drop_generation_stamp "$outputs_manifest" || return $?
     ew_run_tuist_generate "$root" || return $?
     return 0
   fi
@@ -181,6 +285,8 @@ ew_ensure_generated() {
 
   if [ ! -f "$project_file" ]; then
     echo "==> Generating Xcode project (no project.pbxproj)"
+  elif ! ew_required_generated_outputs_present "$root" "$outputs_manifest" 2>/dev/null; then
+    echo "==> Generating Xcode project (generated outputs missing or incomplete)"
   elif [ "$current" != "$previous" ]; then
     echo "==> Generating Xcode project (inputs changed)"
   else
@@ -195,8 +301,10 @@ ew_ensure_generated() {
   # (another branch on a backup Mac, which keeps the project between runs) would
   # reuse that partial project as current.
   ew_drop_generation_stamp "$stamp" || return $?
+  ew_drop_generation_stamp "$outputs_manifest" || return $?
   ew_run_tuist_generate "$root" || return $?
   mkdir -p "$(dirname "$stamp")"
+  ew_write_generated_outputs_manifest "$root" "$outputs_manifest" || return $?
   printf '%s\n' "$current" > "$stamp"
 }
 
