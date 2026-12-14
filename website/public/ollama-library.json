@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-07",
+  "updated": "2026-12-14",
   "models": [
     {
       "name": "gemma4:e4b",
@@ -113,6 +113,20 @@
       "parameterCount": "14B",
       "sizeBytes": 9276198077,
       "reason": "The larger Qwen3 chat model for Macs with 16 GB of memory, a step up from the 8B size already offered."
+    },
+    {
+      "name": "gemma4:e2b",
+      "displayName": "Gemma 4 (E2B)",
+      "parameterCount": "E2B",
+      "sizeBytes": 4587156264,
+      "reason": "The smaller size of the Gemma 4 family we already offer at E4B; a general chat model that fits comfortably on an 8 GB Mac."
+    },
+    {
+      "name": "qwen3.5:2b",
+      "displayName": "Qwen 3.5 (2B)",
+      "parameterCount": "2B",
+      "sizeBytes": 2683396637,
+      "reason": "A small, fast size of the Qwen 3.5 family (we already offer 4B and 9B), useful for 8 GB Macs."
     }
   ]
 }
