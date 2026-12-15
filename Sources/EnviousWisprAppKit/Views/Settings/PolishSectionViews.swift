@@ -384,13 +384,12 @@ struct PolishProgressBar: View {
   }
 }
 
-/// One paragraph of a WHY USE block: an optional bold lead-in, then the body.
+/// One paragraph of a WHY USE block, drawn as a box: the symbol on the left, the lead as its
+/// title and the body under it (founder 2026-12-15).
 struct PolishWhyParagraph: Equatable {
-  let lead: String?
+  let lead: String
   let body: String
-  /// Set: the paragraph is a box with this symbol, the lead as its title and the body under it
-  /// (founder 2026-12-15). Nil: plain text with a bold lead-in.
-  var icon: String? = nil
+  let icon: String
 }
 
 /// The "WHY USE <X>" block that closes every provider's card.
@@ -431,14 +430,7 @@ struct PolishWhyBlock: View {
       }
       if isOpen?.wrappedValue ?? true {
         ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-          if let icon = paragraph.icon {
-            box(paragraph, icon: icon)
-          } else {
-            paragraphText(paragraph)
-              .font(.stRowHelper)
-              .foregroundStyle(Color.stTextBody)
-              .fixedSize(horizontal: false, vertical: true)
-          }
+          box(paragraph)
         }
       }
       if let link {
@@ -460,17 +452,15 @@ struct PolishWhyBlock: View {
       .accessibilityAddTraits(.isHeader)
   }
 
-  private func box(_ paragraph: PolishWhyParagraph, icon: String) -> some View {
+  private func box(_ paragraph: PolishWhyParagraph) -> some View {
     HStack(spacing: PolishSectionLayout.iconGap) {
-      Image(systemName: icon)
+      Image(systemName: paragraph.icon)
         .font(.system(size: 17, weight: .medium))
         .foregroundStyle(Color.stAccent)
         .frame(width: PolishSectionLayout.iconColumn)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        if let lead = paragraph.lead {
-          Text(lead).font(.stRowLabel).foregroundStyle(Color.stTextPrimary)
-        }
+        Text(paragraph.lead).font(.stRowLabel).foregroundStyle(Color.stTextPrimary)
         Text(paragraph.body).font(.stRowHelper).foregroundStyle(Color.stTextSecondary)
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -479,14 +469,5 @@ struct PolishWhyBlock: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.stInputBg))
     .accessibilityElement(children: .combine)
-  }
-
-  /// The lead-in is bold by weight only: a run that carried its own font would replace the
-  /// paragraph's size (code-gotchas FACT: an-attributed-run-that-carries-a-font).
-  private func paragraphText(_ paragraph: PolishWhyParagraph) -> Text {
-    guard let lead = paragraph.lead else { return Text(paragraph.body) }
-    var leadRun = AttributedString(lead + " ")
-    leadRun.inlinePresentationIntent = .stronglyEmphasized
-    return Text(leadRun) + Text(paragraph.body)
   }
 }

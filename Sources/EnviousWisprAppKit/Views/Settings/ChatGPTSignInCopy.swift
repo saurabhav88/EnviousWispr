@@ -158,7 +158,9 @@ enum ChatGPTSignInCopy {
   }
   static let whyTitle = LocalizedStringResource(
     "Longer recordings, lists and code",
-    comment: "AI Polish, Why use OpenAI: title of the text about what OpenAI is good at.")
+    comment:
+      "AI Polish, Why use OpenAI, Gemini and Claude: title of the text about what the provider is good at."
+  )
   static let whyUse = LocalizedStringResource(
     "Apple Intelligence cleans up short dictation well. OpenAI is a step up for harder text.",
     comment:

@@ -880,14 +880,10 @@ struct ProviderSetupSection: View {
           // #4287: the WHY block explains dictation cleanup; the Summaries tab leaves it out.
           if surface != .meetingSummary {
             PolishRowDivider()
-            if provider == .openAI {
-              whyBlock
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, PolishSectionLayout.rowPaddingH)
-                .padding(.vertical, PolishSectionLayout.rowPaddingV)
-            } else {
-              PolishIndented { whyBlock }
-            }
+            whyBlock
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+              .padding(.vertical, PolishSectionLayout.rowPaddingV)
           }
         }
       }
@@ -2156,19 +2152,23 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseEgOne,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Runs on this Mac, offline",
+              comment: "AI Polish, Why use EG-1: title of the first text, about where it runs."),
             body: String(
               localized:
                 "EG-1 is our own model, built for cleaning up dictation. Its polish runs on this Mac and works offline, with no API key and no per-use cost.",
-              comment: "AI Polish, Why use EG-1: first paragraph.")),
+              comment: "AI Polish, Why use EG-1: first paragraph."),
+            icon: "desktopcomputer"),
           PolishWhyParagraph(
             lead: String(
-              localized: "When to pick something else.",
+              localized: "When to pick something else",
               comment: "AI Polish, Why use EG-1: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "For the smallest download and mostly short English dictation, S1-mini is lighter. For long recordings or code, a cloud model is a step up.",
-              comment: "AI Polish, Why use EG-1: when another engine fits better.")),
+              comment: "AI Polish, Why use EG-1: when another engine fits better."),
+            icon: "arrow.left.arrow.right"),
           // #4473: no "How long?" line here. The sizes hold different lengths (Micro runs half
           // the context of the full size), and one number for all three was a false promise for
           // Micro. A per-size line belongs with the size cards, from the size's own context.
@@ -2186,21 +2186,25 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseS1Mini,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Small model that runs offline",
+              comment: "AI Polish, Why use S1-mini: title of the first text, about what it is."),
             body: String(
               localized:
                 "\(LLMProvider.s1Mini.displayName) by Superwhisper is a small cleanup model that runs on this Mac and works offline, with no API key to manage.",
               comment:
                 "AI Polish, Why use S1-mini: first paragraph. %@ is the model name, S1-mini. Keep Superwhisper as written."
-            )),
+            ),
+            icon: "desktopcomputer"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+              localized: "Best fit", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "Short dictation in English. Tone, structure, and context let you steer how formal the result reads. Best for dictations up to about \(LocalEngineDescriptor.s1Mini.dictationMinutes) minutes.",
               comment:
-                "AI Polish, Why use S1-mini: what it is best at. %lld is a number of minutes.")),
+                "AI Polish, Why use S1-mini: what it is best at. %lld is a number of minutes."),
+            icon: "star"),
           PolishWhyParagraph(
             lead: String(
               localized: "Other languages?",
@@ -2208,25 +2212,30 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "It cleans up other languages without translating them, but it will not always catch a correction you make mid-sentence.",
-              comment: "AI Polish, Why use S1-mini: how it handles other languages.")),
+              comment: "AI Polish, Why use S1-mini: how it handles other languages."),
+            icon: "globe"),
         ])
     case .appleIntelligence:
       PolishWhyBlock(
         map: .aiPolishWhyUseAppleIntelligence,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Apple's on-device model",
+              comment: "AI Polish, Why use Apple Intelligence: title of the first text, about where it comes from."),
             body: String(
               localized:
                 "Apple Intelligence polish uses Apple's on-device model, built into macOS. It needs no API key, and your text stays on this Mac for this step.",
-              comment: "AI Polish, Why use Apple Intelligence: first paragraph.")),
+              comment: "AI Polish, Why use Apple Intelligence: first paragraph."),
+            icon: "laptopcomputer"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+              localized: "Best fit", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "Short dictation: punctuation, capitalization, and filler words. For longer recordings, lists, or code, EG-1 or a cloud model does better. Handles dictations up to about 8 minutes.",
-              comment: "AI Polish, Why use Apple Intelligence: what it is best at.")),
+              comment: "AI Polish, Why use Apple Intelligence: what it is best at."),
+            icon: "star"),
           PolishWhyParagraph(
             lead: String(
               localized: "Not available?",
@@ -2234,7 +2243,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Apple Intelligence needs macOS 26 or later and a supported Mac. The on-device model must be available; the status above says what this Mac reported at the last check.",
-              comment: "AI Polish, Why use Apple Intelligence: when it is not available.")),
+              comment: "AI Polish, Why use Apple Intelligence: when it is not available."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkAboutAppleIntelligence,
@@ -2248,21 +2258,25 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseOllama,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Models you choose",
+              comment: "AI Polish, Why use Ollama: title of the first text, about which models it runs."),
             body: String(
               localized:
                 "Ollama runs open models you choose. Local polish runs on this Mac; hosted polish sends text to Ollama's servers.",
-              comment: "AI Polish, Why use Ollama: first paragraph.")),
+              comment: "AI Polish, Why use Ollama: first paragraph."),
+            icon: "shippingbox"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
+              localized: "Picking the right model",
               comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "qwen2.5:3b did best in our cleanup tests, but may follow dictated instructions. \(OllamaModelVerdicts.nonEnglishCaveat) How long a dictation it handles depends on the model you choose.",
               comment:
                 "AI Polish, Why use Ollama: which model to pick. Keep qwen2.5:3b as written. %@ is a sentence about other languages."
-            )),
+            ),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
               localized: "Model missing?",
@@ -2272,8 +2286,8 @@ struct ProviderSetupSection: View {
                 "EnviousWispr only lists models Ollama already has. Use Browse models, or run ollama pull in Terminal.",
               comment:
                 "AI Polish, Why use Ollama: where to get another model. Keep ollama pull as written."
-            )
-          ),
+            ),
+            icon: "questionmark.circle"),
         ],
         link: (map: .aiPolishLinkOllamaLibrary, url: URL(string: "https://ollama.com/library")!))
     case .openAI where chatGPTSetup != nil:
@@ -2330,19 +2344,21 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseGemini,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
             body: String(
               localized:
                 "Apple Intelligence cleans up short dictation well. Gemini is a step up for longer recordings, lists, and code. You bring your own API key, and the free tier is generous for personal use.",
-              comment: "AI Polish, Why use Gemini: first paragraph.")),
+              comment: "AI Polish, Why use Gemini: first paragraph."),
+            icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
+              localized: "Picking the right model",
               comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "For dictation cleanup, look for Flash in the name. Those are tuned for fast, light tasks.",
-              comment: "AI Polish, Why use Gemini: which model to pick. Keep Flash as written.")),
+              comment: "AI Polish, Why use Gemini: which model to pick. Keep Flash as written."),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
               localized: "Locked models?",
@@ -2350,7 +2366,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Those aren't blocked by EnviousWispr. Your Gemini API key doesn't currently have access to them. Some Gemini models are gated by region, billing tier, or preview status.",
-              comment: "AI Polish, Why use Gemini: why a model may be locked.")),
+              comment: "AI Polish, Why use Gemini: why a model may be locked."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkGeminiRateLimits,
@@ -2361,25 +2378,28 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseClaude,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
             body: String(
               localized:
                 "Apple Intelligence cleans up short dictation well. Claude is a step up for longer recordings, lists, and code. You bring your own API key and pay per use.",
-              comment: "AI Polish, Why use Claude: first paragraph.")),
+              comment: "AI Polish, Why use Claude: first paragraph."),
+            icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
+              localized: "Picking the right model",
               comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized: "Haiku is the recommended starting point for dictation cleanup.",
-              comment: "AI Polish, Why use Claude: which model to pick. Keep Haiku as written.")),
+              comment: "AI Polish, Why use Claude: which model to pick. Keep Haiku as written."),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
-              localized: "API access.", comment: "AI Polish, Why use Claude: bold lead-in."),
+              localized: "API access", comment: "AI Polish, Why use Claude: bold lead-in."),
             body: String(
               localized:
                 "A Claude Pro, Max, Team, or Enterprise chat subscription does not include API access. Create a separate API key in Claude Platform and add prepaid credits before using it here; Anthropic bills API usage separately from a chat subscription.",
-              comment: "AI Polish, Why use Claude: chat plans do not include API access.")),
+              comment: "AI Polish, Why use Claude: chat plans do not include API access."),
+            icon: "key"),
           PolishWhyParagraph(
             lead: String(
               localized: "Missing models?",
@@ -2387,7 +2407,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Those aren't blocked by EnviousWispr. Model access and limits depend on your Anthropic account's usage tier.",
-              comment: "AI Polish, Why use Claude: why a model may be missing.")),
+              comment: "AI Polish, Why use Claude: why a model may be missing."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkClaudeRateLimits,
