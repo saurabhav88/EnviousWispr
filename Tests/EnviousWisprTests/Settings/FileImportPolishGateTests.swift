@@ -199,15 +199,18 @@ struct FileImportPolishGateTests {
       keychainManager: world.home.keys, cacheDefaults: world.home.defaults,
       savedKeyPresence: presence, discoverModels: { _, _ in [] })
     let availability = AIAvailabilityCoordinator(defaults: world.home.defaults)
-    func gate(key: SavedKeyState, session: SavedKeyState) -> FileImportPolishReadiness {
+    func gate(
+      key: SavedKeyState, session: SavedKeyState, draft: Bool = false
+    ) -> FileImportPolishReadiness {
       FileImportPolishGate.readiness(
-        provider: .openAI, savedKey: key, hasUnsavedKeyDraft: false, importOllamaModel: "",
+        provider: .openAI, savedKey: key, hasUnsavedKeyDraft: draft, importOllamaModel: "",
         llmDiscovery: discovery, localPolishRuntimes: world.runtimes, egOneSize: .full,
         aiAvailability: availability, setup: world.home.setup, savedKeyPresence: presence,
         chatGPTPlan: ChatGPTPlanFact(session: session, signedOutByServer: false, revision: 1))
     }
     #expect(gate(key: .absent, session: .present) == .ready)
-    #expect(gate(key: .present, session: .absent) != .ready)
+    #expect(gate(key: .absent, session: .present, draft: true) == .ready)
+    #expect(gate(key: .present, session: .absent) == .blocked(.needsSetup))
   }
 
   /// Everything the gate reads, with the values that mean "healthy" so each test can name

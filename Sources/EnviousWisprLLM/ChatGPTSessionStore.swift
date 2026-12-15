@@ -298,7 +298,8 @@ public actor ChatGPTSessionStore {
   // MARK: - Sign-in and sign-out
 
   /// Turns a checked browser callback into a session: exchange the code, verify who signed in,
-  /// then save. Nothing changes on any failure, so a failed retry keeps the account in use.
+  /// then save. Nothing changes on any failure, a refused save included, so a failed retry keeps
+  /// the account in use and a sign-in that succeeded is still there after a relaunch.
   public func completeSignIn(
     attempt: ChatGPTAuthorizationAttempt, code: String, clientID: String
   ) async throws(ChatGPTSignInFailure) -> Bool {
@@ -346,7 +347,8 @@ public actor ChatGPTSessionStore {
   func activate(
     identity: ChatGPTIdentity, clientID: String, tokens: ChatGPTTokenSet
   ) throws {
-    var record = try load()
+    let before = try load()
+    var record = before
     let previous = record.registrations[identity.sub]
     record.registrations[identity.sub] = Registration(
       sub: identity.sub, clientID: clientID, email: identity.email ?? previous?.email,
@@ -356,7 +358,10 @@ public actor ChatGPTSessionStore {
         refreshToken: tokens.refreshToken))
     record.currentSub = identity.sub
     self.record = record
-    save()
+    guard save() else {
+      self.record = before
+      throw ChatGPTSessionError.storageUnreadable
+    }
     publish()
   }
 
@@ -378,7 +383,11 @@ public actor ChatGPTSessionStore {
       guard let (_, response) = try? await send(request),
         let http = response as? HTTPURLResponse
       else { continue }
-      if http.statusCode == 200 { return .confirmed }
+      // A sign-out this Mac could not save would come back after a relaunch, so it is not done.
+      if http.statusCode == 200 {
+        _ = try? load()
+        return unsaved ? .unconfirmed : .confirmed
+      }
       if http.statusCode < 500 { return .unconfirmed }
     }
     return .unconfirmed
@@ -442,13 +451,15 @@ public actor ChatGPTSessionStore {
 
   /// A failed write keeps the new set in memory and is tried again on the next access, so a
   /// rotated refresh token is never replaced by the spent one on disk.
-  private func save() {
-    guard let record else { return }
+  @discardableResult
+  private func save() -> Bool {
+    guard let record else { return true }
     do {
       let encoder = JSONEncoder()
       encoder.outputFormatting = .sortedKeys
       try storage.write(encoder.encode(record))
       unsaved = false
+      return true
     } catch {
       unsaved = true
       Task {
@@ -456,6 +467,7 @@ public actor ChatGPTSessionStore {
           "ChatGPT session not saved, will retry: \(type(of: error))", level: .info,
           category: "LLM")
       }
+      return false
     }
   }
 }

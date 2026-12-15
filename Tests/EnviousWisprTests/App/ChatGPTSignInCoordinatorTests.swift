@@ -165,6 +165,11 @@ struct ChatGPTAccountStatusTests {
     status.apply(Self.signedIn)
     let revision = try #require(status.planFact).revision
     #expect(status.planFact?.session == .present)
+    // Signed in without plan use: every plan request is refused, so it is not ready.
+    let noPlan = ChatGPTAccountStatus(
+      settings: settings, fetchModels: { [] }, signedOutByServer: {})
+    noPlan.apply(.signedIn(email: "a@example.com", planUse: false, block: nil))
+    #expect(noPlan.planFact?.session == .absent)
     status.apply(.signedOutByServer(Self.account))
     status.apply(.signedOutByServer(Self.account))
     #expect(endings == 1)

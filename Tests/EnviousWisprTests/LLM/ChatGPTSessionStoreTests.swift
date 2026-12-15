@@ -148,6 +148,22 @@ struct ChatGPTSessionStoreTests {
     #expect(String(decoding: saved, as: UTF8.self).contains("refresh-2"))
   }
 
+  // The app would say "signed in", and the person would be signed out again after a relaunch.
+  @Test("a sign-in or sign-out this Mac could not save is never reported as done")
+  func unsavedChangesAreNotDone() async throws {
+    let storage = MemoryChatGPTStorage()
+    let store = try await Self.store(Server([(200, "")]), storage: storage)
+    let before = await store.status()
+    storage.refuse(writes: true)
+    let other = ChatGPTIdentity(sub: "person-2", email: "other@example.com")
+    let tokens = try ChatGPTAuth.parseTokenResponse(Data(Self.rotated.1.utf8), now: Date())
+    await #expect(throws: ChatGPTSessionError.storageUnreadable) {
+      try await store.activate(identity: other, clientID: "client-2", tokens: tokens)
+    }
+    #expect(await store.status() == before)
+    #expect(await store.signOut() == .unconfirmed)
+  }
+
   @Test("a record that cannot be read is unknown, not signed out")
   func unreadable() async {
     let storage = MemoryChatGPTStorage()

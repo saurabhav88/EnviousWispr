@@ -106,11 +106,15 @@ final class ChatGPTSignInCoordinator {
     finish(.cancelled, attempt: current)
   }
 
-  func signOut() async {
+  /// False while a sign-in is being saved: it would undo the sign-out a moment later.
+  @discardableResult
+  func signOut() async -> Bool {
+    guard phase != .finishing else { return false }
     cancel()
     let result = await store.signOut()
     revocationUnconfirmed = result == .unconfirmed
     dependencies.reportSignOut(result)
+    return true
   }
 
   /// "Try plan again" after a usage limit: the next polish asks the plan once more.

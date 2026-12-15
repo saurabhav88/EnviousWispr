@@ -302,7 +302,9 @@
         chatGPT?.start(.signIn)
         return await chatGPTReply()
       case .chatGPTSignOut:
-        await chatGPT?.signOut()
+        if let chatGPT, await chatGPT.signOut() == false {
+          return .failure(.busy, "ChatGPT sign-in is finishing")
+        }
         return await chatGPTReply()
       case .chatGPTExpire:
         await ChatGPTSessionStore.shared.expireAccessTokenForTesting()

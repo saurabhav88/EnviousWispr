@@ -114,7 +114,9 @@ enum FileImportPolishGate {
   ) -> FileImportPolishReadiness {
     // Storage admitted through either editor or the dev door is not ready yet. Cached
     // saved flags cannot authorize an import while that key is being replaced/cleared.
-    if savedKeyPresence.hasPendingMutation(for: provider) { return .blocked(.checking) }
+    // #5394: on "ChatGPT plan" the OpenAI key is not used, so its changes do not matter.
+    let onPlan = provider == .openAI && chatGPTPlan != nil
+    if !onPlan, savedKeyPresence.hasPendingMutation(for: provider) { return .blocked(.checking) }
     // The caller's one saved-key read goes in this provider's slot; no other slot is read.
     let saved = savedKey.asSavedFlag
     return readiness(
@@ -199,6 +201,14 @@ enum FileImportPolishGate {
     case .appleIntelligence:
       return apple(facts.appleStatus)
     case .openAI, .gemini, .claude:
+      // #5394: only the ChatGPT sign-in counts on "ChatGPT plan", never a typed or checked key.
+      if provider == .openAI, let plan = facts.chatGPTPlan {
+        switch plan.session {
+        case .present: return .ready
+        case .absent: return .blocked(.needsSetup)
+        case .unknown: return .blocked(.availabilityUnconfirmed)
+        }
+      }
       return cloud(
         savedKey: facts.savedKeyState(for: provider), hasUnsavedDraft: hasUnsavedKeyDraft,
         validation: facts.validation(for: provider))

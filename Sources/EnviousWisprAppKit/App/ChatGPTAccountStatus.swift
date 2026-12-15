@@ -6,8 +6,8 @@ import Observation
 /// #5394: the ChatGPT plan half of OpenAI's setup facts. Present only while the OpenAI card is on
 /// "ChatGPT plan"; the API key facts never mix with it.
 struct ChatGPTPlanFact: Equatable {
-  /// `.present` only for a signed-in session, so an import is admitted on the same terms as a
-  /// saved key.
+  /// `.present` only for a session that may use the plan: without that permission every request
+  /// is refused, so to the setup policies it is the same as no sign-in.
   let session: SavedKeyState
   let signedOutByServer: Bool
   /// Which sign-in this is. Never equal to an API key revision, so an answer about one
@@ -96,7 +96,7 @@ final class ChatGPTAccountStatus {
     case .signedOutByServer:
       state = .absent
       endedByServer = true
-    case .signedIn: state = .present
+    case .signedIn(_, let planUse, _): state = planUse ? .present : .absent
     }
     return ChatGPTPlanFact(session: state, signedOutByServer: endedByServer, revision: revision)
   }
