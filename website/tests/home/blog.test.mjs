@@ -5,6 +5,7 @@ import {
   archivePath,
   blogPage,
   filterBlogPosts,
+  formatPostDate,
   normalizeBlogState,
   readingMinutes,
 } from "../../src/utils/blog-core.js";
@@ -91,4 +92,15 @@ test("reading estimates never show zero and exclude code blocks", () => {
     readingMinutes("A short guide.\n```js\n" + "code ".repeat(1000) + "\n```"),
     1,
   );
+});
+
+test("a post date shows the day it was published, whatever the time zone", () => {
+  const before = process.env.TZ;
+  process.env.TZ = "America/Los_Angeles";
+  try {
+    assert.equal(formatPostDate(new Date("2026-03-01")), "March 1, 2026");
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
 });

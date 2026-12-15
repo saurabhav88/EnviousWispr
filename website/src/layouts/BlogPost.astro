@@ -9,6 +9,7 @@ import ArticleContents from "../components/blog/ArticleContents.astro";
 import BlogShareRow from "../components/BlogShareRow.astro";
 import DownloadClosing from "../components/DownloadClosing.astro";
 import { presentPost, type BlogCardData } from "../utils/blog-presentation";
+import { formatPostDate } from "../utils/blog-core.js";
 import founder from "../assets/home/founder.png";
 import "../styles/themed-base.css";
 import "../styles/blog.css";
@@ -44,13 +45,6 @@ const avatar = isFounder
       quality: 80,
     })
   : null;
-const formatDate = (date: Date) =>
-  date.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
 const canonical = `https://enviouswispr.com${card.url}`;
 // The brand suffix is added only when the whole title still fits a search result
 // (60 characters); a long headline is not truncated to make room for it.
@@ -182,7 +176,7 @@ const structured = JSON.stringify([
               )}
               <span>
                 <time datetime={pubDate.toISOString()}>
-                  {formatDate(pubDate)}
+                  {formatPostDate(pubDate)}
                 </time>{" "}
                 · {card.minutes} min read
                 {updatedDate && (
@@ -190,7 +184,7 @@ const structured = JSON.stringify([
                     {" "}
                     · Updated{" "}
                     <time datetime={updatedDate.toISOString()}>
-                      {formatDate(updatedDate)}
+                      {formatPostDate(updatedDate)}
                     </time>
                   </>
                 )}

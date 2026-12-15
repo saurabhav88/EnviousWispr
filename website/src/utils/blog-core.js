@@ -12,6 +12,15 @@ export function readingMinutes(body = "") {
     .filter(Boolean);
   return Math.max(1, Math.round(words.length / 220));
 }
+// Post dates are calendar dates parsed as midnight UTC; any other zone can show the day before.
+export function formatPostDate(date) {
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
 export function normalizeBlogState(value, defaultPage = 1) {
   return {
     query: typeof value?.query === "string" ? value.query.slice(0, 200) : "",
