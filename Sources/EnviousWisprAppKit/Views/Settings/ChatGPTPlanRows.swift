@@ -159,7 +159,7 @@ struct OpenAIAuthModeRow: View {
 struct ChatGPTPlanRows: View {
   let state: ChatGPTSetupState
   let surface: ProviderSetupSurface
-  /// Opens the text about what is sent; nil where the card does not show it.
+  /// Opens the text about what is sent; nil where the card has no such text or already shows it.
   let showPrivacyDetails: (() -> Void)?
 
   @Environment(SettingsManager.self) private var settings
