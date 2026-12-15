@@ -118,6 +118,36 @@ struct ChatGPTSignInCoordinatorTests {
     #expect(silent.reports == ["not_finished new"])
   }
 
+  @Test(
+    "Try again after a failed sign-in opens the browser again, at a new address",
+    .timeLimit(.minutes(1)))
+  func tryAgain() async throws {
+    let world = try World()
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    let first = try #require(world.opened.first)
+    _ = try await Self.get(try Self.callback(first, [.init(name: "error", value: "access_denied")]))
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.coordinator.phase == .failed)
+
+    world.coordinator.retry()
+    #expect(world.coordinator.phase == .waitingForBrowser)
+    await Self.wait(world) { $0.opened.count == 2 }
+    #expect(world.opened.last != first)
+    world.coordinator.cancel()
+    #expect(world.reports == ["not_finished new", "cancelled new"])
+  }
+
+  @Test("signing out while the browser is open ends that sign-in", .timeLimit(.minutes(1)))
+  func signOutWhileWaiting() async throws {
+    let world = try World()
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    #expect(await world.coordinator.signOut())
+    #expect(world.coordinator.phase == .idle)
+    #expect(world.reports == ["cancelled new"])
+  }
+
   @Test("Cancel goes back at once, closes the address, and lets a new try start")
   func cancel() async throws {
     let world = try World()

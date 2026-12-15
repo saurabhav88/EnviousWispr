@@ -77,19 +77,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apples Modell auf dem Gerät"
+            "value" : "Apples lokales Modell"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El modelo de Apple en el dispositivo"
+            "value" : "Modelo local de Apple"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le modèle d’Apple sur l’appareil"
+            "value" : "Le modèle local d’Apple"
           }
         }
       }
@@ -129,13 +129,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La mejor opción"
+            "value" : "Ideal para"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le choix idéal"
+            "value" : "Idéal pour"
           }
         }
       }
@@ -313,13 +313,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grabaciones largas, listas y código"
+            "value" : "Grabaciones más largas, listas y código"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Longs enregistrements, listes et code"
+            "value" : "Enregistrements plus longs, listes et code"
           }
         }
       }
@@ -359,7 +359,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modelos que tú eliges"
+            "value" : "Modelos a tu elección"
           }
         },
         "fr" : {
@@ -651,7 +651,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datenschutzdetails"
+            "value" : "Details zum Datenschutz"
           }
         },
         "es" : {
@@ -663,7 +663,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Détails de confidentialité"
+            "value" : "Détails sur la confidentialité"
           }
         }
       }
@@ -907,7 +907,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sujeto a los límites de tu plan."
+            "value" : "Se aplican los límites de tu plan."
           }
         },
         "fr" : {
@@ -1189,7 +1189,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilisez votre propre clé d’API OpenAI."
+            "value" : "Utilisez votre propre clé API OpenAI."
           }
         }
       }
@@ -55075,7 +55075,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anmelden, um abzuschließen"
+            "value" : "Zum Einrichten anmelden"
           }
         },
         "es" : {
@@ -69794,7 +69794,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du dein Tastenkürzel zum Abbrechen drückst (standardmäßig Escape), behält EnviousWispr das Diktat. Es schließt die Transkription und Nachbearbeitung ab und bietet dir dann an, den Text einzufügen. Wie bei jedem Diktat kannst du bis dahin keine neue Aufnahme starten. Die KI-Nachbearbeitung läuft wie gewohnt und verwendet deinen eigenen API-Schlüssel oder dein ChatGPT-Abo, falls eingerichtet. Das Audio wird gelöscht, sobald der Text gespeichert ist. Der Text bleibt 24 Stunden im Verlauf, sofern du ihn nicht dauerhaft behältst. Die Schaltfläche „Abbrechen“ verwirft die Aufnahme weiterhin sofort."
+            "value" : "Wenn du dein Tastenkürzel zum Abbrechen drückst (standardmäßig Escape), behält EnviousWispr das Diktat, statt es zu verwerfen. Es schließt die Transkription und Nachbearbeitung ab und bietet dir dann an, den Text einzufügen. Wie bei jedem Diktat kannst du bis dahin keine neue Aufnahme starten. Die KI-Nachbearbeitung läuft wie gewohnt und verwendet deinen eigenen API-Schlüssel oder dein ChatGPT-Abo, falls eingerichtet. Das Audio wird gelöscht, sobald der Text gespeichert ist. Der Text bleibt 24 Stunden im Verlauf, sofern du ihn nicht dauerhaft behältst. Die Schaltfläche „Abbrechen“ verwirft die Aufnahme weiterhin sofort."
           }
         },
         "fr" : {
