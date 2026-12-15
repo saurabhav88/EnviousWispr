@@ -139,6 +139,8 @@
       }
       // #4353: the model id is the title's only variable, so one row covers it.
       expectedIDs.insert("cloudModelUnavailable.openAI")
+      // #5394: the two ChatGPT sign-in cards; only OpenAI has them.
+      expectedIDs.formUnion(["chatGPTSignInNeeded", "chatGPTSignedOut"])
       for provider in ["egOne", "s1Mini"] {
         for problem in [
           "localEngineNotDownloaded", "localEngineDownloadPaused", "localEngineUpdatePaused",

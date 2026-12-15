@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 108 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 109 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 108)
+      #expect(declared.count == 109)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 108)
+      #expect(rows.count == 109)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,7 +101,7 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 67)
+      #expect(kinds["direct"]?.count == 68)
       #expect(kinds["viaOwner"]?.count == 8)
       #expect(kinds["extractedCheck"]?.count == 21)
       #expect(kinds["staging"]?.count == 12)
@@ -238,6 +238,8 @@
       bool("autoCopyToClipboard", \.autoCopyToClipboard, fires: .autoCopyToClipboard),
       bool("fasterPolishOpenAI", \.fasterPolishOpenAI, fires: .fasterPolishOpenAI),
       bool("fasterPolishClaude", \.fasterPolishClaude, fires: .fasterPolishClaude),
+      choice(
+        "openAIAuthMode", \.openAIAuthMode, [.chatGPTPlan, .apiKey], fires: .openAIAuthMode),
       // #3972: EnviousMeet's call-sound choice and its explainer acknowledgement.
       bool("meetingCaptureCallSound", \.meetingCaptureCallSound, fires: .meetingCaptureCallSound),
       bool(
@@ -499,8 +501,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 106)
-      #expect(readChecks == 108)
+      #expect(exercised == 107)
+      #expect(readChecks == 109)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -980,7 +982,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 79)
+      #expect(counts[.typed] == 80)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -995,7 +997,7 @@
       #expect(counts[.channelCommand] == 1)
       #expect(counts[.shortcutField] == 10)
       #expect(counts[.shortcutBinding] == 2)
-      #expect(counts.values.reduce(0, +) == 108)
+      #expect(counts.values.reduce(0, +) == 109)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1280,7 +1282,7 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 79)
+      #expect(written == 80)
     }
 
     private static func model(
