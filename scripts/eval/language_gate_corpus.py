@@ -411,6 +411,8 @@ def ssml(text: str, voice: str, xml_lang: str) -> str:
 
 
 def synth(run: Path) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import judge_spend
     key = os.environ.get("AZURE_SPEECH_KEY", "").strip()
     region = os.environ.get("AZURE_SPEECH_REGION", "eastus2").strip() or "eastus2"
     if not key:
@@ -420,7 +422,7 @@ def synth(run: Path) -> None:
     url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
     rows = cases()
     chars = sum(len(r["text"]) for r in rows)
-    print(f"{len(rows)} cases, {chars:,} chars (~${chars / 1e6 * 15:.2f} on Azure credits)", file=sys.stderr)
+    print(f"{len(rows)} cases, {chars:,} chars (~${chars / 1e6 * judge_spend.AZURE_TTS_PER_M_CHARS:.2f} on Azure credits)", file=sys.stderr)
     done = skipped = 0
     ledger = os.environ.get("EW_JUDGE_USAGE_LOG")
     for r in rows:
@@ -434,8 +436,6 @@ def synth(run: Path) -> None:
             skipped += 1
             continue
         # #4450: spend check before the request (cap, when set, covers TTS too).
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import judge_spend
         judge_spend.precheck_spend("azure-tts", reserve_usd=len(r["text"]) / 1e6 * judge_spend.AZURE_TTS_PER_M_CHARS)
         body = ssml(r["text"], r["voice"], r["locale"]).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers={
