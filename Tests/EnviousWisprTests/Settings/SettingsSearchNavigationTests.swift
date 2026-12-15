@@ -36,7 +36,7 @@ struct SettingsSearchNavigationTests {
       target: .pauseDuration, fallbacks: [.stopOnSilence]),
     Row(
       entryID: "apiKey.openAI", destination: .aiPolish, dictionaryTab: nil,
-      target: .apiKeyOpenAI, fallbacks: [.aiPolishProvider, .enableAIPolish]),
+      target: .apiKeyOpenAI, fallbacks: [.openAIAuthMode, .aiPolishProvider, .enableAIPolish]),
     Row(
       entryID: "inputSocket", destination: .dictation(.microphone), dictionaryTab: nil,
       target: .inputSocket, fallbacks: [.inputDevice]),
@@ -104,6 +104,8 @@ struct SettingsSearchNavigationTests {
       ("pauseDuration", [.stopOnSilence], .stopOnSilence),
       // OpenAI key: provider OpenAI / provider Ollama / AI Polish Off
       ("apiKey.openAI", [.apiKeyOpenAI, .aiPolishProvider, .enableAIPolish], .apiKeyOpenAI),
+      // #5394: on "ChatGPT plan" the key field is away and the plan or key choice is there.
+      ("apiKey.openAI", [.openAIAuthMode, .aiPolishProvider, .enableAIPolish], .openAIAuthMode),
       ("apiKey.openAI", [.aiPolishProvider, .enableAIPolish], .aiPolishProvider),
       ("apiKey.openAI", [.enableAIPolish], .enableAIPolish),
       // input socket, single-input device

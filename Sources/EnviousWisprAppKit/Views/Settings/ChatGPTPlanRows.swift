@@ -120,13 +120,14 @@ struct OpenAIAuthModeRow: View {
     _ mode: OpenAIAuthMode, _ title: LocalizedStringResource, _ detail: LocalizedStringResource
   ) -> some View {
     let isSelected = settings.openAIAuthMode == mode
-    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: DesignRadius.lg, style: .continuous)
     return Button {
       settings.openAIAuthMode = mode
     } label: {
       HStack(spacing: 12) {
         Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-          .font(.system(size: 18))
+          .font(.stBody)
+          .imageScale(.large)
           .foregroundStyle(isSelected ? Color.stAccent : Color.stTextTertiary)
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
@@ -137,7 +138,7 @@ struct OpenAIAuthModeRow: View {
       }
       .padding(14)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-      .settingsHoverRow(cornerRadius: 10)
+      .settingsHoverRow(cornerRadius: DesignRadius.lg)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

@@ -454,11 +454,7 @@ struct PolishWhyBlock: View {
 
   private func box(_ paragraph: PolishWhyParagraph) -> some View {
     HStack(spacing: PolishSectionLayout.iconGap) {
-      Image(systemName: paragraph.icon)
-        .font(.system(size: 17, weight: .medium))
-        .foregroundStyle(Color.stAccent)
-        .frame(width: PolishSectionLayout.iconColumn)
-        .accessibilityHidden(true)
+      SettingsRowIcon(systemName: paragraph.icon)
       VStack(alignment: .leading, spacing: 2) {
         Text(paragraph.lead).font(.stRowLabel).foregroundStyle(Color.stTextPrimary)
         Text(paragraph.body).font(.stRowHelper).foregroundStyle(Color.stTextSecondary)
@@ -467,7 +463,7 @@ struct PolishWhyBlock: View {
     }
     .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.stInputBg))
+    .background(RoundedRectangle(cornerRadius: DesignRadius.lg, style: .continuous).fill(Color.stInputBg))
     .accessibilityElement(children: .combine)
   }
 }

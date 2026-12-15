@@ -152,6 +152,11 @@ struct SettingsSearchMatchingTests {
     Row(
       language: "de", query: "Tastenkürzel ändern", first: "quickAdd.shortcut",
       alsoInTopFive: ["recordKeybind"]),
+    Row(language: "en", query: "sign in with chatgpt", first: "openAIAuthMode"),
+    Row(language: "de", query: "mit chatgpt anmelden", first: "openAIAuthMode"),
+    Row(
+      language: "de", query: "api-schlüssel", first: "apiKey.openAI",
+      alsoInTopFive: ["openAIAuthMode"]),
   ]
 
   /// Word-leg rows whose answer the meaning pass changes (founder decision 2026-10-07, option

@@ -243,9 +243,11 @@ struct SettingsSearchIndex: Sendable {
     /// AI Polish first; the row's own title or "fast mode" still finds it first.
     static let fasterPolish = -(meaningExact - titlePrefix + 1)
     /// #5394: "ChatGPT plan or API key" holds "API key" in its title and sits before the key
-    /// field in the Settings Map, so one point lower keeps "api key" landing on the key field
-    /// first. A search that names ChatGPT still finds the choice first.
-    static let openAIAuthMode = -1.0
+    /// field in the Settings Map, so it scores lower and "api key" lands on the key field first.
+    /// One point is enough for the word order, but the meaning pass finds both about equally
+    /// close (0.726 and 0.723, 2026-12-15), so ten points keep the key field first there too.
+    /// A search that names ChatGPT still finds the choice first.
+    static let openAIAuthMode = -10.0
   }
 
   static let resultCap = 30
