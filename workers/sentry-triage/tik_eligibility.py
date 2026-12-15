@@ -28,7 +28,9 @@ Two pure decision functions for the TIK Sentry-triage routine, sharing the
     FREEZE gate. Given the latest events of a new fingerprint that are ALL freezes:
     development builds only -> `digest-freeze` (no issue); production with no in-app
     frame, or with fewer than 3 production users -> `route-freeze` (comment on #4604,
-    never above P3); otherwise, and on any doubt, `score` (its own issue).
+    never above P3); otherwise, and on any doubt, `score` (its own issue). With
+    `refs_ok` and `release_tags` in the input (founder 2026-12-15), a freeze that would
+    get its own issue but was never seen on the newest release -> `digest-freeze`.
   - `policy_version: 3` (#5300, `--create` second call and `--link-route` only): after
     a Part 1 `create`, `hold-on-closed` (one earlier bot link to a closed issue whose
     fix no observed release contains; never a crash) and `digest-old-release` (no
@@ -721,6 +723,9 @@ FREEZE_VERDICT_FAMILY = {
     "freeze-no-app-frame": "route-freeze",
     "freeze-few-users": "route-freeze",
     "freeze-dev-only": "digest-freeze",
+    # founder 2026-12-15: a freeze earns its own issue only once the newest release has
+    # it (#5351, #5352 and #5353 were filed from v2.6.1/v2.6.2 after v2.6.3 shipped).
+    "freeze-old-release": "digest-freeze",
     "freeze-many-users": "score",
     "freeze-dev-only-unconfirmed": "score",
     "score-as-today": "score",
@@ -977,9 +982,46 @@ def _decide_freeze_core(data: dict) -> dict:
         return _out_freeze("freeze-few-users",
                            f"every event is a freeze; {users} production user(s), under "
                            f"{FREEZE_OWN_ISSUE_MIN_PROD_USERS}", n, seen)
+    old = None if truncated else _freeze_old_releases(data)
+    if old:
+        releases, newest = old
+        out = _out_freeze("freeze-old-release",
+                          f"freeze only on {', '.join(releases)}; files if seen on {newest}",
+                          n, seen)
+        out.update({"old_releases": releases, "newest_release": newest})
+        return out
     return _out_freeze("freeze-many-users",
                        f"freeze with an in-app frame from {users} production users", n,
                        seen)
+
+
+def _freeze_old_releases(data: dict):
+    """([release tags seen], newest tag) when EVERY production event is on a release
+    older than the newest stable tag, else None (the freeze scores as before).
+
+    Opt-in by input: without `refs_ok: true` and a readable `release_tags` list the
+    gate answers as before, so a merged helper changes nothing until the prompt that
+    sends them is deployed. A release that is missing, conflicting or not a known tag
+    is doubt, and doubt files. Development events never count."""
+    if data.get("refs_ok") is not True:
+        return None
+    catalog = _tag_catalog(data.get("release_tags"))
+    if not catalog:
+        return None
+    tags = {t for _, t in catalog}
+    v2 = _policy_v2(data)
+    seen = set()
+    for e in data["events"]:
+        if _freeze_build(e, v2=v2, metrickit=v2 and _is_metrickit_hang(e)) != "production":
+            continue
+        rel = _v3_release(e, tags)
+        if rel is None:
+            return None
+        seen.add(rel)
+    newest = catalog[-1][1]
+    if not seen or newest in seen:
+        return None
+    return sorted(seen, key=_vt), newest
 
 
 def _out_freeze(verdict, reason, event_count=0, prod_users=0):
