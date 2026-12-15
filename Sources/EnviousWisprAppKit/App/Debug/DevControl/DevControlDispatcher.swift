@@ -2,6 +2,7 @@
   import AppKit
   import EnviousWisprASR
   import EnviousWisprCore
+  import EnviousWisprLLM
   import EnviousWisprLocalPolish
   import EnviousWisprModelDelivery
   import EnviousWisprPipeline
@@ -28,6 +29,11 @@
       case shortcutClear = "shortcut.clear"
       case keysSet = "keys.set"
       case keysClear = "keys.clear"
+      /// #5394: the ChatGPT account: state names and counts only, never a token, email or id.
+      case chatGPTStatus = "chatgpt.status"
+      case chatGPTSignIn = "chatgpt.signIn"
+      case chatGPTSignOut = "chatgpt.signOut"
+      case chatGPTExpire = "chatgpt.expire"
       case status
       case historyList = "history.list"
       case historyGet = "history.get"
@@ -225,6 +231,8 @@
     private let models: ModelActions
     /// The writer the AI Polish screen's Save and Clear use; every key command goes through it.
     private let credentials: CredentialWriter
+    /// The sign-in the AI Polish screen uses (#5394); nil when not wired.
+    private let chatGPT: ChatGPTSignInCoordinator?
     /// Dictation commands and their receipts. Its launch id is the door's.
     let dictation: DevControlDictation
     var launchID: UUID { dictation.launchID }
@@ -241,6 +249,7 @@
       settings: SettingsManager, writeContext: DevControlSettings.WriteContext,
       status: StatusSources, history: HistorySource, models: ModelActions,
       dictation: DevControlDictation, credentials: CredentialWriter,
+      chatGPT: ChatGPTSignInCoordinator? = nil,
       words: CustomWordsCoordinator, meetings: DevControlMeetings,
       calls: DevControlCalls = .unwired(), onboarding: DevControlOnboarding? = nil
     ) {
@@ -249,6 +258,7 @@
       self.calls = calls
       self.dictation = dictation
       self.credentials = credentials
+      self.chatGPT = chatGPT
       self.settings = settings
       self.writeContext = writeContext
       self.statusSources = status
@@ -285,6 +295,18 @@
         return await setKey(args)
       case .keysClear:
         return await clearKey(args)
+      case .chatGPTStatus:
+        return await chatGPTReply()
+      case .chatGPTSignIn:
+        // The person approves in their browser; `chatgpt.status` says when it is done.
+        chatGPT?.start(.signIn)
+        return await chatGPTReply()
+      case .chatGPTSignOut:
+        await chatGPT?.signOut()
+        return await chatGPTReply()
+      case .chatGPTExpire:
+        await ChatGPTSessionStore.shared.expireAccessTokenForTesting()
+        return await chatGPTReply()
       case .status:
         return .ok(status())
       case .historyList:
@@ -625,6 +647,16 @@
       case .cleared:
         return .ok(keyReply(provider, extra: ["cleared": true]))
       }
+    }
+
+    private func chatGPTReply() async -> Result {
+      guard let chatGPT else { return .failure(.notWired, "the ChatGPT sign-in is not wired") }
+      var reply: [String: Any] = await ChatGPTSessionStore.shared.diagnosticsForTesting()
+      reply["mode"] = settings.openAIAuthMode.rawValue
+      reply["phase"] = "\(chatGPT.phase)"
+      reply["models"] = chatGPT.account.models.map(\.id)
+      reply["revocation_unconfirmed"] = chatGPT.revocationUnconfirmed
+      return .ok(reply)
     }
 
     private func keyReply(_ provider: CredentialProvider, extra: [String: Any]) -> [String: Any] {

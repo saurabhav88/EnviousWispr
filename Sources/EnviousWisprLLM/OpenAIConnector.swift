@@ -16,15 +16,23 @@ public struct OpenAIConnector: TranscriptPolisher {
     LLMTaskMetricsCollector
   ) async throws -> (Data, URLResponse)
 
-  private let keychainManager: KeychainManager
+  /// #5394: one streamed ChatGPT plan exchange: the HTTP status and the reply's lines, read until
+  /// `isLast` answers true. Injected by tests.
+  typealias StreamExecutor = @Sendable (
+    URLRequest, LLMTaskMetricsCollector, _ isLast: @Sendable (String) -> Bool
+  ) async throws -> (status: Int, lines: [String])
+
+  let keychainManager: KeychainManager
   private let requestExecutor: RequestExecutor
+  let streamExecutor: StreamExecutor
+  let chatGPTSession: ChatGPTSessionStore
   /// #4353 D6: the cloud model list the operation that built this connector captured. Every
   /// request this connector sends, including a strip-and-retry rebuild, reads its policy here.
   private let cloudModelList: CloudModelList?
   private let baseURL = "https://api.openai.com/v1/chat/completions"
   /// #5393: Faster polish only. OpenAI's fast lane answers measurably sooner here than on
   /// Chat Completions (median 0.62-0.66 s against 0.94-1.08 s, gpt-6-luna, 2026-12-14).
-  private let responsesURL = "https://api.openai.com/v1/responses"
+  static let responsesURL = "https://api.openai.com/v1/responses"
 
   /// Params the strip-retry may remove after a qualifying 400. Never
   /// `model`/`messages` — they are the request itself. `max_completion_tokens`
@@ -40,6 +48,8 @@ public struct OpenAIConnector: TranscriptPolisher {
   public init(keychainManager: KeychainManager = KeychainManager(), cloudModelList: CloudModelList?) {
     self.keychainManager = keychainManager
     self.cloudModelList = cloudModelList
+    self.chatGPTSession = .shared
+    self.streamExecutor = Self.liveStream
     self.requestExecutor = { request, collector in
       try await LLMNetworkSession.shared.session.data(for: request, delegate: collector)
     }
@@ -48,11 +58,15 @@ public struct OpenAIConnector: TranscriptPolisher {
   /// Test seam. Production callers use the public init.
   init(
     keychainManager: KeychainManager, cloudModelList: CloudModelList?,
-    requestExecutor: @escaping RequestExecutor
+    requestExecutor: @escaping RequestExecutor,
+    streamExecutor: @escaping StreamExecutor = Self.liveStream,
+    chatGPTSession: ChatGPTSessionStore = .shared
   ) {
     self.keychainManager = keychainManager
     self.cloudModelList = cloudModelList
     self.requestExecutor = requestExecutor
+    self.streamExecutor = streamExecutor
+    self.chatGPTSession = chatGPTSession
   }
 
   public func polish(
@@ -61,6 +75,13 @@ public struct OpenAIConnector: TranscriptPolisher {
     config: LLMProviderConfig,
     onToken: (@Sendable (String) -> Void)?
   ) async throws -> LLMResult {
+    // #5394: the plan path never reads the API key, and its Responses endpoint serves models
+    // Chat Completions does not.
+    if config.openAIAuth == .chatGPTPlan {
+      return try await polishOnChatGPTPlan(
+        text: text, systemPrompt: instructions.systemPrompt, config: config)
+    }
+
     // Key first: a user must have a usable key before model compatibility
     // becomes the actionable failure (missing/rejected/unreadable-key
     // precedence, #1330 grounded review r4).
@@ -229,7 +250,7 @@ public struct OpenAIConnector: TranscriptPolisher {
     let omitting = Self.memoizedOmissions(model: config.model)
     let body = Self.makeResponsesRequestBody(
       config: config, list: cloudModelList, messages: messages, omitting: omitting)
-    guard let url = URL(string: responsesURL) else {
+    guard let url = URL(string: Self.responsesURL) else {
       throw LLMError.requestFailed("Invalid OpenAI URL")
     }
     var request = URLRequest(url: url)
@@ -639,7 +660,7 @@ public struct OpenAIConnector: TranscriptPolisher {
   }
 
   /// Short error token for diagnostic log lines. Mirrors GeminiConnector.shortError.
-  fileprivate static func shortError(_ error: Error) -> String {
+  static func shortError(_ error: Error) -> String {
     if let urlError = error as? URLError {
       return "urlerror_\(urlError.code.rawValue)"
     }

@@ -761,6 +761,7 @@ struct ProviderSetupSection: View {
   /// unlisted. Each projection below reads `snapshot` once.
   @Environment(CloudModelListHolder.self) private var cloudModelListHolder: CloudModelListHolder?
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
+  @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.egOneSizeCatalog) private var egOneSizeCatalog
@@ -982,6 +983,7 @@ struct ProviderSetupSection: View {
       ollamaModel: surfaceOllamaModel,
       // #4353: the status chip reads the key; the model warning is the monitor's.
       selectedCloudModel: nil, cloudModelEvidence: [:],
+      chatGPTPlan: chatGPTAccount.planFact,
       egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
   }
 

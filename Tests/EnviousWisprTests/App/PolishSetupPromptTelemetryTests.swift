@@ -143,7 +143,7 @@ import Testing
         .localEngineUpdatePaused(.egOne), .localEngineFailed(.egOne),
         .localEngineDownloading(.egOne), .localEngineVerifying(.egOne),
         .appleUnavailable(.unsupportedOS), .appleUnavailable(.appleIntelligenceDisabled),
-        .appleModelNotReady,
+        .appleModelNotReady, .chatGPTSignInNeeded, .chatGPTSignedOut,
       ]
       let tags = problems.map(\.telemetryTag)
       #expect(Set(tags).count == problems.count, "two problems share a tag: \(tags)")

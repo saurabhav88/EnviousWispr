@@ -294,6 +294,19 @@ struct MeetingSummaryTests {
     #expect(long.admissions == long.prompts.count, "admitted before every attempt")
   }
 
+  @Test("a summary on ChatGPT plan names no API key; on a key, or on Claude, it does")
+  func summaryCredentialFollowsTheMode() {
+    func config(_ provider: LLMProvider, _ auth: OpenAIAuthMode) -> LLMProviderConfig {
+      MeetingSummaryProviders.hostedConfig(
+        provider, model: "m", keyID: "k", list: nil, openAIAuth: auth)
+    }
+    #expect(config(.openAI, .chatGPTPlan).apiKeyKeychainId == nil)
+    #expect(config(.openAI, .chatGPTPlan).openAIAuth == .chatGPTPlan)
+    #expect(config(.openAI, .apiKey).apiKeyKeychainId == "k")
+    #expect(config(.claude, .chatGPTPlan).apiKeyKeychainId == "k")
+    #expect(config(.claude, .chatGPTPlan).openAIAuth == .apiKey)
+  }
+
   @Test(
     "Apple sizes parts to the final call and still combines when three bullets do not fit",
     arguments: [2, 6, 16])

@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import SwiftParser
@@ -71,6 +72,21 @@ struct LLMWarmupGateTests {
     session.preWarmModel(
       provider: .gemini, model: "gemini-3.6-flash", keychainManager: KeychainManager(), cloudModelList: CloudModelListSeed.current)
     #expect(session.claimWarmupSlot(provider: .gemini, model: "gemini-3.6-flash", now: Date()))
+  }
+
+  // #5394: a warm-up on the saved key would bill a person who chose their ChatGPT plan.
+  @Test("on ChatGPT plan a pre-warm sends nothing, even with an API key saved")
+  func chatGPTPlanLeavesNoState() throws {
+    let store = FileLegacyKeyStore(
+      storageDirectory: TestTemporaryDirectory.url.appending(
+        path: "ew-tests-plan-warmup-\(UUID().uuidString)"))
+    try store.store(key: KeychainManager.openAIKeyID, value: "k")
+    let session = freshSession()
+    session.preWarmModel(
+      provider: .openAI, model: "gpt-6-luna",
+      keychainManager: KeychainManager(backend: .legacyFiles, legacyStore: store),
+      cloudModelList: CloudModelListSeed.current, openAIAuth: .chatGPTPlan)
+    #expect(session.claimWarmupSlot(provider: .openAI, model: "gpt-6-luna", now: Date()))
   }
 
   /// #4353 D2: with no default model, an empty cloud choice reaches every pre-warm caller

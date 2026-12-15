@@ -61,6 +61,7 @@ public final class RecoveryTextProcessor {
   public init(
     keychainManager: KeychainManager, localPolishers: BundledLocalPolisherFactories,
     cloudModelList: CloudModelList?,
+    openAIAuth: OpenAIAuthMode = .apiKey,
     outputClassifierHolder: OutputClassifierHolder? = nil,
     egOneRuntime: (any EGOneEndpointProviding)? = nil,
     additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
@@ -74,6 +75,7 @@ public final class RecoveryTextProcessor {
     llmPolish.onToken = nil
     llmPolish.outputClassifierHolder = outputClassifierHolder
     llmPolish.cloudModelList = cloudModelList
+    llmPolish.openAIAuth = openAIAuth
     // #5393: a recovered take polishes at standard speed.
     llmPolish.fasterPolish = false
     // #1271: recovery polishes through the SAME EG-1 server as live dictation

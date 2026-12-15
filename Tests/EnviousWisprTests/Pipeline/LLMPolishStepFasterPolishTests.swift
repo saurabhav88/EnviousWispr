@@ -52,13 +52,14 @@ struct LLMPolishStepFasterPolishTests {
 
   private func run(
     provider: LLMProvider, model: String, fasterPolish: Bool, list: CloudModelList? = Self.list,
-    outcome: FastPolishOutcome? = .served
+    outcome: FastPolishOutcome? = .served, auth: OpenAIAuthMode = .apiKey
   ) async throws -> (config: LLMProviderConfig, context: TextProcessingContext) {
     let step = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
     step.setPolish(provider: provider)
     step.llmModel = model
     step.cloudModelList = list
     step.fasterPolish = fasterPolish
+    step.openAIAuth = auth
     let capture = ConfigCapture()
     step.makePolisher = { _, _, _, _ in CapturingPolisher(capture: capture, outcome: outcome) }
     let context = try await step.process(TextProcessingContext(text: Self.spoken, language: nil))
@@ -87,6 +88,25 @@ struct LLMPolishStepFasterPolishTests {
     let unlisted = try await run(
       provider: .openAI, model: "gpt-fast", fasterPolish: true, list: nil)
     #expect(unlisted.config.fastAttempt == nil)
+  }
+
+  // #5394: a take on the ChatGPT plan would be billed to the API key, or refused for the fast lane.
+  @Test("on ChatGPT plan the request names no API key and no fast attempt; Claude is untouched")
+  func chatGPTPlanRequest() async throws {
+    let plan = try await run(
+      provider: .openAI, model: "gpt-fast", fasterPolish: true, auth: .chatGPTPlan)
+    #expect(plan.config.openAIAuth == .chatGPTPlan)
+    #expect(plan.config.apiKeyKeychainId == nil)
+    #expect(plan.config.fastAttempt == nil)
+    #expect(plan.context.polishOpenAIAuth == .chatGPTPlan)
+    let key = try await run(provider: .openAI, model: "gpt-fast", fasterPolish: true)
+    #expect(key.config.apiKeyKeychainId == KeychainManager.openAIKeyID)
+    #expect(key.context.polishOpenAIAuth == .apiKey)
+    let claude = try await run(
+      provider: .claude, model: "claude-fast", fasterPolish: true, auth: .chatGPTPlan)
+    #expect(claude.config.openAIAuth == .apiKey)
+    #expect(claude.config.fastAttempt != nil)
+    #expect(claude.context.polishOpenAIAuth == nil)
   }
 
   @Test("the fast attempt gets one third of the polish budget")

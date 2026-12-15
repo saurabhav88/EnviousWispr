@@ -218,7 +218,7 @@ public struct KeychainManager: Sendable {
     "com.enviouswispr.app"
   ]
 
-  private static var usesLegacyFilesForDefaultRuntime: Bool {
+  static var usesLegacyFilesForDefaultRuntime: Bool {
     #if DEBUG
       return true
     #else

@@ -250,6 +250,8 @@
       switch problem {
       case .cloudKeyMissing: return "cloudKeyMissing"
       case .cloudKeyRejected: return "cloudKeyRejected"
+      case .chatGPTSignInNeeded: return "chatGPTSignInNeeded"
+      case .chatGPTSignedOut: return "chatGPTSignedOut"
       case .ollamaNotInstalled: return "ollamaNotInstalled"
       case .ollamaNotRunning: return "ollamaNotRunning"
       case .ollamaNoModel: return "ollamaNoModel"
@@ -269,7 +271,8 @@
     }
 
     static let allPolishProblemCaseNames: Set<String> = [
-      "cloudKeyMissing", "cloudKeyRejected", "ollamaNotInstalled", "ollamaNotRunning",
+      "cloudKeyMissing", "cloudKeyRejected", "chatGPTSignInNeeded", "chatGPTSignedOut",
+      "ollamaNotInstalled", "ollamaNotRunning",
       "ollamaNoModel", "ollamaModelNotInstalled", "localEngineNotDownloaded",
       "localEngineDownloadPaused", "localEngineUpdatePaused", "localEngineFailed",
       "localEngineDownloading", "localEngineVerifying", "appleUnavailable", "appleModelNotReady",
@@ -285,6 +288,8 @@
     static let polishSetupSamples:
       [(id: String, problem: PolishSetupProblem, model: PolishSetupCardModel)] = {
       var samples: [(String, PolishSetupProblem)] = [
+        ("chatGPTSignInNeeded", .chatGPTSignInNeeded),
+        ("chatGPTSignedOut", .chatGPTSignedOut),
         ("ollamaNotInstalled", .ollamaNotInstalled),
         ("ollamaNotRunning", .ollamaNotRunning),
         ("ollamaNoModel", .ollamaNoModel),

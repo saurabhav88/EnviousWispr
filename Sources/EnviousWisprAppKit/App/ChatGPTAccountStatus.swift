@@ -1,0 +1,116 @@
+import EnviousWisprCore
+import EnviousWisprLLM
+import EnviousWisprServices
+import Observation
+
+/// #5394: the ChatGPT plan half of OpenAI's setup facts. Present only while the OpenAI card is on
+/// "ChatGPT plan"; the API key facts never mix with it.
+struct ChatGPTPlanFact: Equatable {
+  /// `.present` only for a signed-in session, so an import is admitted on the same terms as a
+  /// saved key.
+  let session: SavedKeyState
+  let signedOutByServer: Bool
+  /// Which sign-in this is. Never equal to an API key revision, so an answer about one
+  /// credential can never be read as an answer about the other.
+  let revision: UInt64
+}
+
+/// #5394: what Settings, the setup warnings and the import gate know about the ChatGPT account.
+/// The session store owns the tokens; this is its main-actor picture, and it never holds one.
+@MainActor @Observable
+final class ChatGPTAccountStatus {
+  private static let revisionBase: UInt64 = 1 << 63
+
+  private(set) var session: ChatGPTSessionStatus = .unknown
+  private(set) var revision = ChatGPTAccountStatus.revisionBase
+  /// The models the plan offers, in the plan's order; empty until the first answer.
+  private(set) var models: [LLMModelInfo] = []
+
+  /// Told synchronously after every change, as `SavedKeyPresence.onChange` is.
+  @ObservationIgnored var onChange: (@MainActor () -> Void)?
+  @ObservationIgnored private let settings: SettingsManager
+  @ObservationIgnored private let signedOutByServer: @MainActor () -> Void
+  @ObservationIgnored private let fetchModels: @MainActor () async throws -> [LLMModelInfo]
+  @ObservationIgnored private var updates: Task<Void, Never>?
+
+  init(
+    settings: SettingsManager,
+    fetchModels: @escaping @MainActor () async throws -> [LLMModelInfo],
+    signedOutByServer: @escaping @MainActor () -> Void = {
+      TelemetryService.shared.chatGPTSignedOut(cause: "server", revocation: "not_attempted")
+    }
+  ) {
+    self.settings = settings
+    self.fetchModels = fetchModels
+    self.signedOutByServer = signedOutByServer
+  }
+
+  func follow(_ store: ChatGPTSessionStore) {
+    updates?.cancel()
+    updates = Task { [weak self] in
+      for await status in await store.statusUpdates() {
+        guard let self else { return }
+        self.apply(status)
+      }
+    }
+  }
+
+  func apply(_ new: ChatGPTSessionStatus) {
+    let old = session
+    guard new != old else { return }
+    if startsAnotherSession(old, new) {
+      revision &+= 1
+      models = []
+    }
+    session = new
+    if case .signedIn = old, case .signedOutByServer = new { signedOutByServer() }
+    onChange?()
+    if models.isEmpty { Task { await refreshModels() } }
+  }
+
+  /// Asks the plan for its models. A person who has no OpenAI model yet starts on the default;
+  /// a model they already chose is never replaced.
+  func refreshModels() async {
+    guard settings.openAIAuthMode == .chatGPTPlan, case .signedIn(_, true, _) = session else {
+      return
+    }
+    let asked = revision
+    guard let answer = try? await fetchModels(), asked == revision, !answer.isEmpty else { return }
+    models = answer
+    guard settings.llmProvider == .openAI, settings.llmModel.isEmpty,
+      let model = ChatGPTPlanModels.defaultModel(in: answer)
+    else { return }
+    settings.isApplyingSystemWrite = true
+    defer { settings.isApplyingSystemWrite = false }
+    settings.llmModel = model
+  }
+
+  /// The fact the setup policies read, or nil while the card is on "API key".
+  var planFact: ChatGPTPlanFact? {
+    guard settings.openAIAuthMode == .chatGPTPlan else { return nil }
+    let state: SavedKeyState
+    var endedByServer = false
+    switch session {
+    case .unknown: state = .unknown
+    case .signedOut: state = .absent
+    case .signedOutByServer:
+      state = .absent
+      endedByServer = true
+    case .signedIn: state = .present
+    }
+    return ChatGPTPlanFact(session: state, signedOutByServer: endedByServer, revision: revision)
+  }
+
+  /// A sign-in or a sign-out is a new credential. The server ending the session is an answer
+  /// about the SAME one, as a rejected API key is, so the take that met it still counts.
+  private func startsAnotherSession(
+    _ old: ChatGPTSessionStatus, _ new: ChatGPTSessionStatus
+  ) -> Bool {
+    switch (old, new) {
+    case (.unknown, _), (_, .unknown), (_, .signedOutByServer): return false
+    case (.signedIn(let oldEmail, let oldPlanUse, _), .signedIn(let email, let planUse, _)):
+      return oldEmail != email || oldPlanUse != planUse
+    case (_, .signedIn), (_, .signedOut): return true
+    }
+  }
+}

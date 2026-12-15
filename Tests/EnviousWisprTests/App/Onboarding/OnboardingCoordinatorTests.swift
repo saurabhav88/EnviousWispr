@@ -569,8 +569,11 @@ struct OnboardingCoordinatorTests {
     cloud.polish = OnboardingChoices.polishCloud
     cloud.cloudProvider = .openAI
     cloud.cloudModel = "gpt-4o-mini"
+    settings.openAIAuthMode = .chatGPTPlan
     OnboardingCoordinator.writeNonLocalPolish(cloud, to: settings)
     #expect(settings.llmProvider == .openAI && settings.llmModel == "gpt-4o-mini")
+    // #5394: Setup saved a key, so polish must use that key.
+    #expect(settings.openAIAuthMode == .apiKey)
     var afm = OnboardingChoices()
     afm.polish = "appleIntelligence"
     OnboardingCoordinator.writeNonLocalPolish(afm, to: settings)

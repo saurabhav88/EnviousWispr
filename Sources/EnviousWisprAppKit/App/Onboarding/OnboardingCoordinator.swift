@@ -1171,6 +1171,8 @@ extension OnboardingCoordinator {
     case OnboardingChoices.polishCloud?:
       guard let provider = choices.cloudProvider else { return }
       settings.llmProvider = provider
+      // #5394: Setup's cloud choice is a saved key, so OpenAI polish must use that key.
+      if provider == .openAI { settings.openAIAuthMode = .apiKey }
       if let model = choices.cloudModel { settings.llmModel = model }
     case let id? where SetupRules.registeredPolish[id]?.provider == .appleIntelligence:
       settings.llmProvider = .appleIntelligence

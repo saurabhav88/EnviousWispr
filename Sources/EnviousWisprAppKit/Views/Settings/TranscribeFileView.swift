@@ -43,6 +43,7 @@ struct TranscribeFileView: View {
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
+  @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
 
   /// The shared setup editor's own state (key drafts, saved-key reads, a pending download).
@@ -1105,7 +1106,8 @@ struct TranscribeFileView: View {
       provider: provider, savedKey: savedKey, hasUnsavedKeyDraft: edited,
       importOllamaModel: importOllamaModel, llmDiscovery: llmDiscovery,
       localPolishRuntimes: localPolishRuntimes, egOneSize: settings.preferredEGOneSize,
-      aiAvailability: aiAvailability, setup: setup, savedKeyPresence: savedKeyPresence)
+      aiAvailability: aiAvailability, setup: setup, savedKeyPresence: savedKeyPresence,
+      chatGPTPlan: chatGPTAccount.planFact)
   }
 
   struct PolishChoice {

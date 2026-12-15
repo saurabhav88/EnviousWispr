@@ -87,6 +87,7 @@ enum DictationSessionConfigFactory {
       s1Control: settings.s1Control,
       // #5393: the switch of the provider this take polishes with, frozen like the model.
       fasterPolish: settings.fasterPolish(for: polishModel.provider),
+      openAIAuth: settings.openAIAuthMode,
       translationTarget: translationTarget,
       polishIntent: polishIntent
     )

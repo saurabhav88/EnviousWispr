@@ -361,7 +361,8 @@ final class AppLifecycleCoordinator {
       provider: settings.llmProvider,
       model: settings.llmModel,
       keychainManager: keychainManager,
-      cloudModelList: cloudModelList()
+      cloudModelList: cloudModelList(),
+      openAIAuth: settings.openAIAuthMode
     )
 
     // #636: opt-in launch re-scan of Contacts. Add-only, off the launch path —
@@ -496,7 +497,8 @@ final class AppLifecycleCoordinator {
       provider: settings.llmProvider,
       model: settings.llmModel,
       keychainManager: keychainManager,
-      cloudModelList: cloudModelList()
+      cloudModelList: cloudModelList(),
+      openAIAuth: settings.openAIAuthMode
     )
 
     // #2549 / #4973: refresh microphone, Accessibility, and calendar posture off-main when

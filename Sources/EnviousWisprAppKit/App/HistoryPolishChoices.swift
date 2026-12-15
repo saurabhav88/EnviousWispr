@@ -13,6 +13,7 @@ struct HistoryPolishChoices {
   let setup: SetupCoordinator
   let discovery: LLMModelDiscoveryCoordinator
   let savedKeys: SavedKeyPresence
+  let chatGPT: ChatGPTAccountStatus
   let ollamaRemoteness: @MainActor (String) -> Bool?
   var egmState: @MainActor () -> DeliveryState? = { nil }
 
@@ -103,6 +104,7 @@ struct HistoryPolishChoices {
       ollamaModel: provider == .ollama ? model : "",
       selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? model : nil,
       cloudModelEvidence: discovery.cloudModelObservations,
+      chatGPTPlan: chatGPT.planFact,
       egmState: egmState())
     let gate = FileImportPolishGate.readiness(
       provider: provider, facts: facts, hasUnsavedKeyDraft: false)

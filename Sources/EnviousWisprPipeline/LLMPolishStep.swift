@@ -48,6 +48,9 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// file import and recovery replay leave it false. Snapshotted at `process` entry. The
   /// listed row's `fastMode` still decides; a model without it never asks.
   public var fasterPolish = false
+  /// #5394: which OpenAI credential this take uses. Set beside `cloudModelList` at the same three
+  /// points, frozen for the take.
+  public var openAIAuth: OpenAIAuthMode = .apiKey
   public var polishInstructions: PolishInstructions = .default
   /// #2649: the user's S1-mini control-line picks. Frozen per recording like
   /// provider and model (`DictationSessionConfig`), replayed from the spool on
@@ -109,7 +112,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     lhs.model == rhs.model && lhs.apiKeyKeychainId == rhs.apiKeyKeychainId
       && lhs.outputTokens == rhs.outputTokens && lhs.temperature == rhs.temperature
       && lhs.thinking == rhs.thinking && lhs.detectedLanguage == rhs.detectedLanguage
-      && lhs.fastAttempt == rhs.fastAttempt
+      && lhs.fastAttempt == rhs.fastAttempt && lhs.openAIAuth == rhs.openAIAuth
   }
 
   /// Pure compatibility query for incremental packing; prepare uses the same decision.
@@ -700,7 +703,8 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       provider: llmProvider,
       model: llmModel,
       keychainManager: keychainManager,
-      cloudModelList: cloudModelList
+      cloudModelList: cloudModelList,
+      openAIAuth: openAIAuth
     )
   }
 
@@ -893,6 +897,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     ctx.polishLocalDecode = nil
     // #5393: nothing was polished, so no fast-lane outcome either.
     ctx.polishFastOutcome = nil
+    ctx.polishOpenAIAuth = nil
     // #1948: same reasoning for the route receipt. A stale family riding a bypass would tell
     // `EmojiRestoreStep` that a polish it never saw used the local prompt.
     ctx.promptFamily = nil
@@ -1551,9 +1556,10 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     cloudModelList: CloudModelList?, ollamaThinks: Bool?, translating: Bool = false,
     fasterPolish: Bool = false
   ) -> LLMProviderConfig {
+    let onPlan = provider == .openAI && openAIAuth == .chatGPTPlan
     let keychainId: String? =
       switch provider {
-      case .openAI: KeychainManager.openAIKeyID
+      case .openAI: openAIAuth == .apiKey ? KeychainManager.openAIKeyID : nil
       case .gemini: KeychainManager.geminiKeyID
       case .claude: KeychainManager.claudeKeyID
       // #2651: enumerated rather than `default:`. These providers hold no API
@@ -1601,9 +1607,12 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       temperature: 0,
       thinking: thinking,
       detectedLanguage: detectedLanguage,
-      fastAttempt: fasterPolish && provider.allowsFastMode(model: model, list: cloudModelList)
+      // #5394: the ChatGPT plan refuses the fast lane.
+      fastAttempt: fasterPolish && !onPlan
+        && provider.allowsFastMode(model: model, list: cloudModelList)
         ? FastAttempt(budgetSeconds: Self.fastAttemptBudgetSeconds(maxDuration(for: context)))
-        : nil
+        : nil,
+      openAIAuth: onPlan ? .chatGPTPlan : .apiKey
     )
 
   }
@@ -1699,6 +1708,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     ctx.polishLocalDecode = result.localDecode
     // #5393: same stamp site: what became of this answer's fast-lane request, nil when none.
     ctx.polishFastOutcome = result.fastPolish
+    ctx.polishOpenAIAuth = provider == .openAI ? openAIAuth : nil
     // #1948: same stamp site, same reasoning — set only after a real polish returned.
     ctx.promptFamily = family
     return ctx

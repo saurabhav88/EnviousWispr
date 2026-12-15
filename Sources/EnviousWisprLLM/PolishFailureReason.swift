@@ -127,6 +127,17 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
   /// Under the no-client-ceiling request policy this is a provider/model
   /// condition, not an EnviousWispr defect: counted, never paged.
   case outputTruncated
+  /// #5394: "ChatGPT plan" is chosen and no account is signed in, or the account did not grant
+  /// plan use. The plan's `apiKeyMissing`.
+  case chatGPTSignInNeeded
+  /// #5394: OpenAI ended the ChatGPT session. The plan's `apiKeyRejected`.
+  case chatGPTSignedOut
+  /// #5394: the saved ChatGPT sign-in could not be read. Ours, like `apiKeyUnreadable`.
+  case chatGPTSessionUnreadable
+  /// #5394: the ChatGPT plan's usage limit is reached.
+  case planLimitReached
+  /// #5394: OpenAI said this ChatGPT account may not use its plan here.
+  case planNotEligible
   /// Unclassified.
   case unknown
 
@@ -158,6 +169,11 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
     case .emptyResponse: return "empty_response"
     case .timedOut: return "timed_out"
     case .outputTruncated: return "output_truncated"
+    case .chatGPTSignInNeeded: return "chatgpt_sign_in_needed"
+    case .chatGPTSignedOut: return "chatgpt_signed_out"
+    case .chatGPTSessionUnreadable: return "chatgpt_session_unreadable"
+    case .planLimitReached: return "plan_limit_reached"
+    case .planNotEligible: return "plan_not_eligible"
     case .unknown: return "unknown"
     }
   }
@@ -191,6 +207,10 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
     // #1710: a real failure the user should see, explicitly — not left to
     // the default: arm the file header warns about.
     case .outputTruncated: return .failed
+    // #5394: nothing broke: the person signs in, or the plan has no room right now.
+    case .chatGPTSignInNeeded, .chatGPTSignedOut, .chatGPTSessionUnreadable, .planLimitReached,
+      .planNotEligible:
+      return .skipped
     default: return .failed
     }
   }
@@ -242,7 +262,8 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
     // OUR code: we built the request wrong, mis-parsed the response, failed to
     // classify the error, could not read a key we had stored, or blew the polish
     // budget WE set (`timedOut` is our own `TimeoutError`, never a network one).
-    case .badRequest, .emptyResponse, .unknown, .apiKeyUnreadable, .timedOut:
+    case .badRequest, .emptyResponse, .unknown, .apiKeyUnreadable, .chatGPTSessionUnreadable,
+      .timedOut:
       return .alertingSentryError
     // A cloud model id our catalog offered but the provider rejects is a dead id
     // we shipped; an Ollama model the user never pulled is their setup.
@@ -262,7 +283,8 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
     // retry storm of ours. #1446 §14.2.)
     case .providerUnreachable, .apiKeyMissing, .apiKeyRejected, .accessDenied,
       .outOfCredits, .rateLimited, .rateLimitedOrQuota, .providerServerError,
-      .contentBlocked, .inputTooLong:
+      .contentBlocked, .inputTooLong, .chatGPTSignInNeeded, .chatGPTSignedOut,
+      .planLimitReached, .planNotEligible:
       return .nonAlertingAnalytics
     // #1914: a configuration state, not a defect — either the user has not
     // chosen a model yet, or we deliberately declined to choose a hosted one.
@@ -455,6 +477,37 @@ public enum PolishFailureReason: String, Sendable, Equatable, CaseIterable {
         localized:
           "AI polish failed: an unexpected error stopped it. Pasted without AI polish.",
         comment: "Dictation notice: AI polish failed and the original text was used.")
+    case .chatGPTSignInNeeded:
+      return String(
+        localized: "AI polish skipped: sign in with ChatGPT in Settings.",
+        comment:
+          "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it."
+      )
+    case .chatGPTSignedOut:
+      return String(
+        localized: "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings.",
+        comment:
+          "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it."
+      )
+    case .chatGPTSessionUnreadable:
+      return String(
+        localized:
+          "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings.",
+        comment:
+          "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it."
+      )
+    case .planLimitReached:
+      return String(
+        localized: "AI polish skipped: your ChatGPT plan limit is reached.",
+        comment:
+          "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it."
+      )
+    case .planNotEligible:
+      return String(
+        localized: "AI polish skipped: this ChatGPT account can't use its plan here.",
+        comment:
+          "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it."
+      )
     case .outputTruncated:
       if !claimsPaste {
         return String(

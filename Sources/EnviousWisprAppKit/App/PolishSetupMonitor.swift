@@ -28,15 +28,18 @@ struct PolishSetupConfiguration: Hashable {
   /// #4473: the EG-1 size being set up; nil for every other provider. Part of the identity, so
   /// picking another size ends the episode: a Mini download does not answer for Micro.
   let egOneSize: EGOneSize?
+  /// #5394: OpenAI's credential choice; `.apiKey` for every other provider.
+  let openAIAuth: OpenAIAuthMode
 
   init(
     provider: LLMProvider, model: String, credentialRevision: UInt64?,
-    egOneSize: EGOneSize? = nil
+    egOneSize: EGOneSize? = nil, openAIAuth: OpenAIAuthMode = .apiKey
   ) {
     self.provider = provider
     self.model = model
     self.credentialRevision = credentialRevision
     self.egOneSize = provider == .egOne ? egOneSize : nil
+    self.openAIAuth = provider == .openAI ? openAIAuth : .apiKey
   }
 }
 
@@ -593,7 +596,8 @@ final class PolishSetupMonitor {
     let context = currentContext()
     return PolishSetupTakeContext(
       provider: context.configuration.provider, model: context.configuration.model,
-      configurationRevision: context.configurationRevision, episode: context.episode?.rawValue)
+      configurationRevision: context.configurationRevision, episode: context.episode?.rawValue,
+      openAIAuth: context.configuration.openAIAuth)
   }
 
   /// Whether a take's typed evidence confirms an unfinished setup for the take's FROZEN
@@ -664,7 +668,8 @@ final class PolishSetupMonitor {
         return .localUpdatePaused
       case .localEngineFailed(let engine) where engine == provider:
         return .localDownloadFailed
-      case .cloudKeyMissing, .cloudKeyRejected, .ollamaNotInstalled, .ollamaNotRunning,
+      case .cloudKeyMissing, .cloudKeyRejected, .chatGPTSignInNeeded, .chatGPTSignedOut,
+        .ollamaNotInstalled, .ollamaNotRunning,
         .ollamaNoModel, .ollamaModelNotInstalled, .localEngineNotDownloaded,
         .localEngineDownloadPaused, .localEngineUpdatePaused, .localEngineFailed,
         .localEngineDownloading, .localEngineVerifying, .appleUnavailable, .appleModelNotReady,
@@ -718,7 +723,12 @@ final class PolishSetupMonitor {
     // A bypassed (too short) or skipped take asked no model, so only `.polished` is repair.
     let polished = outcome.result == .polished
     if Self.usesCloudKey(take.provider) {
+      // #5394: a ChatGPT plan take read no API key, so it says nothing about the saved one. What
+      // it learned about the session stays in this monitor.
+      let usedKey = configuration.openAIAuth == .apiKey
       switch outcome.evidence {
+      case .cloudKeyMissing? where !usedKey, .cloudKeyUnreadable? where !usedKey:
+        break
       case .cloudKeyMissing?:
         recordKeyEvidence(take.provider, .absent, outcome.observedAt)
       case .cloudKeyUnreadable?:
@@ -730,7 +740,7 @@ final class PolishSetupMonitor {
           // monitor's warning, but is not evidence of a refusal at this moment.
           recordCloudKeyTakeObservation(
             rejected: true, configuration: configuration, observedAt: outcome.observedAt,
-            shareWithStore: outcome.evidence == .cloudKeyRejected)
+            shareWithStore: usedKey && outcome.evidence == .cloudKeyRejected)
         }
       case .cloudModelUnavailable?:
         if outcome.setupProblem == .cloudModelUnavailable {
@@ -745,7 +755,8 @@ final class PolishSetupMonitor {
       }
       if polished {
         recordCloudKeyTakeObservation(
-          rejected: false, configuration: configuration, observedAt: outcome.observedAt)
+          rejected: false, configuration: configuration, observedAt: outcome.observedAt,
+          shareWithStore: usedKey)
         // The model the take asked for works, under this key.
         recordCloudModelTake(
           works: true, take: take, configuration: configuration, observedAt: outcome.observedAt)
@@ -753,7 +764,7 @@ final class PolishSetupMonitor {
       // A request the provider answered or rejected carried a saved key when the connector read
       // it: present AT THAT READ, ordered by the saved-key owner against every newer answer (a
       // clear made while the request was in flight stays newer).
-      if let keyReadAt = outcome.keyReadAt,
+      if usedKey, let keyReadAt = outcome.keyReadAt,
         polished || outcome.evidence == .cloudKeyRejected
           || outcome.evidence == .cloudKeyRejectedClassified
       {
@@ -868,7 +879,9 @@ final class PolishSetupMonitor {
       (true, .problem(.cloudModelUnavailable(provider, _))):
       // The provider rejected this key during a dictation (no Settings visit needed). #4353:
       // the key comes before the model, so a model answer never hides a newer key rejection.
-      return .problem(.cloudKeyRejected(provider))
+      return .problem(
+        provider == .openAI && facts.chatGPTPlan != nil
+          ? .chatGPTSignedOut : .cloudKeyRejected(provider))
     case (false, .problem(.cloudKeyRejected(provider))):
       // A dictation polished with this key after the check rejected it: the key is fine, and
       // the model is judged as if the key had always been (#4353: key first, then model).
@@ -1179,12 +1192,15 @@ final class PolishSetupWiring {
   let summary: SummarySetupMonitorHolder
   /// #4473: what the EG-1 size cards show that never changes while the app runs.
   let egOneSizeCatalog: EGOneSizeCatalog
+  /// #5394: the ChatGPT account and its sign-in.
+  let chatGPT: ChatGPTSignInCoordinator
 
   init(
     savedKeyPresence: SavedKeyPresence, monitor: PolishSetupMonitor,
     card: PolishSetupCardPresenter, summary: SummarySetupMonitorHolder,
-    egOneSizeCatalog: EGOneSizeCatalog
+    egOneSizeCatalog: EGOneSizeCatalog, chatGPT: ChatGPTSignInCoordinator
   ) {
+    self.chatGPT = chatGPT
     self.savedKeyPresence = savedKeyPresence
     self.monitor = monitor
     self.card = card
@@ -1228,6 +1244,9 @@ final class PolishSetupMonitorHolder {
     switch key {
     case .llmProvider, .llmModel, .ollamaModel:
       monitor?.configurationOrEligibilityChanged()
+    case .openAIAuthMode:
+      // #5394: one credential choice serves both engines.
+      savedKeysChanged()
     case .meetingSummaryLLMProvider, .meetingSummaryLLMModel, .meetingSummaryOllamaModel:
       summaryMonitor?.configurationOrEligibilityChanged()
     case .meetingOnboardingComplete:
@@ -1265,13 +1284,15 @@ extension PolishSetupInputs {
     settings: SettingsManager, localPolishRuntimes: LocalPolishRuntimeSet,
     aiAvailability: AIAvailabilityCoordinator, setup: SetupCoordinator,
     llmDiscovery: LLMModelDiscoveryCoordinator, savedKeyPresence: SavedKeyPresence,
+    chatGPTPlan: ChatGPTPlanFact?,
     scope: PolishSetupScope = .dictation, egmState: DeliveryState? = nil
   ) -> PolishSetupInputs {
     let engine = PolishSetupEngineSelection(settings: settings, scope: scope)
     let provider = engine.provider
     let revision: UInt64?
     switch provider {
-    case .openAI, .gemini, .claude: revision = savedKeyPresence.revision(for: provider)
+    case .openAI: revision = chatGPTPlan?.revision ?? savedKeyPresence.revision(for: provider)
+    case .gemini, .claude: revision = savedKeyPresence.revision(for: provider)
     case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: revision = nil
     }
     let validation = engine.validation(
@@ -1280,7 +1301,7 @@ extension PolishSetupInputs {
       onboardingComplete: setupComplete(settings: settings, scope: scope),
       configuration: PolishSetupConfiguration(
         provider: provider, model: engine.model, credentialRevision: revision,
-        egOneSize: settings.preferredEGOneSize),
+        egOneSize: settings.preferredEGOneSize, openAIAuth: settings.openAIAuthMode),
       facts: .live(
         localPolishRuntimes: localPolishRuntimes, egOneSize: settings.preferredEGOneSize,
         aiAvailability: aiAvailability, setup: setup,
@@ -1295,7 +1316,7 @@ extension PolishSetupInputs {
         // #4353: the scope's own cloud model, judged for the chosen cloud provider only.
         selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? engine.model : nil,
         cloudModelEvidence: llmDiscovery.cloudModelObservations,
-        egmState: egmState),
+        chatGPTPlan: chatGPTPlan, egmState: egmState),
       ollamaLastCommitAt: setup.ollamaSetup.lastCommitAt,
       rememberedCloudModels: Self.rememberedCloudModels(settings: settings, scope: scope))
   }

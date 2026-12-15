@@ -890,6 +890,37 @@ extension PolishSetupMonitorTests {
     #expect(keys.reads.isEmpty)
   }
 
+  // #5394: a ChatGPT sign-out would mark the person's saved API key as missing or refused.
+  @Test("a ChatGPT plan take warns about the sign-in and says nothing about the saved API key")
+  func chatGPTPlanTakeLeavesTheKeyAlone() throws {
+    let world = World()
+    var facts = Self.facts(openAIKeySaved: true)
+    facts.chatGPTPlan = ChatGPTPlanFact(session: .present, signedOutByServer: false, revision: 1)
+    world.facts = facts
+    world.configuration = PolishSetupConfiguration(
+      provider: .openAI, model: "gpt-test", credentialRevision: 1, openAIAuth: .chatGPTPlan)
+    let keys = KeyLog()
+    let monitor = Self.takeMonitor(world, keys: keys)
+    monitor.start()
+    defer { monitor.stop() }
+    #expect(monitor.eligibleProblem == nil)
+    let start = ContinuousClock.now
+    monitor.ingest(
+      Self.outcome(monitor.freezeTakeContext(), evidence: .cloudKeyMissing, at: start))
+    monitor.ingest(
+      Self.outcome(
+        monitor.freezeTakeContext(), id: "take-2", evidence: .cloudKeyRejectedClassified,
+        tag: .cloudKeyRejected, at: start.advanced(by: .seconds(1))))
+    #expect(monitor.eligibleProblem == .chatGPTSignedOut)
+    monitor.ingest(
+      PolishTakeOutcome(
+        takeID: "take-3", context: monitor.freezeTakeContext(), result: .polished, evidence: nil,
+        setupProblem: nil, observedAt: start.advanced(by: .seconds(2))))
+    #expect(monitor.eligibleProblem == nil)
+    #expect(keys.reads.isEmpty)
+    #expect(keys.keyOutcomes.isEmpty)
+  }
+
   @Test("a key rejected during dictation warns with no Settings visit; a later success repairs it")
   func rejectedKeyLearnedFromDictation() throws {
     let world = World()

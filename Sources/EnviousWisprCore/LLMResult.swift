@@ -253,6 +253,14 @@ public enum ResolvedThinking: Codable, Sendable, Equatable {
   case effort(String)
 }
 
+/// #5394: which OpenAI credential a request uses. `.chatGPTPlan` is "Sign in with ChatGPT": the
+/// person's own ChatGPT plan pays, the saved API key is never read, and Faster polish is not
+/// offered. Every other provider ignores it.
+public enum OpenAIAuthMode: String, Codable, Sendable, CaseIterable {
+  case chatGPTPlan = "chatgpt_plan"
+  case apiKey = "api_key"
+}
+
 /// Configuration for an LLM provider.
 public struct LLMProviderConfig: Codable, Sendable {
   public let model: String
@@ -279,6 +287,8 @@ public struct LLMProviderConfig: Codable, Sendable {
   public let contextTokens: Int?
   /// #5393: nil (every caller but a Faster polish dictation) sends today's request unchanged.
   public let fastAttempt: FastAttempt?
+  /// #5394: OpenAI only. A stored config from before #5394 decodes as `.apiKey`.
+  public let openAIAuth: OpenAIAuthMode
 
   public init(
     model: String,
@@ -289,7 +299,8 @@ public struct LLMProviderConfig: Codable, Sendable {
     detectedLanguage: String? = nil,
     maxRetries: Int? = nil,
     contextTokens: Int? = nil,
-    fastAttempt: FastAttempt? = nil
+    fastAttempt: FastAttempt? = nil,
+    openAIAuth: OpenAIAuthMode = .apiKey
   ) {
     self.model = model
     self.apiKeyKeychainId = apiKeyKeychainId
@@ -300,6 +311,21 @@ public struct LLMProviderConfig: Codable, Sendable {
     self.maxRetries = maxRetries
     self.contextTokens = contextTokens
     self.fastAttempt = fastAttempt
+    self.openAIAuth = openAIAuth
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    model = try values.decode(String.self, forKey: .model)
+    apiKeyKeychainId = try values.decodeIfPresent(String.self, forKey: .apiKeyKeychainId)
+    outputTokens = try values.decode(OutputTokenPolicy.self, forKey: .outputTokens)
+    temperature = try values.decode(Double.self, forKey: .temperature)
+    thinking = try values.decodeIfPresent(ResolvedThinking.self, forKey: .thinking)
+    detectedLanguage = try values.decodeIfPresent(String.self, forKey: .detectedLanguage)
+    maxRetries = try values.decodeIfPresent(Int.self, forKey: .maxRetries)
+    contextTokens = try values.decodeIfPresent(Int.self, forKey: .contextTokens)
+    fastAttempt = try values.decodeIfPresent(FastAttempt.self, forKey: .fastAttempt)
+    openAIAuth = try values.decodeIfPresent(OpenAIAuthMode.self, forKey: .openAIAuth) ?? .apiKey
   }
 }
 

@@ -10,14 +10,18 @@ public struct PolishSetupTakeContext: Sendable, Equatable {
   public let model: String
   public let configurationRevision: UInt64
   public let episode: UInt64?
+  /// #5394: which OpenAI credential the take ran with.
+  public let openAIAuth: OpenAIAuthMode
 
   public init(
-    provider: LLMProvider, model: String, configurationRevision: UInt64, episode: UInt64?
+    provider: LLMProvider, model: String, configurationRevision: UInt64, episode: UInt64?,
+    openAIAuth: OpenAIAuthMode = .apiKey
   ) {
     self.provider = provider
     self.model = model
     self.configurationRevision = configurationRevision
     self.episode = episode
+    self.openAIAuth = openAIAuth
   }
 }
 

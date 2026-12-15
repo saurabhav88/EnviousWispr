@@ -53,7 +53,7 @@ struct CloudModelPreflightTests {
     let runner = TextProcessingRunner(
       telemetry: .init(
         captureError: { _, _, _, _, _, _ in spies.captures += 1 },
-        recordPolishFailed: { _, _, reason, _, _, _ in spies.failures.append(reason) },
+        recordPolishFailed: { _, _, reason, _, _, _, _ in spies.failures.append(reason) },
         recordPolishSkipped: { spies.skips.append(($0, $1, $2, $3)) }),
       timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0.0).run)
     guard let take else {

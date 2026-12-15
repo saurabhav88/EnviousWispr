@@ -501,6 +501,11 @@ package final class WisprBootstrapper {
     let savedKeyPresence = SavedKeyPresence()
     // #4353 D6: reads the local copies now (a few milliseconds); the network waits for launch.
     let cloudModelList = CloudModelListHolder.live()
+    let chatGPTAccount = ChatGPTAccountStatus(
+      settings: settings,
+      fetchModels: { [cloudModelList] in
+        try await ChatGPTPlanModels.fetch(list: cloudModelList.snapshot?.list)
+      })
     let llmDiscovery = LLMModelDiscoveryCoordinator(
       keychainManager: keychainManager, savedKeyPresence: savedKeyPresence,
       setupDiscovery: { [cloudModelList] provider, apiKey, didListModels in
@@ -1638,7 +1643,7 @@ package final class WisprBootstrapper {
         bluetoothAwarenessPresenterHolder, weak egOneCoordinator = egOneUpgrade?.coordinator,
         weak learnFromEdits, weak appWindowCoordinator, polishSetupMonitorHolder,
         remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak kernelDriver,
-        asrManager, weak translateKeyEligibility
+        asrManager, weak translateKeyEligibility, weak chatGPTAccount
       ] key
       in
       guard let settingsSync, let settings else { return }
@@ -1648,6 +1653,13 @@ package final class WisprBootstrapper {
       // mirror the model). The order is the helper's: see `TranslateKeyEligibility.settingChanged`.
       TranslateKeyEligibility.settingChanged(
         key, monitors: polishSetupMonitorHolder, eligibility: translateKeyEligibility)
+      if key == .openAIAuthMode {
+        // #5394: switching the credential starts the plan afresh, so an old limit does not stick.
+        Task {
+          await ChatGPTSessionStore.shared.clearBlock()
+          await chatGPTAccount?.refreshModels()
+        }
+      }
       if key == .shareUsageMetrics { idleMemoryObserverForSettings?.usageMetricsChanged() }
       // #3147: a committed keep period or a threshold change is applied by the next sweep, now.
       switch key {
@@ -1803,6 +1815,13 @@ package final class WisprBootstrapper {
     }
 
     let navigationCoordinator = NavigationCoordinator()
+    let chatGPTSignIn = ChatGPTSignInCoordinator(
+      account: chatGPTAccount,
+      dependencies: .init(showSettings: {
+        [weak navigationCoordinator, weak appWindowCoordinator] in
+        navigationCoordinator?.request(.aiPolish)
+        appWindowCoordinator?.showWindow()
+      }))
     // #1386 PR-2: the one door to whichever engine is active, for the callers
     // that never used the normal dictation doors — crash recovery, Diagnostics,
     // and since #2648 file import, which needs the engine the user picked on the
@@ -1912,6 +1931,7 @@ package final class WisprBootstrapper {
       // applies the user's CURRENT words (pack terms omitted) — normal-quality, not
       // byte-exact. `+ 1` keeps the cache generation non-zero so terms take effect.
       currentCloudModelList: { [cloudModelList] in cloudModelList.snapshot?.list },
+      currentOpenAIAuth: { [settings] in settings.openAIAuthMode },
       currentVocabulary: { [customWordsCoordinator] in
         LanePartitioner.split(
           customWordsCoordinator.customWords,
@@ -2927,7 +2947,7 @@ package final class WisprBootstrapper {
         // #4353 D6: the list is captured here, with the settings, for the whole run.
         fileImportRunner.freeze(
           settings: snapshot, vocabulary: customWordsPropagator.corrector,
-          cloudModelList: cloudModelList.snapshot?.list)
+          cloudModelList: cloudModelList.snapshot?.list, openAIAuth: settings.openAIAuthMode)
         // #3289: Start and Clean it again both come through here, after the claim; preload the word
         // check now for a run whose FROZEN engine has no checker of its own, so the first part finds
         // it loading or ready. Opening the page or a refused claim never reaches this line.
@@ -3090,7 +3110,7 @@ package final class WisprBootstrapper {
         polishReadiness: {
           [
             settings, keychainManager, llmDiscovery, localPolishRuntimes, aiAvailability, setup,
-            savedKeyPresence
+            savedKeyPresence, chatGPTAccount
           ] in
           let provider = settings.effectiveFileImportLLMProvider
           // The probes the screen runs on every appearance, through the same owner.
@@ -3110,7 +3130,8 @@ package final class WisprBootstrapper {
               ? settings.ollamaModel : settings.fileImportOllamaModel,
             llmDiscovery: llmDiscovery, localPolishRuntimes: localPolishRuntimes,
             egOneSize: settings.preferredEGOneSize,
-            aiAvailability: aiAvailability, setup: setup, savedKeyPresence: savedKeyPresence)
+            aiAvailability: aiAvailability, setup: setup, savedKeyPresence: savedKeyPresence,
+            chatGPTPlan: chatGPTAccount.planFact)
         })
       // #3765: every closure reads the app's own owner at request time; none caches.
       let driverFor: @MainActor (ASRBackendType) -> KernelDictationDriver = {
@@ -3221,6 +3242,7 @@ package final class WisprBootstrapper {
           credentials: CredentialWriter(
             keychainManager: keychainManager, presence: savedKeyPresence,
             discovery: llmDiscovery),
+          chatGPT: chatGPTSignIn,
           words: customWordsCoordinator,
           meetings: DevControlMeetings(
             sources: DevControlMeetings.Sources(
@@ -3544,7 +3566,7 @@ package final class WisprBootstrapper {
             appliesDictionaryCleanup: appliesDictionaryCleanup)
           fileImportRunner.freeze(
             settings: snapshot, vocabulary: customWordsPropagator.corrector,
-            cloudModelList: cloudModelList.snapshot?.list)
+            cloudModelList: cloudModelList.snapshot?.list, openAIAuth: settings.openAIAuthMode)
           checkerEligibility.wordCheck?.fileImportStarted(
             needsWordCheck: snapshot.allowsLearnedFixes
               && !LearnedWordCheckerEngine.hasOwnChecker(
@@ -3631,7 +3653,7 @@ package final class WisprBootstrapper {
     let historyChoices = HistoryPolishChoices(
       settings: settings, monitor: polishSetupMonitorHolder, runtime: localPolishRuntimes,
       availability: aiAvailability, setup: setup, discovery: llmDiscovery,
-      savedKeys: savedKeyPresence, ollamaRemoteness: { ollamaRemoteness($0) },
+      savedKeys: savedKeyPresence, chatGPT: chatGPTAccount, ollamaRemoteness: { ollamaRemoteness($0) },
       egmState: { [modelDelivery] in modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState }
     )
     let historyRepolish = HistoryRepolishRunner(
@@ -4022,11 +4044,15 @@ package final class WisprBootstrapper {
     self.cloudKeyLaunchCheck = cloudKeyLaunchCheck
     let polishSetupMonitor = PolishSetupMonitor(
       readInputs: {
-        [settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence] in
+        [
+          settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence,
+          chatGPTAccount
+        ] in
         PolishSetupInputs.live(
           settings: settings, localPolishRuntimes: localPolishRuntimes,
           aiAvailability: aiAvailability, setup: setup, llmDiscovery: llmDiscovery,
-          savedKeyPresence: savedKeyPresence, scope: .dictation)
+          savedKeyPresence: savedKeyPresence, chatGPTPlan: chatGPTAccount.planFact,
+          scope: .dictation)
       },
       ollamaRefresh: OllamaOffPageRefresh(
         requestOnce: { [weak setup] in setup?.requestOffPageOllamaRefresh() },
@@ -4059,12 +4085,13 @@ package final class WisprBootstrapper {
       readInputs: {
         [
           settings, localPolishRuntimes, aiAvailability, setup, llmDiscovery, savedKeyPresence,
-          modelDelivery
+          chatGPTAccount, modelDelivery
         ] in
         PolishSetupInputs.live(
           settings: settings, localPolishRuntimes: localPolishRuntimes,
           aiAvailability: aiAvailability, setup: setup, llmDiscovery: llmDiscovery,
-          savedKeyPresence: savedKeyPresence, scope: .meetingSummary,
+          savedKeyPresence: savedKeyPresence, chatGPTPlan: chatGPTAccount.planFact,
+          scope: .meetingSummary,
           egmState: modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState)
       },
       ollamaRefresh: OllamaOffPageRefresh(
@@ -4074,6 +4101,9 @@ package final class WisprBootstrapper {
     polishSetupMonitorHolder.summaryMonitor = summarySetupMonitor
     menuBarControllerHolder.controller = menuBarController
     savedKeyPresence.onChange = { [polishSetupMonitorHolder] in
+      polishSetupMonitorHolder.savedKeysChanged()
+    }
+    chatGPTAccount.onChange = { [polishSetupMonitorHolder] in
       polishSetupMonitorHolder.savedKeysChanged()
     }
     // #3438 chunk 6: the card after a dictation, offered for a take the monitor took in, and
@@ -4127,7 +4157,7 @@ package final class WisprBootstrapper {
     self.polishSetup = PolishSetupWiring(
       savedKeyPresence: savedKeyPresence, monitor: polishSetupMonitor, card: polishSetupCard,
       summary: SummarySetupMonitorHolder(monitor: summarySetupMonitor),
-      egOneSizeCatalog: egOneSizeCatalog)
+      egOneSizeCatalog: egOneSizeCatalog, chatGPT: chatGPTSignIn)
     let remoteDesktopDiscovery = RemoteDesktopDiscoveryPresenter(
       overlay: recordingOverlay,
       isEligibleSettingState: { [weak settings] in
@@ -4421,6 +4451,8 @@ package final class WisprBootstrapper {
     // #4721: the saved cloud keys both AI engines use are checked once, without a Settings
     // visit; returns at once.
     cloudKeyLaunchCheck.start()
+    // #5394: after the monitors, so the first answer about the ChatGPT account reaches them.
+    polishSetup.chatGPT.account.follow(.shared)
     // #4353 D6: the launch fetch of the cloud model list; returns at once.
     cloudModelList.start()
     // #1063 PR2: recover orphan crash-recovery spools behind the blocking
@@ -4857,6 +4889,8 @@ private struct AppHomesEnvironment: ViewModifier {
       // #4353 D6: the cloud model list the model menus and labels read.
       .environment(b.cloudModelList)
       .environment(b.polishSetup.savedKeyPresence)
+      .environment(b.polishSetup.chatGPT)
+      .environment(b.polishSetup.chatGPT.account)
       .environment(b.polishSetup.monitor)
       .environment(b.polishSetup.summary)
       .environment(b.vocabularyPackManager)
