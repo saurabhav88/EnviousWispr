@@ -205,7 +205,20 @@ struct TranslateKeyEligibilityFollowUpTests {
   private final class Record: Sendable {
     let asks = OSAllocatedUnfairLock(initialState: 0)
     let waits = OSAllocatedUnfairLock<[Duration]>(initialState: [])
-    let refreshes = OSAllocatedUnfairLock(initialState: 0)
+  }
+
+  /// An answer records "Ollama was ready" in the shared defaults; put the old value back.
+  private static func withRestoredLastKnownReady(_ body: () async throws -> Void) async rethrows {
+    let key = "OllamaSetupService.lastKnownReady"
+    let prior = UserDefaults.standard.object(forKey: key)
+    defer {
+      if let prior {
+        UserDefaults.standard.set(prior, forKey: key)
+      } else {
+        UserDefaults.standard.removeObject(forKey: key)
+      }
+    }
+    try await body()
   }
 
   /// Ollama selected with a model the cached list does not know. Its server refuses until the
@@ -236,34 +249,37 @@ struct TranslateKeyEligibilityFollowUpTests {
       })
     let eligibility = TranslateKeyEligibility(
       settings: settings, ollama: ollama,
-      requestOllamaRefresh: { record.refreshes.withLock { $0 += 1 } },
+      requestOllamaRefresh: {},
       sleep: { wait in record.waits.withLock { $0.append(wait) } })
     return (eligibility, record)
   }
 
   @Test("Ollama answering after the short asks still makes the key usable, with no activation")
   func lateOllamaResolves() async throws {
-    let late = TranslateKeyEligibility.followUpFastAsks + 3
-    let (eligibility, record) = Self.make(answersOn: late)
-    let task = try #require(eligibility.renewFollowUp())
-    _ = try await BoundedWait.result(of: task)
-    #expect(record.asks.withLock { $0 } == late, "asked until the server answered, and no more")
-    #expect(
-      record.waits.withLock { $0 }
-        == Array(repeating: .seconds(3), count: 10) + Array(repeating: .seconds(30), count: 3))
-    #expect(record.refreshes.withLock { $0 } == 1, "the setup state is brought up to date once")
-    eligibility.recompute()
-    #expect(eligibility.isEligible)
-    #expect(eligibility.renewFollowUp() == nil, "nothing left to ask once resolved")
+    try await Self.withRestoredLastKnownReady {
+      let late = TranslateKeyEligibility.followUpFastAsks + 3
+      let (eligibility, record) = Self.make(answersOn: late)
+      let task = try #require(eligibility.renewFollowUp())
+      _ = try await BoundedWait.result(of: task)
+      #expect(record.asks.withLock { $0 } == late, "asked until the server answered, and no more")
+      #expect(
+        record.waits.withLock { $0 }
+          == Array(repeating: .seconds(3), count: 10) + Array(repeating: .seconds(30), count: 3))
+      eligibility.recompute()
+      #expect(eligibility.isEligible)
+      #expect(eligibility.renewFollowUp() == nil, "nothing left to ask once resolved")
+    }
   }
 
   @Test("an answer without the selected model stops the asks")
   func answerWithoutModelStops() async throws {
-    let (eligibility, record) = Self.make(answersOn: 2, model: "not-installed:cloud")
-    let task = try #require(eligibility.renewFollowUp())
-    _ = try await BoundedWait.result(of: task)
-    #expect(record.asks.withLock { $0 } == 2)
-    #expect(eligibility.isEligible == false)
+    try await Self.withRestoredLastKnownReady {
+      let (eligibility, record) = Self.make(answersOn: 2, model: "not-installed:cloud")
+      let task = try #require(eligibility.renewFollowUp())
+      _ = try await BoundedWait.result(of: task)
+      #expect(record.asks.withLock { $0 } == 2)
+      #expect(eligibility.isEligible == false)
+    }
   }
 
   @Test("no follow-up without an Ollama model to ask about", arguments: [

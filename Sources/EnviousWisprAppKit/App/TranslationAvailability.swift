@@ -139,16 +139,10 @@ final class TranslateKeyEligibility {
   /// One follow-up ask. Returns whether to ask again: not once the model is known or deselected, and
   /// not once Ollama has answered, even when its list lacks the model (asking on would never end for
   /// a model the user does not have).
-  ///
-  /// Reads only the model list. The full detection behind `requestOllamaRefresh` can run
-  /// `/usr/bin/which` on the main thread, and misses a running server that has no CLI link.
   private func askAgain() async -> Bool {
     guard !Task.isCancelled, isUnresolved else { return false }
-    let answered = await ollama.refreshDownloadedModels()
-    guard !Task.isCancelled else { return false }
-    // The setup state still says Ollama is not running: bring it up to date once.
-    if answered { requestOllamaRefresh() }
-    return !answered
+    let answered = await ollama.adoptServerAnswer()
+    return !answered && !Task.isCancelled
   }
 
   /// The settings fanout: a provider or model change recomputes now, after the settings sync has
