@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "models": [
     {
       "provider": "openAI",
@@ -19,7 +19,8 @@
       "provider": "openAI",
       "id": "gpt-4",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-15).",
       "request": {
         "openAIEffort": "omit",
         "temperature": "include"
@@ -31,7 +32,8 @@
       "provider": "openAI",
       "id": "gpt-4-turbo",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-15).",
       "request": {
         "openAIEffort": "omit",
         "temperature": "include"
@@ -66,8 +68,9 @@
     {
       "provider": "openAI",
       "id": "gpt-4.1-nano",
-      "recommended": true,
-      "hidden": false,
+      "recommended": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-15).",
       "request": {
         "openAIEffort": "omit",
         "temperature": "include"
@@ -347,7 +350,8 @@
       "provider": "openAI",
       "id": "o1",
       "recommended": false,
-      "hidden": false,
+      "hidden": true,
+      "hiddenReason": "OpenAI no longer offers this model (checked 2026-12-15).",
       "request": {
         "openAIEffort": "low",
         "temperature": "omit"
@@ -975,6 +979,62 @@
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
       "medianPolishMs": 1528
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.2-sol-healthcare",
+      "released": "2026-11-02",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1464
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.2-astra-healthcare",
+      "released": "2026-10-31",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1681
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6.1-sol-healthcare",
+      "released": "2026-10-26",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1695
+    },
+    {
+      "provider": "openAI",
+      "id": "gpt-6-astra-healthcare",
+      "released": "2026-10-16",
+      "recommended": false,
+      "hidden": false,
+      "request": {
+        "openAIEffort": "low",
+        "temperature": "omit"
+      },
+      "supportsChatCompletions": true,
+      "allowsFileBatch": true,
+      "medianPolishMs": 1519
     }
   ]
 }
