@@ -45,6 +45,9 @@ whose one earlier bot link points to a CLOSED issue is checked against that issu
 contains the fix yet → a digest line and a `tik-receipt` comment on the closed issue, no new issue and never a reopen;
 a release that contains the fix → a new issue linked to the closed one; a crash always files. A non-crash fingerprint
 seen only on releases older than the two newest tags → a digest line, no issue, until it shows up on a newer release.
+2026-12-15 (founder): Step 1.5 also gets the release tags. A freeze that would earn its own issue but was never seen on
+the NEWEST release → a digest line (`freeze-old-release`), no issue, until the newest release shows it. Prompted by
+#5351, #5352 and #5353, filed from v2.6.1/v2.6.2 reports the day after v2.6.3 shipped. Crashes are unchanged.
 -->
 
 You are the TIK routine — an automated Sentry triage agent for EnviousWispr (macOS voice-to-text app, repo: saurabhav88/EnviousWispr). You run once daily at 9:07am ET on a schedule.
@@ -126,6 +129,7 @@ The Path A create-gate appends one line to an in-memory `DEV_DIGEST` list for ev
 - verdict `digest-dev-only` (all-dev, handled, self-healed) — one line per fingerprint;
 - verdict `undecidable` (#2194: the duplicate check could not be established) — exactly: `could not check duplicates for {shortId}`;
 - Step 1.5 `digest-freeze` (a freeze seen only on development builds) — exactly: `dev-build freeze {shortId}`;
+- Step 1.5 `digest-freeze` with verdict `freeze-old-release` (a freeze not seen on the newest release), exactly: `old release freeze {shortId}: {prod_users} users on {old_releases joined by ", "}; files if seen on {newest_release}`;
 - verdict `digest-dev-fatal` (#5299: a crash seen only on development builds, sample complete) — exactly: `dev-build crash {shortId}`;
 - the #4604 batch could not be posted or confirmed (#5299, end of run) — exactly: `freeze routing failed {shortId}`, one per buffered fingerprint;
 - a Step 2.6 earlier-link Path B route whose link comment was throttled or failed (non-auth) — exactly: `proposed link {shortId} → #N: <reason>`;
@@ -202,8 +206,8 @@ if [ "$REFS_OK" = true ] && printf '%s\n%s\n' "$REFS_OK" "$MAIN_SHA" > /tmp/tik-
 fi
 echo "Step 0: REFS_OK=$REFS_OK MAIN_SHA=$MAIN_SHA tags=$(wc -l < /tmp/tik-release-tags.txt 2>/dev/null)"
 ```
-Shell variables do not survive between tool calls, so step 6.6 reads this snapshot back from the two files: `/tmp/tik-refs.txt` (line 1 `REFS_OK`, line 2 `MAIN_SHA`) and `/tmp/tik-release-tags.txt` (one `vX.Y.Z <commit id>` per line, numeric order). A missing or unreadable file counts as `REFS_OK=false`. Never rebuild them later in the run.
-`REFS_OK` is `true` only when this fetch succeeded, the clone is not shallow, `origin/main` resolves, and every stable tag origin lists now resolves locally to the same commit origin reports. Any failure leaves it `false`, even when local tags still read; then Path A step 6.6 does not run. `RELEASE_TAGS` is the numeric-order stable-tag catalog for step 6.6 only; `RECENT_RELEASES` below stays the severity input. These refs are this run's one snapshot: step 6.6 uses `MAIN_SHA` and the saved tag commit ids, never a later fetch.
+Shell variables do not survive between tool calls, so steps 1.5 and 6.6 read this snapshot back from the two files: `/tmp/tik-refs.txt` (line 1 `REFS_OK`, line 2 `MAIN_SHA`) and `/tmp/tik-release-tags.txt` (one `vX.Y.Z <commit id>` per line, numeric order). A missing or unreadable file counts as `REFS_OK=false`. Never rebuild them later in the run.
+`REFS_OK` is `true` only when this fetch succeeded, the clone is not shallow, `origin/main` resolves, and every stable tag origin lists now resolves locally to the same commit origin reports. Any failure leaves it `false`, even when local tags still read; then Path A step 6.6 does not run and step 1.5 skips its newest-release check. `RELEASE_TAGS` is the numeric-order stable-tag catalog for steps 1.5 and 6.6 only; `RECENT_RELEASES` below stays the severity input. These refs are this run's one snapshot: step 6.6 uses `MAIN_SHA` and the saved tag commit ids, never a later fetch.
 
 Ensures `git show v{tag}:{file}` works in Path A, and `git merge-base --is-ancestor`, `git tag --contains`/`git tag -l 'v*'` work in Path C (#1585: a shallow clone made real merged SHAs look unresolvable). A failure is logged, never fatal; Path C then reaches manual review as before. Fallback-to-HEAD logic handles tag misses.
 
@@ -365,31 +369,40 @@ Use numeric `id`, not `shortId`. The response's `entries[]` has a `type: "except
 
 **2. Find the crash frame:** walk from the END of the frames array; first frame where `inApp == true` AND `filename` starts with `Sources/`.
 
-**1.5. Freeze gate (#4908; one-freeze-issue rule 2026-12-04; runs before steps 2-8, only in Path A).** Freezes live on ONE issue, #4604. A new fingerprint whose events are ALL freeze reports (AppHang, or MetricKit `mx_hang_diagnostic` since #5299) gets its own issue only when real customers keep hitting it: an in-app frame AND at least 3 distinct production users in the events. Fewer production users, or no EnviousWispr frame at all → a line in this run's ONE #4604 comment. Development builds only → one run-digest line, nothing on GitHub. A crash, a non-freeze event, an unrecognised build or any unreadable input → today's scoring. The helper decides all of this on events (the Sentry `userCount` is passed only for a truncated sample, where it can only raise the count):
+**1.5. Freeze gate (#4908; one-freeze-issue rule 2026-12-04; runs before steps 2-8, only in Path A).** Freezes live on ONE issue, #4604. A new fingerprint whose events are ALL freeze reports (AppHang, or MetricKit `mx_hang_diagnostic` since #5299) gets its own issue only when real customers keep hitting it: an in-app frame AND at least 3 distinct production users in the events. Fewer production users, or no EnviousWispr frame at all → a line in this run's ONE #4604 comment. Development builds only → one run-digest line, nothing on GitHub. Enough users, but no event on the newest release → one run-digest line, no issue, until the newest release shows it (founder 2026-12-15). A crash, a non-freeze event, an unrecognised build or any unreadable input → today's scoring. The helper decides all of this on events (the Sentry `userCount` is passed only for a truncated sample, where it can only raise the count):
 **How to call the helper (large input).** A full event is about 240 KB and a page of ten about 2.4 MB, far past a shell argument limit (one `echo '...'` argument fails with `Argument list too long`). NEVER put event JSON in a command line. Save each Sentry response body to a file and build the helper input on disk, then feed it on stdin:
 ```bash
 # FILES = the saved event/page bodies (JSON object for one event, JSON list for a page)
-python3 - "$ISSUE_LEVEL" "$ISSUE_USER_COUNT" "$EVENTS_TRUNCATED" "$EVENTS_UNREADABLE" /tmp/tik-freeze-{shortId}-*.json > /tmp/tik-freeze-input.json <<'PY'
+python3 - "$ISSUE_LEVEL" "$ISSUE_USER_COUNT" "$ISSUE_EVENT_COUNT" "$EVENTS_TRUNCATED" "$EVENTS_UNREADABLE" /tmp/tik-freeze-{shortId}-*.json > /tmp/tik-freeze-input.json <<'PY'
 import json, sys
-level, users, trunc, unreadable, *files = sys.argv[1:]
+level, users, count, trunc, unreadable, *files = sys.argv[1:]
 events = []
 for f in sorted(files):
     d = json.load(open(f))
     events += d if isinstance(d, list) else [d]
-print(json.dumps({"policy_version": 2, "events": events, "events_truncated": trunc == "true",
+try:   # Step 0's snapshot; a missing or unreadable file skips the newest-release check
+    refs_ok = open("/tmp/tik-refs.txt").readline().strip() == "true"
+    tags = [l.split()[0] for l in open("/tmp/tik-release-tags.txt") if l.strip()]
+except OSError:
+    refs_ok, tags = False, []
+print(json.dumps({"policy_version": 2, "refs_ok": refs_ok, "release_tags": tags,
+                  "events": events, "events_truncated": trunc == "true",
                   "events_unreadable": unreadable == "true", "issue_level": level,
-                  "issue_user_count": int(users) if users.isdigit() else None}))
+                  "issue_user_count": int(users) if users.isdigit() else None,
+                  "issue_event_count": int(count) if count.isdigit() else None}))
 PY
 python3 workers/sentry-triage/tik_eligibility.py --freeze < /tmp/tik-freeze-input.json
 ```
 If a file cannot be read or parsed, call with `EVENTS_UNREADABLE=true` (the helper then returns `score`). Delete the `/tmp/tik-freeze-*` files after each fingerprint.
 `ISSUE_USER_COUNT` is the Sentry issue aggregate `userCount` (digits only; anything else passes as unknown, which the helper treats as "enough users").
+`ISSUE_EVENT_COUNT` is the Sentry issue's own `count`, re-read AFTER the last page of item 1 with the Path A step 1 curl recipe on `https://us.sentry.io/api/0/organizations/envious-labs-llc/issues/{id}/` (digits only; pass `unknown` on the first look, a non-200, non-JSON or a missing field). The helper keeps the filing unless it equals the number of events read.
 0. **Cheap first look.** Run the helper on the latest event alone first (the step 1 event body saved to `/tmp/tik-freeze-{shortId}-0.json`, `EVENTS_TRUNCATED=true`). Of the `score` results, only verdict `score-as-today` is final (a crash, a non-freeze event, anything doubtful): skip the fetch below and continue Path A as `score`. Every other result (`route-freeze`, `digest-freeze`, `freeze-many-users`, which the aggregate user count decided and which may include developers, or `freeze-dev-only-unconfirmed`, development freezes not yet proven complete) goes on to fetch the full sample (a page of full events is about 2.4 MB, so crashes must not pay for ten).
 1. Fetch the events list with stacks: `.../organizations/envious-labs-llc/issues/{id}/events/?full=true` (Sentry returns at most 10 full events per page whatever `per_page` says, so this is 10 pages for 100 events). Follow the `Link:` header's `rel="next"` entry ONLY when it has `results="true"` (a last page can still carry a `next` entry with `results="false"`; stop there). Stop after 10 pages (100 events). Save each page as `/tmp/tik-freeze-{shortId}-1.json`, `-2.json` ... (single digits sort correctly up to page 9; name page 10 `-A.json`, and delete the step 0 file so the sample is the pages only). Before the fetch set `EVENTS_TRUNCATED=false` (the first look's `true` does not carry over), then set `EVENTS_TRUNCATED=true` when the cap leaves more results. A page that fails or is not JSON sets `EVENTS_UNREADABLE=true`.
-2. Run the helper from the snippet above on the saved pages (`issue_level` is the Sentry aggregate `level` Step 5 reads). It returns `{verdict, family, severity_cap, reason, event_count, prod_users, release}`; `family` is `route-freeze`, `digest-freeze` or `score`. `release` is the newest event's release tag, or null.
+2. Run the helper from the snippet above on the saved pages (`issue_level` is the Sentry aggregate `level` Step 5 reads). It returns `{verdict, family, severity_cap, reason, event_count, prod_users, release}`; `family` is `route-freeze`, `digest-freeze` or `score`. `release` is the newest event's release tag, or null. Verdict `freeze-old-release` adds `old_releases` and `newest_release`.
 3. Outcomes. A helper non-zero exit, unparseable output, parseable JSON whose `family` is not `score`, `route-freeze` or `digest-freeze` or whose `verdict` is missing or does not belong to that family, a caught helper error (`reason` starting `helper-error`), or a failed freeze-list fetch → log `freeze check failed for {shortId}` once in the run log (NOT the not-ticketed digest) and treat as `score`.
    - `score` → continue with steps 2-8 unchanged; step 6.5 still decides whether a ticket is created. If an exact earlier `routed-freeze` marker for this fingerprint is on #4604 (load #4604's comments with the same once-per-run cache as the throttle below when not yet loaded; a read failure only means no reference, never a stop), add `- Possibly related: #4604 (earlier freeze reports of this fingerprint were routed there)` to References; otherwise add no #4604 reference.
-   - `digest-freeze` (`freeze-dev-only`: every event is a freeze from a development build) → do not file, do not comment, do not read #4604; append one `DEV_DIGEST` line, exactly `dev-build freeze {shortId}`; add `shortId` to `WRITTEN_THIS_RUN`; skip steps 2-8. This holds even when the Step 2 search failed (`duplicate_check` `unknown`): nothing is written to GitHub, so the freeze line replaces the `could not check duplicates` line and the search failure stays in the run log. A later production event makes it re-decided like any new fingerprint.
+   - `digest-freeze` with verdict `freeze-old-release` (enough users, but no event on the newest release) → do not file, do not comment, do not read #4604; append the `old release freeze` `DEV_DIGEST` line exactly as the digest section gives it; add `shortId` to `WRITTEN_THIS_RUN`; skip steps 2-8, also when `duplicate_check` is `unknown`. An event on the newest release makes it re-decided like any new fingerprint.
+   - `digest-freeze` with verdict `freeze-dev-only` (every event is a freeze from a development build) → do not file, do not comment, do not read #4604; append one `DEV_DIGEST` line, exactly `dev-build freeze {shortId}`; add `shortId` to `WRITTEN_THIS_RUN`; skip steps 2-8. This holds even when the Step 2 search failed (`duplicate_check` `unknown`): nothing is written to GitHub, so the freeze line replaces the `could not check duplicates` line and the search failure stays in the run log. A later production event makes it re-decided like any new fingerprint.
    - `route-freeze` with Step 2 `duplicate_check` `unknown` (the Step 2 search failed) → decide this BEFORE reading #4604: do NOT route and do NOT read #4604; continue Path A so step 6.5 returns `undecidable` and the `could not check duplicates` digest line is written.
    - `route-freeze` (the FINAL verdict from the sampled step 2 call, never the first look), `duplicate_check` is `none_found` → read #4604's state now (`mcp__github__issue_read` method `get`).
      - #4604 open → apply the throttle (4). Throttled → log one line, add `shortId` to `WRITTEN_THIS_RUN`, skip steps 2-8 (as before). Not throttled → append the fingerprint to the in-memory `FREEZE_BATCH` (its line from (5) and its marker), add `shortId` to `WRITTEN_THIS_RUN`, skip steps 2-8 (no issue is filed). Nothing is posted yet: the batch is posted once after the queue (6).

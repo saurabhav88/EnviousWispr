@@ -1060,6 +1060,93 @@ def test_freeze_omitted_frames_score_as_today():
     assert df([e])["verdict"] == "freeze-no-app-frame"
 
 
+# founder 2026-12-15: a freeze earns its own issue only once the newest release has it.
+
+TAGS_263 = ["v2.6.1", "v2.6.2", "v2.6.3"]
+
+
+def appfreeze(release, user, **kw):
+    return fev(FREEZE_FRAMES + [A6_APP_FRAME], release=f"com.enviouswispr.app@{release}",
+               user=user, **kw)
+
+
+def old_three():
+    """The #5353 shape: three users, v2.6.1 and v2.6.2 only."""
+    return [appfreeze("2.6.1", "a"), appfreeze("2.6.2", "b"), appfreeze("2.6.2", "c")]
+
+
+def dfr(events, tags=TAGS_263, **kw):
+    events = [{"eventID": f"e{i}", **e} for i, e in enumerate(events)]
+    return df(events, **{"policy_version": 2, "refs_ok": True, "release_tags": tags,
+                         "issue_event_count": len(events), **kw})
+
+
+def test_freeze_not_on_the_newest_release_is_a_digest_line():
+    out = dfr(old_three())
+    assert (out["verdict"], out["family"]) == ("freeze-old-release", "digest-freeze")
+    assert out["old_releases"] == ["v2.6.1", "v2.6.2"]
+    assert out["newest_release"] == "v2.6.3"
+    assert out["prod_users"] == 3 and out["severity_cap"] is None
+
+
+def test_freeze_seen_on_the_newest_release_still_files():
+    assert dfr(old_three() + [appfreeze("2.6.3", "d")])["verdict"] == "freeze-many-users"
+    # before v2.6.3 existed the same reports were on the newest release
+    assert dfr(old_three(), tags=["v2.6.1", "v2.6.2"])["verdict"] == "freeze-many-users"
+
+
+def test_freeze_newest_release_is_numeric_not_text_order():
+    ev10 = [appfreeze("2.6.10", u) for u in "abc"]
+    assert dfr(ev10, tags=["v2.6.9", "v2.6.10"])["verdict"] == "freeze-many-users"
+    ev9 = [appfreeze("2.6.9", u) for u in "abc"]
+    assert dfr(ev9, tags=["v2.6.10", "v2.6.9"])["verdict"] == "freeze-old-release"
+
+
+def test_freeze_old_release_needs_proof_or_it_files():
+    for kw in ({"refs_ok": False}, {"refs_ok": "true"}, {"refs_ok": None},
+               {"release_tags": []}, {"release_tags": None}, {"release_tags": ["v2.6.3", "junk"]},
+               {"events_truncated": True, "issue_user_count": 3}, {"events_truncated": None}):
+        assert dfr(old_three(), **kw)["verdict"] == "freeze-many-users", kw
+    assert df(old_three())["verdict"] == "freeze-many-users"   # the old prompt sends neither
+    # Sentry holds an event the pages did not return, or a page repeated one
+    for count in (4, 2, None, True, "unknown"):
+        assert dfr(old_three(), issue_event_count=count)["verdict"] == "freeze-many-users", count
+    assert dfr(old_three(), issue_event_count="3")["verdict"] == "freeze-old-release"
+    for bad in ("e0", None, ""):
+        evs = old_three()
+        evs[1]["eventID"] = bad
+        assert dfr(evs)["verdict"] == "freeze-many-users", bad
+    # a release with no tag, or two sources that disagree, is doubt
+    assert dfr(old_three() + [appfreeze("2.5.0", "d")])["verdict"] == "freeze-many-users"
+    clash = appfreeze("2.6.2", "d")
+    clash["release"] = {"version": "com.enviouswispr.app@2.6.3"}
+    assert dfr(old_three() + [clash])["verdict"] == "freeze-many-users"
+
+
+def test_freeze_old_release_ignores_development_events():
+    dev = appfreeze("2.6.3", "me", env="development", build="debug")
+    assert dfr(old_three() + [dev])["verdict"] == "freeze-old-release"
+
+
+def test_freeze_old_release_never_changes_crashes_or_4604_routing():
+    crash = old_three()
+    crash[0]["tags"][-1] = {"key": "level", "value": "fatal"}
+    assert dfr(crash)["verdict"] == "score-as-today"
+    assert dfr(old_three()[:2])["verdict"] == "freeze-few-users"
+    assert dfr(many(3))["verdict"] == "freeze-no-app-frame"
+
+
+def test_freeze_prompt_wires_the_newest_release_check():
+    prompt = (Path(__file__).resolve().parent / "routine-prompt-tik-sentry.md").read_text()
+    body = prompt.split("-->", 1)[1]
+    step = body.split("**1.5. Freeze gate")[1].split("**2.")[0]
+    for key in ('"refs_ok": refs_ok', '"release_tags": tags', "/tmp/tik-refs.txt",
+                "/tmp/tik-release-tags.txt", "`freeze-old-release`", "`newest_release`",
+                '"issue_event_count": int(count)', "re-read AFTER the last page"):
+        assert key in step, key
+    assert "`old release freeze {shortId}: {prod_users} users on" in body
+
+
 def test_freeze_prompt_requires_duplicate_check_none_found_and_cheap_first_look():
     prompt = (Path(__file__).resolve().parent / "routine-prompt-tik-sentry.md").read_text()
     assert "`duplicate_check` is `none_found`" in prompt   # routing only after a clean Step 2
