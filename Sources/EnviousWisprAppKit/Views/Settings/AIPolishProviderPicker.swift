@@ -52,7 +52,7 @@ struct AIPolishProviderPicker: View {
     return ProviderStatusMapping.status(
       for: provider,
       context: ProviderStatusContext(
-        selected: selected, healthApplies: selected, chatGPT: chatGPTSignIn.setupState),
+        selected: selected, healthApplies: selected, chatGPT: chatGPTSignIn.setupState(on: .dictation)),
       facts: facts)
   }
 
@@ -96,7 +96,7 @@ struct AIPolishProviderPicker: View {
           }
           Text(
             PolishRailCatalog.cardLine(
-              for: entry, chatGPT: chatGPTSignIn.setupState, openAIKeySaved: model.openAIKeySaved)
+              for: entry, chatGPT: chatGPTSignIn.setupState(on: .dictation), openAIKeySaved: model.openAIKeySaved)
           )
             .font(.stRowHelper)
             .foregroundStyle(Color.stTextSecondary)

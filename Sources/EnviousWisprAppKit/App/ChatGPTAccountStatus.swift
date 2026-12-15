@@ -15,6 +15,15 @@ struct ChatGPTPlanFact: Equatable {
   let revision: UInt64
 }
 
+/// #5394: whether a screen that uses OpenAI on the plan has a model to polish with.
+enum ChatGPTModelChoice: Equatable {
+  case chosen
+  /// The plan's list is on its way and fills the empty choice.
+  case asking
+  /// The list did not arrive, so there is nothing to polish with yet.
+  case missing
+}
+
 /// #5394: what Settings, the setup warnings and the import gate know about the ChatGPT account.
 /// The session store owns the tokens; this is its main-actor picture, and it never holds one.
 @MainActor @Observable
@@ -76,6 +85,7 @@ final class ChatGPTAccountStatus {
     guard settings.openAIAuthMode == .chatGPTPlan, case .signedIn(_, true, _) = session else {
       return
     }
+    fillEmptyChoices()
     let asked = revision
     modelRequests += 1
     defer { modelRequests -= 1 }
@@ -85,16 +95,27 @@ final class ChatGPTAccountStatus {
       case .signedIn(_, true, _) = session
     else { return }
     models = answer
-    guard let model = ChatGPTPlanModels.defaultModel(in: answer) else { return }
+    fillEmptyChoices()
+  }
+
+  private func fillEmptyChoices() {
+    guard let model = ChatGPTPlanModels.defaultModel(in: models) else { return }
     settings.isApplyingSystemWrite = true
     defer { settings.isApplyingSystemWrite = false }
     // Dictation is first, so files that follow dictation already have its model and keep following.
     for surface in [ProviderSetupSurface.dictation, .fileImport, .meetingSummary]
-    where PolishSettings.provider(on: surface, in: settings) == .openAI
-      && PolishSettings.cloudModel(on: surface, in: settings).isEmpty
-    {
+    where modelChoice(on: surface) != .chosen {
       PolishSettings.setCloudModel(model, on: surface, in: settings)
     }
+  }
+
+  /// `.chosen` also for a screen that does not use OpenAI: the plan owes it no model.
+  func modelChoice(on surface: ProviderSetupSurface) -> ChatGPTModelChoice {
+    guard settings.openAIAuthMode == .chatGPTPlan,
+      PolishSettings.provider(on: surface, in: settings) == .openAI,
+      PolishSettings.cloudModel(on: surface, in: settings).isEmpty
+    else { return .chosen }
+    return isRefreshingModels ? .asking : .missing
   }
 
   /// The fact the setup policies read, or nil while the card is on "API key".

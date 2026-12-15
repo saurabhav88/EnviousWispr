@@ -854,7 +854,7 @@ struct ProviderSetupSection: View {
   /// for every other card, "API key" included. The key, its check and its models say nothing
   /// about a plan.
   private var chatGPTSetup: ChatGPTSetupState? {
-    provider == .openAI ? chatGPTSignIn.setupState : nil
+    provider == .openAI ? chatGPTSignIn.setupState(on: surface) : nil
   }
 
   private var surfaceValidation: LLMModelDiscoveryCoordinator.KeyValidationState {

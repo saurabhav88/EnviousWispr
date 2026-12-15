@@ -213,6 +213,18 @@ struct FileImportPolishGateTests {
     #expect(gate(key: .present, session: .absent) == .blocked(.needsSetup))
   }
 
+  // #5394: the file would come back without polish, and the person chose OpenAI for it.
+  @Test("a file waits for the plan's model")
+  func importWaitsForThePlanModel() {
+    let ready = FileImportPolishReadiness.ready
+    #expect(ready.requiring(.chosen) == .ready)
+    #expect(ready.requiring(.asking) == .blocked(.checking))
+    #expect(ready.requiring(.missing) == .blocked(.needsSetup))
+    #expect(
+      FileImportPolishReadiness.blocked(.availabilityUnconfirmed).requiring(.missing)
+        == .blocked(.availabilityUnconfirmed))
+  }
+
   /// Everything the gate reads, with the values that mean "healthy" so each test can name
   /// only the one fact it is about.
   private static func readiness(
@@ -433,13 +445,13 @@ struct FileImportPolishGateTests {
   }
 
   // #5394: "Needs a key" would send a person with a ChatGPT plan to buy an API key.
-  @Test("OpenAI on a ChatGPT plan asks for a sign-in, not for a key")
-  func chatGPTPlanNeedsSignIn() {
+  @Test("OpenAI on a ChatGPT plan never asks for a key")
+  func chatGPTPlanNeedsNoKey() {
     func line(_ provider: LLMProvider, plan: Bool) -> String {
       FileImportPolishSubtitle.text(
         provider: provider, readiness: .blocked(.needsSetup), onChatGPTPlan: plan)
     }
-    #expect(line(.openAI, plan: true) == "Needs sign-in")
+    #expect(line(.openAI, plan: true) == "Needs setup")
     #expect(line(.openAI, plan: false) == "Needs a key")
     #expect(line(.claude, plan: true) == "Needs a key")
   }

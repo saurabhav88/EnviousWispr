@@ -1102,12 +1102,14 @@ struct TranscribeFileView: View {
       savedKey = .absent
       edited = false
     }
-    return FileImportPolishGate.readiness(
+    let verdict = FileImportPolishGate.readiness(
       provider: provider, savedKey: savedKey, hasUnsavedKeyDraft: edited,
       importOllamaModel: importOllamaModel, llmDiscovery: llmDiscovery,
       localPolishRuntimes: localPolishRuntimes, egOneSize: settings.preferredEGOneSize,
       aiAvailability: aiAvailability, setup: setup, savedKeyPresence: savedKeyPresence,
       chatGPTPlan: chatGPTAccount.planFact)
+    return provider == .openAI
+      ? verdict.requiring(chatGPTAccount.modelChoice(on: .fileImport)) : verdict
   }
 
   struct PolishChoice {

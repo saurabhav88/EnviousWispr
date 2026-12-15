@@ -13,7 +13,8 @@ enum ChatGPTSetupState: Equatable {
   case finishing
   /// `signedIn`: the account from before is still connected, so the card still offers Sign out.
   case didNotFinish(signedIn: Bool)
-  case ready(email: String?)
+  /// `hasModel`: false until the plan's models arrive and one is chosen for this screen.
+  case ready(email: String?, hasModel: Bool)
   case planLimit(email: String?)
   case notEligible(email: String?)
   case planUseOff
@@ -21,7 +22,7 @@ enum ChatGPTSetupState: Equatable {
 
   static func resolve(
     session: ChatGPTSessionStatus, phase: ChatGPTSignInCoordinator.Phase,
-    revocationUnconfirmed: Bool
+    revocationUnconfirmed: Bool, hasModel: Bool
   ) -> ChatGPTSetupState {
     switch phase {
     case .waitingForBrowser: return .waitingForBrowser
@@ -40,7 +41,7 @@ enum ChatGPTSetupState: Equatable {
       switch block {
       case .limitReached: return .planLimit(email: email)
       case .notEligible: return .notEligible(email: email)
-      case nil: return .ready(email: email)
+      case nil: return .ready(email: email, hasModel: hasModel)
       }
     }
   }
@@ -71,6 +72,8 @@ enum ChatGPTSetupState: Equatable {
         tone: setup)
     case .signIn, .didNotFinish: return status(ChatGPTSignInCopy.chipSignIn, setup)
     case .waitingForBrowser, .finishing: return status(ChatGPTSignInCopy.chipWaiting, setup)
+    case .ready(_, hasModel: false):
+      return ProviderStatus(label: PolishSetupSurfaceCopy.chooseAModel, tone: setup)
     case .ready:
       return ProviderStatus(
         label: String(localized: "Ready", comment: "AI Polish provider status chip."), tone: .ready)
@@ -84,10 +87,11 @@ enum ChatGPTSetupState: Equatable {
 
 extension ChatGPTSignInCoordinator {
   /// nil while the OpenAI card is on "API key".
-  var setupState: ChatGPTSetupState? {
+  func setupState(on surface: ProviderSetupSurface) -> ChatGPTSetupState? {
     guard account.planFact != nil else { return nil }
     return .resolve(
-      session: account.session, phase: phase, revocationUnconfirmed: revocationUnconfirmed)
+      session: account.session, phase: phase, revocationUnconfirmed: revocationUnconfirmed,
+      hasModel: account.modelChoice(on: surface) == .chosen)
   }
 }
 
@@ -194,7 +198,7 @@ struct ChatGPTPlanRows: View {
         button(ChatGPTSignInCopy.tryAgain, .filled) { signIn.retry() }
         if signedIn { signOutButton }
       }
-    case .ready(let email):
+    case .ready(let email, _):
       accountRow(email)
       if !settings.chatGPTPlanNoticeAcknowledged {
         notice(ChatGPTSignInCopy.firstUse, systemImage: "info.circle", tint: .stAccent) {

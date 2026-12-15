@@ -129,7 +129,7 @@ struct MeetingSummariesTab: View {
   private var status: some View {
     if let status = Self.cardStatus(
       provider: provider, model: settings.effectiveMeetingSummaryLLMModel, facts: statusFacts,
-      healthApplies: false, chatGPT: chatGPTSignIn.setupState,
+      healthApplies: false, chatGPT: chatGPTSignIn.setupState(on: .meetingSummary),
       physicalMemoryBytes: physicalMemoryBytes)
     {
       ProviderStatusChip(status: status, isHeadline: true)

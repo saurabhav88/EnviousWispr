@@ -267,6 +267,41 @@ struct ChatGPTAccountStatusTests {
     }
   }
 
+  @Test("a screen knows its model is coming, missing or chosen; a later list fills it")
+  func modelChoice() async throws {
+    struct Offline: Error {}
+    let settings = try Self.settings(["openAIAuthMode": "chatgpt_plan"])
+    settings.llmProvider = .appleIntelligence
+    settings.fileImportLLMProvider = .openAI
+    settings.fileImportLLMModel = ""
+    var online = false
+    var whileAsking: ChatGPTModelChoice?
+    var status: ChatGPTAccountStatus!
+    status = ChatGPTAccountStatus(
+      settings: settings,
+      fetchModels: {
+        whileAsking = status.modelChoice(on: .fileImport)
+        guard online else { throw Offline() }
+        return ChatGPTPlanModels.models(
+          from: Data(#"{"models":[{"slug":"gpt-6-luna","visibility":"list"}]}"#.utf8), list: nil)
+      }, signedOutByServer: {})
+    status.apply(Self.signedIn)
+    await status.refreshModels()
+    while status.isRefreshingModels { await Task.yield() }
+    #expect(whileAsking == .asking)
+    #expect(status.modelChoice(on: .fileImport) == .missing)
+    #expect(status.modelChoice(on: .dictation) == .chosen)
+    online = true
+    await status.refreshModels()
+    #expect(status.modelChoice(on: .fileImport) == .chosen)
+    // A screen that starts to use OpenAI later is filled from the list already here.
+    online = false
+    settings.meetingSummaryLLMProvider = .openAI
+    settings.meetingSummaryLLMModel = ""
+    await status.refreshModels()
+    #expect(settings.meetingSummaryLLMModel == "gpt-6-luna")
+  }
+
   @Test("files and summaries on OpenAI get the default model too; files that follow still follow")
   func defaultModelElsewhere() async throws {
     let offered = ChatGPTPlanModels.models(
@@ -334,11 +369,19 @@ struct ChatGPTSetupStateTests {
     showsModels: Bool
   ) {
     let state = ChatGPTSetupState.resolve(
-      session: session, phase: phase, revocationUnconfirmed: false)
+      session: session, phase: phase, revocationUnconfirmed: false, hasModel: true)
     let chip = state.chip(selected: true)
     #expect(chip.label == label)
     #expect(chip.tone == (label == "Ready" ? .ready : .needsSetup))
     #expect(state.showsModels == showsModels)
+  }
+
+  @Test("a connected plan without a model is not Ready")
+  func noModel() {
+    let state = ChatGPTSetupState.resolve(
+      session: Self.signedIn(), phase: .idle, revocationUnconfirmed: false, hasModel: false)
+    #expect(state.chip(selected: true).label == "Choose a model")
+    #expect(state.showsModels)
   }
 
   @Test("a sign-in that failed keeps Sign out while an account is still connected")
@@ -347,7 +390,8 @@ struct ChatGPTSetupStateTests {
       (Self.signedIn(planUse: false), true), (.signedOut(returning: nil), false),
     ] as [(ChatGPTSessionStatus, Bool)] {
       #expect(
-        ChatGPTSetupState.resolve(session: session, phase: .failed, revocationUnconfirmed: false)
+        ChatGPTSetupState.resolve(
+          session: session, phase: .failed, revocationUnconfirmed: false, hasModel: true)
           == .didNotFinish(signedIn: signedIn))
     }
   }
@@ -358,7 +402,7 @@ struct ChatGPTSetupStateTests {
     let both = "ChatGPT plan or API key"
     let key = "Use your OpenAI API key for cloud polish."
     for (state, saved, line) in [
-      (ChatGPTSetupState.ready(email: nil), true, "Using ChatGPT plan"),
+      (ChatGPTSetupState.ready(email: nil, hasModel: true), true, "Using ChatGPT plan"),
       (.signIn(revocationUnconfirmed: false), true, both), (nil, false, both), (nil, true, key),
       (nil, nil, key),
     ] as [(ChatGPTSetupState?, Bool?, String)] {
