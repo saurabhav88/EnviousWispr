@@ -111,6 +111,8 @@ final class CloudKeyLaunchCheck {
     for scope in scopes {
       let engine = PolishSetupEngineSelection(settings: settings, scope: scope)
       guard PolishSetupMonitor.usesCloudKey(engine.provider) else { continue }
+      // #5394: on "ChatGPT plan" the saved OpenAI key is not used, so it is not checked.
+      if engine.provider == .openAI, settings.openAIAuthMode == .chatGPTPlan { continue }
       if models[engine.provider] == nil {
         order.append(engine.provider)
         models[engine.provider] = []

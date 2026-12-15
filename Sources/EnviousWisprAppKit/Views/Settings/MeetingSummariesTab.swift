@@ -50,6 +50,7 @@ struct MeetingSummariesTab: View {
   @Environment(AIAvailabilityCoordinator.self) private var aiAvailability
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
+  @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var setupModel = ProviderSetupModel()
@@ -150,6 +151,7 @@ struct MeetingSummariesTab: View {
       ollamaModel: settings.meetingSummaryOllamaModel,
       // #4353: the status chip reads the key; the model warning is the monitor's.
       selectedCloudModel: nil, cloudModelEvidence: [:],
+      chatGPTPlan: chatGPTAccount.planFact,
       egmState: modelDelivery.flatMap { $0.egmHandle == nil ? nil : $0.egmState })
   }
 

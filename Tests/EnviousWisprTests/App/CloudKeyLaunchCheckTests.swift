@@ -76,6 +76,7 @@ struct CloudKeyLaunchCheckTests {
       defaults: try #require(TestDefaults.suite("ew.tests.launch-key-check.\(UUID().uuidString)")))
     settings.onboardingState = onboarded ? .completed : .notStarted
     settings.meetingOnboardingComplete = true
+    settings.openAIAuthMode = .apiKey
     let script = Script()
     let discovery = LLMModelDiscoveryCoordinator(
       keychainManager: keychain,
@@ -161,6 +162,16 @@ struct CloudKeyLaunchCheckTests {
     fx.settings.llmProvider = .egOne
     fx.settings.meetingSummaryLLMProvider = .ollama
     #expect(CloudKeyLaunchCheck.targets(settings: fx.settings).isEmpty)
+  }
+
+  @Test("on ChatGPT plan the saved OpenAI key is not checked")
+  func chatGPTPlanChecksNoOpenAIKey() throws {
+    let fx = try Self.fixture(keys: [KeychainManager.openAIKeyID: "k"])
+    fx.settings.llmProvider = .openAI
+    fx.settings.meetingSummaryLLMProvider = .claude
+    #expect(CloudKeyLaunchCheck.targets(settings: fx.settings).map(\.provider) == [.openAI, .claude])
+    fx.settings.openAIAuthMode = .chatGPTPlan
+    #expect(CloudKeyLaunchCheck.targets(settings: fx.settings).map(\.provider) == [.claude])
   }
 
   @Test(

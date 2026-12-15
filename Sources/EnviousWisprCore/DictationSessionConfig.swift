@@ -149,6 +149,9 @@ public struct DictationSessionConfig: Sendable {
   /// forgets it. `KernelDictationDriver` gives an Escape-recovered take standard speed.
   public let fasterPolish: Bool
 
+  /// #5394: which OpenAI credential this take uses, frozen with the provider and model.
+  public let openAIAuth: OpenAIAuthMode
+
   // MARK: Audio device selection
 
   /// Already de-facto frozen — `AudioCaptureManager` reads device UIDs at source
@@ -226,6 +229,7 @@ public struct DictationSessionConfig: Sendable {
     escapeRecoveryEnabled: Bool = false,
     s1Control: S1ControlSettings = .default,
     fasterPolish: Bool = false,
+    openAIAuth: OpenAIAuthMode = .apiKey,
     translationTarget: DictationTranslationTarget? = nil,
     polishIntent: DictationPolishIntent = .configured
   ) {
@@ -261,6 +265,7 @@ public struct DictationSessionConfig: Sendable {
     self.escapeRecoveryEnabled = escapeRecoveryEnabled
     self.s1Control = s1Control
     self.fasterPolish = fasterPolish
+    self.openAIAuth = openAIAuth
   }
 
   /// The user's locked dictation language, or nil on Auto-detect. Single authority

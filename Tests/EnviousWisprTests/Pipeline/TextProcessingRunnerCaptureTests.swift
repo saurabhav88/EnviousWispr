@@ -62,16 +62,17 @@ struct TextProcessingRunnerCaptureTests {
       let takeID: String?
       /// #4473: the frozen EG-1 size the runner reported (nil for any other provider).
       let modelSize: String?
+      let openAIAuth: OpenAIAuthMode?
     }
     private(set) var calls: [Call] = []
     func sink(
       _ provider: String, _ model: String, _ reason: String, _ isTimeout: Bool,
-      _ takeID: String?, _ modelSize: String?
+      _ takeID: String?, _ modelSize: String?, _ openAIAuth: OpenAIAuthMode?
     ) {
       calls.append(
         Call(
           provider: provider, model: model, reason: reason, isTimeout: isTimeout,
-          takeID: takeID, modelSize: modelSize))
+          takeID: takeID, modelSize: modelSize, openAIAuth: openAIAuth))
     }
   }
 

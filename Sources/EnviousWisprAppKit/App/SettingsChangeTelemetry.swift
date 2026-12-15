@@ -37,6 +37,9 @@ enum SettingsProjection {
     /// OpenAI and Claude users pay for the fast lane. On/off only.
     case fasterPolishOpenAI = "faster_polish_openai"
     case fasterPolishClaude = "faster_polish_claude"
+    /// #5394: how OpenAI polish is paid for (`chatgpt_plan` / `api_key`). The question is how many
+    /// OpenAI users pick their ChatGPT plan. The choice only, never an account.
+    case openAIAuth = "openai_auth"
     case hotkeyEnabled = "hotkey_enabled"
     case vadAutoStop = "vad_auto_stop"
     case silentMicWarnings = "silent_mic_warnings"
@@ -181,6 +184,7 @@ enum SettingsProjection {
     case .autoCopyToClipboard: return [.autoCopy]
     case .fasterPolishOpenAI: return [.fasterPolishOpenAI]
     case .fasterPolishClaude: return [.fasterPolishClaude]
+    case .openAIAuthMode: return [.openAIAuth]
     // #3972: no settings delta. `meeting.ended` carries the call-sound track status of every
     // meeting, which is the question this choice answers.
     case .meetingCaptureCallSound: return []
@@ -353,6 +357,7 @@ enum SettingsProjection {
     case .autoCopy: return onOff(settings.autoCopyToClipboard)
     case .fasterPolishOpenAI: return onOff(settings.fasterPolishOpenAI)
     case .fasterPolishClaude: return onOff(settings.fasterPolishClaude)
+    case .openAIAuth: return settings.openAIAuthMode.rawValue
     case .hotkeyEnabled: return onOff(settings.hotkeyEnabled)
     case .vadAutoStop: return onOff(settings.vadAutoStop)
     case .silentMicWarnings: return onOff(settings.silentMicWarnings)

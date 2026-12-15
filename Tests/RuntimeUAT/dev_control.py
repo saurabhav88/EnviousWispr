@@ -287,6 +287,9 @@ skips the screens' checks, not the owner's consequences (a provider change still
 model). A successful write does not say when an in-flight dictation adopts the value.
 keys set PROVIDER reads the key from stdin only (never an argument) and replies with
 presence, never the key; one trailing newline is the line end, not part of the key.
+chatgpt status|sign-in|sign-out|expire: states and counts, never a token, email or id.
+sign-in opens the browser and returns at once; the person approves there. expire makes the
+next plan request refresh its token.
 keys clear PROVIDER removes it. A refused store reads storeFailed: the key is unknown.
 An AI Polish screen already open keeps showing the key it loaded; reopen it to see a key
 set or cleared here.
@@ -473,6 +476,11 @@ def build_parser():
         dest="action", required=True, metavar="ACTION")
     for verb in ("set", "clear"):
         keys.add_parser(verb).add_argument("provider", choices=sorted(KEY_PROVIDERS))
+
+    chatgpt = sub.add_parser("chatgpt", help="the ChatGPT account used for OpenAI polish")
+    chatgpt = chatgpt.add_subparsers(dest="action", required=True, metavar="ACTION")
+    for verb in CHATGPT_COMMANDS:
+        chatgpt.add_parser(verb)
 
     channel = sub.add_parser("channel", help="a microphone's input socket").add_subparsers(
         dest="action", required=True, metavar="ACTION")
@@ -671,6 +679,8 @@ def route(args):
         return "keys.set", {"provider": KEY_PROVIDERS[args.provider]}, True
     if key == ("keys", "clear"):
         return "keys.clear", {"provider": KEY_PROVIDERS[args.provider]}, True
+    if key[0] == "chatgpt":
+        return CHATGPT_COMMANDS[args.action], None, args.action != "status"
     if key == ("channel", "set"):
         return "channel.set", {"deviceUID": args.device_uid, "channel": args.channel}, True
     if key == ("shortcut", "set"):
@@ -786,6 +796,8 @@ def route(args):
 
 # CLI provider names and the door's LLMProvider raw values.
 KEY_PROVIDERS = {"openai": "openAI", "gemini": "gemini", "claude": "claude"}
+CHATGPT_COMMANDS = {"status": "chatgpt.status", "sign-in": "chatgpt.signIn",
+                    "sign-out": "chatgpt.signOut", "expire": "chatgpt.expire"}
 MAX_KEY_BYTES = 16 * 1024
 
 

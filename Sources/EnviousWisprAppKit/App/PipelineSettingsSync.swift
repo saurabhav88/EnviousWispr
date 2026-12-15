@@ -468,7 +468,7 @@ final class PipelineSettingsSync {
       break  // #4069: read by `RecordingStarter` at each dictation start press; nothing to push.
     case .meetingFollowsCallMute:
       break  // #4248: EnviousMeet is told directly (`WisprBootstrapper`'s settings change route).
-    case .autoCopyToClipboard, .fasterPolishOpenAI, .fasterPolishClaude,
+    case .autoCopyToClipboard, .fasterPolishOpenAI, .fasterPolishClaude, .openAIAuthMode,
       .automaticDictationPasteEnabled, .vadAutoStop, .silentMicWarnings,
       .vadSilenceTimeout,
       .vadSensitivity, .vadEnergyGate, .restoreClipboardAfterPaste,

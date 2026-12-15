@@ -514,6 +514,7 @@ public final class TelemetryService {
         localDecode: t.polishedText != nil ? m?.polishLocalDecode : nil,
         // #5393: like the engine report, it belongs to a delivered answer.
         fastPolish: t.polishedText != nil ? m?.polishFastOutcome?.rawValue : nil,
+        openAIAuth: t.polishedText != nil ? m?.polishOpenAIAuth?.rawValue : nil,
         validatorGuard: m?.polishValidatorGuard,
         symbolTokens: m?.symbolTokens,
         takeID: takeID,
@@ -986,7 +987,7 @@ public final class TelemetryService {
       "step": OnboardingTelemetry.boundedIdentifier(step), "entry": entry.rawValue,
       "elapsed_seconds": elapsedSeconds, "$value": elapsedSeconds,
     ]
-    captureOnboarding("onboarding.screen_viewed", props)
+    captureMirrored("onboarding.screen_viewed", props)
   }
 
   /// #4528 §3.8: one row per final choice of each kind per visit (F2 aggregates). The value is
@@ -1004,7 +1005,7 @@ public final class TelemetryService {
     // Unknown agreement (no recommendation for this kind) is omitted, never reported as false.
     if let followedRecommendation { props["followed_recommendation"] = followedRecommendation }
     if let recommended, recommended.kind == choice.kind { props["recommended_value"] = recommended.value }
-    captureOnboarding("onboarding.choice_made", props)
+    captureMirrored("onboarding.choice_made", props)
   }
 
   /// #4528 §3.8: one row per Setup download that ends (ok, failed or cancelled). `seconds` is
@@ -1018,7 +1019,7 @@ public final class TelemetryService {
       "result": result.rawValue, "seconds": seconds, "$value": seconds,
       "bytes_bucket": OnboardingTelemetry.bytesBucket(bytes),
     ]
-    captureOnboarding("onboarding.download_finished", props)
+    captureMirrored("onboarding.download_finished", props)
   }
 
   /// #4845: Getting ready's Skip ahead offer, at most one `offered`, one `kept_waiting` and one
@@ -1035,7 +1036,7 @@ public final class TelemetryService {
       "seconds_left_bucket": OnboardingTelemetry.secondsLeftBucket(secondsLeft),
       "waited_seconds": waitedSeconds, "$value": waitedSeconds,
     ]
-    captureOnboarding("onboarding.skip_ahead", props)
+    captureMirrored("onboarding.skip_ahead", props)
   }
 
   /// #4528 §3.8: once per visit when the refresher film ends.
@@ -1043,12 +1044,12 @@ public final class TelemetryService {
     let props: [String: Any] = [
       "result": result.rawValue, "last_scene": OnboardingTelemetry.boundedIdentifier(lastScene),
     ]
-    captureOnboarding("onboarding.film_finished", props)
+    captureMirrored("onboarding.film_finished", props)
   }
 
-  /// One capture path for the #4528 onboarding events: the SDK's consent and volume policy apply
+  /// One capture path for the #4528 onboarding and #5394 ChatGPT events: the SDK's consent and volume policy apply
   /// as for every event; the DEBUG mirror is derived from the emitted payload.
-  private func captureOnboarding(_ name: String, _ props: [String: Any]) {
+  private func captureMirrored(_ name: String, _ props: [String: Any]) {
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
@@ -1394,6 +1395,20 @@ public final class TelemetryService {
           boolProps: props.compactMapValues { $0 as? Bool }))
     #endif
     postHogLane.capture("polish_setup.prompt", properties: props)
+  }
+
+  /// #5394: one row per "Continue with ChatGPT" that ended. `outcome` is how it ended, `kind` is
+  /// `new` or `reauth`. Never an account, email, token or id.
+  public func chatGPTSignInCompleted(outcome: String, kind: String, durationSeconds: Double) {
+    captureMirrored(
+      "chatgpt.sign_in_completed",
+      ["outcome": outcome, "kind": kind, "duration_seconds": durationSeconds])
+  }
+
+  /// #5394: a ChatGPT session ended: by the person (`user`) or by OpenAI (`server`).
+  /// `revocation` says whether OpenAI confirmed the person's sign-out.
+  public func chatGPTSignedOut(cause: String, revocation: String) {
+    captureMirrored("chatgpt.signed_out", ["cause": cause, "revocation": revocation])
   }
 
   /// A committed key paste's arrival session ended (#3106). One row per committed session.
@@ -3097,6 +3112,9 @@ public final class TelemetryService {
     /// for the provider's fast lane. Omit-when-nil: absent when the switch was off, the model has
     /// no fast mode, or the provider is not OpenAI or Claude.
     fastPolish: String? = nil,
+    /// #5394: which OpenAI credential polished this text (`chatgpt_plan` / `api_key`).
+    /// Omit-when-nil: absent for every other provider.
+    openAIAuth: String? = nil,
     /// #3038: the validator guard that discarded the polish, and the slash/backslash token
     /// count Guard 4 measured on the deterministic text. Both omit-when-nil; a measured zero is
     /// emitted. Read `symbol_drop` over takes whose `symbol_tokens` is nonzero, never as "how
@@ -3129,6 +3147,7 @@ public final class TelemetryService {
       if let n = localDecode.emittedTokens { props["emitted_tokens"] = n }
     }
     if let fastPolish { props["fast_polish"] = fastPolish }
+    if let openAIAuth { props["openai_auth"] = openAIAuth }
     if let validatorGuard { props["polish_validator_guard"] = validatorGuard }
     if let symbolTokens { props["symbol_tokens"] = symbolTokens }
     if let takeID { props["take_id"] = takeID }
@@ -3157,7 +3176,7 @@ public final class TelemetryService {
         stringProps["polish_validator_guard"] = emitted
       }
       // #4473: read BACK OUT of `props`, same reason.
-      for key in ["model_size", "implementation_actual", "fast_polish"] {
+      for key in ["model_size", "implementation_actual", "fast_polish", "openai_auth"] {
         if let emitted = props[key] as? String { stringProps[key] = emitted }
       }
       testEventHook?(
@@ -3216,7 +3235,9 @@ public final class TelemetryService {
   public func polishFailed(
     provider: String, model: String, reason: String, isTimeout: Bool, takeID: String? = nil,
     /// #4473: the invocation's frozen EG-1 size; omitted for every other provider.
-    modelSize: String? = nil
+    modelSize: String? = nil,
+    /// #5394: `chatgpt_plan` or `api_key` for OpenAI; omitted for every other provider.
+    openAIAuth: String? = nil
   ) {
     var props: [String: Any] = [
       "provider": provider,
@@ -3226,6 +3247,7 @@ public final class TelemetryService {
     ]
     if let takeID { props["take_id"] = takeID }
     if let modelSize { props["model_size"] = modelSize }
+    if let openAIAuth { props["openai_auth"] = openAIAuth }
     #if DEBUG
       // #1846: derived from the emitted payload, never a parallel dictionary.
       testEventHook?(

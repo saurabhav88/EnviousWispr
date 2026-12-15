@@ -142,6 +142,8 @@ extension PolishSetupProblem {
     switch self {
     case .cloudKeyMissing: return "cloud_key_missing"
     case .cloudKeyRejected: return "cloud_key_rejected"
+    case .chatGPTSignInNeeded: return "chatgpt_sign_in_needed"
+    case .chatGPTSignedOut: return "chatgpt_signed_out"
     case .ollamaNotInstalled: return "ollama_not_installed"
     case .ollamaNotRunning: return "ollama_not_running"
     case .ollamaNoModel: return "ollama_no_model"

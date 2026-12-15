@@ -31,6 +31,8 @@ public final class SettingsManager {
     /// #5393 Faster polish, one key per provider so a delta names which provider moved.
     case fasterPolishOpenAI
     case fasterPolishClaude
+    /// #5394: "ChatGPT plan" or "API key" on the OpenAI card.
+    case openAIAuthMode
     /// #3972: whether EnviousMeet records the call sound, remembered for the next meeting. Shown
     /// inverted as "Record only my voice" (#4058).
     case meetingCaptureCallSound
@@ -194,7 +196,7 @@ public final class SettingsManager {
     SettingsManager.meetingSummaryCloudModelMemoryKey,
     "s1MiniStyling", "s1MiniStructure", "s1MiniContext",
     "automaticDictationPasteEnabled",
-    "autoCopyToClipboard", "fasterPolishOpenAI", "fasterPolishClaude",
+    "autoCopyToClipboard", "fasterPolishOpenAI", "fasterPolishClaude", "openAIAuthMode",
     "meetingCaptureCallSound", "meetingCallSoundExplained",
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
     "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
@@ -1039,6 +1041,38 @@ public final class SettingsManager {
       defaults.set(fasterPolishClaude, forKey: "fasterPolishClaude")
       onChange?(.fasterPolishClaude)
     }
+  }
+
+  /// #5394: which OpenAI credential polish uses. Seeded once at first launch
+  /// (`seededOpenAIAuthMode`), then only the person, or an API key saved in Setup, changes it.
+  /// Frozen per take (`DictationSessionConfig.openAIAuth`).
+  public var openAIAuthMode: OpenAIAuthMode {
+    didSet {
+      guard openAIAuthMode != oldValue else { return }
+      defaults.set(openAIAuthMode.rawValue, forKey: Self.openAIAuthModeKey)
+      onChange?(.openAIAuthMode)
+    }
+  }
+
+  static let openAIAuthModeKey = "openAIAuthMode"
+
+  /// #5394: what a new install starts on. `.apiKey` while Settings has no way to sign in with
+  /// ChatGPT: a person who saves a key there must have it used.
+  static let newInstallOpenAIAuthMode: OpenAIAuthMode = .apiKey
+
+  /// #5394: a new install starts on `newInstallOpenAIAuthMode`; every install with any trace of
+  /// earlier use stays on "API key", which is how it worked before. Read before anything is
+  /// written.
+  static func seededOpenAIAuthMode(defaults: UserDefaults) -> OpenAIAuthMode {
+    if let saved = defaults.string(forKey: openAIAuthModeKey).flatMap(OpenAIAuthMode.init) {
+      return saved
+    }
+    let evidence = [
+      "llmProvider", "lastLLMProvider", "onboardingState", onboardingEverCompletedKey,
+      "hasCompletedOnboarding",
+    ]
+    let used = evidence.contains { defaults.object(forKey: $0) != nil }
+    return used ? .apiKey : newInstallOpenAIAuthMode
   }
 
   /// #5393: the Faster polish switch for `provider`; false for every provider without one.
@@ -2397,6 +2431,9 @@ public final class SettingsManager {
     let defaults = defaults ?? SettingsDefaults.store
     self.defaults = defaults
     self.physicalMemoryBytes = physicalMemoryBytes
+    let seededAuth = Self.seededOpenAIAuthMode(defaults: defaults)
+    openAIAuthMode = seededAuth
+    defaults.set(seededAuth.rawValue, forKey: Self.openAIAuthModeKey)
     // #5005 §3.4: the translation language as stored, read and decoded ONCE, before anything below
     // can write a target. Runs after bootstrap's shared-defaults migration, which precedes every
     // `SettingsManager`. A valid stored code is a language chosen in the old AI Polish picker:

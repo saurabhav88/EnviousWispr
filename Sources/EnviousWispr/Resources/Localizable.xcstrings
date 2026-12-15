@@ -6639,6 +6639,29 @@
         }
       }
     },
+    "AI polish skipped: sign in with ChatGPT in Settings." : {
+      "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung übersprungen: Melde dich in den Einstellungen mit ChatGPT an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido con IA omitido: inicia sesión con ChatGPT en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA ignorée : connectez-vous avec ChatGPT dans Réglages."
+          }
+        }
+      }
+    },
     "AI polish skipped: no %@ API key set yet. Add one in Settings." : {
       "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used. %@ is the AI provider's name, such as OpenAI; keep it as is.",
       "localizations" : {
@@ -6731,6 +6754,29 @@
         }
       }
     },
+    "AI polish skipped: this ChatGPT account can't use its plan here." : {
+      "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung übersprungen: Dieses ChatGPT-Konto kann sein Abo hier nicht nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido con IA omitido: esta cuenta de ChatGPT no puede usar su plan aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA ignorée : ce compte ChatGPT ne peut pas utiliser son forfait ici."
+          }
+        }
+      }
+    },
     "AI polish skipped: this dictation is too long for the selected model. Try a shorter one or a larger model in Settings." : {
       "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used.",
       "localizations" : {
@@ -6750,6 +6796,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulido con IA omitido: este dictado es demasiado largo para el modelo seleccionado. Prueba con uno más corto o elige un modelo más grande en Ajustes."
+          }
+        }
+      }
+    },
+    "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings." : {
+      "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung übersprungen: Du wurdest von ChatGPT abgemeldet. Melde dich in den Einstellungen erneut an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido con IA omitido: se ha cerrado tu sesión de ChatGPT. Vuelve a iniciarla en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA ignorée : vous avez été déconnecté de ChatGPT. Reconnectez-vous dans Réglages."
+          }
+        }
+      }
+    },
+    "AI polish skipped: your ChatGPT plan limit is reached." : {
+      "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung übersprungen: Das Limit deines ChatGPT-Abos ist erreicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido con IA omitido: has alcanzado el límite de tu plan de ChatGPT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA ignorée : la limite de votre forfait ChatGPT est atteinte."
+          }
+        }
+      }
+    },
+    "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings." : {
+      "comment" : "Dictation notice: AI polish was skipped, not broken; the original text was used. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung übersprungen: Die Daten deiner ChatGPT-Anmeldung konnten nicht gelesen werden. Melde dich in den Einstellungen erneut an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido con IA omitido: no se han podido leer los datos de tu sesión de ChatGPT. Vuelve a iniciarla en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA ignorée : les informations de votre session ChatGPT n’ont pas pu être lues. Reconnectez-vous dans Réglages."
           }
         }
       }
@@ -28802,6 +28917,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a %@"
+          }
+        }
+      }
+    },
+    "Go back to EnviousWispr to finish. You can close this tab." : {
+      "comment" : "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gehe zurück zu EnviousWispr, um die Anmeldung abzuschließen. Du kannst diesen Tab schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a EnviousWispr para terminar. Puedes cerrar esta pestaña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retournez dans EnviousWispr pour terminer. Vous pouvez fermer cet onglet."
           }
         }
       }
@@ -54172,6 +54310,98 @@
         }
       }
     },
+    "Sign in with ChatGPT to use AI polish." : {
+      "comment" : "AI Polish, leave pop-up reason. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich mit ChatGPT an, um die KI-Nachbearbeitung zu nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con ChatGPT para usar el Pulido con IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec ChatGPT pour utiliser la Retouche IA."
+          }
+        }
+      }
+    },
+    "sign in with ChatGPT to use OpenAI" : {
+      "comment" : "Short reason, no full stop, starts lower case after a colon. ChatGPT and OpenAI are names; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich mit ChatGPT an, um OpenAI zu nutzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inicia sesión con ChatGPT para usar OpenAI"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "connectez-vous avec ChatGPT pour utiliser OpenAI"
+          }
+        }
+      }
+    },
+    "Sign in with ChatGPT to write meeting summaries." : {
+      "comment" : "EnviousMeet Summaries tab, leave pop-up reason. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich mit ChatGPT an, um Besprechungszusammenfassungen zu erstellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con ChatGPT para redactar resúmenes de reuniones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec ChatGPT pour rédiger des résumés de réunion."
+          }
+        }
+      }
+    },
+    "Sign-in did not finish. Go back to EnviousWispr and try again." : {
+      "comment" : "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung wurde nicht abgeschlossen. Gehe zurück zu EnviousWispr und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha completado el inicio de sesión. Vuelve a EnviousWispr e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion n’a pas abouti. Retournez dans EnviousWispr et réessayez."
+          }
+        }
+      }
+    },
     "Silences your current speakers or headphones while you dictate, including calls and spoken feedback, then puts the volume back. If you change the volume during a take, your new level stays." : {
       "comment" : "Microphone settings, media during dictation: what the Mute option does. A take is one dictation.",
       "localizations" : {
@@ -70493,6 +70723,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Has omitido todo, así que no se ha cambiado nada."
+          }
+        }
+      }
+    },
+    "you were signed out of ChatGPT" : {
+      "comment" : "Short reason, no full stop, starts lower case after a colon. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wurdest von ChatGPT abgemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se ha cerrado tu sesión de ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vous avez été déconnecté de ChatGPT"
+          }
+        }
+      }
+    },
+    "You were signed out of ChatGPT." : {
+      "comment" : "AI Polish, leave pop-up reason. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wurdest von ChatGPT abgemeldet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha cerrado tu sesión de ChatGPT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez été déconnecté de ChatGPT."
           }
         }
       }

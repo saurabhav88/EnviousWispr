@@ -13,7 +13,7 @@
 // `kSecUseDataProtectionKeychain` is the only reliable probe.
 //
 // Usage (interactive, founder-driven):
-//   swift scripts/uat/keychain-verify.swift                  # check all three keys
+//   swift scripts/uat/keychain-verify.swift                  # all three keys and the ChatGPT sign-in
 //   swift scripts/uat/keychain-verify.swift openai-api-key   # check just one
 //
 // Output is JSON for easy capture into .validation/runs/<id>/keychain-verify-*.json.
@@ -22,7 +22,10 @@ import Foundation
 import Security
 
 let productionService = "com.enviouswispr.app.api-keys"
-let defaultAccounts = ["openai-api-key", "gemini-api-key", "claude-api-key"]
+/// #5394: the saved ChatGPT sign-in is its own service. Presence only, like the keys.
+let sessionService = "com.enviouswispr.app.chatgpt-session"
+let sessionAccount = "registrations"
+let defaultAccounts = ["openai-api-key", "gemini-api-key", "claude-api-key", sessionAccount]
 
 struct AccountResult: Encodable {
   let account: String
@@ -88,8 +91,9 @@ let accountsToCheck = args.isEmpty ? defaultAccounts : Array(args)
 
 var results: [AccountResult] = []
 for account in accountsToCheck {
-  let dpStatus = probe(service: productionService, account: account, dataProtection: true)
-  let legacyStatus = probe(service: productionService, account: account, dataProtection: false)
+  let service = account == sessionAccount ? sessionService : productionService
+  let dpStatus = probe(service: service, account: account, dataProtection: true)
+  let legacyStatus = probe(service: service, account: account, dataProtection: false)
   results.append(
     AccountResult(
       account: account,

@@ -152,6 +152,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
   private let now: @Sendable () -> Date
   /// #4353 D6: the cloud model list in use now, read ONCE at the start of each replay.
   private let currentCloudModelList: @MainActor () -> CloudModelList?
+  private let currentOpenAIAuth: @MainActor () -> OpenAIAuthMode
 
   init(
     activeEngine: ActiveEngineOperation,
@@ -171,6 +172,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
     now: @escaping @Sendable () -> Date = { Date() },
     currentCloudModelList: @escaping @MainActor () -> CloudModelList?,
+    currentOpenAIAuth: @escaping @MainActor () -> OpenAIAuthMode = { .apiKey },
     currentVocabulary: @escaping @MainActor () -> (
       corrector: CorrectorVocabulary, polish: PolishVocabulary
     ),
@@ -197,6 +199,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     self.currentSnippets = currentSnippets
     self.snippetStartup = snippetStartup
     self.currentCloudModelList = currentCloudModelList
+    self.currentOpenAIAuth = currentOpenAIAuth
   }
 
   /// #2207 test seam: invoked synchronously the instant the readiness-retry
@@ -488,7 +491,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     // guaranteed: a failed/skipped polish lands raw text, still saved + labeled).
     let processor = RecoveryTextProcessor(
       keychainManager: keychainManager, localPolishers: localPolishers,
-      cloudModelList: cloudModelList,
+      cloudModelList: cloudModelList, openAIAuth: currentOpenAIAuth(),
       outputClassifierHolder: outputClassifierHolder,
       egOneRuntime: egOneRuntime,
       additionalLocalRuntimes: additionalLocalRuntimes,

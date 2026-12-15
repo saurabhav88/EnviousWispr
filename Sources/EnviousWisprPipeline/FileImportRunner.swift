@@ -102,6 +102,8 @@ public final class FileImportRunner {
   /// #4353 D6: the cloud model list captured beside the settings freeze; every part, batch and
   /// retry of this run polishes under it. Nil means no list (every id unlisted).
   private var frozenCloudModelList: CloudModelList?
+  /// #5394: the OpenAI credential choice, frozen for the same reason.
+  private var frozenOpenAIAuth: OpenAIAuthMode = .apiKey
 
   /// The custom-words vocabulary, frozen with the settings for the same reason.
   private var frozenVocabulary: CorrectorVocabulary?
@@ -170,11 +172,12 @@ public final class FileImportRunner {
   /// first part.
   public func freeze(
     settings: RecordingSettingsSnapshot, vocabulary: CorrectorVocabulary?,
-    cloudModelList: CloudModelList?
+    cloudModelList: CloudModelList?, openAIAuth: OpenAIAuthMode = .apiKey
   ) {
     frozenSettings = settings
     frozenVocabulary = vocabulary
     frozenCloudModelList = cloudModelList
+    frozenOpenAIAuth = openAIAuth
     frozenCheckerSelections = [:]
     checkerSelectionGeneration &+= 1
   }
@@ -488,6 +491,7 @@ public final class FileImportRunner {
     // that no longer works fails at request time and the user picks a new one.
     llmPolish.llmModel = settings.llmModel
     llmPolish.cloudModelList = frozenCloudModelList
+    llmPolish.openAIAuth = frozenOpenAIAuth
     // #5393: imports, History re-polish and re-transcription polish at standard speed.
     llmPolish.fasterPolish = false
     llmPolish.backend = settings.backendType

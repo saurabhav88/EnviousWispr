@@ -209,6 +209,8 @@ struct PolishSetupFacts {
   /// #4353: the newest definitive answer per cloud provider and model.
   var cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]] = [:]
   var egMInstall: EGOneInstallState = .notInstalled
+  /// #5394: OpenAI's facts while its card is on "ChatGPT plan"; nil on "API key".
+  var chatGPTPlan: ChatGPTPlanFact? = nil
 
   /// #3988: whether `provider`'s restart after an outside stop failed. A failure keeps its
   /// own red status and copy; it is never the informational stopped-outside notice.
@@ -267,8 +269,21 @@ extension PolishSetupFacts {
     ollamaModel: String,
     selectedCloudModel: String?,
     cloudModelEvidence: [LLMProvider: [String: CloudModelObservation]],
+    chatGPTPlan: ChatGPTPlanFact?,
     egmState: DeliveryState? = nil
   ) -> PolishSetupFacts {
+    // #5394: on "ChatGPT plan" every OpenAI fact is the session's. The saved key, its check and
+    // its revision describe a credential this mode does not use.
+    var openAIKeySaved = openAIKeySaved
+    var validationProvider = validationProvider
+    var credentialRevisions = savedKeyPresence.revisions
+    var cloudVerdicts = cloudVerdicts
+    if let chatGPTPlan {
+      openAIKeySaved = chatGPTPlan.session.asSavedFlag
+      if validationProvider == .openAI { validationProvider = nil }
+      credentialRevisions[.openAI] = chatGPTPlan.revision
+      cloudVerdicts[.openAI] = nil
+    }
     // #4473: EG-1's facts are the PREFERRED size's (plan §3.1.1 S3). Another size being
     // installed never answers for it, and a size with no runtime reads as not installed.
     let egOne = localPolishRuntimes.runtime(for: .egOne(egOneSize))
@@ -284,13 +299,13 @@ extension PolishSetupFacts {
       appleIsChecking: aiAvailability.isChecking,
       validationProvider: validationProvider,
       cloudValidation: cloudValidation,
-      credentialRevisions: savedKeyPresence.revisions, cloudVerdicts: cloudVerdicts,
+      credentialRevisions: credentialRevisions, cloudVerdicts: cloudVerdicts,
       openAIKeySaved: openAIKeySaved, geminiKeySaved: geminiKeySaved,
       claudeKeySaved: claudeKeySaved,
       ollamaSetup: setup.ollamaSetup.setupState,
       ollamaModel: .from(model: ollamaModel, models: setup.ollamaSetup.downloadedModels),
       selectedCloudModel: selectedCloudModel, cloudModelEvidence: cloudModelEvidence,
-      egMInstall: egmInstallState(from: egmState))
+      egMInstall: egmInstallState(from: egmState), chatGPTPlan: chatGPTPlan)
   }
 
   static func egmInstallState(from deliveryState: DeliveryState?) -> EGOneInstallState {
@@ -327,6 +342,10 @@ extension PolishSetupFacts {
 enum PolishSetupProblem: Hashable {
   case cloudKeyMissing(LLMProvider)
   case cloudKeyRejected(LLMProvider)
+  /// #5394: OpenAI is on "ChatGPT plan" and nobody is signed in.
+  case chatGPTSignInNeeded
+  /// #5394: OpenAI ended the ChatGPT session.
+  case chatGPTSignedOut
   case ollamaNotInstalled
   case ollamaNotRunning
   /// Ollama runs but no model is chosen, or it has no models at all.
@@ -368,7 +387,8 @@ enum PolishSetupProblem: Hashable {
     case .localEngineDownloading, .localEngineVerifying, .appleModelNotReady,
       .localEngineStoppedOutside:
       return false
-    case .cloudKeyMissing, .cloudKeyRejected, .ollamaNotInstalled, .ollamaNotRunning,
+    case .cloudKeyMissing, .cloudKeyRejected, .chatGPTSignInNeeded, .chatGPTSignedOut,
+      .ollamaNotInstalled, .ollamaNotRunning,
       .ollamaNoModel, .ollamaModelNotInstalled, .localEngineNotDownloaded,
       .localEngineDownloadPaused, .localEngineUpdatePaused, .localEngineFailed,
       .appleUnavailable, .cloudNoModel, .cloudModelUnavailable:
@@ -519,6 +539,14 @@ enum PolishSetupReadiness: Equatable {
   private static func cloudKey(
     _ provider: LLMProvider, facts: PolishSetupFacts
   ) -> PolishSetupReadiness {
+    if provider == .openAI, let plan = facts.chatGPTPlan {
+      switch plan.session {
+      case .unknown: return .unknown
+      case .absent:
+        return .problem(plan.signedOutByServer ? .chatGPTSignedOut : .chatGPTSignInNeeded)
+      case .present: return .noProblem
+      }
+    }
     switch facts.savedKeyState(for: provider) {
     case .unknown:
       return .unknown

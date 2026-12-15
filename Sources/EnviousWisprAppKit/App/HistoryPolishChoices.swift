@@ -13,6 +13,7 @@ struct HistoryPolishChoices {
   let setup: SetupCoordinator
   let discovery: LLMModelDiscoveryCoordinator
   let savedKeys: SavedKeyPresence
+  let chatGPT: ChatGPTAccountStatus
   let ollamaRemoteness: @MainActor (String) -> Bool?
   var egmState: @MainActor () -> DeliveryState? = { nil }
 
@@ -92,7 +93,9 @@ struct HistoryPolishChoices {
   private func isReady(
     _ provider: LLMProvider, model: String, surface: HistoryRepolishRunner.Surface, size: EGOneSize
   ) -> Bool {
-    guard !savedKeys.hasPendingMutation(for: provider) else { return false }
+    // #5394: on "ChatGPT plan" the OpenAI key is not used, so its changes do not matter.
+    let onPlan = provider == .openAI && chatGPT.planFact != nil
+    guard onPlan || !savedKeys.hasPendingMutation(for: provider) else { return false }
     let facts = PolishSetupFacts.live(
       localPolishRuntimes: runtime, egOneSize: size, aiAvailability: availability, setup: setup,
       validationProvider: discovery.stateProvider, cloudValidation: discovery.keyValidationState,
@@ -103,6 +106,7 @@ struct HistoryPolishChoices {
       ollamaModel: provider == .ollama ? model : "",
       selectedCloudModel: PolishSetupMonitor.usesCloudKey(provider) ? model : nil,
       cloudModelEvidence: discovery.cloudModelObservations,
+      chatGPTPlan: chatGPT.planFact,
       egmState: egmState())
     let gate = FileImportPolishGate.readiness(
       provider: provider, facts: facts, hasUnsavedKeyDraft: false)

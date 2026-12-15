@@ -40,7 +40,7 @@ struct FileImportPolishGateTests {
         provider: provider, savedKey: .present,
         hasUnsavedKeyDraft: false, importOllamaModel: "", llmDiscovery: discovery,
         localPolishRuntimes: runtimes, egOneSize: .full, aiAvailability: availability,
-        setup: home.setup, savedKeyPresence: presence)
+        setup: home.setup, savedKeyPresence: presence, chatGPTPlan: nil)
     }
     #expect(liveGate(.openAI) == .ready)
     let admission = writer.admit(.openAI, settings: home.settings, surface: .dictation)
@@ -97,7 +97,7 @@ struct FileImportPolishGateTests {
       setup: world.home.setup, validationProvider: nil, cloudValidation: .idle,
       openAIKeySaved: nil, geminiKeySaved: nil, claudeKeySaved: nil,
       savedKeyPresence: SavedKeyPresence(), cloudVerdicts: [:], ollamaModel: "",
-      selectedCloudModel: nil, cloudModelEvidence: [:])
+      selectedCloudModel: nil, cloudModelEvidence: [:], chatGPTPlan: nil)
   }
 
   @Test("History offers every installed EG-1 size regardless of the default size")
@@ -117,7 +117,9 @@ struct FileImportPolishGateTests {
         keychainManager: world.home.keys,
         cacheDefaults: world.home.defaults, savedKeyPresence: presence,
         discoverModels: { _, _ in [] }),
-      savedKeys: presence, ollamaRemoteness: { _ in nil })
+      savedKeys: presence,
+      chatGPT: ChatGPTAccountStatus(settings: settings, fetchModels: { [] }),
+      ollamaRemoteness: { _ in nil })
     for surface in [HistoryRepolishRunner.Surface.dictation, .transcript] {
       #expect(Set(choices.available(for: surface).compactMap(\.egOneSize)) == [.full, .micro])
     }
@@ -180,10 +182,35 @@ struct FileImportPolishGateTests {
       FileImportPolishGate.readiness(
         provider: .egOne, savedKey: .absent, hasUnsavedKeyDraft: false, importOllamaModel: "",
         llmDiscovery: discovery, localPolishRuntimes: world.runtimes, egOneSize: size,
-        aiAvailability: availability, setup: world.home.setup, savedKeyPresence: presence)
+        aiAvailability: availability, setup: world.home.setup, savedKeyPresence: presence,
+        chatGPTPlan: nil)
     }
     #expect(gate(.mini) == .blocked(.needsSetup))
     #expect(gate(.full) == .ready)
+  }
+
+  // #5394: a ChatGPT user without a key could not import, or a key this mode ignores let them.
+  @Test("on ChatGPT plan the import gate asks for the sign-in, never for the API key")
+  @MainActor
+  func importGateFollowsTheChatGPTSession() throws {
+    let world = try Self.sizedWorld()
+    let presence = SavedKeyPresence()
+    let discovery = LLMModelDiscoveryCoordinator(
+      keychainManager: world.home.keys, cacheDefaults: world.home.defaults,
+      savedKeyPresence: presence, discoverModels: { _, _ in [] })
+    let availability = AIAvailabilityCoordinator(defaults: world.home.defaults)
+    func gate(
+      key: SavedKeyState, session: SavedKeyState, draft: Bool = false
+    ) -> FileImportPolishReadiness {
+      FileImportPolishGate.readiness(
+        provider: .openAI, savedKey: key, hasUnsavedKeyDraft: draft, importOllamaModel: "",
+        llmDiscovery: discovery, localPolishRuntimes: world.runtimes, egOneSize: .full,
+        aiAvailability: availability, setup: world.home.setup, savedKeyPresence: presence,
+        chatGPTPlan: ChatGPTPlanFact(session: session, signedOutByServer: false, revision: 1))
+    }
+    #expect(gate(key: .absent, session: .present) == .ready)
+    #expect(gate(key: .absent, session: .present, draft: true) == .ready)
+    #expect(gate(key: .present, session: .absent) == .blocked(.needsSetup))
   }
 
   /// Everything the gate reads, with the values that mean "healthy" so each test can name

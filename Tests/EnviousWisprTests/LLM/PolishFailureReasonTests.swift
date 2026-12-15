@@ -160,6 +160,8 @@ struct PolishFailureReasonTests {
   /// here too.
   private static let alwaysAlerting: Set<PolishFailureReason> = [
     .badRequest, .emptyResponse, .unknown, .apiKeyUnreadable, .timedOut,
+    // #5394: a ChatGPT sign-in we saved and then could not read.
+    .chatGPTSessionUnreadable,
   ]
   /// The one reason whose MEANING depends on where the provider runs: a model the
   /// user never pulled into Ollama is their setup; a cloud model our Picker offered
@@ -183,6 +185,8 @@ struct PolishFailureReasonTests {
     // declined to choose a hosted one for them. A configuration state, not a
     // defect, and the count is what tells us how often the refusal fires.
     .noModelSelected,
+    // #5394: the person's ChatGPT sign-in and the limits of their own plan.
+    .chatGPTSignInNeeded, .chatGPTSignedOut, .planLimitReached, .planNotEligible,
   ]
 
   @Test(
@@ -283,17 +287,18 @@ struct PolishFailureReasonTests {
     }
   }
 
-  /// Five reasons tell the user "AI polish skipped" — nothing is broken. Exactly two
-  /// of them still page us, and both are OURS despite the reassuring copy:
+  /// These reasons tell the user "AI polish skipped": nothing is broken. Three of them
+  /// still page us, and all three are OURS despite the reassuring copy:
   ///   - `timedOut` — the deadline it blew is a budget WE chose, so a spike means our
   ///     budget shrank or our prompt ballooned.
   ///   - `apiKeyUnreadable` — we stored a key and then could not read it back. Its
   ///     copy is deliberately identical to `apiKeyMissing` (re-entering the key fixes
   ///     both), but only this one is a defect.
-  /// The other three are the user's own situation and are counted only. Pinned so a
+  ///   - `chatGPTSessionUnreadable`: the same defect for a saved ChatGPT sign-in (#5394).
+  /// The rest are the user's own situation and are counted only. Pinned so a
   /// future tidy-up cannot collapse the notice and the channel into each other: they
   /// answer different questions — "is the user alarmed?" vs "is this our bug?"
-  @Test("the only reassuring-looking reasons that still page us are the two that are ours")
+  @Test("the only reassuring-looking reasons that still page us are the ones that are ours")
   func onlyOurOwnFailuresAlertAmongSkipNotices() {
     let skipNoticeReasons = PolishFailureReason.allCases.filter { $0.leadIn == .skipped }
     #expect(
@@ -305,12 +310,15 @@ struct PolishFailureReasonTests {
         // prefix from `ollamaPreflightSkipMessage` directly, so no runtime
         // test can catch a wrong `leadIn` here. Mutation-verified.
         .noModelSelected,
+        // #5394: sign in, or the plan has no room; nothing broke.
+        .chatGPTSignInNeeded, .chatGPTSignedOut, .chatGPTSessionUnreadable, .planLimitReached,
+        .planNotEligible,
       ])
 
     let alertingSkipNotices = skipNoticeReasons.filter {
       $0.telemetryChannel(provider: .openAI) == .alertingSentryError
     }
-    #expect(Set(alertingSkipNotices) == [.timedOut, .apiKeyUnreadable])
+    #expect(Set(alertingSkipNotices) == [.timedOut, .apiKeyUnreadable, .chatGPTSessionUnreadable])
   }
 
   /// The whole point, stated once: alerting is reserved for OUR bugs.
@@ -327,6 +335,7 @@ struct PolishFailureReasonTests {
     #expect(
       alerting == [
         .badRequest, .emptyResponse, .unknown, .apiKeyUnreadable, .timedOut,
+        .chatGPTSessionUnreadable,
         .modelUnavailable,  // cloud only; Ollama's is the user's un-pulled model
       ])
   }
@@ -1063,6 +1072,186 @@ struct PolishFailureReasonTests {
       (
         .unknown, .none, .failed,
         "AI polish failed: an unexpected error stopped it. Pasted without AI polish."
+      ),
+      (
+        .chatGPTSignInNeeded, .openAI, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .gemini, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .claude, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .ollama, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .appleIntelligence, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .egOne, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .egM, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .s1Mini, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignInNeeded, .none, .skipped,
+        "AI polish skipped: sign in with ChatGPT in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .openAI, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .gemini, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .claude, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .ollama, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .appleIntelligence, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .egOne, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .egM, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .s1Mini, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSignedOut, .none, .skipped,
+        "AI polish skipped: you were signed out of ChatGPT. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .openAI, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .gemini, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .claude, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .ollama, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .appleIntelligence, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .egOne, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .egM, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .s1Mini, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .chatGPTSessionUnreadable, .none, .skipped,
+        "AI polish skipped: your ChatGPT sign-in could not be read. Sign in again in Settings."
+      ),
+      (
+        .planLimitReached, .openAI, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .gemini, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .claude, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .ollama, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .appleIntelligence, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .egOne, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .egM, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .s1Mini, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planLimitReached, .none, .skipped,
+        "AI polish skipped: your ChatGPT plan limit is reached."
+      ),
+      (
+        .planNotEligible, .openAI, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .gemini, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .claude, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .ollama, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .appleIntelligence, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .egOne, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .egM, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .s1Mini, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
+      ),
+      (
+        .planNotEligible, .none, .skipped,
+        "AI polish skipped: this ChatGPT account can't use its plan here."
       ),
     ]
 

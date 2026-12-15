@@ -176,6 +176,25 @@ struct DualModePolishTelemetryTests {
       #expect(event.stringProps["latency_seconds"] == nil)
     }
 
+    @Test("openai_auth rides on a completed and a failed polish only when it was given")
+    func openAIAuthIsReported() async throws {
+      let waiter = TelemetryEventWaiter()
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        MainActor.assumeIsolated { waiter.record(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = nil }
+      TelemetryService.shared.llmPolishCompleted(
+        provider: "openAI", model: "m", result: "success", latencySeconds: 1,
+        openAIAuth: "chatgpt_plan")
+      let done = try await waiter.waitForEvent(named: "llm.polish_completed")
+      #expect(done.stringProps["openai_auth"] == "chatgpt_plan")
+      TelemetryService.shared.polishFailed(
+        provider: "openAI", model: "m", reason: "plan_limit_reached", isTimeout: false,
+        openAIAuth: nil)
+      let failed = try await waiter.waitForEvent(named: "llm.polish_failed")
+      #expect(failed.stringProps["openai_auth"] == nil)
+    }
+
     @Test("TelemetryService omits polish properties for cloud providers (nil params)")
     func telemetryServiceOmitsForCloudProvider() async throws {
       let waiter = TelemetryEventWaiter()

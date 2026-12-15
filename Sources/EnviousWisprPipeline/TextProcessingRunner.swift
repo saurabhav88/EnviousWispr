@@ -103,7 +103,10 @@ internal final class TextProcessingRunner {
   /// before the session terminal, so the frozen `lastTakeID` would still be nil here
   /// (or hold the PREVIOUS take). Same key, different read point from the completion
   /// events, and swapping them would mislabel one family or the other.
-  typealias RecordPolishFailed = @MainActor (String, String, String, Bool, String?, String?) -> Void
+  /// #5394: the last value is which OpenAI credential the polish used; nil for other providers.
+  typealias RecordPolishFailed = @MainActor (
+    String, String, String, Bool, String?, String?, OpenAIAuthMode?
+  ) -> Void
 
   /// Durable record that AI polish produced no accepted output under an
   /// explicit skip contract (#1055, #1271, #1305, #1448) — the AFM
@@ -150,7 +153,7 @@ internal final class TextProcessingRunner {
           category: category, stage: stage, extra: extra, tags: tags,
           fingerprintDetail: fingerprintDetail)
       },
-      recordPolishFailed: { provider, model, reason, isTimeout, takeID, modelSize in
+      recordPolishFailed: { provider, model, reason, isTimeout, takeID, modelSize, openAIAuth in
         // Sibling of LLMPolishStep's "LLM polish started" / "LLM polish completed"
         // crumbs; the distinct wording keeps this trail entry legible next to
         // theirs (they also carry `model`).
@@ -161,7 +164,7 @@ internal final class TextProcessingRunner {
         )
         TelemetryService.shared.polishFailed(
           provider: provider, model: model, reason: reason, isTimeout: isTimeout,
-          takeID: takeID, modelSize: modelSize)
+          takeID: takeID, modelSize: modelSize, openAIAuth: openAIAuth?.rawValue)
       },
       recordPolishSkipped: { provider, reason, takeID, modelSize in
         TelemetryService.shared.polishSkipped(
@@ -179,7 +182,7 @@ internal final class TextProcessingRunner {
     /// already has.
     static let silent = TelemetrySeams(
       captureError: { _, _, _, _, _, _ in },
-      recordPolishFailed: { _, _, _, _, _, _ in },
+      recordPolishFailed: { _, _, _, _, _, _, _ in },
       recordPolishSkipped: { _, _, _, _ in })
   }
 
@@ -645,7 +648,8 @@ internal final class TextProcessingRunner {
             // SUBSET below, not the record itself.
             recordPolishFailed(
               provider.rawValue, model, reason.telemetryTag, isTimeout, context.takeID,
-              sizeForTelemetry(provider))
+              sizeForTelemetry(provider),
+              provider == .openAI ? (step as? LLMPolishStep)?.openAIAuth : nil)
             // #1446: alert only where a spike could plausibly mean WE regressed.
             // A user out of credits, over quota, with no key, or with Ollama shut
             // down is not a defect: those reasons are counted, never paged. The
@@ -688,7 +692,7 @@ internal final class TextProcessingRunner {
             // `isAppleIntelligencePolishTimeout` above.
             recordPolishFailed(
               LLMProvider.appleIntelligence.rawValue, model,
-              PolishFailureReason.from(error).telemetryTag, isTimeout, context.takeID, nil)
+              PolishFailureReason.from(error).telemetryTag, isTimeout, context.takeID, nil, nil)
           } else {
             // No polish-provider snapshot: a non-LLMPolishStep surfacing step
             // (only reachable in tests; production's sole `.surface` step is
@@ -868,10 +872,12 @@ internal final class TextProcessingRunner {
     }
     switch llmError {
     case .cloudModelNotSelected: return .cloudNoModel
-    case .classified(.apiKeyMissing): return .cloudKeyMissing
-    case .classified(.apiKeyUnreadable): return .cloudKeyUnreadable
+    case .classified(.apiKeyMissing), .classified(.chatGPTSignInNeeded): return .cloudKeyMissing
+    case .classified(.apiKeyUnreadable), .classified(.chatGPTSessionUnreadable):
+      return .cloudKeyUnreadable
     case .invalidAPIKey: return .cloudKeyRejected
-    case .classified(.apiKeyRejected): return .cloudKeyRejectedClassified
+    case .classified(.apiKeyRejected), .classified(.chatGPTSignedOut):
+      return .cloudKeyRejectedClassified
     case .localEngineSkipped(.notReady, _), .egOneSkipped(.notReady): return .localEngineNotReady
     case .localEngineSkipped(.downloadPending, _), .egOneSkipped(.downloadPending):
       return .localEngineDownloadPending

@@ -193,8 +193,10 @@ public final class LLMNetworkSession: Sendable {
   /// duplicated at the three call sites.
   public func preWarmModel(
     provider: LLMProvider, model: String, keychainManager: KeychainManager,
-    cloudModelList: CloudModelList?
+    cloudModelList: CloudModelList?, openAIAuth: OpenAIAuthMode = .apiKey
   ) {
+    // #5394: a warm-up would spend the person's ChatGPT plan allowance, so plan takes send none.
+    if provider == .openAI, openAIAuth == .chatGPTPlan { return }
     // #2093: FIRST, before key lookup, request construction, state mutation or
     // telemetry. A Gemini caller must leave this function having touched
     // nothing — that is what makes "removing Gemini's warm-up cannot affect

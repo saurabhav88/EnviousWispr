@@ -141,16 +141,18 @@ public enum MeetingSummaryProviders {
   /// the thinking value polish would send (Claude's thinking part comes from its connector,
   /// `claudeRequestShape`).
   static func hostedConfig(
-    _ provider: LLMProvider, model: String, keyID: String, list: CloudModelList?
+    _ provider: LLMProvider, model: String, keyID: String, list: CloudModelList?,
+    openAIAuth: OpenAIAuthMode = .apiKey
   ) -> LLMProviderConfig {
     let thinking =
       provider == .claude
       ? nil : provider.modelCapabilities(model: model, list: list).thinkingControl.resolved
     return LLMProviderConfig(
-      model: model, apiKeyKeychainId: keyID,
+      model: model,
+      apiKeyKeychainId: provider == .openAI && openAIAuth == .chatGPTPlan ? nil : keyID,
       outputTokens: .capped(hostedOutputTokens(provider, model: model, list: list)),
       temperature: 0,
-      thinking: thinking, maxRetries: 0)
+      thinking: thinking, maxRetries: 0, openAIAuth: provider == .openAI ? openAIAuth : .apiKey)
   }
 
   /// The call for `provider` and `model`, or why there is none. Ollama is asked first for its
@@ -160,7 +162,7 @@ public enum MeetingSummaryProviders {
   /// planning reserve, the request config and the connector all read it.
   public static func prepare(
     provider: LLMProvider, model: String, cloudModelList: CloudModelList?,
-    keychain: KeychainManager,
+    keychain: KeychainManager, openAIAuth: OpenAIAuthMode = .apiKey,
     ollamaReadiness: @Sendable (String) async -> OllamaReadiness = {
       await OllamaConnector().preflightReadiness(model: $0)
     },
@@ -192,7 +194,8 @@ public enum MeetingSummaryProviders {
             ClaudeConnector(keychainManager: keychain, cloudModelList: cloudModelList)
           )
         }
-      let config = hostedConfig(provider, model: model, keyID: keyID, list: cloudModelList)
+      let config = hostedConfig(
+        provider, model: model, keyID: keyID, list: cloudModelList, openAIAuth: openAIAuth)
       return .success(
         Prepared(
           execution: .hosted,

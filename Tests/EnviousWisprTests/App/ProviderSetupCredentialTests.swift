@@ -579,8 +579,11 @@ struct ProviderSetupCredentialOwnershipTests {
   @Test("only the credential writer stores or deletes an API key through KeychainManager")
   func oneOwnerForKeyWrites() throws {
     let found = try Self.calls(named: ["store", "delete"])
-    // KeychainManager's own implementation forwards to its storage backends.
-    let outside = found.filter { $0.0 != "KeychainManager.swift" }
+    // KeychainManager's own implementation forwards to its storage backends. The ChatGPT session
+    // store writes only its own sign-in record, never an API key (#5394).
+    let outside = found.filter {
+      ["KeychainManager.swift", "ChatGPTSessionStore.swift"].contains($0.0) == false
+    }
     #expect(Set(outside.map(\.0)) == ["CredentialWriter.swift"], "callers: \(outside)")
   }
 }

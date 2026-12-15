@@ -130,6 +130,10 @@ public struct TextProcessingContext: Sendable {
   /// with `polishLocalDecode` after a completed polish. nil when none was asked or on a bypass.
   public var polishFastOutcome: FastPolishOutcome?
 
+  /// #5394: which OpenAI credential polished this text, stamped beside `polishFastOutcome`; nil
+  /// for every other provider and on a bypass.
+  public var polishOpenAIAuth: OpenAIAuthMode?
+
   /// True when `LLMPolishStep` DECLINED to send this text — a bypass, not a
   /// failure (#2648).
   ///

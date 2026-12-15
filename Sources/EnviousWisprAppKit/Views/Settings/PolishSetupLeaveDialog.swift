@@ -280,6 +280,8 @@ struct PolishSetupLeaveDialogContent: Equatable {
       return keyNotSaved
         ? Copy.keyNotSaved(provider.displayName) : Copy.addKey(provider.displayName, scope)
     case .cloudKeyRejected(let provider): return Copy.keyRejected(provider.displayName)
+    case .chatGPTSignInNeeded: return Copy.signInWithChatGPT(scope)
+    case .chatGPTSignedOut: return Copy.signedOutOfChatGPT
     case .ollamaNotInstalled: return Copy.installOllama(scope)
     case .ollamaNotRunning: return Copy.startOllama(scope)
     case .ollamaNoModel: return Copy.chooseOllamaModel(scope)
@@ -318,7 +320,8 @@ struct PolishSetupLeaveDialogContent: Equatable {
     // #3988: never raised on leaving (the monitor refuses it); one copy owner if it ever is.
     case .localEngineStoppedOutside:
       return PolishSetupSurfaceCopy.outsideStopTitle
-    case .cloudKeyMissing, .cloudKeyRejected, .ollamaNotInstalled, .ollamaNotRunning,
+    case .cloudKeyMissing, .cloudKeyRejected, .chatGPTSignInNeeded, .chatGPTSignedOut,
+      .ollamaNotInstalled, .ollamaNotRunning,
       .ollamaNoModel, .ollamaModelNotInstalled, .localEngineNotDownloaded,
       .localEngineDownloadPaused, .localEngineUpdatePaused, .localEngineFailed, .appleUnavailable,
       .cloudNoModel, .cloudModelUnavailable:
@@ -334,7 +337,8 @@ struct PolishSetupLeaveDialogContent: Equatable {
     case .appleModelNotReady: return Copy.appleNotReadyMessage(scope)
     case .localEngineStoppedOutside(_, let stop):
       return PolishSetupSurfaceCopy.outsideStopNotice(stop)
-    case .localEngineDownloading, .cloudKeyMissing, .cloudKeyRejected, .ollamaNotInstalled,
+    case .localEngineDownloading, .cloudKeyMissing, .cloudKeyRejected, .chatGPTSignInNeeded,
+      .chatGPTSignedOut, .ollamaNotInstalled,
       .ollamaNotRunning, .ollamaNoModel, .ollamaModelNotInstalled, .localEngineNotDownloaded,
       .localEngineDownloadPaused, .localEngineUpdatePaused, .localEngineFailed, .appleUnavailable,
       .cloudNoModel, .cloudModelUnavailable:
@@ -399,6 +403,24 @@ struct PolishSetupLeaveDialogContent: Equatable {
       String(
         localized: "\(provider) did not accept your API key.",
         comment: "AI Polish, leave pop-up reason. %@ is a provider name, such as OpenAI.")
+    }
+    static func signInWithChatGPT(_ scope: PolishSetupScope) -> String {
+      switch scope {
+      case .dictation:
+        String(
+          localized: "Sign in with ChatGPT to use AI polish.",
+          comment: "AI Polish, leave pop-up reason. ChatGPT is a product name; keep it.")
+      case .meetingSummary:
+        String(
+          localized: "Sign in with ChatGPT to write meeting summaries.",
+          comment:
+            "EnviousMeet Summaries tab, leave pop-up reason. ChatGPT is a product name; keep it.")
+      }
+    }
+    static var signedOutOfChatGPT: String {
+      String(
+        localized: "You were signed out of ChatGPT.",
+        comment: "AI Polish, leave pop-up reason. ChatGPT is a product name; keep it.")
     }
     static func installOllama(_ scope: PolishSetupScope) -> String {
       switch scope {

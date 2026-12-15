@@ -172,8 +172,12 @@ enum PolishSetupSurfaceCopy {
     let provider = take.context.provider
     let problem: PolishSetupProblem
     switch take.setupProblem {
-    case .cloudKeyMissing: problem = .cloudKeyMissing(provider)
-    case .cloudKeyRejected: problem = .cloudKeyRejected(provider)
+    case .cloudKeyMissing:
+      problem =
+        take.context.openAIAuth == .chatGPTPlan ? .chatGPTSignInNeeded : .cloudKeyMissing(provider)
+    case .cloudKeyRejected:
+      problem =
+        take.context.openAIAuth == .chatGPTPlan ? .chatGPTSignedOut : .cloudKeyRejected(provider)
     case .cloudNoModel: problem = .cloudNoModel(provider)
     case .cloudModelUnavailable: problem = .cloudModelUnavailable(provider, take.context.model)
     default: return shortReason(for: take)
@@ -196,6 +200,18 @@ enum PolishSetupSurfaceCopy {
       return String(
         localized: "\(provider.displayName) did not accept your API key",
         comment: "Short reason, no full stop. %@ is a provider name, such as OpenAI.")
+    case .chatGPTSignInNeeded:
+      return String(
+        localized: "sign in with ChatGPT to use OpenAI",
+        comment:
+          "Short reason, no full stop, starts lower case after a colon. ChatGPT and OpenAI are names; keep them."
+      )
+    case .chatGPTSignedOut:
+      return String(
+        localized: "you were signed out of ChatGPT",
+        comment:
+          "Short reason, no full stop, starts lower case after a colon. ChatGPT is a product name; keep it."
+      )
     case .ollamaNotInstalled:
       return String(
         localized: "Ollama is not installed",

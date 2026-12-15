@@ -444,7 +444,8 @@ enum MeetingWiring {
             return .failure(.notForSummaries)
           }
           return await MeetingSummaryProviders.prepare(
-            provider: provider, model: model, cloudModelList: cloudModelList, keychain: keychain)
+            provider: provider, model: model, cloudModelList: cloudModelList, keychain: keychain,
+            openAIAuth: settings.openAIAuthMode)
         },
         visibleTranscript: {
           [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in

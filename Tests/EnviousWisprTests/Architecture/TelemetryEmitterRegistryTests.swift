@@ -349,8 +349,11 @@ struct TelemetryEmitterRegistryTests {
   /// #5393: `llmPolishCompleted` gained `fastPolish:` (existing single site, same per-take
   /// cadence; closed labels `served`, `not_served`, `refused` in `fast_polish`, omitted when no
   /// Faster polish request was made; no content, zero new rows).
+  /// #5394: two new events, `chatgpt.sign_in_completed` and `chatgpt.signed_out` (per user action,
+  /// one site each, closed labels and a duration, no account data). `llmPolishCompleted` and
+  /// `polishFailed` gained `openAIAuth:` (`openai_auth`, OpenAI only, same single sites and cadence).
   static let sitesFingerprint =
-    "050e099483ed4eaf26b79cb10550bb94d4858751808f254728d9bd8fa11afc77"
+    "e888f8a4bd8817ac770c25dff264be8cad7228fff468c4aac925d87c4b6d9093"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

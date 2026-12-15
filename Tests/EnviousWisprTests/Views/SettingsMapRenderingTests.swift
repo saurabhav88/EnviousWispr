@@ -433,6 +433,7 @@ struct SettingsMapRenderingTests {
               discoverModels: { _, _ in [] })
           )
           .environment(SavedKeyPresence())
+          .environment(ChatGPTAccountStatus(settings: settings, fetchModels: { [] }))
           .environment(egOne).environment(LocalPolishRuntimeSet(egOne: egOne, s1Mini: s1))
           .environment(\.keychainManager, keys))
     }

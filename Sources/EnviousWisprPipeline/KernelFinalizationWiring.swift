@@ -114,6 +114,8 @@ final class KernelFinalizationOutcome {
   var polishLocalDecode: LocalDecodeStats?
   /// #5393: carried straight through from the context, like `polishLocalDecode`.
   var polishFastOutcome: FastPolishOutcome?
+  /// #5394: carried straight through from the context, like `polishFastOutcome`.
+  var polishOpenAIAuth: OpenAIAuthMode?
   /// #3195: whether a completed live Apple polish used the session prepared at
   /// key-up, and the take it belongs to (the driver reports it only when that take
   /// is the concluded one). Carried straight through from the context.
@@ -788,6 +790,7 @@ struct KernelFinalizationWiring {
       outcome.polishModelSize = ctx.polishModelSize
       outcome.polishLocalDecode = ctx.polishLocalDecode
       outcome.polishFastOutcome = ctx.polishFastOutcome
+      outcome.polishOpenAIAuth = ctx.polishOpenAIAuth
       outcome.afmPrewarmOutcome = ctx.afmPrewarmOutcome
       outcome.afmPrewarmTakeID = ctx.afmPrewarmOutcome == nil ? nil : ctx.takeID
       outcome.polishNotice = result.polishNotice
@@ -848,6 +851,7 @@ struct KernelFinalizationWiring {
         outcome.polishLocalDecode = nil
         // #5393: same reason: the fast-lane outcome describes an answer nobody received.
         outcome.polishFastOutcome = nil
+        outcome.polishOpenAIAuth = nil
         // #3195: same reason; the rejected polish reports no prewarm outcome.
         outcome.afmPrewarmOutcome = nil
         outcome.afmPrewarmTakeID = nil
@@ -2038,6 +2042,7 @@ struct KernelFinalizationWiring {
       polishModelSize: outcome.polishModelSize,
       polishLocalDecode: outcome.polishLocalDecode,
       polishFastOutcome: outcome.polishFastOutcome,
+      polishOpenAIAuth: outcome.polishOpenAIAuth,
       // #3038: same transport as `polishRanRemote`: stamped by `LLMPolishStep`, cleared by the
       // two non-validator fallbacks above, projected here without another policy.
       polishValidatorGuard: outcome.polishValidatorGuard,
