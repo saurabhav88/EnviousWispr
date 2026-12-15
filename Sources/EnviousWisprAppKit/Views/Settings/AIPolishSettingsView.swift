@@ -152,11 +152,10 @@ enum AIPolishModelClassifier {
   static let positives: Set<String> = ["mini", "nano", "flash", "haiku", "lite"]
 
   // #2602 added "omni". `gemini-omni-1.1-flash` and `gemini-omni-flash-preview`
-  // are flash-named and would read as good cleanup models. Both answer the
-  // discovery probe with HTTP 400 (measured 2026-09-02), so `groups(from:)`
-  // sends them to `locked` and they never reach this function today — this is
-  // classifier hygiene, not a live fix, and it keeps the rule identical to the
-  // Android port of it.
+  // are flash-named and would read as good cleanup models. Discovery now drops
+  // every `omni` id (`LLMModelDiscovery.excludePatterns`, #4398), so they never
+  // reach this function — this is classifier hygiene, and it keeps the rule
+  // identical to the Android port of it.
   static let disqualifiers: Set<String> = [
     "realtime", "audio", "native", "live",
     "tts", "image", "search", "transcribe", "banana", "codex", "omni",

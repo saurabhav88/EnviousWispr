@@ -37,11 +37,15 @@ public struct LLMModelDiscovery: Sendable {
   static let audioInputPatterns = ["transcribe", "audio"]
 
   /// Exclusion patterns for model IDs that aren't useful for transcript polishing.
+  ///
+  /// #4398: the Gemini `omni` and `antigravity` ids advertise `generateContent`, then reject
+  /// every approved polish request; OpenAI's `gpt-live` ids answer that the model is not
+  /// available. Remove a pattern if a model it matches starts to accept a text polish request.
   static let excludePatterns =
     [
       "tts", "image", "robotics", "computer-use", "deep-research",
       "gemma", "exp-", "embedding", "aqa", "vision", "nano-banana",
-      "lyria",
+      "lyria", "omni", "antigravity", "gpt-live",
     ] + audioInputPatterns
 
   /// #4353 G5: an audio-input model id (`gemini-3.5-transcribe`, `gpt-4o-audio-preview`), which
