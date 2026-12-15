@@ -1076,7 +1076,9 @@ def old_three():
 
 
 def dfr(events, tags=TAGS_263, **kw):
-    return df(events, **{"policy_version": 2, "refs_ok": True, "release_tags": tags, **kw})
+    events = [{"eventID": f"e{i}", **e} for i, e in enumerate(events)]
+    return df(events, **{"policy_version": 2, "refs_ok": True, "release_tags": tags,
+                         "issue_event_count": len(events), **kw})
 
 
 def test_freeze_not_on_the_newest_release_is_a_digest_line():
@@ -1106,6 +1108,14 @@ def test_freeze_old_release_needs_proof_or_it_files():
                {"events_truncated": True, "issue_user_count": 3}, {"events_truncated": None}):
         assert dfr(old_three(), **kw)["verdict"] == "freeze-many-users", kw
     assert df(old_three())["verdict"] == "freeze-many-users"   # the old prompt sends neither
+    # Sentry holds an event the pages did not return, or a page repeated one
+    for count in (4, 2, None, True, "unknown"):
+        assert dfr(old_three(), issue_event_count=count)["verdict"] == "freeze-many-users", count
+    assert dfr(old_three(), issue_event_count="3")["verdict"] == "freeze-old-release"
+    for bad in ("e0", None, ""):
+        evs = old_three()
+        evs[1]["eventID"] = bad
+        assert dfr(evs)["verdict"] == "freeze-many-users", bad
     # a release with no tag, or two sources that disagree, is doubt
     assert dfr(old_three() + [appfreeze("2.5.0", "d")])["verdict"] == "freeze-many-users"
     clash = appfreeze("2.6.2", "d")
@@ -1131,7 +1141,8 @@ def test_freeze_prompt_wires_the_newest_release_check():
     body = prompt.split("-->", 1)[1]
     step = body.split("**1.5. Freeze gate")[1].split("**2.")[0]
     for key in ('"refs_ok": refs_ok', '"release_tags": tags', "/tmp/tik-refs.txt",
-                "/tmp/tik-release-tags.txt", "`freeze-old-release`", "`newest_release`"):
+                "/tmp/tik-release-tags.txt", "`freeze-old-release`", "`newest_release`",
+                '"issue_event_count": int(count)', "re-read AFTER the last page"):
         assert key in step, key
     assert "`old release freeze {shortId}: {prod_users} users on" in body
 

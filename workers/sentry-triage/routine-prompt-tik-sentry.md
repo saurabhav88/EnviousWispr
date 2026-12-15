@@ -373,9 +373,9 @@ Use numeric `id`, not `shortId`. The response's `entries[]` has a `type: "except
 **How to call the helper (large input).** A full event is about 240 KB and a page of ten about 2.4 MB, far past a shell argument limit (one `echo '...'` argument fails with `Argument list too long`). NEVER put event JSON in a command line. Save each Sentry response body to a file and build the helper input on disk, then feed it on stdin:
 ```bash
 # FILES = the saved event/page bodies (JSON object for one event, JSON list for a page)
-python3 - "$ISSUE_LEVEL" "$ISSUE_USER_COUNT" "$EVENTS_TRUNCATED" "$EVENTS_UNREADABLE" /tmp/tik-freeze-{shortId}-*.json > /tmp/tik-freeze-input.json <<'PY'
+python3 - "$ISSUE_LEVEL" "$ISSUE_USER_COUNT" "$ISSUE_EVENT_COUNT" "$EVENTS_TRUNCATED" "$EVENTS_UNREADABLE" /tmp/tik-freeze-{shortId}-*.json > /tmp/tik-freeze-input.json <<'PY'
 import json, sys
-level, users, trunc, unreadable, *files = sys.argv[1:]
+level, users, count, trunc, unreadable, *files = sys.argv[1:]
 events = []
 for f in sorted(files):
     d = json.load(open(f))
@@ -388,12 +388,14 @@ except OSError:
 print(json.dumps({"policy_version": 2, "refs_ok": refs_ok, "release_tags": tags,
                   "events": events, "events_truncated": trunc == "true",
                   "events_unreadable": unreadable == "true", "issue_level": level,
-                  "issue_user_count": int(users) if users.isdigit() else None}))
+                  "issue_user_count": int(users) if users.isdigit() else None,
+                  "issue_event_count": int(count) if count.isdigit() else None}))
 PY
 python3 workers/sentry-triage/tik_eligibility.py --freeze < /tmp/tik-freeze-input.json
 ```
 If a file cannot be read or parsed, call with `EVENTS_UNREADABLE=true` (the helper then returns `score`). Delete the `/tmp/tik-freeze-*` files after each fingerprint.
 `ISSUE_USER_COUNT` is the Sentry issue aggregate `userCount` (digits only; anything else passes as unknown, which the helper treats as "enough users").
+`ISSUE_EVENT_COUNT` is the Sentry issue's own `count`, re-read AFTER the last page of item 1 with the Path A step 1 curl recipe on `https://us.sentry.io/api/0/organizations/envious-labs-llc/issues/{id}/` (digits only; pass `unknown` on the first look, a non-200, non-JSON or a missing field). The helper keeps the filing unless it equals the number of events read.
 0. **Cheap first look.** Run the helper on the latest event alone first (the step 1 event body saved to `/tmp/tik-freeze-{shortId}-0.json`, `EVENTS_TRUNCATED=true`). Of the `score` results, only verdict `score-as-today` is final (a crash, a non-freeze event, anything doubtful): skip the fetch below and continue Path A as `score`. Every other result (`route-freeze`, `digest-freeze`, `freeze-many-users`, which the aggregate user count decided and which may include developers, or `freeze-dev-only-unconfirmed`, development freezes not yet proven complete) goes on to fetch the full sample (a page of full events is about 2.4 MB, so crashes must not pay for ten).
 1. Fetch the events list with stacks: `.../organizations/envious-labs-llc/issues/{id}/events/?full=true` (Sentry returns at most 10 full events per page whatever `per_page` says, so this is 10 pages for 100 events). Follow the `Link:` header's `rel="next"` entry ONLY when it has `results="true"` (a last page can still carry a `next` entry with `results="false"`; stop there). Stop after 10 pages (100 events). Save each page as `/tmp/tik-freeze-{shortId}-1.json`, `-2.json` ... (single digits sort correctly up to page 9; name page 10 `-A.json`, and delete the step 0 file so the sample is the pages only). Before the fetch set `EVENTS_TRUNCATED=false` (the first look's `true` does not carry over), then set `EVENTS_TRUNCATED=true` when the cap leaves more results. A page that fails or is not JSON sets `EVENTS_UNREADABLE=true`.
 2. Run the helper from the snippet above on the saved pages (`issue_level` is the Sentry aggregate `level` Step 5 reads). It returns `{verdict, family, severity_cap, reason, event_count, prod_users, release}`; `family` is `route-freeze`, `digest-freeze` or `score`. `release` is the newest event's release tag, or null. Verdict `freeze-old-release` adds `old_releases` and `newest_release`.

@@ -942,12 +942,14 @@ def _decide_freeze_core(data: dict) -> dict:
     issue_level = data.get("issue_level")
     v2 = _policy_v2(data)
     prod_keys, prod_anon, prod_events, any_app = set(), 0, 0, False
+    prod = []
     for i, e in enumerate(events):
         why, build, app_frame = _freeze_event(e, issue_level, v2=v2)
         if why is not None:
             return _out_freeze("score-as-today", f"event {i}: {why}", len(events))
         if build == "production":
             prod_events += 1
+            prod.append(e)
             any_app = any_app or app_frame
             key = _freeze_user_key(e)
             if key is None:
@@ -982,7 +984,7 @@ def _decide_freeze_core(data: dict) -> dict:
         return _out_freeze("freeze-few-users",
                            f"every event is a freeze; {users} production user(s), under "
                            f"{FREEZE_OWN_ISSUE_MIN_PROD_USERS}", n, seen)
-    old = None if truncated else _freeze_old_releases(data)
+    old = _freeze_old_releases(data, prod)
     if old:
         releases, newest = old
         out = _out_freeze("freeze-old-release",
@@ -995,25 +997,22 @@ def _decide_freeze_core(data: dict) -> dict:
                        seen)
 
 
-def _freeze_old_releases(data: dict):
+def _freeze_old_releases(data: dict, prod_events: list):
     """([release tags seen], newest tag) when EVERY production event is on a release
     older than the newest stable tag, else None (the freeze scores as before).
 
     Opt-in by input: without `refs_ok: true` and a readable `release_tags` list the
     gate answers as before, so a merged helper changes nothing until the prompt that
-    sends them is deployed. A release that is missing, conflicting or not a known tag
-    is doubt, and doubt files. Development events never count."""
-    if data.get("refs_ok") is not True:
+    sends them is deployed. An event list not proven complete, or a release that is
+    missing, conflicting or not a known tag, is doubt, and doubt files."""
+    if data.get("refs_ok") is not True or _incomplete_event_list(data) is not None:
         return None
     catalog = _tag_catalog(data.get("release_tags"))
     if not catalog:
         return None
     tags = {t for _, t in catalog}
-    v2 = _policy_v2(data)
     seen = set()
-    for e in data["events"]:
-        if _freeze_build(e, v2=v2, metrickit=v2 and _is_metrickit_hang(e)) != "production":
-            continue
+    for e in prod_events:
         rel = _v3_release(e, tags)
         if rel is None:
             return None
@@ -1531,14 +1530,14 @@ def _v3_release(raw: dict, catalog_tags: set):
     return tag if tag in catalog_tags else None
 
 
-def _v3_cohort(data: dict, catalog):
-    """[(level, release tag)] for every proven-production non-synthetic event, or
-    (None, reason) when the shared v3 eligibility fails (plan §3.0)."""
+def _incomplete_event_list(data: dict) -> str | None:
+    """Why `events` is not proven to be EVERY event of the Sentry issue, or None when it
+    is. Shared by step 6.6 and the freeze gate's newest-release check."""
     if data.get("events_truncated") is not False:
-        return None, "event list not stated complete (JSON false)"
+        return "event list not stated complete (JSON false)"
     raw = data.get("events")
     if not isinstance(raw, list) or not raw:
-        return None, "no readable events"
+        return "no readable events"
     # Reading the last page does not prove Sentry returned every event; the Sentry
     # issue's own `count` must equal the events we hold (codex review r10).
     cnt = data.get("issue_event_count")
@@ -1547,9 +1546,19 @@ def _v3_cohort(data: dict, catalog):
     ids = [e.get("eventID") if isinstance(e, dict) else None for e in raw]
     if not all(isinstance(i, str) and i.strip() for i in ids) or len(set(ids)) != len(ids):
         # offset pages can repeat one event and drop another (codex review r11)
-        return None, "an event id is missing or repeated"
+        return "an event id is missing or repeated"
     if not (isinstance(cnt, int) and not isinstance(cnt, bool)) or cnt != len(raw):
-        return None, "Sentry's event count does not match the events read"
+        return "Sentry's event count does not match the events read"
+    return None
+
+
+def _v3_cohort(data: dict, catalog):
+    """[(level, release tag)] for every proven-production non-synthetic event, or
+    (None, reason) when the shared v3 eligibility fails (plan §3.0)."""
+    why = _incomplete_event_list(data)
+    if why is not None:
+        return None, why
+    raw = data["events"]
     tags = {t for _, t in catalog}
     cohort = []
     for e in raw:
