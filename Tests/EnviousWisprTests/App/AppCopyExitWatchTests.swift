@@ -15,6 +15,8 @@ struct AppCopyExitWatchTests {
     let copy = Process()
     copy.executableURL = URL(fileURLWithPath: "/bin/cat")
     copy.standardInput = Pipe()
+    let reaped = BoundedWait.Signal()
+    copy.terminationHandler = { _ in reaped.fire() }
     try copy.run()
     defer { if copy.isRunning { copy.terminate() } }
     let pid = copy.processIdentifier
@@ -35,7 +37,7 @@ struct AppCopyExitWatchTests {
     #expect(await watch.otherCopyRunning(), "a second check does not watch the copy twice")
     copy.terminate()
     try await BoundedWait.until(exited)
-    copy.waitUntilExit()
+    try await BoundedWait.until(reaped)
     #expect(await watch.otherCopyRunning() == false, "still listed, but its process is gone")
     #expect(exits.withLock { $0 } == 1)
     #expect(lookedUpOnMain.withLock { $0 } == [false, false, false])
