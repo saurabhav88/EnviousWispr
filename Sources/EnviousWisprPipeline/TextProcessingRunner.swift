@@ -635,7 +635,8 @@ internal final class TextProcessingRunner {
               reason.meansCloudModelUnavailable(provider: provider, model: attempted)
             {
               polishNotice = PolishNotice(
-                leadIn: .failed, text: CloudModelNoticeCopy.noLongerWorks(attempted))
+                leadIn: .failed,
+                text: CloudModelNoticeCopy.noLongerWorks(attempted, provider: provider))
             } else {
               polishNotice = reason.notice(provider: provider, claimsPaste: claimsPaste)
             }

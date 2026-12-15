@@ -184,7 +184,8 @@ struct HistoryPolishMenu: View {
 extension HistoryPolishChoice {
   var title: String {
     switch provider {
-    case .openAI, .gemini, .claude, .ollama: model
+    case .openAI, .gemini, .claude, .ollama:
+      ModelDisplayName.name(for: model, provider: provider)
     default: PolishSetupSurfaceCopy.engineName(provider, egOneSize: egOneSize)
     }
   }

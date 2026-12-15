@@ -66,29 +66,29 @@ struct BackendMetadataTests {
     #expect(bm.llmLabel == expected)
   }
 
-  @Test("llmLabel: unknown model ID returns the raw ID")
-  func llmLabelUnknownModelReturnsRawID() {
+  @Test("llmLabel: an unlisted cloud model still reads as a name (#5407)")
+  func llmLabelUnlistedModelReadsAsAName() {
     let bm = makeBackendMetadata()
     bm.settings.llmProvider = .gemini
     bm.settings.llmModel = "gemini-future-model"
     bm.llmDiscovery.discoveredModels = []
-    #expect(bm.llmLabel == "gemini-future-model")
+    #expect(bm.llmLabel == "Gemini Future Model")
   }
 
-  @Test("llmLabel: discovered model returns its displayName")
-  func llmLabelDiscoveredModelReturnsDisplayName() {
+  @Test("llmLabel: a name saved by discovery never replaces the clean name (#5407)")
+  func llmLabelIgnoresDiscoveredName() {
     let bm = makeBackendMetadata()
     bm.settings.llmProvider = .openAI
     bm.settings.llmModel = "gpt-4o-mini"
     bm.llmDiscovery.discoveredModels = [
       LLMModelInfo(
         id: "gpt-4o-mini",
-        displayName: "GPT-4o Mini",
+        displayName: "Gpt 4o Mini",
         provider: .openAI,
         availability: .available,
         isRemote: false)
     ]
-    #expect(bm.llmLabel == "GPT-4o Mini")
+    #expect(bm.llmLabel == "GPT-4o mini")
   }
 
   @Test("llmLabel: Ollama provider reads ollamaModel, not llmModel")
@@ -111,29 +111,29 @@ struct BackendMetadataTests {
     #expect(bm.polishLabel == "Off")
   }
 
-  @Test("polishLabel: discovered cloud model returns its displayName")
-  func polishLabelDiscoveredModelReturnsDisplayName() {
+  @Test("polishLabel: a name saved by discovery never replaces the clean name (#5407)")
+  func polishLabelIgnoresDiscoveredName() {
     let bm = makeBackendMetadata()
     bm.settings.llmProvider = .openAI
     bm.settings.llmModel = "gpt-4o-mini"
     bm.llmDiscovery.discoveredModels = [
       LLMModelInfo(
         id: "gpt-4o-mini",
-        displayName: "GPT-4o Mini",
+        displayName: "Gpt 4o Mini",
         provider: .openAI,
         availability: .available,
         isRemote: false)
     ]
-    #expect(bm.polishLabel == "GPT-4o Mini")
+    #expect(bm.polishLabel == "GPT-4o mini")
   }
 
-  @Test("polishLabel: cloud model before discovery returns the raw ID")
-  func polishLabelPreDiscoveryReturnsRawID() {
+  @Test("polishLabel: a cloud model before discovery has its clean name (#5407)")
+  func polishLabelPreDiscoveryHasCleanName() {
     let bm = makeBackendMetadata()
     bm.settings.llmProvider = .gemini
     bm.settings.llmModel = "gemini-2.0-flash"
     bm.llmDiscovery.discoveredModels = []
-    #expect(bm.polishLabel == "gemini-2.0-flash")
+    #expect(bm.polishLabel == "Gemini 2.0 Flash")
   }
 
   /// #2649 (cloud review): the sidebar fell through to the raw model id and

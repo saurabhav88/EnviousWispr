@@ -52,6 +52,8 @@ enum FasterPolishCopy {
   /// model menu shows.
   static func fastModels(_ provider: LLMProvider, list: CloudModelList?) -> [String] {
     (list?.models ?? []).filter { $0.provider == provider && $0.fastMode && !$0.hidden }
-      .map { $0.displayName ?? $0.id }
+      .map {
+        CloudModelPresentation.label(for: $0.id, provider: provider, models: [], list: list)
+      }
   }
 }

@@ -1696,7 +1696,7 @@
       }
     },
     "%@ is no longer available with your key. Choose another." : {
-      "comment" : "AI Polish, under the model menu: the chosen cloud AI model is not available for the saved API key. %@ is a model id, such as gpt-4o-mini; keep it as is.",
+      "comment" : "AI Polish, under the model menu: the chosen cloud AI model is not available for the saved API key. %@ is a model name, such as GPT-4o mini; keep it as is.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2260,7 +2260,7 @@
       }
     },
     "%@ no longer works" : {
-      "comment" : "Short reason, no full stop: the chosen cloud AI model stopped working. %@ is a model id, such as gpt-4o-mini; keep it as is.",
+      "comment" : "Short reason, no full stop: the chosen cloud AI model stopped working. %@ is a model name, such as GPT-4o mini; keep it as is.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2283,7 +2283,7 @@
       }
     },
     "%@ no longer works." : {
-      "comment" : "Card after a dictation, title: the chosen cloud AI model stopped working. %@ is a model id, such as gpt-4o-mini; keep it as is.",
+      "comment" : "Card after a dictation, title: the chosen cloud AI model stopped working. %@ is a model name, such as GPT-4o mini; keep it as is.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2306,7 +2306,7 @@
       }
     },
     "%@ no longer works. Select a new cloud model." : {
-      "comment" : "Notice: the chosen cloud AI model stopped working; the person picks another one. %@ is a model id, such as gpt-4o-mini; keep it as is.",
+      "comment" : "Notice: the chosen cloud AI model stopped working; the person picks another one. %@ is a model name, such as GPT-4o mini; keep it as is.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69553,7 +69553,7 @@
       }
     },
     "Write summary with %@" : {
-      "comment" : "History, a meeting with no summary: writes it with the named AI model, e.g. \"Write summary with claude-sonnet-5-5\".",
+      "comment" : "History, a meeting with no summary: writes it with the named AI model, e.g. \"Write summary with Claude Sonnet 5.5\".",
       "localizations" : {
         "de" : {
           "stringUnit" : {

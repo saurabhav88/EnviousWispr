@@ -171,12 +171,10 @@ public struct LLMModelDiscovery: Sendable {
     models.compactMap { model -> DiscoveryCandidate? in
       guard let id = model["id"] as? String else { return nil }
       guard isOpenAIChatCompletionCandidate(id, list: list) else { return nil }
-      let displayName = id.replacingOccurrences(of: "-", with: " ")
-        .split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(
-          separator: " ")
       let released = unixSecondsDate(model["created"])
       return DiscoveryCandidate(
-        id: id, displayName: displayName, isRemote: false, releaseDate: released)
+        id: id, displayName: ModelDisplayName.name(for: id, provider: .openAI), isRemote: false,
+        releaseDate: released)
     }
   }
 

@@ -1030,7 +1030,7 @@ final class PolishSetupMonitor {
       && !inputs.facts.localRestartFailed(ticket.stop.provider)
   }
 
-  static func usesCloudKey(_ provider: LLMProvider) -> Bool {
+  nonisolated static func usesCloudKey(_ provider: LLMProvider) -> Bool {
     switch provider {
     case .openAI, .gemini, .claude: return true
     case .ollama, .appleIntelligence, .egOne, .egM, .s1Mini, .none: return false

@@ -36,28 +36,35 @@ enum CloudModelPresentation {
     return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
   }
 
-  /// One discovered row as the menu shows it: name list → provider → id, date list → provider
+  /// The name every surface shows for a cloud model: the list's, else `ModelDisplayName`'s.
+  /// Never a discovered row's own name (#5407): saved OpenAI rows hold an old generated one, and
+  /// a provider can give two models the same name.
+  private static func name(_ id: String, provider: LLMProvider, list: CloudModelList?) -> String {
+    provider.listedRow(model: id, list: list)?.displayName
+      ?? ModelDisplayName.name(for: id, provider: provider)
+  }
+
+  /// One discovered row as the menu shows it: name list → id's own name, date list → provider
   /// → undated. A copy; the input row is untouched.
   static func presented(_ model: LLMModelInfo, list: CloudModelList?) -> LLMModelInfo {
-    guard let row = model.provider.listedRow(model: model.id, list: list),
-      row.displayName != nil || row.released != nil
-    else { return model }
+    guard PolishSetupMonitor.usesCloudKey(model.provider) else { return model }
+    let released = model.provider.listedRow(model: model.id, list: list)?.released
     return LLMModelInfo(
-      id: model.id, displayName: row.displayName ?? model.displayName, provider: model.provider,
+      id: model.id, displayName: name(model.id, provider: model.provider, list: list),
+      provider: model.provider,
       availability: model.availability, isRemote: model.isRemote,
       appleIntelligenceStatus: model.appleIntelligenceStatus,
       availabilityObservedAt: model.availabilityObservedAt,
-      releaseDate: row.released.flatMap(releaseDate) ?? model.releaseDate)
+      releaseDate: released.flatMap(releaseDate) ?? model.releaseDate)
   }
 
-  /// The label for a stored choice: its discovered row as presented, else the list's name for
-  /// it, else the stored id. Never a replacement model; the choice itself is not touched.
+  /// The label for a stored choice: a cloud model's name, the same with or without its discovered
+  /// row; else its discovered row's name, else the stored id. Never a replacement model; the
+  /// choice itself is not touched.
   static func label(
     for id: String, provider: LLMProvider, models: [LLMModelInfo], list: CloudModelList?
   ) -> String {
-    if let info = models.first(where: { $0.provider == provider && $0.id == id }) {
-      return presented(info, list: list).localizedDisplayName
-    }
-    return provider.listedRow(model: id, list: list)?.displayName ?? id
+    if PolishSetupMonitor.usesCloudKey(provider) { return name(id, provider: provider, list: list) }
+    return models.first { $0.provider == provider && $0.id == id }?.localizedDisplayName ?? id
   }
 }
