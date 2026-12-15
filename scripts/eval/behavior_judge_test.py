@@ -48,6 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "eval"))
 
 import behavior_judge as bj  # noqa: E402
+import judge_spend  # noqa: E402
 
 SHELL = ROOT / "scripts" / "eval" / "judge_ollama_bench.sh"
 REPORT = ROOT / "scripts" / "eval" / "report_ollama_bench.py"
@@ -2240,6 +2241,19 @@ def test_sol_grading_asks_for_flex_by_default_with_the_flex_deadline():
     assert err.getvalue() == "", err.getvalue()
 
 
+def test_the_ledger_records_cache_writes_only_when_the_response_reports_them():
+    # "Not reported" and zero are priced differently, so the ledger must keep them apart.
+    reported = _tier_reply("flex")
+    reported["usage"]["prompt_tokens_details"]["cache_write_tokens"] = 590
+    zero = _tier_reply("flex")
+    zero["usage"]["prompt_tokens_details"]["cache_write_tokens"] = 0
+    with _azure_script(reported, zero, _tier_reply("flex")) as (sent, ledger, err):
+        for _ in range(3):
+            bj.call_azure("gpt-6-1-sol", "rubric", "cases")
+        rows = [r["usage"] for r in _ledger_rows(ledger)]
+    assert [r.get("cache_write_tokens") for r in rows] == [590, 0, None], rows
+
+
 def test_the_standard_opt_out_sends_the_request_without_a_tier():
     # The opt-out must send exactly the pre-#4467 request, on the fast-fail deadline.
     with _azure_script(_tier_reply("default"), tier_setting="standard") as (sent, ledger, err):
@@ -2418,12 +2432,14 @@ def test_the_spend_reader_prices_each_ledger_row_at_the_tier_that_answered():
         with tempfile.TemporaryDirectory() as td:
             (Path(td) / "usage-x.jsonl").write_text(
                 "".join(json.dumps(r) + "\n" for r in rows))
-            return bj.azure_spend_usd(Path(td))
+            return judge_spend.azure_spend_usd(Path(td))
 
-    def row(tier, cached=0, deployment="gpt-6-1-sol"):
+    def row(tier, cached=0, deployment="gpt-6-1-sol", write=0):
         r = {"deployment": deployment,
              "usage": {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000,
                        "cached_tokens": cached}}
+        if write is not None:
+            r["usage"]["cache_write_tokens"] = write
         if tier is not None:
             r["service_tier"] = tier
         return r
@@ -2438,7 +2454,14 @@ def test_the_spend_reader_prices_each_ledger_row_at_the_tier_that_answered():
     # Cached input: 400k of the 1M prompt tokens at the cached price, the rest at full price.
     assert close(spend(row("flex", cached=400_000)), 0.6 * 1.0 + 0.4 * 0.05 + 5.0)
     assert close(spend(row("standard", cached=400_000)), 0.6 * 2.0 + 0.4 * 0.10 + 10.0)
-    # A cached count above the prompt count cannot push the uncached share below zero.
+    # Cache writes are billed at their own, higher input price (#4470).
+    assert close(spend(row("flex", cached=400_000, write=500_000)),
+                 0.1 * 1.0 + 0.4 * 0.05 + 0.5 * 1.25 + 5.0)
+    assert close(spend(row("standard", write=1_000_000)), 2.5 + 10.0)
+    # A row that does not report them is priced as all writes, never cheaper than the bill.
+    assert close(spend(row("flex", cached=400_000, write=None)), 0.6 * 1.25 + 0.4 * 0.05 + 5.0)
+    # A cached or write count above the prompt count cannot push the plain share below zero.
+    assert close(spend(row("flex", write=9_000_000)), 1.25 + 5.0)
     assert close(spend(row("flex", cached=9_000_000)), 0.05 + 5.0)
     # A tier with no price is refused, never priced at zero or guessed.
     for unpriced in (row("priority"), row("flex", deployment="gpt-5-6-luna")):
@@ -3561,7 +3584,7 @@ def test_language_run_with_a_dropped_primary_case_is_incomplete():
     assert "C03" in report["missing_scores"]
 
 
-EXPECTED_TESTS = 162
+EXPECTED_TESTS = 163
 
 
 def _run() -> int:
