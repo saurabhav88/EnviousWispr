@@ -4750,33 +4750,13 @@ extension WisprBootstrapper {
   /// process is excluded by pid. An unknown bundle ID counts as "another copy may run": fail
   /// towards changing nothing.
   nonisolated static let liveAppCopies = AppCopies(
-    otherCopyRunning: {
-      await MainActor.run {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return true }
-        let me = ProcessInfo.processInfo.processIdentifier
-        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains {
-          $0.processIdentifier != me && !$0.isTerminated
-        }
-      }
-    },
-    observeExits: { handler in
-      await MainActor.run {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return }
-        // Watches the running list itself, not `didTerminateApplicationNotification`: this app is
-        // `LSUIElement`, and such an app was measured (macOS 27.3) to leave `runningApplications`
-        // without that notification. A same-bundle-ID pid that disappears is an exit.
-        let me = ProcessInfo.processInfo.processIdentifier
-        copyExitWatch = RunningApplicationsWatch(
-          bundleIdentifier: bundleID, excluding: me
-        ) { previous, now in
-          if !previous.subtracting(now).isEmpty { handler() }
-        }
-        copyExitWatch?.start()
-      }
-    })
+    otherCopyRunning: { await copyExitWatch?.otherCopyRunning() ?? true },
+    observeExits: { await copyExitWatch?.observeExits($0) })
 
-  /// Lives for the process; `LocaleClaims` subscribes once.
-  @MainActor private static var copyExitWatch: RunningApplicationsWatch?
+  /// Lives for the process; `LocaleClaims` subscribes once. Nil when the bundle ID is unknown.
+  @MainActor private static let copyExitWatch = Bundle.main.bundleIdentifier.map {
+    AppCopyExitWatch(bundleIdentifier: $0)
+  }
 }
 
 // MARK: - Engine switch sequence (#3849)

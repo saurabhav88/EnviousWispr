@@ -1,4 +1,3 @@
-import AppKit
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprServices
@@ -69,10 +68,10 @@ enum TranslationAvailability {
 /// hosting starts false. Recomputed after a provider or model setting changes (the settings
 /// fanout calls `settingChanged`) and after the Ollama model list commits (observed here, even
 /// while setup stays `.ready`). When the selected Ollama model is not in the list it asks the
-/// existing single-flight off-page refresh, on a settings change, on app activation, and for a
-/// short bounded while after the app starts or the Ollama app launches (its server needs a moment
-/// to answer, and the user may never bring this app forward). Never on a keypress, and no
-/// open-ended polling loop.
+/// existing single-flight off-page refresh at start, on a settings change and on app activation. If
+/// Ollama has not answered yet, a follow-up keeps asking its server for the model list until the
+/// first answer (the user may start Ollama later and never bring this app forward). Never on a
+/// keypress.
 @MainActor
 @Observable
 final class TranslateKeyEligibility {
@@ -85,21 +84,20 @@ final class TranslateKeyEligibility {
   @ObservationIgnored private var observing = false
   @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
   @ObservationIgnored private var followUp: Task<Void, Never>?
-  @ObservationIgnored private var followUpGeneration = 0
-  @ObservationIgnored private var launchWatch: RunningApplicationsWatch?
-  /// The Ollama app's bundle identifier; its launch starts a follow-up.
-  nonisolated static let ollamaAppBundleID = "com.electron.ollama"
-  /// How many times, and how far apart, a follow-up asks the refresh while the selected hosted
-  /// model is still unknown: about 30 seconds in all, enough for the server to start.
-  static let followUpAttempts = 10
+  /// A follow-up asks this many times at the short interval (about 30 seconds in all, enough for a
+  /// server starting at login), then at the long one for as long as Ollama does not answer.
+  static let followUpFastAsks = 10
   static let followUpInterval: Duration = .seconds(3)
+  static let followUpSlowInterval: Duration = .seconds(30)
   /// Told every actual change, after `isEligible` moved. One subscriber: the hotkey wiring.
   @ObservationIgnored var onChange: (@MainActor (Bool) -> Void)?
 
   init(
     settings: SettingsManager, ollama: OllamaSetupService,
     requestOllamaRefresh: @escaping @MainActor () -> Void,
-    sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    sleep: @escaping @Sendable (Duration) async -> Void = {
+      try? await Task.sleep(for: $0, tolerance: $0 / 10)
+    }
   ) {
     self.settings = settings
     self.ollama = ollama
@@ -108,52 +106,49 @@ final class TranslateKeyEligibility {
     isEligible = TranslationAvailability.canTranslate(settings: settings, ollama: ollama)
   }
 
-  /// Starts watching the Ollama model list and the Ollama app's launch, and follows up on a
-  /// selected hosted model the first check could not resolve (EnviousWispr and Ollama both start
-  /// at login, and Ollama's server may not answer yet). Idempotent.
+  /// Starts watching the Ollama model list, and asks about a selected model the cached list does not
+  /// know (EnviousWispr and Ollama both start at login, and Ollama's server may not answer yet).
+  /// Idempotent.
   func start() {
     guard !observing else { return }
     observing = true
     observeOllamaModels()
-    // Watches the running list itself, not `didLaunchApplicationNotification`: Ollama.app is
-    // `LSUIElement`, and macOS sends that notification only for apps that appear in the Dock. A
-    // new Ollama pid is a launch.
-    launchWatch = RunningApplicationsWatch(
-      bundleIdentifier: Self.ollamaAppBundleID
-    ) { [weak self] previous, now in
-      if !now.subtracting(previous).isEmpty { self?.ollamaAppLaunched() }
-    }
-    launchWatch?.start()
-    startFollowUp()
+    requestRefreshIfUnresolved()
+    renewFollowUp()
   }
 
-  /// The Ollama app launched: ask about an unresolved hosted model until its server answers. A
-  /// launch during a running follow-up renews it, so the full window follows the launch.
-  func ollamaAppLaunched() {
+  /// Replaces the follow-up: the selection changed, so the short interval starts again. Waits before
+  /// its first ask, because the caller has just asked the off-page refresh. One follow-up at a time;
+  /// none when the selected model is already known.
+  @discardableResult
+  func renewFollowUp() -> Task<Void, Never>? {
     followUp?.cancel()
     followUp = nil
-    startFollowUp()
-  }
-
-  /// Asks the refresh up to `followUpAttempts` times while the selected hosted model is unknown;
-  /// stops as soon as it is resolved or Ollama is no longer selected. One follow-up at a time.
-  @discardableResult
-  func startFollowUp() -> Task<Void, Never>? {
-    guard followUp == nil, isUnresolved else { return nil }
-    followUpGeneration += 1
-    let generation = followUpGeneration
-    let task = Task { [weak self] in
-      for _ in 0..<Self.followUpAttempts {
-        guard !Task.isCancelled, let self, self.isUnresolved else { break }
-        self.requestOllamaRefresh()
-        await self.sleep(Self.followUpInterval)
-      }
-      // A renewed follow-up owns the slot now; only the live one clears it.
-      guard let self, self.followUpGeneration == generation else { return }
-      self.followUp = nil
+    guard isUnresolved else { return nil }
+    let task = Task { [weak self, sleep] in
+      var asks = 0
+      repeat {
+        await sleep(asks < Self.followUpFastAsks ? Self.followUpInterval : Self.followUpSlowInterval)
+        asks += 1
+      } while await self?.askAgain() ?? false
     }
     followUp = task
     return task
+  }
+
+  /// One follow-up ask. Returns whether to ask again: not once the model is known or deselected, and
+  /// not once Ollama has answered, even when its list lacks the model (asking on would never end for
+  /// a model the user does not have).
+  ///
+  /// Reads only the model list. The full detection behind `requestOllamaRefresh` can run
+  /// `/usr/bin/which` on the main thread, and misses a running server that has no CLI link.
+  private func askAgain() async -> Bool {
+    guard !Task.isCancelled, isUnresolved else { return false }
+    let answered = await ollama.refreshDownloadedModels()
+    guard !Task.isCancelled else { return false }
+    // The setup state still says Ollama is not running: bring it up to date once.
+    if answered { requestOllamaRefresh() }
+    return !answered
   }
 
   /// The settings fanout: a provider or model change recomputes now, after the settings sync has
@@ -163,6 +158,7 @@ final class TranslateKeyEligibility {
     case .llmProvider, .llmModel, .ollamaModel:
       recompute()
       requestRefreshIfUnresolved()
+      renewFollowUp()
     default:
       return
     }
@@ -183,6 +179,7 @@ final class TranslateKeyEligibility {
 
   private var isUnresolved: Bool {
     settings.llmProvider == .ollama
+      && !settings.ollamaModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       && TranslationAvailability.ollamaHosting(of: settings.ollamaModel, in: ollama) == .unknown
   }
 

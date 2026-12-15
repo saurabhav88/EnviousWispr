@@ -1422,8 +1422,9 @@ public final class OllamaSetupService {
   }
 
   /// Refresh the list of downloaded models from GET /api/tags, parsing full metadata.
-  public func refreshDownloadedModels() async {
-    guard let url = URL(string: "\(Self.baseURL)/api/tags") else { return }
+  @discardableResult
+  public func refreshDownloadedModels() async -> Bool {
+    guard let url = URL(string: "\(Self.baseURL)/api/tags") else { return false }
     var request = URLRequest(url: url)
     request.httpMethod = "GET"
     request.timeoutInterval = 5
@@ -1432,13 +1433,15 @@ public final class OllamaSetupService {
     let send = localDaemonTransport ?? { try await URLSession.shared.data(for: $0) }
     do {
       let (data, response) = try await send(request)
-      guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
+      guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return false }
       let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-      guard let models = json?["models"] as? [[String: Any]] else { return }
+      guard let models = json?["models"] as? [[String: Any]] else { return false }
       statusMutationEpoch &+= 1
       downloadedModels = Self.parseDownloadedModels(fromTagsModels: models)
+      return true
     } catch {
       // Silently ignore -- server may not be running
+      return false
     }
   }
 
