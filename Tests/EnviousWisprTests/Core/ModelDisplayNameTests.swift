@@ -12,6 +12,7 @@ struct ModelDisplayNameTests {
       ("gpt-4o-mini", .openAI, "GPT-4o mini"),
       ("gpt-6-astra-healthcare", .openAI, "GPT-6 Astra Healthcare"),
       ("gpt-4o-2024-08-06", .openAI, "GPT-4o (2024-08-06)"),
+      ("gpt-live-1.1", .openAI, "GPT Live 1.1"),
       ("o4-mini", .openAI, "o4 mini"),
       ("chatgpt-4o-latest", .openAI, "chatgpt-4o-latest"),
       ("claude-opus-5-5", .claude, "Claude Opus 5.5"),
@@ -22,6 +23,7 @@ struct ModelDisplayNameTests {
       ("eg-m", .egM, "EG-M"),
       ("apple-intelligence", .appleIntelligence, "Apple Intelligence"),
       ("gpt-oss", .ollama, "gpt-oss"),
+      ("gpt-oss-120b", .ollama, "gpt-oss-120b"),
       ("gemini-3-flash", .ollama, "gemini-3-flash"),
     ])
   func names(id: String, provider: LLMProvider, expected: String) {

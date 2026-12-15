@@ -19,8 +19,14 @@ public enum ModelDisplayName {
     guard let family = words.first else { return id }
     switch family {
     case "gpt":
-      guard words.count > 1, words[1].first?.isNumber == true else { return id }
-      return openAIName("GPT-\(words[1])", rest: words.dropFirst(2), id: id, base: base)
+      // "gpt-6-luna" leads with its version, "gpt-live-1" does not. An id with no version
+      // ("gpt-oss") is not one of OpenAI's cloud names.
+      guard words.count > 1, words.contains(where: { $0.first?.isNumber == true }) else {
+        return id
+      }
+      return words[1].first?.isNumber == true
+        ? openAIName("GPT-\(words[1])", rest: words.dropFirst(2), id: id, base: base)
+        : openAIName("GPT", rest: words.dropFirst(), id: id, base: base)
     case "claude":
       // Anthropic writes a version's dot as a dash, and its own names leave the date out.
       return capitalized(joiningVersions(words))
