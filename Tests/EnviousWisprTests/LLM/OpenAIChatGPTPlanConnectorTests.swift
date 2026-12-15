@@ -62,7 +62,8 @@ struct OpenAIChatGPTPlanConnectorTests {
   }
 
   private static func polish(
-    _ plan: Plan, _ session: ChatGPTSessionStore
+    _ plan: Plan, _ session: ChatGPTSessionStore,
+    whileWaiting: @escaping @Sendable () async throws -> Void = {}
   ) async throws -> LLMResult {
     let connector = OpenAIConnector(
       keychainManager: KeychainManager(backend: .legacyFiles, legacyStore: NoKey()),
@@ -71,7 +72,10 @@ struct OpenAIChatGPTPlanConnectorTests {
         Issue.record("plan polish used the API key request")
         throw URLError(.cancelled)
       },
-      streamExecutor: { request, _, _ in plan.answer(request) }, chatGPTSession: session)
+      streamExecutor: { request, _, _ in
+        try await whileWaiting()
+        return plan.answer(request)
+      }, chatGPTSession: session)
     return try await connector.polish(
       text: "hello world", instructions: PolishInstructions(systemPrompt: "Fix it."),
       config: LLMProviderConfig(
@@ -144,6 +148,23 @@ struct OpenAIChatGPTPlanConnectorTests {
     }
     #expect(plan.sent.count == 1)
     await session.clearBlock()
+    #expect(try await Self.polish(plan, session).polishedText == "Hello, world.")
+  }
+
+  @Test("a late refusal for the account before never blocks the account in use now")
+  func lateRefusal() async throws {
+    let plan = Plan([Self.refusal(429, "subscription_sharing_usage_limit_exceeded"), Self.done])
+    let session = try await Self.session()
+    await #expect(throws: LLMError.self) {
+      try await Self.polish(plan, session) {
+        try await session.activate(
+          identity: ChatGPTIdentity(sub: "user-2", email: nil), clientID: "client-2",
+          tokens: ChatGPTTokenSet(
+            accessToken: "other-1", refreshToken: "other-refresh", idToken: nil,
+            expiresAt: .distantFuture, scopes: [ChatGPTAuth.planScope]))
+      }
+    }
+    #expect(await session.planBlock() == nil)
     #expect(try await Self.polish(plan, session).polishedText == "Hello, world.")
   }
 

@@ -212,9 +212,13 @@ public actor ChatGPTSessionStore {
     return try await refresh()
   }
 
-  /// OpenAI refused plan use: no plan request is sent until the block is cleared.
-  public func recordBlock(_ block: ChatGPTPlanBlock) { updateCurrent { $0.block = block } }
-  /// A plan request worked, or the person asked to try the plan again.
+  /// OpenAI's answer to a plan request sent with `token`: why it refused, or nil when it worked.
+  /// After a refusal no plan request is sent until the block is cleared. An answer to a request
+  /// from before a sign-out or a change of account says nothing about the session in use now.
+  public func planAnswered(_ block: ChatGPTPlanBlock?, token: String) {
+    updateCurrent { if $0.tokens?.accessToken == token { $0.block = block } }
+  }
+  /// The person asked to try the plan again.
   public func clearBlock() { updateCurrent { $0.block = nil } }
   /// The registration a sign-in reuses, signed in or not.
   public func savedAccount() -> ChatGPTReturningAccount? {

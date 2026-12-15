@@ -33,7 +33,7 @@ extension OpenAIConnector {
             attempt: attempt, delayNanoseconds: delays[min(attempt - 1, delays.count - 1)],
             succeeded: true)
         }
-        await chatGPTSession.clearBlock()
+        await chatGPTSession.planAnswered(nil, token: token)
         return result
       } catch PlanSendError.unauthorized where !refreshed {
         // One refresh and one resend. Only OpenAI's terminal refresh answer signs the person
@@ -50,7 +50,9 @@ extension OpenAIConnector {
             attempt: attempt, delayNanoseconds: delays[min(attempt - 1, delays.count - 1)],
             succeeded: false)
         }
-        if let block = Self.planBlock(for: error) { await chatGPTSession.recordBlock(block) }
+        if let block = Self.planBlock(for: error) {
+          await chatGPTSession.planAnswered(block, token: token)
+        }
         guard attempt < maxRetries, LLMRetryPolicy.isRetryable(error) else { throw error }
         lastError = error
         try await Task.sleep(nanoseconds: delays[min(attempt, delays.count - 1)])
