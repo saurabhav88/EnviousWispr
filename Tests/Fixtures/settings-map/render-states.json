@@ -225,6 +225,7 @@
    "apiKey.save",
    "enableAIPolish",
    "fasterPolish",
+   "openAIAuthMode",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"
@@ -243,6 +244,33 @@
    "apiKey.save",
    "enableAIPolish",
    "fasterPolish",
+   "openAIAuthMode",
+   "polishModel",
+   "polishModel.refresh",
+   "section.aiPolishModel"
+  ]
+ },
+ "aiPolish.openAI.planSignIn": {
+  "exempt": {},
+  "mapped": [
+   "aiPolish.providerSection",
+   "aiPolish.whyUse.openAI",
+   "aiPolishProvider",
+   "enableAIPolish",
+   "openAIAuthMode",
+   "section.aiPolishModel"
+  ]
+ },
+ "aiPolish.openAI.planSignedIn": {
+  "exempt": {
+   "statusLine": 1
+  },
+  "mapped": [
+   "aiPolish.providerSection",
+   "aiPolish.whyUse.openAI",
+   "aiPolishProvider",
+   "enableAIPolish",
+   "openAIAuthMode",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"
@@ -262,6 +290,7 @@
    "apiKey.save",
    "enableAIPolish",
    "fasterPolish",
+   "openAIAuthMode",
    "polishModel",
    "polishModel.refresh",
    "section.aiPolishModel"
@@ -1135,7 +1164,7 @@
  },
  "meetings.summaries.openAI": {
   "exempt": {
-   "meetingSummarySetup": 8
+   "meetingSummarySetup": 9
   },
   "mapped": [
    "meetingSummaryEngine",

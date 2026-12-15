@@ -1,0 +1,16 @@
+{
+  "language": "cs",
+  "title": "předplatné ChatGPT nebo klíč API",
+  "words": [
+    "účet ChatGPT",
+    "přihlášení do ChatGPT",
+    "odhlášení z ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "přihlásit se přes ChatGPT",
+    "použít svoje předplatné ChatGPT místo klíče API",
+    "odhlásit se z ChatGPT"
+  ]
+}

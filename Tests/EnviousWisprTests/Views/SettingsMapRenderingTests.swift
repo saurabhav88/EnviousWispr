@@ -245,7 +245,7 @@ struct SettingsMapRenderingTests {
       "dictation.livePreview.appleUnsupported",
       "aiPolish.off", "aiPolish.appleIntelligence", "aiPolish.egOne", "aiPolish.s1Mini",
       "aiPolish.openAI", "aiPolish.gemini", "aiPolish.claude", "aiPolish.openAI.savedKey",
-      "aiPolish.openAI.draftKey",
+      "aiPolish.openAI.draftKey", "aiPolish.openAI.planSignIn", "aiPolish.openAI.planSignedIn",
       "aiPolish.egOne.downloading", "aiPolish.egOne.paused", "aiPolish.egOne.failed",
       "aiPolish.egOne.installed",
       "aiPolish.ollama.notInstalled", "aiPolish.ollama.notRunning", "aiPolish.ollama.noModels",
@@ -391,6 +391,8 @@ struct SettingsMapRenderingTests {
     let setup: SetupCoordinator
     let egOne: LocalPolishRuntime
     let s1: LocalPolishRuntime
+    /// #5394: signed out; nothing here reaches a browser, OpenAI or a saved session.
+    let chatGPT: ChatGPTSignInCoordinator
     let directory: URL
 
     @MainActor init(
@@ -404,6 +406,7 @@ struct SettingsMapRenderingTests {
       defaults.set(provider.rawValue, forKey: "llmProvider")
       seed(defaults)
       settings = SettingsManager(defaults: defaults)
+      chatGPT = chatGPTForRendering(settings)
       keys = KeychainManager(
         backend: .legacyFiles,
         legacyStore: FileLegacyKeyStore(storageDirectory: directory.appending(path: "keys")))
@@ -433,7 +436,7 @@ struct SettingsMapRenderingTests {
               discoverModels: { _, _ in [] })
           )
           .environment(SavedKeyPresence())
-          .environment(ChatGPTAccountStatus(settings: settings, fetchModels: { [] }))
+          .environment(chatGPT).environment(chatGPT.account)
           .environment(egOne).environment(LocalPolishRuntimeSet(egOne: egOne, s1Mini: s1))
           .environment(\.keychainManager, keys))
     }
@@ -527,12 +530,17 @@ struct SettingsMapRenderingTests {
     }
     let provider: LLMProvider =
       parts[1] == "off" ? .none : try #require(LLMProvider(rawValue: parts[1]))
-    let home = try Home(provider: provider)
+    let state = parts.count > 2 ? parts[2] : ""
+    let home = try Home(provider: provider) {
+      if state.hasPrefix("plan") { $0.set("chatgpt_plan", forKey: "openAIAuthMode") }
+    }
     var ready: ((Set<SettingsMapID>) -> Bool)?
     let model = ProviderSetupModel()
     var afterFirstLayout: (@MainActor () -> Void)?
-    switch parts.count > 2 ? parts[2] : "" {
-    case "": break
+    switch state {
+    case "", "planSignIn": break
+    case "planSignedIn":
+      home.chatGPT.account.apply(.signedIn(email: "a@example.com", planUse: true, block: nil))
     case "draftKey":
       // Typed after the page loaded its (empty) saved key, and never saved.
       afterFirstLayout = { model.openAIKey = "sk-fixture-draft" }
@@ -584,7 +592,7 @@ struct SettingsMapRenderingTests {
       .aiPolishWhyUseS1Mini, .localModelDownload, .s1Tone, .s1Structure, .s1Context,
     ],
     .openAI: [
-      .aiPolishWhyUseOpenAI, .aiPolishLinkOpenAIRateLimits, .apiKeyOpenAI, .apiKeySave,
+      .aiPolishWhyUseOpenAI, .aiPolishLinkOpenAIRateLimits, .openAIAuthMode, .apiKeyOpenAI, .apiKeySave,
       .apiKeyGetKeyLink, .polishModel, .polishModelRefresh,
     ],
     .gemini: [

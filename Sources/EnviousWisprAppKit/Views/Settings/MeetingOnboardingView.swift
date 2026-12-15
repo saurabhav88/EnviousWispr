@@ -110,7 +110,7 @@ private struct MeetingSetupWelcome: View {
       title: LocalizedStringResource(
         "Summaries your way", comment: "EnviousMeet setup: welcome tile title."),
       line: LocalizedStringResource(
-        "Offline with a model on your Mac, or with your own AI key.",
+        "Offline with a model on your Mac, or with your own cloud account.",
         comment: "EnviousMeet setup: welcome tile line under Summaries your way.")),
     Tile(
       icon: "waveform",

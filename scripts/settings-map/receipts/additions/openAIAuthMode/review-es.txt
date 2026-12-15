@@ -1,0 +1,14 @@
+{
+  "language": "es",
+  "words": [
+    "suscripción a ChatGPT",
+    "cuenta de ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "iniciar sesión con ChatGPT",
+    "usar mi suscripción a ChatGPT en vez de una clave de API",
+    "cerrar sesión en ChatGPT"
+  ]
+}

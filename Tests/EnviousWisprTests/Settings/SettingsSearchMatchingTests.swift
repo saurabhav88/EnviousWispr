@@ -152,6 +152,11 @@ struct SettingsSearchMatchingTests {
     Row(
       language: "de", query: "Tastenkürzel ändern", first: "quickAdd.shortcut",
       alsoInTopFive: ["recordKeybind"]),
+    Row(language: "en", query: "sign in with chatgpt", first: "openAIAuthMode"),
+    Row(language: "de", query: "mit chatgpt anmelden", first: "openAIAuthMode"),
+    Row(
+      language: "de", query: "api-schlüssel", first: "apiKey.openAI",
+      alsoInTopFive: ["openAIAuthMode"]),
   ]
 
   /// Word-leg rows whose answer the meaning pass changes (founder decision 2026-10-07, option
@@ -514,6 +519,27 @@ struct SettingsSearchMatchingTests {
       }
       let fastMode = resolved.results(for: "fast mode").map(\.entryID)
       #expect(fastMode.first == "fasterPolish", "\(lang) query 'fast mode' ranked \(fastMode.prefix(5))")
+    }
+  }
+
+  /// #5394: a person who looks for the ChatGPT sign-in lands on the choice that shows it, and one
+  /// who looks for the key field still lands on the key field.
+  @Test("ChatGPT sign-in searches land on the plan or key choice; key searches keep the key field")
+  func chatGPTSignInSearches() throws {
+    let cases: [(index: Result<SettingsSearchIndex, Error>, queries: [String], key: String)] = [
+      (Self.english, ["sign in with chatgpt", "chatgpt plan", "sign out of chatgpt"], "openai api key"),
+      (Self.german, ["mit chatgpt anmelden", "chatgpt-abo"], "openai-api-schlüssel"),
+      (Self.french, ["se connecter avec chatgpt", "forfait chatgpt"], "clé d’api openai"),
+      (Self.spanish, ["iniciar sesión con chatgpt", "cuenta de chatgpt"], "clave de api de openai"),
+    ]
+    for (index, queries, key) in cases {
+      let resolved = try index.get()
+      for query in queries {
+        let ids = resolved.results(for: query).map(\.entryID)
+        #expect(ids.first == "openAIAuthMode", "'\(query)' ranked \(ids.prefix(5))")
+      }
+      let ids = resolved.results(for: key).map(\.entryID)
+      #expect(ids.first == "apiKey.openAI", "'\(key)' ranked \(ids.prefix(5))")
     }
   }
 

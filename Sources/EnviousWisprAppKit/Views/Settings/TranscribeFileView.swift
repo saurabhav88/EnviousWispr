@@ -601,7 +601,7 @@ struct TranscribeFileView: View {
               localized: "Six ways to polish",
               comment: "Transcribe a File, Upload step: a feature tile's title."),
             String(
-              localized: "On device, or your own cloud key.",
+              localized: "On device, or your own cloud account.",
               comment: "Transcribe a File, Upload step: a feature tile's detail."))
           Divider()
           featureTile(
@@ -1102,12 +1102,14 @@ struct TranscribeFileView: View {
       savedKey = .absent
       edited = false
     }
-    return FileImportPolishGate.readiness(
+    let verdict = FileImportPolishGate.readiness(
       provider: provider, savedKey: savedKey, hasUnsavedKeyDraft: edited,
       importOllamaModel: importOllamaModel, llmDiscovery: llmDiscovery,
       localPolishRuntimes: localPolishRuntimes, egOneSize: settings.preferredEGOneSize,
       aiAvailability: aiAvailability, setup: setup, savedKeyPresence: savedKeyPresence,
       chatGPTPlan: chatGPTAccount.planFact)
+    return provider == .openAI
+      ? verdict.requiring(chatGPTAccount.modelChoice(on: .fileImport)) : verdict
   }
 
   struct PolishChoice {
@@ -1157,7 +1159,7 @@ struct TranscribeFileView: View {
     PolishChoice(
       provider: .openAI,
       detail: String(
-        localized: "Your own OpenAI key. Only the text is sent, never the audio.",
+        localized: "OpenAI's cloud models. Only the text is sent, never the audio.",
         comment:
           "Transcribe a File, Polish step: the description of the selected cleanup engine. OpenAI.")
     ),
@@ -1250,7 +1252,9 @@ struct TranscribeFileView: View {
 
   /// The line under a card's name, for that card's OWN engine. Founder finding 7g.
   private func cardSubtitle(for provider: LLMProvider) -> String {
-    FileImportPolishSubtitle.text(provider: provider, readiness: readiness(for: provider))
+    FileImportPolishSubtitle.text(
+      provider: provider, readiness: readiness(for: provider),
+      onChatGPTPlan: chatGPTAccount.planFact != nil)
   }
 
   /// The short description of the selected engine, plus the one sentence about where an
@@ -2307,8 +2311,8 @@ struct TranscribeFileView: View {
   /// first version appended it to every cloud sentence, and Ollama reaches the cloud branch
   /// whenever the daemon proxies the selected model to Ollama's own servers — where no key
   /// exists. Found in Live UAT: the footer read "Only the text goes to Ollama, under your
-  /// own key" with no key involved anywhere. The clause belongs to the three BYOK providers
-  /// and only to them.
+  /// own key" with no key involved anywhere. The clause belongs to the providers that need a
+  /// key and only to them; OpenAI can also run on a ChatGPT plan (#5394), so it has no clause.
   static func footerDetail(
     step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider
   ) -> String {
@@ -2380,8 +2384,8 @@ struct TranscribeFileView: View {
   /// text off this Mac with no key of the user's involved.
   static func usesTheUsersOwnKey(_ provider: LLMProvider) -> Bool {
     switch provider {
-    case .openAI, .gemini, .claude: return true
-    case .ollama, .egOne, .egM, .s1Mini, .appleIntelligence, .none: return false
+    case .gemini, .claude: return true
+    case .openAI, .ollama, .egOne, .egM, .s1Mini, .appleIntelligence, .none: return false
     }
   }
 

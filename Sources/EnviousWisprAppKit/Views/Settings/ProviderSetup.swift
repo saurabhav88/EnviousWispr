@@ -101,6 +101,30 @@ enum ProviderSetupSummaryCopy {
   }
 }
 
+/// #5394: what a cloud engine receives from Transcribe a File. A file has no active app, and its
+/// polish request carries no custom words (`FileImportRunner.makeSteps`), unlike a dictation's.
+enum ProviderSetupFileCopy {
+  static func privacy(_ provider: LLMProvider) -> String? {
+    switch provider {
+    case .openAI: return sentAndNotStored(to: "OpenAI")
+    case .gemini: return sentAndNotStored(to: "Google")
+    case .claude:
+      return String(
+        localized:
+          "The file's transcript goes to Anthropic, never the audio. Anthropic's own retention policy for your API account governs how long the request is kept.",
+        comment: "Transcribe a File, Polish step: what Claude receives.")
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .ollama, .none: return nil
+    }
+  }
+
+  private static func sentAndNotStored(to company: String) -> String {
+    String(
+      localized:
+        "The file's transcript goes to \(company), never the audio. EnviousWispr asks for it not to be stored.",
+      comment: "Transcribe a File, Polish step: what a cloud engine receives. %@ is OpenAI or Google.")
+  }
+}
+
 /// #2772 chunk 3 — which surface's polisher choice the editor is editing.
 ///
 /// Chunk 1 moved this code and deliberately left every read pointing at dictation's
@@ -762,6 +786,7 @@ struct ProviderSetupSection: View {
   @Environment(CloudModelListHolder.self) private var cloudModelListHolder: CloudModelListHolder?
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
+  @Environment(ChatGPTSignInCoordinator.self) private var chatGPTSignIn
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.egOneSizeCatalog) private var egOneSizeCatalog
@@ -783,6 +808,8 @@ struct ProviderSetupSection: View {
   @State private var egOneHostWindow = EGOneHostWindow()
   /// Which field-style dropdown is open, if any.
   @State private var modelMenuOpen = false
+  /// #5394: WHY USE OPENAI starts closed on "ChatGPT plan" (founder 2026-12-15).
+  @State private var planWhyOpen = false
   /// The Models sheet's search text. Filters rows only; counts, selection and downloads are
   /// the service's and never change with it.
   @State private var modelSearch = ""
@@ -820,7 +847,14 @@ struct ProviderSetupSection: View {
   /// verdict earned on the other screen's provider is not evidence about this one; it reads
   /// as "not checked" here rather than as a confident wrong answer.
   private var stateIsAboutThisSurface: Bool {
-    llmDiscovery.stateProvider == provider
+    llmDiscovery.stateProvider == provider && chatGPTSetup == nil
+  }
+
+  /// #5394: where the ChatGPT sign-in stands while this card shows OpenAI on "ChatGPT plan"; nil
+  /// for every other card, "API key" included. The key, its check and its models say nothing
+  /// about a plan.
+  private var chatGPTSetup: ChatGPTSetupState? {
+    provider == .openAI ? chatGPTSignIn.setupState(on: surface) : nil
   }
 
   private var surfaceValidation: LLMModelDiscoveryCoordinator.KeyValidationState {
@@ -828,12 +862,17 @@ struct ProviderSetupSection: View {
   }
 
   private var surfaceDiscoveredModels: [LLMModelInfo] {
-    stateIsAboutThisSurface
+    if chatGPTSetup != nil {
+      return surface.offeredModels(chatGPTAccount.models, provider: provider)
+    }
+    return stateIsAboutThisSurface
       ? surface.offeredModels(llmDiscovery.discoveredModels, provider: provider) : []
   }
 
   private var surfaceIsDiscovering: Bool {
-    stateIsAboutThisSurface && llmDiscovery.isDiscoveringModels
+    chatGPTSetup != nil
+      ? chatGPTAccount.isRefreshingModels
+      : stateIsAboutThisSurface && llmDiscovery.isDiscoveringModels
   }
 
   /// #3385 (founder's Claude Design, 2026-10-03): "<NAME> · only for this model", then ONE card
@@ -865,7 +904,10 @@ struct ProviderSetupSection: View {
           // #4287: the WHY block explains dictation cleanup; the Summaries tab leaves it out.
           if surface != .meetingSummary {
             PolishRowDivider()
-            PolishIndented { whyBlock }
+            whyBlock
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+              .padding(.vertical, PolishSectionLayout.rowPaddingV)
           }
         }
       }
@@ -992,7 +1034,8 @@ struct ProviderSetupSection: View {
   private var currentProviderStatus: ProviderStatus? {
     ProviderStatusMapping.status(
       for: provider,
-      context: ProviderStatusContext(selected: true, healthApplies: surface == .dictation),
+      context: ProviderStatusContext(
+        selected: true, healthApplies: surface == .dictation, chatGPT: chatGPTSetup),
       facts: statusFacts)
   }
 
@@ -1366,10 +1409,47 @@ struct ProviderSetupSection: View {
     }
   }
 
-  /// A cloud provider: the missing-key band, the API key row and what the provider receives,
+  /// A cloud provider. OpenAI first says how it is connected (#5394): a ChatGPT plan, or an API
+  /// key. An API key card is the missing-key band, the API key row and what the provider receives,
   /// then the model row.
   @ViewBuilder
   private var cloudRows: some View {
+    if provider == .openAI { OpenAIAuthModeRow() }
+    if let chatGPTSetup {
+      ChatGPTPlanRows(
+        state: chatGPTSetup, surface: surface,
+        showPrivacyDetails: surface == .meetingSummary ? nil : { planWhyOpen = true })
+      if chatGPTSetup.showsModels {
+        PolishRowDivider()
+        modelSelectorRow
+        cloudModelNotice
+      }
+      // The other screens say this in the WHY block, which the Summaries tab leaves out.
+      if surface == .meetingSummary, let privacy = ProviderSetupSummaryCopy.privacy(provider) {
+        PolishRowDivider()
+        PolishIndented {
+          Text(privacy)
+            .font(.stRowHelper)
+            .foregroundStyle(Color.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+    } else {
+      apiKeyRows
+    }
+  }
+
+  /// What this screen sends, where it is not what a dictation sends.
+  private var surfacePrivacy: String? {
+    switch surface {
+    case .dictation: return nil
+    case .fileImport: return ProviderSetupFileCopy.privacy(provider)
+    case .meetingSummary: return ProviderSetupSummaryCopy.privacy(provider)
+    }
+  }
+
+  @ViewBuilder
+  private var apiKeyRows: some View {
     // #1455: proactive nudge, not reactive, scoped narrowly to the one
     // unambiguous case: nothing is actually SAVED yet. Deliberately NOT
     // keyed off the provider status tone (Codex r1 + r2 findings):
@@ -1426,9 +1506,7 @@ struct ProviderSetupSection: View {
     apiKeyRow
     PolishIndented {
       Text(
-        surface == .meetingSummary
-          ? ProviderSetupSummaryCopy.privacy(provider) ?? activeKeyDescriptor.privacySentence
-          : activeKeyDescriptor.privacySentence
+        surfacePrivacy ?? activeKeyDescriptor.privacySentence
       )
       .font(.stRowHelper)
       .foregroundStyle(Color.stTextSecondary)
@@ -1514,6 +1592,19 @@ struct ProviderSetupSection: View {
   private var cloudModelNoticeLine: (text: String, warning: Bool)? {
     guard PolishSetupMonitor.usesCloudKey(provider) else { return nil }
     let chosen = surfaceCloudModel
+    if let plan = chatGPTAccount.planFact, provider == .openAI, !chosen.isEmpty {
+      let offered = chatGPTAccount.models
+      let refused = CloudModelObservation.confirmsUnavailable(
+        llmDiscovery.cloudModelObservations, provider: provider, model: chosen,
+        credentialRevision: plan.revision)
+      guard refused || (!offered.isEmpty && !offered.contains { $0.id == chosen }) else {
+        return nil
+      }
+      return (
+        ChatGPTSignInCopy.modelUnavailable(ModelDisplayName.name(for: chosen, provider: provider)),
+        true
+      )
+    }
     if !chosen.isEmpty {
       guard
         CloudModelObservation.confirmsUnavailable(
@@ -1653,8 +1744,12 @@ struct ProviderSetupSection: View {
             isSpinning: surfaceIsDiscovering
           ) {
             Task {
-              await llmDiscovery.validateKeyAndDiscoverModels(
-                provider: provider, settings: settings, surface: surface)
+              if chatGPTSetup != nil {
+                await chatGPTAccount.refreshModels()
+              } else {
+                await llmDiscovery.validateKeyAndDiscoverModels(
+                  provider: provider, settings: settings, surface: surface)
+              }
             }
           }
           .settingsMapRegistration(.polishModelRefresh)
@@ -1683,7 +1778,8 @@ struct ProviderSetupSection: View {
   private var modelFieldLabel: String {
     ModelFieldLabel.text(
       provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
-      isDiscovering: surfaceIsDiscovering, list: cloudModelListHolder?.snapshot?.list)
+      isDiscovering: surfaceIsDiscovering, usesAPIKey: chatGPTSetup == nil,
+      list: cloudModelListHolder?.snapshot?.list)
   }
   // MARK: - API Key Row
 
@@ -2066,7 +2162,8 @@ struct ProviderSetupSection: View {
     // #5393: from the cloud model list's `fastMode`, after "Recommended" when both apply.
     // Dictation only: imports and summaries always polish at standard speed.
     let fast =
-      surface == .dictation && info.provider.allowsFastMode(model: info.id, list: list)
+      surface == .dictation && chatGPTSetup == nil
+        && info.provider.allowsFastMode(model: info.id, list: list)
       ? String(localized: FasterPolishCopy.modelNote) : nil
     let notes = [recommended, fast].compactMap { $0 }
     return notes.isEmpty ? nil : notes.joined(separator: " · ")
@@ -2086,19 +2183,23 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseEgOne,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Runs on this Mac, offline",
+              comment: "AI Polish, Why use EG-1: title of the first text, about where it runs."),
             body: String(
               localized:
                 "EG-1 is our own model, built for cleaning up dictation. Its polish runs on this Mac and works offline, with no API key and no per-use cost.",
-              comment: "AI Polish, Why use EG-1: first paragraph.")),
+              comment: "AI Polish, Why use EG-1: first paragraph."),
+            icon: "desktopcomputer"),
           PolishWhyParagraph(
             lead: String(
-              localized: "When to pick something else.",
+              localized: "When to pick something else",
               comment: "AI Polish, Why use EG-1: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "For the smallest download and mostly short English dictation, S1-mini is lighter. For long recordings or code, a cloud model is a step up.",
-              comment: "AI Polish, Why use EG-1: when another engine fits better.")),
+              comment: "AI Polish, Why use EG-1: when another engine fits better."),
+            icon: "arrow.left.arrow.right"),
           // #4473: no "How long?" line here. The sizes hold different lengths (Micro runs half
           // the context of the full size), and one number for all three was a false promise for
           // Micro. A per-size line belongs with the size cards, from the size's own context.
@@ -2116,21 +2217,25 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseS1Mini,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Small model that runs offline",
+              comment: "AI Polish, Why use S1-mini: title of the first text, about what it is."),
             body: String(
               localized:
                 "\(LLMProvider.s1Mini.displayName) by Superwhisper is a small cleanup model that runs on this Mac and works offline, with no API key to manage.",
               comment:
                 "AI Polish, Why use S1-mini: first paragraph. %@ is the model name, S1-mini. Keep Superwhisper as written."
-            )),
+            ),
+            icon: "desktopcomputer"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+              localized: "Best fit", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "Short dictation in English. Tone, structure, and context let you steer how formal the result reads. Best for dictations up to about \(LocalEngineDescriptor.s1Mini.dictationMinutes) minutes.",
               comment:
-                "AI Polish, Why use S1-mini: what it is best at. %lld is a number of minutes.")),
+                "AI Polish, Why use S1-mini: what it is best at. %lld is a number of minutes."),
+            icon: "star"),
           PolishWhyParagraph(
             lead: String(
               localized: "Other languages?",
@@ -2138,25 +2243,30 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "It cleans up other languages without translating them, but it will not always catch a correction you make mid-sentence.",
-              comment: "AI Polish, Why use S1-mini: how it handles other languages.")),
+              comment: "AI Polish, Why use S1-mini: how it handles other languages."),
+            icon: "globe"),
         ])
     case .appleIntelligence:
       PolishWhyBlock(
         map: .aiPolishWhyUseAppleIntelligence,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Apple's on-device model",
+              comment: "AI Polish, Why use Apple Intelligence: title of the first text, about where it comes from."),
             body: String(
               localized:
                 "Apple Intelligence polish uses Apple's on-device model, built into macOS. It needs no API key, and your text stays on this Mac for this step.",
-              comment: "AI Polish, Why use Apple Intelligence: first paragraph.")),
+              comment: "AI Polish, Why use Apple Intelligence: first paragraph."),
+            icon: "laptopcomputer"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Best fit.", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+              localized: "Best fit", comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "Short dictation: punctuation, capitalization, and filler words. For longer recordings, lists, or code, EG-1 or a cloud model does better. Handles dictations up to about 8 minutes.",
-              comment: "AI Polish, Why use Apple Intelligence: what it is best at.")),
+              comment: "AI Polish, Why use Apple Intelligence: what it is best at."),
+            icon: "star"),
           PolishWhyParagraph(
             lead: String(
               localized: "Not available?",
@@ -2164,7 +2274,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Apple Intelligence needs macOS 26 or later and a supported Mac. The on-device model must be available; the status above says what this Mac reported at the last check.",
-              comment: "AI Polish, Why use Apple Intelligence: when it is not available.")),
+              comment: "AI Polish, Why use Apple Intelligence: when it is not available."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkAboutAppleIntelligence,
@@ -2178,21 +2289,25 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseOllama,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(
+              localized: "Models you choose",
+              comment: "AI Polish, Why use Ollama: title of the first text, about which models it runs."),
             body: String(
               localized:
                 "Ollama runs open models you choose. Local polish runs on this Mac; hosted polish sends text to Ollama's servers.",
-              comment: "AI Polish, Why use Ollama: first paragraph.")),
+              comment: "AI Polish, Why use Ollama: first paragraph."),
+            icon: "shippingbox"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
+              localized: "Picking the right model",
               comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "qwen2.5:3b did best in our cleanup tests, but may follow dictated instructions. \(OllamaModelVerdicts.nonEnglishCaveat) How long a dictation it handles depends on the model you choose.",
               comment:
                 "AI Polish, Why use Ollama: which model to pick. Keep qwen2.5:3b as written. %@ is a sentence about other languages."
-            )),
+            ),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
               localized: "Model missing?",
@@ -2202,28 +2317,45 @@ struct ProviderSetupSection: View {
                 "EnviousWispr only lists models Ollama already has. Use Browse models, or run ollama pull in Terminal.",
               comment:
                 "AI Polish, Why use Ollama: where to get another model. Keep ollama pull as written."
-            )
-          ),
+            ),
+            icon: "questionmark.circle"),
         ],
         link: (map: .aiPolishLinkOllamaLibrary, url: URL(string: "https://ollama.com/library")!))
+    case .openAI where chatGPTSetup != nil:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseOpenAI,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
+            body: String(localized: ChatGPTSignInCopy.whyUse), icon: "text.badge.star"),
+          PolishWhyParagraph(
+            lead: String(localized: ChatGPTSignInCopy.sentTitle),
+            body: surfacePrivacy ?? String(localized: ChatGPTSignInCopy.whatIsSent), icon: "lock.shield"),
+          PolishWhyParagraph(
+            lead: String(localized: ChatGPTSignInCopy.planModelsTitle),
+            body: String(localized: ChatGPTSignInCopy.missingModels), icon: "cpu"),
+        ],
+        isOpen: $planWhyOpen)
     case .openAI:
       PolishWhyBlock(
         map: .aiPolishWhyUseOpenAI,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
             body: String(
               localized:
                 "Apple Intelligence cleans up short dictation well. OpenAI is a step up for longer recordings, lists, and code. You bring your own API key and pay OpenAI for what you use.",
-              comment: "AI Polish, Why use OpenAI: first paragraph.")),
+              comment: "AI Polish, Why use OpenAI: first paragraph."),
+            icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
-              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+              localized: "Picking the right model",
+              comment: "AI Polish, Why use: title of a short text about which model to pick."),
             body: String(
               localized:
                 "For dictation cleanup, look for mini in the name. Those are tuned for fast, light tasks.",
-              comment: "AI Polish, Why use OpenAI: which model to pick. Keep mini as written.")),
+              comment: "AI Polish, Why use OpenAI: which model to pick. Keep mini as written."),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
               localized: "Missing models?",
@@ -2231,7 +2363,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Your key lists the models your OpenAI account can use, and EnviousWispr leaves out kinds of model it cannot use for cleanup. Some models need a verified organization or a higher usage tier.",
-              comment: "AI Polish, Why use OpenAI: why a model may be missing.")),
+              comment: "AI Polish, Why use OpenAI: why a model may be missing."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkOpenAIRateLimits,
@@ -2242,19 +2375,21 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseGemini,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
             body: String(
               localized:
                 "Apple Intelligence cleans up short dictation well. Gemini is a step up for longer recordings, lists, and code. You bring your own API key, and the free tier is generous for personal use.",
-              comment: "AI Polish, Why use Gemini: first paragraph.")),
+              comment: "AI Polish, Why use Gemini: first paragraph."),
+            icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
+              localized: "Picking the right model",
               comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized:
                 "For dictation cleanup, look for Flash in the name. Those are tuned for fast, light tasks.",
-              comment: "AI Polish, Why use Gemini: which model to pick. Keep Flash as written.")),
+              comment: "AI Polish, Why use Gemini: which model to pick. Keep Flash as written."),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
               localized: "Locked models?",
@@ -2262,7 +2397,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Those aren't blocked by EnviousWispr. Your Gemini API key doesn't currently have access to them. Some Gemini models are gated by region, billing tier, or preview status.",
-              comment: "AI Polish, Why use Gemini: why a model may be locked.")),
+              comment: "AI Polish, Why use Gemini: why a model may be locked."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkGeminiRateLimits,
@@ -2273,25 +2409,28 @@ struct ProviderSetupSection: View {
         map: .aiPolishWhyUseClaude,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
             body: String(
               localized:
                 "Apple Intelligence cleans up short dictation well. Claude is a step up for longer recordings, lists, and code. You bring your own API key and pay per use.",
-              comment: "AI Polish, Why use Claude: first paragraph.")),
+              comment: "AI Polish, Why use Claude: first paragraph."),
+            icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
+              localized: "Picking the right model",
               comment: "AI Polish, Why use: bold lead-in of a paragraph."),
             body: String(
               localized: "Haiku is the recommended starting point for dictation cleanup.",
-              comment: "AI Polish, Why use Claude: which model to pick. Keep Haiku as written.")),
+              comment: "AI Polish, Why use Claude: which model to pick. Keep Haiku as written."),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
-              localized: "API access.", comment: "AI Polish, Why use Claude: bold lead-in."),
+              localized: "API access", comment: "AI Polish, Why use Claude: bold lead-in."),
             body: String(
               localized:
                 "A Claude Pro, Max, Team, or Enterprise chat subscription does not include API access. Create a separate API key in Claude Platform and add prepaid credits before using it here; Anthropic bills API usage separately from a chat subscription.",
-              comment: "AI Polish, Why use Claude: chat plans do not include API access.")),
+              comment: "AI Polish, Why use Claude: chat plans do not include API access."),
+            icon: "key"),
           PolishWhyParagraph(
             lead: String(
               localized: "Missing models?",
@@ -2299,7 +2438,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Those aren't blocked by EnviousWispr. Model access and limits depend on your Anthropic account's usage tier.",
-              comment: "AI Polish, Why use Claude: why a model may be missing.")),
+              comment: "AI Polish, Why use Claude: why a model may be missing."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkClaudeRateLimits,
@@ -3502,6 +3642,7 @@ struct ProviderSetupLifecycle: ViewModifier {
   @Environment(AIAvailabilityCoordinator.self) private var aiAvailability
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
+  @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(\.keychainManager) private var keychainManagerEnv
 
@@ -3577,6 +3718,7 @@ struct ProviderSetupLifecycle: ViewModifier {
           if surface == .dictation { localPolishRuntimes.s1Mini.activateAndProbe() }
         } else if provider != .none {
           llmDiscovery.loadCachedModels(for: provider)
+          if provider == .openAI { Task { await chatGPTAccount.refreshModels() } }
         }
       }
       .onDisappear {
@@ -3663,12 +3805,12 @@ struct ProviderSetupLifecycle: ViewModifier {
         // engine fell into a `default:`. Twice is the argument for the compiler
         // asking instead.
         case .openAI, .gemini, .claude:
-          llmDiscovery.loadCachedModels(for: newProvider)
-          Task {
-            await llmDiscovery.validateKeyAndDiscoverModels(
-              provider: newProvider, settings: settings, surface: surface)
-          }
+          loadCloudModels(newProvider)
         }
+      }
+      // #5394: a change to "API key" needs that key's check and models, as choosing OpenAI does.
+      .onChange(of: settings.openAIAuthMode) { _, mode in
+        if provider == .openAI, mode == .apiKey { loadCloudModels(.openAI) }
       }
       .onChange(of: setup.ollamaSetup.setupState) { _, newState in
         if case .ready = newState, provider == .ollama {
@@ -3705,6 +3847,20 @@ struct ProviderSetupLifecycle: ViewModifier {
         }
       }
   }
+
+  /// The models of a cloud provider just chosen: the ChatGPT plan's own list, or the saved key's
+  /// last list at once and then a fresh check of that key.
+  private func loadCloudModels(_ chosen: LLMProvider) {
+    if chosen == .openAI, settings.openAIAuthMode == .chatGPTPlan {
+      Task { await chatGPTAccount.refreshModels() }
+      return
+    }
+    llmDiscovery.loadCachedModels(for: chosen)
+    Task {
+      await llmDiscovery.validateKeyAndDiscoverModels(
+        provider: chosen, settings: settings, surface: surface)
+    }
+  }
 }
 
 /// The closed model menu's text, as one decision a test can drive (#4353 D6). `list` is the
@@ -3713,7 +3869,7 @@ struct ProviderSetupLifecycle: ViewModifier {
 enum ModelFieldLabel {
   static func text(
     provider: LLMProvider, chosen: String, models: [LLMModelInfo], isDiscovering: Bool,
-    list: CloudModelList?
+    usesAPIKey: Bool = true, list: CloudModelList?
   ) -> String {
     if models.isEmpty {
       if isDiscovering {
@@ -3725,7 +3881,7 @@ enum ModelFieldLabel {
         return CloudModelPresentation.label(
           for: chosen, provider: provider, models: models, list: list)
       }
-      return provider == .ollama
+      return provider == .ollama || !usesAPIKey
         ? String(
           localized: "No models found",
           comment: "AI Polish model picker: Ollama has no models downloaded.")

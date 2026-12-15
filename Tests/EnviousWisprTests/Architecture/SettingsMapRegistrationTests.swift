@@ -117,7 +117,9 @@ struct SettingsMapRegistrationTests {
     ".localModelTestLive", ".localModelTryAgain", ".lockedLanguageChange",
     ".ollamaBrowseModels",
     ".ollamaCancelPull", ".ollamaDownloadModel", ".ollamaDownloadOllama", ".ollamaPrepareModel",
-    ".ollamaRecheck", ".ollamaStart", ".ollamaTryAgain", ".pauseDuration",
+    ".ollamaRecheck", ".ollamaStart", ".ollamaTryAgain",
+    // #5394: the ChatGPT plan and API key cards.
+    ".openAIAuthMode", ".pauseDuration",
     ".permissionAccessibilityOpenSettings", ".permissionMicrophoneRequest",
     ".pillStyleConfigureLivePreview", ".polishModelRefresh", ".previewEngineCompare",
     ".quickAddMenuBar", ".quickAddShortcut", ".quickAddStep1", ".quickAddStep2", ".quickAddStep3",

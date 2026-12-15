@@ -1,0 +1,16 @@
+{
+  "language": "ja",
+  "title": "ChatGPTのプランまたはAPIキー",
+  "words": [
+    "ChatGPTのサブスク",
+    "ChatGPTアカウント",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "ChatGPTにログイン"
+  ],
+  "phrases": [
+    "ChatGPTでサインインする",
+    "APIキーの代わりにChatGPTの有料プランを使う",
+    "ChatGPTからログアウトする"
+  ]
+}

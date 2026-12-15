@@ -1,0 +1,15 @@
+{
+  "language": "de",
+  "words": [
+    "ChatGPT-Konto",
+    "ChatGPT-Abo",
+    "ChatGPT-Login",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "melde dich mit ChatGPT an",
+    "nutze dein ChatGPT-Abo statt eines API-Schlüssels",
+    "melde dich bei ChatGPT ab"
+  ]
+}

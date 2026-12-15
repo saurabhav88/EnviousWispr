@@ -1,0 +1,16 @@
+{
+  "language": "bg",
+  "title": "абонамент за ChatGPT или API ключ",
+  "words": [
+    "акаунт в ChatGPT",
+    "вход с ChatGPT",
+    "изход от ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "как да вляза в ChatGPT",
+    "да ползвам абонамента си за ChatGPT вместо API ключ",
+    "как да изляза от акаунта си в ChatGPT"
+  ]
+}

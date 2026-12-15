@@ -1,0 +1,15 @@
+{
+  "language": "mt",
+  "title": "abbonament ta’ ChatGPT jew ċavetta tal-API",
+  "words": [
+    "kont ta’ ChatGPT",
+    "idħol f’ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "idħol b’ChatGPT",
+    "nuża l-abbonament tiegħi ta’ ChatGPT minflok ċavetta tal-API",
+    "oħroġ mill-kont ta’ ChatGPT"
+  ]
+}

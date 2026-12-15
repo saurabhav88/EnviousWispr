@@ -1,0 +1,16 @@
+{
+  "language": "da",
+  "title": "ChatGPT-abonnement eller API-nøgle",
+  "words": [
+    "ChatGPT-konto",
+    "ChatGPT-abonnement",
+    "ChatGPT-login",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "log ind med ChatGPT",
+    "brug mit ChatGPT-abonnement i stedet for en API-nøgle",
+    "log ud af ChatGPT"
+  ]
+}

@@ -236,6 +236,7 @@ public final class SettingsManager {
     globeGuidanceClaimKey,
     recordingDisclosureCohortKey, recordingDisclosureAcknowledgedKey,
     translationMovedNoticeCohortKey, translationMovedNoticeAcknowledgedKey,
+    chatGPTPlanNoticeAcknowledgedKey,
     lastHistoryTabKey,
   ]
 
@@ -344,6 +345,17 @@ public final class SettingsManager {
     guard !translationMovedNoticeAcknowledged else { return }
     translationMovedNoticeAcknowledged = true
     defaults.set(true, forKey: Self.translationMovedNoticeAcknowledgedKey)
+  }
+
+  /// #5394: the person closed the one-time note that polish counts toward their ChatGPT usage.
+  private nonisolated static let chatGPTPlanNoticeAcknowledgedKey =
+    "chatGPTPlanNoticeAcknowledged"
+  public private(set) var chatGPTPlanNoticeAcknowledged = false
+
+  public func acknowledgeChatGPTPlanNotice() {
+    guard !chatGPTPlanNoticeAcknowledged else { return }
+    chatGPTPlanNoticeAcknowledged = true
+    defaults.set(true, forKey: Self.chatGPTPlanNoticeAcknowledgedKey)
   }
 
   /// Claim the right to present the Globe-key guidance, exactly once per install.
@@ -1056,9 +1068,8 @@ public final class SettingsManager {
 
   static let openAIAuthModeKey = "openAIAuthMode"
 
-  /// #5394: what a new install starts on. `.apiKey` while Settings has no way to sign in with
-  /// ChatGPT: a person who saves a key there must have it used.
-  static let newInstallOpenAIAuthMode: OpenAIAuthMode = .apiKey
+  /// #5394: what a new install starts on. A key saved in Setup still changes it to `.apiKey`.
+  static let newInstallOpenAIAuthMode: OpenAIAuthMode = .chatGPTPlan
 
   /// #5394: a new install starts on `newInstallOpenAIAuthMode`; every install with any trace of
   /// earlier use stays on "API key", which is how it worked before. Read before anything is
@@ -2447,6 +2458,7 @@ public final class SettingsManager {
     isTranslationMovedNoticeCohort = defaults.bool(forKey: Self.translationMovedNoticeCohortKey)
     translationMovedNoticeAcknowledged = defaults.bool(
       forKey: Self.translationMovedNoticeAcknowledgedKey)
+    chatGPTPlanNoticeAcknowledged = defaults.bool(forKey: Self.chatGPTPlanNoticeAcknowledgedKey)
     // #1176: backfill the durable everCompleted flag for users who completed
     // onboarding before it existed — runs at launch, BEFORE any Diagnostics restart
     // resets the legacy key, so their first restart still reads diagnostics_restart.

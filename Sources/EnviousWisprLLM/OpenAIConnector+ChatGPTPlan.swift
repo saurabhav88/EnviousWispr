@@ -26,20 +26,21 @@ extension OpenAIConnector {
     while true {
       do {
         let result = try await planSend(
-          token: token, body: body, config: config, callNumber: callNumber)
+          token: token.value, body: body, config: config, callNumber: callNumber)
         if attempt > 0 {
           LLMRetryPolicy.reportRetry(
             keychainManager.telemetrySink, provider: .openAI, retrying: lastError,
             attempt: attempt, delayNanoseconds: delays[min(attempt - 1, delays.count - 1)],
             succeeded: true)
         }
-        await chatGPTSession.planAnswered(nil, token: token)
         return result
       } catch PlanSendError.unauthorized where !refreshed {
         // One refresh and one resend. Only OpenAI's terminal refresh answer signs the person
         // out; the store decides that.
         refreshed = true
-        token = try await planToken { try await chatGPTSession.forceRefresh() }
+        token = try await planToken { [token] in
+          try await chatGPTSession.tokenAfterRejection(of: token)
+        }
         continue
       } catch PlanSendError.unauthorized {
         throw LLMError.classified(.accessDenied)
@@ -51,7 +52,7 @@ extension OpenAIConnector {
             succeeded: false)
         }
         if let block = Self.planBlock(for: error) {
-          await chatGPTSession.planAnswered(block, token: token)
+          await chatGPTSession.planRefused(block, token: token)
         }
         guard attempt < maxRetries, LLMRetryPolicy.isRetryable(error) else { throw error }
         lastError = error
@@ -64,7 +65,9 @@ extension OpenAIConnector {
   private enum PlanSendError: Error { case unauthorized }
 
   /// The store's answer in the polish catalog's words.
-  private func planToken(_ read: () async throws -> String) async throws -> String {
+  private func planToken(
+    _ read: () async throws -> ChatGPTPlanToken
+  ) async throws -> ChatGPTPlanToken {
     do {
       return try await read()
     } catch let error as ChatGPTSessionError {

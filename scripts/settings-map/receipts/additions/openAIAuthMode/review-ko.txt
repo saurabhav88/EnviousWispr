@@ -1,0 +1,17 @@
+{
+  "language": "ko",
+  "title": "ChatGPT 구독 또는 API 키",
+  "words": [
+    "ChatGPT 요금제",
+    "ChatGPT 계정",
+    "ChatGPT 로그인",
+    "ChatGPT 로그아웃",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "ChatGPT 계정으로 로그인하기",
+    "API 키 대신 ChatGPT 구독 사용하기",
+    "ChatGPT에서 로그아웃하기"
+  ]
+}

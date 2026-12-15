@@ -1,5 +1,6 @@
 import AppKit
 import EnviousWisprCore
+import EnviousWisprServices
 import SwiftUI
 
 @testable import EnviousWisprAppKit
@@ -26,7 +27,8 @@ import SwiftUI
 ///
 /// Every symbol used here exists unchanged at the PR 1 baseline revision (c80a4b958), so the same
 /// sheets render on both sides of the before/after comparison. Later additions name their own
-/// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268).
+/// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
+/// `PolishWhyBlock` (#5394).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -60,6 +62,8 @@ enum DesignPartsSheets {
     "OnboardingButtonStyle": "controls",
     "SettingsSummaryCard": "cards",
     "EngineCard": "cards",
+    "OpenAIAuthModeRow": "cards",
+    "PolishWhyBlock": "cards",
     "CorrectionLearnedPillFace": "cards",
     "DictionaryHelpTour": "cards",
     "HelpQuestionRow": "cards",
@@ -365,9 +369,43 @@ enum DesignPartsSheets {
             isSelected: false, onSelect: {})
         }
         .environment(\.settingsPR1Density, true)
+        PolishPartsSample()
         LearnedPillFaceSample()
         HelpPartsSample()
       }
+    }
+  }
+
+  /// `OpenAIAuthModeRow` with the plan chosen, and `PolishWhyBlock` always open (#5394). The
+  /// settings live in a throwaway store and nothing reaches a browser or a saved session.
+  private struct PolishPartsSample: View {
+    private let settings: SettingsManager
+    private let signIn: ChatGPTSignInCoordinator
+
+    init() {
+      let defaults = TestDefaults.suite("design-parts-\(UUID().uuidString)")!
+      defaults.set(OpenAIAuthMode.chatGPTPlan.rawValue, forKey: "openAIAuthMode")
+      settings = SettingsManager(defaults: defaults)
+      signIn = chatGPTForRendering(settings)
+    }
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 6) {
+        DesignPartsSheets.label("OpenAIAuthModeRow")
+        BrandedSection { OpenAIAuthModeRow() }
+        DesignPartsSheets.label("PolishWhyBlock")
+        BrandedSection {
+          PolishWhyBlock(
+            map: .aiPolishWhyUseOpenAI,
+            paragraphs: [
+              PolishWhyParagraph(
+                lead: "A bold title", body: "One short grey text under it.", icon: "sparkles"),
+              PolishWhyParagraph(
+                lead: "A second point", body: "Each point has its own box.", icon: "lock"),
+            ])
+        }
+      }
+      .environment(settings).environment(signIn)
     }
   }
 

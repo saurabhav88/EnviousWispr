@@ -11,7 +11,8 @@ public enum ChatGPTPlanModels {
   public static func fetch(
     list: CloudModelList?, session: ChatGPTSessionStore = .shared
   ) async throws -> [LLMModelInfo] {
-    let request = try LLMModelDiscovery.openAIListRequest(apiKey: try await session.accessToken())
+    let request = try LLMModelDiscovery.openAIListRequest(
+      apiKey: try await session.accessToken().value)
     let (data, response) = try await LLMNetworkSession.shared.session.data(for: request)
     let status = (response as? HTTPURLResponse)?.statusCode
     guard status == 200 else {

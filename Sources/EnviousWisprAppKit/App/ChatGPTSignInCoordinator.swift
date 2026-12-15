@@ -18,7 +18,7 @@ final class ChatGPTSignInCoordinator {
   }
 
   enum Purpose {
-    /// "Continue with ChatGPT", "Sign in again" and "Try again".
+    /// "Continue with ChatGPT" and "Sign in again".
     case signIn
     case useAnotherAccount
     case turnOnPlanUse
@@ -37,7 +37,7 @@ final class ChatGPTSignInCoordinator {
 
   struct Dependencies {
     var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
-    /// Brings Settings forward on AI Polish once the person is signed in.
+    /// Brings the window forward, on the page that started the sign-in, once it is done.
     var showSettings: @MainActor () -> Void
     var hostID: @MainActor () -> String = ChatGPTSignInCoordinator.savedHostID
     var timeout: Duration = .seconds(600)
@@ -62,6 +62,7 @@ final class ChatGPTSignInCoordinator {
   @ObservationIgnored private var page: URL?
   @ObservationIgnored private var startedAt = ContinuousClock.now
   @ObservationIgnored private var kind = "new"
+  @ObservationIgnored private var purpose = Purpose.signIn
   /// A sign-in with the saved registration did not finish. OpenAI may no longer know that
   /// registration (the person disconnected the app there), so the next try asks for a new one.
   @ObservationIgnored private var savedRegistrationFailed = false
@@ -81,6 +82,7 @@ final class ChatGPTSignInCoordinator {
     guard !isBusy else { return }
     attempt += 1
     let current = attempt
+    self.purpose = purpose
     phase = .waitingForBrowser
     page = nil
     kind = "new"
@@ -92,6 +94,9 @@ final class ChatGPTSignInCoordinator {
       self.finish(outcome, attempt: current)
     }
   }
+
+  /// "Try again": the same request that did not finish.
+  func retry() { start(purpose) }
 
   func openBrowserAgain() {
     guard phase == .waitingForBrowser, let page else { return }
@@ -111,8 +116,11 @@ final class ChatGPTSignInCoordinator {
   func signOut() async -> Bool {
     guard phase != .finishing else { return false }
     cancel()
+    if phase == .failed { phase = .idle }
+    let current = attempt
     let result = await store.signOut()
-    revocationUnconfirmed = result == .unconfirmed
+    // A sign-in that started meanwhile is what Settings shows now.
+    if attempt == current { revocationUnconfirmed = result == .unconfirmed }
     dependencies.reportSignOut(result)
     return true
   }
@@ -126,6 +134,7 @@ final class ChatGPTSignInCoordinator {
       if result != .notAttempted { dependencies.reportSignOut(result) }
     }
     let attemptKind = await attemptKind(for: purpose)
+    guard attempt == current else { return .cancelled }
     if case .reauthorize = attemptKind { kind = "reauth" }
 
     let listener = ChatGPTLoopbackListener()

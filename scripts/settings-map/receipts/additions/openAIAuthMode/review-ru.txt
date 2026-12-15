@@ -1,0 +1,16 @@
+{
+  "language": "ru",
+  "title": "подписка ChatGPT или API-ключ",
+  "words": [
+    "аккаунт ChatGPT",
+    "вход в ChatGPT",
+    "вход через ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "войти через ChatGPT",
+    "использовать подписку ChatGPT вместо API-ключа",
+    "выйти из аккаунта ChatGPT"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "language": "tr",
+  "title": "ChatGPT aboneliği veya API anahtarı",
+  "words": [
+    "ChatGPT aboneliği",
+    "ChatGPT hesabı",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "ChatGPT ile giriş yap",
+    "API anahtarı yerine ChatGPT aboneliğimi kullan",
+    "ChatGPT hesabımdan çıkış yap"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "language": "ro",
+  "title": "abonament ChatGPT sau cheie API",
+  "words": [
+    "cont ChatGPT",
+    "abonament ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "autentificare ChatGPT",
+    "login ChatGPT"
+  ],
+  "phrases": [
+    "conectează-te cu ChatGPT",
+    "folosește abonamentul meu ChatGPT în loc de o cheie API",
+    "deconectează-te de la ChatGPT"
+  ]
+}

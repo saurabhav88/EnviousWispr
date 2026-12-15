@@ -51,6 +51,7 @@ struct MeetingSummariesTab: View {
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
+  @Environment(ChatGPTSignInCoordinator.self) private var chatGPTSignIn
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var setupModel = ProviderSetupModel()
@@ -128,7 +129,8 @@ struct MeetingSummariesTab: View {
   private var status: some View {
     if let status = Self.cardStatus(
       provider: provider, model: settings.effectiveMeetingSummaryLLMModel, facts: statusFacts,
-      healthApplies: false, physicalMemoryBytes: physicalMemoryBytes)
+      healthApplies: false, chatGPT: chatGPTSignIn.setupState(on: .meetingSummary),
+      physicalMemoryBytes: physicalMemoryBytes)
     {
       ProviderStatusChip(status: status, isHeadline: true)
     }
@@ -158,6 +160,7 @@ struct MeetingSummariesTab: View {
   /// Pure, for tests: nil says nothing (no engine, or a state never observed).
   static func cardStatus(
     provider: LLMProvider, model: String, facts: PolishSetupFacts, healthApplies: Bool,
+    chatGPT: ChatGPTSetupState? = nil,
     physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   ) -> ProviderStatus? {
     guard provider != .none else { return nil }
@@ -171,7 +174,9 @@ struct MeetingSummariesTab: View {
     // Health is read only where the engine may be started: dictation's AI Polish page, and
     // (#4328) this tab when dictation's own engine is EG-1 too.
     return ProviderStatusMapping.status(
-      for: provider, context: ProviderStatusContext(selected: true, healthApplies: healthApplies),
+      for: provider,
+      context: ProviderStatusContext(
+        selected: true, healthApplies: healthApplies, chatGPT: chatGPT),
       facts: facts)
   }
 

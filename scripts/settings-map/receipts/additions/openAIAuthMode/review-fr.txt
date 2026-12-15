@@ -1,0 +1,16 @@
+{
+  "language": "fr",
+  "words": [
+    "abonnement ChatGPT",
+    "forfait ChatGPT",
+    "compte ChatGPT",
+    "connexion à ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "se connecter avec ChatGPT",
+    "utiliser votre abonnement ChatGPT à la place d’une clé API",
+    "se déconnecter de ChatGPT"
+  ]
+}

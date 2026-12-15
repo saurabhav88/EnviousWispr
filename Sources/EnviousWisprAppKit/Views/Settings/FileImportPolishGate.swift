@@ -26,6 +26,16 @@ enum FileImportPolishReadiness: Equatable {
 
   var isReady: Bool { self == .ready }
 
+  /// #5394: a file cannot start on the ChatGPT plan without a model, because it would come back
+  /// without polish. Every other verdict stands.
+  func requiring(_ model: ChatGPTModelChoice) -> FileImportPolishReadiness {
+    switch (self, model) {
+    case (.blocked, _), (.ready, .chosen): return self
+    case (.ready, .asking): return .blocked(.checking)
+    case (.ready, .missing): return .blocked(.needsSetup)
+    }
+  }
+
   /// The footer sentence under the disabled Continue button, or nil when nothing blocks.
   var footer: String? {
     switch self {
@@ -323,7 +333,7 @@ enum FileImportPolishGate {
 /// separate mapping in which the two could disagree.
 enum FileImportPolishSubtitle {
   static func text(
-    provider: LLMProvider, readiness: FileImportPolishReadiness
+    provider: LLMProvider, readiness: FileImportPolishReadiness, onChatGPTPlan: Bool = false
   ) -> String {
     switch readiness {
     case .ready:
@@ -360,6 +370,11 @@ enum FileImportPolishSubtitle {
           comment:
             "Transcribe a File, Polish step: the line under an engine's name. The Ollama app must be installed or started."
         )
+      // #5394: a plan needs no key; the card below says which step is open.
+      case .openAI where onChatGPTPlan:
+        return String(
+          localized: "Needs setup",
+          comment: "Transcribe a File, Polish step: the line under an engine's name.")
       case .openAI, .gemini, .claude:
         return String(
           localized: "Needs a key",

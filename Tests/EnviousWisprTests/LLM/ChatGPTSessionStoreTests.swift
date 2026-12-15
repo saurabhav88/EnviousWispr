@@ -89,7 +89,7 @@ struct ChatGPTSessionStoreTests {
   func cachedToken() async throws {
     let server = Server([Self.rotated])
     let store = try await Self.store(server)
-    #expect(try await store.accessToken() == "access-1")
+    #expect(try await store.accessToken().value == "access-1")
     #expect(server.bodies.isEmpty)
   }
 
@@ -99,7 +99,7 @@ struct ChatGPTSessionStoreTests {
     let storage = MemoryChatGPTStorage()
     let store = try await Self.store(server, storage: storage, expiresIn: 30)
     let tokens = try await withThrowingTaskGroup(of: String.self) { group in
-      for _ in 0..<5 { group.addTask { try await store.accessToken() } }
+      for _ in 0..<5 { group.addTask { try await store.accessToken().value } }
       return try await group.reduce(into: []) { $0.append($1) }
     }
     #expect(tokens == Array(repeating: "access-2", count: 5))
@@ -108,7 +108,7 @@ struct ChatGPTSessionStoreTests {
 
     let relaunched = ChatGPTSessionStore(
       storage: storage, send: { try await server.send($0) }, now: { Self.now })
-    #expect(try await relaunched.accessToken() == "access-2")
+    #expect(try await relaunched.accessToken().value == "access-2")
   }
 
   @Test(
@@ -131,7 +131,7 @@ struct ChatGPTSessionStoreTests {
       let store = try await Self.store(Server([answer, Self.rotated]), expiresIn: 0)
       await #expect(throws: (any Error).self) { try await store.accessToken() }
       #expect(await store.status() == signedIn)
-      #expect(try await store.accessToken() == "access-2")
+      #expect(try await store.accessToken().value == "access-2")
     }
   }
 
@@ -141,9 +141,9 @@ struct ChatGPTSessionStoreTests {
     let storage = MemoryChatGPTStorage()
     let store = try await Self.store(server, storage: storage, expiresIn: 0)
     storage.refuse(writes: true)
-    #expect(try await store.accessToken() == "access-2")
+    #expect(try await store.accessToken().value == "access-2")
     storage.refuse()
-    #expect(try await store.accessToken() == "access-2")
+    #expect(try await store.accessToken().value == "access-2")
     let saved = try #require(storage.data)
     #expect(String(decoding: saved, as: UTF8.self).contains("refresh-2"))
   }
@@ -180,6 +180,54 @@ struct ChatGPTSessionStoreTests {
   func planUseOff() async throws {
     let store = try await Self.store(Server([Self.rotated]), scopes: ["openid"])
     await #expect(throws: ChatGPTSessionError.planUseOff) { try await store.accessToken() }
+  }
+
+  @Test("a refused token is replaced once; one no longer in use costs no refresh")
+  func rejectedToken() async throws {
+    let server = Server([Self.rotated])
+    let store = try await Self.store(server)
+    let older = ChatGPTPlanToken(value: "an-older-token", account: "user-1")
+    let first = ChatGPTPlanToken(value: "access-1", account: "user-1")
+    #expect(try await store.tokenAfterRejection(of: older) == first)
+    #expect(server.bodies.isEmpty)
+    #expect(try await store.tokenAfterRejection(of: first).value == "access-2")
+    #expect(try await store.tokenAfterRejection(of: first).value == "access-2")
+    #expect(server.bodies.count == 1)
+  }
+
+  // A long summary can still be on its way when the person changes to another account.
+  @Test("a request from one account never gets another account's token")
+  func accountChange() async throws {
+    let (asked, askedNow) = AsyncStream.makeStream(of: Void.self)
+    let (answer, answerNow) = AsyncStream.makeStream(of: Void.self)
+    let store = ChatGPTSessionStore(
+      storage: MemoryChatGPTStorage(),
+      send: { request in
+        if String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains("grant_type") {
+          askedNow.yield()
+          for await _ in answer { break }
+          return (Data(Self.rotated.1.utf8), chatGPTReply(200))
+        }
+        return (Data(), chatGPTReply(200))
+      }, now: { Self.now }, revocationDelay: .zero)
+    func signIn(_ sub: String, expiresIn: TimeInterval) async throws {
+      try await store.activate(
+        identity: ChatGPTIdentity(sub: sub, email: nil), clientID: "client-\(sub)",
+        tokens: ChatGPTTokenSet(
+          accessToken: "access-\(sub)", refreshToken: "refresh-\(sub)", idToken: nil,
+          expiresAt: Self.now.addingTimeInterval(expiresIn), scopes: [ChatGPTAuth.planScope]))
+    }
+    try await signIn("a", expiresIn: 0)
+    let request = Task { try await store.accessToken() }
+    for await _ in asked { break }
+    _ = await store.signOut()
+    try await signIn("b", expiresIn: 3600)
+    answerNow.yield()
+    await #expect(throws: ChatGPTSessionError.signedOut) { try await request.value }
+    await #expect(throws: ChatGPTSessionError.signedOut) {
+      try await store.tokenAfterRejection(of: ChatGPTPlanToken(value: "access-a", account: "a"))
+    }
+    #expect(try await store.accessToken().value == "access-b")
   }
 
   @Test("sign-out removes the tokens, tells OpenAI, and retries while OpenAI has trouble")

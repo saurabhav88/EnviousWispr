@@ -15,6 +15,15 @@ struct ChatGPTPlanFact: Equatable {
   let revision: UInt64
 }
 
+/// #5394: whether a screen that uses OpenAI on the plan has a model to polish with.
+enum ChatGPTModelChoice: Equatable {
+  case chosen
+  /// The plan's list is on its way and fills the empty choice.
+  case asking
+  /// The list did not arrive, so there is nothing to polish with yet.
+  case missing
+}
+
 /// #5394: what Settings, the setup warnings and the import gate know about the ChatGPT account.
 /// The session store owns the tokens; this is its main-actor picture, and it never holds one.
 @MainActor @Observable
@@ -25,6 +34,8 @@ final class ChatGPTAccountStatus {
   private(set) var revision = ChatGPTAccountStatus.revisionBase
   /// The models the plan offers, in the plan's order; empty until the first answer.
   private(set) var models: [LLMModelInfo] = []
+  private var modelRequests = 0
+  var isRefreshingModels: Bool { modelRequests > 0 }
 
   /// Told synchronously after every change, as `SavedKeyPresence.onChange` is.
   @ObservationIgnored var onChange: (@MainActor () -> Void)?
@@ -68,21 +79,43 @@ final class ChatGPTAccountStatus {
     if models.isEmpty { Task { await refreshModels() } }
   }
 
-  /// Asks the plan for its models. A person who has no OpenAI model yet starts on the default;
-  /// a model they already chose is never replaced.
+  /// Asks the plan for its models. Each screen that uses OpenAI and has no model yet starts on the
+  /// default; a model the person already chose is never replaced.
   func refreshModels() async {
     guard settings.openAIAuthMode == .chatGPTPlan, case .signedIn(_, true, _) = session else {
       return
     }
+    fillEmptyChoices()
     let asked = revision
-    guard let answer = try? await fetchModels(), asked == revision, !answer.isEmpty else { return }
-    models = answer
-    guard settings.llmProvider == .openAI, settings.llmModel.isEmpty,
-      let model = ChatGPTPlanModels.defaultModel(in: answer)
+    modelRequests += 1
+    defer { modelRequests -= 1 }
+    guard let answer = try? await fetchModels(), !answer.isEmpty else { return }
+    // The person may have changed the account or gone back to "API key" while the list loaded.
+    guard asked == revision, settings.openAIAuthMode == .chatGPTPlan,
+      case .signedIn(_, true, _) = session
     else { return }
+    models = answer
+    fillEmptyChoices()
+  }
+
+  private func fillEmptyChoices() {
+    guard let model = ChatGPTPlanModels.defaultModel(in: models) else { return }
     settings.isApplyingSystemWrite = true
     defer { settings.isApplyingSystemWrite = false }
-    settings.llmModel = model
+    // Dictation is first, so files that follow dictation already have its model and keep following.
+    for surface in [ProviderSetupSurface.dictation, .fileImport, .meetingSummary]
+    where modelChoice(on: surface) != .chosen {
+      PolishSettings.setCloudModel(model, on: surface, in: settings)
+    }
+  }
+
+  /// `.chosen` also for a screen that does not use OpenAI: the plan owes it no model.
+  func modelChoice(on surface: ProviderSetupSurface) -> ChatGPTModelChoice {
+    guard settings.openAIAuthMode == .chatGPTPlan,
+      PolishSettings.provider(on: surface, in: settings) == .openAI,
+      PolishSettings.cloudModel(on: surface, in: settings).isEmpty
+    else { return .chosen }
+    return isRefreshingModels ? .asking : .missing
   }
 
   /// The fact the setup policies read, or nil while the card is on "API key".

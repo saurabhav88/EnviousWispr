@@ -6,6 +6,18 @@ import Testing
 @testable import EnviousWisprLLM
 @testable import EnviousWisprServices
 
+/// A signed-out ChatGPT account for views that only render: no browser, no network, no saved session.
+@MainActor
+func chatGPTForRendering(_ settings: SettingsManager) -> ChatGPTSignInCoordinator {
+  let account = ChatGPTAccountStatus(
+    settings: settings, fetchModels: { [] }, signedOutByServer: {})
+  account.apply(.signedOut(returning: nil))
+  return ChatGPTSignInCoordinator(
+    account: account, store: ChatGPTSessionStore(storage: MemoryChatGPTStorage()),
+    dependencies: .init(
+      openURL: { _ in }, showSettings: {}, report: { _, _, _ in }, reportSignOut: { _ in }))
+}
+
 /// #5394: the browser half of "Continue with ChatGPT", over a real local address with a scripted
 /// browser. When it is wrong, the person approves in the browser and the app never notices, or a
 /// second press opens a second sign-in.
@@ -106,6 +118,46 @@ struct ChatGPTSignInCoordinatorTests {
     #expect(silent.reports == ["not_finished new"])
   }
 
+  @Test(
+    "Try again after a failed sign-in opens the browser again, at a new address",
+    .timeLimit(.minutes(1)))
+  func tryAgain() async throws {
+    let world = try World()
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    let first = try #require(world.opened.first)
+    _ = try await Self.get(try Self.callback(first, [.init(name: "error", value: "access_denied")]))
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.coordinator.phase == .failed)
+
+    world.coordinator.retry()
+    #expect(world.coordinator.phase == .waitingForBrowser)
+    await Self.wait(world) { $0.opened.count == 2 }
+    #expect(world.opened.last != first)
+    world.coordinator.cancel()
+    #expect(world.reports == ["not_finished new", "cancelled new"])
+  }
+
+  @Test("signing out after a failed sign-in clears the failure", .timeLimit(.minutes(1)))
+  func signOutAfterFailure() async throws {
+    let world = try World(timeout: .zero)
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.coordinator.phase == .failed)
+    #expect(await world.coordinator.signOut())
+    #expect(world.coordinator.phase == .idle)
+  }
+
+  @Test("signing out while the browser is open ends that sign-in", .timeLimit(.minutes(1)))
+  func signOutWhileWaiting() async throws {
+    let world = try World()
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    #expect(await world.coordinator.signOut())
+    #expect(world.coordinator.phase == .idle)
+    #expect(world.reports == ["cancelled new"])
+  }
+
   @Test("Cancel goes back at once, closes the address, and lets a new try start")
   func cancel() async throws {
     let world = try World()
@@ -136,7 +188,7 @@ struct ChatGPTAccountStatusTests {
 
   @Test("any install used before stays on its API key; a saved choice is kept")
   func firstMode() throws {
-    #expect(try Self.settings().openAIAuthMode == SettingsManager.newInstallOpenAIAuthMode)
+    #expect(try Self.settings().openAIAuthMode == .chatGPTPlan)
     for key in [
       "llmProvider", "lastLLMProvider", "onboardingState", "hasCompletedOnboarding",
       "ew.onboarding.everCompleted",
@@ -179,6 +231,23 @@ struct ChatGPTAccountStatusTests {
     #expect(status.planFact == nil)
   }
 
+  @Test("a model list that arrives after the person went back to API key changes nothing")
+  func lateModels() async throws {
+    let settings = try Self.settings(["openAIAuthMode": "chatgpt_plan"])
+    settings.llmProvider = .openAI
+    let status = ChatGPTAccountStatus(
+      settings: settings,
+      fetchModels: {
+        settings.openAIAuthMode = .apiKey
+        return ChatGPTPlanModels.models(
+          from: Data(#"{"models":[{"slug":"gpt-6-luna","visibility":"list"}]}"#.utf8), list: nil)
+      }, signedOutByServer: {})
+    status.apply(Self.signedIn)
+    await status.refreshModels()
+    #expect(status.models.isEmpty)
+    #expect(settings.llmModel.isEmpty)
+  }
+
   @Test("the plan's default model fills an empty choice and never replaces a chosen one")
   func defaultModel() async throws {
     let offered = ChatGPTPlanModels.models(
@@ -195,6 +264,150 @@ struct ChatGPTAccountStatusTests {
       await status.refreshModels()
       #expect(status.models.map(\.id) == ["gpt-6-luna"])
       #expect(settings.llmModel == expected)
+    }
+  }
+
+  @Test("a screen knows its model is coming, missing or chosen; a later list fills it")
+  func modelChoice() async throws {
+    struct Offline: Error {}
+    let settings = try Self.settings(["openAIAuthMode": "chatgpt_plan"])
+    settings.llmProvider = .appleIntelligence
+    settings.fileImportLLMProvider = .openAI
+    settings.fileImportLLMModel = ""
+    var online = false
+    var whileAsking: ChatGPTModelChoice?
+    var status: ChatGPTAccountStatus!
+    status = ChatGPTAccountStatus(
+      settings: settings,
+      fetchModels: {
+        whileAsking = status.modelChoice(on: .fileImport)
+        guard online else { throw Offline() }
+        return ChatGPTPlanModels.models(
+          from: Data(#"{"models":[{"slug":"gpt-6-luna","visibility":"list"}]}"#.utf8), list: nil)
+      }, signedOutByServer: {})
+    status.apply(Self.signedIn)
+    await status.refreshModels()
+    while status.isRefreshingModels { await Task.yield() }
+    #expect(whileAsking == .asking)
+    #expect(status.modelChoice(on: .fileImport) == .missing)
+    #expect(status.modelChoice(on: .dictation) == .chosen)
+    online = true
+    await status.refreshModels()
+    #expect(status.modelChoice(on: .fileImport) == .chosen)
+    // A screen that starts to use OpenAI later is filled from the list already here.
+    online = false
+    settings.meetingSummaryLLMProvider = .openAI
+    settings.meetingSummaryLLMModel = ""
+    await status.refreshModels()
+    #expect(settings.meetingSummaryLLMModel == "gpt-6-luna")
+  }
+
+  @Test("files and summaries on OpenAI get the default model too; files that follow still follow")
+  func defaultModelElsewhere() async throws {
+    let offered = ChatGPTPlanModels.models(
+      from: Data(#"{"models":[{"slug":"gpt-6-luna","visibility":"list"}]}"#.utf8), list: nil)
+    func refreshed(_ choose: (SettingsManager) -> Void) async throws -> SettingsManager {
+      let settings = try Self.settings(["openAIAuthMode": "chatgpt_plan"])
+      choose(settings)
+      let status = ChatGPTAccountStatus(
+        settings: settings, fetchModels: { offered }, signedOutByServer: {})
+      status.apply(Self.signedIn)
+      await status.refreshModels()
+      return settings
+    }
+    let own = try await refreshed {
+      $0.llmProvider = .appleIntelligence
+      $0.fileImportLLMProvider = .openAI
+      $0.fileImportLLMModel = ""
+      $0.meetingSummaryLLMProvider = .openAI
+      $0.meetingSummaryLLMModel = ""
+    }
+    #expect(own.fileImportLLMModel == "gpt-6-luna")
+    #expect(own.meetingSummaryLLMModel == "gpt-6-luna")
+    #expect(own.llmProvider == .appleIntelligence)
+    let chosen = try await refreshed {
+      $0.fileImportLLMProvider = .openAI
+      $0.fileImportLLMModel = "gpt-6-sol"
+      $0.meetingSummaryLLMProvider = .openAI
+      $0.meetingSummaryLLMModel = "gpt-6-sol"
+    }
+    #expect(chosen.fileImportLLMModel == "gpt-6-sol")
+    #expect(chosen.meetingSummaryLLMModel == "gpt-6-sol")
+    let following = try await refreshed { $0.llmProvider = .openAI }
+    #expect(following.llmModel == "gpt-6-luna")
+    #expect(following.fileImportLLMProvider == nil)
+  }
+}
+
+/// #5394: the one decision behind the OpenAI card and its status chip on "ChatGPT plan". When it is
+/// wrong, the card asks a signed-in person to sign in, or says Ready while every dictation fails.
+@Suite("ChatGPT setup state (#5394)", .tags(.productOutcome))
+struct ChatGPTSetupStateTests {
+  private static func signedIn(
+    planUse: Bool = true, _ block: ChatGPTPlanBlock? = nil
+  ) -> ChatGPTSessionStatus { .signedIn(email: "a@example.com", planUse: planUse, block: block) }
+
+  @Test(
+    "each state shows its own chip; only a usable plan shows models",
+    arguments: [
+      (ChatGPTSessionStatus.unknown, ChatGPTSignInCoordinator.Phase.idle, "Could not check", false),
+      (.signedOut(returning: nil), .idle, "Sign in to finish setup", false),
+      (.signedOut(returning: nil), .waitingForBrowser, "Waiting for sign-in", false),
+      (.signedOut(returning: nil), .finishing, "Waiting for sign-in", false),
+      (.signedOut(returning: nil), .failed, "Sign in to finish setup", false),
+      (signedIn(), .idle, "Ready", true),
+      (signedIn(.limitReached), .idle, "Plan limit reached", true),
+      (signedIn(.notEligible), .idle, "Not available for this account", false),
+      (signedIn(planUse: false), .idle, "Plan use is off", false),
+      (
+        .signedOutByServer(ChatGPTReturningAccount(sub: "s", clientID: "c", email: nil)), .idle,
+        "Sign in again", false
+      ),
+    ])
+  func chips(
+    session: ChatGPTSessionStatus, phase: ChatGPTSignInCoordinator.Phase, label: String,
+    showsModels: Bool
+  ) {
+    let state = ChatGPTSetupState.resolve(
+      session: session, phase: phase, revocationUnconfirmed: false, hasModel: true)
+    let chip = state.chip(selected: true)
+    #expect(chip.label == label)
+    #expect(chip.tone == (label == "Ready" ? .ready : .needsSetup))
+    #expect(state.showsModels == showsModels)
+  }
+
+  @Test("a connected plan without a model is not Ready")
+  func noModel() {
+    let state = ChatGPTSetupState.resolve(
+      session: Self.signedIn(), phase: .idle, revocationUnconfirmed: false, hasModel: false)
+    #expect(state.chip(selected: true).label == "Choose a model")
+    #expect(state.showsModels)
+  }
+
+  @Test("a sign-in that failed keeps Sign out while an account is still connected")
+  func failedWhileSignedIn() {
+    for (session, signedIn) in [
+      (Self.signedIn(planUse: false), true), (.signedOut(returning: nil), false),
+    ] as [(ChatGPTSessionStatus, Bool)] {
+      #expect(
+        ChatGPTSetupState.resolve(
+          session: session, phase: .failed, revocationUnconfirmed: false, hasModel: true)
+          == .didNotFinish(signedIn: signedIn))
+    }
+  }
+
+  @Test("the card says how OpenAI is connected, and both ways while it is not set up")
+  func cardLine() throws {
+    let entry = try #require(PolishRailCatalog.entry(for: .openAI))
+    let both = "ChatGPT plan or API key"
+    let key = "Use your OpenAI API key for cloud polish."
+    for (state, saved, line) in [
+      (ChatGPTSetupState.ready(email: nil, hasModel: true), true, "Using ChatGPT plan"),
+      (.signIn(revocationUnconfirmed: false), true, both), (nil, false, both), (nil, true, key),
+      (nil, nil, key),
+    ] as [(ChatGPTSetupState?, Bool?, String)] {
+      #expect(
+        PolishRailCatalog.cardLine(for: entry, chatGPT: state, openAIKeySaved: saved) == line)
     }
   }
 }

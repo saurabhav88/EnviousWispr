@@ -370,7 +370,7 @@ enum MeetingSetupHowToCopy {
         "Summarize with the AI you choose", comment: "EnviousMeet setup: how-it-works card 6 title."
       ),
       line: LocalizedStringResource(
-        "Pick a model on your Mac, or bring your own key. Change it anytime in EnviousMeet settings.",
+        "Pick a model on your Mac, or use your own cloud account. Change it anytime in EnviousMeet settings.",
         comment: "EnviousMeet setup: how-it-works card 6 line."),
       illustration: LocalizedStringResource(
         "The AI engines that can write meeting summaries, grouped as in EnviousMeet settings.",

@@ -1,0 +1,17 @@
+{
+  "language": "pt",
+  "title": "plano do ChatGPT ou chave de API",
+  "words": [
+    "assinatura do ChatGPT",
+    "subscrição do ChatGPT",
+    "conta do ChatGPT",
+    "login no ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "entrar com a conta do ChatGPT",
+    "usar a assinatura do ChatGPT em vez de uma chave de API",
+    "sair da conta do ChatGPT"
+  ]
+}

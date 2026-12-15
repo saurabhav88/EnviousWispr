@@ -3311,7 +3311,7 @@
    "seedParent": "aiPolishProvider",
    "description": {
     "kind": "static",
-    "english": "Your API key"
+    "english": "ChatGPT plan or API key"
    }
   },
   {
@@ -4220,6 +4220,22 @@
    "seedParent": "polishModel"
   },
   {
+   "id": "openAIAuthMode",
+   "kind": "setting",
+   "destination": {
+    "page": "aiPolish"
+   },
+   "disposition": "mapped",
+   "parent": "aiPolish.providerSection",
+   "target": "openAIAuthMode",
+   "fallbacks": [
+    "aiPolishProvider",
+    "enableAIPolish"
+   ],
+   "dynamicTitle": false,
+   "seedParent": null
+  },
+  {
    "id": "apiKey.openAI",
    "kind": "setting",
    "destination": {
@@ -4229,6 +4245,7 @@
    "parent": "aiPolish.providerSection",
    "target": "apiKey.openAI",
    "fallbacks": [
+    "openAIAuthMode",
     "aiPolishProvider",
     "enableAIPolish"
    ],

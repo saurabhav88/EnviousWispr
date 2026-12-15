@@ -25,6 +25,8 @@ import SwiftUI
 struct ProviderStatusContext: Equatable {
   let selected: Bool
   let healthApplies: Bool
+  /// #5394: the ChatGPT sign-in while OpenAI is on "ChatGPT plan"; nil on "API key".
+  var chatGPT: ChatGPTSetupState? = nil
 }
 
 /// The one place provider -> (label, tone) is decided. Pure, so `ProviderStatusMappingTests`
@@ -52,6 +54,9 @@ enum ProviderStatusMapping {
     case .ollama:
       return ollama(facts.ollamaSetup, selected: context.selected)
     case .openAI, .gemini, .claude:
+      if provider == .openAI, let chatGPT = context.chatGPT {
+        return chatGPT.chip(selected: context.selected)
+      }
       return cloud(provider, selected: context.selected, facts: facts)
     case .none:
       return ProviderStatus(
@@ -427,11 +432,7 @@ enum PolishRailCatalog {
       group: .yourOwnSetup),
     PolishRailProvider(
       provider: .openAI, name: LLMProvider.openAI.displayName,
-      taglineResource: LocalizedStringResource(
-        "Your API key",
-        comment:
-          "AI Polish provider list: description under a provider name. A cloud provider on the user's own key."
-      ),
+      taglineResource: ChatGPTSignInCopy.modeTitle,
       short: String(
         localized: "Use your OpenAI API key for cloud polish.",
         comment: "AI Polish provider card: the line under OpenAI's name."),
@@ -462,6 +463,17 @@ enum PolishRailCatalog {
         comment: "AI Polish provider card: the line under Claude's name."),
       group: .cloud),
   ]
+
+  /// The line under the provider's name on the card. OpenAI's says how it is connected, or both
+  /// ways while it is not set up (#5394).
+  static func cardLine(
+    for entry: PolishRailProvider, chatGPT: ChatGPTSetupState?, openAIKeySaved: Bool?
+  ) -> String {
+    guard entry.provider == .openAI else { return entry.short }
+    if chatGPT?.showsModels == true { return String(localized: ChatGPTSignInCopy.usingPlan) }
+    guard chatGPT == nil, openAIKeySaved != false else { return entry.tagline }
+    return entry.short
+  }
 
   static func providers(in group: PolishRailGroup) -> [PolishRailProvider] {
     all.filter { $0.group == group }

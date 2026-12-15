@@ -488,6 +488,9 @@
   "mac-ctl-polish-model-refresh": [
    "polishModel.refresh"
   ],
+  "mac-ctl-openai-auth-mode": [
+   "openAIAuthMode"
+  ],
   "mac-ctl-faster-polish": [
    "fasterPolish"
   ],
@@ -1036,6 +1039,11 @@
    "kind": "control",
    "parent": "mac-sec-polish-setup",
    "label": "Faster polish [switch; OpenAI and Claude]"
+  },
+  "mac-ctl-openai-auth-mode": {
+   "kind": "control",
+   "parent": "mac-sec-polish-setup",
+   "label": "ChatGPT plan / API key [switch; OpenAI]"
   }
  }
 }

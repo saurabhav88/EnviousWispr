@@ -268,8 +268,8 @@ enum KeybindsSettingsCopy {
     When you use your cancel keybind, Escape by default, EnviousWispr keeps the \
     dictation instead of discarding it. It finishes transcribing and polishing, then \
     offers to paste it. Another recording cannot start until that finishes, the same \
-    as after any dictation. AI polish runs as usual, which uses your own API key when \
-    configured. The audio is deleted once the text is saved; the text stays in \
+    as after any dictation. AI polish runs as usual, which uses your own API key or \
+    ChatGPT plan when configured. The audio is deleted once the text is saved; the text stays in \
     History for 24 hours unless you Keep it. The Cancel button still discards \
     immediately.
     """

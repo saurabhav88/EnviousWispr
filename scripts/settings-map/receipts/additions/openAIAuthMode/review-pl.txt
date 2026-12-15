@@ -1,0 +1,16 @@
+{
+  "language": "pl",
+  "title": "subskrypcja ChatGPT lub klucz API",
+  "words": [
+    "abonament ChatGPT",
+    "konto ChatGPT",
+    "logowanie do ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "zaloguj się przez ChatGPT",
+    "jak użyć subskrypcji ChatGPT zamiast klucza API",
+    "wyloguj się z ChatGPT"
+  ]
+}

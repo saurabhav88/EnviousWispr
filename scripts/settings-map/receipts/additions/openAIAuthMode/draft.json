@@ -1,0 +1,404 @@
+{
+ "id": "openAIAuthMode",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "اشتراك ChatGPT أو مفتاح API",
+   "words": [
+    "حساب ChatGPT",
+    "طريقة تسجيل الدخول"
+   ],
+   "phrases": [
+    "استخدام اشتراكي في ChatGPT لتحسين النص",
+    "استخدام مفتاح API بدل حساب ChatGPT"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "абонамент за ChatGPT или API ключ",
+   "words": [
+    "акаунт в ChatGPT",
+    "начин на удостоверяване"
+   ],
+   "phrases": [
+    "да ползвам абонамента си за ChatGPT за редакция на текста",
+    "да ползвам API ключ вместо акаунта си в ChatGPT"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "předplatné ChatGPT nebo klíč API",
+   "words": [
+    "účet ChatGPT",
+    "způsob ověření"
+   ],
+   "phrases": [
+    "použít předplatné ChatGPT na úpravu textu",
+    "použít klíč API místo účtu ChatGPT"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "ChatGPT-abonnement eller API-nøgle",
+   "words": [
+    "ChatGPT-konto",
+    "godkendelsesmetode"
+   ],
+   "phrases": [
+    "bruge mit ChatGPT-abonnement til at rette teksten",
+    "bruge en API-nøgle i stedet for min ChatGPT-konto"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "ChatGPT-Konto",
+    "Anmeldemethode",
+    "Authentifizierung"
+   ],
+   "phrases": [
+    "dein ChatGPT-Abo für die Nachbearbeitung nutzen",
+    "statt deines ChatGPT-Kontos einen API-Schlüssel verwenden"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "συνδρομή ChatGPT ή κλειδί API",
+   "words": [
+    "λογαριασμός ChatGPT",
+    "τρόπος σύνδεσης"
+   ],
+   "phrases": [
+    "να χρησιμοποιήσω τη συνδρομή μου στο ChatGPT για διόρθωση κειμένου",
+    "να βάλω κλειδί API αντί για λογαριασμό ChatGPT"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "ChatGPT subscription",
+    "ChatGPT account",
+    "authentication method"
+   ],
+   "phrases": [
+    "use my ChatGPT subscription for AI Polish",
+    "use an API key instead of my ChatGPT account"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "suscripción a ChatGPT",
+    "cuenta de ChatGPT",
+    "método de autenticación"
+   ],
+   "phrases": [
+    "usar tu suscripción a ChatGPT para pulir el texto",
+    "usar una clave de API en vez de tu cuenta de ChatGPT"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "ChatGPT tellimus või API-võti",
+   "words": [
+    "ChatGPT konto",
+    "autentimisviis"
+   ],
+   "phrases": [
+    "kasutada ChatGPT tellimust teksti parandamiseks",
+    "kasutada ChatGPT konto asemel API-võtit"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "ChatGPT-tilaus tai API-avain",
+   "words": [
+    "ChatGPT-tili",
+    "tunnistautumistapa",
+    "rajapinta-avain"
+   ],
+   "phrases": [
+    "käytä ChatGPT-tilausta tekstin viimeistelyyn",
+    "käytä API-avainta ChatGPT-tilin sijaan"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "abonnement ChatGPT",
+    "compte ChatGPT",
+    "mode d’authentification"
+   ],
+   "phrases": [
+    "utiliser votre abonnement ChatGPT pour la retouche du texte",
+    "utiliser une clé API à la place de votre compte ChatGPT"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "ChatGPT का प्लान या API कुंजी",
+   "words": [
+    "ChatGPT सब्सक्रिप्शन",
+    "ChatGPT खाता",
+    "API की"
+   ],
+   "phrases": [
+    "टेक्स्ट सुधारने के लिए अपना ChatGPT प्लान इस्तेमाल करें",
+    "ChatGPT खाते की जगह API कुंजी इस्तेमाल करें"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "pretplata na ChatGPT ili API ključ",
+   "words": [
+    "ChatGPT račun",
+    "način autentifikacije"
+   ],
+   "phrases": [
+    "koristiti pretplatu na ChatGPT za doradu teksta",
+    "koristiti API ključ umjesto ChatGPT računa"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "ChatGPT-előfizetés vagy API-kulcs",
+   "words": [
+    "ChatGPT-fiók",
+    "hitelesítési mód"
+   ],
+   "phrases": [
+    "a ChatGPT-előfizetésem használata a szöveg javításához",
+    "API-kulcs használata ChatGPT-fiók helyett"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "abbonamento ChatGPT o chiave API",
+   "words": [
+    "piano ChatGPT",
+    "account ChatGPT",
+    "metodo di autenticazione"
+   ],
+   "phrases": [
+    "usare il mio abbonamento ChatGPT per rifinire il testo",
+    "usare una chiave API al posto dell’account ChatGPT"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "ChatGPTのプランまたはAPIキー",
+   "words": [
+    "ChatGPTのサブスク",
+    "ChatGPTアカウント",
+    "認証方法"
+   ],
+   "phrases": [
+    "ChatGPTの契約で文章を整えたい",
+    "ChatGPTアカウントの代わりにAPIキーを使う"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "ChatGPT 구독 또는 API 키",
+   "words": [
+    "ChatGPT 요금제",
+    "ChatGPT 계정",
+    "인증 방식"
+   ],
+   "phrases": [
+    "ChatGPT 구독으로 받아쓴 글 다듬기",
+    "ChatGPT 계정 대신 API 키 사용"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "ChatGPT prenumerata arba API raktas",
+   "words": [
+    "ChatGPT planas",
+    "ChatGPT paskyra",
+    "autentifikavimo būdas"
+   ],
+   "phrases": [
+    "naudoti ChatGPT prenumeratą tekstui pataisyti",
+    "naudoti API raktą vietoj ChatGPT paskyros"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "ChatGPT abonements vai API atslēga",
+   "words": [
+    "ChatGPT konts",
+    "autentifikācijas veids"
+   ],
+   "phrases": [
+    "izmantot ChatGPT abonementu teksta labošanai",
+    "izmantot API atslēgu ChatGPT konta vietā"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "abbonament ta’ ChatGPT jew ċavetta tal-API",
+   "words": [
+    "kont ta’ ChatGPT",
+    "API key"
+   ],
+   "phrases": [
+    "nuża l-abbonament ta’ ChatGPT biex intejjeb it-test",
+    "nuża ċavetta tal-API minflok il-kont ta’ ChatGPT"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "ChatGPT-abonnement of API-sleutel",
+   "words": [
+    "ChatGPT-account",
+    "API-key",
+    "authenticatiemethode"
+   ],
+   "phrases": [
+    "mijn ChatGPT-abonnement gebruiken om tekst te verbeteren",
+    "een API-sleutel gebruiken in plaats van mijn ChatGPT-account"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "subskrypcja ChatGPT lub klucz API",
+   "words": [
+    "abonament ChatGPT",
+    "konto ChatGPT",
+    "metoda uwierzytelniania"
+   ],
+   "phrases": [
+    "użyć subskrypcji ChatGPT do poprawiania tekstu",
+    "użyć klucza API zamiast konta ChatGPT"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "plano do ChatGPT ou chave de API",
+   "words": [
+    "assinatura do ChatGPT",
+    "subscrição do ChatGPT",
+    "conta do ChatGPT",
+    "método de autenticação"
+   ],
+   "phrases": [
+    "usar meu plano do ChatGPT para melhorar o texto",
+    "usar chave de API em vez da conta do ChatGPT"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "abonament ChatGPT sau cheie API",
+   "words": [
+    "plan ChatGPT",
+    "cont ChatGPT",
+    "metodă de autentificare"
+   ],
+   "phrases": [
+    "să folosesc abonamentul ChatGPT pentru a corecta textul",
+    "să folosesc o cheie API în locul contului ChatGPT"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "подписка ChatGPT или ключ API",
+   "words": [
+    "аккаунт ChatGPT",
+    "способ авторизации"
+   ],
+   "phrases": [
+    "использовать подписку ChatGPT для правки текста",
+    "использовать API-ключ вместо аккаунта ChatGPT"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "predplatné ChatGPT alebo kľúč API",
+   "words": [
+    "účet ChatGPT",
+    "spôsob overenia"
+   ],
+   "phrases": [
+    "použiť predplatné ChatGPT na úpravu textu",
+    "použiť kľúč API namiesto účtu ChatGPT"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "naročnina na ChatGPT ali ključ API",
+   "words": [
+    "račun ChatGPT",
+    "način prijave"
+   ],
+   "phrases": [
+    "uporabi naročnino na ChatGPT za urejanje besedila",
+    "uporabi ključ API namesto računa ChatGPT"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "ChatGPT-abonnemang eller API-nyckel",
+   "words": [
+    "ChatGPT-prenumeration",
+    "ChatGPT-konto",
+    "autentiseringsmetod"
+   ],
+   "phrases": [
+    "använda mitt ChatGPT-abonnemang för att putsa texten",
+    "använda en API-nyckel i stället för mitt ChatGPT-konto"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "ChatGPT aboneliği veya API anahtarı",
+   "words": [
+    "ChatGPT planı",
+    "ChatGPT hesabı",
+    "kimlik doğrulama yöntemi"
+   ],
+   "phrases": [
+    "metni düzeltmek için ChatGPT aboneliğimi kullan",
+    "ChatGPT hesabı yerine API anahtarı kullan"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "підписка ChatGPT або ключ API",
+   "words": [
+    "акаунт ChatGPT",
+    "спосіб авторизації"
+   ],
+   "phrases": [
+    "використати підписку ChatGPT для редагування тексту",
+    "використати ключ API замість акаунта ChatGPT"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "gói ChatGPT hoặc khóa API",
+   "words": [
+    "tài khoản ChatGPT",
+    "gói đăng ký ChatGPT",
+    "cách xác thực"
+   ],
+   "phrases": [
+    "dùng gói ChatGPT để chỉnh lại văn bản",
+    "dùng khóa API thay cho tài khoản ChatGPT"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "ChatGPT 订阅或 API 密钥",
+   "words": [
+    "ChatGPT 会员",
+    "ChatGPT 账号",
+    "认证方式"
+   ],
+   "phrases": [
+    "用我的 ChatGPT 订阅润色文字",
+    "用 API 密钥代替 ChatGPT 账号"
+   ]
+  }
+ ]
+}
