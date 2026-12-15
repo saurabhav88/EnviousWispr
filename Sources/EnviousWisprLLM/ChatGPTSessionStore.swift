@@ -90,6 +90,13 @@ public enum ChatGPTRevocation: String, Sendable, Equatable {
   case notAttempted = "not_attempted"
 }
 
+/// #5394: an access token and the account it belongs to, so a request that started on one account
+/// is never finished on another.
+public struct ChatGPTPlanToken: Sendable, Equatable {
+  public let value: String
+  let account: String
+}
+
 /// #5394: the one owner of the ChatGPT tokens. The connector, model discovery, readiness and
 /// Settings all read this actor, so a refresh happens once no matter who needs a token, and the
 /// rotated set is saved before anyone uses it.
@@ -141,7 +148,7 @@ public actor ChatGPTSessionStore {
   /// A rotated set that storage refused. Retried before the next read is trusted.
   private var unsaved = false
   /// The refresh under way per account, so one account never waits for another's answer.
-  private var refreshTasks: [String: Task<String, any Error>] = [:]
+  private var refreshTasks: [String: Task<ChatGPTPlanToken, any Error>] = [:]
   private var observers: [UUID: AsyncStream<ChatGPTSessionStatus>.Continuation] = [:]
 
   public init() {
@@ -199,28 +206,28 @@ public actor ChatGPTSessionStore {
   // MARK: - Tokens
 
   /// A usable access token, refreshed first when it is about to expire.
-  public func accessToken() async throws -> String {
+  public func accessToken() async throws -> ChatGPTPlanToken {
     let current = try usable()
     if let tokens = current.tokens, tokens.expiresAt.timeIntervalSince(now()) > Self.expiryMargin {
-      return tokens.accessToken
+      return ChatGPTPlanToken(value: tokens.accessToken, account: current.sub)
     }
     return try await refresh(current)
   }
 
   /// After a 401 on `token`: a new token even when the saved one has time left. When `token` is no
-  /// longer the one in use (another request already refreshed it, or the account changed), the
-  /// token in use now is the answer.
-  public func tokenAfterRejection(of token: String) async throws -> String {
-    let current = try usable()
-    guard current.tokens?.accessToken == token else { return try await accessToken() }
+  /// longer the one in use (another request already refreshed it), the token in use now is the
+  /// answer. After a change of account there is none.
+  public func tokenAfterRejection(of token: ChatGPTPlanToken) async throws -> ChatGPTPlanToken {
+    let current = try usable(by: token.account)
+    guard current.tokens?.accessToken == token.value else { return try await accessToken() }
     return try await refresh(current)
   }
 
   /// OpenAI refused the plan request sent with `token`. No plan request is sent until the block is
   /// cleared. A refusal of a request from before a sign-out or a change of account says nothing
   /// about the session in use now.
-  public func planRefused(_ block: ChatGPTPlanBlock, token: String) {
-    updateCurrent { if $0.tokens?.accessToken == token { $0.block = block } }
+  public func planRefused(_ block: ChatGPTPlanBlock, token: ChatGPTPlanToken) {
+    updateCurrent { if $0.tokens?.accessToken == token.value { $0.block = block } }
   }
   /// The person asked to try the plan again.
   public func clearBlock() { updateCurrent { $0.block = nil } }
@@ -234,8 +241,11 @@ public actor ChatGPTSessionStore {
     (try? load())?.current?.block
   }
 
-  private func usable() throws -> Registration {
-    guard let current = try load().current else { throw ChatGPTSessionError.signedOut }
+  /// `account`: the one a request started on. Its text must not go out on another account.
+  private func usable(by account: String? = nil) throws -> Registration {
+    guard let current = try load().current, account == nil || account == current.sub else {
+      throw ChatGPTSessionError.signedOut
+    }
     guard current.tokens != nil else {
       throw current.signedOutByServer
         ? ChatGPTSessionError.signedOutByServer : ChatGPTSessionError.signedOut
@@ -248,7 +258,7 @@ public actor ChatGPTSessionStore {
 
   /// One refresh at a time per account. The task is not a child of the caller: a polish that times out must
   /// not cancel a refresh after OpenAI has already rotated the token.
-  private func refresh(_ current: Registration) async throws -> String {
+  private func refresh(_ current: Registration) async throws -> ChatGPTPlanToken {
     if let running = refreshTasks[current.sub] { return try await running.value }
     let task = Task { try await self.performRefresh(current) }
     refreshTasks[current.sub] = task
@@ -256,7 +266,7 @@ public actor ChatGPTSessionStore {
     return try await task.value
   }
 
-  private func performRefresh(_ current: Registration) async throws -> String {
+  private func performRefresh(_ current: Registration) async throws -> ChatGPTPlanToken {
     guard let refreshToken = current.tokens?.refreshToken else {
       endSession(sub: current.sub)
       throw ChatGPTSessionError.signedOutByServer
@@ -267,10 +277,10 @@ public actor ChatGPTSessionStore {
     guard let latest = try load().registrations[current.sub],
       latest.tokens?.refreshToken == refreshToken
     else {
-      guard let token = try usable().tokens?.accessToken else {
+      guard let token = try usable(by: current.sub).tokens?.accessToken else {
         throw ChatGPTSessionError.signedOut
       }
-      return token
+      return ChatGPTPlanToken(value: token, account: current.sub)
     }
     guard let http = response as? HTTPURLResponse else { throw ChatGPTSessionError.serverError }
     guard http.statusCode == 200 else {
@@ -292,7 +302,7 @@ public actor ChatGPTSessionStore {
         refreshToken: set.refreshToken ?? refreshToken)
       registration.scopes = set.scopes
     }
-    return set.accessToken
+    return ChatGPTPlanToken(value: set.accessToken, account: current.sub)
   }
 
   private func endSession(sub: String) {

@@ -1157,7 +1157,7 @@ struct TranscribeFileView: View {
     PolishChoice(
       provider: .openAI,
       detail: String(
-        localized: "Your own OpenAI key. Only the text is sent, never the audio.",
+        localized: "OpenAI's cloud models. Only the text is sent, never the audio.",
         comment:
           "Transcribe a File, Polish step: the description of the selected cleanup engine. OpenAI.")
     ),
@@ -1250,7 +1250,9 @@ struct TranscribeFileView: View {
 
   /// The line under a card's name, for that card's OWN engine. Founder finding 7g.
   private func cardSubtitle(for provider: LLMProvider) -> String {
-    FileImportPolishSubtitle.text(provider: provider, readiness: readiness(for: provider))
+    FileImportPolishSubtitle.text(
+      provider: provider, readiness: readiness(for: provider),
+      onChatGPTPlan: chatGPTAccount.planFact != nil)
   }
 
   /// The short description of the selected engine, plus the one sentence about where an

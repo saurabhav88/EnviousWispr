@@ -138,6 +138,16 @@ struct ChatGPTSignInCoordinatorTests {
     #expect(world.reports == ["not_finished new", "cancelled new"])
   }
 
+  @Test("signing out after a failed sign-in clears the failure", .timeLimit(.minutes(1)))
+  func signOutAfterFailure() async throws {
+    let world = try World(timeout: .zero)
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.coordinator.phase == .failed)
+    #expect(await world.coordinator.signOut())
+    #expect(world.coordinator.phase == .idle)
+  }
+
   @Test("signing out while the browser is open ends that sign-in", .timeLimit(.minutes(1)))
   func signOutWhileWaiting() async throws {
     let world = try World()
@@ -256,6 +266,42 @@ struct ChatGPTAccountStatusTests {
       #expect(settings.llmModel == expected)
     }
   }
+
+  @Test("files and summaries on OpenAI get the default model too; files that follow still follow")
+  func defaultModelElsewhere() async throws {
+    let offered = ChatGPTPlanModels.models(
+      from: Data(#"{"models":[{"slug":"gpt-6-luna","visibility":"list"}]}"#.utf8), list: nil)
+    func refreshed(_ choose: (SettingsManager) -> Void) async throws -> SettingsManager {
+      let settings = try Self.settings(["openAIAuthMode": "chatgpt_plan"])
+      choose(settings)
+      let status = ChatGPTAccountStatus(
+        settings: settings, fetchModels: { offered }, signedOutByServer: {})
+      status.apply(Self.signedIn)
+      await status.refreshModels()
+      return settings
+    }
+    let own = try await refreshed {
+      $0.llmProvider = .appleIntelligence
+      $0.fileImportLLMProvider = .openAI
+      $0.fileImportLLMModel = ""
+      $0.meetingSummaryLLMProvider = .openAI
+      $0.meetingSummaryLLMModel = ""
+    }
+    #expect(own.fileImportLLMModel == "gpt-6-luna")
+    #expect(own.meetingSummaryLLMModel == "gpt-6-luna")
+    #expect(own.llmProvider == .appleIntelligence)
+    let chosen = try await refreshed {
+      $0.fileImportLLMProvider = .openAI
+      $0.fileImportLLMModel = "gpt-6-sol"
+      $0.meetingSummaryLLMProvider = .openAI
+      $0.meetingSummaryLLMModel = "gpt-6-sol"
+    }
+    #expect(chosen.fileImportLLMModel == "gpt-6-sol")
+    #expect(chosen.meetingSummaryLLMModel == "gpt-6-sol")
+    let following = try await refreshed { $0.llmProvider = .openAI }
+    #expect(following.llmModel == "gpt-6-luna")
+    #expect(following.fileImportLLMProvider == nil)
+  }
 }
 
 /// #5394: the one decision behind the OpenAI card and its status chip on "ChatGPT plan". When it is
@@ -293,6 +339,17 @@ struct ChatGPTSetupStateTests {
     #expect(chip.label == label)
     #expect(chip.tone == (label == "Ready" ? .ready : .needsSetup))
     #expect(state.showsModels == showsModels)
+  }
+
+  @Test("a sign-in that failed keeps Sign out while an account is still connected")
+  func failedWhileSignedIn() {
+    for (session, signedIn) in [
+      (Self.signedIn(planUse: false), true), (.signedOut(returning: nil), false),
+    ] as [(ChatGPTSessionStatus, Bool)] {
+      #expect(
+        ChatGPTSetupState.resolve(session: session, phase: .failed, revocationUnconfirmed: false)
+          == .didNotFinish(signedIn: signedIn))
+    }
   }
 
   @Test("the card says how OpenAI is connected, and both ways while it is not set up")

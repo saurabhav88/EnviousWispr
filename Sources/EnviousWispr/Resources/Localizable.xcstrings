@@ -370,6 +370,29 @@
         }
       }
     },
+    "Needs sign-in" : {
+      "comment" : "Transcribe a File, Polish step: the line under OpenAI's name. No ChatGPT sign-in yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion requise"
+          }
+        }
+      }
+    },
     "Not active: Record and translate (%@) uses these keys. Choose another." : {
       "comment" : "Keybinds settings: a conflict warning. Record and translate is the name of a keybind. %@ is a key combination, such as Right ⌘.",
       "localizations" : {
@@ -389,6 +412,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No está activo: “Grabar y traducir” (%@) usa estas teclas. Elige otras."
+          }
+        }
+      }
+    },
+    "Offline with a model on your Mac, or with your own cloud account." : {
+      "comment" : "EnviousMeet setup: welcome tile line under Summaries your way.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline mit einem Modell auf deinem Mac oder mit deinem eigenen Cloud-Konto."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión con un modelo en tu Mac, o bien con tu propia cuenta en la nube."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne avec un modèle sur votre Mac ou avec votre propre compte cloud."
           }
         }
       }
@@ -435,6 +481,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenAI reçoit votre texte transcrit, le nom de l’app active et vos mots personnalisés. EnviousWispr demande à OpenAI de ne pas les conserver."
+          }
+        }
+      }
+    },
+    "OpenAI's cloud models. Only the text is sent, never the audio." : {
+      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Cloud-Modelle von OpenAI. Nur der Text wird gesendet, niemals das Audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los modelos en la nube de OpenAI. Solo se envía el texto, nunca el audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles cloud d’OpenAI. Seul le texte est envoyé, jamais l’audio."
           }
         }
       }
@@ -960,6 +1029,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El archivo de destino cambió mientras se preparaban los subtítulos, así que no se guardó nada."
+          }
+        }
+      }
+    },
+    "The file's transcript goes to %@, never the audio. EnviousWispr asks for it not to be stored." : {
+      "comment" : "Transcribe a File, Polish step: what a cloud engine receives. %@ is OpenAI or Google.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Transkript der Datei geht an %@, niemals das Audio. EnviousWispr bittet darum, es nicht zu speichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción del archivo se envía a %@, nunca el audio. EnviousWispr pide que no se guarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription du fichier est envoyée à %@, jamais l’audio. EnviousWispr demande qu’elle ne soit pas conservée."
+          }
+        }
+      }
+    },
+    "The file's transcript goes to Anthropic, never the audio. Anthropic's own retention policy for your API account governs how long the request is kept." : {
+      "comment" : "Transcribe a File, Polish step: what Claude receives.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Transkript der Datei geht an Anthropic, niemals das Audio. Wie lange die Anfrage gespeichert wird, richtet sich nach Anthropics Aufbewahrungsregeln für dein API-Konto."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción del archivo se envía a Anthropic, nunca el audio. La política de retención de Anthropic para tu cuenta de API determina cuánto tiempo se conserva la solicitud."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription du fichier est envoyée à Anthropic, jamais l’audio. La durée de conservation de la requête est régie par la politique de conservation d’Anthropic pour votre compte API."
           }
         }
       }
@@ -42760,29 +42875,6 @@
         }
       }
     },
-    "Offline with a model on your Mac, or with your own AI key." : {
-      "comment" : "EnviousMeet setup: welcome tile line under Summaries your way.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline mit einem Modell auf deinem Mac oder mit deinem eigenen KI-Schlüssel."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hors ligne avec un modèle sur votre Mac ou avec votre propre clé IA."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin conexión con un modelo en tu Mac, o bien con tu propia clave de IA."
-          }
-        }
-      }
-    },
     "Ollama Cloud models could not be loaded. Check your connection and try again." : {
       "localizations" : {
         "de" : {
@@ -73182,29 +73274,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu propia clave de Google. Solo se envía el texto, nunca el audio."
-          }
-        }
-      }
-    },
-    "Your own OpenAI key. Only the text is sent, never the audio." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. OpenAI.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein eigener OpenAI-Schlüssel. Nur der Text wird gesendet, niemals das Audio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre propre clé OpenAI. Seul le texte est envoyé, jamais l’audio."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu propia clave de OpenAI. Solo se envía el texto, nunca el audio."
           }
         }
       }

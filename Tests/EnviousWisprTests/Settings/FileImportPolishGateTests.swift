@@ -432,6 +432,18 @@ struct FileImportPolishGateTests {
     }
   }
 
+  // #5394: "Needs a key" would send a person with a ChatGPT plan to buy an API key.
+  @Test("OpenAI on a ChatGPT plan asks for a sign-in, not for a key")
+  func chatGPTPlanNeedsSignIn() {
+    func line(_ provider: LLMProvider, plan: Bool) -> String {
+      FileImportPolishSubtitle.text(
+        provider: provider, readiness: .blocked(.needsSetup), onChatGPTPlan: plan)
+    }
+    #expect(line(.openAI, plan: true) == "Needs sign-in")
+    #expect(line(.openAI, plan: false) == "Needs a key")
+    #expect(line(.claude, plan: true) == "Needs a key")
+  }
+
   /// **A readiness word must never become a LOCATION claim.** A first version returned
   /// "On this Mac" for a ready Ollama, on a screen where the user approves sending their
   /// transcript — and the daemon proxies some models to Ollama's own servers, so that

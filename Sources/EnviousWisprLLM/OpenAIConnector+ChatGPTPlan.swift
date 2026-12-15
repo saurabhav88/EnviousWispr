@@ -26,7 +26,7 @@ extension OpenAIConnector {
     while true {
       do {
         let result = try await planSend(
-          token: token, body: body, config: config, callNumber: callNumber)
+          token: token.value, body: body, config: config, callNumber: callNumber)
         if attempt > 0 {
           LLMRetryPolicy.reportRetry(
             keychainManager.telemetrySink, provider: .openAI, retrying: lastError,
@@ -65,7 +65,9 @@ extension OpenAIConnector {
   private enum PlanSendError: Error { case unauthorized }
 
   /// The store's answer in the polish catalog's words.
-  private func planToken(_ read: () async throws -> String) async throws -> String {
+  private func planToken(
+    _ read: () async throws -> ChatGPTPlanToken
+  ) async throws -> ChatGPTPlanToken {
     do {
       return try await read()
     } catch let error as ChatGPTSessionError {

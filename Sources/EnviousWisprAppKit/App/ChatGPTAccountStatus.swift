@@ -70,8 +70,8 @@ final class ChatGPTAccountStatus {
     if models.isEmpty { Task { await refreshModels() } }
   }
 
-  /// Asks the plan for its models. A person who has no OpenAI model yet starts on the default;
-  /// a model they already chose is never replaced.
+  /// Asks the plan for its models. Each screen that uses OpenAI and has no model yet starts on the
+  /// default; a model the person already chose is never replaced.
   func refreshModels() async {
     guard settings.openAIAuthMode == .chatGPTPlan, case .signedIn(_, true, _) = session else {
       return
@@ -85,12 +85,16 @@ final class ChatGPTAccountStatus {
       case .signedIn(_, true, _) = session
     else { return }
     models = answer
-    guard settings.llmProvider == .openAI, settings.llmModel.isEmpty,
-      let model = ChatGPTPlanModels.defaultModel(in: answer)
-    else { return }
+    guard let model = ChatGPTPlanModels.defaultModel(in: answer) else { return }
     settings.isApplyingSystemWrite = true
     defer { settings.isApplyingSystemWrite = false }
-    settings.llmModel = model
+    // Dictation is first, so files that follow dictation already have its model and keep following.
+    for surface in [ProviderSetupSurface.dictation, .fileImport, .meetingSummary]
+    where PolishSettings.provider(on: surface, in: settings) == .openAI
+      && PolishSettings.cloudModel(on: surface, in: settings).isEmpty
+    {
+      PolishSettings.setCloudModel(model, on: surface, in: settings)
+    }
   }
 
   /// The fact the setup policies read, or nil while the card is on "API key".

@@ -323,7 +323,7 @@ enum FileImportPolishGate {
 /// separate mapping in which the two could disagree.
 enum FileImportPolishSubtitle {
   static func text(
-    provider: LLMProvider, readiness: FileImportPolishReadiness
+    provider: LLMProvider, readiness: FileImportPolishReadiness, onChatGPTPlan: Bool = false
   ) -> String {
     switch readiness {
     case .ready:
@@ -360,6 +360,8 @@ enum FileImportPolishSubtitle {
           comment:
             "Transcribe a File, Polish step: the line under an engine's name. The Ollama app must be installed or started."
         )
+      case .openAI where onChatGPTPlan:
+        return String(localized: ChatGPTSignInCopy.needsSignIn)
       case .openAI, .gemini, .claude:
         return String(
           localized: "Needs a key",

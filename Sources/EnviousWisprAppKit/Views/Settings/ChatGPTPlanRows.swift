@@ -11,7 +11,8 @@ enum ChatGPTSetupState: Equatable {
   case signIn(revocationUnconfirmed: Bool)
   case waitingForBrowser
   case finishing
-  case didNotFinish
+  /// `signedIn`: the account from before is still connected, so the card still offers Sign out.
+  case didNotFinish(signedIn: Bool)
   case ready(email: String?)
   case planLimit(email: String?)
   case notEligible(email: String?)
@@ -25,7 +26,9 @@ enum ChatGPTSetupState: Equatable {
     switch phase {
     case .waitingForBrowser: return .waitingForBrowser
     case .finishing: return .finishing
-    case .failed: return .didNotFinish
+    case .failed:
+      if case .signedIn = session { return .didNotFinish(signedIn: true) }
+      return .didNotFinish(signedIn: false)
     case .idle: break
     }
     switch session {
@@ -186,9 +189,10 @@ struct ChatGPTPlanRows: View {
         notInSettingsMap: .statusLine, icon: "safari", showsSpinner: true,
         title: String(localized: ChatGPTSignInCopy.finishing)
       ) { EmptyView() }
-    case .didNotFinish:
+    case .didNotFinish(let signedIn):
       notice(ChatGPTSignInCopy.didNotFinish) {
         button(ChatGPTSignInCopy.tryAgain, .filled) { signIn.retry() }
+        if signedIn { signOutButton }
       }
     case .ready(let email):
       accountRow(email)
@@ -198,7 +202,7 @@ struct ChatGPTPlanRows: View {
         }
       }
     case .planLimit(let email):
-      accountRow(email)
+      accountRow(email, showsUsage: false)
       notice(ChatGPTSignInCopy.planLimit(on: surface)) {
         button(ChatGPTSignInCopy.manageUsage, .filled) { openURL(ChatGPTSignInCopy.usageURL) }
         button(ChatGPTSignInCopy.tryPlanAgain, .quiet) { Task { await signIn.tryPlanAgain() } }
@@ -210,6 +214,7 @@ struct ChatGPTPlanRows: View {
     case .notEligible(let email):
       notice(verbatim: ChatGPTSignInCopy.notEligible(email)) {
         button(ChatGPTSignInCopy.useAnotherAccount, .filled) { signIn.start(.useAnotherAccount) }
+        signOutButton
       }
     case .planUseOff:
       notice(ChatGPTSignInCopy.planUseOff) {
@@ -261,13 +266,16 @@ struct ChatGPTPlanRows: View {
     .padding(.vertical, PolishSectionLayout.rowPaddingV)
   }
 
-  private func accountRow(_ email: String?) -> some View {
+  /// `showsUsage`: false where the notice under the row has the same button.
+  private func accountRow(_ email: String?, showsUsage: Bool = true) -> some View {
     PolishRow(
       notInSettingsMap: .statusLine, icon: "person.crop.circle",
       title: ChatGPTSignInCopy.signedIn(email), adaptsTrailing: true
     ) {
       HStack(spacing: 8) {
-        button(ChatGPTSignInCopy.manageUsage, .quiet) { openURL(ChatGPTSignInCopy.usageURL) }
+        if showsUsage {
+          button(ChatGPTSignInCopy.manageUsage, .quiet) { openURL(ChatGPTSignInCopy.usageURL) }
+        }
         signOutButton
       }
     }

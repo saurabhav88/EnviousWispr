@@ -27,6 +27,9 @@ enum ChatGPTSignInCopy {
 
   static let chipSignIn = LocalizedStringResource(
     "Sign in to finish setup", comment: "AI Polish provider status chip: no ChatGPT sign-in yet.")
+  static let needsSignIn = LocalizedStringResource(
+    "Needs sign-in",
+    comment: "Transcribe a File, Polish step: the line under OpenAI's name. No ChatGPT sign-in yet.")
   static let chipWaiting = LocalizedStringResource(
     "Waiting for sign-in",
     comment: "AI Polish provider status chip: the ChatGPT sign-in is open in the browser.")

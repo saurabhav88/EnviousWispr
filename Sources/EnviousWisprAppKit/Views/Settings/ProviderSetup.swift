@@ -101,6 +101,30 @@ enum ProviderSetupSummaryCopy {
   }
 }
 
+/// #5394: what a cloud engine receives from Transcribe a File. A file has no active app, and its
+/// polish request carries no custom words (`FileImportRunner.makeSteps`), unlike a dictation's.
+enum ProviderSetupFileCopy {
+  static func privacy(_ provider: LLMProvider) -> String? {
+    switch provider {
+    case .openAI: return sentAndNotStored(to: "OpenAI")
+    case .gemini: return sentAndNotStored(to: "Google")
+    case .claude:
+      return String(
+        localized:
+          "The file's transcript goes to Anthropic, never the audio. Anthropic's own retention policy for your API account governs how long the request is kept.",
+        comment: "Transcribe a File, Polish step: what Claude receives.")
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .ollama, .none: return nil
+    }
+  }
+
+  private static func sentAndNotStored(to company: String) -> String {
+    String(
+      localized:
+        "The file's transcript goes to \(company), never the audio. EnviousWispr asks for it not to be stored.",
+      comment: "Transcribe a File, Polish step: what a cloud engine receives. %@ is OpenAI or Google.")
+  }
+}
+
 /// #2772 chunk 3 — which surface's polisher choice the editor is editing.
 ///
 /// Chunk 1 moved this code and deliberately left every read pointing at dictation's
@@ -1415,6 +1439,15 @@ struct ProviderSetupSection: View {
     }
   }
 
+  /// What this screen sends, where it is not what a dictation sends.
+  private var surfacePrivacy: String? {
+    switch surface {
+    case .dictation: return nil
+    case .fileImport: return ProviderSetupFileCopy.privacy(provider)
+    case .meetingSummary: return ProviderSetupSummaryCopy.privacy(provider)
+    }
+  }
+
   @ViewBuilder
   private var apiKeyRows: some View {
     // #1455: proactive nudge, not reactive, scoped narrowly to the one
@@ -1473,9 +1506,7 @@ struct ProviderSetupSection: View {
     apiKeyRow
     PolishIndented {
       Text(
-        surface == .meetingSummary
-          ? ProviderSetupSummaryCopy.privacy(provider) ?? activeKeyDescriptor.privacySentence
-          : activeKeyDescriptor.privacySentence
+        surfacePrivacy ?? activeKeyDescriptor.privacySentence
       )
       .font(.stRowHelper)
       .foregroundStyle(Color.stTextSecondary)
@@ -2299,7 +2330,7 @@ struct ProviderSetupSection: View {
             body: String(localized: ChatGPTSignInCopy.whyUse), icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(localized: ChatGPTSignInCopy.sentTitle),
-            body: String(localized: ChatGPTSignInCopy.whatIsSent), icon: "lock.shield"),
+            body: surfacePrivacy ?? String(localized: ChatGPTSignInCopy.whatIsSent), icon: "lock.shield"),
           PolishWhyParagraph(
             lead: String(localized: ChatGPTSignInCopy.planModelsTitle),
             body: String(localized: ChatGPTSignInCopy.missingModels), icon: "cpu"),

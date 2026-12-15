@@ -116,6 +116,7 @@ final class ChatGPTSignInCoordinator {
   func signOut() async -> Bool {
     guard phase != .finishing else { return false }
     cancel()
+    if phase == .failed { phase = .idle }
     let current = attempt
     let result = await store.signOut()
     // A sign-in that started meanwhile is what Settings shows now.
