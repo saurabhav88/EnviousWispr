@@ -75,9 +75,9 @@ struct PolishSetupCardModel: Hashable, Sendable {
         line: Self.pastedWithoutPolish,
         primaryLabel: PolishSetupSurfaceCopy.selectNewCloudModel,
         dismissLabel: PolishSetupSurfaceCopy.cardNotNow, variant: nil)
-    } else if case .cloudModelUnavailable(_, let model) = problem {
+    } else if case .cloudModelUnavailable(let provider, let model) = problem {
       self.init(
-        title: PolishSetupSurfaceCopy.modelNoLongerWorksTitle(model),
+        title: PolishSetupSurfaceCopy.modelNoLongerWorksTitle(model, provider: provider),
         line: Self.pastedWithoutPolish,
         primaryLabel: PolishSetupSurfaceCopy.selectNewCloudModel,
         dismissLabel: PolishSetupSurfaceCopy.cardNotNow, variant: nil)

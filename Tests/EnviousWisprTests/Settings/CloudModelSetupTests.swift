@@ -87,7 +87,7 @@ struct CloudModelSetupTests {
     #expect(empty.primaryLabel == "Select a new cloud model")
     #expect(empty.dismissLabel == "Not now")
     let gone = PolishSetupCardModel(problem: .cloudModelUnavailable(.openAI, "gpt-4o-mini"))
-    #expect(gone.title == "gpt-4o-mini no longer works.")
+    #expect(gone.title == "GPT-4o mini no longer works.")
     #expect(gone.primaryLabel == "Select a new cloud model")
     #expect(PolishSetupProblem.cloudNoModel(.openAI).opensModelMenu)
     #expect(PolishSetupProblem.cloudKeyMissing(.openAI).opensModelMenu == false)
@@ -98,7 +98,7 @@ struct CloudModelSetupTests {
     #expect(PolishSetupSurfaceCopy.shortReason(.cloudNoModel(.gemini)) == "Gemini needs a model")
     #expect(
       PolishSetupSurfaceCopy.shortReason(.cloudModelUnavailable(.gemini, "gemini-x"))
-        == "gemini-x no longer works")
+        == "Gemini X no longer works")
     #expect(PolishSetupProblem.cloudNoModel(.gemini).telemetryTag == "cloud_no_model")
     #expect(
       PolishSetupProblem.cloudModelUnavailable(.gemini, "gemini-x").telemetryTag

@@ -269,7 +269,7 @@ struct MeetingSummaryView: View {
               verbatim: String(
                 localized: "Write summary with \(previewChoice.title)",
                 comment:
-                  "History, a meeting with no summary: writes it with the named AI model, e.g. \"Write summary with claude-sonnet-5-5\"."
+                  "History, a meeting with no summary: writes it with the named AI model, e.g. \"Write summary with Claude Sonnet 5.5\"."
               ),
               size: .large)
           } else {
@@ -394,8 +394,8 @@ struct MeetingSummaryView: View {
         comment: "History, a meeting: the meeting's files could not be written.")
     case .cloudNoModel(let provider):
       return PolishSetupSurfaceCopy.chooseModelTitle(provider)
-    case .cloudModelUnavailable(_, let model):
-      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model)
+    case .cloudModelUnavailable(let provider, let model):
+      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model, provider: provider)
     }
   }
 

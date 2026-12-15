@@ -300,8 +300,8 @@ struct PolishSetupLeaveDialogContent: Equatable {
       return PolishSetupSurfaceCopy.outsideStopNotice(stop)
     case .cloudNoModel(let provider):
       return PolishSetupSurfaceCopy.chooseProviderModel(provider, scope)
-    case .cloudModelUnavailable(_, let model):
-      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model)
+    case .cloudModelUnavailable(let provider, let model):
+      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model, provider: provider)
     }
   }
 

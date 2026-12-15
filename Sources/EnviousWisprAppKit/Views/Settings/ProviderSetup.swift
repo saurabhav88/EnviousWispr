@@ -1518,7 +1518,7 @@ struct ProviderSetupSection: View {
           llmDiscovery.cloudModelObservations, provider: provider, model: chosen,
           credentialRevision: savedKeyPresence.revision(for: provider))
       else { return nil }
-      return (PolishSetupSurfaceCopy.modelUnavailableWithKey(chosen), true)
+      return (PolishSetupSurfaceCopy.modelUnavailableWithKey(chosen, provider: provider), true)
     }
     guard !surfaceDiscoveredModels.isEmpty else { return nil }
     return (PolishSetupSurfaceCopy.chooseModelGuidance(on: surface), false)

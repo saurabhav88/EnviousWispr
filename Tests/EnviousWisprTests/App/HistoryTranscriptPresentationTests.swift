@@ -149,6 +149,19 @@ struct HistoryTranscriptPresentationTests {
     #expect(P.provenance(for: processed).aiPolished == false)
   }
 
+  @Test("#5407 the header and the card read a clean model name, and an Ollama name exactly")
+  func modelNames() {
+    for (provider, id, name) in [
+      ("openAI", "gpt-6-luna", "GPT-6 Luna"), ("s1Mini", "s1-mini", "S1-mini"),
+      ("egOne", "eg-1", "EG-1"), ("ollama", "gemini-3-flash", "gemini-3-flash"),
+    ] {
+      let row = Transcript(
+        text: "a", polishedText: "A.", llmProvider: provider, llmModel: id, importedFileName: "f")
+      #expect(P.provenance(for: row).polishModel == name)
+      #expect(P.chips(for: row).contains(.polish(model: name)))
+    }
+  }
+
   @Test("nil and empty turns have nothing turn-shaped to render")
   func plainFallback() {
     let raw = Transcript(text: "raw words", importedFileName: "f")

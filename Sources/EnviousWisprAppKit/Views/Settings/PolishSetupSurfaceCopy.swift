@@ -263,11 +263,11 @@ enum PolishSetupSurfaceCopy {
         comment:
           "Short reason, no full stop: a cloud AI provider is chosen but no model is. %@ is a provider name, such as OpenAI."
       )
-    case .cloudModelUnavailable(_, let model):
+    case .cloudModelUnavailable(let provider, let model):
       return String(
-        localized: "\(model) no longer works",
+        localized: "\(ModelDisplayName.name(for: model, provider: provider)) no longer works",
         comment:
-          "Short reason, no full stop: the chosen cloud AI model stopped working. %@ is a model id, such as gpt-4o-mini; keep it as is."
+          "Short reason, no full stop: the chosen cloud AI model stopped working. %@ is a model name, such as GPT-4o mini; keep it as is."
       )
     case .localEngineStoppedOutside(let provider, _):
       // Never shown by the setup surfaces (#3988 keeps this problem off them); here so the
@@ -292,17 +292,17 @@ enum PolishSetupSurfaceCopy {
   }
 
   /// The card's title for a chosen cloud model that stopped working.
-  static func modelNoLongerWorksTitle(_ model: String) -> String {
+  static func modelNoLongerWorksTitle(_ model: String, provider: LLMProvider) -> String {
     String(
-      localized: "\(model) no longer works.",
+      localized: "\(ModelDisplayName.name(for: model, provider: provider)) no longer works.",
       comment:
-        "Card after a dictation, title: the chosen cloud AI model stopped working. %@ is a model id, such as gpt-4o-mini; keep it as is."
+        "Card after a dictation, title: the chosen cloud AI model stopped working. %@ is a model name, such as GPT-4o mini; keep it as is."
     )
   }
 
   /// The one sentence a surface shows outside the card: what broke and what to do.
-  static func modelNoLongerWorksNotice(_ model: String) -> String {
-    CloudModelNoticeCopy.noLongerWorks(model)
+  static func modelNoLongerWorksNotice(_ model: String, provider: LLMProvider) -> String {
+    CloudModelNoticeCopy.noLongerWorks(model, provider: provider)
   }
 
   /// The button that opens that screen's model menu.
@@ -345,11 +345,11 @@ enum PolishSetupSurfaceCopy {
   }
 
   /// Under the model row when live discovery confirmed the chosen model unavailable.
-  static func modelUnavailableWithKey(_ model: String) -> String {
+  static func modelUnavailableWithKey(_ model: String, provider: LLMProvider) -> String {
     String(
-      localized: "\(model) is no longer available with your key. Choose another.",
+      localized: "\(ModelDisplayName.name(for: model, provider: provider)) is no longer available with your key. Choose another.",
       comment:
-        "AI Polish, under the model menu: the chosen cloud AI model is not available for the saved API key. %@ is a model id, such as gpt-4o-mini; keep it as is."
+        "AI Polish, under the model menu: the chosen cloud AI model is not available for the saved API key. %@ is a model name, such as GPT-4o mini; keep it as is."
     )
   }
 

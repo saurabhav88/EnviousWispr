@@ -185,7 +185,7 @@ struct CloudModelPreflightTests {
     let take = PolishSetupTakeContext(
       provider: .gemini, model: "gemini-3.5-transcribe", configurationRevision: 1, episode: nil)
     let result = try await run(audio, spies, take: take)
-    #expect(result.polishNotice?.text == "gemini-3.5-transcribe no longer works. Select a new cloud model.")
+    #expect(result.polishNotice?.text == "Gemini 3.5 Transcribe no longer works. Select a new cloud model.")
     #expect(result.polishTakeOutcome?.evidence == .cloudModelUnavailable)
     #expect(result.cloudSetupOutcome == .modelUnavailable(provider: .gemini, model: "gemini-3.5-transcribe"))
     #expect(result.context.text == Self.longTranscript)
@@ -193,7 +193,7 @@ struct CloudModelPreflightTests {
     let ordinary = makeStep(.gemini, model: "gemini-3.7-flash", spies)
     ordinary.makePolisher = { _, _, _, _ in BadRequestPolisher() }
     let plain = try await run(ordinary, spies)
-    #expect(plain.polishNotice?.text != "gemini-3.7-flash no longer works. Select a new cloud model.")
+    #expect(plain.polishNotice?.text != "Gemini 3.7 Flash no longer works. Select a new cloud model.")
     #expect(plain.cloudSetupOutcome == nil)
     #expect(plain.context.text == Self.longTranscript)
   }
@@ -201,11 +201,11 @@ struct CloudModelPreflightTests {
   @Test("a cloud model the provider says is gone is named in the notice, from the take's model")
   func goneModelIsNamed() async throws {
     let spies = Spies()
-    let step = makeStep(.openAI, model: "gpt-x", spies)
+    let step = makeStep(.openAI, model: "gpt-6-luna", spies)
     step.makePolisher = { _, _, _, _ in GonePolisher() }
     let result = try await run(step, spies)
     #expect(result.polishNotice?.leadIn == .failed)
-    #expect(result.polishNotice?.text == "gpt-x no longer works. Select a new cloud model.")
+    #expect(result.polishNotice?.text == "GPT-6 Luna no longer works. Select a new cloud model.")
     #expect(result.context.text == Self.longTranscript)
 
     // Ollama's own missing model keeps its own sentence.

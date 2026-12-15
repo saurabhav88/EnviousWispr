@@ -410,7 +410,10 @@ struct HistoryDictationCard: View {
         Image(systemName: "waveform").accessibilityHidden(true)
         Text(verbatim: row.backendName)
       }
-      if row.polishedText != nil, let model = row.llmModel {
+      if row.polishedText != nil,
+        let model = HistoryTranscriptPresentation.polishModelName(
+          row.llmModel, provider: row.llmProvider, egOneSize: row.egOneSize)
+      {
         if hasEngine { Text(verbatim: "·").accessibilityHidden(true) }
         Image(systemName: "sparkles").accessibilityHidden(true)
         Text(verbatim: model)

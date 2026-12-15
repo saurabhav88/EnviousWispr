@@ -57,7 +57,7 @@ struct CloudModelPresentationTests {
       "the named fast tier lives only in the list now")
   }
 
-  @Test("names and dates come from the list, then the provider; metadata gone falls back")
+  @Test("names come from the list, then the id; dates from the list, then the provider")
   func metadataPrecedence() throws {
     let models = [
       Self.info("gpt-a", name: "Gpt A", released: Self.day("2025-01-01")),
@@ -72,7 +72,7 @@ struct CloudModelPresentationTests {
       from: models, provider: .openAI, chosenModel: "", list: withMetadata)
     #expect(groups.selectable.map(\.id) == ["gpt-a", "gpt-b"], "the list date moves gpt-a first")
     #expect(groups.selectable.first?.localizedDisplayName == "GPT A Listed")
-    #expect(groups.selectable.last?.localizedDisplayName == "Gpt B", "no list name: the provider's")
+    #expect(groups.selectable.last?.localizedDisplayName == "gpt-b", "no list name: the id's own")
     #expect(models[0].displayName == "Gpt A", "the discovered row is never edited")
     #expect(groups.selectable.first?.availabilityObservedAt == Self.observed)
 
@@ -80,7 +80,7 @@ struct CloudModelPresentationTests {
     let plain = OllamaModelPickerPresentation.groups(
       from: models, provider: .openAI, chosenModel: "", list: without)
     #expect(plain.selectable.map(\.id) == ["gpt-b", "gpt-a"])
-    #expect(plain.selectable.first?.localizedDisplayName == "Gpt B")
+    #expect(plain.selectable.first?.localizedDisplayName == "gpt-b")
   }
 
   @Test("a hidden row is never offered, chosen or dated; a dated copy inherits hiding")
@@ -148,7 +148,37 @@ struct CloudModelPresentationTests {
     #expect(exact.localizedDisplayName == "GPT A October")
     #expect(exact.releaseDate == Self.day("2026-10-10"), "no list date: the provider's")
     let unlisted = CloudModelPresentation.presented(Self.info("gpt-z", name: "Gpt Z"), list: list)
-    #expect(unlisted.localizedDisplayName == "Gpt Z")
+    #expect(unlisted.localizedDisplayName == "gpt-z")
+  }
+
+  @Test("#5407 a saved row's old name never shows; the menu and the closed field agree")
+  func savedNamesAreIgnored() {
+    let rows: [(LLMProvider, String, String, String)] = [
+      (.openAI, "gpt-6-luna", "Gpt 6 Luna", "GPT-6 Luna"),
+      (.gemini, "gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite", "Gemini 2.5 Flash Lite"),
+      // Google gives both of these one name; the ids keep them apart.
+      (.gemini, "antigravity-preview-05-2026", "Antigravity Agent Preview", "antigravity-preview-05-2026"),
+      (.gemini, "antigravity-preview-09-2026", "Antigravity Agent Preview", "antigravity-preview-09-2026"),
+    ]
+    for (provider, id, saved, expected) in rows {
+      let info = LLMModelInfo(
+        id: id, displayName: saved, provider: provider, availability: .available, isRemote: false)
+      #expect(CloudModelPresentation.presented(info, list: nil).localizedDisplayName == expected)
+      for models in [[info], []] {
+        #expect(
+          CloudModelPresentation.label(for: id, provider: provider, models: models, list: nil)
+            == expected)
+      }
+    }
+  }
+
+  @Test("#5407 Faster polish help names models as the menu does")
+  func fasterPolishHelpNames() {
+    let list = Self.list(
+      [
+        Self.row("gpt-6-luna", extra: #","fastMode":true"#), Self.row("gpt-6-sol"),
+      ].joined(separator: ","))
+    #expect(FasterPolishCopy.fastModels(.openAI, list: list) == ["GPT-6 Luna"])
   }
 
   @Test("a refreshed list that makes a cached OpenAI row ineligible removes it without rediscovery")

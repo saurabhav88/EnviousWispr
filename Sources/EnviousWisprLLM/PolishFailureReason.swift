@@ -614,11 +614,11 @@ public struct PolishNotice: Equatable, Sendable {
 /// the model the take asked for. One owner below AppKit, so the dictation notice and the
 /// Settings surfaces read the same words.
 public enum CloudModelNoticeCopy {
-  public static func noLongerWorks(_ model: String) -> String {
+  public static func noLongerWorks(_ model: String, provider: LLMProvider) -> String {
     String(
-      localized: "\(model) no longer works. Select a new cloud model.",
+      localized: "\(ModelDisplayName.name(for: model, provider: provider)) no longer works. Select a new cloud model.",
       comment:
-        "Notice: the chosen cloud AI model stopped working; the person picks another one. %@ is a model id, such as gpt-4o-mini; keep it as is."
+        "Notice: the chosen cloud AI model stopped working; the person picks another one. %@ is a model name, such as GPT-4o mini; keep it as is."
     )
   }
 }

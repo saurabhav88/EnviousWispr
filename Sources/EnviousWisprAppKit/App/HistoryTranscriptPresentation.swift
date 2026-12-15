@@ -47,7 +47,7 @@ enum HistoryTranscriptPresentation {
     if row.isRecovered == true { chips.append(.recovered) }
     if row.inputDeviceWasRemoved == true { chips.append(.interrupted) }
     chips.append(.backend(row.backendType.displayName))
-    if row.polishedText != nil { chips.append(.polish(model: row.llmModel)) }
+    if row.polishedText != nil { chips.append(.polish(model: polishModelName(row))) }
     if let count = speakerCount(row.speakerAnalysis, names: row.speakerNames?.count) {
       chips.append(.speakers(count))
     }
@@ -59,7 +59,7 @@ enum HistoryTranscriptPresentation {
     if summary.recovered == true { chips.append(.recovered) }
     if summary.interrupted == true { chips.append(.interrupted) }
     if let engine = summary.backendName { chips.append(.backend(engine)) }
-    if summary.wasPolished == true { chips.append(.polish(model: summary.polishModel)) }
+    if summary.wasPolished == true { chips.append(.polish(model: polishModelName(summary.polishModel))) }
     if let count = speakerCount(summary.meetingAnalysis, names: nil) {
       chips.append(.speakers(count))
     }
@@ -288,6 +288,26 @@ enum HistoryTranscriptPresentation {
 
   // MARK: - Header and plain fallback
 
+  /// #5407: the recorded polish model as a person reads it ("GPT-6 Luna", "EG-1 Mini"). A catalog
+  /// summary has no provider or size; the id alone then names the model.
+  static func polishModelName(
+    _ model: String?, provider: String? = nil, egOneSize: String? = nil
+  ) -> String? {
+    guard let model else { return nil }
+    let engine = provider.flatMap(LLMProvider.init(rawValue:))
+    if engine == .egOne {
+      return PolishSetupSurfaceCopy.engineName(
+        .egOne, egOneSize: egOneSize.flatMap(EGOneSize.init(rawValue:)))
+    }
+    return ModelDisplayName.name(for: model, provider: engine)
+  }
+
+  private static func polishModelName(_ row: Transcript) -> String? {
+    polishModelName(
+      row.llmModel, provider: row.llmProvider,
+      egOneSize: row.historyPolishEGOneSize ?? row.metrics?.polishModelSize)
+  }
+
   /// The full view's provenance facts: creation date and engine always; the polish model only
   /// from real polish provenance (polished text present and a model recorded).
   struct Provenance: Equatable, Sendable {
@@ -300,7 +320,7 @@ enum HistoryTranscriptPresentation {
   static func provenance(for row: Transcript) -> Provenance {
     Provenance(
       createdAt: row.createdAt, backend: row.backendType.displayName,
-      polishModel: row.polishedText != nil ? row.llmModel : nil,
+      polishModel: row.polishedText != nil ? polishModelName(row) : nil,
       aiPolished: row.polishedText != nil)
   }
 

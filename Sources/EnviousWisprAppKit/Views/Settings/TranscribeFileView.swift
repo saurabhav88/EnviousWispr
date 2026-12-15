@@ -1744,8 +1744,8 @@ struct TranscribeFileView: View {
   static func cloudSetupSentence(_ setup: CloudPolishSetupOutcome) -> String {
     switch setup {
     case .noModelChosen(let provider): return PolishSetupSurfaceCopy.chooseModelTitle(provider)
-    case .modelUnavailable(_, let model):
-      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model)
+    case .modelUnavailable(let provider, let model):
+      return PolishSetupSurfaceCopy.modelNoLongerWorksNotice(model, provider: provider)
     }
   }
 
