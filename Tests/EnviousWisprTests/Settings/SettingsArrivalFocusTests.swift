@@ -345,7 +345,9 @@ struct SettingsArrivalFocusTests {
       [.sectionAiPolishModel, .aiPolishProviderSection, .fasterPolish]
     ),
     (
-      "aiPolish.openAI.planSignIn", [.openAIAuthMode, .enableAIPolish, .aiPolishProvider],
+      "aiPolish.openAI.planSignIn",
+      // WHY USE OPENAI opens and closes here, so its title is a button.
+      [.openAIAuthMode, .enableAIPolish, .aiPolishProvider, .aiPolishWhyUseOpenAI],
       [.sectionAiPolishModel, .aiPolishProviderSection]
     ),
     ("snippets", [.snippetKeyword, .snippetsAdd, .snippetsSearch], [.snippets]),

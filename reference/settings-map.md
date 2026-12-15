@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-339 nodes, 311 searchable, 9952 vocabulary blocks.
+340 nodes, 312 searchable, 9984 vocabulary blocks.
 
-Fingerprints: mapSHA256 `ae6def0e9f91526236b7e62acf2fb30da8e9eb16463227cde51977b45856f97b`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `9a9cd73e9f4c371495465ceea71c3657f5a6bb4507ae341452b9ea42d6c08ae0`
+Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f21df9db32`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `723822d50c74b6813892f9709436c9a88f87364513814ae782cf273adf791abf`
 
 ## Structure
 
@@ -50,6 +50,7 @@ Fingerprints: mapSHA256 `ae6def0e9f91526236b7e62acf2fb30da8e9eb16463227cde51977b
             - [After 10 minutes / Nach 10 Minuten / Después de 10 minutos / Après 10 minutes](#node-unloadPolishModel-tenMinutes) `unloadPolishModel.tenMinutes` (choice)
             - [After 15 minutes / Nach 15 Minuten / Después de 15 minutos / Après 15 minutes](#node-unloadPolishModel-fifteenMinutes) `unloadPolishModel.fifteenMinutes` (choice)
             - [After 1 hour / Nach 1 Stunde / Después de 1 hora / Après 1 heure](#node-unloadPolishModel-oneHour) `unloadPolishModel.oneHour` (choice)
+          - [ChatGPT plan or API key / ChatGPT-Abo oder API-Schlüssel / Plan de ChatGPT o clave de API / Forfait ChatGPT ou clé API](#node-openAIAuthMode) `openAIAuthMode` (setting)
           - [OpenAI API Key / OpenAI-API-Schlüssel / Clave de API de OpenAI / Clé d’API OpenAI](#node-apiKey-openAI) `apiKey.openAI` (setting)
           - [Google Gemini API Key / Google Gemini-API-Schlüssel / Clave de API de Google Gemini / Clé API Google Gemini](#node-apiKey-gemini) `apiKey.gemini` (setting)
           - [Claude API Key / Claude-API-Schlüssel / Clave de API de Claude / Clé API Claude](#node-apiKey-claude) `apiKey.claude` (setting)
@@ -4120,6 +4121,29 @@ Fingerprints: mapSHA256 `ae6def0e9f91526236b7e62acf2fb30da8e9eb16463227cde51977b
 | Search (fr) | words: initialiser le modèle Ollama<br>phrases: préparer le modèle Ollama sélectionné pour la correction |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
+<a id="node-openAIAuthMode"></a>
+
+### ChatGPT plan or API key / ChatGPT-Abo oder API-Schlüssel / Plan de ChatGPT o clave de API / Forfait ChatGPT ou clé API (`openAIAuthMode`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`aiPolish.providerSection`](#node-aiPolish-providerSection) |
+| Title source | catalog key `ChatGPT plan or API key` |
+| Description | none |
+| Destination | `aiPolish` |
+| Dictionary tab | none |
+| Shown when | `openAIProvider` |
+| Arrival target | [`openAIAuthMode`](#node-openAIAuthMode) |
+| Fallbacks, in order | [`aiPolishProvider`](#node-aiPolishProvider), [`enableAIPolish`](#node-enableAIPolish) |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: ChatGPT subscription, ChatGPT account, ChatGPT login, ChatGPT Plus, ChatGPT Pro<br>phrases: sign in with ChatGPT; use my ChatGPT subscription instead of an API key; sign out of ChatGPT |
+| Search (de) | words: ChatGPT-Konto, ChatGPT-Abo, ChatGPT-Login, ChatGPT Plus, ChatGPT Pro<br>phrases: mit ChatGPT anmelden; ChatGPT-Abo statt API-Schlüssel nutzen; von ChatGPT abmelden |
+| Search (es) | words: suscripción a ChatGPT, cuenta de ChatGPT, ChatGPT Plus, ChatGPT Pro<br>phrases: iniciar sesión con ChatGPT; usar mi suscripción a ChatGPT en vez de una clave de API; cerrar sesión en ChatGPT |
+| Search (fr) | words: abonnement ChatGPT, forfait ChatGPT, compte ChatGPT, connexion à ChatGPT, ChatGPT Plus, ChatGPT Pro<br>phrases: se connecter avec ChatGPT; utiliser votre abonnement ChatGPT à la place d’une clé API; se déconnecter de ChatGPT |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
 <a id="node-apiKey-openAI"></a>
 
 ### OpenAI API Key / OpenAI-API-Schlüssel / Clave de API de OpenAI / Clé d’API OpenAI (`apiKey.openAI`)
@@ -4136,7 +4160,7 @@ Fingerprints: mapSHA256 `ae6def0e9f91526236b7e62acf2fb30da8e9eb16463227cde51977b
 | Dictionary tab | none |
 | Shown when | `apiKeyProvider` |
 | Arrival target | [`apiKey.openAI`](#node-apiKey-openAI) |
-| Fallbacks, in order | [`aiPolishProvider`](#node-aiPolishProvider), [`enableAIPolish`](#node-enableAIPolish) |
+| Fallbacks, in order | [`openAIAuthMode`](#node-openAIAuthMode), [`aiPolishProvider`](#node-aiPolishProvider), [`enableAIPolish`](#node-enableAIPolish) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | phrases: enter my OpenAI API key for dictation cleanup; change the OpenAI API key used to send dictation text and context |
 | Search (de) | phrases: trag meinen OpenAI-API-Schlüssel für die Diktatkorrektur ein; ändere den OpenAI-API-Schlüssel zum Senden von Diktattext und Kontext |
@@ -7660,8 +7684,8 @@ Fingerprints: mapSHA256 `ae6def0e9f91526236b7e62acf2fb30da8e9eb16463227cde51977b
 | Kind | choice |
 | Parent | [`aiPolishProvider`](#node-aiPolishProvider) |
 | Title source | product name |
-| Description | Your API key / Dein API-Schlüssel / Tu clave de API / Votre clé API |
-| Description source | catalog key `Your API key` |
+| Description | ChatGPT plan or API key / ChatGPT-Abo oder API-Schlüssel / Plan de ChatGPT o clave de API / Forfait ChatGPT ou clé API |
+| Description source | catalog key `ChatGPT plan or API key` |
 | Destination | `aiPolish` |
 | Dictionary tab | none |
 | Shown when | `aiPolishEnabled` |

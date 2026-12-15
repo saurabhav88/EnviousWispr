@@ -242,6 +242,10 @@ struct SettingsSearchIndex: Sendable {
     /// it only by title (100). One point under that gap keeps generic polish searches on Enable
     /// AI Polish first; the row's own title or "fast mode" still finds it first.
     static let fasterPolish = -(meaningExact - titlePrefix + 1)
+    /// #5394: "ChatGPT plan or API key" holds "API key" in its title and sits before the key
+    /// field in the Settings Map, so one point lower keeps "api key" landing on the key field
+    /// first. A search that names ChatGPT still finds the choice first.
+    static let openAIAuthMode = -1.0
   }
 
   static let resultCap = 30
@@ -360,6 +364,7 @@ struct SettingsSearchIndex: Sendable {
     }
     if node.id == .recordUnpolishedKeybind { return Weight.recordUnpolishedKeybind }
     if node.id == .fasterPolish { return Weight.fasterPolish }
+    if node.id == .openAIAuthMode { return Weight.openAIAuthMode }
     return 0
   }
 

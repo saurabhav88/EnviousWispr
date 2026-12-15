@@ -70,7 +70,8 @@ struct TranscribeFileCopyTests {
   func privacyFooter() {
     let providers: [LLMProvider] = [.openAI, .gemini, .claude, .ollama, .egOne, .none]
     for provider in providers {
-      let ownKeyProviders: Set<LLMProvider> = [.openAI, .gemini, .claude]
+      // #5394: OpenAI can also run on a ChatGPT plan, so the footer claims no key.
+      let ownKeyProviders: Set<LLMProvider> = [.gemini, .claude]
       let underOwnKey = ownKeyProviders.contains(provider) ? ", under your own key" : ""
       let name = provider.displayName
       for isCloud in [true, false] {

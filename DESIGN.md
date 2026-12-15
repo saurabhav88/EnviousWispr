@@ -535,6 +535,8 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `.settingsFieldChrome(focused:)` | Every text field on a Settings surface | `.textFieldStyle(.roundedBorder)` |
 | `SettingsSummaryCard` | A summary with status and choices | A new summary card |
 | `EngineCard` | An engine or model choice | A new choice card |
+| `OpenAIAuthModeRow` (`ChatGPTPlanRows.swift`) | Two ways to connect one provider, side by side: radio circle, title, one grey line; the chosen card has the accent fill and border (founder 2026-12-15, #5394) | `EngineCard` for a choice with no specs, a segmented control whose options need a line of explanation |
+| `PolishWhyBlock` (`PolishSectionViews.swift`) | "Why use" texts: one box per point with an icon, a bold title and a short grey text (founder 2026-12-15, #5394) | Plain paragraphs with a bold first phrase |
 | `ProviderStatusChip` | A provider's status | Your own badge |
 | `InsetNotice` | A quiet note inside a card | A new notice view |
 | `WrappingHStack` | Chips or tags that wrap | Your own flow layout |

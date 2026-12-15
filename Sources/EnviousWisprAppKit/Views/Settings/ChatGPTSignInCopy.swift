@@ -10,11 +10,11 @@ enum ChatGPTSignInCopy {
       "AI Polish, OpenAI: the two ways to connect, shown under OpenAI's name and spoken as the name of the switch between them. ChatGPT is a product name; keep it."
   )
   static let planOption = LocalizedStringResource(
-    "ChatGPT subscription",
+    "ChatGPT plan",
     comment: "AI Polish, OpenAI: choice card, use the person's ChatGPT subscription.")
   static let planDetail = LocalizedStringResource(
     "Use your Plus or Pro plan.",
-    comment: "AI Polish, OpenAI: under ChatGPT subscription. Plus and Pro are ChatGPT plan names.")
+    comment: "AI Polish, OpenAI: under the ChatGPT plan choice card. Plus and Pro are ChatGPT plan names.")
   static let keyOption = LocalizedStringResource(
     "API key", comment: "AI Polish, OpenAI: switch option, use the person's own OpenAI API key.")
   static let keyDetail = LocalizedStringResource(

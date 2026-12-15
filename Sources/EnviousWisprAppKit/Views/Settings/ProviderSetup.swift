@@ -784,7 +784,7 @@ struct ProviderSetupSection: View {
   @State private var egOneHostWindow = EGOneHostWindow()
   /// Which field-style dropdown is open, if any.
   @State private var modelMenuOpen = false
-  /// #5394: WHY USE OPENAI starts closed on "ChatGPT subscription" (founder 2026-12-15).
+  /// #5394: WHY USE OPENAI starts closed on "ChatGPT plan" (founder 2026-12-15).
   @State private var planWhyOpen = false
   /// The Models sheet's search text. Filters rows only; counts, selection and downloads are
   /// the service's and never change with it.

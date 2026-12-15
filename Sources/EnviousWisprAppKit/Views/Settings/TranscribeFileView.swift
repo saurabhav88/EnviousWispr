@@ -601,7 +601,7 @@ struct TranscribeFileView: View {
               localized: "Six ways to polish",
               comment: "Transcribe a File, Upload step: a feature tile's title."),
             String(
-              localized: "On device, or your own cloud key.",
+              localized: "On device, or your own cloud account.",
               comment: "Transcribe a File, Upload step: a feature tile's detail."))
           Divider()
           featureTile(
@@ -2307,8 +2307,8 @@ struct TranscribeFileView: View {
   /// first version appended it to every cloud sentence, and Ollama reaches the cloud branch
   /// whenever the daemon proxies the selected model to Ollama's own servers — where no key
   /// exists. Found in Live UAT: the footer read "Only the text goes to Ollama, under your
-  /// own key" with no key involved anywhere. The clause belongs to the three BYOK providers
-  /// and only to them.
+  /// own key" with no key involved anywhere. The clause belongs to the providers that need a
+  /// key and only to them; OpenAI can also run on a ChatGPT plan (#5394), so it has no clause.
   static func footerDetail(
     step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider
   ) -> String {
@@ -2380,8 +2380,8 @@ struct TranscribeFileView: View {
   /// text off this Mac with no key of the user's involved.
   static func usesTheUsersOwnKey(_ provider: LLMProvider) -> Bool {
     switch provider {
-    case .openAI, .gemini, .claude: return true
-    case .ollama, .egOne, .egM, .s1Mini, .appleIntelligence, .none: return false
+    case .gemini, .claude: return true
+    case .openAI, .ollama, .egOne, .egM, .s1Mini, .appleIntelligence, .none: return false
     }
   }
 

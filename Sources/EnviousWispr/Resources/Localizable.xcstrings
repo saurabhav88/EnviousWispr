@@ -94,7 +94,7 @@
         }
       }
     },
-    "ChatGPT subscription" : {
+    "ChatGPT plan" : {
       "comment" : "AI Polish, OpenAI: choice card, use the person's ChatGPT subscription.",
       "localizations" : {
         "de" : {
@@ -106,13 +106,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suscripción a ChatGPT"
+            "value" : "Plan de ChatGPT"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abonnement ChatGPT"
+            "value" : "Forfait ChatGPT"
           }
         }
       }
@@ -1057,7 +1057,7 @@
       }
     },
     "Use your Plus or Pro plan." : {
-      "comment" : "AI Polish, OpenAI: under ChatGPT subscription. Plus and Pro are ChatGPT plan names.",
+      "comment" : "AI Polish, OpenAI: under the ChatGPT plan choice card. Plus and Pro are ChatGPT plan names.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43057,25 +43057,25 @@
         }
       }
     },
-    "On device, or your own cloud key." : {
+    "On device, or your own cloud account." : {
       "comment" : "Transcribe a File, Upload step: a feature tile's detail.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf dem Gerät oder mit deinem eigenen Cloud-Schlüssel."
+            "value" : "Auf dem Gerät oder mit deinem eigenen Cloud-Konto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur l’appareil ou avec votre propre clé cloud."
+            "value" : "Sur l’appareil ou avec votre propre compte cloud."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En el dispositivo o con tu propia clave para un servicio en la nube."
+            "value" : "En el dispositivo o con tu propia cuenta en la nube."
           }
         }
       }
@@ -45862,25 +45862,25 @@
         }
       }
     },
-    "Pick a model on your Mac, or bring your own key. Change it anytime in EnviousMeet settings." : {
+    "Pick a model on your Mac, or use your own cloud account. Change it anytime in EnviousMeet settings." : {
       "comment" : "EnviousMeet setup: how-it-works card 6 line.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle ein Modell auf deinem Mac oder nutze deinen eigenen Schlüssel. Du kannst das jederzeit in den EnviousMeet-Einstellungen ändern."
+            "value" : "Wähle ein Modell auf deinem Mac oder nutze dein eigenes Cloud-Konto. Du kannst das jederzeit in den EnviousMeet-Einstellungen ändern."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un modèle sur votre Mac ou utilisez votre propre clé. Vous pouvez modifier ce choix à tout moment dans les réglages d’EnviousMeet."
+            "value" : "Choisissez un modèle sur votre Mac ou utilisez votre propre compte cloud. Vous pouvez modifier ce choix à tout moment dans les réglages d’EnviousMeet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un modelo en tu Mac o usa tu propia clave. Puedes cambiarlo cuando quieras en los ajustes de EnviousMeet."
+            "value" : "Elige un modelo en tu Mac o usa tu propia cuenta en la nube. Puedes cambiarlo cuando quieras en los ajustes de EnviousMeet."
           }
         }
       }
@@ -69720,24 +69720,24 @@
         }
       }
     },
-    "When you use your cancel keybind, Escape by default, EnviousWispr keeps the dictation instead of discarding it. It finishes transcribing and polishing, then offers to paste it. Another recording cannot start until that finishes, the same as after any dictation. AI polish runs as usual, which uses your own API key when configured. The audio is deleted once the text is saved; the text stays in History for 24 hours unless you Keep it. The Cancel button still discards immediately." : {
+    "When you use your cancel keybind, Escape by default, EnviousWispr keeps the dictation instead of discarding it. It finishes transcribing and polishing, then offers to paste it. Another recording cannot start until that finishes, the same as after any dictation. AI polish runs as usual, which uses your own API key or ChatGPT plan when configured. The audio is deleted once the text is saved; the text stays in History for 24 hours unless you Keep it. The Cancel button still discards immediately." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du dein Tastenkürzel zum Abbrechen drückst (standardmäßig Escape), behält EnviousWispr das Diktat. Es schließt die Transkription und Nachbearbeitung ab und bietet dir dann an, den Text einzufügen. Wie bei jedem Diktat kannst du bis dahin keine neue Aufnahme starten. Die KI-Nachbearbeitung läuft wie gewohnt und verwendet deinen eigenen API-Schlüssel, falls einer eingerichtet ist. Das Audio wird gelöscht, sobald der Text gespeichert ist. Der Text bleibt 24 Stunden im Verlauf, sofern du ihn nicht dauerhaft behältst. Die Schaltfläche „Abbrechen“ verwirft die Aufnahme weiterhin sofort."
+            "value" : "Wenn du dein Tastenkürzel zum Abbrechen drückst (standardmäßig Escape), behält EnviousWispr das Diktat. Es schließt die Transkription und Nachbearbeitung ab und bietet dir dann an, den Text einzufügen. Wie bei jedem Diktat kannst du bis dahin keine neue Aufnahme starten. Die KI-Nachbearbeitung läuft wie gewohnt und verwendet deinen eigenen API-Schlüssel oder dein ChatGPT-Abo, falls eingerichtet. Das Audio wird gelöscht, sobald der Text gespeichert ist. Der Text bleibt 24 Stunden im Verlauf, sofern du ihn nicht dauerhaft behältst. Die Schaltfläche „Abbrechen“ verwirft die Aufnahme weiterhin sofort."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lorsque vous utilisez votre raccourci d’annulation, Échap par défaut, EnviousWispr conserve la dictée au lieu de la supprimer. L’app termine la transcription et la retouche, puis vous propose de la coller. Vous ne pouvez pas démarrer un autre enregistrement avant la fin de ce processus, comme après toute dictée. La retouche IA s’exécute normalement et utilise votre propre clé API si vous en avez configuré une. L’audio est supprimé une fois le texte enregistré. Le texte reste dans l’Historique pendant 24 heures, sauf si vous le conservez. Le bouton Annuler continue de la supprimer immédiatement."
+            "value" : "Lorsque vous utilisez votre raccourci d’annulation, Échap par défaut, EnviousWispr conserve la dictée au lieu de la supprimer. L’app termine la transcription et la retouche, puis vous propose de la coller. Vous ne pouvez pas démarrer un autre enregistrement avant la fin de ce processus, comme après toute dictée. La retouche IA s’exécute normalement et utilise votre propre clé API ou votre forfait ChatGPT si vous en avez configuré un. L’audio est supprimé une fois le texte enregistré. Le texte reste dans l’Historique pendant 24 heures, sauf si vous le conservez. Le bouton Annuler continue de la supprimer immédiatement."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando usas el atajo para cancelar (Escape de forma predeterminada), EnviousWispr conserva el dictado en lugar de descartarlo. Termina de transcribirlo y pulirlo y después te da la opción de pegar el texto. Como con cualquier dictado, no puedes iniciar otra grabación hasta que termine el proceso. El Pulido con IA se ejecuta como de costumbre y usa tu propia clave de API si la has configurado. El audio se elimina al guardar el texto. El texto permanece en el Historial durante 24 horas, a menos que elijas “Conservar”. El botón “Cancelar” sigue descartando el dictado de inmediato."
+            "value" : "Cuando usas el atajo para cancelar (Escape de forma predeterminada), EnviousWispr conserva el dictado en lugar de descartarlo. Termina de transcribirlo y pulirlo y después te da la opción de pegar el texto. Como con cualquier dictado, no puedes iniciar otra grabación hasta que termine el proceso. El Pulido con IA se ejecuta como de costumbre y usa tu propia clave de API o tu plan de ChatGPT si lo has configurado. El audio se elimina al guardar el texto. El texto permanece en el Historial durante 24 horas, a menos que elijas “Conservar”. El botón “Cancelar” sigue descartando el dictado de inmediato."
           }
         }
       }
