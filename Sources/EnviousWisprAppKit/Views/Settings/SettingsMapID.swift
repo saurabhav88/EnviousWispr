@@ -257,6 +257,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case ollamaTryAgain = "ollama.tryAgain"
   case ollamaBrowseModels = "ollama.browseModels"
   case ollamaPrepareModel = "ollama.prepareModel"
+  case openAIAuthMode = "openAIAuthMode"
   case apiKeyOpenAI = "apiKey.openAI"
   case apiKeyGemini = "apiKey.gemini"
   case apiKeyClaude = "apiKey.claude"

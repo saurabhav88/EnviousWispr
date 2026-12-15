@@ -1,0 +1,16 @@
+{
+  "language": "hr",
+  "title": "pretplata na ChatGPT ili API ključ",
+  "words": [
+    "ChatGPT račun",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "prijava na ChatGPT",
+    "odjava s ChatGPT-a"
+  ],
+  "phrases": [
+    "prijavi se putem ChatGPT-a",
+    "koristi moju pretplatu na ChatGPT umjesto API ključa",
+    "odjavi se s ChatGPT-a"
+  ]
+}

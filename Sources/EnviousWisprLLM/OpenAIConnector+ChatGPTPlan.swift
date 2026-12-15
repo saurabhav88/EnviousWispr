@@ -33,13 +33,14 @@ extension OpenAIConnector {
             attempt: attempt, delayNanoseconds: delays[min(attempt - 1, delays.count - 1)],
             succeeded: true)
         }
-        await chatGPTSession.planAnswered(nil, token: token)
         return result
       } catch PlanSendError.unauthorized where !refreshed {
         // One refresh and one resend. Only OpenAI's terminal refresh answer signs the person
         // out; the store decides that.
         refreshed = true
-        token = try await planToken { try await chatGPTSession.forceRefresh() }
+        token = try await planToken { [token] in
+          try await chatGPTSession.tokenAfterRejection(of: token)
+        }
         continue
       } catch PlanSendError.unauthorized {
         throw LLMError.classified(.accessDenied)
@@ -51,7 +52,7 @@ extension OpenAIConnector {
             succeeded: false)
         }
         if let block = Self.planBlock(for: error) {
-          await chatGPTSession.planAnswered(block, token: token)
+          await chatGPTSession.planRefused(block, token: token)
         }
         guard attempt < maxRetries, LLMRetryPolicy.isRetryable(error) else { throw error }
         lastError = error

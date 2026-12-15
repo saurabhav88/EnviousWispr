@@ -1,0 +1,15 @@
+{
+  "language": "nl",
+  "title": "ChatGPT-abonnement of API-sleutel",
+  "words": [
+    "ChatGPT-account",
+    "ChatGPT-abonnement",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "inloggen met mijn ChatGPT-account",
+    "mijn ChatGPT-abonnement gebruiken in plaats van een API-sleutel",
+    "uitloggen bij ChatGPT"
+  ]
+}

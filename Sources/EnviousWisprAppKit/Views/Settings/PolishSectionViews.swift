@@ -388,6 +388,9 @@ struct PolishProgressBar: View {
 struct PolishWhyParagraph: Equatable {
   let lead: String?
   let body: String
+  /// Set: the paragraph is a box with this symbol, the lead as its title and the body under it
+  /// (founder 2026-12-15). Nil: plain text with a bold lead-in.
+  var icon: String? = nil
 }
 
 /// The "WHY USE <X>" block that closes every provider's card.
@@ -397,19 +400,46 @@ struct PolishWhyBlock: View {
   let paragraphs: [PolishWhyParagraph]
   /// The block's link, by its Settings Map identity and destination.
   var link: (map: SettingsMapID, url: URL)?
+  /// Set: the title opens and closes the paragraphs. Nil: they always show. A block with a link
+  /// stays open, because search takes people to the link.
+  var isOpen: Binding<Bool>?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(SettingsMapRef.id(map).title.uppercased())
-        .font(.stSectionHeader)
-        .tracking(0.6)
-        .foregroundStyle(Color.stAccent)
-        .accessibilityAddTraits(.isHeader)
-      ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-        paragraphText(paragraph)
-          .font(.stRowHelper)
-          .foregroundStyle(Color.stTextBody)
-          .fixedSize(horizontal: false, vertical: true)
+      if let isOpen {
+        Button {
+          isOpen.wrappedValue.toggle()
+        } label: {
+          HStack {
+            title
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+              .foregroundStyle(Color.stAccent)
+              .rotationEffect(.degrees(isOpen.wrappedValue ? 90 : 0))
+              .accessibilityHidden(true)
+          }
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .settingsArrivalFocusControl()
+        .accessibilityValue(
+          Text(
+            isOpen.wrappedValue
+              ? DictionaryHelpCopy.questionOpen : DictionaryHelpCopy.questionClosed))
+      } else {
+        title
+      }
+      if isOpen?.wrappedValue ?? true {
+        ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+          if let icon = paragraph.icon {
+            box(paragraph, icon: icon)
+          } else {
+            paragraphText(paragraph)
+              .font(.stRowHelper)
+              .foregroundStyle(Color.stTextBody)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
       }
       if let link {
         Link(SettingsMapRef.id(link.map).title, destination: link.url)
@@ -420,6 +450,35 @@ struct PolishWhyBlock: View {
       }
     }
     .settingsMapRegistration(map)
+  }
+
+  private var title: some View {
+    Text(SettingsMapRef.id(map).title.uppercased())
+      .font(.stSectionHeader)
+      .tracking(0.6)
+      .foregroundStyle(Color.stAccent)
+      .accessibilityAddTraits(.isHeader)
+  }
+
+  private func box(_ paragraph: PolishWhyParagraph, icon: String) -> some View {
+    HStack(spacing: PolishSectionLayout.iconGap) {
+      Image(systemName: icon)
+        .font(.system(size: 17, weight: .medium))
+        .foregroundStyle(Color.stAccent)
+        .frame(width: PolishSectionLayout.iconColumn)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        if let lead = paragraph.lead {
+          Text(lead).font(.stRowLabel).foregroundStyle(Color.stTextPrimary)
+        }
+        Text(paragraph.body).font(.stRowHelper).foregroundStyle(Color.stTextSecondary)
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.stInputBg))
+    .accessibilityElement(children: .combine)
   }
 
   /// The lead-in is bold by weight only: a run that carried its own font would replace the

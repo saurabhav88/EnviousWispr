@@ -25,6 +25,52 @@
         }
       }
     },
+    "Apple Intelligence cleans up short dictation well. OpenAI is a step up for harder text." : {
+      "comment" : "AI Polish, Why use OpenAI: what OpenAI is good at, under the title Longer recordings, lists and code.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence bereinigt kurze Diktate gut. Für anspruchsvollere Texte ist OpenAI die stärkere Wahl."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence corrige bien los dictados cortos. OpenAI es mejor para textos más difíciles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence corrige bien les dictées courtes. OpenAI est plus performant pour les textes plus difficiles."
+          }
+        }
+      }
+    },
+    "Audio stays on this Mac. Only text is sent to OpenAI." : {
+      "comment" : "AI Polish: under the Continue with ChatGPT button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio bleibt auf diesem Mac. Nur Text wird an OpenAI gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio se queda en este Mac. Solo se envía texto a OpenAI."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio reste sur ce Mac. Seul le texte est envoyé à OpenAI."
+          }
+        }
+      }
+    },
     "Change translation language, %@" : {
       "comment" : "Keybinds, Record and translate, VoiceOver: the button that opens the language window. %@ is the chosen language, such as Spanish.",
       "localizations" : {
@@ -44,6 +90,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el idioma de traducción, %@"
+          }
+        }
+      }
+    },
+    "ChatGPT subscription" : {
+      "comment" : "AI Polish, OpenAI: choice card, use the person's ChatGPT subscription.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT-Abo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscripción a ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement ChatGPT"
           }
         }
       }
@@ -163,6 +232,52 @@
         }
       }
     },
+    "Longer recordings, lists and code" : {
+      "comment" : "AI Polish, Why use OpenAI: title of the text about what OpenAI is good at.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Längere Aufnahmen, Listen und Code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabaciones largas, listas y código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longs enregistrements, listes et code"
+          }
+        }
+      }
+    },
+    "Models in your plan" : {
+      "comment" : "AI Polish, Why use OpenAI: title of the text about models.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle in deinem Abo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos de tu plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles de votre forfait"
+          }
+        }
+      }
+    },
     "Not active: Record and translate (%@) uses these keys. Choose another." : {
       "comment" : "Keybinds settings: a conflict warning. Record and translate is the name of a keybind. %@ is a key combination, such as Right ⌘.",
       "localizations" : {
@@ -209,6 +324,29 @@
         }
       }
     },
+    "OpenAI gets your transcribed text, the active app name and your custom words. EnviousWispr asks OpenAI not to store them." : {
+      "comment" : "AI Polish, Why use OpenAI: what is sent when a ChatGPT plan is used.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI erhält deinen transkribierten Text, den Namen der aktiven App und deine eigenen Wörter. EnviousWispr bittet OpenAI, sie nicht zu speichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI recibe el texto transcrito, el nombre de la app activa y tus palabras personalizadas. EnviousWispr le pide a OpenAI que no los guarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI reçoit votre texte transcrit, le nom de l’app active et vos mots personnalisés. EnviousWispr demande à OpenAI de ne pas les conserver."
+          }
+        }
+      }
+    },
     "Optional. Translates one dictation into the language you choose." : {
       "localizations" : {
         "de" : {
@@ -227,6 +365,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opcional. Traduce un solo dictado al idioma que elijas."
+          }
+        }
+      }
+    },
+    "Picking the right model" : {
+      "comment" : "AI Polish, Why use: title of a short text about which model to pick.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das richtige Modell wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir el modelo adecuado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir le bon modèle"
           }
         }
       }
@@ -250,6 +411,167 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texto sin formato (.txt)…"
+          }
+        }
+      }
+    },
+    "Plan limit reached" : {
+      "comment" : "AI Polish provider status chip: the ChatGPT plan has no usage left for now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo-Limit erreicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite del plan alcanzado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite du forfait atteinte"
+          }
+        }
+      }
+    },
+    "Plan limit reached. Dictations paste without AI polish." : {
+      "comment" : "AI Polish: the ChatGPT plan has no usage left for now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo-Limit erreicht. Diktate werden ohne KI-Nachbearbeitung eingefügt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite del plan alcanzado. Los dictados se pegan sin Pulido con IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite du forfait atteinte. Le texte dicté est collé sans retouche IA."
+          }
+        }
+      }
+    },
+    "Plan limit reached. Files are transcribed without AI polish." : {
+      "comment" : "Transcribe a File, Polish step: the ChatGPT plan has no usage left for now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo-Limit erreicht. Dateien werden ohne KI-Nachbearbeitung transkribiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite del plan alcanzado. Los archivos se transcriben sin Pulido con IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite du forfait atteinte. Les fichiers sont transcrits sans retouche IA."
+          }
+        }
+      }
+    },
+    "Plan limit reached. Summaries are not written." : {
+      "comment" : "EnviousMeet, Summaries tab: the ChatGPT plan has no usage left for now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo-Limit erreicht. Es werden keine Zusammenfassungen erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite del plan alcanzado. No se generan resúmenes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite du forfait atteinte. Les résumés ne sont pas rédigés."
+          }
+        }
+      }
+    },
+    "Plan use is off" : {
+      "comment" : "AI Polish provider status chip: signed in, but the person did not allow the app to use the ChatGPT plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo-Nutzung deaktiviert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso del plan desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage du forfait désactivé"
+          }
+        }
+      }
+    },
+    "Plan use is off for this account." : {
+      "comment" : "AI Polish: signed in, but the person did not allow the app to use the ChatGPT plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Abo-Nutzung ist für dieses Konto deaktiviert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El uso del plan está desactivado para esta cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’utilisation du forfait est désactivée pour ce compte."
+          }
+        }
+      }
+    },
+    "Privacy details" : {
+      "comment" : "AI Polish: button that opens the text about what is sent to OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutzdetails"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalles de privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails de confidentialité"
           }
         }
       }
@@ -431,6 +753,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba y luego traduce ese dictado al idioma que elijas. Necesita un modelo de IA en la nube en Pulido con IA. Hasta entonces, el atajo no hace nada. Los dictados muy cortos se quedan en el idioma hablado. Déjalo sin asignar si no lo necesitas."
+          }
+        }
+      }
+    },
+    "Subject to your plan limits." : {
+      "comment" : "AI Polish: beside the Continue with ChatGPT button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gelten die Limits deines Abos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sujeto a los límites de tu plan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans les limites de votre forfait."
           }
         }
       }
@@ -684,6 +1029,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La traducción ahora está en Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Use your own OpenAI API key." : {
+      "comment" : "AI Polish, OpenAI: under the API key choice card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze deinen eigenen OpenAI-API-Schlüssel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tu propia clave de API de OpenAI."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez votre propre clé d’API OpenAI."
+          }
+        }
+      }
+    },
+    "Use your Plus or Pro plan." : {
+      "comment" : "AI Polish, OpenAI: under ChatGPT subscription. Plus and Pro are ChatGPT plan names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze dein Plus- oder Pro-Abo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tu plan Plus o Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez votre forfait Plus ou Pro."
           }
         }
       }
@@ -1201,6 +1592,29 @@
         }
       }
     },
+    "%@ can't use its ChatGPT plan here." : {
+      "comment" : "AI Polish: OpenAI does not let this ChatGPT account use its plan in the app. %@ is its email.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann das ChatGPT-Abo hier nicht nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no puede usar su plan de ChatGPT aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne peut pas utiliser son forfait ChatGPT ici."
+          }
+        }
+      }
+    },
     "%@ channels" : {
       "comment" : "Transcribe a File: a file's audio channels. %@ is the count, never 1 or 2.",
       "localizations" : {
@@ -1714,6 +2128,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ya no está disponible con tu clave. Elige otro."
+          }
+        }
+      }
+    },
+    "%@ is not available with your ChatGPT plan. Choose another." : {
+      "comment" : "AI Polish, under the model menu: the chosen model is not one the ChatGPT plan offers. %@ is a model name; keep it as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist mit deinem ChatGPT-Abo nicht verfügbar. Wähle ein anderes Modell."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no está disponible con tu plan de ChatGPT. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas disponible avec votre forfait ChatGPT. Choisissez-en un autre."
           }
         }
       }
@@ -6979,6 +7416,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acceso a la API."
+          }
+        }
+      }
+    },
+    "API key" : {
+      "comment" : "AI Polish, OpenAI: switch option, use the person's own OpenAI API key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Schlüssel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de API"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API"
           }
         }
       }
@@ -13692,7 +14152,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "App Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nHistory transcript: stops Transcribe again with.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nHistory transcript: stops Transcribe again with.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14405,6 +14865,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los cambios realizados durante un pulido se aplican al archivo siguiente."
+          }
+        }
+      }
+    },
+    "ChatGPT plan or API key" : {
+      "comment" : "AI Polish, OpenAI: the two ways to connect, shown under OpenAI's name and spoken as the name of the switch between them. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT-Abo oder API-Schlüssel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan de ChatGPT o clave de API"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forfait ChatGPT ou clé API"
           }
         }
       }
@@ -18023,6 +18506,29 @@
         }
       }
     },
+    "Continue with ChatGPT" : {
+      "comment" : "AI Polish: button that starts the ChatGPT sign-in. ChatGPT is a product name; keep it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit ChatGPT fortfahren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar con ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer avec ChatGPT"
+          }
+        }
+      }
+    },
     "Continue without AI polish" : {
       "localizations" : {
         "de" : {
@@ -18838,6 +19344,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido cambiar la opción de conservar esta grabación. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Couldn't confirm sign-out with OpenAI. You can disconnect EnviousWispr in ChatGPT settings." : {
+      "comment" : "AI Polish: signed out on this Mac, but OpenAI did not confirm it. EnviousWispr and ChatGPT are names; keep them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Abmeldung bei OpenAI konnte nicht bestätigt werden. Du kannst EnviousWispr in den ChatGPT-Einstellungen trennen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido confirmar el cierre de sesión con OpenAI. Puedes desvincular EnviousWispr en los ajustes de ChatGPT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de confirmer la déconnexion auprès d’OpenAI. Vous pouvez dissocier EnviousWispr dans les réglages de ChatGPT."
           }
         }
       }
@@ -22476,6 +23005,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar y descargar %@ para reuniones"
+          }
+        }
+      }
+    },
+    "Use another account" : {
+      "comment" : "AI Polish: button, sign in with another ChatGPT account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderes Konto verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otra cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser un autre compte"
           }
         }
       }
@@ -26655,6 +27207,29 @@
         }
       }
     },
+    "Finish in your browser" : {
+      "comment" : "AI Polish: the ChatGPT sign-in page is open in the browser.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließe die Anmeldung im Browser ab"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina en tu navegador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminez dans votre navigateur"
+          }
+        }
+      }
+    },
     "Finish or clear the current import, then share the file again." : {
       "localizations" : {
         "de" : {
@@ -27061,6 +27636,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al finalizar la configuración, EnviousMeet podrá descargar en segundo plano los modelos que faltan para las etiquetas de participantes (unos %@)."
+          }
+        }
+      }
+    },
+    "Finishing sign-in…" : {
+      "comment" : "AI Polish: the browser answered; the sign-in is being saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung wird abgeschlossen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminando el inicio de sesión…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalisation de la connexion…"
           }
         }
       }
@@ -29014,7 +29612,7 @@
       }
     },
     "Got it" : {
-      "comment" : "Button that closes the Bluetooth tip card.\nGlobe key tip (a popover after choosing the Globe key as the keybind): button that closes the tip.",
+      "comment" : "AI Polish: closes the one-time note about ChatGPT usage.\nButton that closes the Bluetooth tip card.\nGlobe key tip (a popover after choosing the Globe key as the keybind): button that closes the tip.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35960,6 +36558,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maltés"
+          }
+        }
+      }
+    },
+    "Manage usage" : {
+      "comment" : "AI Polish: button that opens the usage page on chatgpt.com.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzung verwalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar el uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer l’utilisation"
           }
         }
       }
@@ -42960,6 +43581,29 @@
         }
       }
     },
+    "Open ChatGPT settings" : {
+      "comment" : "AI Polish: button that opens the settings on chatgpt.com.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT-Einstellungen öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los ajustes de ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages de ChatGPT"
+          }
+        }
+      }
+    },
     "Open EnviousMeet" : {
       "comment" : "EnviousMeet setup: finishes setup and shows its settings.",
       "localizations" : {
@@ -43344,6 +43988,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir de nuevo"
+          }
+        }
+      }
+    },
+    "Open browser again" : {
+      "comment" : "AI Polish: button that opens the ChatGPT sign-in page again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser erneut öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a abrir el navegador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rouvrir le navigateur"
           }
         }
       }
@@ -54310,6 +54977,52 @@
         }
       }
     },
+    "Sign in again" : {
+      "comment" : "AI Polish: ChatGPT signed the person out. Status chip and button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a iniciar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconnecter"
+          }
+        }
+      }
+    },
+    "Sign in to finish setup" : {
+      "comment" : "AI Polish provider status chip: no ChatGPT sign-in yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmelden, um abzuschließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión para terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous pour terminer"
+          }
+        }
+      }
+    },
     "Sign in with ChatGPT to use AI polish." : {
       "comment" : "AI Polish, leave pop-up reason. ChatGPT is a product name; keep it.",
       "localizations" : {
@@ -54379,6 +55092,52 @@
         }
       }
     },
+    "Sign out" : {
+      "comment" : "AI Polish: button that signs out of ChatGPT.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter"
+          }
+        }
+      }
+    },
+    "Sign-in did not finish." : {
+      "comment" : "AI Polish: the ChatGPT sign-in stopped before the end.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung wurde nicht abgeschlossen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inicio de sesión no se ha completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion n’a pas abouti."
+          }
+        }
+      }
+    },
     "Sign-in did not finish. Go back to EnviousWispr and try again." : {
       "comment" : "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.",
       "localizations" : {
@@ -54398,6 +55157,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La connexion n’a pas abouti. Retournez dans EnviousWispr et réessayez."
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "comment" : "AI Polish: signed in with ChatGPT, email not known.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté"
+          }
+        }
+      }
+    },
+    "Signed in as %@" : {
+      "comment" : "AI Polish: %@ is the ChatGPT account's email.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet als %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada como %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté en tant que %@"
           }
         }
       }
@@ -60592,6 +61397,29 @@
         }
       }
     },
+    "The list shows the models your ChatGPT plan offers here. Use an API key for other OpenAI models." : {
+      "comment" : "AI Polish, Why use OpenAI: why a model may be missing on a ChatGPT plan.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste zeigt die Modelle, die dein ChatGPT-Abo hier bietet. Nutze für andere OpenAI-Modelle einen API-Schlüssel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista muestra los modelos que tu plan de ChatGPT ofrece aquí. Usa una clave de API para otros modelos de OpenAI."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste affiche les modèles que votre forfait ChatGPT propose ici. Utilisez une clé API pour les autres modèles OpenAI."
+          }
+        }
+      }
+    },
     "The meeting couldn't be deleted. Try again." : {
       "comment" : "History meeting: Delete meeting failed.",
       "localizations" : {
@@ -62165,6 +62993,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este Mac: %1$lld GB de memoria · %2$@ GB en uso · %3$lld%%"
+          }
+        }
+      }
+    },
+    "This account can't use its ChatGPT plan here." : {
+      "comment" : "AI Polish: OpenAI does not let this ChatGPT account use its plan in the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Konto kann sein ChatGPT-Abo hier nicht nutzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta no puede usar su plan de ChatGPT aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte ne peut pas utiliser son forfait ChatGPT ici."
           }
         }
       }
@@ -64828,7 +65679,7 @@
       }
     },
     "Try again" : {
-      "comment" : "History meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Review step: button that retries after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Review step: button that retries after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64892,6 +65743,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Probar otro modelo"
+          }
+        }
+      }
+    },
+    "Try plan again" : {
+      "comment" : "AI Polish: button, use the ChatGPT plan again after its limit was reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut mit dem Abo versuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar con el plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer avec le forfait"
           }
         }
       }
@@ -65211,6 +66085,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar"
+          }
+        }
+      }
+    },
+    "Turn on plan use" : {
+      "comment" : "AI Polish: button that asks for permission to use the ChatGPT plan, in the browser.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo-Nutzung aktivieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar el uso del plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer l’utilisation du forfait"
           }
         }
       }
@@ -67034,6 +67931,29 @@
         }
       }
     },
+    "Use on-device polish" : {
+      "comment" : "AI Polish: button that switches to a polish model that runs on this Mac.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachbearbeitung auf dem Mac nutzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el pulido en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser la retouche sur ce Mac"
+          }
+        }
+      }
+    },
     "Use one word, with no spaces. The last start word was kept." : {
       "comment" : "Start word row: refusal shown when the text has more than one word.",
       "localizations" : {
@@ -67375,6 +68295,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa el título del evento del calendario cuando comienza la reunión."
+          }
+        }
+      }
+    },
+    "Using ChatGPT plan" : {
+      "comment" : "AI Polish provider card: the line under OpenAI's name while signed in with ChatGPT.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT-Abo wird genutzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usando el plan de ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forfait ChatGPT en cours d’utilisation"
           }
         }
       }
@@ -67830,6 +68773,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esperando a que haya espacio libre en el disco. Libera espacio y selecciona “Volver a transcribir”."
+          }
+        }
+      }
+    },
+    "Waiting for sign-in" : {
+      "comment" : "AI Polish provider status chip: the ChatGPT sign-in is open in the browser.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf Anmeldung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando el inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de connexion"
           }
         }
       }
@@ -70012,6 +70978,29 @@
         }
       }
     },
+    "Your audio stays on this Mac" : {
+      "comment" : "AI Polish, Why use OpenAI: title of the privacy text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Audiodaten bleiben auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu audio se queda en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos données audio restent sur ce Mac"
+          }
+        }
+      }
+    },
     "Your normal record key no longer translates. To translate one dictation, set a key for Record and translate in Keybinds. Your language, %@, is already chosen." : {
       "comment" : "History: the one-time translation notice. Record and translate is the name of a keybind; Keybinds is a Settings page. %@ is a language, such as Spanish.",
       "localizations" : {
@@ -70889,6 +71878,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tienes el micrófono silenciado en la llamada. Tu voz no se incluye en las notas."
+          }
+        }
+      }
+    },
+    "You're using your ChatGPT plan. Polish counts toward your ChatGPT usage." : {
+      "comment" : "AI Polish: shown once after the first ChatGPT sign-in. Polish is the text clean-up feature.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du nutzt dein ChatGPT-Abo. Die Nachbearbeitung wird auf deine ChatGPT-Nutzung angerechnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás usando tu plan de ChatGPT. El pulido se contabiliza como parte de tu uso de ChatGPT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous utilisez votre forfait ChatGPT. La retouche compte dans votre utilisation de ChatGPT."
           }
         }
       }
@@ -93465,6 +94477,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No disponible"
+          }
+        }
+      }
+    },
+    "Not available for this account" : {
+      "comment" : "AI Polish provider status chip: this ChatGPT account cannot be used in the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dieses Konto nicht verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible para esta cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non disponible pour ce compte"
           }
         }
       }

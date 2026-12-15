@@ -1,0 +1,15 @@
+{
+  "language": "en",
+  "words": [
+    "ChatGPT subscription",
+    "ChatGPT account",
+    "ChatGPT login",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "sign in with ChatGPT",
+    "use my ChatGPT subscription instead of an API key",
+    "sign out of ChatGPT"
+  ]
+}

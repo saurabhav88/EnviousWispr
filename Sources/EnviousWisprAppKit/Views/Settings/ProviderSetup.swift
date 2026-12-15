@@ -762,6 +762,7 @@ struct ProviderSetupSection: View {
   @Environment(CloudModelListHolder.self) private var cloudModelListHolder: CloudModelListHolder?
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
+  @Environment(ChatGPTSignInCoordinator.self) private var chatGPTSignIn
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.egOneSizeCatalog) private var egOneSizeCatalog
@@ -783,6 +784,8 @@ struct ProviderSetupSection: View {
   @State private var egOneHostWindow = EGOneHostWindow()
   /// Which field-style dropdown is open, if any.
   @State private var modelMenuOpen = false
+  /// #5394: WHY USE OPENAI starts closed on "ChatGPT subscription" (founder 2026-12-15).
+  @State private var planWhyOpen = false
   /// The Models sheet's search text. Filters rows only; counts, selection and downloads are
   /// the service's and never change with it.
   @State private var modelSearch = ""
@@ -820,7 +823,14 @@ struct ProviderSetupSection: View {
   /// verdict earned on the other screen's provider is not evidence about this one; it reads
   /// as "not checked" here rather than as a confident wrong answer.
   private var stateIsAboutThisSurface: Bool {
-    llmDiscovery.stateProvider == provider
+    llmDiscovery.stateProvider == provider && chatGPTSetup == nil
+  }
+
+  /// #5394: where the ChatGPT sign-in stands while this card shows OpenAI on "ChatGPT plan"; nil
+  /// for every other card, "API key" included. The key, its check and its models say nothing
+  /// about a plan.
+  private var chatGPTSetup: ChatGPTSetupState? {
+    provider == .openAI ? chatGPTSignIn.setupState : nil
   }
 
   private var surfaceValidation: LLMModelDiscoveryCoordinator.KeyValidationState {
@@ -828,12 +838,17 @@ struct ProviderSetupSection: View {
   }
 
   private var surfaceDiscoveredModels: [LLMModelInfo] {
-    stateIsAboutThisSurface
+    if chatGPTSetup != nil {
+      return surface.offeredModels(chatGPTAccount.models, provider: provider)
+    }
+    return stateIsAboutThisSurface
       ? surface.offeredModels(llmDiscovery.discoveredModels, provider: provider) : []
   }
 
   private var surfaceIsDiscovering: Bool {
-    stateIsAboutThisSurface && llmDiscovery.isDiscoveringModels
+    chatGPTSetup != nil
+      ? chatGPTAccount.isRefreshingModels
+      : stateIsAboutThisSurface && llmDiscovery.isDiscoveringModels
   }
 
   /// #3385 (founder's Claude Design, 2026-10-03): "<NAME> · only for this model", then ONE card
@@ -865,7 +880,14 @@ struct ProviderSetupSection: View {
           // #4287: the WHY block explains dictation cleanup; the Summaries tab leaves it out.
           if surface != .meetingSummary {
             PolishRowDivider()
-            PolishIndented { whyBlock }
+            if provider == .openAI {
+              whyBlock
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+                .padding(.vertical, PolishSectionLayout.rowPaddingV)
+            } else {
+              PolishIndented { whyBlock }
+            }
           }
         }
       }
@@ -992,7 +1014,8 @@ struct ProviderSetupSection: View {
   private var currentProviderStatus: ProviderStatus? {
     ProviderStatusMapping.status(
       for: provider,
-      context: ProviderStatusContext(selected: true, healthApplies: surface == .dictation),
+      context: ProviderStatusContext(
+        selected: true, healthApplies: surface == .dictation, chatGPT: chatGPTSetup),
       facts: statusFacts)
   }
 
@@ -1366,10 +1389,38 @@ struct ProviderSetupSection: View {
     }
   }
 
-  /// A cloud provider: the missing-key band, the API key row and what the provider receives,
+  /// A cloud provider. OpenAI first says how it is connected (#5394): a ChatGPT plan, or an API
+  /// key. An API key card is the missing-key band, the API key row and what the provider receives,
   /// then the model row.
   @ViewBuilder
   private var cloudRows: some View {
+    if provider == .openAI { OpenAIAuthModeRow() }
+    if let chatGPTSetup {
+      ChatGPTPlanRows(
+        state: chatGPTSetup, surface: surface,
+        showPrivacyDetails: surface == .meetingSummary ? nil : { planWhyOpen = true })
+      if chatGPTSetup.showsModels {
+        PolishRowDivider()
+        modelSelectorRow
+        cloudModelNotice
+      }
+      // The other screens say this in the WHY block, which the Summaries tab leaves out.
+      if surface == .meetingSummary, let privacy = ProviderSetupSummaryCopy.privacy(provider) {
+        PolishRowDivider()
+        PolishIndented {
+          Text(privacy)
+            .font(.stRowHelper)
+            .foregroundStyle(Color.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+    } else {
+      apiKeyRows
+    }
+  }
+
+  @ViewBuilder
+  private var apiKeyRows: some View {
     // #1455: proactive nudge, not reactive, scoped narrowly to the one
     // unambiguous case: nothing is actually SAVED yet. Deliberately NOT
     // keyed off the provider status tone (Codex r1 + r2 findings):
@@ -1514,6 +1565,19 @@ struct ProviderSetupSection: View {
   private var cloudModelNoticeLine: (text: String, warning: Bool)? {
     guard PolishSetupMonitor.usesCloudKey(provider) else { return nil }
     let chosen = surfaceCloudModel
+    if let plan = chatGPTAccount.planFact, provider == .openAI, !chosen.isEmpty {
+      let offered = chatGPTAccount.models
+      let refused = CloudModelObservation.confirmsUnavailable(
+        llmDiscovery.cloudModelObservations, provider: provider, model: chosen,
+        credentialRevision: plan.revision)
+      guard refused || (!offered.isEmpty && !offered.contains { $0.id == chosen }) else {
+        return nil
+      }
+      return (
+        ChatGPTSignInCopy.modelUnavailable(ModelDisplayName.name(for: chosen, provider: provider)),
+        true
+      )
+    }
     if !chosen.isEmpty {
       guard
         CloudModelObservation.confirmsUnavailable(
@@ -1653,8 +1717,12 @@ struct ProviderSetupSection: View {
             isSpinning: surfaceIsDiscovering
           ) {
             Task {
-              await llmDiscovery.validateKeyAndDiscoverModels(
-                provider: provider, settings: settings, surface: surface)
+              if chatGPTSetup != nil {
+                await chatGPTAccount.refreshModels()
+              } else {
+                await llmDiscovery.validateKeyAndDiscoverModels(
+                  provider: provider, settings: settings, surface: surface)
+              }
             }
           }
           .settingsMapRegistration(.polishModelRefresh)
@@ -1683,7 +1751,8 @@ struct ProviderSetupSection: View {
   private var modelFieldLabel: String {
     ModelFieldLabel.text(
       provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
-      isDiscovering: surfaceIsDiscovering, list: cloudModelListHolder?.snapshot?.list)
+      isDiscovering: surfaceIsDiscovering, usesAPIKey: chatGPTSetup == nil,
+      list: cloudModelListHolder?.snapshot?.list)
   }
   // MARK: - API Key Row
 
@@ -2066,7 +2135,8 @@ struct ProviderSetupSection: View {
     // #5393: from the cloud model list's `fastMode`, after "Recommended" when both apply.
     // Dictation only: imports and summaries always polish at standard speed.
     let fast =
-      surface == .dictation && info.provider.allowsFastMode(model: info.id, list: list)
+      surface == .dictation && chatGPTSetup == nil
+        && info.provider.allowsFastMode(model: info.id, list: list)
       ? String(localized: FasterPolishCopy.modelNote) : nil
     let notes = [recommended, fast].compactMap { $0 }
     return notes.isEmpty ? nil : notes.joined(separator: " · ")
@@ -2206,24 +2276,41 @@ struct ProviderSetupSection: View {
           ),
         ],
         link: (map: .aiPolishLinkOllamaLibrary, url: URL(string: "https://ollama.com/library")!))
+    case .openAI where chatGPTSetup != nil:
+      PolishWhyBlock(
+        map: .aiPolishWhyUseOpenAI,
+        paragraphs: [
+          PolishWhyParagraph(
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
+            body: String(localized: ChatGPTSignInCopy.whyUse), icon: "text.badge.star"),
+          PolishWhyParagraph(
+            lead: String(localized: ChatGPTSignInCopy.sentTitle),
+            body: String(localized: ChatGPTSignInCopy.whatIsSent), icon: "lock.shield"),
+          PolishWhyParagraph(
+            lead: String(localized: ChatGPTSignInCopy.planModelsTitle),
+            body: String(localized: ChatGPTSignInCopy.missingModels), icon: "cpu"),
+        ],
+        isOpen: $planWhyOpen)
     case .openAI:
       PolishWhyBlock(
         map: .aiPolishWhyUseOpenAI,
         paragraphs: [
           PolishWhyParagraph(
-            lead: nil,
+            lead: String(localized: ChatGPTSignInCopy.whyTitle),
             body: String(
               localized:
                 "Apple Intelligence cleans up short dictation well. OpenAI is a step up for longer recordings, lists, and code. You bring your own API key and pay OpenAI for what you use.",
-              comment: "AI Polish, Why use OpenAI: first paragraph.")),
+              comment: "AI Polish, Why use OpenAI: first paragraph."),
+            icon: "text.badge.star"),
           PolishWhyParagraph(
             lead: String(
-              localized: "Picking the right model.",
-              comment: "AI Polish, Why use: bold lead-in of a paragraph."),
+              localized: "Picking the right model",
+              comment: "AI Polish, Why use: title of a short text about which model to pick."),
             body: String(
               localized:
                 "For dictation cleanup, look for mini in the name. Those are tuned for fast, light tasks.",
-              comment: "AI Polish, Why use OpenAI: which model to pick. Keep mini as written.")),
+              comment: "AI Polish, Why use OpenAI: which model to pick. Keep mini as written."),
+            icon: "cpu"),
           PolishWhyParagraph(
             lead: String(
               localized: "Missing models?",
@@ -2231,7 +2318,8 @@ struct ProviderSetupSection: View {
             body: String(
               localized:
                 "Your key lists the models your OpenAI account can use, and EnviousWispr leaves out kinds of model it cannot use for cleanup. Some models need a verified organization or a higher usage tier.",
-              comment: "AI Polish, Why use OpenAI: why a model may be missing.")),
+              comment: "AI Polish, Why use OpenAI: why a model may be missing."),
+            icon: "questionmark.circle"),
         ],
         link: (
           map: .aiPolishLinkOpenAIRateLimits,
@@ -3502,6 +3590,7 @@ struct ProviderSetupLifecycle: ViewModifier {
   @Environment(AIAvailabilityCoordinator.self) private var aiAvailability
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
+  @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(\.keychainManager) private var keychainManagerEnv
 
@@ -3577,6 +3666,7 @@ struct ProviderSetupLifecycle: ViewModifier {
           if surface == .dictation { localPolishRuntimes.s1Mini.activateAndProbe() }
         } else if provider != .none {
           llmDiscovery.loadCachedModels(for: provider)
+          if provider == .openAI { Task { await chatGPTAccount.refreshModels() } }
         }
       }
       .onDisappear {
@@ -3663,12 +3753,12 @@ struct ProviderSetupLifecycle: ViewModifier {
         // engine fell into a `default:`. Twice is the argument for the compiler
         // asking instead.
         case .openAI, .gemini, .claude:
-          llmDiscovery.loadCachedModels(for: newProvider)
-          Task {
-            await llmDiscovery.validateKeyAndDiscoverModels(
-              provider: newProvider, settings: settings, surface: surface)
-          }
+          loadCloudModels(newProvider)
         }
+      }
+      // #5394: a change to "API key" needs that key's check and models, as choosing OpenAI does.
+      .onChange(of: settings.openAIAuthMode) { _, mode in
+        if provider == .openAI, mode == .apiKey { loadCloudModels(.openAI) }
       }
       .onChange(of: setup.ollamaSetup.setupState) { _, newState in
         if case .ready = newState, provider == .ollama {
@@ -3705,6 +3795,20 @@ struct ProviderSetupLifecycle: ViewModifier {
         }
       }
   }
+
+  /// The models of a cloud provider just chosen: the ChatGPT plan's own list, or the saved key's
+  /// last list at once and then a fresh check of that key.
+  private func loadCloudModels(_ chosen: LLMProvider) {
+    if chosen == .openAI, settings.openAIAuthMode == .chatGPTPlan {
+      Task { await chatGPTAccount.refreshModels() }
+      return
+    }
+    llmDiscovery.loadCachedModels(for: chosen)
+    Task {
+      await llmDiscovery.validateKeyAndDiscoverModels(
+        provider: chosen, settings: settings, surface: surface)
+    }
+  }
 }
 
 /// The closed model menu's text, as one decision a test can drive (#4353 D6). `list` is the
@@ -3713,7 +3817,7 @@ struct ProviderSetupLifecycle: ViewModifier {
 enum ModelFieldLabel {
   static func text(
     provider: LLMProvider, chosen: String, models: [LLMModelInfo], isDiscovering: Bool,
-    list: CloudModelList?
+    usesAPIKey: Bool = true, list: CloudModelList?
   ) -> String {
     if models.isEmpty {
       if isDiscovering {
@@ -3725,7 +3829,7 @@ enum ModelFieldLabel {
         return CloudModelPresentation.label(
           for: chosen, provider: provider, models: models, list: list)
       }
-      return provider == .ollama
+      return provider == .ollama || !usesAPIKey
         ? String(
           localized: "No models found",
           comment: "AI Polish model picker: Ollama has no models downloaded.")

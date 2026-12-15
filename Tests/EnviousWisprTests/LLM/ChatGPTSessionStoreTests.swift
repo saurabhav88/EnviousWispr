@@ -182,6 +182,17 @@ struct ChatGPTSessionStoreTests {
     await #expect(throws: ChatGPTSessionError.planUseOff) { try await store.accessToken() }
   }
 
+  @Test("a refused token is replaced once; one no longer in use costs no refresh")
+  func rejectedToken() async throws {
+    let server = Server([Self.rotated])
+    let store = try await Self.store(server)
+    #expect(try await store.tokenAfterRejection(of: "an-older-token") == "access-1")
+    #expect(server.bodies.isEmpty)
+    #expect(try await store.tokenAfterRejection(of: "access-1") == "access-2")
+    #expect(try await store.tokenAfterRejection(of: "access-1") == "access-2")
+    #expect(server.bodies.count == 1)
+  }
+
   @Test("sign-out removes the tokens, tells OpenAI, and retries while OpenAI has trouble")
   func signOut() async throws {
     let server = Server([(500, ""), (0, ""), (200, "")])

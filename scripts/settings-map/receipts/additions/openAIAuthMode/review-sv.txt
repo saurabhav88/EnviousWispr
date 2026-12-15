@@ -1,0 +1,16 @@
+{
+  "language": "sv",
+  "title": "ChatGPT-abonnemang eller API-nyckel",
+  "words": [
+    "ChatGPT-konto",
+    "ChatGPT-inloggning",
+    "ChatGPT-prenumeration",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "logga in med ChatGPT",
+    "använd mitt ChatGPT-abonnemang i stället för en API-nyckel",
+    "logga ut från ChatGPT"
+  ]
+}

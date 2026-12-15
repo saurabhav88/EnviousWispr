@@ -1,0 +1,15 @@
+{
+  "language": "ar",
+  "title": "اشتراك ChatGPT أو مفتاح API",
+  "words": [
+    "حساب ChatGPT",
+    "اشتراك ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "تسجيل الدخول بحساب ChatGPT",
+    "استخدم اشتراكي في ChatGPT بدل مفتاح API",
+    "تسجيل الخروج من ChatGPT"
+  ]
+}

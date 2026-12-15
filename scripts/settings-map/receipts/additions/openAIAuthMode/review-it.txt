@@ -1,0 +1,16 @@
+{
+  "language": "it",
+  "title": "abbonamento ChatGPT o chiave API",
+  "words": [
+    "account ChatGPT",
+    "login ChatGPT",
+    "abbonamento ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "accedere con il mio account ChatGPT",
+    "usare il mio abbonamento ChatGPT al posto di una chiave API",
+    "uscire dall’account ChatGPT"
+  ]
+}

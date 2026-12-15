@@ -29703,6 +29703,484 @@
           ]
         }
       }
+    },
+    "openAIAuthMode": {
+      "review": "additions/openAIAuthMode.json",
+      "reviewSHA256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a",
+      "blocks": {
+        "ar": {
+          "title": "اشتراك ChatGPT أو مفتاح API",
+          "words": [
+            "حساب ChatGPT",
+            "اشتراك ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "تسجيل الدخول بحساب ChatGPT",
+            "استخدم اشتراكي في ChatGPT بدل مفتاح API",
+            "تسجيل الخروج من ChatGPT"
+          ]
+        },
+        "bg": {
+          "title": "абонамент за ChatGPT или API ключ",
+          "words": [
+            "акаунт в ChatGPT",
+            "вход с ChatGPT",
+            "изход от ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "как да вляза в ChatGPT",
+            "да ползвам абонамента си за ChatGPT вместо API ключ",
+            "как да изляза от акаунта си в ChatGPT"
+          ]
+        },
+        "cs": {
+          "title": "předplatné ChatGPT nebo klíč API",
+          "words": [
+            "účet ChatGPT",
+            "přihlášení do ChatGPT",
+            "odhlášení z ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "přihlásit se přes ChatGPT",
+            "použít svoje předplatné ChatGPT místo klíče API",
+            "odhlásit se z ChatGPT"
+          ]
+        },
+        "da": {
+          "title": "ChatGPT-abonnement eller API-nøgle",
+          "words": [
+            "ChatGPT-konto",
+            "ChatGPT-abonnement",
+            "ChatGPT-login",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "log ind med ChatGPT",
+            "brug mit ChatGPT-abonnement i stedet for en API-nøgle",
+            "log ud af ChatGPT"
+          ]
+        },
+        "de": {
+          "words": [
+            "ChatGPT-Konto",
+            "ChatGPT-Abo",
+            "ChatGPT-Login",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "mit ChatGPT anmelden",
+            "ChatGPT-Abo statt API-Schlüssel nutzen",
+            "von ChatGPT abmelden"
+          ]
+        },
+        "el": {
+          "title": "συνδρομή ChatGPT ή κλειδί API",
+          "words": [
+            "λογαριασμός ChatGPT",
+            "σύνδεση με ChatGPT",
+            "είσοδος στο ChatGPT",
+            "αποσύνδεση από το ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "πώς συνδέομαι με τον λογαριασμό μου στο ChatGPT",
+            "να χρησιμοποιήσω τη συνδρομή μου στο ChatGPT αντί για κλειδί API",
+            "πώς αποσυνδέομαι από το ChatGPT"
+          ]
+        },
+        "en": {
+          "words": [
+            "ChatGPT subscription",
+            "ChatGPT account",
+            "ChatGPT login",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "sign in with ChatGPT",
+            "use my ChatGPT subscription instead of an API key",
+            "sign out of ChatGPT"
+          ]
+        },
+        "es": {
+          "words": [
+            "suscripción a ChatGPT",
+            "cuenta de ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "iniciar sesión con ChatGPT",
+            "usar mi suscripción a ChatGPT en vez de una clave de API",
+            "cerrar sesión en ChatGPT"
+          ]
+        },
+        "et": {
+          "title": "ChatGPT tellimus või API-võti",
+          "words": [
+            "ChatGPT konto",
+            "ChatGPT-ga sisselogimine",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "logi ChatGPT-sse sisse",
+            "kasuta API-võtme asemel ChatGPT tellimust",
+            "logi ChatGPT-st välja"
+          ]
+        },
+        "fi": {
+          "title": "ChatGPT-tilaus tai API-avain",
+          "words": [
+            "ChatGPT-tili",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "ChatGPT-kirjautuminen"
+          ],
+          "phrases": [
+            "kirjaudu sisään ChatGPT-tilillä",
+            "käytä ChatGPT-tilausta API-avaimen sijaan",
+            "kirjaudu ulos ChatGPT:stä"
+          ]
+        },
+        "fr": {
+          "words": [
+            "abonnement ChatGPT",
+            "forfait ChatGPT",
+            "compte ChatGPT",
+            "connexion à ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "se connecter avec ChatGPT",
+            "utiliser votre abonnement ChatGPT à la place d’une clé API",
+            "se déconnecter de ChatGPT"
+          ]
+        },
+        "hi": {
+          "title": "ChatGPT प्लान या API key",
+          "words": [
+            "ChatGPT सब्सक्रिप्शन",
+            "ChatGPT खाता",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "ChatGPT लॉगिन"
+          ],
+          "phrases": [
+            "ChatGPT से साइन इन कैसे करें",
+            "API key की जगह अपना ChatGPT सब्सक्रिप्शन इस्तेमाल करें",
+            "ChatGPT से साइन आउट कैसे करें"
+          ]
+        },
+        "hr": {
+          "title": "pretplata na ChatGPT ili API ključ",
+          "words": [
+            "ChatGPT račun",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "prijava na ChatGPT",
+            "odjava s ChatGPT-a"
+          ],
+          "phrases": [
+            "prijavi se putem ChatGPT-a",
+            "koristi moju pretplatu na ChatGPT umjesto API ključa",
+            "odjavi se s ChatGPT-a"
+          ]
+        },
+        "hu": {
+          "title": "ChatGPT-előfizetés vagy API-kulcs",
+          "words": [
+            "ChatGPT-fiók",
+            "ChatGPT-előfizetés",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "bejelentkezés ChatGPT-fiókkal",
+            "API-kulcs helyett a ChatGPT-előfizetésemet használnám",
+            "kijelentkezés a ChatGPT-fiókomból"
+          ]
+        },
+        "it": {
+          "title": "abbonamento ChatGPT o chiave API",
+          "words": [
+            "account ChatGPT",
+            "login ChatGPT",
+            "abbonamento ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "accedere con il mio account ChatGPT",
+            "usare il mio abbonamento ChatGPT al posto di una chiave API",
+            "uscire dall’account ChatGPT"
+          ]
+        },
+        "ja": {
+          "title": "ChatGPTのプランまたはAPIキー",
+          "words": [
+            "ChatGPTのサブスク",
+            "ChatGPTアカウント",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "ChatGPTにログイン"
+          ],
+          "phrases": [
+            "ChatGPTでサインインする",
+            "APIキーの代わりにChatGPTの有料プランを使う",
+            "ChatGPTからログアウトする"
+          ]
+        },
+        "ko": {
+          "title": "ChatGPT 구독 또는 API 키",
+          "words": [
+            "ChatGPT 요금제",
+            "ChatGPT 계정",
+            "ChatGPT 로그인",
+            "ChatGPT 로그아웃",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "ChatGPT 계정으로 로그인하기",
+            "API 키 대신 ChatGPT 구독 사용하기",
+            "ChatGPT에서 로그아웃하기"
+          ]
+        },
+        "lt": {
+          "title": "ChatGPT prenumerata arba API raktas",
+          "words": [
+            "ChatGPT planas",
+            "ChatGPT paskyra",
+            "ChatGPT prenumerata",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "prisijungti su ChatGPT paskyra",
+            "naudoti ChatGPT prenumeratą vietoj API rakto",
+            "atsijungti nuo ChatGPT"
+          ]
+        },
+        "lv": {
+          "title": "ChatGPT abonements vai API atslēga",
+          "words": [
+            "ChatGPT konts",
+            "ChatGPT abonements",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "pieteikties ChatGPT"
+          ],
+          "phrases": [
+            "pierakstīties ar ChatGPT",
+            "izmantot savu ChatGPT abonementu API atslēgas vietā",
+            "izrakstīties no ChatGPT"
+          ]
+        },
+        "mt": {
+          "title": "abbonament ta’ ChatGPT jew ċavetta tal-API",
+          "words": [
+            "kont ta’ ChatGPT",
+            "idħol f’ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "idħol b’ChatGPT",
+            "nuża l-abbonament tiegħi ta’ ChatGPT minflok ċavetta tal-API",
+            "oħroġ mill-kont ta’ ChatGPT"
+          ]
+        },
+        "nl": {
+          "title": "ChatGPT-abonnement of API-sleutel",
+          "words": [
+            "ChatGPT-account",
+            "ChatGPT-abonnement",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "inloggen met mijn ChatGPT-account",
+            "mijn ChatGPT-abonnement gebruiken in plaats van een API-sleutel",
+            "uitloggen bij ChatGPT"
+          ]
+        },
+        "pl": {
+          "title": "subskrypcja ChatGPT lub klucz API",
+          "words": [
+            "abonament ChatGPT",
+            "konto ChatGPT",
+            "logowanie do ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "zaloguj się przez ChatGPT",
+            "jak użyć subskrypcji ChatGPT zamiast klucza API",
+            "wyloguj się z ChatGPT"
+          ]
+        },
+        "pt": {
+          "title": "plano do ChatGPT ou chave de API",
+          "words": [
+            "assinatura do ChatGPT",
+            "subscrição do ChatGPT",
+            "conta do ChatGPT",
+            "login no ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "entrar com a conta do ChatGPT",
+            "usar a assinatura do ChatGPT em vez de uma chave de API",
+            "sair da conta do ChatGPT"
+          ]
+        },
+        "ro": {
+          "title": "abonament ChatGPT sau cheie API",
+          "words": [
+            "cont ChatGPT",
+            "abonament ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "autentificare ChatGPT",
+            "login ChatGPT"
+          ],
+          "phrases": [
+            "conectează-te cu ChatGPT",
+            "folosește abonamentul meu ChatGPT în loc de o cheie API",
+            "deconectează-te de la ChatGPT"
+          ]
+        },
+        "ru": {
+          "title": "подписка ChatGPT или API-ключ",
+          "words": [
+            "аккаунт ChatGPT",
+            "вход в ChatGPT",
+            "вход через ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "войти через ChatGPT",
+            "использовать подписку ChatGPT вместо API-ключа",
+            "выйти из аккаунта ChatGPT"
+          ]
+        },
+        "sk": {
+          "title": "predplatné ChatGPT alebo API kľúč",
+          "words": [
+            "účet ChatGPT",
+            "predplatné ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "prihlásenie cez ChatGPT"
+          ],
+          "phrases": [
+            "prihlásiť sa do ChatGPT",
+            "použiť moje predplatné ChatGPT namiesto API kľúča",
+            "odhlásiť sa z ChatGPT"
+          ]
+        },
+        "sl": {
+          "title": "naročnina na ChatGPT ali ključ API",
+          "words": [
+            "račun ChatGPT",
+            "prijava v ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "prijavi se z računom ChatGPT",
+            "uporabi mojo naročnino na ChatGPT namesto ključa API",
+            "odjavi se iz ChatGPT"
+          ]
+        },
+        "sv": {
+          "title": "ChatGPT-abonnemang eller API-nyckel",
+          "words": [
+            "ChatGPT-konto",
+            "ChatGPT-inloggning",
+            "ChatGPT-prenumeration",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "logga in med ChatGPT",
+            "använd mitt ChatGPT-abonnemang i stället för en API-nyckel",
+            "logga ut från ChatGPT"
+          ]
+        },
+        "tr": {
+          "title": "ChatGPT aboneliği veya API anahtarı",
+          "words": [
+            "ChatGPT aboneliği",
+            "ChatGPT hesabı",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "ChatGPT ile giriş yap",
+            "API anahtarı yerine ChatGPT aboneliğimi kullan",
+            "ChatGPT hesabımdan çıkış yap"
+          ]
+        },
+        "uk": {
+          "title": "підписка ChatGPT або ключ API",
+          "words": [
+            "акаунт ChatGPT",
+            "підписка ChatGPT",
+            "вхід через ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "увійти в ChatGPT",
+            "використовувати підписку ChatGPT замість ключа API",
+            "вийти з ChatGPT"
+          ]
+        },
+        "vi": {
+          "title": "gói ChatGPT hoặc khóa API",
+          "words": [
+            "tài khoản ChatGPT",
+            "gói đăng ký ChatGPT",
+            "ChatGPT Plus",
+            "ChatGPT Pro"
+          ],
+          "phrases": [
+            "đăng nhập bằng tài khoản ChatGPT",
+            "dùng gói ChatGPT thay cho khóa API",
+            "đăng xuất khỏi ChatGPT"
+          ]
+        },
+        "zh": {
+          "title": "ChatGPT 订阅或 API 密钥",
+          "words": [
+            "ChatGPT 会员",
+            "ChatGPT 账号",
+            "ChatGPT Plus",
+            "ChatGPT Pro",
+            "ChatGPT 登录",
+            "ChatGPT 退出登录"
+          ],
+          "phrases": [
+            "用 ChatGPT 账号登录",
+            "用我的 ChatGPT 订阅代替 API 密钥",
+            "退出 ChatGPT 登录"
+          ]
+        }
+      }
     }
   },
   "retired": {

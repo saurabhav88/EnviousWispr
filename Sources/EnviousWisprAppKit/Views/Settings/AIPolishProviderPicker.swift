@@ -20,6 +20,7 @@ struct AIPolishProviderPicker: View {
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
+  @Environment(ChatGPTSignInCoordinator.self) private var chatGPTSignIn
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @State private var isOpen = false
@@ -50,7 +51,8 @@ struct AIPolishProviderPicker: View {
     let selected = provider == settings.llmProvider
     return ProviderStatusMapping.status(
       for: provider,
-      context: ProviderStatusContext(selected: selected, healthApplies: selected),
+      context: ProviderStatusContext(
+        selected: selected, healthApplies: selected, chatGPT: chatGPTSignIn.setupState),
       facts: facts)
   }
 
@@ -92,7 +94,10 @@ struct AIPolishProviderPicker: View {
               AIPolishRecommendedPill()
             }
           }
-          Text(entry.short)
+          Text(
+            PolishRailCatalog.cardLine(
+              for: entry, chatGPT: chatGPTSignIn.setupState, openAIKeySaved: model.openAIKeySaved)
+          )
             .font(.stRowHelper)
             .foregroundStyle(Color.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)

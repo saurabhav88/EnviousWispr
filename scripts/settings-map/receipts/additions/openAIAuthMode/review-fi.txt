@@ -1,0 +1,15 @@
+{
+  "language": "fi",
+  "title": "ChatGPT-tilaus tai API-avain",
+  "words": [
+    "ChatGPT-tili",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "ChatGPT-kirjautuminen"
+  ],
+  "phrases": [
+    "kirjaudu sisään ChatGPT-tilillä",
+    "käytä ChatGPT-tilausta API-avaimen sijaan",
+    "kirjaudu ulos ChatGPT:stä"
+  ]
+}

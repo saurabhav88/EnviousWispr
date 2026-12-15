@@ -1,0 +1,15 @@
+{
+  "language": "hu",
+  "title": "ChatGPT-előfizetés vagy API-kulcs",
+  "words": [
+    "ChatGPT-fiók",
+    "ChatGPT-előfizetés",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "bejelentkezés ChatGPT-fiókkal",
+    "API-kulcs helyett a ChatGPT-előfizetésemet használnám",
+    "kijelentkezés a ChatGPT-fiókomból"
+  ]
+}

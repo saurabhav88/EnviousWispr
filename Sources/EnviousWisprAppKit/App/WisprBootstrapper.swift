@@ -1818,9 +1818,7 @@ package final class WisprBootstrapper {
     let chatGPTSignIn = ChatGPTSignInCoordinator(
       account: chatGPTAccount,
       dependencies: .init(showSettings: {
-        [weak navigationCoordinator, weak appWindowCoordinator] in
-        navigationCoordinator?.request(.aiPolish)
-        appWindowCoordinator?.showWindow()
+        [weak appWindowCoordinator] in appWindowCoordinator?.showWindow()
       }))
     // #1386 PR-2: the one door to whichever engine is active, for the callers
     // that never used the normal dictation doors — crash recovery, Diagnostics,

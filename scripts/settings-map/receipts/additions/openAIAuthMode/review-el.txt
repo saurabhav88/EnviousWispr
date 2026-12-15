@@ -1,0 +1,17 @@
+{
+  "language": "el",
+  "title": "συνδρομή ChatGPT ή κλειδί API",
+  "words": [
+    "λογαριασμός ChatGPT",
+    "σύνδεση με ChatGPT",
+    "είσοδος στο ChatGPT",
+    "αποσύνδεση από το ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "πώς συνδέομαι με τον λογαριασμό μου στο ChatGPT",
+    "να χρησιμοποιήσω τη συνδρομή μου στο ChatGPT αντί για κλειδί API",
+    "πώς αποσυνδέομαι από το ChatGPT"
+  ]
+}

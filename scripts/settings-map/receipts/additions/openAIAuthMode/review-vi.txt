@@ -1,0 +1,15 @@
+{
+  "language": "vi",
+  "title": "gói ChatGPT hoặc khóa API",
+  "words": [
+    "tài khoản ChatGPT",
+    "gói đăng ký ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "đăng nhập bằng tài khoản ChatGPT",
+    "dùng gói ChatGPT thay cho khóa API",
+    "đăng xuất khỏi ChatGPT"
+  ]
+}

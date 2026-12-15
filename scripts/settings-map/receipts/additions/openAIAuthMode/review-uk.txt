@@ -1,0 +1,16 @@
+{
+  "language": "uk",
+  "title": "підписка ChatGPT або ключ API",
+  "words": [
+    "акаунт ChatGPT",
+    "підписка ChatGPT",
+    "вхід через ChatGPT",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "увійти в ChatGPT",
+    "використовувати підписку ChatGPT замість ключа API",
+    "вийти з ChatGPT"
+  ]
+}

@@ -25,6 +25,8 @@ final class ChatGPTAccountStatus {
   private(set) var revision = ChatGPTAccountStatus.revisionBase
   /// The models the plan offers, in the plan's order; empty until the first answer.
   private(set) var models: [LLMModelInfo] = []
+  private var modelRequests = 0
+  var isRefreshingModels: Bool { modelRequests > 0 }
 
   /// Told synchronously after every change, as `SavedKeyPresence.onChange` is.
   @ObservationIgnored var onChange: (@MainActor () -> Void)?
@@ -75,7 +77,13 @@ final class ChatGPTAccountStatus {
       return
     }
     let asked = revision
-    guard let answer = try? await fetchModels(), asked == revision, !answer.isEmpty else { return }
+    modelRequests += 1
+    defer { modelRequests -= 1 }
+    guard let answer = try? await fetchModels(), !answer.isEmpty else { return }
+    // The person may have changed the account or gone back to "API key" while the list loaded.
+    guard asked == revision, settings.openAIAuthMode == .chatGPTPlan,
+      case .signedIn(_, true, _) = session
+    else { return }
     models = answer
     guard settings.llmProvider == .openAI, settings.llmModel.isEmpty,
       let model = ChatGPTPlanModels.defaultModel(in: answer)

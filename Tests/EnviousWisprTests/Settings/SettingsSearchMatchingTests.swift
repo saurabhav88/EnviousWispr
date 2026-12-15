@@ -517,6 +517,27 @@ struct SettingsSearchMatchingTests {
     }
   }
 
+  /// #5394: a person who looks for the ChatGPT sign-in lands on the choice that shows it, and one
+  /// who looks for the key field still lands on the key field.
+  @Test("ChatGPT sign-in searches land on the plan or key choice; key searches keep the key field")
+  func chatGPTSignInSearches() throws {
+    let cases: [(index: Result<SettingsSearchIndex, Error>, queries: [String], key: String)] = [
+      (Self.english, ["sign in with chatgpt", "chatgpt plan", "sign out of chatgpt"], "openai api key"),
+      (Self.german, ["mit chatgpt anmelden", "chatgpt-abo"], "openai-api-schlüssel"),
+      (Self.french, ["se connecter avec chatgpt", "forfait chatgpt"], "clé d’api openai"),
+      (Self.spanish, ["iniciar sesión con chatgpt", "cuenta de chatgpt"], "clave de api de openai"),
+    ]
+    for (index, queries, key) in cases {
+      let resolved = try index.get()
+      for query in queries {
+        let ids = resolved.results(for: query).map(\.entryID)
+        #expect(ids.first == "openAIAuthMode", "'\(query)' ranked \(ids.prefix(5))")
+      }
+      let ids = resolved.results(for: key).map(\.entryID)
+      #expect(ids.first == "apiKey.openAI", "'\(key)' ranked \(ids.prefix(5))")
+    }
+  }
+
   /// #5005: the output language moved from the AI Polish picker to the Record and translate
   /// keybind, so translation and output-language searches land on that Keybinds row. The row is
   /// always mapped and is its own arrival target, so a greyed (ineligible) row is still found.

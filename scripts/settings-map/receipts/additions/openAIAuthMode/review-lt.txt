@@ -1,0 +1,16 @@
+{
+  "language": "lt",
+  "title": "ChatGPT prenumerata arba API raktas",
+  "words": [
+    "ChatGPT planas",
+    "ChatGPT paskyra",
+    "ChatGPT prenumerata",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "prisijungti su ChatGPT paskyra",
+    "naudoti ChatGPT prenumeratą vietoj API rakto",
+    "atsijungti nuo ChatGPT"
+  ]
+}

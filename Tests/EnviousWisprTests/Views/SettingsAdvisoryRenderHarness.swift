@@ -123,12 +123,13 @@ struct SettingsAdvisoryRenderHarness {
       manifest: nil, serverBinaryURL: nil, delivery: nil,
       engine: LlamaServerEngine(),
       defaults: defaults, modelID: .s1Mini)
+    let chatGPT = chatGPTForRendering(settings)
     return AnyView(TranscribeFileView()
       .environment(coordinator).environment(settings).environment(setup)
       .environment(AIAvailabilityCoordinator())
       .environment(LLMModelDiscoveryCoordinator(keychainManager: keys, cacheDefaults: defaults, discoverModels: { _, _ in [] }))
       .environment(SavedKeyPresence())
-      .environment(ChatGPTAccountStatus(settings: settings, fetchModels: { [] }))
+      .environment(chatGPT).environment(chatGPT.account)
       .environment(egOne).environment(LocalPolishRuntimeSet(egOne: egOne, s1Mini: s1))
       .environment(\.keychainManager, keys))
   }

@@ -149,7 +149,7 @@ struct PolishRailCatalogTests {
     arguments: [
       (LLMProvider.egOne, "EG-1", "Our tuned model"),
       (LLMProvider.appleIntelligence, "Apple Intelligence", "Built into macOS"),
-      (LLMProvider.openAI, "OpenAI", "Your API key"),
+      (LLMProvider.openAI, "OpenAI", "ChatGPT plan or API key"),
       (LLMProvider.gemini, "Google Gemini", "Your API key"),
       (LLMProvider.claude, "Claude", "Your API key"),
     ])

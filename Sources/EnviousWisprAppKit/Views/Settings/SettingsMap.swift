@@ -1044,12 +1044,22 @@ enum SettingsMap {
       description: nil,
       parent: .polishModel, destination: .aiPolish, dictionaryTab: nil,
       visibility: .providerSetupState, target: .ollamaPrepareModel, fallbacks: [.aiPolishProvider, .enableAIPolish]),
+    // #5394: the sign-in steps under this switch appear only in some states, so a search for
+    // signing in with ChatGPT lands here.
+    SettingsMapNode(
+      id: .openAIAuthMode, structure: .item, item: .setting,
+      title: .resource(ChatGPTSignInCopy.modeTitle),
+      description: nil,
+      parent: .aiPolishProviderSection, destination: .aiPolish, dictionaryTab: nil,
+      visibility: .openAIProvider, target: .openAIAuthMode,
+      fallbacks: [.aiPolishProvider, .enableAIPolish]),
     SettingsMapNode(
       id: .apiKeyOpenAI, structure: .item, item: .setting,
       title: .resource(SettingsItemCopy.AIPolish.openAIKey),
       description: .resource(SettingsItemCopy.AIPolish.openAIKeyShort),
       parent: .aiPolishProviderSection, destination: .aiPolish, dictionaryTab: nil,
-      visibility: .apiKeyProvider, target: .apiKeyOpenAI, fallbacks: [.aiPolishProvider, .enableAIPolish]),
+      visibility: .apiKeyProvider, target: .apiKeyOpenAI,
+      fallbacks: [.openAIAuthMode, .aiPolishProvider, .enableAIPolish]),
     SettingsMapNode(
       id: .apiKeyGemini, structure: .item, item: .setting,
       title: .resource(SettingsItemCopy.AIPolish.geminiKey),

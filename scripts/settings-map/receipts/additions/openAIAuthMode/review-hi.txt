@@ -1,0 +1,16 @@
+{
+  "language": "hi",
+  "title": "ChatGPT प्लान या API key",
+  "words": [
+    "ChatGPT सब्सक्रिप्शन",
+    "ChatGPT खाता",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "ChatGPT लॉगिन"
+  ],
+  "phrases": [
+    "ChatGPT से साइन इन कैसे करें",
+    "API key की जगह अपना ChatGPT सब्सक्रिप्शन इस्तेमाल करें",
+    "ChatGPT से साइन आउट कैसे करें"
+  ]
+}

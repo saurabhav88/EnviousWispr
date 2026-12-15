@@ -341,6 +341,11 @@
       "id": "fasterPolish",
       "review": "additions/fasterPolish.json",
       "reviewSHA256": "d8658be34f16bcc5da542a2c4eb6314f4429a3ed5dcd7a7b88548036f2a16e50"
+    },
+    {
+      "id": "openAIAuthMode",
+      "review": "additions/openAIAuthMode.json",
+      "reviewSHA256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
     }
   ],
   "retiredIDs": [
@@ -361,8 +366,8 @@
     }
   ],
   "resource": {
-    "sha256": "9a9cd73e9f4c371495465ceea71c3657f5a6bb4507ae341452b9ea42d6c08ae0",
-    "bytes": 2008166
+    "sha256": "723822d50c74b6813892f9709436c9a88f87364513814ae782cf273adf791abf",
+    "bytes": 2017781
   },
   "sources": [
     {
@@ -381,7 +386,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "56c1c4fec14ea18cfd873deb402dcf06752c1f44abd910f4c6afc5a26d1736da"
+      "sha256": "5f0db9a1f3bbb598faa047528b4857fb0fd544fc098fb2e5ccf2e48a2f6ddfc3"
     }
   ],
   "excludedIDs": [
@@ -646,7 +651,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "ae5752af3572ff253f8ffa41d1164a2ddf43e1e9ab1442fa694b414b73b2e0d3",
+      "contentSHA256": "3bb0e0e4e2f81a9feb4c170a113bac9d781e23c1f348a06960a9cfc4a7119e20",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2150,13 +2155,37 @@
             "sha256": "0aa7ed9ccd081756ba046182dce24fc34d1d2151643ce6760679bf57e59f1897"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ar.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-ar.txt",
+            "sha256": "dbf64574ce07c78d8266c2bc3f6b44cd8d0d044c9513ad74713af7d4f8ffc027"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-ar.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "f3591e2eaea8fcf743256a97d9dceaed8fbdb34a7f4eb395303bd6c8f93d83d3",
+      "contentSHA256": "e5c7cf86045d0b1ed8c357fc331164f3cd6d96a1ae7d04c4c04b0d306ff3b51d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -3651,13 +3680,37 @@
             "sha256": "b4d3aa451df7a4b4e504b592c01c76e90e6288a6513d39d797161040aeaef214"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-bg.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-bg.txt",
+            "sha256": "2bb39dbc39a9b9e0d1909eccea436a9fed97bde2702a43d9a083901e615a5b36"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-bg.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "5ce59175699685b7869846d01260459a5fdcef05917c4ba61a8dc3d4548a4f7c",
+      "contentSHA256": "2f7c11e352021e88208a8940b133803a4a3a0aa8b925b662f7c19eeb43e1eaac",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -5152,13 +5205,37 @@
             "sha256": "bdebe1f0ef94cc307cb5f2771a709f8dc3f023171d68a6ca4ee85668dd7c7277"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-cs.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-cs.txt",
+            "sha256": "428e14fdc40ce9b0b4b031de67b20217b6a7d1f8167497232c58d13bb25193dc"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-cs.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "e6d76c416bdccdb059e655d2b2964e17669fcf38c5e80625f9fabde6fa56a670",
+      "contentSHA256": "6dd6ffd4cc530eef8638e8541f8052f3cc280e81bc9cc78d769b5f183059d63c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6653,13 +6730,37 @@
             "sha256": "4fd74d061d80aa1e41e4ee3ba81987240e7ed5a78b7cd39dc6ffac3e3d5e90fd"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-da.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-da.txt",
+            "sha256": "ca6da7023e07ca8bcf49a38158dd7cc6f25185286a48b3a48ceb48be620f7de8"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-da.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "a8aba75bb34d6244a5c3118c96b7af25eeb3b49b5ea68c55acc79fd093273a6a",
+      "contentSHA256": "72db8af78893c46629310d2c3a4b10619b13703ab87411e5397fab40112f6a87",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8515,13 +8616,49 @@
             "sha256": "567e7a2f612da95b1d5ea0be1ad30d884587af0a3ff5231724179c64c63bbd2f"
           },
           "disposition": "Adopted short du-free German searches (Diktat schneller nachbearbeiten, Nachbearbeitung beschleunigen) and kept Schnellmodus, Priorität, Aufpreis with the English provider terms; nothing about transcription speed."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-de.txt",
+            "sha256": "f3297c427c981b43f1bedd4a736617d26a858a50fdf90c619d44a901b9f3e760"
+          },
+          "disposition": "Adopted after reconciling additions/openAIAuthMode/review-de.txt with the GPT + Gemini German council review (additions/openAIAuthMode/council-de-digest.md)."
+        },
+        {
+          "kind": "german-council",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5394-auth-mode-vocab-de-2026-12-15",
+          "output": {
+            "path": "additions/openAIAuthMode/council-de-digest.md",
+            "sha256": "54b69be8168545305607c54a2aec0d2b49490e4fe5469d57df4818ef2b8cb3d2"
+          },
+          "disposition": "Adopted the infinitive phrases; kept the five words of the Codex review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "38cc94aa0f4cf557e860da4a2011fffff214b0b8d40efe24a6fa3e470073fc15",
+      "contentSHA256": "333db27b1d3c97f7cedb345d6795496895c7dd31719dba3279b586c4473f16c2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10025,13 +10162,37 @@
             "sha256": "d7541c93727ce18ebd0a2606bce1f86de4c4f05b4954b9c2f9740d2f2288ccd4"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-el.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-el.txt",
+            "sha256": "65cd06598afc54d145ac3c672b01dcfdb7bee5a0532596c66984fd0713f624f6"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-el.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "19f486beedac42f4f5e5917839ca3aafc0b96aff5d1020d6c3b9cc9b1dac4fe5",
+      "contentSHA256": "172b183984583791bb47cf8d2173c06b12ff036fa9a8c21d1063353743c62f8b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11560,13 +11721,37 @@
             "sha256": "bf06faa993cae56b1717679afcb4c5e0d8754a0372998087a1818a7c5fc85835"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-en.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-en.txt",
+            "sha256": "56a4325ab8c292c37d3f6b36aa1d2bae21792add433d210b4182e447855f5933"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-en.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "326b1d34d547f2ffa6b10e108e112e7ea885604c5132efa17189ec7a7d3a5b11",
+      "contentSHA256": "a70ce4b25a1b7a414fff4174c378a2a2bcdbc6a443ad944841fe307d5292b894",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13107,13 +13292,37 @@
             "sha256": "be894bd77bb2a4174bbbe13afee9ac82ae4fbcb79adc33654bf25d4ca308fc6c"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-es.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-es.txt",
+            "sha256": "c06039e775a72c8bf871ef6927fa3493d0ba76fd59858ddda6cd1d29e6e46571"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-es.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "7fc270c793b19ddc0d29c7d61927ccf9af3f6cca39b1bda22e43c33e816882e5",
+      "contentSHA256": "a8dce052ea62d5dc896c78af5844296af16562aac2b87bcf619ecef71141cc6f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14608,13 +14817,37 @@
             "sha256": "91718d79026070bf57d9b2b840d9f511290a58b7d0dcbcb341ac98261c6a8225"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-et.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-et.txt",
+            "sha256": "6b89c6d2c36dff2b5f04de41516bdcad4cbe55849ddc09d88416a0450b062baa"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-et.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "152a5f193c90c7db2dbbcfe18643d568d409b390934ac1da4014389f1c6a8786",
+      "contentSHA256": "64465f2f9b7b937befbd35f481a2cbd520db2fd7c746f78bcfce586f377fd051",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16109,13 +16342,37 @@
             "sha256": "e0383fd71ea8dbc69b14b8a379fd7861d0540112cd4a9d0ba2842433415a7bea"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-fi.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-fi.txt",
+            "sha256": "54c49ddf8c33cfb515bfece85643f22eb8a16cb3b45b5fdb071ea7f8a2ffbc8b"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-fi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "2e60303fbdb1d46a87dc79841f4ba7641e81a491c123b5be739eadb6430de6e5",
+      "contentSHA256": "334aae4a32ac5bb901cd9f5d6354feb2dff57286bf946b2d4ddb74161f862d47",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17647,13 +17904,37 @@
             "sha256": "8a35ccc3cc32a77f70c21f70d28ffb9d7cc375cc0755265fc7665894d86154e0"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-fr.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-fr.txt",
+            "sha256": "249b7e03de27f882ac26cb02dafcc2f6d558b6c549bc75eec5527365762574d4"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-fr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "be7e2c89b8193233275dc952e92582a02bc7f120f74f6f0d2f6ffc8693f01dff",
+      "contentSHA256": "ca4904f25fdce89c4b0b1a7e68216ce884e201d1b50b0820cec6a10ff1506823",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19148,13 +19429,37 @@
             "sha256": "2f2d7b6c4c72222dd154bd4c13c092fde2938af6dc6535a114b7278db3297a11"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-hi.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-hi.txt",
+            "sha256": "91461e1c42c5141a07ca581882e6df38c3ea6272b77073f6f8a2f1a65e270bc5"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-hi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "44bbdeb78a1bd837b208e26a83dde455ca8676a7103ef0e837e1cd520e96bca7",
+      "contentSHA256": "b20c2ecd3dc19e367cf6df2720277c042c6602b62749020e94bf011f63fa77fc",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20649,13 +20954,37 @@
             "sha256": "758aee249dcdb7143870761eab3c32df241e7b9e9c56458b5e5d711072aea238"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-hr.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-hr.txt",
+            "sha256": "02ec440536a288718bbc13e5759b9a14d5e49ba19db43fd98232c032395c299d"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-hr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "01ceae185249141e43c5e18545b1d566a291e4619b6ea656e763b21ae1126037",
+      "contentSHA256": "b39092042f9e370d8d236852b879fc8b351cd33faa155354d9ba8c90130c1103",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22150,13 +22479,37 @@
             "sha256": "e99f5903a9c64c456cf3e1e5bac00b394419807a6b9a7b94d92ac4d6c33ffbbb"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-hu.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-hu.txt",
+            "sha256": "f78be19b0ea8a6cb3df472862a7f2088e2e515b20e6e95ce12633b0951b5385f"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-hu.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "af526f495b46bedd9b81a448d166f7a4363a34394004fa3da690026691b96725",
+      "contentSHA256": "c6986fc62aa30e61639500b18f89348455efa497c0a740a27b2c836a4ce335e8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23660,13 +24013,37 @@
             "sha256": "7bf7a9aa8906f9018cfcdd477f79b2d11e557030d41b38dcfe3594fd459abde6"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-it.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-it.txt",
+            "sha256": "72cae074c0fe6a2f413824ed42273da6ed7ef04620b3890f6fbf159c9fb9bfc3"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-it.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "795485aeb42c7e571f44e85d65f70bea5723cd5b660b122b7d0f651b0dadb26b",
+      "contentSHA256": "1cd37279e58919cc8b53c8493aed4bf462539d59d3479478c3926b2e40fb24f0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25161,13 +25538,37 @@
             "sha256": "889c69a5613e0c0646164a811524cd17677f8533e94251864e0576dac50dc685"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ja.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-ja.txt",
+            "sha256": "60a6a8fa807b2e6728f9004d26bddfef5a504a7d6bcf9183b30b6942222256fb"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-ja.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "1737f9636ddf9baaade156f2ea25b11bf44939c67991e5ddfac5d79e5ca5199b",
+      "contentSHA256": "6d3117e30e2c02551b4c4359b9b851feed1ff2d934fa6fdc4c2125e6361287bd",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26662,13 +27063,37 @@
             "sha256": "ea5276bbd453f9dafe7dabef7e7230a91883b517513ee7125691a6bfd8d39513"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ko.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-ko.txt",
+            "sha256": "bba4d05bbfeaa192afe9047d12ee5856caff6918f86cb4e6861d8ca5a564d31e"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-ko.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "c26320e90a19952596c6a43aefb23a5579c7e7a237b95f8a9f8bf25ea08f4309",
+      "contentSHA256": "f013cfef92b3ac02c04033dad442cefc2de5195b32e94a414e5d55c815693f78",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28172,13 +28597,37 @@
             "sha256": "2b3024eaa4e68ef14355d699b6116a28a339536736afd9f8fe42c7445b391108"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-lt.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-lt.txt",
+            "sha256": "ced3305368b5c0ee021c36da02522f152b0c76915e1e7c0cafee6751f36194a6"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-lt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "d8ad8aeb994f3fdb625923a471e2e3197fc0f95ddb7ae71ee78dd6d47878bc15",
+      "contentSHA256": "e097845fa5f5c513747b73002c7ec39ba9bbd9ec510eb04006ce1e430d029edb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29673,13 +30122,37 @@
             "sha256": "235d12794837958ddb2bb7e73d3015091352facbb787f344b6ba6f4fe2354db7"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-lv.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-lv.txt",
+            "sha256": "bca4d0bcaab418badfdb559d6df262134bc09cc78731ad159fa8014af6607989"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-lv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "63dcbfd78290af773b882e95967ee398f31acdd985b8d184a802013d72e9f53b",
+      "contentSHA256": "b8893b197ab84cd8aabc0686485adc8957312c254cd01d6e422889ca4b04d8d4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31183,13 +31656,37 @@
             "sha256": "b880b22bb16a13d9db6838c07ce487f52a4a1102a02bbe769e3a5a2c4582af96"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-mt.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-mt.txt",
+            "sha256": "a908a922f25a90533c22fa353a6a465dcf7ab7962f757669ec2e52b31307dc42"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-mt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "61dea6ac3f8292c2cc39f5f64290f2b21b124ca62826c0cf4fb0365a64b3fb3c",
+      "contentSHA256": "56e0e3b99f0c1cce4804751707892f744381def5b03f8fea8f3c4074e033d737",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32684,13 +33181,37 @@
             "sha256": "eedccbe07208ab9a69c325926b7074580854927d165ebb58a831065b41cb4a23"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-nl.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-nl.txt",
+            "sha256": "956a98ae624e494fefb38e875370f4db2ddddd0313d5bb5d9785bc7fa7465514"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-nl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "3e0472c7379527d1a1b8aed0f9cdb93c577b965e56595c909c4c78934e562c8c",
+      "contentSHA256": "7dda29d434a58e1c0569a51062f8a2d3e25525b8a777c495e80df3f672d1590d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34185,13 +34706,37 @@
             "sha256": "18a0a2544ad8826fc5bc7166733eba649c3e5f00dbdbdcc8ecb5bb320a40178e"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-pl.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-pl.txt",
+            "sha256": "9d1948c485d3d728f08d8aba6bde0ee24a048f8ac14e2dc0c7f859633c58428b"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-pl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "98c43a78731abc4ed352e018287030959465d3e78d1a3388c70a1a2230929f4b",
+      "contentSHA256": "87ccd82cdf5428c2c257d5b37965ccb353de143d6a1e7bf6eceac903b72e0bbc",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35694,13 +36239,37 @@
             "sha256": "89eb0e964d5c8cec7d51083f5d0349530e81377d41b25489af98cb742108ad2e"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-pt.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-pt.txt",
+            "sha256": "cbfe91d5d59929749cfc065fc15fd775418d7d07b8889da418a3b628a3897441"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-pt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "eaa9fba5ee7e65c7b48a2f6357775cf1bc8c11550eefc80d01bbbd70e063f6d5",
+      "contentSHA256": "e5dfec536e0cc2a5e7299a89bd1e3e525f389524af450d8a283277cd3352d55e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37195,13 +37764,37 @@
             "sha256": "234effcb5364903af804de397320a9db9914644dfe06ef9016da9dc9b14caeeb"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ro.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-ro.txt",
+            "sha256": "f8d64fe0d2eb94702ce7b3dbbba210a010efe2f30c8fa57682affd2619d355bb"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-ro.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "e055181043ce4b71168c0ab69a1b31c34de2ac0e803c444da98ac7a6b08ccb8c",
+      "contentSHA256": "535b491a219e12f4ae3f606ed58fc00c957d4d736c256af0966ebfcc062ddb7a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38696,13 +39289,37 @@
             "sha256": "fede61ac321741c093d4b8c5242b347a1bcb40a79d9660de0c3a4814689d09c5"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-ru.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-ru.txt",
+            "sha256": "d8a54ce5edeaa65497de482d1f914b890a30c23467294e2aea1e225a8c0d30b8"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-ru.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "9b3b56a0088c370fe5051d198e1681d2b5dff451f0bb81c0a03af9950c005930",
+      "contentSHA256": "dac9f0dfd62a8e58ef6712755e0d66c298da3c3d25b5b6f4456057db83d3e945",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40197,13 +40814,37 @@
             "sha256": "79422006b8aa79d45a3b4ecb3578c1974b5101b8fbfd0abf0973f804b5d58d1c"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-sk.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-sk.txt",
+            "sha256": "af882bbc9fb762b82ffe02dd946bec30352721e24a15b3cd285ff56f80c41c3d"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-sk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "e952d26617fb021a05e91875f77292da121e924d4d95a11f7ceaa1931a442467",
+      "contentSHA256": "19290cf73196d38968a59a374f6bfd743f1f9885654fc4aff800b1450c419da8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41707,13 +42348,37 @@
             "sha256": "de1b423e21cd2444df5100a8c1dbd112fc6fa178768c42086c9aab6ba5e603ae"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-sl.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-sl.txt",
+            "sha256": "3277e4e4a08bd2bbabb44707a85f71112142525f671edbe97483c6a23ef280db"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-sl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "dca0dad69901244877f5415f3904f576fad3f37a4de4f2a9175b53e4ed7d909d",
+      "contentSHA256": "6e6cfdbf54e19ea6af95e2e6c8fe275dae79fad9b5b7e33f269117eec2f796e8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43208,13 +43873,37 @@
             "sha256": "7e44f2a7bc8af8ea82beb0f5e6fc04c504f3621ebb6dd2b320e7c6d7a93ebabc"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-sv.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-sv.txt",
+            "sha256": "d6336b44cbd3957cd8a3e24095e793ec683d0439c1ab3dbfb0939833d05ce7d7"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-sv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "458c86f6054481a1da94e14b2f11715b56077aff181884a1b5649a901797e852",
+      "contentSHA256": "a090ce84d6479260ffeba3020168f565ce626e3ac7a0111968a466319d3eea40",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44709,13 +45398,37 @@
             "sha256": "080cae0587eefb624fa4f1a420006d4bf0243ce4b4437e7d682113e63e057ac4"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-tr.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-tr.txt",
+            "sha256": "5980b523a5d08ebe55968f4344c4cd3c4918e84615a8c511876e212bb30f65d0"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-tr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "1806722c14d52784bfea80df2fb7b1f8f841c4abcab13053b21e3e53bdb25e5c",
+      "contentSHA256": "012802c573a9f1c13ab7385a0ac68be6f51a408e8e0d88dd0488c3f8ed15e372",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46219,13 +46932,37 @@
             "sha256": "cfcab2a8104108cf507d8883b6064da2ef2027cc6e326feadab1b24b05c34032"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-uk.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-uk.txt",
+            "sha256": "c31e1b5e2b97cc389ffb8480bb6712e17e0d236f9413ac2ef7e70f9746427805"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-uk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "5c137e3ae7408687690977f147e8881f9ff5e4145713177dd0f49dab43b0c19c",
+      "contentSHA256": "d9dc78554a6b52e1c8775ebdafe23536fcbd6ce2063108680c6b39c022702c1e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47720,13 +48457,37 @@
             "sha256": "cb66c1f178eab3a6be92aeaa67b799e27d83502ffd0091ba618b93205ffae458"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-vi.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-vi.txt",
+            "sha256": "4470312f28940c78934c75e511d429b94a8e94d5c0381e2d7fd9aee05c6adcbc"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-vi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "01cb8e4123c842ed58b3a20103d52941ed17b8864606a6f24e79ee12d3be5f9c",
+      "contentSHA256": "81268d9a58f3ebad8f7d15cd3bea9d24fba064d62dc3c6e0dee388a2402dcefd",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -49221,6 +49982,30 @@
             "sha256": "5f74cfb2eb3477d82e90a0364f62c7d18ce484a238c84c125c9adbf9e70748a8"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/fasterPolish.json; this language's review is additions/fasterPolish/review-zh.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "openAIAuthMode",
+          "issue": 5394,
+          "date": "2026-12-15",
+          "method": "First draft by scripts/settings-map/draft-vocabulary.sh in an isolated Codex session (additions/openAIAuthMode/draft.json, prompt additions/openAIAuthMode/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on AI Polish (driver: additions/openAIAuthMode/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/openAIAuthMode/draft.json",
+            "sha256": "3b56d59f7d7eb3bbbae4eb970f6311bfbd2f69cbb43363a8da984e0b6a01869a"
+          },
+          "prompt": {
+            "path": "additions/openAIAuthMode/review-driver.py.txt",
+            "sha256": "32f628e58ba96e00fa204d906e9094c532e75d03903ae91c41005a07680f4870"
+          },
+          "output": {
+            "path": "additions/openAIAuthMode.json",
+            "sha256": "a3bb959e419bff0c68ca4b4e8d497e458af1c09b26eaf2fec7deee093b4e6c4a"
+          },
+          "review": {
+            "path": "additions/openAIAuthMode/review-zh.txt",
+            "sha256": "dac591ef864383ec31ec14ee0c14a17cda960966d963930ccc492cec4b7bd7b1"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/openAIAuthMode.json; this language's review is additions/openAIAuthMode/review-zh.txt."
         }
       ],
       "phraseExemptions": []
@@ -49246,7 +50031,7 @@
     "aiPolishProvider.egOne": "038a9eb31f30c85ecd40779a89346a748639e0250eb1608d4d6fd56f9fab2e79",
     "aiPolishProvider.gemini": "d19e105333f436b8c10b7945b0b5ccbafbd32fe58220eca58799e3c2e713f651",
     "aiPolishProvider.ollama": "71857fbfa93c5e2c3dafe344e851680eacdcc66124b9e656ed0f92c906ce9d5d",
-    "aiPolishProvider.openAI": "5d4532bb919e39ebe3e94209fbcdd256ee815b48531232bc4acc3b46865698cd",
+    "aiPolishProvider.openAI": "ee4aa6effc19ce1f503e9514b211e8d81ee2113d072b1d601115643435a24c4c",
     "aiPolishProvider.s1Mini": "9c34e2ff2b0b441c737176eeff07f875f200267dd923138d1834e8a80fd31ac0",
     "apiKey.claude": "c26e3cbf7f1017fe971520156d0ec3b5611cd6f94509dd7a70bade69bc012d7b",
     "apiKey.clear": "cf7cab63c6d890a12fd0693fe4bc8ddb54dc40dd8369548e27c95b374a2b7980",
@@ -49537,7 +50322,8 @@
     "meetingSummaryEngine.egM": "f82acd01941b42043889ec45dd3973613ac5f8ca1099a68772d442cbbf81cc02",
     "recordTranslatedKeybind": "903a85ae9332d2ab7f6d35fbd4c76102311d7a177e1843e6e71ef93273873e88",
     "stickyKeysRecordTap": "20cf4b1494385e97f84d1c9362bfae0ec2b1e1b4d42a1164b016eb20fb7ff274",
-    "fasterPolish": "b1cba11020964434299af6edff181a3e024729a9c13136948649de77ef973793"
+    "fasterPolish": "b1cba11020964434299af6edff181a3e024729a9c13136948649de77ef973793",
+    "openAIAuthMode": "de2eeb280debcade38c9a55a89ae710ed55146f9d63ff4e45a2a780afd9b2947"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

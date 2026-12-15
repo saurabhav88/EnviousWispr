@@ -1,0 +1,15 @@
+{
+  "language": "et",
+  "title": "ChatGPT tellimus või API-võti",
+  "words": [
+    "ChatGPT konto",
+    "ChatGPT-ga sisselogimine",
+    "ChatGPT Plus",
+    "ChatGPT Pro"
+  ],
+  "phrases": [
+    "logi ChatGPT-sse sisse",
+    "kasuta API-võtme asemel ChatGPT tellimust",
+    "logi ChatGPT-st välja"
+  ]
+}

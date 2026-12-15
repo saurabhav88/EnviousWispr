@@ -1,0 +1,17 @@
+{
+  "language": "zh",
+  "title": "ChatGPT 订阅或 API 密钥",
+  "words": [
+    "ChatGPT 会员",
+    "ChatGPT 账号",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "ChatGPT 登录",
+    "ChatGPT 退出登录"
+  ],
+  "phrases": [
+    "用 ChatGPT 账号登录",
+    "用我的 ChatGPT 订阅代替 API 密钥",
+    "退出 ChatGPT 登录"
+  ]
+}

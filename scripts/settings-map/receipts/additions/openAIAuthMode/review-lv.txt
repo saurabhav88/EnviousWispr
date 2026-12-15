@@ -1,0 +1,16 @@
+{
+  "language": "lv",
+  "title": "ChatGPT abonements vai API atslēga",
+  "words": [
+    "ChatGPT konts",
+    "ChatGPT abonements",
+    "ChatGPT Plus",
+    "ChatGPT Pro",
+    "pieteikties ChatGPT"
+  ],
+  "phrases": [
+    "pierakstīties ar ChatGPT",
+    "izmantot savu ChatGPT abonementu API atslēgas vietā",
+    "izrakstīties no ChatGPT"
+  ]
+}

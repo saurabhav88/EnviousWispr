@@ -140,7 +140,8 @@ public actor ChatGPTSessionStore {
   private var record: Record?
   /// A rotated set that storage refused. Retried before the next read is trusted.
   private var unsaved = false
-  private var refreshTask: Task<String, any Error>?
+  /// The refresh under way per account, so one account never waits for another's answer.
+  private var refreshTasks: [String: Task<String, any Error>] = [:]
   private var observers: [UUID: AsyncStream<ChatGPTSessionStatus>.Continuation] = [:]
 
   public init() {
@@ -203,19 +204,22 @@ public actor ChatGPTSessionStore {
     if let tokens = current.tokens, tokens.expiresAt.timeIntervalSince(now()) > Self.expiryMargin {
       return tokens.accessToken
     }
-    return try await refresh()
+    return try await refresh(current)
   }
 
-  /// After a 401: a new token even when the saved one has time left.
-  public func forceRefresh() async throws -> String {
-    _ = try usable()
-    return try await refresh()
+  /// After a 401 on `token`: a new token even when the saved one has time left. When `token` is no
+  /// longer the one in use (another request already refreshed it, or the account changed), the
+  /// token in use now is the answer.
+  public func tokenAfterRejection(of token: String) async throws -> String {
+    let current = try usable()
+    guard current.tokens?.accessToken == token else { return try await accessToken() }
+    return try await refresh(current)
   }
 
-  /// OpenAI's answer to a plan request sent with `token`: why it refused, or nil when it worked.
-  /// After a refusal no plan request is sent until the block is cleared. An answer to a request
-  /// from before a sign-out or a change of account says nothing about the session in use now.
-  public func planAnswered(_ block: ChatGPTPlanBlock?, token: String) {
+  /// OpenAI refused the plan request sent with `token`. No plan request is sent until the block is
+  /// cleared. A refusal of a request from before a sign-out or a change of account says nothing
+  /// about the session in use now.
+  public func planRefused(_ block: ChatGPTPlanBlock, token: String) {
     updateCurrent { if $0.tokens?.accessToken == token { $0.block = block } }
   }
   /// The person asked to try the plan again.
@@ -242,18 +246,17 @@ public actor ChatGPTSessionStore {
     return current
   }
 
-  /// One refresh at a time. The task is not a child of the caller: a polish that times out must
+  /// One refresh at a time per account. The task is not a child of the caller: a polish that times out must
   /// not cancel a refresh after OpenAI has already rotated the token.
-  private func refresh() async throws -> String {
-    if let refreshTask { return try await refreshTask.value }
-    let task = Task { try await self.performRefresh() }
-    refreshTask = task
-    defer { refreshTask = nil }
+  private func refresh(_ current: Registration) async throws -> String {
+    if let running = refreshTasks[current.sub] { return try await running.value }
+    let task = Task { try await self.performRefresh(current) }
+    refreshTasks[current.sub] = task
+    defer { refreshTasks[current.sub] = nil }
     return try await task.value
   }
 
-  private func performRefresh() async throws -> String {
-    let current = try usable()
+  private func performRefresh(_ current: Registration) async throws -> String {
     guard let refreshToken = current.tokens?.refreshToken else {
       endSession(sub: current.sub)
       throw ChatGPTSessionError.signedOutByServer
@@ -272,13 +275,13 @@ public actor ChatGPTSessionStore {
     guard let http = response as? HTTPURLResponse else { throw ChatGPTSessionError.serverError }
     guard http.statusCode == 200 else {
       let code = ChatGPTAuth.errorCode(fromTokenErrorBody: data)
+      let isFinal = code.map(Self.terminalRefreshErrors.contains) ?? false
+      // Before the log's `await`: a sign-in that lands during it must not be ended.
+      if isFinal { endSession(sub: current.sub) }
       await AppLogger.shared.log(
         "ChatGPT refresh refused status=\(http.statusCode) code=\(code ?? "none")",
         level: .info, category: "LLM")
-      if let code, Self.terminalRefreshErrors.contains(code) {
-        endSession(sub: current.sub)
-        throw ChatGPTSessionError.signedOutByServer
-      }
+      if isFinal { throw ChatGPTSessionError.signedOutByServer }
       if code == "invalid_client" { throw ChatGPTSessionError.clientConfiguration }
       throw ChatGPTSessionError.serverError
     }
