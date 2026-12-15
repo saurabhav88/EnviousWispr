@@ -808,8 +808,9 @@ struct ProviderSetupSection: View {
   @State private var egOneHostWindow = EGOneHostWindow()
   /// Which field-style dropdown is open, if any.
   @State private var modelMenuOpen = false
-  /// #5394: WHY USE OPENAI starts closed on "ChatGPT plan" (founder 2026-12-15).
-  @State private var planWhyOpen = false
+  /// #5394: WHY USE OPENAI starts open on "ChatGPT plan", like every other provider's block
+  /// (founder 2026-12-15).
+  @State private var planWhyOpen = true
   /// The Models sheet's search text. Filters rows only; counts, selection and downloads are
   /// the service's and never change with it.
   @State private var modelSearch = ""
@@ -1418,7 +1419,9 @@ struct ProviderSetupSection: View {
     if let chatGPTSetup {
       ChatGPTPlanRows(
         state: chatGPTSetup, surface: surface,
-        showPrivacyDetails: surface == .meetingSummary ? nil : { planWhyOpen = true })
+        // Only while the block that holds the privacy text is closed: the button opens it.
+        showPrivacyDetails: surface == .meetingSummary || planWhyOpen
+          ? nil : { planWhyOpen = true })
       if chatGPTSetup.showsModels {
         PolishRowDivider()
         modelSelectorRow
