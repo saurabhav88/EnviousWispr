@@ -2,6 +2,29 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "API access" : {
+      "comment" : "AI Polish, Why use Claude: title of the text about API access.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Zugang"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso a la API"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès à l’API"
+          }
+        }
+      }
+    },
     "Already used by Record and translate. Choose another." : {
       "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Record and translate is the name of a keybind.",
       "localizations" : {
@@ -48,6 +71,29 @@
         }
       }
     },
+    "Apple's on-device model" : {
+      "comment" : "AI Polish, Why use Apple Intelligence: title of the first text, about which model it uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apples Modell auf dem Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de Apple en el dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle d’Apple sur l’appareil"
+          }
+        }
+      }
+    },
     "Audio stays on this Mac. Only text is sent to OpenAI." : {
       "comment" : "AI Polish: under the Continue with ChatGPT button.",
       "localizations" : {
@@ -67,6 +113,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’audio reste sur ce Mac. Seul le texte est envoyé à OpenAI."
+          }
+        }
+      }
+    },
+    "Best fit" : {
+      "comment" : "AI Polish, Why use: title of a short text about what the provider is best at.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am besten geeignet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mejor opción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le choix idéal"
           }
         }
       }
@@ -274,6 +343,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modèles de votre forfait"
+          }
+        }
+      }
+    },
+    "Models you choose" : {
+      "comment" : "AI Polish, Why use Ollama: title of the first text, about which models it runs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle deiner Wahl"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos que tú eliges"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles de votre choix"
           }
         }
       }
@@ -643,6 +735,29 @@
         }
       }
     },
+    "Runs on this Mac, offline" : {
+      "comment" : "AI Polish, Why use EG-1: title of the first text, about where it runs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft offline auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona sin conexión en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionne hors ligne sur ce Mac"
+          }
+        }
+      }
+    },
     "Shows a notice on the pill when no sound arrives." : {
       "comment" : "Microphone settings: short line under Warn when the microphone is silent.",
       "localizations" : {
@@ -708,6 +823,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SRT (.srt)…"
+          }
+        }
+      }
+    },
+    "Small model that runs offline" : {
+      "comment" : "AI Polish, Why use S1-mini: title of the first text, about what it is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleines Modell, das offline läuft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo pequeño que funciona sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Petit modèle qui fonctionne hors ligne"
           }
         }
       }
@@ -7397,29 +7535,6 @@
         }
       }
     },
-    "API access." : {
-      "comment" : "AI Polish, Why use Claude: bold lead-in.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "API-Zugang."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès à l’API."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acceso a la API."
-          }
-        }
-      }
-    },
     "API key" : {
       "comment" : "AI Polish, OpenAI: switch option, use the person's own OpenAI API key.",
       "localizations" : {
@@ -12822,29 +12937,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bengalí"
-          }
-        }
-      }
-    },
-    "Best fit." : {
-      "comment" : "AI Polish, Why use: bold lead-in of a paragraph.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am besten geeignet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le choix idéal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La mejor opción."
           }
         }
       }
@@ -46138,29 +46230,6 @@
         }
       }
     },
-    "Picking the right model." : {
-      "comment" : "AI Polish, Why use: bold lead-in of a paragraph.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das richtige Modell wählen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir le bon modèle."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elegir el modelo adecuado."
-          }
-        }
-      }
-    },
     "Picture: in Mail you highlight sir sha, open Quick Add, and add it as a spelling of Saoirse." : {
       "comment" : "Dictionary Help tour: VoiceOver description of the way 3 picture. sir sha and Saoirse are example words; keep them.",
       "localizations" : {
@@ -55042,6 +55111,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connectez-vous avec ChatGPT pour utiliser la Retouche IA."
+          }
+        }
+      }
+    },
+    "When to pick something else" : {
+      "comment" : "AI Polish, Why use EG-1: title of a short text about when another engine fits better.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wann du etwas anderes wählen solltest"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuándo elegir otra opción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand choisir autre chose"
           }
         }
       }
@@ -69693,29 +69785,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuando está desactivado, el icono de la barra de menús no cambia mientras haya una actualización pendiente. Aun así, puedes instalarla desde el menú de la barra de menús o desde Novedades."
-          }
-        }
-      }
-    },
-    "When to pick something else." : {
-      "comment" : "AI Polish, Why use EG-1: bold lead-in of a paragraph.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wann du etwas anderes wählen solltest."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quand choisir autre chose."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuándo elegir otra opción."
           }
         }
       }
