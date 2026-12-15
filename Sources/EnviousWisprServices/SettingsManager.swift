@@ -1056,8 +1056,13 @@ public final class SettingsManager {
 
   static let openAIAuthModeKey = "openAIAuthMode"
 
-  /// #5394: a new install starts on "ChatGPT plan"; every install with any trace of earlier use
-  /// stays on "API key", which is how it worked before. Read before anything is written.
+  /// #5394: what a new install starts on. `.apiKey` while Settings has no way to sign in with
+  /// ChatGPT: a person who saves a key there must have it used.
+  static let newInstallOpenAIAuthMode: OpenAIAuthMode = .apiKey
+
+  /// #5394: a new install starts on `newInstallOpenAIAuthMode`; every install with any trace of
+  /// earlier use stays on "API key", which is how it worked before. Read before anything is
+  /// written.
   static func seededOpenAIAuthMode(defaults: UserDefaults) -> OpenAIAuthMode {
     if let saved = defaults.string(forKey: openAIAuthModeKey).flatMap(OpenAIAuthMode.init) {
       return saved
@@ -1067,7 +1072,7 @@ public final class SettingsManager {
       "hasCompletedOnboarding",
     ]
     let used = evidence.contains { defaults.object(forKey: $0) != nil }
-    return used ? .apiKey : .chatGPTPlan
+    return used ? .apiKey : newInstallOpenAIAuthMode
   }
 
   /// #5393: the Faster polish switch for `provider`; false for every provider without one.

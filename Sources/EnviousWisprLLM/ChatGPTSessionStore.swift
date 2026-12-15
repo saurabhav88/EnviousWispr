@@ -368,15 +368,19 @@ public actor ChatGPTSessionStore {
   /// Ends the session on this Mac at once, then asks OpenAI to end it too. The registration
   /// stays, so "Continue with ChatGPT" signs the same account back in.
   public func signOut() async -> ChatGPTRevocation {
-    guard let current = (try? load())?.current, let tokens = current.tokens else {
-      return .notAttempted
+    guard let loaded = try? load() else { return .unconfirmed }
+    // `unsaved` here is an earlier sign-out the disk still refuses.
+    guard let current = loaded.current, let tokens = current.tokens else {
+      return unsaved ? .unconfirmed : .notAttempted
     }
     update(current.sub) {
       $0.tokens = nil
       $0.signedOutByServer = false
       $0.block = nil
     }
-    guard let refreshToken = tokens.refreshToken else { return .notAttempted }
+    guard let refreshToken = tokens.refreshToken else {
+      return unsaved ? .unconfirmed : .notAttempted
+    }
     let request = ChatGPTAuth.revokeRequest(clientID: current.clientID, refreshToken: refreshToken)
     for attempt in 1...Self.revocationAttempts {
       if attempt > 1 { try? await Task.sleep(for: revocationDelay) }

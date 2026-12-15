@@ -134,9 +134,9 @@ struct ChatGPTAccountStatusTests {
     return SettingsManager(defaults: defaults)
   }
 
-  @Test("a new install starts on ChatGPT plan; any install used before stays on its API key")
+  @Test("any install used before stays on its API key; a saved choice is kept")
   func firstMode() throws {
-    #expect(try Self.settings().openAIAuthMode == .chatGPTPlan)
+    #expect(try Self.settings().openAIAuthMode == SettingsManager.newInstallOpenAIAuthMode)
     for key in [
       "llmProvider", "lastLLMProvider", "onboardingState", "hasCompletedOnboarding",
       "ew.onboarding.everCompleted",
@@ -155,7 +155,7 @@ struct ChatGPTAccountStatusTests {
 
   @Test("the fact follows the session, only in plan mode; OpenAI ending it is reported once")
   func fact() throws {
-    let settings = try Self.settings()
+    let settings = try Self.settings(["openAIAuthMode": "chatgpt_plan"])
     var endings = 0
     let status = ChatGPTAccountStatus(
       settings: settings, fetchModels: { [] }, signedOutByServer: { endings += 1 })

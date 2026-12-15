@@ -162,6 +162,9 @@ struct ChatGPTSessionStoreTests {
     }
     #expect(await store.status() == before)
     #expect(await store.signOut() == .unconfirmed)
+    #expect(await store.signOut() == .unconfirmed, "a second try must not hide the first")
+    storage.refuse()
+    #expect(await store.signOut() == .notAttempted)
   }
 
   @Test("a record that cannot be read is unknown, not signed out")
