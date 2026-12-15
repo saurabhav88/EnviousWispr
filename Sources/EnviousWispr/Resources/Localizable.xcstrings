@@ -3,7 +3,7 @@
   "strings" : {
     "" : {},
     "API access" : {
-      "comment" : "AI Polish, Why use Claude: title of the text about API access.",
+      "comment" : "AI Polish, Why use Claude: bold lead-in.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72,7 +72,7 @@
       }
     },
     "Apple's on-device model" : {
-      "comment" : "AI Polish, Why use Apple Intelligence: title of the first text, about which model it uses.",
+      "comment" : "AI Polish, Why use Apple Intelligence: title of the first text, about where it comes from.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -118,7 +118,7 @@
       }
     },
     "Best fit" : {
-      "comment" : "AI Polish, Why use: title of a short text about what the provider is best at.",
+      "comment" : "AI Polish, Why use: bold lead-in of a paragraph.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -508,7 +508,7 @@
       }
     },
     "Picking the right model" : {
-      "comment" : "AI Polish, Why use: title of a short text about which model to pick.",
+      "comment" : "AI Polish, Why use: bold lead-in of a paragraph.\nAI Polish, Why use: title of a short text about which model to pick.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -55185,7 +55185,7 @@
       }
     },
     "When to pick something else" : {
-      "comment" : "AI Polish, Why use EG-1: title of a short text about when another engine fits better.",
+      "comment" : "AI Polish, Why use EG-1: bold lead-in of a paragraph.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
