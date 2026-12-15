@@ -61,6 +61,8 @@ import hashlib
 # this file whole, so a gate edit here would invalidate every stored score. See
 # release_gate.py's module docstring.
 from release_gate import REP_PASSRATE_DELTA_MAX, evaluate_new_gate
+# Prices, the usage ledger and the spend cap live outside for the same reason (#4470).
+import judge_spend
 import http.client
 import json
 import os
@@ -130,142 +132,6 @@ AZURE_JUDGE_FLEX_TIMEOUT_S = float(os.environ.get("EW_JUDGE_FLEX_TIMEOUT_S", "18
 DEFAULT_JUDGE = os.environ.get("EW_JUDGE", AZURE_JUDGE_DEPLOYMENT_ID)
 
 
-_usage_lock = threading.Lock()
-# Set once the cap is passed: every later Azure call in this process refuses before sending,
-# even where a worker thread swallowed the first stop.
-_spend_cap_hit = False
-
-
-def _record_usage(deployment: str, usage, tier: str = "standard") -> None:
-    """#4450: opt-in token metering for spend receipts. Appends the response's own `usage`
-    object to EW_JUDGE_USAGE_LOG when that variable names a file; otherwise does nothing, so
-    grading behaviour and output are unchanged.
-
-    #4467: `tier` is the service tier that ANSWERED (`_answered_tier`), written beside the
-    counts so the spend reader prices a Flex row at the Flex price."""
-    path = os.environ.get("EW_JUDGE_USAGE_LOG")
-    if not path or not isinstance(usage, dict):
-        return
-    # Only integer token counts reach the ledger, never the response object itself: the ledger
-    # is a plain file, and copying fields by name keeps anything else in a response out of it.
-    def count(obj, name):
-        v = obj.get(name) if isinstance(obj, dict) else None
-        return int(v) if isinstance(v, int) and not isinstance(v, bool) else 0
-    tokens = {"prompt_tokens": count(usage, "prompt_tokens"),
-              "completion_tokens": count(usage, "completion_tokens"),
-              "total_tokens": count(usage, "total_tokens"),
-              "reasoning_tokens": count(usage.get("completion_tokens_details"), "reasoning_tokens"),
-              "cached_tokens": count(usage.get("prompt_tokens_details"), "cached_tokens")}
-    # The deployment is written as the price-table key it matches, so the ledger records only
-    # names this file defines. An unpriced name is written as "unpriced", which the spend
-    # reader refuses (azure_spend_usd raises on any deployment it cannot price).
-    priced = next((k for k in AZURE_PRICES if k == deployment), "unpriced")
-    line = json.dumps({"deployment": priced, "service_tier": tier, "usage": tokens},
-                      sort_keys=True) + "\n"
-    with _usage_lock, open(path, "a", encoding="utf-8") as f:
-        f.write(line)
-    _enforce_spend_cap(path)
-
-
-# #4450: USD per 1M tokens (input, output, cached input) for the Azure deployments the exams
-# use, per service tier, and USD per 1M characters for Azure neural TTS. Sources: Azure retail
-# prices API (gpt-6.1-sol, global standard short context, East US 2, read 2026-11-07);
-# cloud-llm-credits.md (gpt-5.6-luna; the gpt-6.1-sol Flex and cached-input list prices,
-# #4467). Luna has no recorded cached-input price, so its cached tokens cost the input price.
-# A deployment has a "flex" row only where Flex is sent, so a Flex ledger row for any other
-# deployment is unpriced and refused.
-AZURE_PRICES = {
-    "gpt-6-1-sol": {"standard": (2.0, 10.0, 0.10), "flex": (1.0, 5.0, 0.05)},
-    "gpt-5-6-luna": {"standard": (0.20, 1.20, 0.20)},
-}
-AZURE_TTS_PER_M_CHARS = 16.0
-
-
-def azure_spend_usd(folder: Path) -> float:
-    """Azure spend recorded in every `usage-*.jsonl` ledger in `folder`. An unpriced Azure deployment is an
-    error, never zero: a cap that cannot price a call cannot enforce anything."""
-    total = 0.0
-    for log in sorted(folder.glob("usage-*.jsonl")):
-        for raw in log.read_text(encoding="utf-8").splitlines():
-            if not raw.strip():
-                continue
-            row = json.loads(raw)
-            dep = row.get("deployment", "")
-            if dep.startswith("anthropic/"):
-                continue
-            if dep == "azure-tts":
-                total += row["chars"] / 1e6 * AZURE_TTS_PER_M_CHARS
-                continue
-            if dep not in AZURE_PRICES:
-                raise RuntimeError(f"spend cap: no price for deployment {dep!r} in {log}")
-            # A row written before #4467 has no tier; every such call was sent without one.
-            tier = row.get("service_tier", "standard")
-            if tier not in AZURE_PRICES[dep]:
-                raise RuntimeError(
-                    f"spend cap: no {tier!r} tier price for deployment {dep!r} in {log}")
-            pin, pout, pcached = AZURE_PRICES[dep][tier]
-            u = row["usage"]
-            prompt = u.get("prompt_tokens", 0)
-            # `prompt_tokens` includes the cached ones. Bounded to the prompt count so a
-            # malformed row can never price below zero uncached tokens.
-            cached = min(max(u.get("cached_tokens", 0), 0), prompt)
-            total += ((prompt - cached) / 1e6 * pin + cached / 1e6 * pcached
-                      + u.get("completion_tokens", 0) / 1e6 * pout)
-    return total
-
-
-def _cap_ledger() -> Path | None:
-    """The ledger a capped run must meter into, or None when no cap is set. A cap without a
-    usable ledger is refused: it could not count what it is meant to stop."""
-    cap = os.environ.get("EW_SPEND_CAP_USD")
-    if not cap:
-        return None
-    path = os.environ.get("EW_JUDGE_USAGE_LOG", "")
-    if not path or not Path(path).name.startswith("usage-") or not path.endswith(".jsonl"):
-        raise SystemExit("SPEND CAP: EW_SPEND_CAP_USD needs EW_JUDGE_USAGE_LOG=<folder>/usage-*.jsonl")
-    return Path(path)
-
-
-def precheck_spend(deployment: str, reserve_usd: float | None = None) -> None:
-    """Before any paid Azure request (#4450): the deployment must be priced and the ledger's
-    spend plus a reserve for requests still in flight must stay under the cap. Runs on every
-    request, so a restarted process over budget refuses before sending. Reserve: one worst-case
-    judge request (16,000 output tokens at the highest output price of any tier, so a Flex
-    call that falls back to the standard tier is covered) per concurrent worker (12),
-    overridable with EW_SPEND_RESERVE_USD."""
-    ledger = _cap_ledger()
-    if ledger is None:
-        return
-    if deployment != "azure-tts" and deployment not in AZURE_PRICES:
-        raise SystemExit(f"SPEND CAP: no price for deployment {deployment!r}; refusing to send")
-    if reserve_usd is None:
-        reserve_usd = float(os.environ.get(
-            "EW_SPEND_RESERVE_USD", 12 * 16000 / 1e6 * max(
-                price[1] for tiers in AZURE_PRICES.values() for price in tiers.values())))
-    spent = azure_spend_usd(ledger.parent)
-    cap = float(os.environ["EW_SPEND_CAP_USD"])
-    if spent + reserve_usd > cap:
-        global _spend_cap_hit
-        _spend_cap_hit = True
-        raise SystemExit(f"SPEND CAP: Azure spend ${spent:.2f} + reserve ${reserve_usd:.2f} "
-                         f"would pass the ${cap:.2f} cap; refusing to send")
-
-
-def _enforce_spend_cap(path: str) -> None:
-    """Hard stop: when EW_SPEND_CAP_USD is set, every metered call re-sums the run's ledger
-    folder and aborts the process once Azure spend passes the cap."""
-    cap = os.environ.get("EW_SPEND_CAP_USD")
-    if not cap:
-        return
-    if not Path(path).name.startswith("usage-") or not path.endswith(".jsonl"):
-        raise SystemExit(f"SPEND CAP: ledger {path} must be named usage-*.jsonl to be counted")
-    spent = azure_spend_usd(Path(path).parent)
-    if spent > float(cap):
-        global _spend_cap_hit
-        _spend_cap_hit = True
-        raise SystemExit(f"SPEND CAP: Azure spend ${spent:.2f} passed the ${float(cap):.2f} cap; stopping")
-
-
 def _azure_judge_settings(deployment: str) -> dict[str, str]:
     """One effective setting for the primary judge's probe, requests and identity."""
     return ({"reasoning_effort": AZURE_JUDGE_REASONING_EFFORT}
@@ -327,8 +193,9 @@ _flex_downgrade_warned = False
 # (`_azure_request_tier`), this count is where a receipt says which tier graded it, including
 # a run that holds both through the fallback. Keys are `_receipt_tier` labels. It counts every
 # answered `call_azure` request, including one whose answer was then rejected and retried; the
-# identity probe is not a grading call and is not counted. Guarded by `_usage_lock`.
+# identity probe is not a grading call and is not counted. Guarded by `_tier_answers_lock`.
 _azure_tier_answers: Counter = Counter()
+_tier_answers_lock = threading.Lock()
 
 
 def _receipt_tier(data: dict) -> str:
@@ -691,9 +558,7 @@ def call_azure(deployment: str, system: str, user: str) -> str:
         )
         return _http_json(_no_redirect_opener(), req, timeout)
 
-    if _spend_cap_hit:
-        raise SystemExit("SPEND CAP already passed in this process; refusing a new Azure call")
-    precheck_spend(deployment)
+    judge_spend.precheck_spend(deployment)
     requested = _azure_request_tier(deployment)
     # Standard tier: 60 s, not 300 (#4450): across 629 Sol judge calls (low effort, chunk 8,
     # overlay prompt) the slowest SUCCESSFUL call took 19.1 s (p99 18.3 s, from the response's
@@ -718,9 +583,9 @@ def call_azure(deployment: str, system: str, user: str) -> str:
                   file=sys.stderr)
     else:
         data = send("standard", AZURE_JUDGE_TIMEOUT_S)
-    with _usage_lock:
+    with _tier_answers_lock:
         _azure_tier_answers[_receipt_tier(data)] += 1
-    _record_usage(deployment, data.get("usage"), _answered_tier(requested, data))
+    judge_spend.record_usage(deployment, data.get("usage"), _answered_tier(requested, data))
     choices = data.get("choices") or []
     if not choices:
         raise RuntimeError(f"azure judge: no choices in response: {str(data)[:200]}")

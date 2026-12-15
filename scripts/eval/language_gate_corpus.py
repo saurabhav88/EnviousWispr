@@ -435,8 +435,8 @@ def synth(run: Path) -> None:
             continue
         # #4450: spend check before the request (cap, when set, covers TTS too).
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import behavior_judge as _bj
-        _bj.precheck_spend("azure-tts", reserve_usd=len(r["text"]) / 1e6 * _bj.AZURE_TTS_PER_M_CHARS)
+        import judge_spend
+        judge_spend.precheck_spend("azure-tts", reserve_usd=len(r["text"]) / 1e6 * judge_spend.AZURE_TTS_PER_M_CHARS)
         body = ssml(r["text"], r["voice"], r["locale"]).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers={
             "Ocp-Apim-Subscription-Key": key,
