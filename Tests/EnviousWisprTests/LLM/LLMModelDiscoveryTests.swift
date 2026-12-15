@@ -276,9 +276,24 @@ struct LLMModelDiscoveryExclusionTests {
     #expect(survivingIDs([id]).isEmpty)
   }
 
+  /// #4398: when this fails, the model menu offers models that reject every polish request,
+  /// and the weekly routine pays to test them again each run.
+  @Test(
+    "models that cannot polish text never reach the picker or the weekly routine",
+    arguments: [
+      "gemini-omni-flash-preview", "gemini-omni-1.1-flash", "gemini-omni-1.2-flash",
+      "antigravity-preview-05-2026", "antigravity-preview-09-2026",
+      "gpt-live-1", "gpt-live-1.1",
+    ])
+  func nonPolishModelsAreExcluded(id: String) {
+    #expect(survivingIDs([id]).isEmpty)
+  }
+
   @Test(
     "text polish ids survive the same filter",
-    arguments: ["gemini-3.7-flash", "gemini-3.7-pro", "gemini-2.5-flash"])
+    arguments: [
+      "gemini-3.7-flash", "gemini-3.7-pro", "gemini-2.5-flash", "gpt-4o-mini", "gpt-6-luna",
+    ])
   func textModelsSurvive(id: String) {
     #expect(survivingIDs([id]) == [id])
   }

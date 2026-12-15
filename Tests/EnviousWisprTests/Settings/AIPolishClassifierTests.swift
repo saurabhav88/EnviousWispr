@@ -126,10 +126,9 @@ struct AIPolishClassifierTests {
     #expect(!AIPolishModelClassifier.isRecommendedForCleanup("gpt-5.6-luna-transcribe"))
   }
 
-  /// `omni` carries `flash` and would read as a good cleanup model. Both omni
-  /// ids answer the discovery probe with 400 today, so they are locked upstream
-  /// and never reach this function — hygiene, not a live fix, and it keeps this
-  /// rule identical to the Android port of it.
+  /// `omni` carries `flash` and would read as a good cleanup model. Discovery
+  /// drops omni ids first (#4398), so they never reach this function — hygiene,
+  /// and it keeps this rule identical to the Android port of it.
   @Test("Omni variants are disqualified despite carrying flash")
   func omniDisqualifier() {
     #expect(!AIPolishModelClassifier.isRecommendedForCleanup("gemini-omni-1.1-flash"))
