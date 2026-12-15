@@ -1,7 +1,7 @@
 import { getImage } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import type { CollectionEntry } from "astro:content";
-import { readingMinutes } from "./blog-core.js";
+import { formatPostDate, readingMinutes } from "./blog-core.js";
 import { topicLabel } from "../data/blog-topics.js";
 const sources = import.meta.glob<ImageMetadata>("../assets/blog/*.jpg", {
   eager: true,
@@ -60,6 +60,8 @@ export async function presentPost(post: CollectionEntry<"blog">) {
     topic: post.data.topic ?? "",
     topicLabel: topicLabel(post.data.topic),
     tags: post.data.tags,
+    date: post.data.pubDate.toISOString(),
+    dateLabel: formatPostDate(post.data.pubDate),
     minutes: readingMinutes(post.body),
     artwork: await blogArtwork(post.id),
   };

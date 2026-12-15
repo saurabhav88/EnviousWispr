@@ -74,7 +74,14 @@ if (root) {
     const arrow = element("a", "", "→");
     arrow.href = post.url;
     arrow.setAttribute("aria-label", `Read ${post.title}`);
-    bottom.append(element("span", "", `${post.minutes} min read`), arrow);
+    const meta = element("span", "", `${post.minutes} min read`);
+    // A cached search catalog from before dates were added has no dateLabel.
+    if (post.dateLabel) {
+      const date = element("time", "", post.dateLabel);
+      date.dateTime = post.date;
+      meta.prepend(date, " · ");
+    }
+    bottom.append(meta, arrow);
     info.append(
       element("span", "topic", post.topicLabel),
       heading,

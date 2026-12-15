@@ -178,9 +178,12 @@ export const resources = [
   ['Contact', '/contact/', 'contact'],
 ];
 
-export const footerLinks = catalog
-  .filter((entry) => entry.slug === 'features' || entry.headerLink || entry.footerLink || entry.slug === 'customization' || entry.slug === 'android')
-  .map((entry) => [entry.name, entry.path]);
+export const footerLinks = [
+  ...catalog
+    .filter((entry) => entry.slug === 'features' || entry.headerLink || entry.footerLink || entry.slug === 'customization' || entry.slug === 'android')
+    .map((entry) => [entry.name, entry.path]),
+  ...resources.filter(([, , slug]) => slug === 'blog' || slug === 'help').map(([label, path]) => [label, path]),
+];
 
 export function byPath(pathname) {
   return catalog.find((entry) => entry.path === pathname);

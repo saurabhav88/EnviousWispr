@@ -304,7 +304,7 @@ else {
   for (const route of expected.keys()) {
     if (header && !header.includes(`href="${route}"`)) problems.push(`homepage header does not link to ${route}`);
   }
-  for (const route of ['/features/', '/why-offline/', '/customization/']) {
+  for (const route of ['/features/', '/why-offline/', '/customization/', '/blog/', '/help/']) {
     if (footer && !footer.includes(`href="${route}"`)) problems.push(`homepage footer does not link to ${route}`);
   }
   linksChecked += checkLinks('/', home, 'homepage');

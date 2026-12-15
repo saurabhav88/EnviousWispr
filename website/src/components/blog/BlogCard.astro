@@ -36,7 +36,9 @@ const { post, heading: Heading = "h2", eager = false } = Astro.props;
     </Heading>
     <p>{post.description}</p>
     <div class="card-bottom">
-      <span>{post.minutes} min read</span>
+      <span>
+        <time datetime={post.date}>{post.dateLabel}</time> · {post.minutes} min read
+      </span>
       <a href={post.url} aria-label={`Read ${post.title}`}>
         <BlogIcon />
       </a>
