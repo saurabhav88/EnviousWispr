@@ -409,7 +409,14 @@ public enum MeetingTranscriptComposer {
             startMs: piece.startMs, endMs: gapEndMs))
       }
       if segmentTimed {
-        if piece.segments.isEmpty {
+        // #5414: a run with word times beside one timed by segment keeps its own: each word is
+        // one segment.
+        let segments =
+          piece.segments.isEmpty && piece.isSpeech
+          ? piece.words.filter { $0.range.lowerBound < $0.range.upperBound }.map {
+            ASRSegmentTiming(range: $0.range, startMs: $0.startMs, endMs: $0.endMs)
+          } : piece.segments
+        if segments.isEmpty {
           segmentTimings.append(
             ASRSegmentTiming(
               range: base..<(base + pieceUTF16Count), startMs: piece.startMs,
@@ -423,7 +430,7 @@ public enum MeetingTranscriptComposer {
             spanCursor = base + pieceUTF16Count
           }
         } else {
-          for segment in piece.segments {
+          for segment in segments {
             let sLower = base + segment.range.lowerBound
             let sUpper = base + segment.range.upperBound
             segmentTimings.append(

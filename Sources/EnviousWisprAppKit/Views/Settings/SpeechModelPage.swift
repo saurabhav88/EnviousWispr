@@ -1001,7 +1001,9 @@ extension SpeechModelPage {
     for model in SpeechModelID.allCases {
       let installed = library?.installedSnapshot(model: model)
       if installed == nil { unknown.insert(model) }
-      let part = installed == true ? nil : delivery?.savedPart(model)
+      // An older Parakeet that failed to load is on disk beside the part of its replacement.
+      let replacing = model == .parakeet && delivery?.parakeetV3Rejected == true
+      let part = installed == true && !replacing ? nil : delivery?.savedPart(model)
       let saved = part?.percent
       savedBytes[model] = part?.bytes
       switch model {

@@ -611,6 +611,14 @@ struct MeetingTranscriptComposerTests {
     #expect(joined([silent, spoken]).segmentTimings == nil)
     #expect(joined([silent, spoken]).spans == joined([spoken]).spans)
     #expect(joined([silent]).segmentTimings != nil, "control: an engine timed by segment")
+    // A later run with text and segment times only: the first run's words keep their times.
+    let bySegment = MeetingTrackPiece(
+      text: "All right", startMs: 6_000, endMs: 8_000, words: [],
+      segments: [ASRSegmentTiming(range: 0..<9, startMs: 6_100, endMs: 7_000)])
+    let mixed = joined([spoken, bySegment])
+    #expect(mixed.segmentTimings?.map(\.range) == [0..<5, 6..<11, 12..<21])
+    #expect(mixed.segmentTimings?.map(\.startMs) == [3_000, 3_600, 6_100])
+    #expect(mixed.spans.map(\.startMs) == [3_000, 3_600, 6_100])
   }
 
   @Test("#3973 C3: a Whisper microphone on a call is You; a gap marker keeps its place in the text")
