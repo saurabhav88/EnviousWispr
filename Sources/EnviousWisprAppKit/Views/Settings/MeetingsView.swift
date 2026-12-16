@@ -591,7 +591,8 @@ enum MeetingsCopy {
         comment:
           "EnviousMeet meeting page: the transcript was written by Parakeet because the chosen Whisper model was missing or turned off."
       )
-    case .whisper:
+    // Chunk 7C names the model and the reason.
+    case .whisper, .cohereLarge, .cohereSmall:
       LocalizedStringResource(
         "Used Whisper because Parakeet was unavailable.",
         comment:

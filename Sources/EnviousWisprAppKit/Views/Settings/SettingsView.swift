@@ -323,11 +323,7 @@ struct UnifiedWindowView: View {
         settings.selectedSpeechModel = model
         engineCoordinator?.personPickedModel()
       case .meetings:
-        switch model.family {
-        case .whisper: settings.meetingTranscriptEngine = .whisper
-        // EnviousMeet has no Cohere choice yet (#5414 phase 7), so no meeting pick can be Cohere.
-        case .parakeet, .cohere: settings.meetingTranscriptEngine = .parakeet
-        }
+        settings.meetingTranscriptEngine = MeetingEngineChoice(model)
       }
       leave(to: intent)
     }

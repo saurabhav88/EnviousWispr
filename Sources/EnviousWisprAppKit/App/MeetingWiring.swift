@@ -193,7 +193,7 @@ enum MeetingWiring {
       return MeetingEngineResolution(
         engine: requested, effectiveLanguage: attempt.requestedEffectiveLanguage)
     case .useOther(let other, _):
-      let engine: MeetingEngineChoice = other == .whisper ? .whisper : .parakeet
+      let engine = MeetingEngineChoice(SpeechModelID.defaultModel(of: other))
       return MeetingEngineResolution(
         engine: engine,
         fallbackReason: requested == .whisper ? (whisperReason ?? .notDownloaded) : .notDownloaded,
@@ -204,12 +204,9 @@ enum MeetingWiring {
   }
 
   /// #3973 C3: whether `engine` can decode `code`: the engine's lockable languages
-  /// (`LanguageLockOptions`, nil there is no restriction).
+  /// (`LanguageLockOptions`).
   nonisolated static func engineSupports(_ engine: MeetingEngineChoice, _ code: String) -> Bool {
-    guard let codes = LanguageLockOptions.lockableCodes(for: engine.backendType) else {
-      return true
-    }
-    return codes.contains(code)
+    LanguageLockOptions.knows(engine.modelID, code)
   }
 
   /// Readiness of the engine the shared pass borrows: the running one. Normally that is the
@@ -264,6 +261,8 @@ enum MeetingWiring {
           switch engine {
           case .parakeet: parakeet.installedNow()
           case .whisper: whisper?.isReadyForMenu() ?? false
+          // #5414 phase 7 chunk B connects the Cohere models.
+          case .cohereLarge, .cohereSmall: false
           }
         },
         liveVocabulary: inputs.liveVocabulary,

@@ -850,7 +850,8 @@ struct MeetingTranscriptEngineCard: View {
 
   static func mismatchWarning(for engine: MeetingEngineChoice) -> LocalizedStringResource {
     switch engine {
-    case .whisper: MeetingsCopy.warningWhisperMeeting
+    // Chunk 7C replaces both warnings with one that names the dictation model.
+    case .whisper, .cohereLarge, .cohereSmall: MeetingsCopy.warningWhisperMeeting
     case .parakeet: MeetingsCopy.warningParakeetMeeting
     }
   }
@@ -934,7 +935,7 @@ enum MeetingTranscriptEngineCards {
     }
   }
 
-  static let order: [Item] = MeetingEngineChoice.allCases.map(Item.engine) + [.appleComingSoon]
+  static let order: [Item] = [.engine(.parakeet), .engine(.whisper), .appleComingSoon]
 
   /// #4578: every engine can be picked, downloaded or not (its card says Set up model); only
   /// Apple's is not ready yet.
@@ -955,7 +956,7 @@ enum MeetingTranscriptEngineCards {
   static func icon(_ item: Item) -> String {
     switch item {
     case .engine(.parakeet): "bolt.fill"
-    case .engine(.whisper): "globe"
+    case .engine(.whisper), .engine(.cohereLarge), .engine(.cohereSmall): "globe"
     case .appleComingSoon: "apple.logo"
     }
   }
@@ -970,7 +971,8 @@ enum MeetingTranscriptEngineCards {
   static func tagline(_ item: Item) -> String {
     switch item {
     case .engine(.parakeet): String(localized: MeetingsCopy.transcriptParakeetTagline)
-    case .engine(.whisper): String(localized: MeetingsCopy.transcriptWhisperTagline)
+    case .engine(.whisper), .engine(.cohereLarge), .engine(.cohereSmall):
+      String(localized: MeetingsCopy.transcriptWhisperTagline)
     case .appleComingSoon: String(localized: MeetingsCopy.transcriptAppleTagline)
     }
   }
@@ -979,7 +981,8 @@ enum MeetingTranscriptEngineCards {
     let choice: EngineChoicePresentation.Choice
     switch item {
     case .engine(.parakeet): choice = EngineChoicePresentation.fast(parakeetModel: parakeetModel)
-    case .engine(.whisper): choice = EngineChoicePresentation.allLanguages
+    case .engine(.whisper), .engine(.cohereLarge), .engine(.cohereSmall):
+      choice = EngineChoicePresentation.allLanguages
     case .appleComingSoon: return []
     }
     return choice.specs.map { (String(localized: $0.label), $0.value.resolved) }
@@ -993,6 +996,7 @@ enum MeetingTranscriptEngineRowTitles {
     switch choice {
     case .parakeet: String(localized: MeetingsCopy.engineParakeet)
     case .whisper: String(localized: MeetingsCopy.engineWhisper)
+    case .cohereLarge, .cohereSmall: choice.modelID.displayName
     }
   }
 }
