@@ -165,20 +165,15 @@ enum MuteSilenceP4 {
   /// The P4 verdict for one route, against the literal script, never against engine output:
   /// exact zeros give no words; the laid-out speech gives every script word in order exactly
   /// once, so the protected speech on both sides of each zero span is checked; the unmodified
-  /// speech gives every script word in order too. `misheard`: how many extra words that control
-  /// may hold BETWEEN script words (an engine's slip, reason at the caller); a word after the
-  /// last script word always fails, because only silence follows it. The layout gets no such
-  /// allowance: next to its zero spans a slip and a word invented from silence look the same.
-  static func judge(
-    route: String, control: String, layout: String, silent: String, misheard: Int = 0
-  ) {
+  /// speech gives every script word in order too, with no word added between or after them.
+  static func judge(route: String, control: String, layout: String, silent: String) {
     #expect(words(silent) == [], "\(route): exact zeros give no words")
     #expect(words(layout) == script, "\(route): every script word around the zero spans, in order")
     let got = match(control)
     #expect(
       got.found == script.count,
       "\(route): the control gives every script word in order (\(got.found)): \(control)")
-    #expect(got.between.count <= misheard, "\(route): the control adds words: \(got.between)")
+    #expect(got.between == [], "\(route): the control adds words: \(got.between)")
     #expect(got.after == [], "\(route): no word follows the speech: \(got.after)")
   }
 
@@ -284,8 +279,7 @@ struct MeetingMuteSilenceRealBoundaryTests {
   /// Control, layout and all-zero cases on one engine, with the P4 verdict. `settlingAt`
   /// applies to the two cases with speech.
   private func runCases(
-    route: String, engine: any LivePreviewEngine, requireDetection: Bool, settlingAt: Int = 0,
-    misheard: Int = 0
+    route: String, engine: any LivePreviewEngine, requireDetection: Bool, settlingAt: Int = 0
   ) async throws {
     let speech = try MuteSilenceP4.speech()
     let layout = MuteSilenceP4.layout(speech)
@@ -322,8 +316,7 @@ struct MeetingMuteSilenceRealBoundaryTests {
       route, "layout", spliced, extra: "zero_spans=\(spans) feed=\(MuteSilenceP4.chunk)")
     MuteSilenceP4.receipt(route, "all_zero", silent)
 
-    MuteSilenceP4.judge(
-      route: route, control: control, layout: spliced, silent: silent, misheard: misheard)
+    MuteSilenceP4.judge(route: route, control: control, layout: spliced, silent: silent)
   }
 
   @Test(
@@ -359,11 +352,9 @@ struct MeetingMuteSilenceRealBoundaryTests {
       // Universal makes words final only after two decodes agree, and `end()` cancels without a
       // last decode, so a session ended at a fixed time loses a tail that depends on decode
       // timing (#4366: 62 to 78 of 84 words; 63 once even with 2 s of trailing zeros).
-      // One extra word: 3 of 24 runs gave "Exactly. Lastly, the West Coast" for "Exactly. The
-      // West Coast", in the middle of the speech, not from zeros.
       try await runCases(
         route: "universal-live", engine: recognizer, requireDetection: true,
-        settlingAt: MuteSilenceP4.script.count, misheard: 1)
+        settlingAt: MuteSilenceP4.script.count)
     } catch {
       await runtime.releaseAndDrain()
       throw error
