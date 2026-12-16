@@ -342,6 +342,54 @@ enum ManifestFixture {
     return (try DeliveryManifest.load(from: data), data)
   }
 
+  static func registration(_ manifest: DeliveryManifest) -> DeliveryRegistration {
+    let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+      .appendingPathComponent("estimate-\(UUID().uuidString)", isDirectory: true)
+    return DeliveryRegistration(
+      manifest: manifest, installDirectory: root.appendingPathComponent("install"),
+      metadataDirectory: root.appendingPathComponent("meta"))
+  }
+
+  static func freshEstimate(_ manifest: DeliveryManifest)
+    -> ModelDeliveryController.DownloadEstimate
+  {
+    ModelDeliveryController.downloadEstimate(registration(manifest))
+  }
+
+  /// #5414: the numbers a stopped download leaves, as sparse files of the real part sizes.
+  @Test func estimateCountsTheSavedPartsOfAStoppedDownload() throws {
+    let (manifest, _) = try Self.load("cohere-large-delivery-manifest")
+    let registration = Self.registration(manifest)
+    let root = registration.metadataDirectory.deletingLastPathComponent()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let file = manifest.files[0]
+    let parts = try #require(file.parts)
+    let staging = ModelDeliveryController.stagingDirectoryURL(for: registration)
+    func place(_ url: URL, _ bytes: Int64) throws {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      #expect(FileManager.default.createFile(atPath: url.path, contents: nil))
+      let handle = try FileHandle(forWritingTo: url)
+      try handle.truncate(atOffset: UInt64(bytes))
+      try handle.close()
+    }
+    for index in 0..<4 {
+      try place(
+        ManifestFetchTask.TransportLayout.partURL(in: staging, file: file, index: index),
+        parts[index].sizeBytes)
+    }
+    let saved = parts[0..<4].reduce(Int64(0)) { $0 + $1.sizeBytes }
+    let stopped = ModelDeliveryController.downloadEstimate(registration)
+    #expect(stopped.savedBytes == saved)
+    // The last part plus the joined file, plus a tenth.
+    #expect(
+      stopped.requiredBytes == Int64(Double(parts[4].sizeBytes + 1_404_711_296) * 1.1))
+    // The file itself in place: nothing left to make room for.
+    try place(
+      registration.installDirectory.appendingPathComponent(file.resolvedInstallPath), 1_404_711_296)
+    #expect(ModelDeliveryController.downloadEstimate(registration).requiredBytes == 0)
+  }
+
   @Test func largeManifestPinsTheApprovedFileAsFiveOrderedParts() throws {
     let (manifest, data) = try Self.load("cohere-large-delivery-manifest")
     #expect(manifest.manifestDigest == Self.largeGoldenDigest)
@@ -349,7 +397,7 @@ enum ManifestFixture {
     #expect(manifest.identity.family == .cohere)
     #expect(manifest.identity.name == "cohere-large-gguf")
     // The parts and the joined file at once, plus a tenth. Literal, not derived.
-    #expect(manifest.freshDownloadRequiredBytes == 3_090_364_851)
+    #expect(Self.freshEstimate(manifest).requiredBytes == 3_090_364_851)
     #expect(manifest.identity.revision == "c5ee570b152bafdede71a08da15a10526d889209")
     #expect(manifest.identity.variant == "q4_k_m")
     #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
@@ -390,7 +438,7 @@ enum ManifestFixture {
     #expect(manifest.identity.family == .cohere)
     #expect(manifest.identity.name == "cohere-small-gguf")
     // The parts and the joined file at once, plus a tenth. Literal, not derived.
-    #expect(manifest.freshDownloadRequiredBytes == 848_735_712)
+    #expect(Self.freshEstimate(manifest).requiredBytes == 848_735_712)
     #expect(manifest.identity.revision == "e964315c3683c5c767418452ccce0819f455ac11")
     #expect(manifest.identity.variant == "q5_k_m")
     #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")

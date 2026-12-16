@@ -1,8 +1,8 @@
 import EnviousWisprCore
 import EnviousWisprPipeline
-import IOKit.pwr_mgt
 import EnviousWisprServices
 import Foundation
+import IOKit.pwr_mgt
 import Observation
 
 /// A model Setup may download, for the disk preflight and the sleep assertion.
@@ -134,9 +134,11 @@ final class OnboardingCoordinator {
     var onCompleted: () -> Void = {}
     /// Bounded live permission verification on explicit Skip Ahead press (`#4973`).
     var freshPermissions:
-      (@MainActor (_ deadline: ContinuousClock.Instant) async -> (
-        microphone: Bool, accessibility: Bool
-      )?)? = nil
+      (
+        @MainActor (_ deadline: ContinuousClock.Instant) async -> (
+          microphone: Bool, accessibility: Bool
+        )?
+      )? = nil
     /// #4923: the permission owner's Accessibility decision counter. Skip ahead reads it before
     /// its fresh check and again at acceptance: a newer decision that blocks wins.
     var accessibilityDecisionMark: (@MainActor () -> UInt64)? = nil
@@ -363,7 +365,8 @@ final class OnboardingCoordinator {
     // a pick change or Continue without AI polish).
     if before.step == .gettingReady, transition.state.step == .practice,
       transition.state.deferredPolish == nil, var log = skipAheadLog, !log.ended,
-      transition.state.choices.polish == log.polish, transition.state.readiness.polish == log.polish,
+      transition.state.choices.polish == log.polish,
+      transition.state.readiness.polish == log.polish,
       transition.state.readiness.polishReady
     {
       log.ended = true
@@ -1057,11 +1060,8 @@ final class OnboardingCoordinator {
     // Only a model KNOWN to be missing counts; `unknown` is never missing (P1).
     let missing: (OnboardingDownloadPhase?) -> Bool = { $0 != .installed && $0 != .unknown }
     if let speech, missing(deps.downloads.speechPhase(speech)) {
-      // With a part saved the download needs less than a first one; it credits the part itself
-      // and stays the last word, so only a first download is held to its full requirement.
-      let first = deps.downloads.speechPhase(speech) == .notStarted
       needed +=
-        (first ? deps.speechRequiredBytes(speech) : nil)
+        deps.speechRequiredBytes(speech)
         ?? deps.downloadBytes(.speech(speech)).map { $0 + $0 / 5 } ?? 0
     }
     if let polish = state.choices.polish,

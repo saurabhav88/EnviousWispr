@@ -629,6 +629,45 @@ public actor ModelDeliveryController {
     return false
   }
 
+  /// #5414: what a screen says about a download before it starts, from file sizes on disk.
+  public struct DownloadEstimate: Equatable, Sendable {
+    /// Bytes of the model already saved by a stopped download.
+    public let savedBytes: Int64
+    /// The free bytes the preflight will ask for now: parts already saved, and files already in
+    /// the install or donor directory, need no room.
+    public let requiredBytes: Int64
+  }
+
+  nonisolated public static func downloadEstimate(_ registration: DeliveryRegistration)
+    -> DownloadEstimate
+  {
+    let manifest = registration.manifest
+    let staging = stagingDirectoryURL(for: registration)
+    // An unsafe staging path is never read; the attempt itself refuses it.
+    let safe = StagingSafety.isSafe(
+      staging: staging, metadataDirectory: registration.metadataDirectory)
+    var saved: Int64 = 0
+    var needed: Int64 = 0
+    for file in manifest.files {
+      let present = [registration.installDirectory, registration.legacyDonorDirectory]
+        .compactMap { $0?.appendingPathComponent(file.resolvedInstallPath) }
+        .contains { CacheAdmission.sizeMatches(url: $0, expected: file.sizeBytes) }
+      if present { continue }
+      guard safe else {
+        let inParts = file.parts != nil && manifest.sources.contains { $0.deliversParts(of: file) }
+        needed += inParts ? file.sizeBytes * 2 : file.sizeBytes
+        continue
+      }
+      let staged = ManifestFetchTask.stagedEstimate(
+        of: file, sources: manifest.sources, in: staging)
+      saved += staged.logicalStaged
+      needed += staged.diskNeeded
+    }
+    return DownloadEstimate(
+      savedBytes: saved,
+      requiredBytes: Int64(Double(needed) * manifest.admission.headroomFactor))
+  }
+
   /// #3546: automatic retirement of an owned install (v3 after Ultra activated,
   /// or an Ultra target the upgrade policy gave up on). Unlike `remove`, it
   /// records NO deliberate decline (nobody asked for it); the migration record

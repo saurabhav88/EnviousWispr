@@ -167,16 +167,28 @@ final class ModelDeliveryHome {
     return coordinator
   }
 
-  /// #5414: the free bytes a first download of `model` asks for, nil without its manifest.
+  /// #5414: the free bytes a download of `model` asks for now, less with a part saved. Nil
+  /// without its manifest.
   func downloadRequiredBytes(_ model: SpeechModelID) -> Int64? {
-    let registration =
-      switch model {
-      case .parakeet: parakeetRegistration
-      case .whisper: whisperRegistration
-      case .cohereLarge: cohereLargeRegistration
-      case .cohereSmall: cohereSmallRegistration
-      }
-    return registration?.manifest.freshDownloadRequiredBytes
+    speechRegistration(model).map { ModelDeliveryController.downloadEstimate($0).requiredBytes }
+  }
+
+  /// #5414: how much of `model` a stopped download left on this Mac, from the disk, so it is
+  /// right after a relaunch too. Nil with nothing saved; never 0 for a saved part.
+  func savedPercent(_ model: SpeechModelID) -> Int? {
+    guard let registration = speechRegistration(model) else { return nil }
+    let saved = ModelDeliveryController.downloadEstimate(registration).savedBytes
+    guard saved > 0, registration.manifest.totalBytes > 0 else { return nil }
+    return min(99, max(1, Int(saved * 100 / registration.manifest.totalBytes)))
+  }
+
+  private func speechRegistration(_ model: SpeechModelID) -> DeliveryRegistration? {
+    switch model {
+    case .parakeet: parakeetRegistration
+    case .whisper: whisperRegistration
+    case .cohereLarge: cohereLargeRegistration
+    case .cohereSmall: cohereSmallRegistration
+    }
   }
 
   /// #1386 PR-2; #3735: the transcribe.cpp Whisper turbo GGUF. Nil when the bundled

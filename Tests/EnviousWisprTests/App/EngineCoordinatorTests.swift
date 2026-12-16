@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprPipeline
 import EnviousWisprServices
@@ -7,7 +8,6 @@ import Testing
 @testable import EnviousWisprASR
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprModelDelivery
-import EnviousWisprAppKitTestSupport
 
 /// #1171 — deterministic coverage for every race the duct-tape design lost six
 /// review rounds to, expressed against the injectable `EngineCoordinator` (fake
@@ -217,7 +217,8 @@ struct EngineCoordinatorTests {
 
   /// #4578 (C2 r1 P1): when this fails, picking an engine in the first instants after launch
   /// (or during a delivery change) warms a Parakeet that is not on the Mac, which downloads it.
-  @Test("a selection whose installation fact is unknown neither switches nor warms until it settles")
+  @Test(
+    "a selection whose installation fact is unknown neither switches nor warms until it settles")
   func unknownInstallationWaits() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
     fake.unknownInstall = [.whisper]
@@ -385,7 +386,9 @@ struct EngineCoordinatorTests {
 
   /// #4052: when this fails, switching dictation to Parakeet during a meeting transcript (made
   /// on the meeting's own Parakeet because dictation was on Whisper) loads a second copy.
-  @Test("a switch into Parakeet waits while the meeting's own Parakeet is loaded; the release applies it")
+  @Test(
+    "a switch into Parakeet waits while the meeting's own Parakeet is loaded; the release applies it"
+  )
   func meetingOwnParakeetDefersSwitchIntoParakeet() async {
     let fake = FakeEngineDeps(selected: .whisper, active: .whisper)
     var resident = true
@@ -1236,7 +1239,8 @@ extension EngineCoordinatorTests {
     #expect(await enginePoll { c.heldPick == nil })
     #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)
     #expect(fake.automaticSwitches.isEmpty && fake.savedSelections.isEmpty)
-    #expect(c.pickDroppedForLanguage == .cohereLarge, "the page says it is ready but does not know Thai")
+    #expect(
+      c.pickDroppedForLanguage == .cohereLarge, "the page says it is ready but does not know Thai")
     c.personPickedModel()
     #expect(c.pickDroppedForLanguage == nil)
   }
@@ -1262,10 +1266,17 @@ extension EngineCoordinatorTests {
     fake.chosenLanguage = "hi"
     fake.knowsChosenLanguage = { $0.family != .cohere }
     let c = fake.makeStartedCoordinator()
-    await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") { .ended(.cancelled(resumable: true)) }
+    await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") {
+      .ended(.cancelled(resumable: true))
+    }
     #expect(c.heldPick == nil)
     #expect(
-      c.acceptedAnyway == .init(model: .cohereSmall, language: "hi"), "Resume would lose the answer")
+      c.acceptedAnyway == .init(model: .cohereSmall, language: "hi"), "Resume would lose the answer"
+    )
+    c.personRemovedModel(.cohereLarge)
+    #expect(c.acceptedAnyway != nil)
+    c.personRemovedModel(.cohereSmall)
+    #expect(c.acceptedAnyway == nil, "a new download after Remove must ask again")
 
     fake.warmOutcome[.cohere] = .failed(FakeWarmError.failed)
     await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") {

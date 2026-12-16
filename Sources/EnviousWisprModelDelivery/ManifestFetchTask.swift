@@ -1281,6 +1281,30 @@ struct ManifestFetchTask {
     {
       return (whole, 0, 0)
     }
+    return stagedPartsAccounting(
+      of: file, parts: parts, whole: whole, sources: sources, in: staging)
+  }
+
+  /// `stagedAccounting` from file sizes alone, for a screen: a full-size staged file counts as
+  /// good without the hash. The controller's preflight stays the last word.
+  static func stagedEstimate(
+    of file: DeliveryManifest.File, sources: [DeliveryManifest.Source], in staging: URL
+  ) -> (logicalStaged: Int64, diskNeeded: Int64) {
+    let wholeURL = staging.appendingPathComponent(file.resolvedInstallPath)
+    let whole =
+      isContained(wholeURL, in: staging) ? min(stagedSize(wholeURL), file.sizeBytes) : 0
+    guard whole < file.sizeBytes, let parts = file.parts,
+      sources.contains(where: { $0.deliversParts(of: file) })
+    else { return (whole, file.sizeBytes - whole) }
+    let staged = stagedPartsAccounting(
+      of: file, parts: parts, whole: whole, sources: sources, in: staging)
+    return (staged.logicalStaged, staged.diskNeeded)
+  }
+
+  private static func stagedPartsAccounting(
+    of file: DeliveryManifest.File, parts: [DeliveryManifest.Part], whole: Int64,
+    sources: [DeliveryManifest.Source], in staging: URL
+  ) -> (logicalStaged: Int64, diskNeeded: Int64, assemblyFloor: Int64) {
     // `wholeStaged` is for progress only (a corrupt full-size file is not
     // progress); disk accounting credits every staged whole byte.
     let wholeStaged = whole == file.sizeBytes ? 0 : whole

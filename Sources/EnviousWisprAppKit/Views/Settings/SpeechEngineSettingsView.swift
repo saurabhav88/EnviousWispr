@@ -28,9 +28,6 @@ struct SpeechEngineSettingsView: View {
   /// #5414: the model card: closed, the open list, or Remove a model.
   @State private var shown: SpeechModelCard.Shown = .closed
   @State private var dialog: SpeechModelPage.Dialog?
-  /// The last percent seen per download, for a download that stopped (the delivery states
-  /// carry none once stopped). Display memory only.
-  @State private var lastPercent: [SpeechModelID: Int] = [:]
   /// The model last pressed with Download & use, Resume or Try Again here, for the "next" line
   /// of a download that paused or failed. Display memory only: `EngineCoordinator.heldPick`
   /// stays the one owner of the pending pick.
@@ -62,7 +59,7 @@ struct SpeechEngineSettingsView: View {
   private var facts: SpeechModelPage.Facts {
     let live = SpeechModelPage.liveInstalls(
       library: library, whisper: setup.whisperSetup, delivery: modelDelivery,
-      lastPercent: lastPercent, freeBytes: SpeechModelPage.freeBytes())
+      freeBytes: SpeechModelPage.freeBytes())
     var code: String?
     var languageName = ""
     if case .locked(let locked) = settings.languageMode {
@@ -91,14 +88,6 @@ struct SpeechEngineSettingsView: View {
       if let notice = library?.cohere.facts[model]?.removeNotice { notices.append(notice) }
     }
     return notices.map(Self.removeNoticeText)
-  }
-
-  /// Each download's percent, to remember the last one when it stops.
-  private func downloadingPercents(_ facts: SpeechModelPage.Facts) -> [SpeechModelID: Int] {
-    facts.installs.compactMapValues {
-      if case .downloading(let percent) = $0 { return percent }
-      return nil
-    }
   }
 
   // MARK: - Steps
@@ -142,6 +131,7 @@ struct SpeechEngineSettingsView: View {
     case .pause(let model):
       library?.cancelDownload(model: model)
     case .remove(let model):
+      engineCoordinator?.personRemovedModel(model)
       switch model {
       case .parakeet: library?.removeParakeet()
       case .whisper: setup.whisperSetup.removeModel()
@@ -433,9 +423,6 @@ struct SpeechEngineSettingsView: View {
       // A model change made elsewhere (onboarding, a fallback) closes a list it made obsolete.
       shown = .closed
       detectWhisperStateIfSelected(newModel)
-    }
-    .onChange(of: downloadingPercents(facts)) { _, percents in
-      lastPercent.merge(percents) { _, new in new }
     }
     .sheet(isPresented: $showSpokenPunctuationSheet) {
       SpokenPunctuationConfigureSheet(settings: settings)

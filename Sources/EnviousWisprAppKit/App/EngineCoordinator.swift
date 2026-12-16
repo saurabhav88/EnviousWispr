@@ -321,6 +321,11 @@ final class EngineCoordinator {
     acceptedAnyway = nil
   }
 
+  /// The person removed a model: a later download of it is a new choice and asks again.
+  func personRemovedModel(_ model: SpeechModelID) {
+    if acceptedAnyway?.model == model { acceptedAnyway = nil }
+  }
+
   /// The person closed the "ready, but it does not know" note.
   func dismissLanguageNote() {
     pickDroppedForLanguage = nil

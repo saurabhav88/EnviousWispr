@@ -480,10 +480,10 @@ enum SpeechModelPage {
 
   // MARK: - Facts from the delivery states
 
-  /// A delivery state as a list row's install, with the last percent seen for this model
-  /// (`DeliveryState` carries none once a download stops).
+  /// A delivery state as a list row's install. `savedPercent` is what a stopped download left on
+  /// disk (`ModelDeliveryHome.savedPercent`); `DeliveryState` carries none once stopped.
   static func install(
-    installed: Bool?, removing: Bool, delivery: DeliveryState, lastPercent: Int?,
+    installed: Bool?, removing: Bool, delivery: DeliveryState, savedPercent: Int?,
     freeBytes: Int64?
   ) -> Install {
     if removing { return .notDownloaded }
@@ -492,14 +492,16 @@ enum SpeechModelPage {
     case .downloading(let fraction, _, _):
       return .downloading(percent: percent(fraction))
     case .preparing:
-      return .downloading(percent: lastPercent ?? 0)
+      return .downloading(percent: savedPercent ?? 0)
     case .verifying:
       return .downloading(percent: 100)
     case .cancelled(let resumable):
-      return .paused(percent: resumable ? lastPercent ?? 0 : 0)
+      return .paused(percent: resumable ? savedPercent ?? 0 : 0)
     case .failed(let failure):
-      return .failed(self.failure(failure, freeBytes: freeBytes), saved: lastPercent)
+      return .failed(self.failure(failure, freeBytes: freeBytes), saved: savedPercent)
     case .notReady, .admitted:
+      // After a relaunch the state is fresh and the saved part is only on disk.
+      if installed == false, let savedPercent { return .paused(percent: savedPercent) }
       return .notDownloaded
     }
   }
@@ -507,18 +509,18 @@ enum SpeechModelPage {
   /// Whisper's setup state as a list row's install.
   static func install(
     whisper state: WhisperSetupState, failure: DeliveryFailure?, removing: Bool,
-    lastPercent: Int?, freeBytes: Int64?
+    savedPercent: Int?, freeBytes: Int64?
   ) -> Install {
     if removing { return .notDownloaded }
     switch state {
     case .ready: return .ready
     case .checking, .notDownloaded: return .notDownloaded
     case .downloading(let progress, _): return .downloading(percent: percent(progress))
-    case .paused: return .paused(percent: lastPercent ?? 0)
+    case .paused: return .paused(percent: savedPercent ?? 0)
     case .error:
       return .failed(
         failure.map { self.failure($0, freeBytes: freeBytes) } ?? .connectionLost,
-        saved: lastPercent)
+        saved: savedPercent)
     }
   }
 
@@ -777,36 +779,36 @@ extension SpeechModelPage {
 
 extension SpeechModelPage {
   /// Each model's install as the live owners report it: the library (Parakeet and Cohere), the
-  /// Whisper setup service and Parakeet's delivery state. `lastPercent` is the last percent seen
-  /// per model, for a download that stopped.
+  /// Whisper setup service and Parakeet's delivery state, with the saved part of each model.
   @MainActor
   static func liveInstalls(
     library: SpeechModelLibrary?, whisper: WhisperSetupService?, delivery: ModelDeliveryHome?,
-    lastPercent: [SpeechModelID: Int] = [:], freeBytes: Int64? = nil
+    freeBytes: Int64? = nil
   ) -> (installs: [SpeechModelID: Install], unknown: Set<SpeechModelID>) {
     var installs: [SpeechModelID: Install] = [:]
     var unknown: Set<SpeechModelID> = []
     for model in SpeechModelID.allCases {
       let installed = library?.installedSnapshot(model: model)
       if installed == nil { unknown.insert(model) }
+      let saved = installed == true ? nil : delivery?.savedPercent(model)
       switch model {
       case .parakeet:
         installs[model] = install(
           installed: installed, removing: library?.isRemovingParakeet ?? false,
-          delivery: delivery?.parakeetState ?? .notReady, lastPercent: lastPercent[model],
+          delivery: delivery?.parakeetState ?? .notReady, savedPercent: saved,
           freeBytes: freeBytes)
       case .whisper:
         installs[model] =
           whisper.map {
             install(
               whisper: $0.setupState, failure: delivery?.whisperFailure, removing: $0.isRemoving,
-              lastPercent: lastPercent[model], freeBytes: freeBytes)
+              savedPercent: saved, freeBytes: freeBytes)
           } ?? (installed == true ? .ready : .notDownloaded)
       case .cohereLarge, .cohereSmall:
         let facts = library?.cohere.facts[model]
         installs[model] = install(
           installed: installed, removing: facts?.isRemoving ?? false,
-          delivery: facts?.delivery ?? .notReady, lastPercent: lastPercent[model],
+          delivery: facts?.delivery ?? .notReady, savedPercent: saved,
           freeBytes: freeBytes)
       }
     }

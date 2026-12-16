@@ -87,7 +87,8 @@ struct SpeechModelPageTests {
     let paused = P.nextLine(
       facts([.parakeet: .ready, .whisper: .paused(percent: 30)], last: .whisper))
     #expect(
-      paused?.text == "\(name(.whisper)) is paused at 30%.", "a paused pick that will be used needs no tail")
+      paused?.text == "\(name(.whisper)) is paused at 30%.",
+      "a paused pick that will be used needs no tail")
 
     let failed = P.nextLine(
       facts(
@@ -289,7 +290,8 @@ struct SpeechModelPageTests {
     let stopped = facts(
       selected: .cohereLarge, [.cohereLarge: .failed(.needsSpace(bytes: 1), saved: 80)])
     #expect(P.footer(stopped).offersRemove && P.canRemove(stopped), "no way to free the disk")
-    #expect(!P.canRemove(facts(selected: .cohereLarge, [.cohereLarge: .failed(.noInternet, saved: 0)])))
+    #expect(
+      !P.canRemove(facts(selected: .cohereLarge, [.cohereLarge: .failed(.noInternet, saved: 0)])))
   }
 
   @Test("Remove asks with what it frees, or what stops working")
@@ -337,21 +339,25 @@ struct SpeechModelPageTests {
   func deliveryInstalls() {
     #expect(
       P.install(
-        installed: true, removing: false, delivery: .notReady, lastPercent: nil, freeBytes: nil)
+        installed: true, removing: false, delivery: .notReady, savedPercent: nil, freeBytes: nil)
         == .ready)
     #expect(
       P.install(
-        installed: true, removing: true, delivery: .notReady, lastPercent: nil, freeBytes: nil)
+        installed: true, removing: true, delivery: .notReady, savedPercent: nil, freeBytes: nil)
         == .notDownloaded, "a model being removed is never shown as on this Mac")
     #expect(
       P.install(
         installed: false, removing: false,
         delivery: .downloading(fractionCompleted: 0.426, bytesWritten: 1, totalBytes: 2),
-        lastPercent: nil, freeBytes: nil) == .downloading(percent: 42))
+        savedPercent: nil, freeBytes: nil) == .downloading(percent: 42))
     #expect(
       P.install(
-        installed: false, removing: false, delivery: .cancelled(resumable: true), lastPercent: 37,
+        installed: false, removing: false, delivery: .cancelled(resumable: true), savedPercent: 37,
         freeBytes: nil) == .paused(percent: 37))
+    #expect(
+      P.install(
+        installed: false, removing: false, delivery: .notReady, savedPercent: 37, freeBytes: nil)
+        == .paused(percent: 37), "a relaunch hid the saved part")
     let disk = DeliveryFailure(reason: .insufficientDisk, requiredBytes: 1000)
     #expect(P.failure(disk, freeBytes: 400) == .needsSpace(bytes: 600))
     #expect(P.failure(disk, freeBytes: 1000) == .enoughSpaceNow)
@@ -360,7 +366,7 @@ struct SpeechModelPageTests {
       P.failure(DeliveryFailure(reason: .integrityMismatch), freeBytes: 0) == .connectionLost)
     #expect(
       P.install(
-        whisper: .error("x"), failure: disk, removing: false, lastPercent: 10, freeBytes: 400)
+        whisper: .error("x"), failure: disk, removing: false, savedPercent: 10, freeBytes: 400)
         == .failed(.needsSpace(bytes: 600), saved: 10), "Whisper hid a full disk")
   }
 }
