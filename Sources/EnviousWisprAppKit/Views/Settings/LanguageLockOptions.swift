@@ -252,7 +252,10 @@ enum LanguageLockOptions {
   static var speechCapabilities: SpeechLanguageCapabilities {
     SpeechLanguageCapabilities(
       parakeet: (lockableCodes(for: .parakeet) ?? []).subtracting(parakeetAdviceExclusions),
-      whisper: lockableCodes(for: .whisper))
+      whisper: lockableCodes(for: .whisper),
+      // #5414: both Cohere sizes know the same languages; whether this Mac offers Cohere at all
+      // is the recommender's `isOffered`, not this set.
+      cohere: lockableCodes(for: .cohere) ?? [])
   }
 
   /// Languages the Fast engine can be locked to but writes badly, so the engine ADVICE (first-run

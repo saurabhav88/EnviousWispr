@@ -16,8 +16,8 @@ import Testing
 struct OnboardingReadinessReaderTests {
   @MainActor
   final class Facts {
-    var admitted: Set<ASRBackendType> = [.parakeet, .whisper]
-    var engine: (selected: ASRBackendType, readiness: ASREngineReadiness) = (.parakeet, .ready)
+    var admitted: Set<SpeechModelID> = [.parakeet, .whisper]
+    var engine: (selected: SpeechModelID, readiness: ASREngineReadiness) = (.parakeet, .ready)
     var local: [LocalPolishModelID: OnboardingLocalPolishState] = [:]
     var afm: AppleIntelligenceSetupState = .available
     var cloud: OnboardingCloudEvidence?
@@ -42,7 +42,7 @@ struct OnboardingReadinessReaderTests {
   }
 
   private static func choices(
-    _ speech: ASRBackendType?, _ polish: String?, cloud: (LLMProvider, String)? = nil
+    _ speech: SpeechModelID?, _ polish: String?, cloud: (LLMProvider, String)? = nil
   ) -> OnboardingChoices {
     var c = OnboardingChoices()
     c.speech = speech

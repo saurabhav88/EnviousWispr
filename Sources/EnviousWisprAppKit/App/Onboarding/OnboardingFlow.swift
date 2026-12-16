@@ -11,7 +11,9 @@ enum OnboardingStep: String, Codable, CaseIterable, Sendable {
 /// What the person chose so far. Choices only: no keys, transcripts, grants or readiness.
 struct OnboardingChoices: Codable, Equatable, Sendable {
   var languageMode: LanguageMode?
-  var speech: ASRBackendType?
+  /// #5414: the speech MODEL. Checkpoints written before #5414 stored the engine family
+  /// ("parakeet", "whisper"), which are the same raw values, so they still open.
+  var speech: SpeechModelID?
   /// A Setup rules polish id ("eg1.mini", "s1mini", "appleIntelligence"), "cloud" for a provider
   /// key, or `OnboardingChoices.polishOff` after Skip AI polish.
   var polish: String?
@@ -29,11 +31,29 @@ struct OnboardingChoices: Codable, Equatable, Sendable {
   }
 }
 
+extension OnboardingChoices {
+  private enum CodingKeys: String, CodingKey {
+    case languageMode, speech, polish, cloudProvider, cloudModel
+  }
+
+  /// #5414: the speech value is read through `SpeechModelID(stored:)`, so an older stored family
+  /// spelling opens as its model and an unknown value reads as no pick (the recommendation then
+  /// applies) instead of failing the whole checkpoint.
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    languageMode = try c.decodeIfPresent(LanguageMode.self, forKey: .languageMode)
+    speech = try c.decodeIfPresent(String.self, forKey: .speech).flatMap(SpeechModelID.init(stored:))
+    polish = try c.decodeIfPresent(String.self, forKey: .polish)
+    cloudProvider = try c.decodeIfPresent(LLMProvider.self, forKey: .cloudProvider)
+    cloudModel = try c.decodeIfPresent(String.self, forKey: .cloudModel)
+  }
+}
+
 /// Readiness facts for ONE selection, measured by C2's live owners (delivery, warm engine,
 /// polish runtime, AFM availability, key check, permissions). A fact for another selection is
 /// ignored, so readiness can never be attributed to a previous choice (plan §3.4, T4).
 struct OnboardingReadiness: Equatable, Sendable {
-  var speech: ASRBackendType?
+  var speech: SpeechModelID?
   var polish: String?
   /// For a cloud pick: the provider and model the key check passed for.
   var cloudProvider: LLMProvider?
@@ -90,7 +110,7 @@ enum OnboardingPracticeOutcome: String, Codable, Equatable, Sendable {
 /// rules version that did not produce it. The AI polish cards and the Apple Intelligence state
 /// they were ordered for come from that same read (D3a, plan M77), so the screen never re-ranks.
 struct OnboardingRecommended: Equatable, Sendable {
-  var speech: ASRBackendType = .parakeet
+  var speech: SpeechModelID = .parakeet
   var polish: String = "eg1.mini"
   var rulesVersion: String = ""
   /// The recommender's two AI polish cards, in screen order, with labels and preselection.
@@ -111,6 +131,10 @@ struct OnboardingFlowState: Equatable, Sendable {
   /// matches the current pick, Practice runs with basic cleanup instead of waiting for that model
   /// (`isReadyForPractice`). Set only by `skipAheadAccepted`; cleared when the polish pick changes.
   var deferredPolish: String?
+  /// #5414: Compare was opened from Downloads' full-disk card ("Choose another speech model").
+  /// While set, Compare offers only models that fit, its Back returns to Downloads and a pick
+  /// starts that model's download and returns to Downloads without asking about AI polish again.
+  var choosingForSpace = false
 
   var canInspectDownloads: Bool {
     Self.downloadOrigins.contains(step)
@@ -163,7 +187,9 @@ enum OnboardingEvent: Equatable, Sendable {
   case back
   case chooseLanguage(LanguageMode)
   case compareSpeech
-  case chooseSpeech(ASRBackendType)
+  case chooseSpeech(SpeechModelID)
+  /// #5414: Downloads' "Choose another speech model" after a full disk: Compare in full-disk mode.
+  case chooseAnotherSpeech
   case seeAllPolish
   case choosePolish(String)
   /// A cloud pick names its provider and model (polishSeeAll's cloud tab).
@@ -194,7 +220,7 @@ enum OnboardingEvent: Equatable, Sendable {
 enum OnboardingEffect: Equatable, Sendable {
   /// Write the checkpoint BEFORE presenting the new step.
   case persistCheckpoint
-  case startSpeechDownload(ASRBackendType)
+  case startSpeechDownload(SpeechModelID)
   case startPolishDownload(String)
   /// Record the practice outcome before completion.
   case recordPracticeOutcome(OnboardingPracticeOutcome)
@@ -246,12 +272,18 @@ enum OnboardingFlow {
     var s = state
     func move(_ step: OnboardingStep, _ extra: [OnboardingEffect] = []) -> OnboardingTransition {
       s.step = step
+      if step != .speechCompare { s.choosingForSpace = false }
       return OnboardingTransition(state: s, outcome: .moved, effects: [.persistCheckpoint] + extra)
     }
-    func chooseSpeech(_ engine: ASRBackendType) -> OnboardingTransition {
-      if s.choices.speech != engine { s.readiness.clearSpeech() }
-      s.choices.speech = engine
-      return finishRecovery(or: .polishIntro, effects: [.startSpeechDownload(engine)])
+    func chooseSpeech(_ model: SpeechModelID) -> OnboardingTransition {
+      if s.choices.speech != model { s.readiness.clearSpeech() }
+      s.choices.speech = model
+      if s.choosingForSpace {
+        // Full-disk mode: back to Downloads; the polish pick already stands.
+        s.choosingForSpace = false
+        return move(.downloads, [.startSpeechDownload(model)])
+      }
+      return finishRecovery(or: .polishIntro, effects: [.startSpeechDownload(model)])
     }
     func choosePolish(_ id: String) -> OnboardingTransition {
       if s.choices.polish != id { s.readiness.clearPolish() }
@@ -329,6 +361,10 @@ enum OnboardingFlow {
     }
 
     if event == .back {
+      if state.step == .speechCompare, state.choosingForSpace {
+        s.choosingForSpace = false
+        return move(.downloads)
+      }
       if state.recoveringReadiness,
         [.speechPick, .polishPick, .permissions].contains(state.step)
       {
@@ -389,6 +425,10 @@ enum OnboardingFlow {
     case (.downloads, .changeSpeech):
       s.downloadsReturn = nil
       return move(.speechPick)
+    case (.downloads, .chooseAnotherSpeech):
+      // Downloads' origin stays, so returning to Downloads keeps its way back.
+      s.choosingForSpace = true
+      return move(.speechCompare)
     case (.downloads, .next): return move(.permissions)
 
     case (.permissions, .next):

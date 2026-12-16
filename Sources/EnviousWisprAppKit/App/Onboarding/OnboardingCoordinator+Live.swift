@@ -59,7 +59,7 @@ extension OnboardingCoordinator.Dependencies {
     let recommendation = { (language: LanguageMode?) in
       SetupAdvice.recommendation(
         languageMode: language ?? settings.languageMode, appleIntelligence: appleIntelligence(),
-        capabilities: OnboardingLiveMapping.speechCapabilities,
+        capabilities: LanguageLockOptions.speechCapabilities,
         isOffered: { $0.family != .cohere || CohereModels.isOffered })
     }
     return Self(
@@ -124,11 +124,11 @@ extension OnboardingCoordinator.Dependencies {
       acquireSleepAssertion: { sleepAssertion.acquire() },
       releaseSleepAssertion: { sleepAssertion.release() },
       now: { Date() },
-      warmEngine: { engine in
-        // Only the engine the person picked, once it is the loaded one and no switch runs: the
-        // captured driver is then that engine's.
+      warmEngine: { model in
+        // Only the model the person picked, once it is the loaded one and no switch runs: the
+        // captured driver is then that model's (Cohere Large and Small are different models).
         let status = owners.engineCoordinator.status
-        guard status.selected.family == engine, status.active.family == engine, status.switchPhase == .idle
+        guard status.selected == model, status.active == model, status.switchPhase == .idle
         else { return nil }
         let warmup = owners.dictationRuntime.onboardingWarmup()
         #if DEBUG
@@ -276,7 +276,9 @@ enum OnboardingLiveMapping {
     switch model {
     case .speech(.parakeet): return parakeet
     case .speech(.whisper): return whisper
-    case .speech(.cohere): return nil  // Setup offers Cohere in phase 5 (#5414).
+    // #5414: pinned to the delivery manifests by `SpeechModelTable`'s own test.
+    case .speech(.cohereLarge): return SpeechModelTable.cohereLargeDownloadBytes
+    case .speech(.cohereSmall): return SpeechModelTable.cohereSmallDownloadBytes
     case .polish(let id):
       if let size = id.size { return egOne[size] }
       return id.provider == .s1Mini ? s1Mini : nil
@@ -294,7 +296,7 @@ enum OnboardingLiveMapping {
   static func savedChoices(_ settings: SettingsManager) -> OnboardingChoices {
     var choices = OnboardingChoices()
     choices.languageMode = settings.languageMode
-    choices.speech = settings.selectedBackend
+    choices.speech = settings.selectedSpeechModel
     switch settings.llmProvider {
     case .none: choices.polish = OnboardingChoices.polishOff
     case .openAI, .gemini, .claude:
@@ -309,28 +311,10 @@ enum OnboardingLiveMapping {
     return choices
   }
 
-  /// TEMPORARY BOUNDARY (#5414 chunk 5E): Setup's screens, coordinator and downloads still hold
-  /// two engines, so the recommender's model becomes a Setup engine here. A Cohere suggestion
-  /// becomes what Setup suggested before Cohere: the Cohere row comes after Parakeet's in the
-  /// rules, so a Cohere pick means Parakeet does not speak the language, and today's answer there
-  /// is Whisper. The Setup-screens writer deletes this function and `speechCapabilities` below
-  /// once Setup handles `SpeechModelID`.
-  static func setupEngine(for model: SpeechModelID) -> ASRBackendType {
-    model.family == .cohere ? .whisper : model.family
-  }
-
-  /// The engines' languages for advice, plus Cohere's (`LanguageLockOptions.speechCapabilities`
-  /// does not carry them yet).
-  static var speechCapabilities: SpeechLanguageCapabilities {
-    let base = LanguageLockOptions.speechCapabilities
-    return SpeechLanguageCapabilities(
-      parakeet: base.parakeet, whisper: base.whisper, cohere: CohereLanguages.codes)
-  }
-
   /// The advice a Setup visit holds, every field from this one read (plan M71, M77).
   static func recommended(_ advice: SetupRecommendation) -> OnboardingRecommended {
     OnboardingRecommended(
-      speech: setupEngine(for: advice.speech), polish: preselectedPolish(advice),
+      speech: advice.speech, polish: preselectedPolish(advice),
       rulesVersion: advice.rulesVersion,
       polishCards: advice.polishCards, appleIntelligence: advice.appleIntelligence)
   }
@@ -421,6 +405,10 @@ enum OnboardingLiveMapping {
     if case .admitted = delivery.parakeetState { facts.append("parakeet:installed") }
     facts.append("parakeet:retry=\(delivery.parakeetNeedsExplicitRetry)")
     if case .ready = owners.whisperSetup.setupState { facts.append("whisper:installed") }
+    // #5414: each Cohere size's install, so its download end re-reads readiness.
+    for model in CohereModels.models where owners.speechModels.cohere.installed(model) == true {
+      facts.append("\(model.rawValue):installed")
+    }
     let status = owners.engineCoordinator.status
     facts.append("engine:\(status.selected.rawValue):\(status.selectedReadiness)")
     if let polish = choices.polish, let model = OnboardingDownloads.localModel(forPolish: polish),

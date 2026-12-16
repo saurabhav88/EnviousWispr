@@ -145,7 +145,7 @@ final class SetupScreenModel {
 
   /// Speech pick/Compare's pending engine (D2, M76): a UI selection only, alive while the flow
   /// stays on those two screens with the same language; never a choice until "Use <model>".
-  private(set) var speechDraft: ASRBackendType?
+  private(set) var speechDraft: SpeechModelID?
   /// Owner facts the screens show, injected by the presenter (names, sizes, rechecks).
   @ObservationIgnored var sources = SetupScreenSources() {
     // A model made over a restored See all opens its committed cloud pick on Cloud once the
@@ -153,9 +153,9 @@ final class SetupScreenModel {
     didSet { if cloudPanel == nil { openSeeAll() } }
   }
 
-  func setSpeechDraft(_ engine: ASRBackendType) {
+  func setSpeechDraft(_ model: SpeechModelID) {
     guard state.step == .speechPick || state.step == .speechCompare else { return }
-    speechDraft = engine
+    speechDraft = model
   }
 
   /// AI polish pick/See all's pending model (D3a, M77): a UI selection only, alive while the flow
@@ -332,6 +332,14 @@ struct SetupScreenSources {
   var practice: SetupPracticeSources?
   var practiceProgress: SetupPracticeProgress?
   var reportStarted: (@MainActor () -> Void)?
+  /// #5414: whether choosing this speech model instead would pass the live disk check
+  /// (`OnboardingCoordinator.fitsOnDisk`). nil (render fixtures): every model fits.
+  var speechFitsOnDisk: (@MainActor (SpeechModelID) -> Bool)?
+  /// #5414: the memory Setup's advice reads, in GiB, for Cohere Large's "May slow down this
+  /// Mac". The live source follows the DEBUG profile like the recommendation does.
+  var adviceMemoryGiB: @MainActor () -> Int = {
+    Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824)
+  }
 }
 
 /// The two permissions' owners for Setup's Permissions screen (#4528 D4b, plan M81).

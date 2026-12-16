@@ -75,18 +75,18 @@ enum OnboardingDownloadPhase: Equatable, Sendable {
 /// bytes, process, retry policy or transfer: those stay with their owners.
 @MainActor
 struct OnboardingDownloadOwners {
-  var speechDeliveryEnabled: (ASRBackendType) -> Bool
-  var speechInstalled: (ASRBackendType) async -> Bool
-  var writeSelectedBackend: (ASRBackendType) -> Void
-  /// The engine currently picked (`settings.selectedBackend`), re-read after every await.
-  var selectedBackend: () -> ASRBackendType
+  var speechDeliveryEnabled: (SpeechModelID) -> Bool
+  var speechInstalled: (SpeechModelID) async -> Bool
+  var writeSelectedModel: (SpeechModelID) -> Void
+  /// The model currently picked (`settings.selectedSpeechModel`), re-read after every await.
+  var selectedModel: () -> SpeechModelID
   /// The owner's own accept/refuse answer (plan M49); never inferred from calling it.
-  var requestSpeech: (ASRBackendType) async -> OnboardingSpeechRequestAnswer
-  var cancelSpeech: (ASRBackendType) -> Void
+  var requestSpeech: (SpeechModelID) async -> OnboardingSpeechRequestAnswer
+  var cancelSpeech: (SpeechModelID) -> Void
   /// Clears an owner-recorded block (Parakeet's spent attempt budget) before a Retry; false
   /// when the owner refused to clear it.
-  var clearSpeechBlock: (ASRBackendType) -> Bool
-  var speechPhase: (ASRBackendType) -> OnboardingDownloadPhase
+  var clearSpeechBlock: (SpeechModelID) -> Bool
+  var speechPhase: (SpeechModelID) -> OnboardingDownloadPhase
 
   var writePolishSelection: (LocalPolishModelID) -> Void
   var polishPhase: (LocalPolishModelID) -> OnboardingDownloadPhase
@@ -98,7 +98,7 @@ struct OnboardingDownloadOwners {
   /// #4845: false only for an update that stopped with nothing to resume.
   var polishResumable: (LocalPolishModelID) -> Bool = { _ in true }
   /// Whether this engine's owner answers a request only once the attempt ended (`.ended`).
-  var speechReportsEnd: (ASRBackendType) -> Bool = { _ in false }
+  var speechReportsEnd: (SpeechModelID) -> Bool = { _ in false }
 }
 
 /// Setup's download operations over the existing owners (#4528 chunk C2a).
@@ -120,12 +120,12 @@ struct OnboardingDownloads {
 
   /// Writes the pick FIRST, so the engine owner warms the chosen engine and never an older one
   /// (plan M6), then adopts an installed model or asks its owner for the download.
-  func startSpeech(_ engine: ASRBackendType) async -> OnboardingStart<ASRBackendType> {
-    owners.writeSelectedBackend(engine)
+  func startSpeech(_ engine: SpeechModelID) async -> OnboardingStart<SpeechModelID> {
+    owners.writeSelectedModel(engine)
     let installed = await owners.speechInstalled(engine)
     // The await released the main actor: the person may have picked another engine, or the
     // coordinator cancelled this start. Request nothing for an old pick.
-    guard !Task.isCancelled, owners.selectedBackend() == engine else {
+    guard !Task.isCancelled, owners.selectedModel() == engine else {
       return OnboardingStart(id: engine, answer: .superseded)
     }
     if installed { return OnboardingStart(id: engine, answer: .alreadyInstalled) }
@@ -141,12 +141,12 @@ struct OnboardingDownloads {
 
   /// Asks the owner whether the engine's model is on this Mac (for Parakeet this also records
   /// the upgrade-aware answer Setup's phase reads), before an installed-dependent decision.
-  func resolveSpeechInstalled(_ engine: ASRBackendType) async -> Bool {
+  func resolveSpeechInstalled(_ engine: SpeechModelID) async -> Bool {
     await owners.speechInstalled(engine)
   }
 
   /// Whether a request for this engine is answered with the attempt's end.
-  func speechReportsEnd(_ engine: ASRBackendType) -> Bool { owners.speechReportsEnd(engine) }
+  func speechReportsEnd(_ engine: SpeechModelID) -> Bool { owners.speechReportsEnd(engine) }
 
   /// Parakeet's typed attempt outcome as Setup's download result.
   static func result(of outcome: ModelDeliveryController.DeliveryOutcome)
@@ -159,18 +159,18 @@ struct OnboardingDownloads {
     }
   }
 
-  func cancelSpeech(_ engine: ASRBackendType) { owners.cancelSpeech(engine) }
+  func cancelSpeech(_ engine: SpeechModelID) { owners.cancelSpeech(engine) }
 
   /// Retry: clear the owner's recorded block, then the same start (the owner resumes partial
   /// bytes; single-flight joins a running fetch).
-  func retrySpeech(_ engine: ASRBackendType) async -> OnboardingStart<ASRBackendType> {
+  func retrySpeech(_ engine: SpeechModelID) async -> OnboardingStart<SpeechModelID> {
     guard owners.clearSpeechBlock(engine) else {
       return OnboardingStart(id: engine, answer: .refused)
     }
     return await startSpeech(engine)
   }
 
-  func speechPhase(_ engine: ASRBackendType) -> OnboardingDownloadPhase {
+  func speechPhase(_ engine: SpeechModelID) -> OnboardingDownloadPhase {
     owners.speechPhase(engine)
   }
 
@@ -285,37 +285,44 @@ extension OnboardingDownloadOwners {
     speechModels: SpeechModelLibrary, localPolish: LocalPolishRuntimeSet
   ) -> OnboardingDownloadOwners {
     OnboardingDownloadOwners(
-      speechDeliveryEnabled: { engine in speechModels.isDeliveryEnabled(engine) },
+      speechDeliveryEnabled: { model in speechModels.isDeliveryEnabled(model: model) },
       // #4578: the one installation fact (`SpeechModelLibrary`), read fresh when unknown.
-      speechInstalled: { engine in await speechModels.freshInstalled(engine) },
-      writeSelectedBackend: { engine in
-        if settings.selectedBackend != engine { settings.selectedBackend = engine }
+      speechInstalled: { model in await speechModels.freshInstalled(model: model) },
+      writeSelectedModel: { model in
+        if settings.selectedSpeechModel != model { settings.selectedSpeechModel = model }
       },
-      selectedBackend: { settings.selectedBackend },
-      requestSpeech: { engine in
-        switch await speechModels.requestDownload(engine) {
+      selectedModel: { settings.selectedSpeechModel },
+      requestSpeech: { model in
+        switch await speechModels.requestDownload(model: model) {
         case .refused: return .refused
         case .accepted: return .accepted
         case .ended(let outcome): return .ended(OnboardingDownloads.result(of: outcome))
         }
       },
-      cancelSpeech: { engine in speechModels.cancelDownload(engine) },
-      clearSpeechBlock: { engine in
-        switch engine {
+      cancelSpeech: { model in speechModels.cancelDownload(model: model) },
+      clearSpeechBlock: { model in
+        switch model {
         case .parakeet: modelDelivery.retryParakeetUpgradeIfBlocked()
-        case .whisper, .cohere: true
+        case .whisper, .cohereLarge, .cohereSmall: true
         }
       },
-      speechPhase: { engine in
-        switch engine {
+      speechPhase: { model in
+        switch model {
         case .parakeet:
-          OnboardingDownloads.phase(
+          return OnboardingDownloads.phase(
             parakeet: modelDelivery.parakeetState,
             needsExplicitRetry: modelDelivery.parakeetNeedsExplicitRetry,
             usable: speechModels.installedSnapshot(.parakeet))
-        case .whisper: OnboardingDownloads.phase(whisper: whisperSetup.setupState)
-        // Setup offers Cohere in phase 5 (#5414).
-        case .cohere: .unavailable
+        case .whisper: return OnboardingDownloads.phase(whisper: whisperSetup.setupState)
+        case .cohereLarge, .cohereSmall:
+          // #5414: not offered on this macOS (14): never a download Setup can start.
+          guard CohereModels.isOffered, let facts = speechModels.cohere.facts[model] else {
+            return .unavailable
+          }
+          // Same delivery state type as Parakeet's handle, read the same way.
+          return OnboardingDownloads.phase(
+            parakeet: facts.delivery, needsExplicitRetry: false,
+            usable: speechModels.installedSnapshot(model: model))
         }
       },
       writePolishSelection: { model in
@@ -348,11 +355,12 @@ extension OnboardingDownloadOwners {
         else { return true }
         return false
       },
-      // Parakeet's request answers with the attempt's `DeliveryOutcome`; Whisper's only accepts.
-      speechReportsEnd: { engine in
-        switch engine {
-        case .parakeet: true
-        case .whisper, .cohere: false
+      // Parakeet's and Cohere's requests answer with the attempt's `DeliveryOutcome`; Whisper's
+      // only accepts.
+      speechReportsEnd: { model in
+        switch model {
+        case .parakeet, .cohereLarge, .cohereSmall: true
+        case .whisper: false
         }
       })
   }

@@ -318,7 +318,8 @@
 
     /// The button events Setup's screens send. Readiness is never sendable: it is measured live.
     static let sendableEvents = [
-      "next", "back", "chooseLanguage", "compareSpeech", "chooseSpeech", "seeAllPolish",
+      "next", "back", "chooseLanguage", "compareSpeech", "chooseSpeech", "chooseAnotherSpeech",
+      "seeAllPolish",
       "choosePolish", "chooseCloud", "skipPolish", "turnPolishOn", "continueWithoutPolish",
       "reviewPermissions", "practiceSucceeded", "skipPractice", "filmFinished", "skipFilm",
       "skipAhead", "keepWaiting",
@@ -333,6 +334,7 @@
       case "next": return .success(.next)
       case "back": return .success(.back)
       case "compareSpeech": return .success(.compareSpeech)
+      case "chooseAnotherSpeech": return .success(.chooseAnotherSpeech)
       case "seeAllPolish": return .success(.seeAllPolish)
       case "skipPolish": return .success(.skipPolish)
       case "turnPolishOn": return .success(.turnPolishOn)
@@ -351,10 +353,12 @@
         guard LanguageTypes.isSupported(value) else { return .failure("unsupported language \(value)") }
         return .success(.chooseLanguage(.locked(value)))
       case "chooseSpeech":
-        guard let value, let engine = ASRBackendType(rawValue: value) else {
-          return .failure("chooseSpeech needs value parakeet or whisper")
+        let models = SpeechModelTable.offeredRows.map(\.model)
+        guard let value, let model = SpeechModelID(rawValue: value), models.contains(model) else {
+          return .failure(
+            "chooseSpeech needs one of: \(models.map(\.rawValue).joined(separator: ", "))")
         }
-        return .success(.chooseSpeech(engine))
+        return .success(.chooseSpeech(model))
       case "choosePolish":
         // Only the cards Setup shows (registered pick ids); off and cloud have their own events.
         guard let value, SetupRules.registeredPolish[value] != nil else {
@@ -405,6 +409,7 @@
         out["readyForPractice"] = state.isReadyForPractice
         out["practiceUsable"] = coordinator.isPracticeUsable
         out["block"] = coordinator.block.map(Self.block) ?? NSNull()
+        out["choosingForSpace"] = state.choosingForSpace
         out["lastRefusal"] = coordinator.lastRefusal ?? NSNull()
         out["networkSlow"] = session?.runtime.isNetworkSlow ?? false
         out["countingDown"] = session?.runtime.isCountingDown ?? false
@@ -514,7 +519,7 @@
     /// anything: choosing a model starts its download, so the CLI harness finds what is already
     /// on this Mac here (I1, plan M69).
     static func catalog(_ phases: (OnboardingChoices) -> [String: Any]) -> [String: Any] {
-      let engines: [ASRBackendType] = [.parakeet, .whisper]
+      let engines = SpeechModelTable.offeredRows.map(\.model)
       let polish = SetupRules.registeredPolish.keys.sorted()
         .filter { OnboardingDownloads.localModel(forPolish: $0) != nil }
       return [

@@ -18,6 +18,9 @@ enum SetupGate {
   /// both-download Retry/Cancel are the shared row (`sharedControls`).
   enum CardAction: Equatable {
     case retryWarmup, retryPolish, turnPolishOn, changePolish
+    /// #5414: the full-disk card's Try again (approved design), which rechecks the space and
+    /// starts both current downloads again: the same action as the shared Try again.
+    case retryDownloads
   }
 
   struct Card: Equatable, Identifiable {
@@ -49,8 +52,8 @@ enum SetupGate {
 
   /// Names and sizes from the owners, supplied by the screen (never literals here).
   struct Names {
-    var speech: (ASRBackendType) -> String
-    var speechBytes: (ASRBackendType) -> Int64?
+    var speech: (SpeechModelID) -> String
+    var speechBytes: (SpeechModelID) -> Int64?
     var polish: (String) -> String
     var polishBytes: (String) -> Int64?
     var cloudProvider: String?
@@ -58,10 +61,13 @@ enum SetupGate {
 
   // MARK: Problems
 
-  enum Problem: Equatable { case disk(needed: Int64), download, engine, polish }
+  /// `disk` carries the live preflight's numbers (missing downloads × 1.2, and free space).
+  enum Problem: Equatable { case disk(needed: Int64, free: Int64), download, engine, polish }
 
   static func problem(_ p: OnboardingDownloadsPresentation, screen: Screen) -> Problem? {
-    if case .insufficientDisk(let needed, _)? = p.block { return .disk(needed: needed) }
+    if case .insufficientDisk(let needed, let free)? = p.block {
+      return .disk(needed: needed, free: free)
+    }
     if p.block != nil || stopped(p.speechPhase) || p.polishPreparation == .downloadStopped {
       return .download
     }
@@ -78,7 +84,11 @@ enum SetupGate {
   }
 
   /// Both downloads at once, never inside one card.
-  static func sharedControls(_ p: OnboardingDownloadsPresentation) -> [SharedControl] {
+  static func sharedControls(
+    _ p: OnboardingDownloadsPresentation, screen: Screen = .gettingReady
+  ) -> [SharedControl] {
+    // #5414: on Downloads the full-disk card carries its own Try again (approved design).
+    if screen == .downloads, case .disk? = problem(p, screen: screen) { return [] }
     if p.block != nil || stopped(p.speechPhase) || p.polishPreparation == .downloadStopped {
       return [.retryDownloads]
     }
@@ -104,7 +114,10 @@ enum SetupGate {
     switch problem(p, screen: screen) {
     case .disk?:
       return String(
-        localized: "Free up space to continue", comment: "Setup Downloads title: disk short.")
+        localized: "Not enough space",
+        comment:
+          "Setup speech compare: warning under a model too big for the free space; also the Setup Downloads title when the disk is full."
+      )
     case .download?:
       return String(
         localized: "Resume your download", comment: "Setup Downloads title: a download stopped.")
@@ -164,16 +177,20 @@ enum SetupGate {
   }
 
   static func subtitle(
-    _ p: OnboardingDownloadsPresentation, screen: Screen, secondsLeft: Double? = nil
+    _ p: OnboardingDownloadsPresentation, screen: Screen, secondsLeft: Double? = nil,
+    names: Names? = nil
   ) -> String {
     switch problem(p, screen: screen) {
-    case .disk(let needed)?:
-      let size = EGOneSizeCardCopy.byteCount(needed)
+    case .disk(let needed, let free)?:
+      // #5414: every number from the live preflight (the missing downloads × 1.2, the Mac's
+      // free space); the name is the speech model the person chose.
+      let name = p.speech.flatMap { names?.speech($0) } ?? ""
       return String(
         localized:
-          "This Mac needs \(size) free for these downloads.\nMake room, then press Try again.",
+          "\(name) needs \(EGOneSizeCardCopy.byteCount(needed)). This Mac has \(EGOneSizeCardCopy.byteCount(free)) free.\nFree up \(shortText(needed: needed, free: free)) more, then press Try again.",
         comment:
-          "Setup Downloads subtitle: disk short. %@ is the measured space needed, such as 2.4 GB.")
+          "Setup Downloads subtitle: disk short. 1: model name, 2: space needed, 3: free space, 4: space still to free. Try again is the button."
+      )
     case .download?:
       return String(
         localized:
@@ -247,19 +264,24 @@ enum SetupGate {
   }
 
   static func speechCard(
-    _ p: OnboardingDownloadsPresentation, speech: ASRBackendType, screen: Screen, names: Names
+    _ p: OnboardingDownloadsPresentation, speech: SpeechModelID, screen: Screen, names: Names
   ) -> Card {
     let eyebrow = String(localized: "Speech model", comment: "Setup Downloads card eyebrow.")
     var card = Card(
       id: "speech", eyebrow: eyebrow, name: names.speech(speech), tone: .working,
       status: gettingStarted, percent: nil, fraction: nil, showsBar: true, indeterminate: true,
       action: nil, actionTitle: nil)
-    if case .insufficientDisk(let needed, _)? = p.block {
+    if case .insufficientDisk(let needed, let free)? = p.block {
       card.tone = .error
       card.status = String(
-        localized: "Needs about \(EGOneSizeCardCopy.byteCount(needed)) of free space.",
-        comment: "Setup Downloads card: disk short. %@ is the measured space needed.")
+        localized: "Free up \(shortText(needed: needed, free: free)) more to download.",
+        comment:
+          "Setup Downloads card: disk short. %@ is the space still to free, such as 0.4 GB.")
       card.showsBar = false
+      if screen == .downloads {
+        card.action = .retryDownloads
+        card.actionTitle = tryAgain
+      }
       return card
     }
     switch p.speechPhase {
@@ -522,6 +544,23 @@ enum SetupGate {
   static let ratherNotWaitLabel = String(
     localized: "Rather not wait? Skip ahead",
     comment: "Setup Getting ready: VoiceOver label of the one-line Skip ahead button.")
+
+  // MARK: Full disk (#5414)
+
+  /// The space still to free: the measured need minus the measured free space, never below 1 MB.
+  static func shortText(needed: Int64, free: Int64) -> String {
+    EGOneSizeCardCopy.byteCount(max(needed - free, 1_000_000))
+  }
+
+  /// Downloads offers "Choose another speech model" only after a full disk, and only when some
+  /// other model that knows the language passes the same live disk check (`fits`).
+  static func offersAnotherSpeechModel(
+    _ p: OnboardingDownloadsPresentation, models: [SpeechModelID], language: LanguageMode?,
+    fits: (SpeechModelID) -> Bool
+  ) -> Bool {
+    guard case .disk? = problem(p, screen: .downloads) else { return false }
+    return models.contains { $0 != p.speech && SetupSpeech.supports($0, language) && fits($0) }
+  }
 
   // MARK: Shared words
 

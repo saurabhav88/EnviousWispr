@@ -38,7 +38,7 @@ struct OnboardingFlowTests {
     return r
   }
 
-  private static func ready(speech: ASRBackendType, polish: String?) -> OnboardingReadiness {
+  private static func ready(speech: SpeechModelID, polish: String?) -> OnboardingReadiness {
     var r = granted()
     r.speech = speech
     r.speechInstalled = true
@@ -120,7 +120,7 @@ struct OnboardingFlowTests {
     var frontier = [start]
     // Every pick the event list can make, so practice opens whichever picks the walk reached.
     let picks: [String?] = ["eg1.mini", "appleIntelligence", OnboardingChoices.polishCloud, nil]
-    let readiness: [OnboardingEvent] = [ASRBackendType.parakeet, .whisper].flatMap { speech in
+    let readiness: [OnboardingEvent] = [SpeechModelID.parakeet, .whisper].flatMap { speech in
       picks.map { .readinessChanged(Self.ready(speech: speech, polish: $0)) }
     }
     let events = Self.allEvents + readiness
