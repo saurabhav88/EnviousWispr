@@ -230,6 +230,28 @@ enum DictationRuntimeFixtures {
       ))
   }
 
+  /// #5414: the Cohere driver over a backend with no model.
+  static func makeCohereDriver(
+    audioCapture: any AudioCaptureInterface, store: TranscriptStore
+  ) -> KernelDictationDriver {
+    KernelDictationDriverFactory.makeForCohere(
+      inputs: .init(
+        audioCapture: audioCapture,
+        cohereBackend: makeCohereBackendWithoutModel(),
+        vadSignalSource: KernelDictationDriverFactory.makeSharedVADSignalSource(
+          audioCapture: audioCapture),
+        historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: store),
+        keychainManager: KeychainManager(),
+        localPolishers: .llamaForTests,
+        captureTelemetry: CaptureTelemetryState(),
+        pasteCompletionRegistry: PasteCompletionRegistry(),
+        engineMutationScope: .alwaysAllowedForTesting,
+        vendorDecodeOccupancy: VendorDecodeOccupancy(),
+        cohereModelIdentity: { _ in nil },
+        revealPatience: PasteRevealPatience(), snippetStartup: .alreadyReady
+      ))
+  }
+
   static func captureStallContext(sessionID: UInt64) -> CaptureStallContext {
     CaptureStallContext(
       sessionID: sessionID,

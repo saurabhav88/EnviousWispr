@@ -1040,4 +1040,106 @@ final class AsyncLatch {
 final class MutableBox<T> {
   var value: T
   init(_ value: T) { self.value = value }
+
+  // MARK: - Cohere (#5414 §3.7)
+
+  /// A "Download & use" of `model` whose download succeeds at once.
+  private func downloadAndUse(
+    _ model: SpeechModelID, _ c: EngineCoordinator, _ fake: FakeEngineDeps
+  ) async {
+    await c.useAfterDownload(model) {
+      fake.cohereInstalled.insert(model)
+      return .ended(.admitted)
+    }
+  }
+
+  @Test("a download-and-use pick is saved only after its first good load")
+  func heldPickIsSavedAfterLoad() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    let loading = AsyncLatch()
+    let c = fake.makeStartedCoordinator()
+    _ = await enginePoll { c.status.active == .parakeet && !c.isSwitching }
+    fake.onWarmAwait = { await loading.wait() }
+
+    await downloadAndUse(.cohereLarge, c, fake)
+    #expect(await enginePoll { fake.active == .cohereLarge && fake.warmCount == 1 })
+    #expect(fake.savedSelections.isEmpty, "the old model stays saved while the new one loads")
+    #expect(fake.selected == .parakeet)
+
+    loading.release()
+    #expect(await enginePoll { fake.savedSelections == [.cohereLarge] })
+    #expect(c.heldPick == nil)
+  }
+
+  @Test("a download-and-use pick that does not load brings the old model back with one note")
+  func heldPickFailureGoesBack() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.warmOutcome[.cohere] = .failed(FakeWarmError.failed)
+    let c = fake.makeStartedCoordinator()
+
+    await downloadAndUse(.cohereSmall, c, fake)
+    #expect(
+      await enginePoll {
+        fake.switchHistory == [.cohereSmall, .parakeet] && fake.parakeetReadiness == .ready
+      })
+    #expect(fake.failedPicks == [.cohereSmall])
+    #expect(fake.savedSelections.isEmpty)
+    #expect(fake.selected == .parakeet)
+    #expect(c.heldPick == nil)
+  }
+
+  @Test("a pick made during the download wins over the downloading model")
+  func newerPickWinsOverDownload() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    let c = fake.makeStartedCoordinator()
+    await c.useAfterDownload(.cohereLarge) {
+      fake.selected = .whisper
+      c.personPickedModel()
+      fake.cohereInstalled.insert(.cohereLarge)
+      return .ended(.admitted)
+    }
+    #expect(await enginePoll { fake.active == .whisper && fake.whisperReadiness == .ready })
+    #expect(!fake.switchHistory.contains(.cohereLarge))
+    #expect(fake.savedSelections.isEmpty)
+  }
+
+  @Test("a download that ends without the model switches nothing")
+  func failedDownloadSwitchesNothing() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    let c = fake.makeStartedCoordinator()
+    await c.useAfterDownload(.cohereLarge) { .ended(.cancelled) }
+    #expect(c.heldPick == nil)
+    c.poke(.settingsChanged)
+    #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)
+  }
+
+  @Test("a language chosen during the download that the model does not know keeps the old model")
+  func unknownLanguageDropsHeldPick() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.knowsChosenLanguage = { $0.family != .cohere }
+    let c = fake.makeStartedCoordinator()
+    await downloadAndUse(.cohereLarge, c, fake)
+    #expect(await enginePoll { c.heldPick == nil })
+    #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)
+    #expect(fake.savedSelections.isEmpty)
+  }
+
+  @Test("Cohere Large to Cohere Small is a real switch, through park, size and unpark")
+  func cohereSizeChangeSwitches() async {
+    let fake = FakeEngineDeps(selected: .cohereLarge, active: .cohereLarge)
+    fake.cohereInstalled = [.cohereLarge, .cohereSmall]
+    fake.cohereReadiness = .ready
+    let probe = WhisperSwitchProbe()
+    fake.whisperSwitch = probe
+    let c = fake.makeStartedCoordinator()
+    fake.selected = .cohereSmall
+    #expect(!c.isSelectedModelActive)
+    c.personPickedModel()
+    #expect(await enginePoll { fake.active == .cohereSmall && fake.cohereReadiness == .ready })
+    #expect(
+      probe.events.filter { !$0.contains("model release") } == [
+        "park cohere", "switch cohere", "select cohere-small", "unpark cohere", "warm cohere",
+      ])
+    #expect(c.isSelectedModelActive)
+  }
 }

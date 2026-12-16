@@ -4214,31 +4214,28 @@ public final class TelemetryService {
   /// so it was deferred to the next idle/recording-start. Bypass, not a failure.
   public func settingsChangeBlocked(
     setting: String, requested: String, activeBackend: String,
-    reason: String, parakeetState: String, whisperState: String
+    reason: String, parakeetState: String, whisperState: String,
+    /// #5414: present only when a Cohere model is wanted or active.
+    cohereState: String? = nil
   ) {
+    var props = [
+      "setting": setting,
+      "requested": requested,
+      "active_backend": activeBackend,
+      "reason": reason,
+      "parakeet_state": parakeetState,
+      "whisper_state": whisperState,
+    ]
+    if let cohereState { props["cohere_state"] = cohereState }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
           name: "settings.change_blocked",
-          stringProps: [
-            "setting": setting,
-            "requested": requested,
-            "active_backend": activeBackend,
-            "reason": reason,
-            "parakeet_state": parakeetState,
-            "whisper_state": whisperState,
-          ]))
+          stringProps: props))
     #endif
     postHogLane.capture(
       "settings.change_blocked",
-      properties: [
-        "setting": setting,
-        "requested": requested,
-        "active_backend": activeBackend,
-        "reason": reason,
-        "parakeet_state": parakeetState,
-        "whisper_state": whisperState,
-      ])
+      properties: props)
   }
 
   /// Telemetry Bible Phase 2 (#1171): a settings change actually took effect.

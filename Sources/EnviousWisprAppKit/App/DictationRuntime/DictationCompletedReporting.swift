@@ -79,7 +79,10 @@ enum DictationCompletedReporting {
       // #3195: content-free; nil unless this take's live Apple polish completed.
       afmPrewarm: driver.lastAFMPrewarm,
       // #5109: `configured` / `skip_polish` frozen on the minted take; omitted when unknown.
-      polishIntent: concluded?.polishIntent?.rawValue)
+      polishIntent: concluded?.polishIntent?.rawValue,
+      // #5414: from the saved row itself, so a late report names this take's own model.
+      speechModel: transcript.speechModelRaw,
+      asrIncomplete: transcript.incompleteRaw)
   }
 
   private static func positive(_ value: Int?) -> Int? {

@@ -66,7 +66,7 @@ public struct RecordingSettingsSnapshot: Codable, Sendable, Equatable {
   /// possibly-non-English text.
   public let backendSupportsLanguageDetection: Bool
   /// The decode language the user had locked (or `.auto`).
-  public let languageMode: LanguageMode
+  public private(set) var languageMode: LanguageMode
   public let wordCorrectionEnabled: Bool
 
   /// Missing in snapshots from before learned fixes had their own switch.
@@ -194,6 +194,14 @@ public struct RecordingSettingsSnapshot: Codable, Sendable, Equatable {
   /// means OFF, the founder-directed default) and the recorded effective start words, re-validated
   /// because a spool is data read back from disk. Effective words are kept even when they equal
   /// today's default, so the captured vocabulary stays authoritative.
+  /// #5414 §3.8: the same settings with the language replaced, for a replay on an engine that
+  /// does not know the recorded lock.
+  package func with(languageMode: LanguageMode) -> RecordingSettingsSnapshot {
+    var copy = self
+    copy.languageMode = languageMode
+    return copy
+  }
+
   public var spokenPunctuationSettings: SpokenPunctuationSettings {
     SpokenPunctuationSettings(
       enabled: spokenPunctuationEnabled ?? false,

@@ -171,6 +171,8 @@ final class RecoveryCoordinator {
   /// of an in-flight switch (the symmetric direction: the coordinator defers a
   /// switch while recovery is active). Default no-switch keeps tests unchanged.
   var isEngineSwitching: () -> Bool = { false }
+  /// #5414: the active speech model, recorded in the settings snapshot of a new recording.
+  var activeSpeechModel: () -> SpeechModelID? = { nil }
 
   /// #1707 Phase 3 (§3.2), required capability (#1741) — wraps
   /// `EngineRecoveryGate.tryBeginRecovery()`/`endRecovery()`, constructed by
@@ -355,7 +357,8 @@ final class RecoveryCoordinator {
       englishSpelling: EnglishSpelling.effective(
         languageMode: languageMode, stored: settings.englishSpelling),
       // #3737: replayed at its record-time value.
-      casualModeEnabled: settings.casualModeEnabled)
+      casualModeEnabled: settings.casualModeEnabled,
+      speechModelRaw: activeSpeechModel()?.rawValue)
 
     // Constructing the store prepares the spool directory before the helper
     // opens the file at this path. #4930: that folder work runs off the main

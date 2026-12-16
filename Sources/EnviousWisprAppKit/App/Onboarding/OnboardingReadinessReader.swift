@@ -112,7 +112,7 @@ extension OnboardingReadinessSources {
       speechAdmitted: { engine in await speechModels.freshInstalled(engine) },
       engine: {
         let status = engineCoordinator.status
-        return (status.selected, status.selectedReadiness)
+        return (status.selected.family, status.selectedReadiness)
       },
       localPolish: { model in
         guard let runtime = localPolish.runtime(for: model) else { return nil }

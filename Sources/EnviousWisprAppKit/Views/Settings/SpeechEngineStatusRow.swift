@@ -301,7 +301,7 @@ struct SpeechEngineStatusRow: View {
   /// The warm in flight as Whisper's row sees it: nil on Parakeet's row.
   private var whisperWarmInFlight: ASRBackendType? {
     switch engine {
-    case .whisper: engineCoordinator?.status.warmInFlight
+    case .whisper: engineCoordinator?.status.warmInFlight?.family
     case .parakeet, .cohere: nil
     }
   }

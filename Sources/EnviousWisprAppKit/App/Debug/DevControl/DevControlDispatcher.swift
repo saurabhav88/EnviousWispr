@@ -725,13 +725,13 @@
         switchPhase = "failed"
         switchFailure = reason
       }
-      let driver = Self.project(statusSources.driverState(engine.active))
+      let driver = Self.project(statusSources.driverState(engine.active.family))
       var savedKeys: [String: Any] = [:]
       for provider in SavedKeyPresence.cloudProviders {
         savedKeys[provider.rawValue] = Self.project(statusSources.savedKeyState(provider))
       }
       return [
-        "selectedBackend": settings.selectedBackend.rawValue,
+        "selectedBackend": settings.selectedSpeechModel.rawValue,
         "engine": [
           "selected": engine.selected.rawValue,
           "active": engine.active.rawValue,
@@ -787,7 +787,7 @@
 
     /// The failure keeps its class only: `detail` and the failing source name are for the
     /// local log, not for a reply a script may print.
-    private static func project(_ state: DeliveryState) -> [String: Any] {
+    static func project(_ state: DeliveryState) -> [String: Any] {
       switch state {
       case .notReady:
         return ["state": "notReady"]

@@ -373,6 +373,31 @@ final class ModelDeliveryHome {
 
   private func notifyParakeetUsable() {
     for observer in parakeetUsableObservers { observer() }
+    speechModelUsabilityMayHaveChanged()
+  }
+
+  /// #5414 §3.10: the Word Check and Learn-from-edits downloads wait for a usable speech model,
+  /// whichever it is. Observers re-read `isSpeechModelUsable()`; a notification grants nothing.
+  private var speechModelUsableObservers: [@MainActor () -> Void] = []
+
+  func addSpeechModelUsableObserver(_ observer: @escaping @MainActor () -> Void) {
+    speechModelUsableObservers.append(observer)
+  }
+
+  /// Every input of `isSpeechModelUsable()` reports here: Parakeet's usability (above), and an
+  /// installation or selection change (the bootstrapper).
+  func speechModelUsabilityMayHaveChanged() {
+    for observer in speechModelUsableObservers { observer() }
+  }
+
+  /// Whether the SELECTED speech model is installed, assigned by the bootstrapper from the
+  /// speech-model library and the settings.
+  var isSelectedSpeechModelInstalled: @MainActor () async -> Bool = { false }
+
+  /// Parakeet is usable, or the selected speech model is installed.
+  func isSpeechModelUsable() async -> Bool {
+    if await isParakeetUsable() { return true }
+    return await isSelectedSpeechModelInstalled()
   }
 
   /// #3546 E12/E13: Settings' Cancel and Resume for the BACKGROUND upgrade.

@@ -141,7 +141,7 @@ final class WordCheckRuntime {
     guard let handle = delivery.wordCheckHandle else { return }
     // The controller replays each identity's current state to a late observer.
     handle.observeState { [weak self] state in self?.deliveryStateChanged(state) }
-    delivery.addParakeetUsableObserver { [weak self] in
+    delivery.addSpeechModelUsableObserver { [weak self] in
       self?.refresh(trigger: .parakeetUsable)
     }
     delivery.onWordCheckLaunchProbeFinished = { [weak self] in
@@ -168,13 +168,13 @@ final class WordCheckRuntime {
     guard userInitiated || launchProbeFinished else { return }
     Task { [weak self] in
       guard let self else { return }
-      let parakeetUsable = await self.delivery.isParakeetUsable()
+      let speechModelUsable = await self.delivery.isSpeechModelUsable()
       self.decideFetch(
-        trigger: trigger, userInitiated: userInitiated, parakeetUsable: parakeetUsable)
+        trigger: trigger, userInitiated: userInitiated, speechModelUsable: speechModelUsable)
     }
   }
 
-  private func decideFetch(trigger: WordCheckResidencyPolicy.Trigger, userInitiated: Bool, parakeetUsable: Bool) {
+  private func decideFetch(trigger: WordCheckResidencyPolicy.Trigger, userInitiated: Bool, speechModelUsable: Bool) {
     guard let handle = delivery.wordCheckHandle else { return }
     let decision = WordCheckFetchPolicy.decide(
       .init(
@@ -182,7 +182,7 @@ final class WordCheckRuntime {
         learnedFixesEnabled: areLearnedFixesEnabled(),
         someEngineLacksOwnChecker: someEngineLacksOwnChecker(),
         onboardingComplete: isOnboardingComplete(),
-        parakeetUsable: parakeetUsable,
+        speechModelUsable: speechModelUsable,
         killSwitchOn: handle.isEnabled(),
         state: deliveryState,
         userInitiated: userInitiated || cancelledBecauseUnwanted))

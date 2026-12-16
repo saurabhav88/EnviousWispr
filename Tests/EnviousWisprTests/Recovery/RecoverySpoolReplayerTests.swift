@@ -131,11 +131,11 @@ struct RecoverySpoolReplayerTests {
   }
 
   /// Offline snapshot — no polish provider, deterministic chain.
-  private static func snapshot() -> RecordingSettingsSnapshot {
+  private static func snapshot(languageMode: LanguageMode = .auto) -> RecordingSettingsSnapshot {
     RecordingSettingsSnapshot(
       backendType: .parakeet,
       backendSupportsLanguageDetection: false,
-      languageMode: .auto,
+      languageMode: languageMode,
       wordCorrectionEnabled: false,
       fillerRemovalEnabled: false,
       emojiFormatterEnabled: false,
@@ -168,6 +168,7 @@ struct RecoverySpoolReplayerTests {
     onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     currentCloudModelList: @escaping @MainActor () -> CloudModelList? = { nil },
     activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
+    activeEngineFamily: (@MainActor () -> ASRBackendType)? = nil,
     spoolStoreProbe: (@Sendable () -> Void)? = nil,
     snippets: @escaping @MainActor () -> SnippetVocabulary = { .empty },
     snippetStartup: SnippetStartupGate = .alreadyReady
@@ -197,6 +198,7 @@ struct RecoverySpoolReplayerTests {
       onReplayWillTranscribe: onReplayWillTranscribe,
       onReplayFinished: onReplayFinished,
       activeEngineMissing: activeEngineMissing,
+      activeEngineFamily: activeEngineFamily,
       now: now,
       currentCloudModelList: currentCloudModelList,
       currentVocabulary: { (.empty, .empty) },
@@ -209,13 +211,15 @@ struct RecoverySpoolReplayerTests {
   }
 
   /// Write a real encrypted spool + store its key, so the replayer can decrypt it.
-  private static func seedSpool(_ h: Harness, id: String, samples: [Float]) async throws {
+  private static func seedSpool(
+    _ h: Harness, id: String, samples: [Float], languageMode: LanguageMode = .auto
+  ) async throws {
     let keyData = key()
     try h.keyStore.store(keyData: keyData, for: id)
     let cipher = RecoverySpoolCipher(mode: .aesGcm256, keyData: keyData)
     let writer = RecoverySpoolWriter(
       recoverySessionID: id, spoolURL: h.spoolStore.spoolURL(for: id),
-      cipher: cipher, settings: snapshot(), appVersion: "1.0.0",
+      cipher: cipher, settings: snapshot(languageMode: languageMode), appVersion: "1.0.0",
       createdAt: Date(timeIntervalSince1970: 0))
     writer.start()
     writer.append(samples)
@@ -350,6 +354,20 @@ struct RecoverySpoolReplayerTests {
   /// so a refresh during the replay cannot change the polish it ends with.
   /// #4578: when this fails, a crash replay on a Mac whose active engine was removed loads it
   /// (a missing Parakeet downloads) instead of ending through the terminal refusal.
+  @Test(
+    "a language lock the active engine does not know replays as Automatic",
+    arguments: [(ASRBackendType.cohere, nil), (.whisper, "ru")] as [(ASRBackendType, String?)])
+  func replayLanguageFollowsTheActiveEngine(family: ASRBackendType, expected: String?) async throws {
+    let h = Self.makeHarness(activeEngineFamily: { family })
+    h.asr.setInitialBackendType(family)
+    let id = "language-\(UUID().uuidString)"
+    try await Self.seedSpool(h, id: id, samples: [0.1, 0.2, 0.3], languageMode: .locked("ru"))
+    let outcome = await h.replayer.replay(recoverySessionID: id, isAborted: { false })
+    #expect(outcome == .recovered)
+    // The fake reports the language it was asked for, so a nil row means it was asked for none.
+    #expect(h.transcriptCoordinator.visibleTranscripts.first?.language == expected)
+  }
+
   @Test("a missing active engine ends the replay unrecoverable before any load")
   func missingEngineEndsBeforeLoad() async throws {
     var loads = 0

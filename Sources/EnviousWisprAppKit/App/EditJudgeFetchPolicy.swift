@@ -30,7 +30,7 @@ struct EditJudgeFetchPolicy: Equatable, Sendable {
   struct Inputs: Equatable, Sendable {
     var classifierQualifiedSomewhere: Bool
     var onboardingComplete: Bool
-    var parakeetUsable: Bool
+    var speechModelUsable: Bool
     var debugDoorPresent: Bool
     var killSwitchOn: Bool
     var judgeState: DeliveryState
@@ -47,7 +47,7 @@ struct EditJudgeFetchPolicy: Equatable, Sendable {
       case notQualified
       case onboardingIncomplete
       /// Raw value kept: the serialized spelling predates #3546.
-      case parakeetNotUsable = "parakeetNotAdmitted"
+      case speechModelNotUsable = "parakeetNotAdmitted"
       case debugDoorPresent
       case killSwitchOff
       case alreadyAdmitted
@@ -62,7 +62,7 @@ struct EditJudgeFetchPolicy: Equatable, Sendable {
   static func decide(_ inputs: Inputs) -> Decision {
     guard inputs.classifierQualifiedSomewhere else { return .hold(.notQualified) }
     guard inputs.onboardingComplete else { return .hold(.onboardingIncomplete) }
-    guard inputs.parakeetUsable else { return .hold(.parakeetNotUsable) }
+    guard inputs.speechModelUsable else { return .hold(.speechModelNotUsable) }
     guard !inputs.debugDoorPresent else { return .hold(.debugDoorPresent) }
     guard inputs.killSwitchOn else { return .hold(.killSwitchOff) }
     switch inputs.judgeState {

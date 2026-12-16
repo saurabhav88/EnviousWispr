@@ -45,7 +45,8 @@ struct ActiveEngineLoadPostconditionTests {
 
     let op = ActiveEngineOperation.live(
       asrManager: manager, parakeetUpgrade: .legacyForTesting(),
-      whisperBackend: Self.unusedBackend())
+      whisperBackend: Self.unusedBackend(),
+      cohereBackend: makeCohereBackendWithoutModel())
 
     await #expect(throws: ASREngineNotReadyAfterLoadError.self) {
       try await op.load()
@@ -64,7 +65,8 @@ struct ActiveEngineLoadPostconditionTests {
 
     let op = ActiveEngineOperation.live(
       asrManager: manager, parakeetUpgrade: .legacyForTesting(),
-      whisperBackend: Self.unusedBackend())
+      whisperBackend: Self.unusedBackend(),
+      cohereBackend: makeCohereBackendWithoutModel())
 
     try await op.load()
     #expect(manager.isModelLoaded, "the loader made it ready and the postcondition agreed")
@@ -111,7 +113,8 @@ struct ReadinessRetryTelemetryContractTests {
     let engine = ActiveEngineOperation.live(
       asrManager: manager, parakeetUpgrade: .legacyForTesting(),
       whisperBackend: LiveTranscribeCppWhisperBackend(
-          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }))
+          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
+      cohereBackend: makeCohereBackendWithoutModel())
     let suite = BenchmarkSuite(
       engineMutationScope: .alwaysAllowedForTesting, isEngineSwitching: { false })
 
@@ -137,7 +140,8 @@ struct ReadinessRetryTelemetryContractTests {
     let engine = ActiveEngineOperation.live(
       asrManager: manager, parakeetUpgrade: .legacyForTesting(),
       whisperBackend: LiveTranscribeCppWhisperBackend(
-          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }))
+          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
+      cohereBackend: makeCohereBackendWithoutModel())
     let lease = EngineLease()
     var released = 0
     lease.onReleased = { released += 1 }
@@ -576,7 +580,8 @@ struct BenchmarkMissingEngineTests {
     let engine = ActiveEngineOperation.live(
       asrManager: manager, parakeetUpgrade: .legacyForTesting(),
       whisperBackend: LiveTranscribeCppWhisperBackend(
-          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }))
+          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
+      cohereBackend: makeCohereBackendWithoutModel())
     let suite = BenchmarkSuite(
       engineMutationScope: .alwaysAllowedForTesting, isEngineSwitching: { false },
       missingEngineLabel: { "Parakeet" })

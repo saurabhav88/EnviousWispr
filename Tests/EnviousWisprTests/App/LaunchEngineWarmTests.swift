@@ -19,6 +19,9 @@ struct LaunchEngineWarmTests {
           == (state == .completed), "\(state)")
     }
     #expect(!LaunchEngineWarm.allowed(selectedBackend: .whisper, onboardingState: .completed))
+    // #5414: Cohere loads its installed file at launch, after Setup.
+    #expect(LaunchEngineWarm.allowed(selectedBackend: .cohere, onboardingState: .completed))
+    #expect(!LaunchEngineWarm.allowed(selectedBackend: .cohere, onboardingState: .settingUp))
   }
 
   /// #4837: a Parakeet download that finishes while the app runs loads the engine, but never

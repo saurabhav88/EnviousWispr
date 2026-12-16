@@ -65,6 +65,9 @@ struct LanguageLockOptionsTests {
       LanguageLockOptions.effectiveLanguageMode(.locked("ja"), for: .whisper) == .locked("ja"))
     #expect(LanguageLockOptions.effectiveLanguageMode(.auto, for: .parakeet) == .auto)
     #expect(LanguageLockOptions.effectiveLanguageMode(.auto, for: .whisper) == .auto)
+    // #5414: Cohere knows Japanese and not Russian.
+    #expect(LanguageLockOptions.effectiveLanguageMode(.locked("ja"), for: .cohere) == .locked("ja"))
+    #expect(LanguageLockOptions.effectiveLanguageMode(.locked("ru"), for: .cohere) == .auto)
     // English UK stores the plain "en" lock, so the fast engine must honour it.
     #expect(LanguageLockOptions.isLockHonoured("en", by: .parakeet))
   }

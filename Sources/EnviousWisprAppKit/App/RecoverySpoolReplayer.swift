@@ -119,6 +119,9 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
   private let onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)?
   /// #4578: the active engine when its model is not on this Mac (the job decision), else nil.
   private let activeEngineMissing: (@MainActor () async -> ASRBackendType?)?
+  /// #5414 §3.8: the engine this replay runs on. A recorded language lock it does not know
+  /// becomes Automatic for the decode, the text steps and the saved row. Nil leaves the lock.
+  private let activeEngineFamily: (@MainActor () -> ASRBackendType)?
   /// Current custom-words vocabulary, best-effort (the snapshot carries only the
   /// version, not the terms — recovery promises normal-quality, not byte-exact).
   private let currentVocabulary:
@@ -170,6 +173,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     onReplayWillTranscribe: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
     activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
+    activeEngineFamily: (@MainActor () -> ASRBackendType)? = nil,
     now: @escaping @Sendable () -> Date = { Date() },
     currentCloudModelList: @escaping @MainActor () -> CloudModelList?,
     currentOpenAIAuth: @escaping @MainActor () -> OpenAIAuthMode = { .apiKey },
@@ -195,6 +199,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     self.onReplayWillTranscribe = onReplayWillTranscribe
     self.onReplayFinished = onReplayFinished
     self.activeEngineMissing = activeEngineMissing
+    self.activeEngineFamily = activeEngineFamily
     self.currentVocabulary = currentVocabulary
     self.currentSnippets = currentSnippets
     self.snippetStartup = snippetStartup
@@ -373,7 +378,12 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     // is heavy for a limb; record-time backend FIDELITY is routed to PR3 hardening.
     // The saved transcript's `backendType` is `result.backendType` — the engine that
     // actually transcribed — so the metadata stays accurate either way.
-    let options = Self.transcriptionOptions(for: recovered.settings)
+    let replaySettings = recovered.settings.map { recorded in
+      guard let family = activeEngineFamily?() else { return recorded }
+      return recorded.with(
+        languageMode: LanguageLockOptions.effectiveLanguageMode(recorded.languageMode, for: family))
+    }
+    let options = Self.transcriptionOptions(for: replaySettings)
     do {
       // A replay racing the #1386 launch migration can find no admitted model,
       // fail, and delete the spool. ACCEPTED, not a defect (founder ruling,
@@ -497,7 +507,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
       additionalLocalRuntimes: additionalLocalRuntimes,
       s1MiniRuntime: s1MiniRuntime,
       checkerSelectionProvider: checkerSelectionProvider)
-    if let settings = recovered.settings { processor.applySettings(settings) }
+    if let settings = replaySettings { processor.applySettings(settings) }
     let vocab = currentVocabulary()
     processor.applyCustomWordsVocabulary(corrector: vocab.corrector, polish: vocab.polish)
     // #4930 phase 6: the one bounded wait for the snippet store. The processor starts with an
@@ -526,7 +536,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     let transcript = Transcript(
       text: textOutcome.text,
       polishedText: textOutcome.polishedText,
-      language: result.language ?? Self.lockedLanguage(recovered.settings?.languageMode),
+      language: result.language ?? Self.lockedLanguage(replaySettings?.languageMode),
       duration: recoveredSeconds,
       backendType: result.backendType,
       // #1305: stamp provider/model ONLY when polish actually produced output —
@@ -548,7 +558,9 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
       // offered — and on a Mac left off for two days, would resurrect a take
       // that should already have expired.
       escapeRecoveredAt: escapeInfo?.triggeredAt,
-      escapeRecoveryTakeID: escapeInfo?.takeID)
+      escapeRecoveryTakeID: escapeInfo?.takeID,
+      speechModelRaw: result.modelID?.rawValue,
+      incompleteRaw: result.incomplete?.rawValue)
 
     // FINAL abort check immediately before the SYNCHRONOUS save + append — there
     // is no `await` between here and `append`, so a Discard cannot interleave a

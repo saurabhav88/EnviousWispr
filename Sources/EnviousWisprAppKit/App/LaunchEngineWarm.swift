@@ -13,9 +13,10 @@ enum LaunchEngineWarm {
   static func allowed(selectedBackend: ASRBackendType, onboardingState: OnboardingState) -> Bool {
     guard onboardingState == .completed else { return false }
     switch selectedBackend {
-    case .parakeet: return true
+    // #5414: Cohere warms here too. Its load reads the installed file and never downloads.
+    case .parakeet, .cohere: return true
     // Whisper warms through its own setup path, not this one.
-    case .whisper, .cohere: return false
+    case .whisper: return false
     }
   }
 
@@ -27,6 +28,6 @@ enum LaunchEngineWarm {
     onboardingState: OnboardingState
   ) -> Bool {
     allowed(selectedBackend: selectedBackend, onboardingState: onboardingState)
-      && activeBackend == .parakeet
+      && selectedBackend == .parakeet && activeBackend == .parakeet
   }
 }

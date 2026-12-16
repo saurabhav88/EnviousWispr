@@ -110,13 +110,14 @@ struct ActiveEngineOperation {
   static func live(
     asrManager: any ASRManagerInterface, parakeetUpgrade: ParakeetUpgradeCoordinator,
     whisperBackend: LiveTranscribeCppWhisperBackend,
+    cohereBackend: any CohereBackendDriving,
     afterLoadForTesting: (@MainActor () async -> Void)? = nil
   ) -> ActiveEngineOperation {
     let readiness: @MainActor () async -> Bool = {
       switch asrManager.activeBackendType {
       case .whisper: return await whisperBackend.isReady
       case .parakeet: return asrManager.isModelLoaded
-      case .cohere: return false
+      case .cohere: return await cohereBackend.isReady
       }
     }
     var operation = ActiveEngineOperation(
@@ -137,7 +138,7 @@ struct ActiveEngineOperation {
             checkCaller: { try Task.checkCancellation() },
             load: { try await asrManager.loadModel() })
         case .cohere:
-          throw ASREngineNotReadyAfterLoadError()
+          try await cohereBackend.prepare()
         }
         if let afterLoadForTesting { await afterLoadForTesting() }
         // The SAME projection `isLoaded` vends, deliberately: a postcondition
@@ -161,7 +162,8 @@ struct ActiveEngineOperation {
           return try await asrManager.transcribe(
             audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
         case .cohere:
-          throw ASREngineNotReadyAfterLoadError()
+          return try await cohereBackend.transcribe(
+            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
         }
       },
       hardCancel: {
@@ -176,7 +178,7 @@ struct ActiveEngineOperation {
         case .parakeet:
           asrManager.cancelInFlightLoad()
         case .cohere:
-          break
+          await cohereBackend.unload()
         }
       })
     // #2918: routed exactly as `transcribe` is. The file path calls Whisper directly, so
@@ -194,6 +196,7 @@ struct ActiveEngineOperation {
       case .parakeet:
         asrManager.onTranscriptionProgress = observer
       case .cohere:
+        // The engine reports no progress for Cohere.
         break
       }
     }

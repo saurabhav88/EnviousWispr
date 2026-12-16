@@ -154,7 +154,8 @@
     /// The setting's current value as a JSON value (`NSNull` for an absent optional).
     static func read(_ key: Key, from settings: SettingsManager) -> Any {
       switch key {
-      case .selectedBackend: return settings.selectedBackend.rawValue
+      // #5414: the value is the speech model, so each Cohere size can be picked.
+      case .selectedBackend: return settings.selectedSpeechModel.rawValue
       case .recordingMode: return settings.recordingMode.rawValue
       case .llmProvider: return settings.llmProvider.rawValue
       case .llmModel: return settings.llmModel
@@ -315,7 +316,7 @@
       }
       switch key {
       case .selectedBackend:
-        return set(Codec.raw(value, ASRBackendType.self)) { settings.selectedBackend = $0 }
+        return set(Codec.raw(value, SpeechModelID.self)) { settings.selectedSpeechModel = $0 }
       case .recordingMode:
         return set(Codec.raw(value, RecordingMode.self)) { settings.recordingMode = $0 }
       case .llmProvider:

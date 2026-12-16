@@ -127,7 +127,7 @@ extension OnboardingCoordinator.Dependencies {
         // Only the engine the person picked, once it is the loaded one and no switch runs: the
         // captured driver is then that engine's.
         let status = owners.engineCoordinator.status
-        guard status.selected == engine, status.active == engine, status.switchPhase == .idle
+        guard status.selected.family == engine, status.active.family == engine, status.switchPhase == .idle
         else { return nil }
         let warmup = owners.dictationRuntime.onboardingWarmup()
         #if DEBUG

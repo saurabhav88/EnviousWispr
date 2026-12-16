@@ -30,6 +30,24 @@ public enum SpeechModelID: String, CaseIterable, Codable, Sendable {
     }
   }
 
+  /// The model's name in product text. Parakeet's version name comes from the serving model.
+  public var displayName: String {
+    switch self {
+    case .parakeet, .whisper: return family.displayName
+    case .cohereLarge: return "Cohere Large"
+    case .cohereSmall: return "Cohere Small"
+    }
+  }
+
+  /// The model a caller that names only a family gets. Cohere's is Small, the smaller download.
+  public static func defaultModel(of family: ASRBackendType) -> SpeechModelID {
+    switch family {
+    case .parakeet: return .parakeet
+    case .whisper: return .whisper
+    case .cohere: return .cohereSmall
+    }
+  }
+
   /// Every engine family some model belongs to, once each, in model order. `ASRBackendType` is
   /// not `CaseIterable`; this list is derived from the models so it cannot miss a family that
   /// a model can select.

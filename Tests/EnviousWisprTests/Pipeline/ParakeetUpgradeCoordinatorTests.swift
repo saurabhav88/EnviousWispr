@@ -1569,7 +1569,8 @@ struct ParakeetUpgradePolicyTests {
       try await ActiveEngineOperation.live(
         asrManager: manager, parakeetUpgrade: rig.coordinator,
         whisperBackend: LiveTranscribeCppWhisperBackend(
-          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil })
+          driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
+        cohereBackend: makeCohereBackendWithoutModel()
       ).load()
     }
   }

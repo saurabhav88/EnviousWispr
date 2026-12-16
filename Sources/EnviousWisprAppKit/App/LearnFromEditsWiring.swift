@@ -382,7 +382,7 @@ final class LearnFromEditsWiring {
     home.drainEditJudgeHoldersBeforeRemoval = { [weak self] in
       await self?.releaseDeliveredJudge() ?? true
     }
-    home.addParakeetUsableObserver { [weak self] in self?.startFetch(trigger: "parakeet_admitted") }
+    home.addSpeechModelUsableObserver { [weak self] in self?.startFetch(trigger: "parakeet_admitted") }
     // The controller replays each identity's current state to a late observer,
     // so an `.admitted` published by the launch probe before this line is still
     // delivered (`ModelDeliveryController.addStateObserver`).
@@ -415,18 +415,18 @@ final class LearnFromEditsWiring {
     // decision is made after one async read; the policy itself stays pure.
     Task { [weak self] in
       guard let self, let home = self.deliveryHome else { return }
-      let parakeetUsable = await home.isParakeetUsable()
-      self.decideFetch(trigger: trigger, userInitiated: userInitiated, parakeetUsable: parakeetUsable)
+      let speechModelUsable = await home.isSpeechModelUsable()
+      self.decideFetch(trigger: trigger, userInitiated: userInitiated, speechModelUsable: speechModelUsable)
     }
   }
 
-  private func decideFetch(trigger: String, userInitiated: Bool, parakeetUsable: Bool) {
+  private func decideFetch(trigger: String, userInitiated: Bool, speechModelUsable: Bool) {
     guard let home = deliveryHome, let handle = home.editJudgeHandle else { return }
     let inputs = EditJudgeFetchPolicy.Inputs(
       classifierQualifiedSomewhere: CorrectionJudgeArmSelection.classifierIsQualifiedSomewhere(
         digest: home.editJudgeRegistration?.manifest.runtimeIdentityDigest, osMajor: osMajor),
       onboardingComplete: isOnboardingComplete(),
-      parakeetUsable: parakeetUsable,
+      speechModelUsable: speechModelUsable,
       debugDoorPresent: debugDoorPresent,
       killSwitchOn: handle.isEnabled(),
       judgeState: lastDeliveryState,
@@ -445,7 +445,7 @@ final class LearnFromEditsWiring {
       publishPhase(.none)
     case .hold(.onboardingIncomplete):
       publishPhase(.waitingForOnboarding)
-    case .hold(.parakeetNotUsable):
+    case .hold(.speechModelNotUsable):
       publishPhase(.waitingForSpeechModel)
     case .hold(.debugDoorPresent):
       break  // the door's own load publishes `.debugLoading` / `.ready` / `.debugFailed`
