@@ -247,16 +247,63 @@ enum SpeechModelChoice {
     "Remove a model",
     comment: "Speech model list: link under the list, and the list's title while removing.")
 
+  /// What VoiceOver reads as the row's value, after its name: the status or strength, the
+  /// language count and size, and in the pick list the numbers. In the value, not the hint,
+  /// because people can turn hints off.
+  static func accessibilityValue(
+    for item: Item, mode: Mode, offersRemoveAModel: Bool = false
+  ) -> String {
+    let line = status(for: item, mode: mode, offersRemoveAModel: offersRemoveAModel)
+    var parts = [
+      line?.text ?? String(localized: item.row.strength), item.row.languageCountAndSize,
+    ]
+    if mode == .choose, let numbers = item.numbers {
+      if let accuracy = numbers.accuracyText {
+        parts.append(spoken(SpeechModelTable.accuracyHeading, accuracy))
+      }
+      if let wait = numbers.waitText {
+        parts.append(spoken(SpeechModelTable.waitHeading, wait))
+      }
+    }
+    return parts.joined(separator: ", ")
+  }
+
+  /// The row's hint: only the action a click takes, or nothing.
+  static func accessibilityHint(for install: Install, mode: Mode) -> String {
+    guard case .button(let action) = trailing(for: install, mode: mode) else { return "" }
+    return String(localized: action.title)
+  }
+
+  private static func spoken(_ heading: LocalizedStringResource, _ value: String) -> String {
+    let label = String(localized: heading)
+    return String(
+      localized: "\(label), \(value)",
+      comment:
+        "VoiceOver, speech model list: a column heading, then this row's value, as in Accuracy, 97%."
+    )
+  }
+
   /// Sizes from the approved CSS (`lab3.css`): rows at least 80 points high; below 520 points
-  /// the icon and the language count hide.
+  /// the icon and the language count hide. The trailing column keeps 142 points at every width
+  /// (the CSS narrows it to 124 with no button padding; our button face pads 14 on each side,
+  /// so "Download & use" was cut off at 124).
   fileprivate enum Layout {
     static let minimumRowHeight: CGFloat = 80
     static let compactWidth: CGFloat = 520
     static let numberWidth: CGFloat = 68
     static let compactNumberWidth: CGFloat = 60
     static let trailingWidth: CGFloat = 142
-    static let compactTrailingWidth: CGFloat = 124
     static let columnGap: CGFloat = 12
+    /// The download bar along the row's bottom edge (`.pl`).
+    static let progressHeight: CGFloat = 3
+  }
+}
+
+/// Where the status line reserved room for the inline "Remove a model" link.
+private struct RemoveLinkAnchorKey: PreferenceKey {
+  static let defaultValue: Anchor<CGRect>? = nil
+  static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+    value = value ?? nextValue()
   }
 }
 
@@ -289,15 +336,15 @@ struct SpeechModelChoiceList<Footer: View>: View {
   private var numberWidth: CGFloat {
     isCompact ? SpeechModelChoice.Layout.compactNumberWidth : SpeechModelChoice.Layout.numberWidth
   }
-  private var trailingWidth: CGFloat {
-    isCompact ? SpeechModelChoice.Layout.compactTrailingWidth : SpeechModelChoice.Layout.trailingWidth
-  }
+  private var trailingWidth: CGFloat { SpeechModelChoice.Layout.trailingWidth }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if mode == .choose { columnsHeader }
-      ForEach(items) { item in
-        Divider().overlay(Color.stDivider)
+      // No rule between the columns header and the first row (`.mr.cols+.mr`), nor above the
+      // first row of the remove list, whose card edge is its top.
+      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+        if index > 0 { Divider().overlay(Color.stDivider) }
         row(item)
       }
       if mode == .choose, let numbersLanguage {
@@ -318,9 +365,12 @@ struct SpeechModelChoiceList<Footer: View>: View {
   private var columnsHeader: some View {
     HStack(spacing: SpeechModelChoice.Layout.columnGap) {
       Spacer(minLength: 0)
+      // A heading wider than its column runs left into the free space, never cut off.
       Text(SpeechModelTable.accuracyHeading)
+        .fixedSize()
         .frame(width: numberWidth, alignment: .trailing)
       Text(SpeechModelTable.waitHeading)
+        .fixedSize()
         .frame(width: numberWidth, alignment: .trailing)
       Color.clear.frame(width: trailingWidth, height: 0)
     }
@@ -329,6 +379,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
     .lineLimit(1)
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.top, SettingsPR1Layout.rowPaddingV)
+    .padding(.bottom, SettingsPR1Layout.rowPaddingV / 2)
     .accessibilityHidden(true)
   }
 
@@ -352,30 +403,35 @@ struct SpeechModelChoiceList<Footer: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(rowAction == nil)
+        // The row in use stays enabled so VoiceOver still reaches it; with no `selectInUse` its
+        // click does nothing. Only a remove-mode row with nothing to remove is disabled.
+        .disabled(trailing == .nothing)
         .settingsArrivalFocusControl()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(item.row.name)
-        .accessibilityHint(rowHint(item, status: status))
+        .accessibilityValue(
+          SpeechModelChoice.accessibilityValue(
+            for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil))
+        .accessibilityHint(SpeechModelChoice.accessibilityHint(for: item.install, mode: mode))
         .accessibilityAddTraits(trailing == .inUse ? [.isButton, .isSelected] : .isButton)
       }
-      if let status, status.offersRemoveAModel, let removeAModel = actions.removeAModel {
-        Button(action: removeAModel) {
-          Text(SpeechModelChoice.removeAModelText).font(.stHelper)
+    }
+    // The inline "Remove a model" link is a SIBLING of the row's button, laid over the room the
+    // status line reserved for it, so its click removes and every other point uses the row.
+    .overlayPreferenceValue(RemoveLinkAnchorKey.self) { anchor in
+      if let anchor, let removeAModel = actions.removeAModel {
+        GeometryReader { proxy in
+          let rect = proxy[anchor]
+          Button(action: removeAModel) { removeLinkText }
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .position(x: rect.midX, y: rect.midY)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.stAccent)
-        .contentShape(Rectangle())
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
-        .padding(.bottom, SettingsPR1Layout.rowPaddingV)
       }
+    }
+    .overlay(alignment: .bottom) {
       if case .downloading(let percent) = item.install {
-        ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
-          .progressViewStyle(.linear)
-          .tint(Color.stAccent)
-          .padding(.horizontal, SettingsLayout.rowPaddingH)
-          .padding(.bottom, SettingsPR1Layout.rowPaddingV)
-          .accessibilityHidden(true)
+        downloadBar(percent: percent)
       }
     }
     .opacity(mode == .remove && trailing == .nothing ? 0.55 : 1)
@@ -396,11 +452,13 @@ struct SpeechModelChoiceList<Footer: View>: View {
         )
         .font(.stHelper)
         .monospacedDigit()
-        .foregroundStyle(Color.stTextSecondary)
+        .foregroundStyle(Color.stTextBody)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if mode == .choose {
-        numberCell(item.numbers?.accuracyText, best: item.numbers?.isBestAccuracy ?? false)
+        numberCell(
+          item.numbers?.accuracyText, best: item.numbers?.isBestAccuracy ?? false,
+          notTested: item.numbers?.accuracy == .notTested)
         numberCell(item.numbers?.waitText, best: item.numbers?.isBestWait ?? false)
       }
       trailingView(trailing)
@@ -415,11 +473,16 @@ struct SpeechModelChoiceList<Footer: View>: View {
   @ViewBuilder
   private func statusLine(_ item: Item, status: Status?) -> some View {
     if let status {
-      HStack(spacing: 4) {
-        if status.tone == .success {
-          Image(systemName: "checkmark").accessibilityHidden(true)
+      // The inline link follows the text when both fit on one line, else it goes below it.
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          statusText(status)
+          if status.offersRemoveAModel { removeLinkRoom }
         }
-        Text(verbatim: status.text)
+        VStack(alignment: .leading, spacing: 2) {
+          statusText(status)
+          if status.offersRemoveAModel { removeLinkRoom }
+        }
       }
       .font(.stHelper)
       .fontWeight(status.tone == .success ? .semibold : nil)
@@ -428,21 +491,61 @@ struct SpeechModelChoiceList<Footer: View>: View {
     } else {
       Text(item.row.strength)
         .font(.stHelper)
-        .foregroundStyle(Color.stTextSecondary)
+        .foregroundStyle(Color.stTextBody)
     }
+  }
+
+  private func statusText(_ status: Status) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 4) {
+      if status.tone == .success {
+        Image(systemName: "checkmark").accessibilityHidden(true)
+      }
+      Text(verbatim: status.text)
+    }
+  }
+
+  /// Room for the link the row overlays; drawn by the overlay, not here.
+  private var removeLinkRoom: some View {
+    removeLinkText
+      .hidden()
+      .anchorPreference(key: RemoveLinkAnchorKey.self, value: .bounds) { $0 }
+  }
+
+  private var removeLinkText: some View {
+    Text(SpeechModelChoice.removeAModelText)
+      .font(.stHelper)
+      .underline()
+      .foregroundStyle(Color.stAccent)
+      .fixedSize()
+  }
+
+  /// The download bar: a hairline track along the row's bottom edge with the accent fill.
+  private func downloadBar(percent: Int) -> some View {
+    GeometryReader { proxy in
+      ZStack(alignment: .leading) {
+        Rectangle().fill(Color.stDivider)
+        Rectangle().fill(Color.stAccentSolid)
+          .frame(width: proxy.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
+      }
+    }
+    .frame(height: SpeechModelChoice.Layout.progressHeight)
+    .accessibilityHidden(true)
   }
 
   private func color(for tone: Status.Tone) -> Color {
     switch tone {
-    case .plain: Color.stTextSecondary
+    case .plain: Color.stTextBody
     case .warning: Color.stWarning
     case .success: Color.stSuccess
     }
   }
 
-  private func numberCell(_ text: String?, best: Bool) -> some View {
+  /// A figure (`.num`, 17 semibold in the CSS; the nearest token is the 16 semibold row title).
+  /// "Not tested" is the smaller `.num.nt`.
+  private func numberCell(_ text: String?, best: Bool, notTested: Bool = false) -> some View {
     Text(verbatim: text ?? "")
-      .font(.stRowLabel)
+      .font(notTested ? .stHelper : .stRowTitle)
+      .fontWeight(notTested ? .medium : nil)
       .monospacedDigit()
       .foregroundStyle(best ? Color.stSuccess : Color.stTextPrimary)
       .lineLimit(1)
@@ -456,6 +559,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
     case .button(let action):
       EnviousButtonLabel(action.title, size: .medium)
         .lineLimit(1)
+        .minimumScaleFactor(0.85)
         .frame(maxWidth: .infinity)
         .modifier(
           EnviousButtonFace(
@@ -468,6 +572,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
       }
       .font(.stRowLabel)
       .foregroundStyle(Color.stSuccess)
+      .frame(maxWidth: .infinity)
     case .nothing:
       EmptyView()
     }
@@ -484,26 +589,6 @@ struct SpeechModelChoiceList<Footer: View>: View {
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.vertical, SettingsPR1Layout.rowPaddingV)
     .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  /// What VoiceOver hears after the name: the status or strength, the count and size, the
-  /// numbers, and the action.
-  private func rowHint(_ item: Item, status: Status?) -> String {
-    var parts = [
-      status?.text ?? String(localized: item.row.strength), item.row.languageCountAndSize,
-    ]
-    if mode == .choose, let numbers = item.numbers {
-      if let accuracy = numbers.accuracyText {
-        parts.append("\(String(localized: SpeechModelTable.accuracyHeading)): \(accuracy)")
-      }
-      if let wait = numbers.waitText {
-        parts.append("\(String(localized: SpeechModelTable.waitHeading)): \(wait)")
-      }
-    }
-    if case .button(let action) = SpeechModelChoice.trailing(for: item.install, mode: mode) {
-      parts.append(String(localized: action.title))
-    }
-    return parts.joined(separator: ", ")
   }
 }
 

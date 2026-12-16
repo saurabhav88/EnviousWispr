@@ -222,6 +222,26 @@ struct SpeechModelTableTests {
     #expect(line(.notDownloaded, nil, .remove) == "Not downloaded")
   }
 
+  @Test("VoiceOver reads status, count, size and numbers as the value; the hint is the action")
+  func accessibilityValue() {
+    let rows = Table.rows(cohereOffered: true)
+    let english = Table.numbers(language: "en", rows: rows)
+    let large = List.Item(
+      row: Table.row(for: .cohereLarge), install: .notDownloaded, numbers: english[.cohereLarge])
+    #expect(
+      List.accessibilityValue(for: large, mode: .choose)
+        == "Most accurate, 14 languages · 1.4 GB, Accuracy, 89%, Wait time, 1.7 s")
+    #expect(List.accessibilityHint(for: .notDownloaded, mode: .choose) == "Download & use")
+    let japanese = Table.numbers(language: "ja", rows: rows)
+    let parakeet = List.Item(
+      row: Table.row(for: .parakeet), install: .ready,
+      warning: .doesNotKnow(languageName: "Japanese"), numbers: japanese[.parakeet])
+    #expect(
+      List.accessibilityValue(for: parakeet, mode: .choose)
+        == "Does not know Japanese, 25 languages · 632 MB")
+    #expect(List.accessibilityHint(for: .inUse, mode: .choose) == "")
+  }
+
   @Test("the example list names every example figure")
   func exampleFigures() {
     let examples = Table.exampleFigures()
