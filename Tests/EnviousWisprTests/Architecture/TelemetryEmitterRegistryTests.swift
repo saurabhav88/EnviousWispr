@@ -47,7 +47,7 @@ struct TelemetryEmitterRegistryTests {
 
   /// Grandfathered rows at the freeze. The count must EQUAL this: grade a row, lower the
   /// number in the same change. Slack here is a free `ungraded` slot for a new emitter.
-  static let ungradedCeiling = 104
+  static let ungradedCeiling = 103
   /// SHA-256 of the sorted, newline-joined `ungraded` event names. The count alone lets a
   /// retired row be swapped for a new `ungraded` one; the fingerprint pins the IDENTITIES.
   /// The failure message prints the new value; paste it only when grading or retiring.
@@ -353,14 +353,16 @@ struct TelemetryEmitterRegistryTests {
   /// one site each, closed labels and a duration, no account data). `llmPolishCompleted` and
   /// `polishFailed` gained `openAIAuth:` (`openai_auth`, OpenAI only, same single sites and cadence).
   /// #5414: `dictationCompleted`, `reportDictationCompleted` and `engineSwitchFailed` gained defaulted parameters (`speech_model`, `asr_incomplete`,
-  /// `switched_back`); same single sites and cadence, closed values, zero new rows.
+  /// `switched_back`); same single sites and cadence, closed values, zero new rows. Also #5414:
+  /// `settings.model_preparing_impression` retired with its one site.
   static let sitesFingerprint =
-    "61be75d5143e41854cdb385b7e6629ddd26ad034895f25ffcd732a78ebb098b8"
+    "f48f5e6dd96bb127857867cd5df5b02e18fac44192c8564ca0897bfeb0c9e6bd"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.
+  /// #5414: `settings.model_preparing_impression` retired; ceiling 104 -> 103.
   static let ungradedFingerprint =
-    "10f024e49339e65ef8fd51bd5f5477bac737f8ee32f3056812a95b97cec4fcee"
+    "d8aa6c3f90120715a9defd996dae19863bbf9d3fc7ece398db82633af5f5f565"
 
   /// The closed cadence vocabulary. Deliberately no `per_chunk`, `per_buffer`, `per_frame`,
   /// `per_second`: an event finer than a take folds into the take's terminal row.
