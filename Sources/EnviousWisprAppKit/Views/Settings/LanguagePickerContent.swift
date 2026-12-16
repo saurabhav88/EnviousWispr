@@ -108,14 +108,18 @@ struct LanguagePickerAutoRow {
 // MARK: - Dictation
 
 extension LanguagePickerContent {
+  /// LEFTOVER for `SpeechEngineSettingsView` only (#5414): its Hindi-only Whisper offer reads
+  /// these until the Speech model page moves to the model-aware window
+  /// (`dictation(models:...)`), whose NEEDS ANOTHER MODEL section replaces that offer. Delete
+  /// both with the page's last use.
   static let hindiCode = "hi"
   static let hindiNeedsWhisper = String(
     localized: "Hindi needs the Whisper engine.",
     comment: "Dictation language picker and Settings notice: Hindi needs Whisper instead of Parakeet.")
 
-  /// The dictation language window. `LanguageLockOptions.pickerRows` owns filtering and search.
-  /// Supported choices use `select` (nil is Auto). The Engine tab can also offer Hindi as an
-  /// explicit engine change when it cannot apply a Hindi lock on the current engine.
+  /// The dictation language window over a set of lockable codes, with no model knowledge (Live
+  /// Preview's picker). `LanguageLockOptions.pickerRows` owns filtering and search. A choice uses
+  /// `select` (nil is Auto).
   @MainActor
   static func dictation(
     mode: LanguageMode,
@@ -125,35 +129,18 @@ extension LanguagePickerContent {
     offersEnglishUK: Bool,
     query: String,
     recents: [LanguageCatalog.Entry],
-    offerHindiOnWhisper: (@MainActor () -> Void)? = nil,
     select: @escaping @MainActor (LanguageCatalog.Entry?) -> Void
   ) -> LanguagePickerContent {
-    let isAuto: Bool = {
-      if case .auto = mode { return true }
-      return false
-    }()
-    let offersHindi = offerHindiOnWhisper != nil
-      && !LanguageLockOptions.isLockHonoured(hindiCode, in: lockableCodes)
     func row(_ entry: LanguageCatalog.Entry) -> LanguagePickerRow {
-      if offersHindi, entry.lockCode == hindiCode, let offerHindiOnWhisper {
-        return dictationRow(
-          entry, isSelected: false, requirement: hindiNeedsWhisper, action: offerHindiOnWhisper)
-      }
-      return dictationRow(
+      dictationRow(
         entry,
         isSelected: LanguageLockOptions.isSelected(entry, mode: mode, stored: stored)
       ) { select(entry) }
     }
-    // #2443: reserve "All languages" for an unfiltered list. When the list includes
-    // a separate engine offer, the row says what that language needs.
-    let heading: String
-    if offersHindi {
-      heading = String(localized: "Languages").localizedUppercase
-    } else if lockableCodes == nil {
-      heading = String(localized: "ALL LANGUAGES")
-    } else {
-      heading = String(localized: "AVAILABLE ON THIS MAC")
-    }
+    // #2443: reserve "All languages" for an unfiltered list.
+    let heading =
+      lockableCodes == nil
+      ? String(localized: "ALL LANGUAGES") : String(localized: "AVAILABLE ON THIS MAC")
     return LanguagePickerContent(
       // "Lock language" while the first row CLEARS the lock is the sheet
       // contradicting itself, the same defect r8 and r9 fixed on the page that
@@ -162,14 +149,86 @@ extension LanguagePickerContent {
       // that this sets the DICTATION language, not a preview-only one.
       title: String(localized: "Dictation language"),
       contextSubtitle: contextSubtitle,
-      autoRow: LanguagePickerAutoRow(isSelected: isAuto) { select(nil) },
+      autoRow: LanguagePickerAutoRow(isSelected: isAuto(mode)) { select(nil) },
       recents: recents.map(row),
       heading: heading,
       emptySearchText: String(localized: "No language matches your search."),
       rows: LanguageLockOptions.pickerRows(
-        lockableCodes: offersHindi ? lockableCodes?.union([hindiCode]) : lockableCodes,
-        query: query, offersEnglishUK: offersEnglishUK
+        lockableCodes: lockableCodes, query: query, offersEnglishUK: offersEnglishUK
       ).map(row))
+  }
+
+  /// #5414: the dictation language window for the model in use (approved "Dictation language"
+  /// window). Automatic first, then Recent (languages the model knows), then WORKS WITH {MODEL}
+  /// (ALL LANGUAGES for a model with no restriction), then NEEDS ANOTHER MODEL: languages only
+  /// another OFFERED model knows. A row there never locks anything: it calls `askAnotherModel`,
+  /// which opens the "needs another model" box (`LanguageNeedsModelPrompt`). Codes and "knows"
+  /// come from `LanguageLockOptions` by `SpeechModelID`.
+  @MainActor
+  static func dictation(
+    models: DictationLanguageModels,
+    mode: LanguageMode,
+    stored: EnglishSpelling,
+    query: String,
+    recents: [LanguageCatalog.Entry],
+    select: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
+    askAnotherModel: @escaping @MainActor (LanguageCatalog.Entry) -> Void
+  ) -> LanguagePickerContent {
+    let inUse = models.inUse
+    let known = LanguageLockOptions.lockableCodes(forModel: inUse)
+    func row(_ entry: LanguageCatalog.Entry) -> LanguagePickerRow {
+      dictationRow(
+        entry,
+        isSelected: LanguageLockOptions.isSelected(entry, mode: mode, stored: stored)
+      ) { select(entry) }
+    }
+    let works = LanguageLockOptions.pickerRows(
+      lockableCodes: known, query: query, offersEnglishUK: true)
+    // Every language some other offered model knows, minus those the model in use knows.
+    let others = models.offered.filter { $0 != inUse }
+    let needs = LanguageLockOptions.pickerRows(lockableCodes: nil, query: query, offersEnglishUK: true)
+      .filter { entry in
+        !LanguageLockOptions.isLockHonoured(entry.lockCode, in: known)
+          && others.contains { LanguageLockOptions.knows($0, entry.lockCode) }
+      }
+      .map { entry in
+        // A stored lock the model in use ignores is still marked as the stored choice.
+        dictationRow(
+          entry, isSelected: LanguageLockOptions.isSelected(entry, mode: mode, stored: stored)
+        ) { askAnotherModel(entry) }
+      }
+    // A search that matches nothing at all says so under the plain heading.
+    let heading =
+      known == nil || (works.isEmpty && needs.isEmpty)
+      ? String(localized: "ALL LANGUAGES")
+      : String(
+        localized: "WORKS WITH \(models.name(inUse).localizedUppercase)",
+        comment:
+          "Language list: heading over languages the model in use knows, in capitals. %@ is the model name, upper-cased by code.")
+    var content = LanguagePickerContent(
+      title: String(localized: "Dictation language"),
+      contextSubtitle: nil,
+      autoRow: LanguagePickerAutoRow(isSelected: isAuto(mode)) { select(nil) },
+      recents: recents.filter { LanguageLockOptions.isLockHonoured($0.lockCode, in: known) }
+        .map(row),
+      heading: heading,
+      emptySearchText: String(localized: "No language matches your search."),
+      rows: works.map(row))
+    content.extraSections = [
+      LanguagePickerSection(
+        id: "needsAnotherModel",
+        heading: String(
+          localized: "NEEDS ANOTHER MODEL",
+          comment:
+            "Language list: heading over languages the model in use does not know, in capitals."),
+        rows: needs)
+    ]
+    return content
+  }
+
+  private static func isAuto(_ mode: LanguageMode) -> Bool {
+    if case .auto = mode { return true }
+    return false
   }
 
   /// A dictation row from a catalog entry.

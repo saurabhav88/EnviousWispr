@@ -25,7 +25,6 @@ struct LanguageLockSheet: View {
   ///
   /// #1678: the fast engine claims 25 European languages. A lock outside that set
   /// silently falls back to auto-detect. The sheet only applies supported locks.
-  /// The Hindi offer proposes a switch and does not apply the lock.
   let lockableCodes: Set<String>?
 
   /// One line of caller context under the title, or nil for none (#2436).
@@ -47,10 +46,28 @@ struct LanguageLockSheet: View {
     @MainActor (_ query: String, _ dismiss: @escaping @MainActor () -> Void) ->
     LanguagePickerContent
 
+  /// #5414: the model-aware dictation window's inputs and the choices it reports. The window
+  /// never writes a model: "use model O with language L" and "see models" go to the page.
+  struct ModelChoices {
+    let models: DictationLanguageModels
+    /// A language from the list the model in use knows, or nil for Automatic.
+    let pickLanguage: @MainActor (LanguageCatalog.Entry?) -> Void
+    /// "Use {O}" in the needs-another-model box: switch to O and set language L.
+    let useModel: @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void
+    /// "See models" in that box: open the model list.
+    let seeModels: @MainActor () -> Void
+  }
+
   /// nil for the dictation window.
   private let customContent: ContentBuilder?
-  private let offerHindiOnWhisper: (@MainActor () -> Void)?
+  /// nil for the lockable-codes window (Live Preview).
+  private let modelChoices: ModelChoices?
 
+  /// The dictation window over a set of lockable codes (Live Preview's picker). A choice writes
+  /// the dictation language (`LanguagePickerContent.commitDictation`).
+  ///
+  /// `offerHindiOnWhisper` is a LEFTOVER (#5414): it is ignored, and kept only so
+  /// `SpeechEngineSettingsView` compiles until it opens `init(models:...)`. Delete it then.
   init(
     lockableCodes: Set<String>? = nil, contextSubtitle: String? = nil, offersEnglishUK: Bool = true,
     offerHindiOnWhisper: (@MainActor () -> Void)? = nil
@@ -59,7 +76,23 @@ struct LanguageLockSheet: View {
     self.contextSubtitle = contextSubtitle
     self.offersEnglishUK = offersEnglishUK
     self.customContent = nil
-    self.offerHindiOnWhisper = offerHindiOnWhisper
+    self.modelChoices = nil
+  }
+
+  /// #5414: the dictation window for the model in use, with NEEDS ANOTHER MODEL. Picking a
+  /// language there opens the "needs another model" box in this window.
+  init(
+    models: DictationLanguageModels,
+    pickLanguage: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
+    useModel: @escaping @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void,
+    seeModels: @escaping @MainActor () -> Void
+  ) {
+    self.lockableCodes = LanguageLockOptions.lockableCodes(forModel: models.inUse)
+    self.contextSubtitle = nil
+    self.offersEnglishUK = true
+    self.customContent = nil
+    self.modelChoices = ModelChoices(
+      models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels)
   }
 
   /// #4320: a window over a caller's own rows and actions.
@@ -68,31 +101,37 @@ struct LanguageLockSheet: View {
     self.contextSubtitle = nil
     self.offersEnglishUK = true
     self.customContent = content
-    self.offerHindiOnWhisper = nil
+    self.modelChoices = nil
   }
 
   /// What this render shows. Resolved here, after environment injection, never frozen at init.
   private var content: LanguagePickerContent {
     let close: @MainActor () -> Void = { dismiss() }
     if let customContent { return customContent(searchText, close) }
-    let offerHindi: (@MainActor () -> Void)?
-    if let offerHindiOnWhisper {
-      offerHindi = {
-        offerHindiOnWhisper()
-        close()
-      }
-    } else {
-      offerHindi = nil
+    if let modelChoices {
+      return LanguagePickerContent.dictation(
+        models: modelChoices.models, mode: settings.languageMode, stored: settings.englishSpelling,
+        query: searchText, recents: recents,
+        select: { entry in
+          modelChoices.pickLanguage(entry)
+          close()
+        },
+        askAnotherModel: { entry in
+          prompt = LanguageNeedsModelPrompt.make(language: entry, models: modelChoices.models)
+        })
     }
     return LanguagePickerContent.dictation(
       mode: settings.languageMode, stored: settings.englishSpelling,
       lockableCodes: lockableCodes, contextSubtitle: contextSubtitle,
-      offersEnglishUK: offersEnglishUK, query: searchText, recents: recents,
-      offerHindiOnWhisper: offerHindi
+      offersEnglishUK: offersEnglishUK, query: searchText, recents: recents
     ) { entry in
       LanguagePickerContent.commitDictation(entry, to: settings, dismiss: close)
     }
   }
+
+  /// #5414: the open "needs another model" box, or nil for the list. Shown in place of the list
+  /// (approved design); Cancel returns to the list with the search kept.
+  @State private var prompt: LanguageNeedsModelPrompt?
 
   @State private var searchText: String = ""
 
@@ -104,6 +143,24 @@ struct LanguageLockSheet: View {
   private let maxRecents = 5
 
   var body: some View {
+    if let prompt, let modelChoices {
+      LanguageNeedsModelBox(
+        prompt: prompt,
+        cancel: { self.prompt = nil },
+        confirm: {
+          switch prompt.primary {
+          case .use(let model): modelChoices.useModel(model, prompt.language)
+          case .seeModels: modelChoices.seeModels()
+          }
+          dismiss()
+        })
+    } else {
+      list
+    }
+  }
+
+  @ViewBuilder
+  private var list: some View {
     let content = content
     // **Same chrome as `LivePreviewPackCatalogSheet`, for the same reason.**
     // `.navigationTitle` renders through AppKit's title chrome, whose inset this
@@ -496,6 +553,46 @@ private struct LanguageLockRow: View {
 // The close control this file used to declare is now
 // `EnviousCloseGlyph` in `Views/Design/EnviousButtonStyle.swift`, shared with
 // `LivePreviewPackCatalogSheet`, which held a byte-identical copy.
+
+// MARK: - Needs another model box (#5414)
+
+/// The "needs another model" box: title, one or two sentences, Cancel and one primary button.
+/// Built from the Settings parts (`settingsButton`, tokens) like the app's other confirmation
+/// sheets. `cancel` returns to the language list; `confirm` runs the primary choice.
+struct LanguageNeedsModelBox: View {
+  let prompt: LanguageNeedsModelPrompt
+  let cancel: @MainActor () -> Void
+  let confirm: @MainActor () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(prompt.title)
+        .font(LanguageWindowFonts.title)
+        .foregroundStyle(Color.stTextPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      Text(prompt.message)
+        .font(.stBody)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 10) {
+        Spacer(minLength: 0)
+        Button(action: cancel) {
+          EnviousButtonLabel("Cancel")
+        }
+        .settingsButton(isEnabled: true, shortcut: .cancelAction)
+        Button(action: confirm) {
+          EnviousButtonLabel(verbatim: prompt.primaryTitle)
+        }
+        .settingsButton(.filled, isEnabled: true, shortcut: .defaultAction)
+      }
+      .padding(.top, 4)
+    }
+    .padding(24)
+    .frame(width: 420, alignment: .leading)
+    .background(Color.stPageBg)
+  }
+}
 
 // MARK: - Window type (#5282)
 

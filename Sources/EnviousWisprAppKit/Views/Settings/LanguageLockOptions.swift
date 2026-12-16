@@ -276,6 +276,18 @@ enum LanguageLockOptions {
     }
   }
 
+  /// #5414: the codes a speech MODEL may be locked to. Read through its family, so
+  /// `lockableCodes(for:)` (by family) stays the one authority and two models of one family
+  /// can never disagree.
+  static func lockableCodes(forModel model: SpeechModelID) -> Set<String>? {
+    lockableCodes(for: model.family)
+  }
+
+  /// #5414: whether `model` knows the language `code` (can be locked to it).
+  static func knows(_ model: SpeechModelID, _ code: String) -> Bool {
+    isLockHonoured(code, in: lockableCodes(forModel: model))
+  }
+
   /// #3905: the one membership rule for "can this set of lockable codes honour `code`".
   /// `nil` means no restriction (see `lockableCodes(for:)`), so every code is honoured.
   static func isLockHonoured(_ code: String, in lockable: Set<String>?) -> Bool {
