@@ -35,6 +35,7 @@ enum SetupSpeech {
     switch engine {
     case .parakeet: parakeetModel
     case .whisper: "Whisper"
+    case .cohere: "Cohere"
     }
   }
 
@@ -49,6 +50,7 @@ enum SetupSpeech {
     switch engine {
     case .parakeet: EngineChoicePresentation.fastDownloadBytes(parakeetModel: parakeetModel)
     case .whisper: EngineChoicePresentation.whisperDownloadBytes
+    case .cohere: 385_788_960
     }
   }
 
@@ -90,7 +92,7 @@ final class SetupGreetingTour {
     index = 0
     switch engine {
     case .whisper: break
-    case .parakeet: return
+    case .parakeet, .cohere: return
     }
     guard !reduceMotion else { return }
     while !Task.isCancelled {

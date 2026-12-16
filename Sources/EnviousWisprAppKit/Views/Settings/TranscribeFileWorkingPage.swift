@@ -47,6 +47,8 @@ struct WorkingPageModel: Equatable {
       return String(
         localized: "All Languages",
         comment: "Transcribe a File: the Whisper transcription engine's name.")
+    case .cohere:
+      return backend.displayName
     }
   }
 

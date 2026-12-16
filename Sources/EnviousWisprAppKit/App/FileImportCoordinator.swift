@@ -180,6 +180,8 @@ final class FileImportCoordinator {
     switch backend {
     case .parakeet: return 3.8
     case .whisper: return 6.2
+    // #5414: not measured in the app yet; Whisper's slower figure never promises too little.
+    case .cohere: return 6.2
     }
   }
 

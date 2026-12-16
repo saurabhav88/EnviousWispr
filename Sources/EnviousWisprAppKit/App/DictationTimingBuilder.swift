@@ -71,7 +71,7 @@ enum DictationTimingBuilder {
   private static func isTimedDecode(_ asr: DictationASREvidence) -> Bool {
     switch asr.backend {
     case .parakeet: break
-    case .whisper: return false
+    case .whisper, .cohere: return false
     }
     switch asr.source {
     case .batch, .batchRescue, .leadSalvage, .phase2Retry: break

@@ -5,30 +5,26 @@ import Testing
 @Suite("SpeechModelID", .tags(.driftGuard))
 struct SpeechModelIDTests {
 
-  @Test("pull request 2 adds exactly the two existing models")
-  func twoModelsToday() {
-    #expect(SpeechModelID.allCases == [.parakeet, .whisper])
-  }
-
-  @Test("each model names the family that runs it")
+  @Test("every model names the family that runs it")
   func familyPerModel() {
-    #expect(SpeechModelID.parakeet.family == .parakeet)
-    #expect(SpeechModelID.whisper.family == .whisper)
+    #expect(SpeechModelID.allCases == [.parakeet, .whisper, .cohereLarge, .cohereSmall])
+    #expect(SpeechModelID.allCases.map(\.family) == [.parakeet, .whisper, .cohere, .cohere])
   }
 
-  /// The raw values match today's `selectedBackend` values, so a later change that stores the
-  /// model ID in that key reads every existing setting unchanged.
-  @Test("raw values match the stored family values")
-  func rawValuesMatchStoredFamilies() {
-    for model in SpeechModelID.allCases {
-      #expect(model.rawValue == model.family.rawValue)
-      #expect(ASRBackendType(rawValue: model.rawValue) == model.family)
-    }
+  @Test(
+    "stored choices read back: model IDs, the family names of older builds, nothing else",
+    arguments: [
+      ("parakeet", SpeechModelID.parakeet), ("whisper", .whisper), ("whisperKit", .whisper),
+      ("cohere-large", .cohereLarge), ("cohere-small", .cohereSmall), ("cohere", nil),
+      ("cohere-medium", nil), ("", nil),
+    ] as [(String, SpeechModelID?)])
+  func storedValues(stored: String, expected: SpeechModelID?) {
+    #expect(SpeechModelID(stored: stored) == expected)
   }
 
   @Test("families lists each family once, in model order")
   func familiesAreUniqueAndOrdered() {
-    #expect(SpeechModelID.families == [.parakeet, .whisper])
+    #expect(SpeechModelID.families == [.parakeet, .whisper, .cohere])
     #expect(Set(SpeechModelID.families).count == SpeechModelID.families.count)
   }
 }

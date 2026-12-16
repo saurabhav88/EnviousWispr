@@ -547,6 +547,7 @@ final class KernelLifecycleTelemetrySink {
       switch backend {
       case .whisper: backendLabel = "Whisper"
       case .parakeet: backendLabel = "Parakeet"
+      case .cohere: backendLabel = "Cohere"
       }
       // #1707: which salvage outcome preceded this terminal — absent when the
       // interruption was never salvage-eligible (recovery not attempted).
@@ -926,10 +927,10 @@ final class KernelLifecycleTelemetrySink {
     )
   }
 
-  /// Only Whisper names its backend in capture-failure extras today.
+  /// Parakeet's capture failures carry no backend; every later engine names itself.
   static func captureFailureBackend(for backend: ASRBackendType) -> String? {
     switch backend {
-    case .whisper: backend.rawValue
+    case .whisper, .cohere: backend.rawValue
     case .parakeet: nil
     }
   }

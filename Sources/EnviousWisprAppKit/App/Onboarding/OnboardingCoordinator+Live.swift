@@ -275,6 +275,7 @@ enum OnboardingLiveMapping {
     switch model {
     case .speech(.parakeet): return parakeet
     case .speech(.whisper): return whisper
+    case .speech(.cohere): return nil  // Setup offers Cohere in phase 5 (#5414).
     case .polish(let id):
       if let size = id.size { return egOne[size] }
       return id.provider == .s1Mini ? s1Mini : nil

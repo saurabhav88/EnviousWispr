@@ -47,6 +47,7 @@ package final class BatchDecodeFaultController {
 
   private var parakeetPendingFailure: PendingFailure = .none
   private var whisperPendingFailure: PendingFailure = .none
+  private var coherePendingFailure: PendingFailure = .none
 
   package func failNextBatchDecode(backend: ASRBackendType) {
     setPendingFailure(.next, backend: backend)
@@ -62,7 +63,7 @@ package final class BatchDecodeFaultController {
     #if DEBUG
       switch backend {
       case .whisper: whisperStatus8Remaining = 0
-      case .parakeet: break
+      case .parakeet, .cohere: break
       }
     #endif
   }
@@ -71,6 +72,7 @@ package final class BatchDecodeFaultController {
     switch backend {
     case .parakeet: parakeetPendingFailure = value
     case .whisper: whisperPendingFailure = value
+    case .cohere: coherePendingFailure = value
     }
   }
 
@@ -103,6 +105,14 @@ package final class BatchDecodeFaultController {
       case .none: return false
       case .next:
         whisperPendingFailure = .none
+        return true
+      case .every: return true
+      }
+    case .cohere:
+      switch coherePendingFailure {
+      case .none: return false
+      case .next:
+        coherePendingFailure = .none
         return true
       case .every: return true
       }
@@ -159,6 +169,8 @@ package final class BatchDecodeFaultController {
         await whisperBackend?.armBatchDecodeHold(trialID: trialID)
       case .parakeet:
         await asrManager?.armBatchDecodeHold(trialID: trialID)
+      case .cohere:
+        break  // No hold seam on the Cohere backend.
       }
     }
 
@@ -169,6 +181,8 @@ package final class BatchDecodeFaultController {
         await whisperBackend?.releaseBatchDecode(trialID: trialID)
       case .parakeet:
         await asrManager?.releaseBatchDecode(trialID: trialID)
+      case .cohere:
+        break
       }
     }
 
@@ -193,6 +207,8 @@ package final class BatchDecodeFaultController {
       case .parakeet:
         backendSnapshot = BatchDecodeFaultSnapshotFile.shared.read()
           .flatMap { $0.trialID == trialID ? $0 : nil }
+      case .cohere:
+        backendSnapshot = nil
       }
       return BatchDecodeFaultQueryResult(
         kernelRetryStartedAtEpochSec: kernel.retryStartedAtEpochSec,

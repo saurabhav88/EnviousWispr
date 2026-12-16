@@ -1101,7 +1101,7 @@ package final class MeetingTranscriptionJob {
     if let preparation = result.meetingSpeechPreparation { return preparation }
     switch result.backendType {
     case .whisper: return nil
-    case .parakeet: return .notApplicable
+    case .parakeet, .cohere: return .notApplicable
     }
   }
 

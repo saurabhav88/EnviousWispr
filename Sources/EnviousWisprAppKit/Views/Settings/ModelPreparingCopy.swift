@@ -79,7 +79,7 @@ enum ModelPreparingCopy {
   static func isPreparing(warmInFlight: ASRBackendType?) -> Bool {
     switch warmInFlight {
     case .whisper: true
-    case .parakeet, nil: false
+    case .parakeet, .cohere, nil: false
     }
   }
 

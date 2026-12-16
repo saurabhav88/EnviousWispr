@@ -292,11 +292,12 @@ struct UnifiedWindowView: View {
               SpeechEngineStatus.whisper(
                 $0.whisperSetup.setupState, removing: $0.whisperSetup.isRemoving)
             }
+          case .cohere: nil
           }
         if case .working? = status?.operation { return true }
         switch engine {
         case .parakeet: return library?.isInstallingParakeet == true
-        case .whisper: return false
+        case .whisper, .cohere: return false
         }
       })
   }
@@ -323,6 +324,7 @@ struct UnifiedWindowView: View {
       switch engine {
       case .parakeet: speechModels?.installParakeet()
       case .whisper: setupCoordinator?.whisperSetup.downloadModel()
+      case .cohere: break
       }
     case .navigate(let intent):
       leave(to: intent)
@@ -333,7 +335,8 @@ struct UnifiedWindowView: View {
       case .meetings:
         switch engine {
         case .whisper: settings.meetingTranscriptEngine = .whisper
-        case .parakeet: settings.meetingTranscriptEngine = .parakeet
+        // EnviousMeet has no Cohere choice yet (#5414 phase 7), so no meeting pick can be Cohere.
+        case .parakeet, .cohere: settings.meetingTranscriptEngine = .parakeet
         }
       }
       leave(to: intent)

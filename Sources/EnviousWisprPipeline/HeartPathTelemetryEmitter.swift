@@ -376,6 +376,7 @@ final class HeartPathTelemetryEmitter {
     switch backend {
     case .parakeet: return "No audio captured (deduped)"
     case .whisper: return "No audio captured (Whisper, deduped)"
+    case .cohere: return "No audio captured (Cohere, deduped)"
     }
   }
 

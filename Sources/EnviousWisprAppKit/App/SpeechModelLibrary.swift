@@ -136,6 +136,8 @@ final class SpeechModelLibrary {
       case .ready: return true
       default: return false
       }
+    case .cohere:
+      return false
     }
   }
 
@@ -159,6 +161,8 @@ final class SpeechModelLibrary {
     case .whisper:
       await whisper?.setupService.forceDetectState()
       return installedSnapshot(.whisper) ?? false
+    case .cohere:
+      return false
     }
   }
 
@@ -242,6 +246,7 @@ final class SpeechModelLibrary {
     switch engine {
     case .parakeet: modelDelivery.parakeetHandle?.isEnabled() ?? false
     case .whisper: modelDelivery.whisperHandle?.isEnabled() ?? false
+    case .cohere: false
     }
   }
 
@@ -261,6 +266,8 @@ final class SpeechModelLibrary {
     case .whisper:
       guard let setupService = whisper?.setupService else { return .refused }
       return await setupService.downloadModel().value ? .accepted : .refused
+    case .cohere:
+      return .refused
     }
   }
 
@@ -268,6 +275,7 @@ final class SpeechModelLibrary {
     switch engine {
     case .parakeet: modelDelivery.cancelParakeetDownload()
     case .whisper: whisper?.setupService.cancelDownload()
+    case .cohere: break
     }
   }
 

@@ -185,6 +185,8 @@ struct SpeechEngineStatusRow: View {
       SpeechEngineStatus.whisper(
         setup.whisperSetup.setupState, removing: setup.whisperSetup.isRemoving,
         leftovers: library?.whisperHasLeftovers ?? false)
+    case .cohere:
+      SpeechEngineStatus(install: .notInstalled(leftovers: false), operation: nil)
     }
   }
 
@@ -194,6 +196,7 @@ struct SpeechEngineStatusRow: View {
     switch engine {
     case .parakeet: library?.parakeetRemoveNotice
     case .whisper: setup.whisperSetup.removeNotice
+    case .cohere: nil
     }
   }
 
@@ -299,7 +302,7 @@ struct SpeechEngineStatusRow: View {
   private var whisperWarmInFlight: ASRBackendType? {
     switch engine {
     case .whisper: engineCoordinator?.status.warmInFlight
-    case .parakeet: nil
+    case .parakeet, .cohere: nil
     }
   }
 
@@ -309,27 +312,27 @@ struct SpeechEngineStatusRow: View {
   static func recheckAlwaysShown(for engine: ASRBackendType) -> Bool {
     switch engine {
     case .parakeet: true
-    case .whisper: false
+    case .whisper, .cohere: false
     }
   }
 
   private var removeMapID: SettingsMapID? {
     switch engine {
     case .whisper: .whisperModelRemove
-    case .parakeet: nil
+    case .parakeet, .cohere: nil
     }
   }
 
   private var setUpMapID: SettingsMapID? {
     switch engine {
     case .whisper: .whisperModelSetUp
-    case .parakeet: nil
+    case .parakeet, .cohere: nil
     }
   }
 
   private var recheckMapID: SettingsMapID {
     switch engine {
-    case .whisper: .whisperModelRecheck
+    case .whisper, .cohere: .whisperModelRecheck
     case .parakeet: .transcriptionEngineRecheckFast
     }
   }
@@ -431,7 +434,7 @@ struct SpeechEngineStatusRow: View {
 
   private var recheckLabel: LocalizedStringResource {
     switch engine {
-    case .whisper: SettingsItemCopy.Engine.whisperRecheck
+    case .whisper, .cohere: SettingsItemCopy.Engine.whisperRecheck
     case .parakeet: EngineSummaryCopy.recheckFast
     }
   }
@@ -481,6 +484,7 @@ struct SpeechEngineStatusRow: View {
     switch engine {
     case .parakeet: library?.removeParakeet()
     case .whisper: setup.whisperSetup.removeModel()
+    case .cohere: break
     }
   }
 
@@ -492,6 +496,7 @@ struct SpeechEngineStatusRow: View {
     switch engine {
     case .parakeet: undoIfRefused(library?.installParakeet(), undo)
     case .whisper: undoIfRefused(setup.whisperSetup.downloadModel(), undo)
+    case .cohere: undo?()
     }
   }
 
@@ -512,6 +517,7 @@ struct SpeechEngineStatusRow: View {
     switch engine {
     case .parakeet: library?.invalidateParakeet()
     case .whisper: Task { await setup.whisperSetup.forceDetectState() }
+    case .cohere: break
     }
   }
 

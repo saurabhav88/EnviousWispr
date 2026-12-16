@@ -303,7 +303,7 @@ extension OnboardingDownloadOwners {
       clearSpeechBlock: { engine in
         switch engine {
         case .parakeet: modelDelivery.retryParakeetUpgradeIfBlocked()
-        case .whisper: true
+        case .whisper, .cohere: true
         }
       },
       speechPhase: { engine in
@@ -314,6 +314,8 @@ extension OnboardingDownloadOwners {
             needsExplicitRetry: modelDelivery.parakeetNeedsExplicitRetry,
             usable: speechModels.installedSnapshot(.parakeet))
         case .whisper: OnboardingDownloads.phase(whisper: whisperSetup.setupState)
+        // Setup offers Cohere in phase 5 (#5414).
+        case .cohere: .unavailable
         }
       },
       writePolishSelection: { model in
@@ -350,7 +352,7 @@ extension OnboardingDownloadOwners {
       speechReportsEnd: { engine in
         switch engine {
         case .parakeet: true
-        case .whisper: false
+        case .whisper, .cohere: false
         }
       })
   }

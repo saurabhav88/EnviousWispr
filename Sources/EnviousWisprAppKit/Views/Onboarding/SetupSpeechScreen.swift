@@ -78,14 +78,14 @@ struct SetupSpeechScreen: View {
   private var shownLipsAnimation: LipsAnimationState {
     switch shown {
     case .parakeet: .modelFast
-    case .whisper: .modelVoice
+    case .whisper, .cohere: .modelVoice
     }
   }
 
   private var shownRunsOnDetail: LocalizedStringKey {
     switch shown {
     case .parakeet: "Runs on the Neural Engine. Works offline."
-    case .whisper: "Runs on the Apple GPU. Works offline."
+    case .whisper, .cohere: "Runs on the Apple GPU. Works offline."
     }
   }
 
@@ -94,7 +94,7 @@ struct SetupSpeechScreen: View {
     let showsGreetings: Bool
     switch shown {
     case .whisper: showsGreetings = !greetings.isEmpty
-    case .parakeet: showsGreetings = false
+    case .parakeet, .cohere: showsGreetings = false
     }
     let greeting = showsGreetings ? greetings[tour.index % greetings.count] : nil
     return ZStack(alignment: .topLeading) {
@@ -202,6 +202,7 @@ struct SetupSpeechScreen: View {
     case (.parakeet, nil): Text("The fastest way to dictate.")
     case (.whisper, let name?): Text("Fluent in \(name) and 98+ more languages.")
     case (.whisper, nil): Text("Fluent in 99+ languages.")
+    case (.cohere, _): EmptyView()
     }
   }
 
@@ -349,6 +350,8 @@ struct SetupSpeechScreen: View {
       return String(localized: "Fastest", comment: "Setup speech compare: Parakeet's tag.")
     case .whisper:
       return String(localized: "All languages", comment: "Setup speech compare: Whisper's tag.")
+    case .cohere:
+      return ""
     }
   }
 

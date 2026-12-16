@@ -1980,6 +1980,9 @@ public final class SettingsManager {
     case .whisper:
       if case .locked = Self.validatedLanguageMode(languageMode) { return true }
       return false
+    case .cohere:
+      // #5414: Cohere decodes after the recording only.
+      return false
     }
   }
 

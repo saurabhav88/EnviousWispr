@@ -144,6 +144,9 @@ public struct RecordingSettingsSnapshot: Codable, Sendable, Equatable {
   /// predates Casual mode, which is OFF. The initializer parameter is not defaulted, so every writer
   /// must pass a value (file import passes `false`: Casual mode never applies to an imported recording).
   public let casualModeEnabled: Bool?
+  /// #5414: the speech model at record time, as a `SpeechModelID` raw value. A String, so a
+  /// value from a newer build cannot fail the whole decode. Nil for older recordings.
+  public let speechModelRaw: String?
 
   public init(
     backendType: ASRBackendType,
@@ -163,7 +166,8 @@ public struct RecordingSettingsSnapshot: Codable, Sendable, Equatable {
     polishPromptVersion: String? = nil,
     s1Control: S1ControlSettings?,
     englishSpelling: EnglishSpelling?,
-    casualModeEnabled: Bool?
+    casualModeEnabled: Bool?,
+    speechModelRaw: String? = nil
   ) {
     self.backendType = backendType
     self.backendSupportsLanguageDetection = backendSupportsLanguageDetection
@@ -183,6 +187,7 @@ public struct RecordingSettingsSnapshot: Codable, Sendable, Equatable {
     self.s1Control = s1Control
     self.englishSpelling = englishSpelling
     self.casualModeEnabled = casualModeEnabled
+    self.speechModelRaw = speechModelRaw
   }
 
   /// The spoken-punctuation settings this snapshot replays under (#2450): the recorded switch (absent

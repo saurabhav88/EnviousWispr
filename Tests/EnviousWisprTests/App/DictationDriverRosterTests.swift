@@ -41,11 +41,13 @@ struct DictationDriverRosterTests {
       roster: DictationDriverRoster(parakeet: parakeet, whisper: whisper))
   }
 
-  @Test("the roster lists exactly the families, in model order")
+  /// #5414: the fixture builds no Cohere driver, so its family is absent and nothing can ask for
+  /// a driver that does not exist.
+  @Test("the roster lists exactly the families that have a driver, in model order")
   func familiesMatchTheExplicitList() {
     let fx = Self.makeFixture()
     #expect(fx.roster.families == Self.everyFamily)
-    #expect(SpeechModelID.families == Self.everyFamily)
+    #expect(SpeechModelID.families == Self.everyFamily + [.cohere])
   }
 
   @Test("each family resolves to its own driver, and no two families share one")

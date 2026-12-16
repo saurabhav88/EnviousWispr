@@ -45,7 +45,7 @@ enum FileImportSettingsFreeze {
   static func supportsLanguageDetection(_ backend: ASRBackendType) -> Bool {
     switch backend {
     case .whisper: true
-    case .parakeet: false
+    case .parakeet, .cohere: false
     }
   }
 
@@ -148,6 +148,7 @@ enum FileImportSettingsFreeze {
     switch backend {
     case .whisper: return (whisperServing ?? whisperValidated)?.identity
     case .parakeet: return parakeetServing?.identity
+    case .cohere: return nil
     }
   }
 }

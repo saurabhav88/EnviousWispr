@@ -821,6 +821,8 @@
       switch backend {
       case .parakeet: state = Self.project(statusSources.parakeetDelivery())
       case .whisper: state = Self.project(statusSources.whisperSetup())
+      case .cohere:
+        return .failure(.badArgs, "name a Cohere size")
       }
       return .ok(["backend": backend.rawValue, "action": action, "state": state])
     }

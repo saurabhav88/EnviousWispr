@@ -1439,13 +1439,14 @@ struct TranscribeFileView: View {
     switch settings.selectedBackend {
     case .parakeet: "bolt.fill"
     case .whisper: "globe"
+    case .cohere: "waveform"
     }
   }
 
   private var selectedEngineRunsOn: String {
     switch settings.selectedBackend {
     case .parakeet: Self.runsOnNeuralEngine
-    case .whisper: Self.runsOnAppleGPU
+    case .whisper, .cohere: Self.runsOnAppleGPU
     }
   }
 

@@ -116,6 +116,7 @@ struct ActiveEngineOperation {
       switch asrManager.activeBackendType {
       case .whisper: return await whisperBackend.isReady
       case .parakeet: return asrManager.isModelLoaded
+      case .cohere: return false
       }
     }
     var operation = ActiveEngineOperation(
@@ -135,6 +136,8 @@ struct ActiveEngineOperation {
             prepared,
             checkCaller: { try Task.checkCancellation() },
             load: { try await asrManager.loadModel() })
+        case .cohere:
+          throw ASREngineNotReadyAfterLoadError()
         }
         if let afterLoadForTesting { await afterLoadForTesting() }
         // The SAME projection `isLoaded` vends, deliberately: a postcondition
@@ -157,6 +160,8 @@ struct ActiveEngineOperation {
         case .parakeet:
           return try await asrManager.transcribe(
             audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
+        case .cohere:
+          throw ASREngineNotReadyAfterLoadError()
         }
       },
       hardCancel: {
@@ -170,6 +175,8 @@ struct ActiveEngineOperation {
           await whisperBackend.unload()
         case .parakeet:
           asrManager.cancelInFlightLoad()
+        case .cohere:
+          break
         }
       })
     // #2918: routed exactly as `transcribe` is. The file path calls Whisper directly, so
@@ -186,6 +193,8 @@ struct ActiveEngineOperation {
         await whisperBackend.setTranscriptionProgressObserver(hopped)
       case .parakeet:
         asrManager.onTranscriptionProgress = observer
+      case .cohere:
+        break
       }
     }
     return operation

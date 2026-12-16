@@ -15,7 +15,7 @@ enum LaunchEngineWarm {
     switch selectedBackend {
     case .parakeet: return true
     // Whisper warms through its own setup path, not this one.
-    case .whisper: return false
+    case .whisper, .cohere: return false
     }
   }
 

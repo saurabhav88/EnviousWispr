@@ -4758,7 +4758,7 @@ extension WisprBootstrapper {
       } else {
         await log("Whisper model release for engine switch: no Whisper engine to park")
       }
-    case .whisper, .parakeet:
+    case .whisper, .parakeet, .cohere:
       break
     }
     await switchManager(backend)

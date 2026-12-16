@@ -271,6 +271,8 @@ enum LanguageLockOptions {
       // Owned by the backend, derived from the vendor enum minus the cases its
       // model card does not claim. Never a hand-copied list here.
       return ParakeetBackend.lockableLanguageCodes
+    case .cohere:
+      return CohereLanguages.codes
     }
   }
 

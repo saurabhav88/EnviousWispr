@@ -464,34 +464,36 @@ struct SpeechEngineSettingsView: View {
   private var isParakeet: Bool {
     switch settings.selectedBackend {
     case .parakeet: true
-    case .whisper: false
+    case .whisper, .cohere: false
     }
   }
 
   private var autoDetectRuntimeShort: LocalizedStringResource {
     switch settings.selectedBackend {
     case .parakeet: Copy.autoDetectFastShort
-    case .whisper: Copy.autoDetectMultilingualShort
+    case .whisper, .cohere: Copy.autoDetectMultilingualShort
     }
   }
 
   private var fasterTranscriptionRuntimeShort: LocalizedStringResource {
     switch settings.selectedBackend {
     case .parakeet: Copy.fasterFastShort
-    case .whisper: Copy.fasterMultilingualShort
+    case .whisper, .cohere: Copy.fasterMultilingualShort
     }
   }
 
   private var showsTranscriptionModeRow: Bool {
     switch settings.selectedBackend {
     case .parakeet, .whisper: true
+    // Cohere transcribes after the recording only, so it has no mode to pick.
+    case .cohere: false
     }
   }
 
   private func detectWhisperStateIfSelected(_ backend: ASRBackendType) {
     switch backend {
     case .whisper: Task { await setup.whisperSetup.detectState() }
-    case .parakeet: break
+    case .parakeet, .cohere: break
     }
   }
 
@@ -625,7 +627,7 @@ struct SpeechEngineSettingsView: View {
     case .whisper:
       if case .ready = setup.whisperSetup.setupState { return true }
       return false
-    case .parakeet:
+    case .parakeet, .cohere:
       return true
     }
   }
@@ -658,6 +660,9 @@ struct SpeechEngineSettingsView: View {
           languages written in the same alphabet.
           """,
         comment: "Speech engine settings, Language section: explanation for the fast engine.")
+    case .cohere:
+      // Phase 5 (#5414) owns the approved sentence.
+      return ""
     }
   }
 

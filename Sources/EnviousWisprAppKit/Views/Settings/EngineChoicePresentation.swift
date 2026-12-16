@@ -75,6 +75,7 @@ enum EngineChoicePresentation {
     switch backend {
     case .parakeet: fast(parakeetModel: parakeetModel)
     case .whisper: allLanguages
+    case .cohere: cohere
     }
   }
 
@@ -106,6 +107,8 @@ enum EngineChoicePresentation {
       LocalizedStringResource(
         "99+ languages",
         comment: "Speech engine settings, engine card: how many languages it covers.")
+    case .cohere:
+      unwritten("")
     }
   }
 
@@ -228,6 +231,19 @@ enum EngineChoicePresentation {
           comment:
             "Speech engine settings, Fast engine card: where its transcribe times come from. M1 is Apple's chip name. Each %@ is a time such as 0.2 s."
         )))
+  }
+
+  /// #5414: stands in until phase 5 adds the approved Cohere cards. `choices` leaves it out, so
+  /// only a build that already selected Cohere shows it.
+  private static let cohere = Choice(
+    backend: .cohere, mapID: .transcriptionEngineAllLanguages, icon: "waveform",
+    title: unwritten("Cohere"), tagline: unwritten(""), model: "Cohere Transcribe 2",
+    summary: unwritten(""), specs: [],
+    times: TranscribeTimes(short: 0, medium: 0, long: 0, source: unwritten("")))
+
+  /// A value the String Catalog does not collect.
+  private static func unwritten(_ text: String) -> LocalizedStringResource {
+    LocalizedStringResource(String.LocalizationValue(text))
   }
 
   static let allLanguages = Choice(
