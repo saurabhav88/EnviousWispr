@@ -424,11 +424,14 @@ struct PasteCascadeLandingWiringTests {
     let hops: [(path: String, label: String, expected: [String])] = [
       (
         "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", "revealPatience",
-        ["revealPatience", "revealPatience", "revealPatience"]
+        ["revealPatience", "revealPatience", "revealPatience", "revealPatience"]
       ),
       (
         "Sources/EnviousWisprPipeline/KernelDictationDriverFactory.swift", "revealPatience",
-        ["inputs.revealPatience", "inputs.revealPatience", "revealPatience"]
+        [
+          "inputs.revealPatience", "inputs.revealPatience", "inputs.revealPatience",
+          "revealPatience",
+        ]
       ),
       (
         "Sources/EnviousWisprAppKit/App/DictationRuntime/DictationLifecycleCoordinator.swift",
@@ -478,7 +481,7 @@ struct PasteCascadeLandingWiringTests {
     #expect(executors.count == 1)
     #expect(executors.first?.contains("onRetained") == true, "\(executors)")
     let assembled = Self.calls(named: "assembleDriver", in: text)
-    #expect(assembled.count == 2)
+    #expect(assembled.count == 3)
     #expect(
       assembled.allSatisfy { $0.contains("onTakeAccepted") && $0.contains("onRetained") },
       "\(assembled)")

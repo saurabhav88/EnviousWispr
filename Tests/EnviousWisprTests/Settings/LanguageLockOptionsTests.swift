@@ -76,17 +76,20 @@ struct LanguageLockOptionsTests {
   /// recording freeze must use one membership rule, or the sentence can lie again.
   @Test("The Settings lock warning reads the shared membership rule", .tags(.driftGuard))
   func settingsWarningUsesTheOwner() throws {
-    let view = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent(
-        "Sources/EnviousWisprAppKit/Views/Settings/SpeechEngineSettingsView.swift")
-    let code = try String(contentsOf: view, encoding: .utf8)
-      .split(separator: "\n", omittingEmptySubsequences: false)
-      .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-      .joined(separator: "\n")
-    #expect(code.contains("LanguageLockOptions.isLockHonoured(code, in: lockableLanguageCodes)"))
-    #expect(!code.contains(".contains(code)"), "a second copy of the membership rule")
+    let settings = RepoRoot.url.appending(path: "Sources/EnviousWisprAppKit/Views/Settings")
+    func code(_ file: String) throws -> String {
+      try String(contentsOf: settings.appending(path: file), encoding: .utf8)
+        .split(separator: "\n", omittingEmptySubsequences: false)
+        .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        .joined(separator: "\n")
+    }
+    // The page asks the model's table row, and the row asks the shared rule.
+    #expect(try code("SpeechModelTable.swift").contains("LanguageLockOptions.isLockHonoured("))
+    for file in ["SpeechModelPage.swift", "SpeechEngineSettingsView.swift"] {
+      let text = try code(file)
+      #expect(!text.contains(".contains(code)"), "a second copy of the rule in \(file)")
+      #expect(!text.contains(".contains(language)"), "a second copy of the rule in \(file)")
+    }
   }
 
   /// `nil` lockable codes mean "no restriction", so every code is honoured.

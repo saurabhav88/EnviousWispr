@@ -136,7 +136,6 @@ settings.change_blocked	ungraded	ungraded	-	pre-#2987
 settings.search_finished	per_user_action	keep	analytics-operations.md FACT: app-posthog-events (Settings search gaps: founder reviews distinct-install query gaps and sidebar destinations weekly for four weeks after release, then monthly)	#3482
 settings.help_observed	per_user_action	keep	analytics-operations.md FACT: app-posthog-events (#3862: first five eligible openings per process, at most ten captures; compare click request/end observations by OS/build, never a usage or failure rate)	#3862
 settings.changed	ungraded	ungraded	-	pre-#2987
-settings.model_preparing_impression	ungraded	ungraded	-	pre-#2987
 settings.snapshot	ungraded	ungraded	-	pre-#2987
 snippets.imported	per_user_action	keep	analytics-operations.md FACT: app-posthog-events (imports by source and outcome HogQL, #2997)	#2997
 telemetry.flush_requested	ungraded	ungraded	-	pre-#2987
