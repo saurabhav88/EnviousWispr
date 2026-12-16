@@ -645,10 +645,6 @@ import Testing
     // #5414: a file whose model is not dictation's runs on its own copy, loaded and unloaded
     // inside the claim this coordinator holds (`runOnCopy`); dictation's engine is never asked.
     CallSite(
-      file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "load",
-      text: "try await copy.engines.load(copy.selection)",
-      classification: .structurallySafe),
-    CallSite(
       file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "transcribe",
       text: "result = try await copy.engines.transcribe(",
       classification: .structurallySafe),

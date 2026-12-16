@@ -31,7 +31,7 @@ from instance_guard import running_enviouswispr_instances
 
 REQUEST_NAME = "com.enviouswispr.dev.import.request"
 REPLY_NAME = "com.enviouswispr.dev.import.reply"
-TERMINAL = {"finished", "refused", "superseded", "timeout", "unexpected", "cancelled"}
+TERMINAL = {"chosen", "finished", "refused", "superseded", "timeout", "unexpected", "cancelled"}
 REFUSALS = {"busy", "malformed", "wrongLaunch", "duplicate"}
 
 
@@ -107,12 +107,14 @@ def resolve_pid(worktree):
     return int(next(iter(mine)))
 
 
-def transcribe_file_backend(pid, path, timeout=900, worktree=None, echo=True):
+def transcribe_file_backend(pid, path, timeout=900, worktree=None, echo=True, choose_only=False):
     """Hand `path` to the dev app with process id `pid` and wait for its terminal reply.
 
     Returns the reply dict. A refusal (`busy`, `malformed`, `wrongLaunch`, `duplicate`)
     is returned as-is with no wait; a RuntimeError names a door that never answered
     (a Release build, a wrong PID, or a build without #2885).
+    `choose_only` (#5414) leaves the file on the Upload step for the caller to drive the
+    wizard's own buttons; the terminal status is then `chosen` or `refused`.
     """
     pid = str(int(pid))
     path = os.path.abspath(os.path.expanduser(path))
@@ -158,7 +160,7 @@ def transcribe_file_backend(pid, path, timeout=900, worktree=None, echo=True):
         request = str(uuid.uuid4())
         # The door parses a Double; a fraction is kept (a `0.5` must not become `"0"`,
         # which the door refuses as malformed).
-        _post({"kind": "transcribe", "pid": pid, "launch": launch, "request": request,
+        _post({"kind": "choose" if choose_only else "transcribe", "pid": pid, "launch": launch, "request": request,
                "path": path, "timeout": repr(float(timeout))})
         # A refusal can be a busy/malformed one OR a `refused` raised before any file is
         # chosen (the screen's polish gate, #2885 round 4): both come instead of

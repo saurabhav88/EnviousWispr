@@ -274,11 +274,32 @@ struct TranscribeFileModelCopyTests {
     await chooseFile(world)
     world.coordinator.chooseFileLanguage(code: "ja")
     world.coordinator.chooseFileModel(.whisper)
-    world.coordinator.holdFileModelUntilDownloaded(.parakeet, anyway: true)
+    world.coordinator.holdFileModelUntilDownloaded(.parakeet, anyway: "ja")
     #expect(world.coordinator.fileSpeech == FileSpeechChoice(model: .whisper, language: .locked("ja")))
     world.coordinator.noteModelInstalled(.parakeet)
     #expect(world.coordinator.fileSpeech == FileSpeechChoice(model: .parakeet, language: .auto))
     #expect(DictationState(settings) == before)
+  }
+
+  @Test("a language changed during the download: the model lands only if it knows it")
+  func languageChangedDuringDownload() async throws {
+    let world = makeWorld(settings: try Self.settings())
+    await chooseFile(world)
+    world.coordinator.chooseFileModel(.whisper)
+    world.coordinator.chooseFileLanguage(code: "ja")
+    world.coordinator.holdFileModelUntilDownloaded(.parakeet, anyway: "ja")
+    world.coordinator.chooseFileLanguage(code: "hi")
+    world.coordinator.noteModelInstalled(.parakeet)
+    #expect(
+      world.coordinator.fileSpeech == FileSpeechChoice(model: .whisper, language: .locked("hi")))
+    #expect(world.coordinator.downloadPick == nil)
+
+    world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
+    world.coordinator.chooseFileLanguage(code: "el")
+    world.coordinator.noteModelInstalled(.cohereLarge)
+    #expect(
+      world.coordinator.fileSpeech
+        == FileSpeechChoice(model: .cohereLarge, language: .locked("el")))
   }
 
   @Test("a download lands on the file only while nothing else was picked and the file is the same")

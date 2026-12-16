@@ -872,7 +872,8 @@ struct TranscribeFileView: View {
         cohereOffered: CohereModels.isOffered,
         parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
       choice: coordinator.fileSpeech, dictationModel: dictation, installs: installs,
-      downloadPick: coordinator.downloadPick, audioSeconds: coordinator.file?.seconds ?? 0,
+      downloadPick: coordinator.downloadPick, downloadAnyway: coordinator.downloadPickAnyway,
+      audioSeconds: coordinator.file?.seconds ?? 0,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824)
   }
 

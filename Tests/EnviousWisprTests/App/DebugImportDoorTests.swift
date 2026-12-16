@@ -226,6 +226,18 @@
       #expect(coordinator.state == .idle, "no refusal may have reached choose(url:)")
     }
 
+    @Test("a chosen file stays on Upload for the caller to drive, and starts nothing (#5414)")
+    func chooseLeavesTheFileOnUpload() async {
+      let sink = ReplySink()
+      let coordinator = makeCoordinator()
+      let door = makeDoor(coordinator, sink: sink)
+      door.handle(transcribeRequest(door, extra: ["kind": "choose"]))
+      let reply = await sink.reply(withStatus: "chosen")
+      #expect(reply["history"] == nil)
+      #expect(coordinator.step == .upload && coordinator.isReadyToRun)
+      #expect(door.acceptance() != nil, "the file in hand keeps the next request out")
+    }
+
     @Test(
       "an accepted file runs the wizard's own steps to Done and the reply names the row it saved")
     func acceptedFileRunsToFinishedWithARow() async throws {

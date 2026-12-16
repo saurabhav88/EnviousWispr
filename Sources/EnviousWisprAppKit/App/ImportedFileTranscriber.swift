@@ -239,7 +239,8 @@ final class ImportedFileTranscriber {
       if Task.isCancelled { return .failure(.cancelled) }
     }
     return await clean(
-      asr, selection: selection, configuration: frozen.configuration, speakers: speakers,
+      asr, language: asr.language ?? languageCode, selection: selection,
+      configuration: frozen.configuration, speakers: speakers,
       timingSidecar: capturedTiming)
   }
 
@@ -248,7 +249,7 @@ final class ImportedFileTranscriber {
   /// words, and a cancelled run produces nothing. With turns, each turn is cleaned as its own
   /// pieces and stored with the speaker analysis, as the wizard's final write does.
   private func clean(
-    _ asr: ASRResult, selection: ImportedASRSelection,
+    _ asr: ASRResult, language: String?, selection: ImportedASRSelection,
     configuration: FileImportCoordinator.RunConfiguration,
     speakers: FileImportTurnAssembly.Result? = nil,
     timingSidecar: TranscriptTimingSidecar? = nil
@@ -272,7 +273,7 @@ final class ImportedFileTranscriber {
       return transcript.mergingSpeakerFields(analysis: analysis, turns: final)
     }
     let base = Transcript(
-      text: raw, language: asr.language, processingTime: asr.processingTime,
+      text: raw, language: language, processingTime: asr.processingTime,
       backendType: selection.backendType, speechModelRaw: selection.modelID.rawValue)
     let cut = FileImportDocumentMath.cleanupPieces(
       turns: turns, rawText: raw,
@@ -296,7 +297,7 @@ final class ImportedFileTranscriber {
 
     var parts: [FileImportCoordinator.Part] = []
     do {
-      try await cleanup.processParts(cut.pieces, asr.language) { index, outcome in
+      try await cleanup.processParts(cut.pieces, language) { index, outcome in
         guard !Task.isCancelled, index == parts.count, cut.pieces.indices.contains(index)
         else { return false }
         parts.append(

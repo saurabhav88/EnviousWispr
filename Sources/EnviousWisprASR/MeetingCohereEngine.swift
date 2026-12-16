@@ -51,6 +51,9 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
     do {
       handle = try await driver.load(modelPath: modelPath, lane: .preview)
     } catch {
+      // A cancelled load returns before its native read of the model file ends. Wait for that
+      // read, so an unload (and Remove after it) never leaves one behind.
+      _ = await driver.awaitSettled(openedOn: .preview)
       if Task.isCancelled { throw CancellationError() }
       switch error {
       case TranscribeCppExecutor.ExecutorError.preempted,

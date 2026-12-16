@@ -126,8 +126,24 @@ struct TranscribeFileModelStepTests {
   func useKnown() {
     #expect(Step.press(.use, on: .whisper, facts()) == .choose(.whisper))
     #expect(
-      Step.press(.download, on: .cohereSmall, facts()) == .download(.cohereSmall, anyway: false))
+      Step.press(.download, on: .cohereSmall, facts()) == .download(.cohereSmall, anyway: nil))
     #expect(Step.press(.pause, on: .cohereSmall, facts()) == .pause(.cohereSmall))
+  }
+
+  @Test("Resume keeps the yes of Download & use anyway, for the same model and language only")
+  func resumeKeepsTheYes() {
+    var paused = facts(
+      model: .whisper, language: .locked("hi"),
+      installs: [.whisper: .ready, .cohereSmall: .paused(percent: 40)],
+      downloadPick: .cohereSmall)
+    #expect(
+      Step.press(.resume, on: .cohereSmall, paused) == .download(.cohereSmall, anyway: nil))
+    paused.downloadAnyway = "hi"
+    #expect(
+      Step.press(.resume, on: .cohereSmall, paused) == .download(.cohereSmall, anyway: "hi"))
+    paused.choice.language = .locked("ru")
+    #expect(
+      Step.press(.resume, on: .cohereSmall, paused) == .download(.cohereSmall, anyway: nil))
   }
 
   @Test("Use on a model that does not know the language asks; Use anyway sets Automatic")
@@ -163,7 +179,7 @@ struct TranscribeFileModelStepTests {
       return
     }
     #expect(dialog.accept == "Download & use anyway")
-    #expect(dialog.acceptStep == .download(.parakeet, anyway: true))
+    #expect(dialog.acceptStep == .download(.parakeet, anyway: "ja"))
     #expect(dialog.other == "Use Cohere Large")
     #expect(dialog.otherStep == .choose(.cohereLarge))
   }

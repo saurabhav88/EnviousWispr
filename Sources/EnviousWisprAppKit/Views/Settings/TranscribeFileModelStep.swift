@@ -20,6 +20,8 @@ enum TranscribeFileModelStep {
     var installs: [SpeechModelID: Install] = [:]
     /// The model a Download & use in this list waits for, if any.
     var downloadPick: SpeechModelID? = nil
+    /// The language "Download & use anyway" was pressed for, if it was.
+    var downloadAnyway: String? = nil
     /// The file's length, for the Time column.
     var audioSeconds: Double = 0
     /// This Mac's memory, for "May slow down this Mac" under Cohere Large.
@@ -176,8 +178,8 @@ enum TranscribeFileModelStep {
     /// "Use anyway": the file's model, with the file's language set to Automatic.
     case chooseWithAutomatic(SpeechModelID)
     /// Download (or resume) the model; it becomes the file's model when ready. `anyway`: the
-    /// file's language changes to Automatic then.
-    case download(SpeechModelID, anyway: Bool)
+    /// language the person accepted to lose; the file's language changes to Automatic then.
+    case download(SpeechModelID, anyway: String?)
     case pause(SpeechModelID)
     /// The press on the selected row, or a box's Keep: nothing changes.
     case nothing
@@ -198,7 +200,10 @@ enum TranscribeFileModelStep {
         default: false
         }
       if freshStart, !facts.knows(model) { return .ask(languageDialog(model, facts)) }
-      return .download(model, anyway: false)
+      // Resume and Try Again keep the yes given for this model and language.
+      let accepted = facts.downloadPick == model && facts.downloadAnyway == facts.language
+      return .download(
+        model, anyway: accepted && !facts.knows(model) ? facts.language : nil)
     case .pause:
       return .pause(model)
     case .remove:
@@ -259,7 +264,7 @@ enum TranscribeFileModelStep {
             "Transcribe a File and EnviousMeet, language warning box: uses the model already on this Mac although it cannot transcribe the language."
         )
         : SpeechModelPage.Copy.downloadAnyway,
-      acceptStep: installed ? .chooseWithAutomatic(model) : .download(model, anyway: true),
+      acceptStep: installed ? .chooseWithAutomatic(model) : .download(model, anyway: facts.language),
       other: other, otherStep: otherStep)
   }
 

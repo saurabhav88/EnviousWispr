@@ -347,6 +347,18 @@ struct ImportedFileTranscriberTests {
     #expect(rig.engineIsFree)
   }
 
+  @Test("the language set for the file is stored when the engine names none (#5414)")
+  func storedLanguageFallsBackToTheFiles() async throws {
+    let rig = ImportedTranscriberRig()
+    rig.engines.result = ASRResult(
+      text: "words", language: nil, duration: 1, processingTime: 0.1, backendType: .parakeet)
+    let row = try await rig.makeTranscriber().transcribe(
+      url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
+      selection: ImportedTranscriberRig.parakeetChoice, language: .locked("ru")
+    ).get()
+    #expect(row.language == "ru")
+  }
+
   @Test("a part whose polish failed keeps its words; a refused polisher keeps the raw words")
   func cleanupFloors() async throws {
     let words = (0..<1_400).map { "word\($0)" }.joined(separator: " ")

@@ -742,7 +742,9 @@ final class FileImportCoordinator {
   /// no other model was picked since. Never `EngineCoordinator.useAfterDownload`: dictation's
   /// pick is not touched.
   private(set) var downloadPick: SpeechModelID?
-  private var downloadPickAnyway = false
+  /// "Download & use anyway" was pressed while the file was set to this language: the model may
+  /// then land although it does not know it. Any other language makes the yes void.
+  private(set) var downloadPickAnyway: String?
   private var downloadPickGeneration: Int?
 
   /// #5414: what the CURRENT document was transcribed with, frozen at Start. Clean it again
@@ -766,7 +768,7 @@ final class FileImportCoordinator {
     guard canChangeFileSpeech else { return }
     fileSpeech.model = model
     downloadPick = nil
-    downloadPickAnyway = false
+    downloadPickAnyway = nil
     downloadPickGeneration = nil
   }
 
@@ -794,7 +796,7 @@ final class FileImportCoordinator {
   /// #5414: Download & use (or Resume, Try Again) in the file's list. The file keeps its
   /// current model until `noteModelInstalled` sees this one land. `anyway` is "Download & use
   /// anyway": the file's language then changes to Automatic when the model becomes the file's.
-  func holdFileModelUntilDownloaded(_ model: SpeechModelID, anyway: Bool = false) {
+  func holdFileModelUntilDownloaded(_ model: SpeechModelID, anyway: String? = nil) {
     guard canChangeFileSpeech else { return }
     downloadPick = model
     downloadPickAnyway = anyway
@@ -802,15 +804,21 @@ final class FileImportCoordinator {
   }
 
   /// #5414: a model finished downloading. It becomes the file's model when it is the held pick
-  /// for this same file and no run started since.
+  /// for this same file and no run started since. A model that does not know the file's language
+  /// (it changed during the download) is not taken without the yes: the file keeps its model.
   func noteModelInstalled(_ model: SpeechModelID) {
     guard downloadPick == model, downloadPickGeneration == generation, canChangeFileSpeech,
       file != nil
     else { return }
-    if downloadPickAnyway {
-      useFileModelAnyway(model)
-    } else {
+    switch SpeechLanguageQuestion.answer(model: model, language: fileSpeech.language, ready: []) {
+    case .run:
       chooseFileModel(model)
+    default:
+      if let anyway = downloadPickAnyway, anyway == fileSpeech.languageCode {
+        useFileModelAnyway(model)
+      } else {
+        chooseFileModel(fileSpeech.model)
+      }
     }
   }
 
@@ -818,7 +826,7 @@ final class FileImportCoordinator {
   private func resetFileSpeech() {
     fileSpeech = FileSpeechChoice(model: dictationModel())
     downloadPick = nil
-    downloadPickAnyway = false
+    downloadPickAnyway = nil
     downloadPickGeneration = nil
   }
 
@@ -2924,7 +2932,8 @@ final class FileImportCoordinator {
       // matter while nothing persisted it. History does now, so a superseded run could
       // stamp its language onto a row belonging to the file the user replaced. Found by
       // Codex.
-      engineReportedLanguage = result.language
+      // The language the person set for this file, when the engine names none (Parakeet).
+      engineReportedLanguage = result.language ?? language
       releaseDecodedAudio()
       guard !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         // #5414: a model that stopped early with no text did not hear silence: the ordinary

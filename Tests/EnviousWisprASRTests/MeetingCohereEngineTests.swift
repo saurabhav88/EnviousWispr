@@ -66,6 +66,31 @@ struct MeetingCohereEngineTests {
     #expect(driver.liveCount == 0)
   }
 
+  @Test("a stopped load ends only after the native read of the model file has ended")
+  func cancelledLoadWaitsForTheRead() async throws {
+    let driver = FakeCohereDriver()
+    driver.holdLoad(Self.large)
+    let engine = Engine(driver: driver)
+    let load = Task {
+      do { try await engine.load(model: .cohereLarge, modelPath: Self.large) } catch {
+        driver.record("load ended")
+        throw error
+      }
+    }
+    await driver.waitForLog("load cohere-large.gguf")
+    load.cancel()
+    let unload = Task {
+      await engine.unload()
+      driver.record("unload ended")
+    }
+    for _ in 0..<200 { await Task.yield() }
+    #expect(!driver.log.contains("load ended") && !driver.log.contains("unload ended"))
+    driver.releaseLoad(Self.large)
+    await #expect(throws: CancellationError.self) { try await driver.bounded(load) }
+    try await driver.bounded(unload)
+    #expect(driver.liveCount == 0)
+  }
+
   @Test("Remove frees the copy and refuses loads until it has finished")
   func removal() async throws {
     let driver = FakeCohereDriver()
