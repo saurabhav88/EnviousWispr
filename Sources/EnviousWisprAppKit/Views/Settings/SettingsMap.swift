@@ -706,9 +706,8 @@ enum SettingsMap {
       description: .resource(MeetingsCopy.liveLanguageShort),
       parent: .meetingsTabModels, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, target: .meetingLiveWordsLanguage, fallbacks: [.meetingLiveWords]),
-    // #3973 C3: the engine that writes the meeting transcript; its choices are the cards'
-    // (#4287 PR 2), Apple's Coming soon card included. Download, Resume and Cancel are actions
-    // of the card's status, like Live words'.
+    // #3973 C3, #5414: the model that writes the meeting transcript; its choices are the model
+    // list's rows, which arrive at the card. Download, Pause and Remove are actions of the list.
     SettingsMapNode(
       id: .meetingTranscriptEngine, structure: .item, item: .setting,
       title: .resource(MeetingsCopy.transcriptEngineTitle),
@@ -1504,7 +1503,9 @@ enum SettingsMap {
     + choices(
       of: .meetingTranscriptEngine, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, fallbacks: [],
-      MeetingTranscriptEngineCards.order.map { ($0.mapID, $0.mapTitle, nil) })
+      SpeechModelTable.allRows().map {
+        (MeetingEngineChoice($0.model).transcriptEngineMapID, .verbatim($0.name), nil)
+      })
     + choices(
       of: .meetingSummaryEngine, destination: .meetings(.summaries), dictionaryTab: nil,
       visibility: .always, fallbacks: [],
@@ -1617,7 +1618,10 @@ enum SettingsMap {
   static func isOfferedOnThisMac(
     _ id: SettingsMapID, cohereOffered: Bool = CohereModels.isOffered
   ) -> Bool {
-    guard let model = SpeechModelID.allCases.first(where: { $0.settingsMapID == id }) else {
+    let model = SpeechModelID.allCases.first {
+      $0.settingsMapID == id || MeetingEngineChoice($0).transcriptEngineMapID == id
+    }
+    guard let model else {
       return true
     }
     return model.family != .cohere || cohereOffered

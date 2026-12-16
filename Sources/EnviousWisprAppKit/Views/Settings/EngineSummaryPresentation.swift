@@ -2,14 +2,6 @@ import SwiftUI
 
 /// #3385: presentation of verified facts, never an engine activation or setup owner.
 enum EngineSummaryPresentation {
-  static func fastModelStatus(admitted: Bool?) -> ProviderStatus {
-    switch admitted {
-    case true?: return ProviderStatus(label: EngineSummaryCopy.modelReady, tone: .ready)
-    case false?: return ProviderStatus(label: EngineSummaryCopy.modelNotSetUp, tone: .needsSetup)
-    case nil: return ProviderStatus(label: EngineSummaryCopy.checking, tone: .unavailable)
-    }
-  }
-
   /// Keep the mapping's unhappy states and remedies intact. Ready describes capability,
   /// not words appearing; the full detail remains available through the row's help.
   static func previewStatus(_ summary: LivePreviewStatusMapping.Summary) -> ProviderStatus {

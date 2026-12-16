@@ -10,10 +10,9 @@ import Testing
 @testable import EnviousWisprServices
 
 /// #4320 / #5282: EnviousMeet's two language windows (Live Preview language, Transcript language),
-/// Auto as the transcript window's first row. When these fail, the user is offered a language the meeting engine
+/// Automatic as the transcript window's first row. When these fail, the user is offered a language the meeting engine
 /// cannot use, sees the wrong language or region ticked, cannot find a language by its own name,
-/// picks a meeting language that quietly changes another language setting, or finds the
-/// transcript list still showing the previous engine's languages after switching.
+/// or picks a meeting language that quietly changes another language setting.
 @MainActor
 @Suite("EnviousMeet language windows (#4320)", .tags(.productOutcome))
 struct MeetingLanguageControlsTests {
@@ -120,122 +119,71 @@ struct MeetingLanguageControlsTests {
 
   // MARK: - Transcript language
 
-  /// A transcript model row over a Whisper setup that never finishes checking, so no test here
-  /// starts a real download.
-  static func engineModel(_ settings: SettingsManager) -> MeetingTranscriptEngineRowModel {
-    MeetingTranscriptEngineRowModel(
+  private func models(_ inUse: SpeechModelID, installed: Set<SpeechModelID>)
+    -> DictationLanguageModels
+  {
+    DictationLanguageModels(
+      inUse: inUse, installed: installed, offered: SpeechModelTable.allRows().map(\.model),
+      name: { SpeechModelTable.row(for: $0).name })
+  }
+
+  @Test(
+    "the transcript window: Automatic first, the model's languages, then those that need another model"
+  )
+  func transcriptRows() throws {
+    var picked: [String?] = []
+    var asked: [LanguageCatalog.Entry] = []
+    let parakeet = models(.parakeet, installed: [.parakeet, .whisper])
+    let content = LanguagePickerContent.meetingTranscript(
+      models: parakeet, language: .locked("de"), query: "",
+      select: { picked.append($0?.lockCode) }, askAnotherModel: { asked.append($0) })
+    let lockable = try #require(LanguageLockOptions.lockableCodes(for: .parakeet))
+    #expect(content.title == "Transcript language")
+    #expect(content.heading == "WORKS WITH PARAKEET ULTRA")
+    #expect(Set(content.rows.map(\.code)) == lockable)
+    #expect(content.recents.isEmpty)
+    let needs = try #require(content.extraSections.first)
+    #expect(needs.heading == "NEEDS ANOTHER MODEL")
+    #expect(!needs.rows.isEmpty && needs.rows.allSatisfy { !lockable.contains($0.code) })
+    #expect(
+      !(content.rows + needs.rows).contains { $0.id == LanguageCatalog.englishUK.code },
+      "no English (UK)")
+    #expect(content.rows.filter(\.isSelected).map(\.code) == ["de"])
+    let automatic = try #require(content.autoRow)
+    #expect(automatic.title == "Automatic" && automatic.subtitle == "No language is set.")
+    #expect(!automatic.isSelected)
+
+    try #require(content.rows.first { $0.code == "fr" }).action()
+    automatic.action()
+    #expect(picked == ["fr", nil])
+    // A language the model does not know changes nothing: the box asks first.
+    try #require(needs.rows.first { $0.code == "hi" }).action()
+    #expect(picked.count == 2 && asked.map(\.code) == ["hi"])
+    let box = try #require(LanguageNeedsModelPrompt.make(language: asked[0], models: parakeet))
+    #expect(box.primary == .use(.whisper) && box.primaryTitle == "Use Whisper")
+    let none = try #require(
+      LanguageNeedsModelPrompt.make(
+        language: asked[0], models: models(.parakeet, installed: [.parakeet])))
+    #expect(none.primary == .seeModels && none.primaryTitle == "See models")
+  }
+
+  @Test("the transcript window's choice never reaches dictation's or Live Preview's language")
+  func transcriptChoiceIsTheMeetings() {
+    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+    settings.meetingTranscriptEngine = .parakeet
+    settings.commitMeetingLiveWordsChoice(engine: .universal, language: "de")
+    let engine = MeetingTranscriptEngineRowModel(
       environment: .init(
         settings: settings,
         whisperSetup: WhisperSetupService(
           engineMutationScope: .alwaysAllowedForTesting, readAvailability: { .notDownloaded })))
-  }
-
-  @Test(
-    "#5282: the transcript window puts Auto first, the model's languages next, and offers Whisper for the rest"
-  )
-  func transcriptRows() throws {
-    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
-    settings.meetingLanguageMode = .locked("de")
-    settings.commitMeetingLiveWordsChoice(engine: .universal, language: "de")
-    let model = MeetingLiveWordsRowModel.renderFixture(settings: settings)
-    let engine = Self.engineModel(settings)
-    let closed = Closed()
-    let parakeet = LanguagePickerContent.meetingTranscript(
-      model: model, engineModel: engine, query: ""
-    ) {
-      closed.count += 1
-    }
-    let lockable = try #require(LanguageLockOptions.lockableCodes(for: .parakeet))
-    #expect(parakeet.rows.count == lockable.count, "one row per language the model can write")
-    #expect(parakeet.rows.allSatisfy { lockable.contains($0.code) })
-    #expect(!parakeet.rows.contains { $0.id == LanguageCatalog.englishUK.code }, "no English (UK)")
-    #expect(parakeet.rows.filter(\.isSelected).map(\.code) == ["de"])
-    let auto = try #require(parakeet.autoRow, "Auto is the first row")
-    #expect(!auto.isSelected)
-    let needsWhisper = try #require(parakeet.extraSections.first).rows
-    #expect(!needsWhisper.isEmpty && needsWhisper.allSatisfy { !lockable.contains($0.code) })
-    let japanese = try #require(needsWhisper.first { $0.code == "ja" })
-    #expect(japanese.accessibilityLabel.contains(japanese.subtitle), "VoiceOver says it switches")
-
     let before = Languages(settings)
-    let french = try #require(parakeet.rows.first { $0.code == "fr" })
-    french.action()
+    engine.chooseLanguage(.locked("fr"))
     #expect(settings.meetingLanguageMode == .locked("fr"))
-    #expect(closed.count == 1)
-    var after = Languages(settings)
-    #expect(after.dictation == before.dictation, "dictation's language is untouched")
-    #expect(after.live == before.live, "the live language is untouched")
-
-    japanese.action()
-    #expect(settings.meetingLanguageMode == .locked("ja"))
-    #expect(settings.meetingTranscriptEngine == .whisper, "the language and Whisper together")
-    after = Languages(settings)
-    #expect(after.live == before.live && after.dictation == before.dictation)
-
-    let whisper = LanguagePickerContent.meetingTranscript(
-      model: model, engineModel: engine, query: ""
-    ) {}
-    #expect(whisper.rows.count > parakeet.rows.count)
-    #expect(whisper.extraSections.allSatisfy { $0.rows.isEmpty }, "Whisper writes them all")
-    #expect(whisper.rows.filter(\.isSelected).map(\.code) == ["ja"])
-
-    try #require(whisper.autoRow).action()
-    #expect(settings.meetingLanguageMode == .auto)
-  }
-
-  /// Plan §3.3 / §11 item 3: an engine switch made while the window is open re-lists it.
-  @Test("the open transcript window follows a Whisper switch made while it is open")
-  func transcriptWindowFollowsAPendingSwitch() async throws {
-    _ = NSApplication.shared
-    let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
-    final class Gate {
-      let parked = FastAdmissionReadSignals()
-      var reply: CheckedContinuation<WhisperSetupState, Never>?
-    }
-    let gate = Gate()
-    let setup = WhisperSetupService(
-      engineMutationScope: .alwaysAllowedForTesting,
-      readAvailability: {
-        await withCheckedContinuation { continuation in
-          gate.reply = continuation
-          gate.parked.record(nil)
-        }
-      })
-    let engine = MeetingTranscriptEngineRowModel(
-      environment: .init(settings: settings, whisperSetup: setup))
-
-    let live = MeetingLiveWordsRowModel.renderFixture(settings: settings)
-    let built = FastAdmissionReadSignals()
-    final class Last { var rows = 0 }
-    let last = Last()
-    let sheet = LanguageLockSheet { query, dismiss in
-      let content = LanguagePickerContent.meetingTranscript(
-        model: live, engineModel: engine, query: query, dismiss: dismiss)
-      last.rows = content.rows.count
-      built.record(nil)
-      return content
-    }
-    .environment(settings)
-    let host = NSHostingView(rootView: sheet.frame(width: 460, height: 560))
-    let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 460, height: 560), styleMask: [.borderless],
-      backing: .buffered, defer: false)
-    window.contentView = host
-    defer {
-      gate.reply?.resume(returning: .notDownloaded)
-      window.contentView = nil
-    }
-    host.layoutSubtreeIfNeeded()
-    try #require(await built.wait(after: 0), "the window never rendered")
-    let parakeetRows = try #require(LanguageLockOptions.lockableCodes(for: .parakeet)).count
-    #expect(last.rows == parakeetRows)
-
-    // #4578: the pick is saved at once (downloaded or not); the open window follows it.
-    let baseline = built.count
-    engine.select(.whisper)
-    #expect(settings.meetingTranscriptEngine == .whisper)
-    host.layoutSubtreeIfNeeded()
-    try #require(await built.wait(after: baseline), "the open window did not re-list")
-    #expect(last.rows > parakeetRows, "the window lists Whisper's languages now")
+    engine.use(.whisper, language: .locked("hi"))
+    #expect(settings.meetingLanguageMode == .locked("hi"))
+    #expect(settings.meetingTranscriptEngine == .whisper, "the language and the model together")
+    let after = Languages(settings)
+    #expect(after.dictation == before.dictation && after.live == before.live)
   }
 }

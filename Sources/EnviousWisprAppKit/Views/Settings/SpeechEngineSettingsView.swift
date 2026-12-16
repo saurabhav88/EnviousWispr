@@ -86,18 +86,7 @@ struct SpeechEngineSettingsView: View {
       acceptedAnyway: engineCoordinator?.acceptedAnyway,
       lastDownloadPick: lastDownloadPick, languageNote: engineCoordinator?.pickDroppedForLanguage,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
-      meetingModel: SpeechModelID.defaultModel(of: settings.meetingTranscriptEngine.backendType))
-  }
-
-  /// Removal refusals and failures, in words, for every model.
-  private var removeNotices: [String] {
-    var notices: [WhisperRemoveNotice] = []
-    if let notice = library?.parakeetRemoveNotice { notices.append(notice) }
-    if let notice = setup.whisperSetup.removeNotice { notices.append(notice) }
-    for model in [SpeechModelID.cohereLarge, .cohereSmall] {
-      if let notice = library?.cohere.facts[model]?.removeNotice { notices.append(notice) }
-    }
-    return notices.map(Self.removeNoticeText)
+      meetingModel: settings.meetingTranscriptEngine.modelID)
   }
 
   // MARK: - Steps
@@ -141,11 +130,7 @@ struct SpeechEngineSettingsView: View {
     case .pause(let model):
       library?.cancelDownload(model: model)
     case .remove(let model):
-      switch model {
-      case .parakeet: library?.removeParakeet()
-      case .whisper: setup.whisperSetup.removeModel()
-      case .cohereLarge, .cohereSmall: library?.cohere.remove(model)
-      }
+      SpeechModelPage.remove(model, library: library, whisper: setup.whisperSetup)
     case .close:
       setShown(.closed, reader: reader)
     }
@@ -157,69 +142,13 @@ struct SpeechEngineSettingsView: View {
         .sheet(isPresented: $showLanguageLockSheet) {
           languageSheet(reader: reader)
         }
-        .confirmationDialog(
-          Text(verbatim: dialogTitle),
-          isPresented: Binding(get: { dialog != nil }, set: { if !$0 { dialog = nil } }),
-          titleVisibility: .visible, presenting: dialog
-        ) { shownDialog in
-          dialogButtons(shownDialog, reader: reader)
-        } message: { shownDialog in
-          Text(verbatim: dialogMessage(shownDialog))
-        }
+        .speechModelDialog($dialog, facts: { facts }, run: { run($0, reader: reader) })
     }
-  }
-
-  private var dialogTitle: String {
-    switch dialog {
-    case .language(let d): d.title
-    case .remove(let d): d.title
-    case nil: ""
-    }
-  }
-
-  private func dialogMessage(_ dialog: SpeechModelPage.Dialog) -> String {
-    switch dialog {
-    case .language(let d): d.message
-    case .remove(let d): d.message
-    }
-  }
-
-  @ViewBuilder
-  private func dialogButtons(_ shownDialog: SpeechModelPage.Dialog, reader: ScrollViewProxy)
-    -> some View
-  {
-    switch shownDialog {
-    case .language(let d):
-      Button {
-        dialog = nil
-        run(SpeechModelPage.acceptAnyway(d.model, facts), reader: reader)
-      } label: {
-        Text(verbatim: d.accept)
-      }
-      Button(role: .cancel) { dialog = nil } label: { Text(verbatim: d.keep) }
-    case .remove(let d):
-      Button(role: .destructive) {
-        dialog = nil
-        run(.remove(d.model), reader: reader)
-      } label: {
-        Text(SpeechEngineStatusCopy.removeButton)
-      }
-      Button(role: .cancel) { dialog = nil } label: {
-        Text(verbatim: SpeechModelPage.Copy.cancel)
-      }
-    }
-  }
-
-  private func languageModels(_ facts: SpeechModelPage.Facts) -> DictationLanguageModels {
-    DictationLanguageModels(
-      inUse: facts.inUse ?? facts.selected,
-      installed: Set(facts.rows.map(\.model).filter { facts.install($0) == .ready }),
-      offered: facts.rows.map(\.model), name: { facts.name($0) })
   }
 
   private func languageSheet(reader: ScrollViewProxy) -> some View {
     LanguageLockSheet(
-      models: languageModels(facts),
+      models: SpeechModelPage.languageModels(facts),
       pickLanguage: { entry in LanguagePickerContent.commitDictation(entry, to: settings) },
       useModel: { model, language in
         LanguagePickerContent.commitDictation(language, to: settings)
@@ -245,7 +174,7 @@ struct SpeechEngineSettingsView: View {
         }
 
         SpeechModelCard(
-          facts: facts, shown: shown, notices: removeNotices,
+          facts: facts, shown: shown, notices: SpeechModelPage.removeNotices(library: library, whisper: setup.whisperSetup),
           open: { setShown(.open(.choose), reader: reader) },
           close: {
             switch shown {
@@ -461,7 +390,7 @@ struct SpeechEngineSettingsView: View {
   private func languageRow(_ facts: SpeechModelPage.Facts) -> some View {
     let row = DictationLanguageRow.make(
       mode: settings.languageMode, stored: settings.englishSpelling,
-      models: languageModels(facts))
+      models: SpeechModelPage.languageModels(facts))
     return SettingsRow(
       map: .id(.lockedLanguage), icon: "globe", runtimeShort: row.shortLine ?? ""
     ) {
@@ -525,145 +454,6 @@ struct SpeechEngineSettingsView: View {
           .settingsReadingCopy()
           .padding(.leading, 37)
       }
-    }
-  }
-
-  /// D6 row model for the delivery state; nil = render nothing (notReady /
-  /// admitted are silent in settings).
-  /// Which owner a Parakeet row's buttons act on (#3546).
-  enum ParakeetRowOwner { case foreground, backgroundUpgrade, retry }
-
-  /// The button a Parakeet row offers besides Cancel. #5414: no longer a Settings Map place;
-  /// EnviousMeet's status row reads it to pick Resume or Try Again.
-  enum ParakeetRowAction: Equatable { case fastModelResume, fastModelTryAgain }
-
-  struct ParakeetRow: Equatable {
-    let title: String
-    let detail: String?
-    let fraction: Double?
-    let showsCancel: Bool
-    let action: ParakeetRowAction?
-    let owner: ParakeetRowOwner
-  }
-
-  /// #3546: the one Parakeet row Settings shows, or none. Row T's explicit
-  /// Retry first; then, while v3 serves under an upgrade target, the background
-  /// Ultra download (downloading or declined; idle, deferred and failed stay
-  /// silent because dictation works); otherwise the serving model's own
-  /// delivery states, unchanged.
-  ///
-  /// #4578: also read by the shared engine status line on both Settings tabs.
-  static func parakeetRow(of delivery: ModelDeliveryHome) -> ParakeetRow? {
-    Self.parakeetRow(
-      needsExplicitRetry: delivery.parakeetNeedsExplicitRetry,
-      rowIsBackgroundUpgrade: delivery.parakeetRowIsBackgroundUpgrade,
-      background: delivery.parakeetBackgroundUpgrade,
-      foreground: delivery.parakeetState)
-  }
-
-  /// The pure chooser behind `parakeetRow(_:)`, so every state is testable.
-  static func parakeetRow(
-    needsExplicitRetry: Bool, rowIsBackgroundUpgrade: Bool,
-    background: ParakeetUpgradeCoordinator.BackgroundUpgradeState, foreground: DeliveryState
-  ) -> ParakeetRow? {
-    if needsExplicitRetry {
-      return ParakeetRow(
-        title: String(
-          localized: "Speech model couldn't load.",
-          comment:
-            "Speech engine settings, speech model: the downloaded model could not be loaded after several tries; Try again starts another attempt."
-        ),
-        detail: nil, fraction: nil, showsCancel: false, action: .fastModelTryAgain, owner: .retry)
-    }
-    if rowIsBackgroundUpgrade {
-      switch background {
-      case .downloading(let fraction, let bytesWritten, let totalBytes):
-        let row = Self.downloadingRow(bytesWritten: bytesWritten, totalBytes: totalBytes)
-        return ParakeetRow(
-          title: row.title, detail: row.detail, fraction: fraction, showsCancel: true, action: nil,
-          owner: .backgroundUpgrade)
-      case .declined:
-        return ParakeetRow(
-          title: Self.pausedTitle, detail: nil, fraction: nil, showsCancel: false,
-          action: .fastModelResume,
-          owner: .backgroundUpgrade)
-      case .idle, .deferredDisk, .failed:
-        return nil
-      }
-    }
-    return parakeetDeliveryRow(foreground).map {
-      ParakeetRow(
-        title: $0.title, detail: $0.detail, fraction: $0.fraction, showsCancel: $0.showsCancel,
-        action: $0.action, owner: .foreground)
-    }
-  }
-
-  private static func downloadingRow(bytesWritten: Int64, totalBytes: Int64) -> (
-    title: String, detail: String
-  ) {
-    let mb = Int(Double(bytesWritten) / 1_048_576)
-    let totalMB = Int(Double(totalBytes) / 1_048_576)
-    return (
-      String(
-        localized: "Downloading speech model...",
-        comment: "Speech engine settings, speech model download: in progress."),
-      String(
-        localized: "\(String(mb)) MB of \(String(totalMB)) MB",
-        comment:
-          "Speech engine settings, speech model download: progress. The first number is megabytes done, the second the total."
-      )
-    )
-  }
-
-  private static var pausedTitle: String {
-    String(
-      localized: "Download paused. Resume anytime.",
-      comment: "Speech engine settings, speech model download: the user paused it.")
-  }
-
-  private static func parakeetDeliveryRow(_ state: DeliveryState) -> (
-    title: String, detail: String?, fraction: Double?, showsCancel: Bool, action: ParakeetRowAction?
-  )? {
-    switch state {
-    case .notReady, .admitted:
-      return nil
-    case .preparing(let validating):
-      return (
-        validating
-          ? String(
-            localized: "Checking speech model files...",
-            comment:
-              "Speech engine settings, speech model download: checking files already on disk.")
-          : String(
-            localized: "Preparing download...",
-            comment: "Speech engine settings, speech model download: about to start."),
-        nil, nil, false, nil
-      )
-    case .downloading(let fraction, let bytesWritten, let totalBytes):
-      let row = Self.downloadingRow(bytesWritten: bytesWritten, totalBytes: totalBytes)
-      return (row.title, row.detail, fraction, true, nil)
-    case .verifying:
-      return (
-        String(
-          localized: "Verifying download...",
-          comment: "Speech engine settings, speech model download: checking the downloaded files."),
-        nil, nil, false, nil
-      )
-    case .cancelled:
-      return (
-        Self.pausedTitle,
-        nil, nil, false,
-        .fastModelResume
-      )
-    case .failed(let failure):
-      return (
-        String(
-          localized: "Speech model download failed.",
-          comment: "Speech engine settings, speech model download: failed."),
-        ModelDeliveryCopy.message(reason: failure.reason, detail: failure.detail),
-        nil, false,
-        .fastModelTryAgain
-      )
     }
   }
 

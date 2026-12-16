@@ -1,40 +1,13 @@
 import EnviousWisprCore
 import Foundation
 
-/// The Parakeet and Whisper spec tables EnviousMeet's Transcript engine cards show, the shared
-/// spec labels, sizes and the seconds format. #5414: the Speech model page, Setup and search read
-/// `SpeechModelTable`; what is left here has a user outside them.
-///
-/// Model names stay verbatim product names. `ASRBackendType.displayName` is not the shipped
-/// model name for Whisper, so the cards never read it.
+/// The spec labels of EnviousMeet's Live Preview engine cards, the download sizes and the seconds
+/// format. #5414: every list of speech models reads `SpeechModelTable`; what is left here has a
+/// user outside it or feeds it.
 enum EngineChoicePresentation {
-  /// A spec-table value: translated copy, or a product name shown as written.
-  enum SpecValue: Sendable {
-    case localized(LocalizedStringResource)
-    case verbatim(String)
-
-    var resolved: String {
-      switch self {
-      case .localized(let resource): String(localized: resource)
-      case .verbatim(let text): text
-      }
-    }
-  }
-
-  struct Spec: Sendable {
-    let label: LocalizedStringResource
-    let value: SpecValue
-  }
-
-  struct Choice: Sendable {
-    let model: String
-    let specs: [Spec]
-  }
-
-  /// #3546: the shipped Parakeet model, the default where no screen names the one the Mac
-  /// presents.
-  private static let fastModelName = ParakeetModel.ultra.displayName
-  private static let allLanguagesModelName = "Whisper Large v3 Turbo"
+  /// #3546: the shipped Parakeet model's product name, the default where no screen names the one
+  /// the Mac presents.
+  static let parakeetModelName = ParakeetModel.ultra.displayName
 
   static let modelLabel = LocalizedStringResource(
     "Model", comment: "Speech engine settings, engine card: a row label in the card's spec table.")
@@ -47,16 +20,8 @@ enum EngineChoicePresentation {
   static let downloadSizeLabel = LocalizedStringResource(
     "Download size",
     comment: "Speech engine settings, engine card: a row label in the card's spec table.")
-  /// How many languages each card's engine covers: its Languages value.
-  private static let parakeetCoverage = LocalizedStringResource(
-    "25 European languages",
-    comment: "Speech engine settings, engine card: how many languages it covers.")
-  private static let whisperCoverage = LocalizedStringResource(
-    "99+ languages",
-    comment: "Speech engine settings, engine card: how many languages it covers.")
-
-  /// The Runs on value for engines on the graphics processor (All Languages, and #4320
-  /// EnviousMeet's Universal live engine).
+  /// The Runs on value for an engine on the graphics processor (#4320, EnviousMeet's Universal
+  /// live engine).
   static let appleGPU = LocalizedStringResource(
     "Apple GPU",
     comment: "Speech engine settings, engine card: the chip it runs on, the graphics processor.")
@@ -79,7 +44,7 @@ enum EngineChoicePresentation {
   /// pins it to the manifest.
   static let whisperPreviewDownloadBytes: Int64 = 269_751_136
 
-  /// The Fast card's download size follows the model the card names (#3546): v3 when the Mac
+  /// Parakeet's download size follows the model the screen names (#3546): v3 when the Mac
   /// presents v3, otherwise Ultra, the shipped model.
   static func fastDownloadBytes(parakeetModel: String) -> Int64 {
     parakeetModel == ParakeetModel.v3.displayName
@@ -94,42 +59,4 @@ enum EngineChoicePresentation {
       "\(megabytes) MB",
       comment: "Speech engine settings, engine card: a model's download size in megabytes.")
   }
-
-  // Every value is grounded: Parakeet's 25-language support is confirmed by the NVIDIA model
-  // card AND a live in-app test (French/Spanish/German, 2026-07-03). The "Runs on" values are
-  // read from the actual compute-unit config: Parakeet loads `.cpuAndNeuralEngine` (FluidAudio
-  // AsrModels.defaultConfiguration); Whisper runs on transcribe.cpp's Metal (GPU) backend
-  // (#3735; the retired WhisperKit also avoided the Neural Engine, #879). Both run entirely
-  // on-device. Copy advertises Parakeet's 25 European languages, not just English (founder,
-  // 2026-07-03).
-  static let fast = fast(parakeetModel: fastModelName)
-
-  static func fast(parakeetModel: String) -> Choice {
-    Choice(
-      model: parakeetModel,
-      specs: [
-        Spec(label: modelLabel, value: .verbatim(parakeetModel)),
-        Spec(
-          label: downloadSizeLabel,
-          value: .localized(downloadSize(bytes: fastDownloadBytes(parakeetModel: parakeetModel)))),
-        Spec(label: languagesLabel, value: .localized(parakeetCoverage)),
-        Spec(
-          label: runsOnLabel,
-          value: .localized(
-            LocalizedStringResource(
-              "Apple Neural Engine",
-              comment:
-                "Speech engine settings, engine card: the chip it runs on. Use Apple's own name for the Neural Engine in your language."
-            ))),
-      ])
-  }
-
-  static let allLanguages = Choice(
-    model: allLanguagesModelName,
-    specs: [
-      Spec(label: modelLabel, value: .verbatim(allLanguagesModelName)),
-      Spec(label: downloadSizeLabel, value: .localized(downloadSize(bytes: whisperDownloadBytes))),
-      Spec(label: languagesLabel, value: .localized(whisperCoverage)),
-      Spec(label: runsOnLabel, value: .localized(appleGPU)),
-    ])
 }

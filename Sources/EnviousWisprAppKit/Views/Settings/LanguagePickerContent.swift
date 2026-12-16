@@ -162,6 +162,7 @@ extension LanguagePickerContent {
     stored: EnglishSpelling,
     query: String,
     recents: [LanguageCatalog.Entry],
+    offersEnglishUK: Bool = true,
     select: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
     askAnotherModel: @escaping @MainActor (LanguageCatalog.Entry) -> Void
   ) -> LanguagePickerContent {
@@ -174,10 +175,12 @@ extension LanguagePickerContent {
       ) { select(entry) }
     }
     let works = LanguageLockOptions.pickerRows(
-      lockableCodes: known, query: query, offersEnglishUK: true)
+      lockableCodes: known, query: query, offersEnglishUK: offersEnglishUK)
     // Every language some other offered model knows, minus those the model in use knows.
     let others = models.offered.filter { $0 != inUse }
-    let needs = LanguageLockOptions.pickerRows(lockableCodes: nil, query: query, offersEnglishUK: true)
+    let needs = LanguageLockOptions.pickerRows(
+      lockableCodes: nil, query: query, offersEnglishUK: offersEnglishUK
+    )
       .filter { entry in
         !LanguageLockOptions.isLockHonoured(entry.lockCode, in: known)
           && others.contains { LanguageLockOptions.knows($0, entry.lockCode) }
@@ -580,67 +583,30 @@ extension LanguagePickerContent {
     }
   }
 
-  /// #4320 / #5282: the EnviousMeet Transcript language window. Auto first (it sets no
-  /// language), then the languages the transcription model can write; on Parakeet, Whisper's
-  /// other languages follow under Needs Whisper, where a choice locks the language and switches
-  /// the model to Whisper (`MeetingTranscriptEngineRowModel.lockOnWhisper`). No English (UK) and
-  /// no Recent. A choice locks only the meeting transcript's language.
+  /// #4320 / #5414: the EnviousMeet Transcript language window: the dictation window's lists for
+  /// the meetings' model, with no English (UK) and no Recent. Automatic sets no language; it does
+  /// not detect one.
   @MainActor
   static func meetingTranscript(
-    model: MeetingLiveWordsRowModel, engineModel: MeetingTranscriptEngineRowModel, query: String,
-    dismiss: @escaping @MainActor () -> Void
+    models: DictationLanguageModels, language: LanguageMode, query: String,
+    select: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
+    askAnotherModel: @escaping @MainActor (LanguageCatalog.Entry) -> Void
   ) -> LanguagePickerContent {
-    let engine = engineModel.selectedEngine
-    let locked: String? = {
-      if case .locked(let code) = model.transcriptLanguage { return code }
-      return nil
-    }()
-    let all = LanguageLockOptions.pickerRows(
-      lockableCodes: LanguageLockOptions.lockableCodes(for: MeetingEngineChoice.whisper.backendType),
-      query: query, offersEnglishUK: false)
-    let writes = all.filter { MeetingWiring.engineSupports(engine, $0.lockCode) }
-    let rows = writes.map { entry in
-      dictationRow(entry, isSelected: entry.lockCode == locked) {
-        model.transcriptLanguage = .locked(entry.lockCode)
-        dismiss()
-      }
-    }
-    let needsWhisper = all.filter { !MeetingWiring.engineSupports(engine, $0.lockCode) }.map { entry in
-      dictationRow(
-        entry, isSelected: entry.lockCode == locked,
-        // Whisper's setup cannot start during a meeting: the choice is saved, its download waits.
-        requirement: String(
-          localized: !engineModel.canSwitchToWhisper
-            ? MeetingTranscriptionCopy.needsWhisperAfterMeeting
-            : engineModel.whisperDownloadStartsOnSwitch
-              ? MeetingTranscriptionCopy.needsWhisperRowDownloads
-              : MeetingTranscriptionCopy.needsWhisperRow)
-      ) {
-        engineModel.lockOnWhisper(entry.lockCode)
-        dismiss()
-      }
-    }
-    var content = LanguagePickerContent(
-      title: String(localized: MeetingsCopy.transcriptLanguageTitle), contextSubtitle: nil,
-      autoRow: LanguagePickerAutoRow(
-        isSelected: locked == nil, title: String(localized: MeetingTranscriptionCopy.autoTitle),
-        subtitle: String(localized: MeetingTranscriptionCopy.autoSubtitle)
-      ) {
-        model.transcriptLanguage = .auto
-        dismiss()
-      },
-      recents: [],
-      heading: MeetingsCopy.transcriptLanguageListHeading(
-        MeetingTranscriptEngineRowTitles.title(of: engine)
-      ).uppercased(),
-      emptySearchText: String(localized: "No language matches your search."), rows: rows)
-    content.extraSections = [
-      LanguagePickerSection(
-        id: "needsWhisper",
-        heading: String(localized: MeetingTranscriptionCopy.needsWhisperHeading).localizedUppercase,
-        rows: needsWhisper)
-    ]
+    var content = dictation(
+      models: models, mode: language, stored: .american, query: query, recents: [],
+      offersEnglishUK: false, select: select, askAnotherModel: askAnotherModel)
+    content.title = String(localized: MeetingsCopy.transcriptLanguageTitle)
+    content.autoRow = LanguagePickerAutoRow(
+      isSelected: isAuto(language), title: meetingAutomatic,
+      subtitle: TranscribeFileModelStep.noLanguageSet
+    ) { select(nil) }
     return content
+  }
+
+  static var meetingAutomatic: String {
+    String(
+      localized: "Automatic",
+      comment: "EnviousMeet page, Transcript language: no language is set; the in-app label.")
   }
 
   /// Whether a caller-built row matches the search, by the fields `LanguageLockOptions.pickerRows`

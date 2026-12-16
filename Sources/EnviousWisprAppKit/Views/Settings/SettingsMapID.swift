@@ -182,7 +182,6 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case meetingTranscriptEngineWhisper = "meetingTranscriptEngine.whisper"
   case meetingTranscriptEngineCohereLarge = "meetingTranscriptEngine.cohereLarge"
   case meetingTranscriptEngineCohereSmall = "meetingTranscriptEngine.cohereSmall"
-  case meetingTranscriptEngineApple = "meetingTranscriptEngine.apple"
   // #4320: the transcript Auto-detect switch, beside the Transcript language row.
   case meetingTranscriptLanguage = "meetingTranscriptLanguage"
   // #4355 PR C: the Speaker labels card (live speaker model download and readiness).

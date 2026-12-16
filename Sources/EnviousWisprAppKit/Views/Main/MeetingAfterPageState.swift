@@ -197,6 +197,8 @@ final class MeetingPageCommands {
   let transcriptPolish = HistoryPolishPreview()
   var confirming: HistoryMeetingAfterView.Confirmation?
   var pendingTranscription: MeetingEngineChoice?
+  /// #5414: the picked model does not know the meetings' language; nothing starts.
+  var languageMismatch: HistoryTranscriptPresentation.MismatchBox?
   var actionInFlight = false
   var saveError: String?
   var notice: Notice?

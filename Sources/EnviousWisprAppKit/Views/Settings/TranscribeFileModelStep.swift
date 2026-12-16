@@ -64,8 +64,9 @@ enum TranscribeFileModelStep {
   /// state); a model that does not know the file's language shows so and no numbers.
   static func items(_ facts: Facts) -> [SpeechModelChoice.Item] {
     let knowing = facts.rows.filter { facts.knows($0.model) }
-    let numbers = SpeechModelTable.numbers(language: numbersLanguage(facts), rows: knowing)
-    let times = fileTimes(facts, rows: knowing)
+    let numbers = timed(
+      SpeechModelTable.numbers(language: numbersLanguage(facts), rows: knowing), rows: knowing,
+      audioSeconds: facts.audioSeconds)
     return facts.rows.map { row in
       var install = facts.install(row.model)
       if row.model == facts.choice.model, install == .ready { install = .inUse }
@@ -76,12 +77,7 @@ enum TranscribeFileModelStep {
         warning = .slowOnThisMac
       }
       var item = SpeechModelChoice.Item(row: row, install: install, warning: warning)
-      if facts.knows(row.model), let base = numbers[row.model], let time = times[row.model] {
-        item.numbers = SpeechModelTable.Numbers(
-          accuracy: base.accuracy, waitSeconds: time.seconds,
-          isBestAccuracy: base.isBestAccuracy, isBestWait: time.isBest,
-          waitDisplay: fileTimeText(seconds: time.seconds))
-      }
+      if facts.knows(row.model) { item.numbers = numbers[row.model] }
       return item
     }
   }
@@ -92,22 +88,29 @@ enum TranscribeFileModelStep {
       locked: facts.language, macLanguage: SpeechModelTable.macLanguage)
   }
 
-  /// Each knowing model's speech-to-text time for this file, and the shortest one marked when
-  /// at least two rows have a time (a tie goes to the first in list order).
-  private static func fileTimes(_ facts: Facts, rows: [SpeechModelTable.Row])
-    -> [SpeechModelID: (seconds: Double, isBest: Bool)]
-  {
+  /// `numbers` with each model's speech-to-text time for `audioSeconds` of audio in place of the
+  /// wait, and the shortest one marked when at least two rows have a time (a tie goes to the first
+  /// in list order). EnviousMeet's list shows the same column for a one-hour meeting.
+  static func timed(
+    _ numbers: [SpeechModelID: SpeechModelTable.Numbers], rows: [SpeechModelTable.Row],
+    audioSeconds: Double
+  ) -> [SpeechModelID: SpeechModelTable.Numbers] {
     let seconds = rows.map {
       (
         $0.model,
         FileImportCoordinator.transcriptionSeconds(
-          audioSeconds: facts.audioSeconds, model: $0.model)
+          audioSeconds: audioSeconds, model: $0.model)
       )
     }
     let shortest = seconds.map(\.1).min()
     let best = seconds.count > 1 ? seconds.first { $0.1 == shortest }?.0 : nil
-    var result: [SpeechModelID: (seconds: Double, isBest: Bool)] = [:]
-    for (model, value) in seconds { result[model] = (value, model == best) }
+    var result: [SpeechModelID: SpeechModelTable.Numbers] = [:]
+    for (model, value) in seconds {
+      guard let base = numbers[model] else { continue }
+      result[model] = SpeechModelTable.Numbers(
+        accuracy: base.accuracy, waitSeconds: value, isBestAccuracy: base.isBestAccuracy,
+        isBestWait: model == best, waitDisplay: fileTimeText(seconds: value))
+    }
     return result
   }
 
@@ -240,9 +243,7 @@ enum TranscribeFileModelStep {
       other = SpeechModelPage.Copy.keep(facts.name(keep))
       otherStep = .nothing
     } else if let keep {
-      other = String(
-        localized: "Use \(facts.name(keep))",
-        comment: "Speech model list: switches to the named model. %@ is a model name.")
+      other = SpeechModelPage.Copy.use(facts.name(keep))
       otherStep = .choose(keep)
     } else {
       other = SpeechModelPage.Copy.cancel
@@ -257,13 +258,7 @@ enum TranscribeFileModelStep {
         comment:
           "Transcribe a File, language warning box. %@ is a language name; Automatic is the in-app label."
       ),
-      accept: installed
-        ? String(
-          localized: "Use anyway",
-          comment:
-            "Transcribe a File and EnviousMeet, language warning box: uses the model already on this Mac although it cannot transcribe the language."
-        )
-        : SpeechModelPage.Copy.downloadAnyway,
+      accept: installed ? SpeechModelPage.Copy.useAnyway : SpeechModelPage.Copy.downloadAnyway,
       acceptStep: installed ? .chooseWithAutomatic(model) : .download(model, anyway: facts.language),
       other: other, otherStep: otherStep)
   }

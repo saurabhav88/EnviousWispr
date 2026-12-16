@@ -178,7 +178,7 @@ struct SetupGateScreen: View {
 
   private var names: SetupGate.Names {
     let sources = model.sources
-    let parakeet = sources.parakeetModelName?() ?? EngineChoicePresentation.fast.model
+    let parakeet = sources.parakeetModelName?() ?? EngineChoicePresentation.parakeetModelName
     return SetupGate.Names(
       speech: { SetupSpeech.name($0, parakeetModel: parakeet) },
       speechBytes: { SetupSpeech.downloadBytes($0, parakeetModel: parakeet) },

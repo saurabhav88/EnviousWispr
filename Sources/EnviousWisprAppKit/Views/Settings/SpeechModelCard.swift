@@ -1,14 +1,21 @@
 import EnviousWisprCore
 import SwiftUI
 
-/// #5414: the Speech model card on Dictation Settings: closed (the model in use, or none, with
-/// Change or Choose and the "next" line) or open (the model list, or Remove a model). It draws
-/// `SpeechModelPage` values only and runs the closures it is given; it reads no settings, no
-/// library and no delivery state, so a test renders every state.
+/// #5414: the speech model card of Dictation Settings and of EnviousMeet's After the call: closed
+/// (the model in use, or none, with Change or Choose and the "next" line) or open (the model list,
+/// or Remove a model). It draws `SpeechModelPage` values only and runs the closures it is given;
+/// it reads no settings, no library and no delivery state, so a test renders every state.
 struct SpeechModelCard: View {
   enum Shown: Equatable {
     case closed
     case open(SpeechModelChoice.Mode)
+  }
+
+  /// A line at the bottom of the closed card with its one button.
+  struct Note {
+    let text: String
+    let button: LocalizedStringResource
+    let action: () -> Void
   }
 
   let facts: SpeechModelPage.Facts
@@ -21,6 +28,7 @@ struct SpeechModelCard: View {
   let close: () -> Void
   let enterRemove: () -> Void
   let press: (SpeechModelChoice.Action, SpeechModelID) -> Void
+  var note: Note? = nil
 
   var body: some View {
     BrandedSection {
@@ -31,7 +39,7 @@ struct SpeechModelCard: View {
     } footer: {
       EmptyView()
     }
-    .settingsMapRegistration(.transcriptionEngine)
+    .modifier(CardRegistration(part: .card, place: facts.place))
   }
 
   // MARK: - Closed
@@ -62,10 +70,11 @@ struct SpeechModelCard: View {
         }
         .settingsButton(card.model == nil ? .filled : .outlined, isEnabled: true)
         .settingsArrivalFocusControl()
-        .settingsMapRegistration(.transcriptionEngineChange)
+        .modifier(CardRegistration(part: .change, place: facts.place))
       }
       if let next = SpeechModelPage.nextLine(facts) { nextLine(next) }
       noticeLines
+      if let note { noteLine(note) }
     }
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.vertical, SettingsLayout.rowPaddingV)
@@ -93,6 +102,20 @@ struct SpeechModelCard: View {
           .progressViewStyle(.linear)
           .tint(Color.stAccent)
       }
+    }
+  }
+
+  private func noteLine(_ note: Note) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(verbatim: note.text)
+        .font(.stRowHelper)
+        .foregroundStyle(Color.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      Button(action: note.action) {
+        EnviousButtonLabel(note.button, size: .medium)
+      }
+      .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+      .settingsArrivalWithoutInheritedPlace()
     }
   }
 
@@ -127,7 +150,7 @@ struct SpeechModelCard: View {
         }
         .settingsButton(.outlined, isEnabled: true)
         .settingsArrivalFocusControl()
-        .settingsMapRegistration(.transcriptionEngineKeepCurrent)
+        .modifier(CardRegistration(part: .close, place: facts.place))
         // Escape: the open list closes, Remove a model goes back (a dialog takes it first).
         .keyboardShortcut(.cancelAction)
       }
@@ -143,7 +166,8 @@ struct SpeechModelCard: View {
           tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
           selectInUse: close,
           removeAModel: canRemove ? enterRemove : nil),
-        mapID: { $0.settingsMapID }
+        mapID: facts.place == .meetings ? nil : { $0.settingsMapID },
+        times: facts.place == .meetings ? .meeting : .wait
       ) {
         if mode == .choose { footerRow(footer) }
       }
@@ -167,11 +191,92 @@ struct SpeechModelCard: View {
           }
           .buttonStyle(.plain)
           .settingsArrivalFocusControl()
-          .settingsMapRegistration(.transcriptionEngineRemoveModel)
+          .modifier(CardRegistration(part: .removeAModel, place: facts.place))
         }
       }
       .padding(.horizontal, SettingsLayout.rowPaddingH)
       .padding(.vertical, SettingsLayout.rowPaddingV)
+    }
+  }
+}
+
+/// The Settings Map places of the card. On EnviousMeet a search lands on the card or its Change;
+/// the list's own controls are places on Dictation Settings only.
+private struct CardRegistration: ViewModifier {
+  enum Part { case card, change, close, removeAModel }
+
+  let part: Part
+  let place: SpeechModelPage.Place
+
+  func body(content: Content) -> some View {
+    switch (place, part) {
+    case (.dictation, .card): content.settingsMapRegistration(.transcriptionEngine)
+    case (.dictation, .change): content.settingsMapRegistration(.transcriptionEngineChange)
+    case (.dictation, .close): content.settingsMapRegistration(.transcriptionEngineKeepCurrent)
+    case (.dictation, .removeAModel):
+      content.settingsMapRegistration(.transcriptionEngineRemoveModel)
+    case (.meetings, .card): content.settingsMapRegistration(.meetingTranscriptEngine)
+    case (.meetings, .change): content.settingsMapRegistration(.meetingTranscriptEngineChange)
+    case (.meetings, .close), (.meetings, .removeAModel): content
+    }
+  }
+}
+
+extension View {
+  /// The card's two boxes, the same on both pages: "{M} does not know {Lang}" and "Remove {M}?".
+  /// `run` acts on the step a button stands for.
+  func speechModelDialog(
+    _ dialog: Binding<SpeechModelPage.Dialog?>, facts: @escaping () -> SpeechModelPage.Facts,
+    run: @escaping (SpeechModelPage.Step) -> Void
+  ) -> some View {
+    confirmationDialog(
+      Text(verbatim: dialog.wrappedValue?.title ?? ""),
+      isPresented: Binding(
+        get: { dialog.wrappedValue != nil }, set: { if !$0 { dialog.wrappedValue = nil } }),
+      titleVisibility: .visible, presenting: dialog.wrappedValue
+    ) { shown in
+      switch shown {
+      case .language(let box):
+        Button {
+          dialog.wrappedValue = nil
+          run(SpeechModelPage.acceptAnyway(box.model, facts()))
+        } label: {
+          Text(verbatim: box.accept)
+        }
+        if let other = box.keepUses {
+          Button {
+            dialog.wrappedValue = nil
+            run(.use(other))
+          } label: {
+            Text(verbatim: box.keep)
+          }
+          Button(role: .cancel) {
+            dialog.wrappedValue = nil
+          } label: {
+            Text(verbatim: SpeechModelPage.Copy.cancel)
+          }
+        } else {
+          Button(role: .cancel) {
+            dialog.wrappedValue = nil
+          } label: {
+            Text(verbatim: box.keep)
+          }
+        }
+      case .remove(let box):
+        Button(role: .destructive) {
+          dialog.wrappedValue = nil
+          run(.remove(box.model))
+        } label: {
+          Text(SpeechModelPage.Copy.removeButton)
+        }
+        Button(role: .cancel) {
+          dialog.wrappedValue = nil
+        } label: {
+          Text(verbatim: SpeechModelPage.Copy.cancel)
+        }
+      }
+    } message: { shown in
+      Text(verbatim: shown.message)
     }
   }
 }

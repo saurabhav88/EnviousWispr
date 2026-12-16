@@ -260,6 +260,7 @@ struct HistoryMeetingAfterView: View {
       notesPane.highlightedNoteID = nil
       notesPane.noteRequest = nil
       commands.confirming = nil
+      commands.languageMismatch = nil
       commands.notice = nil
       orphanRowID = nil
       completedTranscriptRead = nil
@@ -284,7 +285,7 @@ struct HistoryMeetingAfterView: View {
     }
     .confirmationDialog(
       Text(
-        "Transcribe again with \(commands.pendingTranscription.map(MeetingTranscriptEngineRowTitles.title(of:)) ?? "")?",
+        "Transcribe again with \(commands.pendingTranscription.map(speechModelTitle) ?? "")?",
         comment:
           "History meeting: confirmation title before Transcribe again with. %@ is a speech model name."
       ),
@@ -305,6 +306,27 @@ struct HistoryMeetingAfterView: View {
       Text(
         "The new text replaces this meeting's transcript, including speaker names and cleanup. Your recording is kept.",
         comment: "History meeting: confirmation message before Transcribe again with.")
+    }
+    .alert(
+      Text(verbatim: commands.languageMismatch?.title ?? ""),
+      isPresented: Binding(
+        get: { commands.languageMismatch != nil },
+        set: { if !$0 { commands.languageMismatch = nil } }),
+      presenting: commands.languageMismatch
+    ) { mismatch in
+      if let other = mismatch.other, let title = mismatch.useOtherTitle {
+        Button(title) {
+          commands.languageMismatch = nil
+          commands.pendingTranscription = MeetingEngineChoice(other)
+        }
+      }
+      Button(role: .cancel) {
+        commands.languageMismatch = nil
+      } label: {
+        Text("Cancel", comment: "Speech model list: closes a box without changes.")
+      }
+    } message: { mismatch in
+      Text(verbatim: mismatch.message)
     }
     .alert(
       Text(
@@ -667,8 +689,13 @@ struct HistoryMeetingAfterView: View {
           .foregroundStyle(.stTextSecondary)
           .textSelection(.enabled)
       }
-      if record.transcriptEngineFallbackReason != nil, let used = record.transcriptEngineUsed {
-        Text(MeetingsCopy.usedFallback(used))
+      if let reason = record.transcriptEngineFallbackReason,
+        let used = record.transcriptEngineUsed, let requested = record.requestedTranscriptEngine
+      {
+        Text(
+          verbatim: MeetingsCopy.fallbackNote(
+            used: used, requested: requested, reason: reason, language: nil)
+        )
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)
@@ -711,7 +738,7 @@ struct HistoryMeetingAfterView: View {
         seconds: Double(record.recordedDurationMs) / 1000),
       speakers: MeetingsPresentation.speakers(row?.speakerAnalysis),
       unplayable: unplayable,
-      engine: record.transcriptEngineUsed?.backendType.displayName,
+      engine: record.transcriptEngineUsed?.modelID.displayName,
       polishModel: polish.flatMap { $0.aiPolished ? $0.polishModel : nil })
   }
 
@@ -1105,38 +1132,30 @@ struct HistoryMeetingAfterView: View {
               "History meeting, More menu: opens the list of AI models to write the summary again."),
         systemImage: "sparkles",
         kind: .submenu(summaryModelItems(record, canDeliver: canDeliver))))
-    var speech: [HistoryMenuItem] = engines.map { engine in
-      let title = MeetingTranscriptEngineRowTitles.title(of: engine)
-      return .init(
-        id: "asr-\(title)",
-        title: engine == record.transcriptEngineUsed
-          ? HistoryTranscriptView.currentChoiceTitle(title) : title,
-        isEnabled: offered.transcribeAgain, kind: .action { commands.pendingTranscription = engine }
-      )
+    // #5414: every model the list offers, in its order; one not on this Mac is listed dimmed.
+    var speech: [HistoryMenuItem] = Self.speechRows(
+      offered: SpeechModelTable.offeredRows.map(\.model), ready: engines,
+      used: record.transcriptEngineUsed, title: speechModelTitle
+    ).map { choice in
+      .init(
+        id: "asr-\(choice.engine.rawValue)", title: choice.title,
+        isEnabled: offered.transcribeAgain && choice.isReady,
+        kind: .action { chooseTranscription(choice.engine, record: record) })
     }
-    if engines.isEmpty {
-      // #4578 (plan §3.10 item 8): with no speech engine downloaded, say how to get one back.
-      speech.append(
-        .init(
-          id: "asr-none",
-          title: String(
-            localized: "No speech models are ready",
-            comment:
-              "History transcript, Transcribe again with menu: no installed speech model can be used."
-          ),
-          isEnabled: false, kind: .action {}))
-      speech.append(
-        .init(
-          id: "asr-setup",
-          title: String(
-            localized: "Download a speech engine in Settings to transcribe again.",
-            comment:
-              "History, Transcribe again with menu: tooltip while no speech engine is downloaded."),
-          kind: .action {
-            navigation.request(.transcribeFile)
-            appWindowCoordinator.showWindow()
-          }))
-    }
+    speech.append(.divider("asr-divider"))
+    speech.append(
+      .init(
+        id: "asr-download",
+        title: String(
+          localized: "Download models…",
+          comment:
+            "History, Transcribe again with: last item; opens Dictation Settings with the model list open."
+        ),
+        systemImage: "arrow.down.to.line",
+        kind: .action {
+          navigation.requestSpeechModelList()
+          appWindowCoordinator.showWindow()
+        }))
     items.append(.divider("d2"))
     items.append(
       .init(
@@ -1398,6 +1417,68 @@ struct HistoryMeetingAfterView: View {
     commands.delete(
       kind, meetingID: meetingID, meetings: meetings, transcripts: transcripts,
       player: pagePlayer, isCurrent: { shown == presentation })
+  }
+
+  private func speechModelTitle(_ engine: MeetingEngineChoice) -> String {
+    MeetingTranscriptEngineRowTitles.title(
+      of: engine, parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName)
+  }
+
+  /// One model in the Transcribe again with menu.
+  struct SpeechRow: Equatable {
+    let engine: MeetingEngineChoice
+    /// The model's name, with "(current)" or "(not downloaded)".
+    let title: String
+    let isReady: Bool
+  }
+
+  static func speechRows(
+    offered: [SpeechModelID], ready: [MeetingEngineChoice], used: MeetingEngineChoice?,
+    title: (MeetingEngineChoice) -> String
+  ) -> [SpeechRow] {
+    offered.map { model in
+      let engine = MeetingEngineChoice(model)
+      let name = title(engine)
+      guard ready.contains(engine) else {
+        return SpeechRow(
+          engine: engine, title: HistoryTranscriptPresentation.notDownloadedTitle(name),
+          isReady: false)
+      }
+      return SpeechRow(
+        engine: engine,
+        title: engine == used ? HistoryTranscriptView.currentChoiceTitle(name) : name,
+        isReady: true)
+    }
+  }
+
+  /// A model was picked in the menu: one that does not know the meetings' language is asked about
+  /// and nothing starts; otherwise the usual confirm follows. A meeting whose saved attempt still
+  /// waits continues that attempt with its own language, so it is not asked about.
+  private func chooseTranscription(_ engine: MeetingEngineChoice, record: MeetingRecord) {
+    let question = Self.languageQuestion(
+      engine, state: record.state, language: settings.meetingLanguageMode,
+      ready: SpeechModelTable.offeredRows.map(\.model).filter {
+        meetings.transcribeAgainEngines.contains(MeetingEngineChoice($0))
+      })
+    guard let question else {
+      commands.pendingTranscription = engine
+      return
+    }
+    commands.languageMismatch = HistoryTranscriptPresentation.mismatchBox(
+      question, modelTitle: speechModelTitle(engine),
+      otherTitle: question.other.map { speechModelTitle(MeetingEngineChoice($0)) }, isMeeting: true)
+  }
+
+  static func languageQuestion(
+    _ engine: MeetingEngineChoice, state: MeetingState, language: LanguageMode,
+    ready: [SpeechModelID]
+  ) -> SpeechLanguageQuestion? {
+    guard ![.queued, .processing].contains(state) else { return nil }
+    guard
+      case .ask(let question) = SpeechLanguageQuestion.answer(
+        model: engine.modelID, language: language, ready: ready)
+    else { return nil }
+    return question
   }
 
   private func transcribeAgain(_ engine: MeetingEngineChoice) {

@@ -4,8 +4,9 @@ import EnviousWisprModelDelivery
 import EnviousWisprPipeline
 import Foundation
 
-/// #5414: every decision on Dictation Settings > Speech model, as plain values. The view
-/// (`SpeechModelCard`, `SpeechEngineSettingsView`) only draws them and runs the step a press
+/// #5414: every decision on Dictation Settings > Speech model and on EnviousMeet > Transcription's
+/// model card, as plain values. The views (`SpeechModelCard` in `SpeechEngineSettingsView` and
+/// `MeetingTranscriptEngineCard`) only draw them and runs the step a press
 /// returns. Approved design: `final-settings/lab3.js` (`picker`, `nextMsg`, `noteMsg`, `stat`,
 /// `act`, `dlg`, `get`).
 ///
@@ -13,11 +14,16 @@ import Foundation
 enum SpeechModelPage {
   typealias Install = SpeechModelChoice.Install
 
+  /// Whose model the card picks. The rules are the same; the words about what happens without a
+  /// model, the Time column and the boxes' sentences differ.
+  enum Place: Sendable, Equatable { case dictation, meetings }
+
   /// What the page knows about the models at one moment.
   struct Facts {
+    var place: Place = .dictation
     /// The models this Mac offers, in list order, with the Parakeet model it presents.
     var rows: [SpeechModelTable.Row]
-    /// The saved pick (`settings.selectedSpeechModel`).
+    /// The saved pick (`settings.selectedSpeechModel`, or the meetings' own).
     var selected: SpeechModelID
     /// Where each model stands on this Mac. A missing entry is "not downloaded".
     var installs: [SpeechModelID: Install] = [:]
@@ -43,6 +49,8 @@ enum SpeechModelPage {
     var memoryGiB: Double = 16
     /// The model EnviousMeet transcribes with.
     var meetingModel: SpeechModelID? = nil
+    /// The model dictation uses, for the meetings' card.
+    var dictationModel: SpeechModelID? = nil
 
     func row(_ model: SpeechModelID) -> SpeechModelTable.Row {
       rows.first { $0.model == model } ?? SpeechModelTable.row(for: model)
@@ -107,6 +115,12 @@ enum SpeechModelPage {
 
   static func card(_ facts: Facts) -> Card {
     guard let model = facts.inUse else {
+      if facts.place == .meetings {
+        return Card(
+          model: nil, icon: "waveform", title: Copy.noModelInUse,
+          line: MeetingCopy.chooseForTranscripts, lineTone: .warning, warning: nil,
+          button: Copy.choose)
+      }
       let downloading: Bool = {
         guard let pending = facts.pending, case .downloading = facts.install(pending) else {
           return false
@@ -139,6 +153,12 @@ enum SpeechModelPage {
   /// The tail after a pick's status (`nextMsg`). Empty when nothing more needs saying.
   static func nextMessage(_ pick: SpeechModelID, _ facts: Facts) -> String {
     let use = facts.inUse.map(facts.name)
+    if facts.place == .meetings {
+      guard let use else { return "" }
+      guard facts.will(pick) else { return Copy.doesNotKnowStaysInUse(facts.languageName, use) }
+      guard case .downloading = facts.install(pick) else { return Copy.staysInUse(use) }
+      return MeetingCopy.staysInUseUntilThen(use)
+    }
     guard facts.will(pick) else {
       if let use { return Copy.doesNotKnowStaysInUse(facts.languageName, use) }
       return Copy.doesNotKnowStaysOff(facts.languageName)
@@ -175,7 +195,9 @@ enum SpeechModelPage {
     guard let model = facts.languageNote, model != facts.inUse, facts.install(model) == .ready,
       !facts.knows(model)
     else { return nil }
-    let tail = facts.inUse.map { Copy.staysInUse(facts.name($0)) } ?? Copy.dictationIsOff
+    let tail =
+      facts.inUse.map { Copy.staysInUse(facts.name($0)) }
+      ?? (facts.place == .meetings ? "" : Copy.dictationIsOff)
     return join(Copy.readyButDoesNotKnow(facts.name(model), facts.languageName), tail)
   }
 
@@ -237,7 +259,9 @@ enum SpeechModelPage {
         button: close)
     }
     return ListTop(
-      title: Copy.chooseAModel, subtitle: join(Copy.noModelInUseSentence, Copy.offUntilChoose),
+      title: Copy.chooseAModel,
+      subtitle: facts.place == .meetings
+        ? MeetingCopy.noModelChooseOne : join(Copy.noModelInUseSentence, Copy.offUntilChoose),
       subtitleTone: .warning, button: close)
   }
 
@@ -256,11 +280,14 @@ enum SpeechModelPage {
 
   /// The list rows. The model in use shows "✓ In use"; a warning replaces the strength.
   static func items(_ facts: Facts, mode: SpeechModelChoice.Mode) -> [SpeechModelChoice.Item] {
-    let numbers =
+    let knowing = facts.rows.filter { facts.knows($0.model) }
+    var numbers =
       mode == .choose
-      ? SpeechModelTable.numbers(
-        language: numbersLanguage(facts), rows: facts.rows.filter { facts.knows($0.model) })
-      : [:]
+      ? SpeechModelTable.numbers(language: numbersLanguage(facts), rows: knowing) : [:]
+    if facts.place == .meetings {
+      numbers = TranscribeFileModelStep.timed(
+        numbers, rows: knowing, audioSeconds: meetingTimeSeconds)
+    }
     return facts.rows.map { row in
       var install = facts.install(row.model)
       if row.model == facts.inUse, install == .ready || facts.unknown.contains(row.model) {
@@ -268,8 +295,28 @@ enum SpeechModelPage {
       }
       return SpeechModelChoice.Item(
         row: row, install: install, warning: warning(row.model, install, facts),
-        numbers: facts.knows(row.model) ? numbers[row.model] : nil)
+        numbers: facts.knows(row.model) ? numbers[row.model] : nil,
+        usedBy: mode == .remove ? usedBy(row.model, facts) : nil)
     }
+  }
+
+  /// The meetings' Time column is for a one-hour meeting.
+  static let meetingTimeSeconds: Double = 3600
+
+  /// "Dictation, EnviousMeet": who uses a model on this Mac, for the meetings' Remove mode.
+  static func usedBy(_ model: SpeechModelID, _ facts: Facts) -> String? {
+    guard facts.place == .meetings, facts.install(model) == .ready else { return nil }
+    var users: [String] = []
+    if model == facts.dictationModel { users.append(MeetingCopy.dictation) }
+    if model == facts.selected { users.append(MeetingCopy.enviousMeet) }
+    return users.isEmpty ? nil : ListFormatter.localizedString(byJoining: users)
+  }
+
+  /// "Dictation uses {M}. …" on the meetings' card while a model is in use there. `dictation`:
+  /// `MeetingTranscriptEngineRowModel.engineMismatch`.
+  static func twoModelsNote(dictation: SpeechModelID?, _ facts: Facts) -> String? {
+    guard facts.isLive, let dictation else { return nil }
+    return MeetingCopy.twoModels(facts.name(dictation))
   }
 
   /// The language the numbers are for: the locked one, or on Automatic the Mac's language.
@@ -393,6 +440,20 @@ enum SpeechModelPage {
       case .remove(let d): "rm:\(d.model.rawValue)"
       }
     }
+
+    var title: String {
+      switch self {
+      case .language(let d): d.title
+      case .remove(let d): d.title
+      }
+    }
+
+    var message: String {
+      switch self {
+      case .language(let d): d.message
+      case .remove(let d): d.message
+      }
+    }
   }
 
   /// "{M} does not know {Lang}": before Use or Download & use on a model that cannot write the
@@ -402,14 +463,17 @@ enum SpeechModelPage {
     let title: String
     let message: String
     let accept: String
-    /// "Keep {use}", or "Cancel" with no model in use.
-    let keep: String
+    /// "Keep {use}", "Use {other}" (meetings), or "Cancel" with no model in use.
+    var keep: String
+    /// The model `keep` switches to, or nil when it changes nothing.
+    var keepUses: SpeechModelID? = nil
   }
 
   static func languageDialog(_ model: SpeechModelID, _ facts: Facts) -> LanguageDialog {
     let name = facts.name(model)
     let lang = facts.languageName
     let installed = facts.install(model) == .ready
+    if facts.place == .meetings { return meetingLanguageDialog(model, installed: installed, facts) }
     let message: String
     if installed {
       message = Copy.ifYouSwitch(lang)
@@ -424,6 +488,26 @@ enum SpeechModelPage {
       keep: facts.inUse.map { Copy.keep(facts.name($0)) } ?? Copy.cancel)
   }
 
+  /// The meetings' box: the second button keeps the meetings' model when it is here and knows the
+  /// language, else offers the first model here that does, else is Cancel.
+  private static func meetingLanguageDialog(
+    _ model: SpeechModelID, installed: Bool, _ facts: Facts
+  ) -> LanguageDialog {
+    var dialog = LanguageDialog(
+      model: model, title: Copy.doesNotKnowTitle(facts.name(model), facts.languageName),
+      message: MeetingCopy.transcriptsWrong(facts.languageName),
+      accept: installed ? Copy.useAnyway : Copy.downloadAnyway, keep: Copy.cancel)
+    if let use = facts.inUse, facts.knows(use) {
+      dialog.keep = Copy.keep(facts.name(use))
+    } else if let other = facts.rows.map(\.model).first(where: {
+      facts.install($0) == .ready && facts.knows($0)
+    }) {
+      dialog.keep = Copy.use(facts.name(other))
+      dialog.keepUses = other
+    }
+    return dialog
+  }
+
   /// "Remove {M}?".
   struct RemoveDialog: Equatable {
     let model: SpeechModelID
@@ -435,21 +519,32 @@ enum SpeechModelPage {
     let row = facts.row(model)
     let others = facts.rows.contains { $0.model != model && facts.install($0.model) == .ready }
     var lines: [String] = []
+    let bytes: Int64 =
+      switch facts.install(model) {
+      case .ready: row.downloadBytes
+      default: facts.savedBytes[model] ?? 0
+      }
+    if facts.place == .meetings {
+      lines.append(Copy.frees(SpeechModelTable.sizeText(bytes: bytes)))
+      if facts.install(model) == .ready {
+        if model == facts.dictationModel { lines.append(MeetingCopy.dictationUsesIt) }
+        if model == facts.selected {
+          lines.append(others ? MeetingCopy.meetingsUseAnother : MeetingCopy.meetingsGetNothing)
+        }
+      }
+      return RemoveDialog(
+        model: model, title: Copy.removeTitle(row.name), message: lines.joined(separator: " "))
+    }
     if model == facts.inUse {
       lines.append(others ? Copy.untilChooseOrDownload : Copy.untilDownload)
     } else {
-      let bytes: Int64 =
-        switch facts.install(model) {
-        case .ready: row.downloadBytes
-        default: facts.savedBytes[model] ?? 0
-        }
       lines.append(Copy.frees(SpeechModelTable.sizeText(bytes: bytes)))
     }
     if model == facts.meetingModel, !others {
-      lines.append(SpeechEngineStatusCopy.meetingsUntilDownload)
+      lines.append(Copy.meetingsUntilDownload)
     }
     return RemoveDialog(
-      model: model, title: SpeechEngineStatusCopy.removeTitle(row.name),
+      model: model, title: Copy.removeTitle(row.name),
       message: lines.joined(separator: " "))
   }
 
@@ -760,6 +855,33 @@ extension SpeechModelPage {
       )
     }
 
+    static func use(_ other: String) -> String {
+      String(
+        localized: "Use \(other)",
+        comment: "Speech model list: switches to the named model. %@ is a model name.")
+    }
+
+    static let useAnyway = String(
+      localized: "Use anyway",
+      comment:
+        "Transcribe a File and EnviousMeet, language warning box: uses the model already on this Mac although it cannot transcribe the language."
+    )
+
+    static func removeTitle(_ name: String) -> String {
+      String(
+        localized: "Remove \(name)?",
+        comment: "Speech model list: Remove confirm box title. %@ is a model name.")
+    }
+
+    static let removeButton = LocalizedStringResource(
+      "Remove", comment: "Speech engine settings, remove confirm box: deletes the speech model.")
+
+    static let meetingsUntilDownload = String(
+      localized: "Meetings won't get a transcript until you download a speech engine again.",
+      comment:
+        "Speech engine settings, remove confirm box: the removed engine is the meeting engine and no other speech engine is downloaded."
+    )
+
     static func notAvailableWith(_ name: String) -> String {
       String(
         localized: "Not available with \(name).",
@@ -772,6 +894,75 @@ extension SpeechModelPage {
     /// the same key).
     static let languageTitle = LocalizedStringResource(
       "Language", comment: "Dictation Settings, Engine: the language row's name.")
+  }
+}
+
+extension SpeechModelPage {
+  /// What only the meetings' card says.
+  enum MeetingCopy {
+    static let changesApply = LocalizedStringResource(
+      "Changes apply to new meetings",
+      comment: "EnviousMeet page, Transcription, After the call: note beside the heading.")
+    static let chooseForTranscripts = String(
+      localized: "Choose a model to get transcripts.",
+      comment:
+        "EnviousMeet page, Transcription, After the call: model card when no model is usable.")
+    static let noModelChooseOne = String(
+      localized: "No model in use. Choose one.",
+      comment:
+        "EnviousMeet page, Transcription, After the call: open model list, line under the title when no model is usable."
+    )
+    static let timeNote = LocalizedStringResource(
+      "Time: a 1-hour meeting on an M1 Mac, speech to text only.",
+      comment:
+        "Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.")
+    static let dictationUsesIt = String(
+      localized: "Dictation uses it. Dictation won't work until you choose another model.",
+      comment:
+        "Speech model list: Remove confirm box, after This frees %@. The model is dictation's.")
+    static let meetingsUseAnother = String(
+      localized: "EnviousMeet uses it. New meetings then use another model on this Mac.",
+      comment:
+        "Speech model list: Remove confirm box. The model is EnviousMeet's and another is on this Mac."
+    )
+    static let meetingsGetNothing = String(
+      localized: "EnviousMeet uses it. New meetings then get no transcript.",
+      comment:
+        "Speech model list: Remove confirm box. The model is EnviousMeet's and no other is on this Mac."
+    )
+    static let dictation = String(
+      localized: "Dictation",
+      comment:
+        "Speech model list, Remove a model: who uses a model (with EnviousMeet, joined by ListFormatter)."
+    )
+    static let enviousMeet = String(
+      localized: "EnviousMeet", comment: "Speech model list, Remove a model: who uses a model.")
+
+    static func staysInUseUntilThen(_ use: String) -> String {
+      String(
+        localized: "\(use) stays in use until then.",
+        comment:
+          "EnviousMeet page, Transcription, After the call: after a download line. %@ is the meeting model in use."
+      )
+    }
+
+    static func twoModels(_ dictation: String) -> String {
+      String(
+        localized:
+          "Dictation uses \(dictation). If you dictate during a meeting, both models load and your Mac can slow down.",
+        comment:
+          "EnviousMeet page, Transcription, After the call: note under the card when dictation uses another model. %@ is the dictation model."
+      )
+    }
+
+    static func transcriptsWrong(_ language: String) -> String {
+      String(
+        localized:
+          "If your meetings are in \(language), the transcripts will be wrong. Transcript language changes to Automatic.",
+        comment:
+          "EnviousMeet, language warning box. %@ is a language name; Transcript language and Automatic are in-app labels."
+      )
+    }
   }
 }
 
@@ -819,6 +1010,40 @@ extension SpeechModelPage {
       }
     }
     return (installs, savedBytes, unknown)
+  }
+
+  /// What the language window reasons about, from the page's facts.
+  static func languageModels(_ facts: Facts) -> DictationLanguageModels {
+    DictationLanguageModels(
+      inUse: facts.inUse ?? facts.selected,
+      installed: Set(facts.rows.map(\.model).filter { facts.install($0) == .ready }),
+      offered: facts.rows.map(\.model), name: { facts.name($0) })
+  }
+
+  /// Deletes `model` from this Mac; each owner refuses on its own and says why in a notice.
+  @MainActor
+  static func remove(
+    _ model: SpeechModelID, library: SpeechModelLibrary?, whisper: WhisperSetupService?
+  ) {
+    switch model {
+    case .parakeet: library?.removeParakeet()
+    case .whisper: whisper?.removeModel()
+    case .cohereLarge, .cohereSmall: library?.cohere.remove(model)
+    }
+  }
+
+  /// Removal refusals and failures, in words, for every model.
+  @MainActor
+  static func removeNotices(library: SpeechModelLibrary?, whisper: WhisperSetupService?)
+    -> [String]
+  {
+    var notices: [WhisperRemoveNotice] = []
+    if let notice = library?.parakeetRemoveNotice { notices.append(notice) }
+    if let notice = whisper?.removeNotice { notices.append(notice) }
+    for model in [SpeechModelID.cohereLarge, .cohereSmall] {
+      if let notice = library?.cohere.facts[model]?.removeNotice { notices.append(notice) }
+    }
+    return notices.map(SpeechEngineSettingsView.removeNoticeText)
   }
 
   /// Free space on the volume that holds the models, nil when unreadable.

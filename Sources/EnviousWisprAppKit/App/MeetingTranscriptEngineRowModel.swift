@@ -31,7 +31,7 @@ final class MeetingTranscriptEngineRowModel {
     var offered: @MainActor () -> [SpeechModelID] = { SpeechModelTable.offeredRows.map(\.model) }
   }
 
-  @ObservationIgnored fileprivate let environment: Environment
+  @ObservationIgnored private let environment: Environment
 
   init(environment: Environment) {
     self.environment = environment
@@ -184,58 +184,4 @@ final class MeetingTranscriptEngineRowModel {
   var unsupportedTranscriptLanguage: String? {
     knowsTranscriptLanguage(selectedEngine.modelID) ? nil : transcriptLanguage
   }
-}
-
-// Removed with the rows that still read it, when the new screens land (#5414 chunk 7C).
-extension MeetingTranscriptEngineRowModel {
-  func selectForSetup(_ engine: MeetingEngineChoice) -> @MainActor () -> Void {
-    let previous = selectedEngine
-    select(engine)
-    return { [weak self] in
-      guard let self, self.selectedEngine == engine else { return }
-      self.select(previous)
-    }
-  }
-
-  /// #5282: the transcript language window's "Needs Whisper" row: saves the language lock and
-  /// Whisper together, then asks for Whisper's setup only when its model is not downloaded and no
-  /// meeting is active (a paused, checking or failed setup keeps its own actions). Returns
-  /// whether setup was requested.
-  @discardableResult
-  func lockOnWhisper(_ code: String) -> Bool {
-    environment.settings.meetingLanguageMode = .locked(code)
-    select(.whisper)
-    // The shared setup row's gates: no download while a meeting runs or Whisper's files are
-    // being removed (a removal cancels the transfer and deletes its files).
-    guard environment.whisperSetup.setupState == .notDownloaded,
-      !environment.whisperSetup.isRemoving,
-      MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive())
-    else { return false }
-    environment.whisperSetup.downloadModel()
-    return true
-  }
-
-  /// #5282: the unsupported-language note's Switch to Whisper: keeps the lock, selects Whisper
-  /// and asks for its setup on the same terms as `lockOnWhisper`.
-  @discardableResult
-  func switchToWhisper() -> Bool {
-    guard case .locked(let code) = environment.settings.meetingLanguageMode else {
-      select(.whisper)
-      return false
-    }
-    return lockOnWhisper(code)
-  }
-
-  /// #5282: whether `lockOnWhisper` would start Whisper's download now, so the row says so first.
-  var whisperDownloadStartsOnSwitch: Bool {
-    environment.whisperSetup.setupState == .notDownloaded && !environment.whisperSetup.isRemoving
-      && MeetingDownloadAdmission.canStart(meetingActive: environment.isMeetingActive())
-  }
-
-  /// Whether Whisper's model is on this Mac now.
-  var whisperReady: Bool { environment.whisperSetup.setupState == .ready }
-
-  /// #5282: Switch to Whisper is offered when Whisper is ready or its setup can start now (no
-  /// meeting active), so a press never saves a model that cannot run for the next meeting.
-  var canSwitchToWhisper: Bool { whisperReady || !isMeetingActive }
 }

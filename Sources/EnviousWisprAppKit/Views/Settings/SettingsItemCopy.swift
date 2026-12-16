@@ -95,9 +95,6 @@ enum SettingsItemCopy {
   }
 
   enum Engine {
-    static let fastCancel = LocalizedStringResource("Cancel")
-    static let fastResume = LocalizedStringResource("Resume", comment: "Speech engine settings, speech model download: button that resumes it.")
-    static let fastTryAgain = LocalizedStringResource("Try Again", comment: "Speech engine settings, speech model download: button after a failure.")
     static let lockedLanguageChange = LocalizedStringResource("Change")
     static let pauseDuration = LocalizedStringResource("Pause duration", comment: "Speech engine settings, Auto-Stop: slider for how long a silence ends the recording.")
     static let resetSuggestions = LocalizedStringResource(

@@ -369,4 +369,125 @@ struct SpeechModelPageTests {
         whisper: .error("x"), failure: disk, removing: false, savedPercent: 10, freeBytes: 400)
         == .failed(.needsSpace(bytes: 600), saved: 10), "Whisper hid a full disk")
   }
+
+  // MARK: - EnviousMeet's card
+
+  private func meeting(
+    _ selected: SpeechModelID, _ installs: [SpeechModelID: SpeechModelChoice.Install],
+    dictation: SpeechModelID = .parakeet, language: String? = nil, languageName: String = "",
+    held: SpeechModelID? = nil, last: SpeechModelID? = nil
+  ) -> P.Facts {
+    var f = facts(
+      selected: selected, installs, language: language, languageName: languageName, held: held,
+      last: last)
+    f.place = .meetings
+    f.meetingModel = selected
+    f.dictationModel = dictation
+    return f
+  }
+
+  @Test("with no model a meeting's card asks for one and never speaks of dictation")
+  func meetingNoModel() {
+    let f = meeting(.cohereLarge, [.cohereLarge: .downloading(percent: 5)], held: .cohereLarge)
+    let card = P.card(f)
+    #expect(card.title == "No model in use" && card.button == "Choose")
+    #expect(card.line == "Choose a model to get transcripts." && card.lineTone == .warning)
+    #expect(P.nextLine(f)?.text == "Cohere Large is downloading, 5%.")
+    let top = P.listTop(meeting(.whisper, [:]), mode: .choose)
+    #expect(top.subtitle == "No model in use. Choose one." && top.subtitleTone == .warning)
+  }
+
+  @Test("a meeting's next line says which model writes the transcripts meanwhile")
+  func meetingNextLines() {
+    #expect(
+      P.nextLine(
+        meeting(
+          .parakeet, [.parakeet: .ready, .cohereLarge: .downloading(percent: 42)],
+          held: .cohereLarge))?.text
+        == "Cohere Large is downloading, 42%. Parakeet Ultra stays in use until then.")
+    let hindi = P.nextLine(
+      meeting(
+        .parakeet, [.parakeet: .ready, .cohereLarge: .downloading(percent: 42)], language: "hi",
+        languageName: "Hindi", held: .cohereLarge))
+    #expect(
+      hindi?.text
+        == "Cohere Large is downloading, 42%. It does not know Hindi, so Parakeet Ultra stays in use."
+    )
+  }
+
+  @Test("the two-models note names dictation's model, Large against Small too, and hides when equal")
+  func twoModelsNote() {
+    let f = meeting(.cohereSmall, [.cohereSmall: .ready], dictation: .cohereLarge)
+    #expect(
+      P.twoModelsNote(dictation: .cohereLarge, f)
+        == "Dictation uses Cohere Large. If you dictate during a meeting, both models load and your Mac can slow down."
+    )
+    #expect(P.twoModelsNote(dictation: nil, f) == nil)
+    #expect(
+      P.twoModelsNote(dictation: .parakeet, meeting(.cohereSmall, [:])) == nil,
+      "no model in use: nothing loads twice")
+  }
+
+  @Test("a meeting's Time column is for one hour, and Remove mode says who uses each model")
+  func meetingRows() throws {
+    let f = meeting(
+      .cohereSmall, [.parakeet: .ready, .cohereSmall: .ready], dictation: .parakeet)
+    let choose = P.items(f, mode: .choose)
+    for item in choose {
+      let seconds = FileImportCoordinator.transcriptionSeconds(audioSeconds: 3600, model: item.id)
+      #expect(item.numbers?.waitSeconds == seconds, "\(item.id)")
+      #expect(item.usedBy == nil)
+    }
+    let used = Dictionary(
+      uniqueKeysWithValues: P.items(f, mode: .remove).map { ($0.id, $0.usedBy) })
+    #expect(used[.parakeet] == "Dictation")
+    #expect(used[.cohereSmall] == "EnviousMeet")
+    #expect(used[.whisper] == .some(nil), "not on this Mac: nobody uses it")
+    let both = P.usedBy(.parakeet, meeting(.parakeet, [.parakeet: .ready]))
+    #expect(both == ListFormatter.localizedString(byJoining: ["Dictation", "EnviousMeet"]))
+    #expect(P.usedBy(.parakeet, facts()) == nil, "dictation's own list keeps In use")
+  }
+
+  @Test("a meeting's language box: the words, and the second button by what is on this Mac")
+  func meetingLanguageDialog() {
+    func box(_ f: P.Facts, _ model: SpeechModelID) -> P.LanguageDialog {
+      P.languageDialog(model, f)
+    }
+    let keep = box(
+      meeting(
+        .whisper, [.whisper: .ready, .parakeet: .ready], language: "hi", languageName: "Hindi"),
+      .parakeet)
+    #expect(keep.title == "Parakeet Ultra does not know Hindi")
+    #expect(
+      keep.message
+        == "If your meetings are in Hindi, the transcripts will be wrong. Transcript language changes to Automatic."
+    )
+    #expect(keep.accept == "Use anyway" && keep.keep == "Keep Whisper" && keep.keepUses == nil)
+    let other = box(
+      meeting(
+        .parakeet, [.whisper: .ready, .parakeet: .ready], language: "hi", languageName: "Hindi"),
+      .cohereLarge)
+    #expect(other.accept == "Download & use anyway")
+    #expect(other.keep == "Use Whisper" && other.keepUses == .whisper)
+    let none = box(
+      meeting(.parakeet, [.parakeet: .ready], language: "hi", languageName: "Hindi"), .cohereLarge)
+    #expect(none.keep == "Cancel" && none.keepUses == nil)
+  }
+
+  @Test("a meeting's Remove box says who uses the model and what new meetings get")
+  func meetingRemoveDialog() {
+    func message(_ f: P.Facts) -> String { P.removeDialog(.parakeet, f).message }
+    let both = message(meeting(.parakeet, [.parakeet: .ready, .whisper: .ready]))
+    #expect(both.hasPrefix("This frees "))
+    #expect(
+      both.hasSuffix(
+        "Dictation uses it. Dictation won't work until you choose another model. EnviousMeet uses it. New meetings then use another model on this Mac."
+      ))
+    #expect(
+      message(meeting(.parakeet, [.parakeet: .ready], dictation: .whisper)).hasSuffix(
+        "EnviousMeet uses it. New meetings then get no transcript."))
+    let unused = message(
+      meeting(.whisper, [.parakeet: .ready, .whisper: .ready], dictation: .whisper))
+    #expect(!unused.contains("uses it"))
+  }
 }

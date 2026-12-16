@@ -67,8 +67,9 @@
   "mac-ctl-meeting-transcript-engine": [
    "meetingTranscriptEngine",
    "meetingTranscriptEngine.parakeet",
+   "meetingTranscriptEngine.cohereLarge",
+   "meetingTranscriptEngine.cohereSmall",
    "meetingTranscriptEngine.whisper",
-   "meetingTranscriptEngine.apple",
    "meetingTranscriptEngine.change"
   ],
   "mac-ctl-meeting-transcript-language": [

@@ -406,19 +406,20 @@ struct SettingsArrivalFocusTests {
       [.meetingSummaryEngine]
     ),
     // #4287 PR 2: the Models tab's engine cards. With no live words engine chosen its card opens
-    // on its choices, so it has no Change button; the Transcript engine card has one. The
+    // on its choices, so it has no Change button; the transcription model card has one. The
     // Transcript language menu is a picker.
     (
       "meetings.models",
       [
-        // #5282: both engine rows match: the row and its Change are controls; the engine cards
-        // live in the Change window, not on the page.
+        // #5282: the Live Preview row and its Change are controls; its engine cards live in the
+        // Change window. #5414: the transcription model's card is a read-only landing; its
+        // Change is the control.
         .meetingLiveWords, .meetingLiveWordsChange, .meetingLiveWordsLanguage,
-        .meetingTranscriptEngine, .meetingTranscriptEngineChange, .meetingTranscriptLanguage,
+        .meetingTranscriptEngineChange, .meetingTranscriptLanguage,
         .meetingsTabGeneral,
         .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
       ],
-      []
+      [.meetingTranscriptEngine]
     ),
     // #4284: the call-app switches sit under the row's title, outside the row; a search for
     // "Notice calls in" must still land on a switch, not only on the heading.
