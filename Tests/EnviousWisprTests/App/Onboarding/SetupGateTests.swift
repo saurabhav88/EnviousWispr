@@ -81,7 +81,17 @@ struct SetupGateTests {
       block: .insufficientDisk(neededBytes: 1_800_000_000, freeBytes: 1_400_000_000))
     #expect(
       SetupGate.subtitle(measured, screen: .downloads, names: Self.names)
-        == "Parakeet Ultra needs 1.8 GB. This Mac has 1.4 GB free.\nFree up 400 MB more, then press Try again.")
+        == "Setup needs 1.8 GB. This Mac has 1.4 GB free.\nFree up 400 MB more, then press Try again.",
+      "two missing downloads were blamed on one model")
+    func line(_ speech: OnboardingDownloadPhase, _ polish: OnboardingDownloadPhase) -> String {
+      SetupGate.subtitle(
+        Self.p(
+          speech: speech, polishPhase: polish,
+          block: .insufficientDisk(neededBytes: 1_800_000_000, freeBytes: 1_400_000_000)),
+        screen: .downloads, names: Self.names)
+    }
+    #expect(line(.notStarted, .installed).hasPrefix("Parakeet Ultra needs 1.8 GB. "))
+    #expect(line(.installed, .notStarted).hasPrefix("EG-1 Mini needs 1.8 GB. "))
     #expect(SetupGate.title(measured, screen: .downloads, names: Self.names) == "Not enough space")
     let card = SetupGate.cards(measured, screen: .downloads, names: Self.names)[0]
     #expect(card.status == "Free up 400 MB more to download." && card.action == .retryDownloads)

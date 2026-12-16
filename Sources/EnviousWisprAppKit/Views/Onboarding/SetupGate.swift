@@ -182,15 +182,7 @@ enum SetupGate {
   ) -> String {
     switch problem(p, screen: screen) {
     case .disk(let needed, let free)?:
-      // #5414: every number from the live preflight (the missing downloads × 1.2, the Mac's
-      // free space); the name is the speech model the person chose.
-      let name = p.speech.flatMap { names?.speech($0) } ?? ""
-      return String(
-        localized:
-          "\(name) needs \(EGOneSizeCardCopy.byteCount(needed)). This Mac has \(EGOneSizeCardCopy.byteCount(free)) free.\nFree up \(shortText(needed: needed, free: free)) more, then press Try again.",
-        comment:
-          "Setup Downloads subtitle: disk short. 1: model name, 2: space needed, 3: free space, 4: space still to free. Try again is the button."
-      )
+      return diskSubtitle(p, needed: needed, free: free, names: names)
     case .download?:
       return String(
         localized:
@@ -546,6 +538,37 @@ enum SetupGate {
     comment: "Setup Getting ready: VoiceOver label of the one-line Skip ahead button.")
 
   // MARK: Full disk (#5414)
+
+  /// Every number comes from the live preflight (the missing downloads × 1.2, the Mac's free
+  /// space). The need covers every missing download, so one model is named only when it is the only
+  /// one missing.
+  private static func diskSubtitle(
+    _ p: OnboardingDownloadsPresentation, needed: Int64, free: Int64, names: Names?
+  ) -> String {
+    let need = EGOneSizeCardCopy.byteCount(needed)
+    let have = EGOneSizeCardCopy.byteCount(free)
+    let short = shortText(needed: needed, free: free)
+    // The preflight's own rule: a pick counts unless it is installed or not known yet.
+    func missing(_ phase: OnboardingDownloadPhase?) -> Bool {
+      phase != nil && phase != .installed && phase != .unknown
+    }
+    let speech = missing(p.speechPhase) ? p.speech.flatMap { names?.speech($0) } : nil
+    let polish = missing(p.polishPhase) ? p.polish.flatMap { names?.polish($0) } : nil
+    if (speech == nil) != (polish == nil), let name = speech ?? polish {
+      return String(
+        localized:
+          "\(name) needs \(need). This Mac has \(have) free.\nFree up \(short) more, then press Try again.",
+        comment:
+          "Setup Downloads subtitle: disk short. 1: model name, 2: space needed, 3: free space, 4: space still to free. Try again is the button."
+      )
+    }
+    return String(
+      localized:
+        "Setup needs \(need). This Mac has \(have) free.\nFree up \(short) more, then press Try again.",
+      comment:
+        "Setup Downloads subtitle: disk short for the speech model and the AI polish model together. 1: space needed, 2: free space, 3: space still to free. Try again is the button."
+    )
+  }
 
   /// The space still to free: the measured need minus the measured free space, never below 1 MB.
   static func shortText(needed: Int64, free: Int64) -> String {
