@@ -107,6 +107,28 @@ struct SettingsSearchModelTests {
     #expect(model.selectedEntryID == nil)
   }
 
+  @Test(
+    "a search for \"shortcut\" offers the recording shortcut first, from titles and from words (#5406)",
+    arguments: ["Shortcut ", "shortcuts"])
+  func shortcutFindsTheRecordingShortcut(query: String) async throws {
+    let expected = [SettingsMapID.recordKeybind, .quickAddShortcut].map(\.rawValue)
+    let gate = AsyncGate()
+    let model = Self.gatedModel(
+      gate, titles: Self.fixture([(.quickAddShortcut, "Keyboard shortcut")]),
+      full: try Self.index.get())
+    #expect(await Self.prepared(model))
+    model.setQuery(query)
+    #expect(await Self.waitUntil { !model.results.isEmpty })
+    #expect(model.results.map(\.entryID) == expected, "answered from titles")
+    #expect(model.requestForSelection()?.entryID == expected[0])
+    await gate.open()
+    #expect(await Self.ready(model))
+    #expect(model.results.first?.entryID == expected[0], "answered from words")
+    #expect(model.requestForSelection()?.entryID == expected[0])
+    #expect(model.results.filter { $0.entryID == expected[0] }.count == 1)
+    #expect(model.results.contains { $0.entryID == expected[1] })
+  }
+
   @Test("arrow keys move the selection; a new search starts at its top match")
   func selectionFollowsTheUser() async throws {
     let model = try Self.model()
