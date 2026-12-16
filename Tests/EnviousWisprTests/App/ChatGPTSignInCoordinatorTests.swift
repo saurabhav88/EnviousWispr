@@ -1,6 +1,8 @@
 import EnviousWisprCore
 import Foundation
+import Security
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprLLM
@@ -33,16 +35,17 @@ struct ChatGPTSignInCoordinatorTests {
     let settings: SettingsManager
     var coordinator: ChatGPTSignInCoordinator!
 
-    init(timeout: Duration = .seconds(600)) throws {
+    init(timeout: Duration = .seconds(600), store: ChatGPTSessionStore? = nil) throws {
       settings = SettingsManager(
         defaults: try #require(TestDefaults.suite("chatgpt-sign-in-\(UUID().uuidString)")))
       coordinator = ChatGPTSignInCoordinator(
         account: ChatGPTAccountStatus(
           settings: settings, fetchModels: { [] }, signedOutByServer: {}),
         // OpenAI refuses every code, so a callback that arrives ends as `exchange_failed`.
-        store: ChatGPTSessionStore(
-          storage: MemoryChatGPTStorage(),
-          send: { _ in (Data(#"{"error":"invalid_grant"}"#.utf8), chatGPTReply(400)) }),
+        store: store
+          ?? ChatGPTSessionStore(
+            storage: MemoryChatGPTStorage(),
+            send: { _ in (Data(#"{"error":"invalid_grant"}"#.utf8), chatGPTReply(400)) }),
         dependencies: .init(
           openURL: { [unowned self] in
             opened.append($0)
@@ -100,7 +103,8 @@ struct ChatGPTSignInCoordinatorTests {
     #expect(world.shown == 0)
   }
 
-  @Test("No in the browser, and no answer at all, both end as not finished", .timeLimit(.minutes(1)))
+  @Test(
+    "No in the browser, and no answer at all, both end as not finished", .timeLimit(.minutes(1)))
   func notFinished() async throws {
     let refused = try World()
     refused.coordinator.start(.signIn)
@@ -173,6 +177,138 @@ struct ChatGPTSignInCoordinatorTests {
     #expect(world.coordinator.phase == .waitingForBrowser)
     world.coordinator.cancel()
     #expect(world.reports == ["cancelled new", "cancelled new"])
+  }
+
+  /// OpenAI for a person who picks an account in the browser: signs that account's ID token.
+  @MainActor
+  private struct OpenAI {
+    let store: ChatGPTSessionStore
+    private let key: SecKey
+    private let idToken: OSAllocatedUnfairLock<String>
+
+    /// Account "a" is the one this Mac remembers.
+    init(signedOut: Bool) async throws {
+      let attributes: [CFString: Any] = [
+        kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits: 2048,
+        kSecPrivateKeyAttrs: [kSecAttrIsPermanent: false] as [CFString: Any],
+      ]
+      let made = SecKeyCreateRandomKey(attributes as CFDictionary, nil)
+      key = try #require(made)
+      let copied = SecKeyCopyPublicKey(key)
+      let exported = SecKeyCopyExternalRepresentation(try #require(copied), nil)
+      // PKCS#1 ends with the 256-byte modulus and the 5-byte exponent element (65537).
+      let modulus = (try #require(exported) as Data).dropLast(5).suffix(256)
+      let keys = Data(
+        (#"{"keys":[{"kty":"RSA","kid":"k","use":"sig","alg":"RS256","e":"AQAB","n":""#
+          + Self.base64URL(Data(modulus)) + #""}]}"#).utf8)
+      let idToken = OSAllocatedUnfairLock(initialState: "")
+      self.idToken = idToken
+      store = ChatGPTSessionStore(
+        storage: MemoryChatGPTStorage(),
+        send: { request in
+          if request.url?.path.hasSuffix("jwks.json") == true { return (keys, chatGPTReply(200)) }
+          let body = """
+            {"access_token":"access","refresh_token":"refresh","expires_in":3600,
+            "id_token":"\(idToken.withLock { $0 })","scope":"openid chatgpt.tokens.use.direct"}
+            """
+          return (Data(body.utf8), chatGPTReply(200))
+        }, revocationDelay: .zero)
+      try await store.activate(
+        identity: ChatGPTIdentity(sub: "a", email: "a@example.com"), clientID: "client-a",
+        tokens: ChatGPTTokenSet(
+          accessToken: "access-a", refreshToken: "refresh-a", idToken: nil,
+          expiresAt: .distantFuture, scopes: ["openid"]))
+      if signedOut { _ = await store.signOut() }
+    }
+
+    nonisolated private static func base64URL(_ data: Data) -> String {
+      data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+
+    /// The person signs in as `account` on `page`, and OpenAI answers for `clientID`.
+    func approve(_ page: URL, as account: String, clientID: String) async throws {
+      let nonce = try #require(ChatGPTSignInCoordinatorTests.field("nonce", of: page))
+      let claims: [String: Any] = [
+        "iss": "https://auth.openai.com", "aud": clientID, "exp": 4_000_000_000, "nonce": nonce,
+        "sub": account, "email": "\(account)@example.com",
+      ]
+      let message =
+        Self.base64URL(Data(#"{"alg":"RS256","kid":"k","typ":"JWT"}"#.utf8)) + "."
+        + Self.base64URL(try JSONSerialization.data(withJSONObject: claims))
+      let signed = SecKeyCreateSignature(
+        key, .rsaSignatureMessagePKCS1v15SHA256, Data(message.utf8) as CFData, nil)
+      let signature = try #require(signed) as Data
+      idToken.withLock { $0 = message + "." + Self.base64URL(signature) }
+      _ = try await ChatGPTSignInCoordinatorTests.get(
+        try ChatGPTSignInCoordinatorTests.callback(
+          page, [.init(name: "code", value: "c"), .init(name: "client_id", value: clientID)]))
+    }
+  }
+
+  private static func field(_ name: String, of page: URL) -> String? {
+    URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems?
+      .first { $0.name == name }?.value
+  }
+
+  @Test(
+    "after a sign-out, Try again accepts the other account the person chose",
+    .timeLimit(.minutes(1)))
+  func otherAccountAfterSignOut() async throws {
+    let openAI = try await OpenAI(signedOut: true)
+    let world = try World(store: openAI.store)
+    world.coordinator.start(.signIn)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    let first = try #require(world.opened.last)
+    #expect(Self.field("client_id", of: first) == "client-a")
+    try await openAI.approve(first, as: "b", clientID: "client-a")
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.reports == ["account_mismatch reauth"])
+
+    world.coordinator.retry()
+    await Self.wait(world) { $0.opened.count == 2 }
+    let second = try #require(world.opened.last)
+    #expect(Self.field("client_id", of: second) == "dynamic_agent_client")
+    try await openAI.approve(second, as: "b", clientID: "client-b")
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.reports.last == "signed_in new")
+    #expect(
+      await openAI.store.status() == .signedIn(email: "b@example.com", planUse: true, block: nil))
+  }
+
+  @Test(
+    "Use another account after a sign-out works at the first try", .timeLimit(.minutes(1)))
+  func useAnotherAccountAfterSignOut() async throws {
+    let openAI = try await OpenAI(signedOut: true)
+    let world = try World(store: openAI.store)
+    world.coordinator.start(.useAnotherAccount)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    let page = try #require(world.opened.last)
+    #expect(Self.field("client_id", of: page) == "dynamic_agent_client")
+    #expect(Self.field("login_hint", of: page) == nil)
+    try await openAI.approve(page, as: "b", clientID: "client-b")
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.reports == ["signed_in new"])
+    #expect(
+      await openAI.store.status() == .signedIn(email: "b@example.com", planUse: true, block: nil))
+  }
+
+  @Test(
+    "turning on plan use with the wrong account keeps asking for the account in use",
+    .timeLimit(.minutes(1)))
+  func planUseKeepsTheAccount() async throws {
+    let openAI = try await OpenAI(signedOut: false)
+    let world = try World(store: openAI.store)
+    world.coordinator.start(.turnOnPlanUse)
+    await Self.wait(world) { !$0.opened.isEmpty }
+    try await openAI.approve(
+      try #require(world.opened.last), as: "b", clientID: "client-a")
+    await Self.wait(world) { !$0.coordinator.isBusy }
+    #expect(world.reports == ["account_mismatch reauth"])
+    world.coordinator.retry()
+    await Self.wait(world) { $0.opened.count == 2 }
+    #expect(Self.field("client_id", of: try #require(world.opened.last)) == "client-a")
+    world.coordinator.cancel()
   }
 }
 
@@ -396,6 +532,19 @@ struct ChatGPTSetupStateTests {
     }
   }
 
+  @Test("a signed-out card offers another account only when one is remembered")
+  func offersAnotherAccount() {
+    let remembered = ChatGPTReturningAccount(sub: "s", clientID: "c", email: nil)
+    for (account, returning) in [(remembered, true), (nil, false)]
+      as [(ChatGPTReturningAccount?, Bool)]
+    {
+      #expect(
+        ChatGPTSetupState.resolve(
+          session: .signedOut(returning: account), phase: .idle, revocationUnconfirmed: false,
+          hasModel: true) == .signIn(revocationUnconfirmed: false, returning: returning))
+    }
+  }
+
   @Test("the card says how OpenAI is connected, and both ways while it is not set up")
   func cardLine() throws {
     let entry = try #require(PolishRailCatalog.entry(for: .openAI))
@@ -403,7 +552,8 @@ struct ChatGPTSetupStateTests {
     let key = "Use your OpenAI API key for cloud polish."
     for (state, saved, line) in [
       (ChatGPTSetupState.ready(email: nil, hasModel: true), true, "Using ChatGPT plan"),
-      (.signIn(revocationUnconfirmed: false), true, both), (nil, false, both), (nil, true, key),
+      (.signIn(revocationUnconfirmed: false, returning: false), true, both), (nil, false, both),
+      (nil, true, key),
       (nil, nil, key),
     ] as [(ChatGPTSetupState?, Bool?, String)] {
       #expect(
