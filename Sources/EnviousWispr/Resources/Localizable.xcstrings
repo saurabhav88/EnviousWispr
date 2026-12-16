@@ -1620,6 +1620,29 @@
         }
       }
     },
+    "%@ accuracy in our test" : {
+      "comment" : "Setup speech compare, VoiceOver: a model's accuracy. %@ is a percentage text, such as 97%.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Genauigkeit in unserem Test"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de precisión en nuestra prueba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Précision de %@ dans notre test"
+          }
+        }
+      }
+    },
     "%@ added to your words" : {
       "comment" : "Quick Add panel: confirmation after creating a word. %@ is the word.",
       "localizations" : {
@@ -2006,8 +2029,158 @@
         }
       }
     },
+    "%@ did not download." : {
+      "comment" : "Dictation Settings, Engine: line under the card after the picked model's download failed. %@ is a model name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde nicht heruntergeladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no se ha descargado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas été téléchargé."
+          }
+        }
+      }
+    },
+    "%@ do." : {
+      "comment" : "Language list, needs another model box: two or more models that know the language, none downloaded. %@ is their names joined as a list, such as Cohere Large, Cohere Small and Whisper.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ schon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la reconnaissent."
+          }
+        }
+      }
+    },
+    "%@ does not know %@" : {
+      "comment" : "Speech model list: title of the box before switching to a model that cannot transcribe the chosen language. The first %@ is a model name, the second a language name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ does not know %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ versteht kein %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no reconoce el %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne reconnaît pas la langue « %2$@ »"
+          }
+        }
+      }
+    },
+    "%@ does not know %@." : {
+      "comment" : "Language list, needs another model box: first sentence. 1: model in use, 2: language name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ does not know %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ versteht kein %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no reconoce el %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne reconnaît pas la langue « %2$@ »."
+          }
+        }
+      }
+    },
+    "%@ does, and it is on this Mac." : {
+      "comment" : "Language list, needs another model box: a model that knows the language is already downloaded. %@ is a model name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ schon, und es ist auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sí, y está en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la reconnaît, et il est sur ce Mac."
+          }
+        }
+      }
+    },
+    "%@ does." : {
+      "comment" : "Language list, needs another model box: one model that knows the language, not downloaded. %@ is a model name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ schon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ la reconnaît."
+          }
+        }
+      }
+    },
     "%@ download" : {
-      "comment" : "Setup AI polish: a model's download size.",
+      "comment" : "Setup AI polish: a model's download size.\nSetup speech card: download size row. %@ is a size.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2156,28 +2329,6 @@
         }
       }
     },
-    "%@ for 30 s of speech" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ für 30 Sek. Sprache"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ pour 30 s de parole"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ por 30 s de voz"
-          }
-        }
-      }
-    },
     "%@ has more than %@ dictionary entries, including entries it may hide or disable. EnviousWispr stopped without importing anything." : {
       "comment" : "Import from another dictation app: an error. the first %@ is that app's name, the second the entry limit.",
       "localizations" : {
@@ -2311,30 +2462,54 @@
         }
       }
     },
-    "%@ is made for European languages. Whisper is the one for %@." : {
+    "%@ is downloading, %lld%%." : {
+      "comment" : "Dictation Settings, Engine: line under the card while the picked model downloads. 1: model name, 2: percentage.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ is made for European languages. Whisper is the one for %2$@."
+            "value" : "%1$@ is downloading, %2$lld%%."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ist für europäische Sprachen gemacht. Für %2$@ ist Whisper die richtige Wahl."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ est conçu pour les langues européennes. Whisper est adapté à %2$@."
+            "value" : "%1$@ wird heruntergeladen, %2$lld%%."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ está diseñado para idiomas europeos. Whisper es el modelo para %2$@."
+            "value" : "%1$@ se está descargando: %2$lld%%."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de %1$@ : %2$lld%%."
+          }
+        }
+      }
+    },
+    "%@ is downloading." : {
+      "comment" : "Dictation Settings, Engine: open model list, line under the title while the picked model downloads. %@ is a model name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird heruntergeladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se está descargando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est en cours de téléchargement."
           }
         }
       }
@@ -2506,6 +2681,58 @@
         }
       }
     },
+    "%@ is paused at %lld%%." : {
+      "comment" : "Dictation Settings, Engine: line under the card while the picked model's download is paused. 1: model name, 2: percentage.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is paused at %2$lld%%."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download von %1$@ ist bei %2$lld%% pausiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga de %1$@ está en pausa al %2$lld%%."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléchargement de %1$@ est en pause à %2$lld%%."
+          }
+        }
+      }
+    },
+    "%@ is paused." : {
+      "comment" : "Dictation Settings, Engine: open model list, line under the title while the picked model's download is paused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download von %@ ist pausiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga de %@ está en pausa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléchargement de %@ est en pause."
+          }
+        }
+      }
+    },
     "%@ is ready" : {
       "comment" : "Setup Downloads title: the speech model is on this Mac.",
       "localizations" : {
@@ -2525,6 +2752,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ está listo"
+          }
+        }
+      }
+    },
+    "%@ is ready, but it does not know %@." : {
+      "comment" : "Dictation Settings, Engine: note when a finished download cannot transcribe the language set since. 1: model name, 2: language name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is ready, but it does not know %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ist bereit, versteht aber kein %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ está listo, pero no reconoce el %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est prêt, mais ne reconnaît pas la langue « %2$@ »."
           }
         }
       }
@@ -2690,6 +2946,35 @@
         }
       }
     },
+    "%@ knows %@. The app can suggest a language when it hears one often." : {
+      "comment" : "Dictation Settings, Engine: Language help. 1: model name, 2: its language count, such as 14 languages.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ knows %2$@. The app can suggest a language when it hears one often."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ versteht %2$@. Die App kann eine Sprache vorschlagen, wenn sie sie oft hört."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ reconoce %2$@. La app puede sugerir un idioma cuando lo oye a menudo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ reconnaît %2$@. L’app peut suggérer une langue quand elle l’entend souvent."
+          }
+        }
+      }
+    },
     "%@ lines skipped because they have no trigger and text." : {
       "comment" : "Snippets, import review: notice. %@ is the number of unreadable lines, never 1.",
       "localizations" : {
@@ -2805,6 +3090,64 @@
         }
       }
     },
+    "%@ needs %@ more space." : {
+      "comment" : "Dictation Settings, Engine: Remove a model, line under the title after a full-disk stop. 1: model name, 2: size.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ needs %2$@ more space."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ braucht noch %2$@ Speicherplatz."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ necesita %2$@ más de espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ nécessite %2$@ d’espace supplémentaire."
+          }
+        }
+      }
+    },
+    "%@ needs %@. This Mac has %@ free.\nFree up %@ more, then press Try again." : {
+      "comment" : "Setup Downloads subtitle: disk short. 1: model name, 2: space needed, 3: free space, 4: space still to free. Try again is the button.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ needs %2$@. This Mac has %3$@ free.\nFree up %4$@ more, then press Try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ braucht %2$@. Dieser Mac hat %3$@ frei.\nGib noch %4$@ frei und klicke dann auf „Erneut versuchen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ necesita %2$@. Este Mac tiene %3$@ de espacio libre.\nLibera %4$@ más y pulsa “Intentar de nuevo”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ nécessite %2$@. Ce Mac dispose de %3$@ d’espace libre.\nLibérez encore %4$@, puis appuyez sur Réessayer."
+          }
+        }
+      }
+    },
     "%@ needs a model" : {
       "comment" : "Short reason, no full stop: a cloud AI provider is chosen but no model is. %@ is a provider name, such as OpenAI.",
       "localizations" : {
@@ -2847,6 +3190,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ necesita una clave de API"
+          }
+        }
+      }
+    },
+    "%@ needs another model" : {
+      "comment" : "Language list: title of the box after picking a language the model in use cannot transcribe. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ wird ein anderes Modell benötigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El %@ necesita otro modelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue « %@ » nécessite un autre modèle"
           }
         }
       }
@@ -3278,6 +3644,52 @@
         }
       }
     },
+    "%@ stays in use until it is ready." : {
+      "comment" : "Dictation Settings, Engine: after a download line. %@ is the model in use now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bleibt in Verwendung, bis das neue Modell bereit ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sigue en uso hasta que el nuevo modelo esté listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reste utilisé jusqu’à ce que le nouveau modèle soit prêt."
+          }
+        }
+      }
+    },
+    "%@ stays in use." : {
+      "comment" : "Dictation Settings, Engine: follows the note above or a failed download line. %@ is the model in use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bleibt in Verwendung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sigue en uso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reste utilisé."
+          }
+        }
+      }
+    },
     "%@ stopped again. A lighter polish engine, or turning polish off, may work better on this Mac. We won't show this again for 24 hours." : {
       "comment" : "Notice after a dictation, when the local AI model was stopped outside the app again within a day. %@ is a model name, such as EG-1.",
       "localizations" : {
@@ -3422,6 +3834,29 @@
         }
       }
     },
+    "%@ used on this Mac" : {
+      "comment" : "Speech model list: footer, the space all downloaded models take. %@ is a size, such as 2.3 GB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ auf diesem Mac belegt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio ocupado en este Mac: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace utilisé sur ce Mac : %@"
+          }
+        }
+      }
+    },
     "%@ word removed · %@ changed" : {
       "comment" : "Transcribe a File, cleanup changes: the legend above the text. The first %@ is 1 (words removed), the second the number of words changed. Keep the middle dot.",
       "localizations" : {
@@ -3550,7 +3985,7 @@
       }
     },
     "%@ · %@" : {
-      "comment" : "Microphone settings: Auto, then how the chosen microphone is connected.\nMicrophone settings: a microphone's name, then how it is connected.\nSetup language match: the language's own name, then its name in the interface language, as in Deutsch · German.\nSpeech engine settings: heading naming the current engine, then its model. Shown in capitals.\nSpeech model list: language count, then download size, as in 14 languages · 1.4 GB.",
+      "comment" : "Microphone settings: Auto, then how the chosen microphone is connected.\nMicrophone settings: a microphone's name, then how it is connected.\nSetup language match: the language's own name, then its name in the interface language, as in Deutsch · German.\nSpeech model list: language count, then download size, as in 14 languages · 1.4 GB.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7673,25 +8108,25 @@
         }
       }
     },
-    "APPLIES TO BOTH ENGINES" : {
-      "comment" : "Speech engine settings: heading over settings that work the same on both engines, in capitals.",
+    "APPLIES TO ALL MODELS" : {
+      "comment" : "Dictation Settings, Engine: heading over settings that work the same on every model, in capitals.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GILT FÜR BEIDE ENGINES"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S’APPLIQUE AUX DEUX MOTEURS"
+            "value" : "GILT FÜR ALLE MODELLE"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SE APLICA A AMBOS MOTORES"
+            "value" : "SE APLICA A TODOS LOS MODELOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’APPLIQUE À TOUS LES MODÈLES"
           }
         }
       }
@@ -8113,20 +8548,20 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Genauigkeit: richtig erkannte Zeichen in unserem %@-Test."
+            "state" : "translated",
+            "value" : "Genauigkeit: richtig erkannte Zeichen in unserem Test auf %@."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Précision : caractères corrects dans notre test en %@."
+            "state" : "translated",
+            "value" : "Précision : caractères correctement reconnus dans notre test en %@."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Precisión: caracteres correctos en nuestra prueba en %@."
+            "state" : "translated",
+            "value" : "Precisión: caracteres reconocidos correctamente en nuestra prueba en %@."
           }
         }
       }
@@ -8136,20 +8571,20 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Genauigkeit: %@ haben wir noch nicht getestet."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Précision : nous n’avons pas encore testé la langue « %@ »."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Precisión: aún no hemos probado el %@."
+            "state" : "translated",
+            "value" : "Precisión: aún no hemos hecho pruebas en %@."
           }
         }
       }
@@ -8159,20 +8594,20 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Genauigkeit: richtig erkannte Wörter in unserem %@-Test."
+            "state" : "translated",
+            "value" : "Genauigkeit: richtig erkannte Wörter in unserem Test auf %@."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Précision : mots corrects dans notre test en %@."
+            "state" : "translated",
+            "value" : "Précision : mots correctement reconnus dans notre test en %@."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Precisión: palabras correctas en nuestra prueba en %@."
+            "state" : "translated",
+            "value" : "Precisión: palabras reconocidas correctamente en nuestra prueba en %@."
           }
         }
       }
@@ -9642,7 +10077,7 @@
       }
     },
     "All Languages" : {
-      "comment" : "Speech engine settings, engine card: the multilingual engine's name.\nTranscribe a File: the Whisper transcription engine's name.",
+      "comment" : "Transcribe a File: the Whisper transcription engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9683,29 +10118,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todas las categorías"
-          }
-        }
-      }
-    },
-    "All languages" : {
-      "comment" : "Setup speech compare: Whisper's tag.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Sprachen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toutes les langues"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos los idiomas"
           }
         }
       }
@@ -12483,52 +12895,6 @@
         }
       }
     },
-    "Auto-detect your language, or lock to a specific one. Whisper supports 99+ languages." : {
-      "comment" : "Speech engine settings, Language section: explanation for the multilingual engine (Whisper).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass deine Sprache automatisch erkennen oder wähle eine feste Sprache. Whisper unterstützt über 99 Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laissez le moteur détecter automatiquement la langue ou choisissez une langue fixe. Whisper prend en charge 99 langues ou plus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige la detección automática de tu idioma o fija un idioma específico. Whisper admite 99 idiomas o más."
-          }
-        }
-      }
-    },
-    "Auto-detect your language, or lock to one of 25 European languages. Locking helps stop the fast engine reaching for a different alphabet, like Greek or Cyrillic appearing in German. It cannot tell apart two languages written in the same alphabet." : {
-      "comment" : "Speech engine settings, Language section: explanation for the fast engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass deine Sprache automatisch erkennen oder lege eine von 25 europäischen Sprachen fest. Das hilft, bei der schnellen Engine andere Schriften zu vermeiden, etwa griechische oder kyrillische Zeichen in einem deutschen Diktat. Sprachen mit demselben Alphabet kann die Engine nicht unterscheiden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laissez le moteur détecter automatiquement la langue ou choisissez une langue fixe parmi les 25 langues européennes. Ce choix aide le moteur rapide à éviter de transcrire dans un autre alphabet, par exemple en grec ou en cyrillique lors d’une dictée en allemand. Il ne permet pas de distinguer deux langues qui utilisent le même alphabet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige la detección automática de tu idioma o fija uno de los 25 idiomas europeos. Fijar un idioma ayuda a evitar que el motor rápido use otro alfabeto, como el griego o el cirílico en un dictado en alemán. El motor no puede distinguir entre dos idiomas que usan el mismo alfabeto."
-          }
-        }
-      }
-    },
     "Auto-learned" : {
       "comment" : "Your Words: filter that shows only words learned automatically.",
       "localizations" : {
@@ -12668,7 +13034,7 @@
       }
     },
     "Automatic" : {
-      "comment" : "Live Preview settings: language any language. Shown as the language when the preview follows automatic detection.",
+      "comment" : "Dictation Settings, Engine: language menu when no language is set.\nLive Preview settings: language any language. Shown as the language when the preview follows automatic detection.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12875,7 +13241,7 @@
       }
     },
     "Back" : {
-      "comment" : "Dictionary Help tour: button for the previous way.\nEnviousMeet setup: goes to the previous screen.\nEnviousMeet setup: shows the previous how-it-works card.\nHistory More menu: leaves the Polish again list.\nTranscribe a File: button that returns to the previous step.",
+      "comment" : "Dictionary Help tour: button for the previous way.\nEnviousMeet setup: goes to the previous screen.\nEnviousMeet setup: shows the previous how-it-works card.\nHistory More menu: leaves the Polish again list.\nSpeech model list, Remove a model: returns to the list.\nTranscribe a File: button that returns to the previous step.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13099,29 +13465,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bengalí"
-          }
-        }
-      }
-    },
-    "Best for %@" : {
-      "comment" : "Setup speech compare: the recommended engine's tag.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ideal für %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Idéal pour %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ideal para %@"
           }
         }
       }
@@ -13444,28 +13787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ambos motores se ejecutan íntegramente en este Mac."
-          }
-        }
-      }
-    },
-    "Both run entirely on your Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beide laufen komplett auf deinem Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les deux fonctionnent entièrement sur votre Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ambos se ejecutan íntegramente en tu Mac."
           }
         }
       }
@@ -14406,7 +14727,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nHistory transcript: stops Transcribe again with.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nHistory transcript: stops Transcribe again with.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nSpeech model list: closes a box without changes.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14730,7 +15051,7 @@
       }
     },
     "Change" : {
-      "comment" : "AI Polish: cue on the provider card that opens the provider list.\nKeybind field: the chip inside the field; clicking the field changes the keys.\nSettings: button that opens the other choices for a setting.",
+      "comment" : "AI Polish: cue on the provider card that opens the provider list.\nDictation Settings, Engine: button on the model card that opens the model list.\nKeybind field: the chip inside the field; clicking the field changes the keys.\nSettings: button that opens the other choices for a setting.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15874,6 +16195,29 @@
         }
       }
     },
+    "Choose" : {
+      "comment" : "Dictation Settings, Engine: button on the model card when no model is in use; opens the model list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir"
+          }
+        }
+      }
+    },
     "Choose \"Do Nothing\"" : {
       "comment" : "Globe key tip (a popover after choosing the Globe key as the keybind): step 3. Quote the option exactly as macOS labels it in this language.",
       "localizations" : {
@@ -16149,29 +16493,6 @@
         }
       }
     },
-    "Choose a language, or choose Automatic to clear the lock." : {
-      "comment" : "Speech engine settings: explains the locked language row's Change button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle eine Sprache oder „Automatisch“, um die feste Sprachwahl aufzuheben."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez une langue ou « Automatique » pour désactiver le verrouillage."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige un idioma para fijarlo o selecciona “Automático” para quitar el bloqueo."
-          }
-        }
-      }
-    },
     "Choose a microphone" : {
       "comment" : "Microphone settings: shown when the current inputs provide no matching microphone name.",
       "localizations" : {
@@ -16196,7 +16517,7 @@
       }
     },
     "Choose a model" : {
-      "comment" : "AI Polish model menu, closed: no cloud model is chosen yet.",
+      "comment" : "AI Polish model menu, closed: no cloud model is chosen yet.\nSpeech model list: the open list's title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16467,6 +16788,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otro motor"
+          }
+        }
+      }
+    },
+    "Choose another speech model" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderes Sprachmodell wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otro modelo de voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un autre modèle vocal"
           }
         }
       }
@@ -16831,29 +17174,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige el archivo %@ que exportaste, un CSV o una lista simple."
-          }
-        }
-      }
-    },
-    "Choose the language for dictation and preview." : {
-      "comment" : "Speech engine settings: short line under the locked language row.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle die Sprache für Diktat und Vorschau."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez la langue de la dictée et de l’aperçu."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige el idioma del dictado y de la vista previa."
           }
         }
       }
@@ -17983,7 +18303,7 @@
       }
     },
     "Close" : {
-      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpoken punctuation window: spoken name of the close button.",
+      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18608,19 +18928,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Verbindung unterbrochen. %lld%% sind gespeichert."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Connexion perdue. %lld%% déjà enregistrés."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se perdió la conexión. Se ha guardado el %lld%%."
           }
         }
@@ -22067,48 +22387,25 @@
         }
       }
     },
-    "Detects the language you speak. 25 European languages." : {
-      "comment" : "Speech engine settings: short line under Auto-detect language on the fast engine.",
+    "Detects the language you speak." : {
+      "comment" : "Dictation Settings, Engine: short line under Language on Automatic.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erkennt die gesprochene Sprache. 25 europäische Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détecte la langue parlée. 25 langues européennes."
+            "value" : "Erkennt die gesprochene Sprache."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detecta el idioma que hablas. 25 idiomas europeos."
-          }
-        }
-      }
-    },
-    "Detects the language you speak. 99+ languages." : {
-      "comment" : "Speech engine settings: short line under Auto-detect language on the multilingual engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erkennt die gesprochene Sprache. 99+ Sprachen."
+            "value" : "Detecta el idioma que hablas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Détecte la langue parlée. 99 langues ou plus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detecta el idioma que hablas. Más de 99 idiomas."
+            "value" : "Détecte la langue parlée."
           }
         }
       }
@@ -22200,6 +22497,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajustes del dictado"
+          }
+        }
+      }
+    },
+    "Dictation and preview use this language." : {
+      "comment" : "Dictation Settings, Engine: short line under Language when a language is set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat und Vorschau verwenden diese Sprache."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado y la vista previa usan este idioma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée et l’aperçu utilisent cette langue."
           }
         }
       }
@@ -22315,6 +22635,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado está desactivado durante las reuniones. Vuelve a activarlo en los ajustes de EnviousMeet. Los dictados que ya hayan empezado antes de la reunión terminan con normalidad."
+          }
+        }
+      }
+    },
+    "Dictation is off for now." : {
+      "comment" : "Dictation Settings, Engine: model card while the first model downloads.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diktieren ist vorerst deaktiviert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado está desactivado por ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée est désactivée pour le moment."
+          }
+        }
+      }
+    },
+    "Dictation is off until you choose a model." : {
+      "comment" : "Dictation Settings, Engine: model card when no model is usable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diktieren ist deaktiviert, bis du ein Modell wählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado está desactivado hasta que elijas un modelo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée est désactivée jusqu’à ce que vous choisissiez un modèle."
+          }
+        }
+      }
+    },
+    "Dictation is off." : {
+      "comment" : "Dictation Settings, Engine: model card note: a finished model cannot transcribe the language and no other model is in use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diktieren ist deaktiviert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado está desactivado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée est désactivée."
           }
         }
       }
@@ -22595,6 +22984,29 @@
         }
       }
     },
+    "Dictation starts when it is ready." : {
+      "comment" : "Dictation Settings, Engine: after a download line, when no model is in use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald das Modell bereit ist, kannst du diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podrás dictar cuando el modelo esté listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez dicter dès que le modèle sera prêt."
+          }
+        }
+      }
+    },
     "Dictation still works normally. Only the on-screen preview is unavailable for it." : {
       "comment" : "Live Preview settings: status unsupported language detail no alternative.",
       "localizations" : {
@@ -22686,54 +23098,48 @@
         }
       }
     },
-    "Dictation won't work until you choose %@ or download %@ again." : {
-      "comment" : "Speech engine settings, remove confirm box: the removed engine is the dictation engine and the other engine is downloaded. First the other engine's name, then the removed one's.",
+    "Dictation won't work until you choose or download a model." : {
+      "comment" : "Speech model list: Remove confirm box, removing the model dictation uses while another model is on this Mac.",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Dictation won't work until you choose %1$@ or download %2$@ again."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diktieren funktioniert erst wieder, wenn du %@ auswählst oder %@ erneut herunterlädst."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dictée ne fonctionnera pas tant que vous n’aurez pas choisi %1$@ ou retéléchargé %2$@."
+            "value" : "Diktieren funktioniert erst wieder, wenn du ein Modell auswählst oder herunterlädst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dictado no funcionará hasta que selecciones %1$@ o vuelvas a descargar %2$@."
+            "value" : "El dictado no funcionará hasta que elijas o descargues un modelo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée ne fonctionnera pas tant que vous n’aurez pas choisi ou téléchargé un modèle."
           }
         }
       }
     },
-    "Dictation won't work until you download a speech engine again." : {
-      "comment" : "Speech engine settings, remove confirm box: the removed engine is the dictation engine and no other speech engine is downloaded.",
+    "Dictation won't work until you download a model." : {
+      "comment" : "Speech model list: Remove confirm box, removing the last model on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diktieren funktioniert erst wieder, wenn du erneut eine Transkriptions-Engine herunterlädst."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dictée ne fonctionnera pas tant que vous n’aurez pas téléchargé de nouveau un moteur vocal."
+            "value" : "Diktieren funktioniert erst wieder, wenn du ein Modell herunterlädst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dictado no funcionará hasta que vuelvas a descargar un motor de voz."
+            "value" : "El dictado no funcionará hasta que descargues un modelo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée ne fonctionnera pas tant que vous n’aurez pas téléchargé de modèle."
           }
         }
       }
@@ -23086,19 +23492,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Versteht kein %@"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ne reconnaît pas la langue « %@ »"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No reconoce el %@"
           }
         }
@@ -23291,20 +23697,43 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Laden und verwenden"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Télécharger et utiliser"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Descargar y usar"
+          }
+        }
+      }
+    },
+    "Download & use anyway" : {
+      "comment" : "Speech model list, language warning box: downloads and switches although the model cannot transcribe the language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem laden und verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar y usar de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger et utiliser quand même"
           }
         }
       }
@@ -24146,19 +24575,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wird heruntergeladen: %lld%%"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Téléchargement : %lld%%"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Descargando: %lld%%"
           }
         }
@@ -26970,7 +27399,7 @@
       }
     },
     "Fast" : {
-      "comment" : "Speech engine settings, engine card: the fast engine's name.\nTranscribe a File: the Parakeet transcription engine's name.",
+      "comment" : "Transcribe a File: the Parakeet transcription engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27182,7 +27611,7 @@
       }
     },
     "Fastest" : {
-      "comment" : "Setup speech compare: Parakeet's tag.\nSpeech model list: Parakeet Ultra's strength, the short line under its name.",
+      "comment" : "Speech model list: Parakeet Ultra's strength, the short line under its name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28373,50 +28802,6 @@
         }
       }
     },
-    "Fluent in %@ and 98+ more languages." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beherrscht %@ und mindestens 98 weitere Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prend en charge %@ et plus de 98 autres langues"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compatible con %@ y al menos otros 98 idiomas."
-          }
-        }
-      }
-    },
-    "Fluent in 99+ languages." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beherrscht mindestens 99 Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prend en charge plus de 99 langues"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compatible con al menos 99 idiomas."
-          }
-        }
-      }
-    },
     "Follow playback" : {
       "comment" : "History meeting: the transcript scrolls along with the playing recording.",
       "localizations" : {
@@ -28509,24 +28894,25 @@
         }
       }
     },
-    "For 30 seconds of speech." : {
+    "For 30 seconds of speech on an M1. Newer Macs are faster." : {
+      "comment" : "Setup speech card: under the wait time. M1 is Apple's chip name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bei 30 Sekunden Sprache."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour 30 secondes de parole."
+            "value" : "Bei 30 Sekunden gesprochenem Text auf einem M1. Neuere Macs sind schneller."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para 30 segundos de voz."
+            "value" : "Para 30 segundos de voz en un M1. Los Mac más nuevos son más rápidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour 30 secondes de parole sur un M1. Les Mac plus récents sont plus rapides."
           }
         }
       }
@@ -28623,29 +29009,6 @@
         }
       }
     },
-    "For everyday English and European dictation" : {
-      "comment" : "Speech engine settings: short line under the fast engine's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für alltägliche Diktate auf Englisch und in europäischen Sprachen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour les dictées quotidiennes en anglais et dans les langues européennes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para dictados cotidianos en inglés y en idiomas europeos"
-          }
-        }
-      }
-    },
     "For example, say “%@ %@” and that snippet is pasted." : {
       "localizations" : {
         "en" : {
@@ -28670,29 +29033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por ejemplo, di “%1$@ %2$@” y se pegará ese fragmento."
-          }
-        }
-      }
-    },
-    "For other languages or the toughest audio" : {
-      "comment" : "Speech engine settings: short line under the multilingual engine's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für andere Sprachen oder besonders schwierige Aufnahmen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour les autres langues ou les enregistrements les plus difficiles"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para otros idiomas o audios especialmente difíciles"
           }
         }
       }
@@ -29042,25 +29382,25 @@
         }
       }
     },
-    "Free up space to continue" : {
-      "comment" : "Setup Downloads title: disk short.",
+    "Free up %@ more to download." : {
+      "comment" : "Setup Downloads card: disk short. %@ is the space still to free, such as 0.4 GB.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib Speicherplatz frei, um fortzufahren"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libérer de l’espace pour continuer"
+            "value" : "Gib noch %@ frei, um das Modell herunterzuladen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Libera espacio para continuar"
+            "value" : "Libera %@ más para descargar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libérez encore %@ pour télécharger."
           }
         }
       }
@@ -30758,29 +31098,6 @@
         }
       }
     },
-    "Hindi needs the Whisper engine." : {
-      "comment" : "Dictation language picker and Settings notice: Hindi needs Whisper instead of Parakeet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für Hindi wird die Whisper-Engine benötigt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le hindi nécessite le moteur Whisper."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hindi necesita el motor Whisper."
-          }
-        }
-      }
-    },
     "History" : {
       "comment" : "Feature name in the closing film.\nHistory: the page name.",
       "localizations" : {
@@ -31458,6 +31775,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si eliges un idioma específico y sueles dictar durante más de un minuto, activa esta opción. De lo contrario, apenas notarás la diferencia."
+          }
+        }
+      }
+    },
+    "If you switch, Language changes to Automatic and you can't dictate in %@." : {
+      "comment" : "Dictation Settings, language warning box: the model is on this Mac. Language and Automatic are in-app labels. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du wechselst, wird „Sprache“ auf „Automatisch“ gestellt und du kannst nicht auf %@ diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si cambias, “Idioma” pasa a “Automático” y no podrás dictar en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous changez, « Langue » passe à « Automatique » et vous ne pourrez pas dicter en %@."
           }
         }
       }
@@ -32447,6 +32787,58 @@
         }
       }
     },
+    "It does not know %@, so %@ stays in use." : {
+      "comment" : "Dictation Settings, Engine: after a download line, the new model cannot transcribe the language. 1: language name, 2: model in use.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It does not know %1$@, so %2$@ stays in use."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das neue Modell versteht kein %1$@, daher bleibt %2$@ in Verwendung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reconoce el %1$@, así que %2$@ sigue en uso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reconnaît pas la langue « %1$@ », donc %2$@ reste utilisé."
+          }
+        }
+      }
+    },
+    "It does not know %@, so dictation stays off." : {
+      "comment" : "Dictation Settings, Engine: as above, no model in use. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Modell versteht kein %@, daher bleibt das Diktieren deaktiviert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reconoce el %@, así que el dictado sigue desactivado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reconnaît pas la langue « %@ », donc la dictée reste désactivée."
+          }
+        }
+      }
+    },
     "It heard “twist”. You type “Tuist”." : {
       "comment" : "Closing film caption. 'twist' is what dictation heard; 'Tuist' (a developer tool name) is the right word. Keep both words as they are.",
       "localizations" : {
@@ -32972,6 +33364,29 @@
         }
       }
     },
+    "Keep %@" : {
+      "comment" : "Speech model list, language warning box: closes it and keeps the model in use. %@ is a model name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver %@"
+          }
+        }
+      }
+    },
     "Keep EnviousWispr in your Dock." : {
       "localizations" : {
         "de" : {
@@ -33013,29 +33428,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantener el actual"
-          }
-        }
-      }
-    },
-    "Keep current engine" : {
-      "comment" : "Speech engine settings: closes the engine choices without changing the engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuelle Engine beibehalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver le moteur actuel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantener el motor actual"
           }
         }
       }
@@ -34304,6 +34696,7 @@
       }
     },
     "Language" : {
+      "comment" : "Dictation Settings, Engine: the language row's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36770,29 +37163,6 @@
         }
       }
     },
-    "Made for European languages. Whisper is the one for %@." : {
-      "comment" : "Setup speech compare: why Parakeet is not offered for this language.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für europäische Sprachen gemacht. Für %@ ist Whisper die richtige Wahl."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conçu pour les langues européennes. Pour la langue « %@ », choisissez Whisper."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creado para idiomas europeos. Whisper es el modelo adecuado para %@."
-          }
-        }
-      }
-    },
     "Mail" : {
       "comment" : "App name in the closing film (Apple Mail).",
       "localizations" : {
@@ -37185,19 +37555,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Kann diesen Mac verlangsamen"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Peut ralentir ce Mac"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Puede ralentizar este Mac"
           }
         }
@@ -37222,29 +37592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medición realizada con 28 grabaciones de prueba y 500 dictados reales que se volvieron a procesar. Se compararon ambos ajustes con el mismo audio."
-          }
-        }
-      }
-    },
-    "Measured on a MacBook Pro with M5 Max. Older Macs take longer." : {
-      "comment" : "Speech engine settings, All Languages engine card: where its transcribe times come from. M5 Max is Apple's chip name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemessen auf einem MacBook Pro mit M5 Max. Ältere Macs brauchen länger."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mesuré sur un MacBook Pro équipé d’une puce M5 Max. Les Mac plus anciens sont plus lents."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medido en un MacBook Pro con M5 Max. Los Mac más antiguos tardan más."
           }
         }
       }
@@ -38437,7 +38784,7 @@
       }
     },
     "Model not set up" : {
-      "comment" : "Settings: model files are not currently admitted.\nSpeech engine settings: row title when the multilingual engine's model is not downloaded.",
+      "comment" : "Settings: model files are not currently admitted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38652,19 +38999,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Am genauesten"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le plus précis"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "El más preciso"
           }
         }
@@ -38675,19 +39022,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Die meisten Sprachen"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le plus de langues"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "El que más idiomas admite"
           }
         }
@@ -38900,6 +39247,29 @@
         }
       }
     },
+    "NEEDS ANOTHER MODEL" : {
+      "comment" : "Language list: heading over languages the model in use does not know, in capitals.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BRAUCHT EIN ANDERES MODELL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NECESITAN OTRO MODELO"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NÉCESSITENT UN AUTRE MODÈLE"
+          }
+        }
+      }
+    },
     "Name meetings from my calendar" : {
       "comment" : "EnviousMeet page: switch that names a meeting after the calendar event at its start.",
       "localizations" : {
@@ -39064,19 +39434,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Braucht noch %@ Speicherplatz."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nécessite %@ d’espace supplémentaire."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Necesita %@ más de espacio."
           }
         }
@@ -39170,29 +39540,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita aproximadamente %@ GB."
-          }
-        }
-      }
-    },
-    "Needs about %@ of free space." : {
-      "comment" : "Setup Downloads card: disk short. %@ is the measured space needed.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Braucht etwa %@ freien Speicherplatz."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessite environ %@ d’espace libre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necesita aproximadamente %@ de espacio libre."
           }
         }
       }
@@ -40250,19 +40597,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Keine Internetverbindung."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aucune connexion Internet."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No hay conexión a Internet."
           }
         }
@@ -40273,19 +40620,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Keine Internetverbindung. %lld%% sind gespeichert."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aucune connexion Internet. %lld%% déjà enregistrés."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No hay conexión a Internet. Se ha guardado el %lld%%."
           }
         }
@@ -40519,6 +40866,52 @@
         }
       }
     },
+    "No model in use" : {
+      "comment" : "Dictation Settings, Engine: model card title when dictation has no usable model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Modell in Verwendung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún modelo en uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun modèle utilisé"
+          }
+        }
+      }
+    },
+    "No model in use." : {
+      "comment" : "Dictation Settings, Engine: open model list, first sentence of the line under the title when no model is usable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Modell in Verwendung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún modelo en uso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun modèle utilisé."
+          }
+        }
+      }
+    },
     "No model named %@ was found on ollama.com. Check the spelling, including the part after the colon." : {
       "comment" : "AI Polish, Ollama Models sheet: shown under a typed or listed model whose download failed because ollama.com has no model by that name. The placeholder is the model name exactly as typed, for example smollm2:135m.",
       "localizations" : {
@@ -40629,6 +41022,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay modelos que coincidan. Consulta las indicaciones sobre nombres compatibles junto a Buscar."
+          }
+        }
+      }
+    },
+    "No models on this Mac" : {
+      "comment" : "Speech model list: footer when no model is downloaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Modelle auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay modelos en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun modèle sur ce Mac"
           }
         }
       }
@@ -41774,6 +42190,29 @@
         }
       }
     },
+    "Not available with %@." : {
+      "comment" : "Dictation Settings, Engine: short line under Faster Transcription when the model cannot transcribe while you speak. %@ is a model name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit %@ nicht verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible con %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non disponible avec %@."
+          }
+        }
+      }
+    },
     "Not available with your API key" : {
       "comment" : "AI Polish model menu: heading for models the user's API key cannot use.",
       "localizations" : {
@@ -42000,6 +42439,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay suficiente espacio libre para instalar el modelo de voz. Libera aproximadamente 1 GB e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Not enough space" : {
+      "comment" : "Setup speech compare: warning under a model too big for the free space; also the Setup Downloads title when the disk is full.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht genug Speicherplatz"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suficiente espacio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace insuffisant"
           }
         }
       }
@@ -42353,19 +42815,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nicht getestet"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Non testé"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sin probar"
           }
         }
@@ -46507,29 +46969,6 @@
         }
       }
     },
-    "Pick this for everyday English and European dictation." : {
-      "comment" : "Speech engine settings, engine card: when to pick the fast engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle dies für alltägliche Diktate auf Englisch und in europäischen Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez cette option pour les dictées quotidiennes en anglais et dans les langues européennes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige este para dictados cotidianos en inglés y en idiomas europeos."
-          }
-        }
-      }
-    },
     "Pick this for meetings in English and European languages." : {
       "comment" : "EnviousMeet Models tab, Transcript engine: when to pick Parakeet.",
       "localizations" : {
@@ -46572,29 +47011,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige este para reuniones en otros idiomas o con audio difícil de entender."
-          }
-        }
-      }
-    },
-    "Pick this for other languages or the toughest audio." : {
-      "comment" : "Speech engine settings, engine card: when to pick the multilingual engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle dies für andere Sprachen oder besonders schwierige Aufnahmen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez celui-ci pour les autres langues ou les enregistrements les plus difficiles."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige este para otros idiomas o para los casos de audio más difíciles."
           }
         }
       }
@@ -48601,28 +49017,6 @@
         }
       }
     },
-    "Re-check model status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modellstatus erneut prüfen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifier à nouveau l’état du modèle"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobar de nuevo el estado del modelo"
-          }
-        }
-      }
-    },
     "Re-scan" : {
       "localizations" : {
         "de" : {
@@ -49329,7 +49723,7 @@
       }
     },
     "Recommended" : {
-      "comment" : "AI Polish, Ollama model list: our verdict on a model, shown in parentheses after its name.\nAI Polish, cloud model menu: the line under a model the cloud model list recommends.\nAI Polish: the pill on the recommended provider, EG-1.\nSetup speech compare: the recommended engine's tag.\nTranscribe a File: badge on the recommended engine.",
+      "comment" : "AI Polish, Ollama model list: our verdict on a model, shown in parentheses after its name.\nAI Polish, cloud model menu: the line under a model the cloud model list recommends.\nAI Polish: the pill on the recommended provider, EG-1.\nSetup speech compare: the suggested model's tag.\nTranscribe a File: badge on the recommended engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50876,7 +51270,7 @@
       }
     },
     "Remove %@?" : {
-      "comment" : "Speech engine settings, remove confirm box title; the speech engine's name.",
+      "comment" : "Speech model list: Remove confirm box title. %@ is a model name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50926,19 +51320,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Modell entfernen"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Supprimer un modèle"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Eliminar un modelo"
           }
         }
@@ -51467,6 +51861,7 @@
       }
     },
     "Reset suggestions" : {
+      "comment" : "Dictation Settings, Engine: link in the Language help.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51484,28 +51879,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restablecer las sugerencias"
-          }
-        }
-      }
-    },
-    "Reset to allow the app to suggest locking a detected language again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zurücksetzen, damit die App erneut vorschlagen kann, eine erkannte Sprache festzulegen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réinitialiser pour permettre à l’app de proposer à nouveau de verrouiller une langue détectée."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restablece la opción para permitir que la app vuelva a sugerir bloquear un idioma detectado."
           }
         }
       }
@@ -52327,25 +52700,24 @@
         }
       }
     },
-    "Runs on your Mac after the model is set up." : {
-      "comment" : "Speech engine settings: short line under the model setup row.",
+    "Runs on your Mac" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Läuft auf deinem Mac, sobald das Modell eingerichtet ist."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fonctionne sur votre Mac une fois le modèle configuré."
+            "value" : "Läuft auf deinem Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se ejecuta en tu Mac después de configurar el modelo."
+            "value" : "Se ejecuta en tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionne sur votre Mac"
           }
         }
       }
@@ -52391,6 +52763,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ARCHIVO SELECCIONADO"
+          }
+        }
+      }
+    },
+    "SPEECH MODEL" : {
+      "comment" : "Dictation Settings, Engine: section heading above the model card, in capitals.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SPRACHMODELL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MODELO DE VOZ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MODÈLE VOCAL"
           }
         }
       }
@@ -53700,6 +54095,29 @@
         }
       }
     },
+    "See models" : {
+      "comment" : "Language list, needs another model box: opens the model list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle ansehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver modelos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les modèles"
+          }
+        }
+      }
+    },
     "See what AI Polish changed. Click a marked word to compare your words before AI polish with the polished words, or hear it. Your words before AI polish can include the speech engine's own mistakes." : {
       "comment" : "History help: what Show edits does. Never say the original is exactly what the person said.",
       "localizations" : {
@@ -54605,6 +55023,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La configuración sigue automáticamente cuando se resuelva el problema."
+          }
+        }
+      }
+    },
+    "Setup needs %@. This Mac has %@ free.\nFree up %@ more, then press Try again." : {
+      "comment" : "Setup Downloads subtitle: disk short for the speech model and the AI polish model together. 1: space needed, 2: free space, 3: space still to free. Try again is the button.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Setup needs %1$@. This Mac has %2$@ free.\nFree up %3$@ more, then press Try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einrichtung braucht %1$@. Dieser Mac hat %2$@ frei.\nGib noch %3$@ frei und klicke dann auf „Erneut versuchen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuración necesita %1$@. Este Mac tiene %2$@ de espacio libre.\nLibera %3$@ más y pulsa “Intentar de nuevo”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuration nécessite %1$@. Ce Mac dispose de %2$@ d’espace libre.\nLibérez encore %3$@, puis appuyez sur Réessayer."
           }
         }
       }
@@ -56055,6 +56502,52 @@
         }
       }
     },
+    "Small and quick, in %@ and 13 more languages." : {
+      "comment" : "Setup speech card: Cohere Small's pitch. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klein und schnell, auf %@ und in 13 weiteren Sprachen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pequeño y rápido, en %@ y 13 idiomas más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Léger et rapide, en %@ et dans 13 autres langues."
+          }
+        }
+      }
+    },
+    "Small and quick, in 14 languages." : {
+      "comment" : "Setup speech card: Cohere Small's pitch with no language set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klein und schnell, in 14 Sprachen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pequeño y rápido, en 14 idiomas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Léger et rapide, dans 14 langues."
+          }
+        }
+      }
+    },
     "Small model by Superwhisper, on this Mac and happiest in English." : {
       "comment" : "AI Polish provider card: the line under S1-mini's name. Required licence credit; keep Superwhisper as written.",
       "localizations" : {
@@ -56106,19 +56599,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Am kleinsten"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le plus petit"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "El más pequeño"
           }
         }
@@ -58784,6 +59277,52 @@
         }
       }
     },
+    "Supports %@ and 98+ more languages." : {
+      "comment" : "Setup speech card: Whisper's pitch. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterstützt %@ und mindestens 98 weitere Sprachen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatible con %@ y al menos otros 98 idiomas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prend en charge la langue « %@ » et au moins 98 autres langues."
+          }
+        }
+      }
+    },
+    "Supports 99+ languages." : {
+      "comment" : "Setup speech card: Whisper's pitch with no language set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterstützt mindestens 99 Sprachen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatible con al menos 99 idiomas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prend en charge au moins 99 langues."
+          }
+        }
+      }
+    },
     "Swahili" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -58830,6 +59369,29 @@
         }
       }
     },
+    "Switch anyway" : {
+      "comment" : "Dictation Settings, language warning box: switches although the model cannot transcribe the language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer quand même"
+          }
+        }
+      }
+    },
     "Switch it on and this bar will show whether anything else is needed." : {
       "comment" : "Live Preview settings: status off detail.",
       "localizations" : {
@@ -58854,7 +59416,7 @@
       }
     },
     "Switch to Whisper" : {
-      "comment" : "Dictation Settings: explicitly switch to the Whisper engine for Hindi.\nEnviousMeet Transcript language note: makes Whisper the transcription model.",
+      "comment" : "EnviousMeet Transcript language note: makes Whisper the transcription model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -58963,29 +59525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Predeterminado del sistema"
-          }
-        }
-      }
-    },
-    "TRANSCRIPTION ENGINE" : {
-      "comment" : "Speech engine settings: section heading above the engine summary, in capitals.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TRANSKRIPTIONS-ENGINE"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MOTEUR DE TRANSCRIPTION"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MOTOR DE TRANSCRIPCIÓN"
           }
         }
       }
@@ -61677,30 +62216,8 @@
         }
       }
     },
-    "The fast engine can't lock to this language, so it's detecting automatically. Choose one of its 25 European languages, or switch to the multilingual engine." : {
-      "comment" : "Speech engine settings: the locked language is not one the fast engine supports.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die schnelle Engine unterstützt diese Sprache nicht als feste Auswahl und erkennt die Sprache deshalb automatisch. Wähle eine ihrer 25 europäischen Sprachen oder wechsle zur mehrsprachigen Engine."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le moteur rapide ne peut pas verrouiller cette langue et la détecte donc automatiquement. Choisissez l’une de ses 25 langues européennes ou passez au moteur multilingue."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El motor rápido no permite seleccionar este idioma de forma manual, así que usa la detección automática. Elige uno de los 25 idiomas europeos compatibles o cambia al motor multilingüe."
-          }
-        }
-      }
-    },
     "The fastest way to dictate in %@." : {
+      "comment" : "Setup speech card: Parakeet's pitch. %@ is a language name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61723,6 +62240,7 @@
       }
     },
     "The fastest way to dictate." : {
+      "comment" : "Setup speech card: Parakeet's pitch with no language set.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -62152,6 +62670,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El modelo que has elegido se ejecuta en los servidores de Ollama, por lo que el texto se envía allí."
+          }
+        }
+      }
+    },
+    "The most accurate way to dictate in %@." : {
+      "comment" : "Setup speech card: Cohere Large's pitch. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der genaueste Weg, auf %@ zu diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La forma más precisa de dictar en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La façon la plus précise de dicter en %@."
+          }
+        }
+      }
+    },
+    "The most accurate way to dictate." : {
+      "comment" : "Setup speech card: Cohere Large's pitch with no language set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der genaueste Weg zu diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La forma más precisa de dictar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La façon la plus précise de dicter."
           }
         }
       }
@@ -63207,19 +63771,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Jetzt ist genug Speicherplatz frei."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "L’espace est maintenant suffisant."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ahora hay suficiente espacio."
           }
         }
@@ -63425,29 +63989,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este Mac no es compatible con Apple Intelligence."
-          }
-        }
-      }
-    },
-    "This Mac needs %@ free for these downloads.\nMake room, then press Try again." : {
-      "comment" : "Setup Downloads subtitle: disk short. %@ is the measured space needed, such as 2.4 GB.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Mac braucht %@ freien Speicherplatz für diese Downloads.\nGib Speicherplatz frei und klicke dann auf „Erneut versuchen“."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac a besoin de %@ d’espace libre pour ces téléchargements.\nLibérez de l’espace, puis appuyez sur Réessayer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac necesita %@ de espacio libre para estas descargas.\nLibera espacio y pulsa “Intentar de nuevo”."
           }
         }
       }
@@ -63911,6 +64452,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ESTE ARCHIVO"
+          }
+        }
+      }
+    },
+    "This frees %@." : {
+      "comment" : "Speech model list: Remove confirm box. %@ is a size, such as 886 MB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gibt %@ frei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Así liberas %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela libère %@."
           }
         }
       }
@@ -65606,29 +66170,6 @@
         }
       }
     },
-    "Transcribe time" : {
-      "comment" : "Speech engine settings, engine card: a row label in the card's spec table.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transkriptionsdauer"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durée de transcription"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempo de transcripción"
-          }
-        }
-      }
-    },
     "Transcribed" : {
       "comment" : "Transcribe a File, Working page: a live count's label.",
       "localizations" : {
@@ -67004,58 +67545,6 @@
         }
       }
     },
-    "Typical times for people using EnviousWispr. On the oldest supported Macs (M1), about %@, %@ and %@." : {
-      "comment" : "Speech engine settings, Fast engine card: where its transcribe times come from. M1 is Apple's chip name. Each %@ is a time such as 0.2 s.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Typical times for people using EnviousWispr. On the oldest supported Macs (M1), about %1$@, %2$@ and %3$@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Typische Zeiten mit EnviousWispr. Auf dem ältesten unterstützten Mac (M1): etwa %1$@, %2$@ und %3$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durées habituelles avec EnviousWispr. Sur les Mac pris en charge les plus anciens (M1), environ %1$@, %2$@ et %3$@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempos habituales para quienes usan EnviousWispr. En los Mac compatibles más antiguos (M1), aproximadamente %1$@, %2$@ y %3$@."
-          }
-        }
-      }
-    },
-    "Typical transcription time after you stop speaking. This does not include AI polish or pasting. Short means under 5 seconds of speech, medium about 30 seconds, long about 5 minutes." : {
-      "comment" : "Speech engine settings, engine card: help beside Transcribe time, explaining the three times.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Typische Transkriptionsdauer, nachdem du aufgehört hast zu sprechen. KI-Nachbearbeitung und Einfügen sind nicht eingerechnet. Kurz bedeutet unter 5 Sekunden Sprechzeit, mittel etwa 30 Sekunden, lang etwa 5 Minuten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durée de transcription typique après que vous avez cessé de parler. La retouche IA et le collage ne sont pas inclus. Court signifie moins de 5 secondes de parole, moyen environ 30 secondes et long environ 5 minutes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempo habitual de transcripción desde que dejas de hablar. No incluye el Pulido con IA ni el tiempo de pegado. Una grabación corta dura menos de 5 segundos; una mediana, unos 30 segundos; y una larga, unos 5 minutos."
-          }
-        }
-      }
-    },
     "USB" : {
       "comment" : "Microphone settings: the microphone is connected over USB.",
       "localizations" : {
@@ -68055,25 +68544,26 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Verwenden"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Utiliser"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Usar"
           }
         }
       }
     },
     "Use %@" : {
+      "comment" : "Speech model list: switches to the named model. %@ is a model name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69307,24 +69797,47 @@
         }
       }
     },
+    "WORKS WITH %@" : {
+      "comment" : "Language list: heading over languages the model in use knows, in capitals. %@ is the model name, upper-cased by code.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "FUNKTIONIERT MIT %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "COMPATIBLES CON %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "COMPATIBLES AVEC %@"
+          }
+        }
+      }
+    },
     "Wait time" : {
       "comment" : "Speech model list: column heading over the wait after 30 seconds of speech.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wartezeit"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Temps d’attente"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tiempo de espera"
           }
         }
@@ -69335,19 +69848,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Wartezeit: nach 30 Sekunden Sprache auf einem Mac mit M1."
+            "state" : "translated",
+            "value" : "Wartezeit: nach 30 Sekunden gesprochenem Text auf einem Mac mit M1."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Temps d’attente : après 30 secondes de parole sur un Mac M1."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tiempo de espera: tras 30 segundos de voz en un Mac con M1."
           }
         }
@@ -70315,6 +70828,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuando está desactivado, el icono de la barra de menús no cambia mientras haya una actualización pendiente. Aun así, puedes instalarla desde el menú de la barra de menús o desde Novedades."
+          }
+        }
+      }
+    },
+    "When the download is ready, %@ replaces %@ and Language changes to Automatic. Then you can't dictate in %@." : {
+      "comment" : "Dictation Settings, language warning box before a download. 1: new model, 2: model in use, 3: language name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "When the download is ready, %1$@ replaces %2$@ and Language changes to Automatic. Then you can't dictate in %3$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald der Download fertig ist, ersetzt %1$@ %2$@ und „Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %3$@ diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando termine la descarga, %1$@ reemplazará a %2$@ e “Idioma” pasará a “Automático”. Entonces no podrás dictar en %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois le téléchargement terminé, %1$@ remplace %2$@ et « Langue » passe à « Automatique ». Vous ne pourrez alors plus dicter en %3$@."
+          }
+        }
+      }
+    },
+    "When the download is ready, dictation starts with %@ and Language changes to Automatic. Then you can't dictate in %@." : {
+      "comment" : "Dictation Settings, language warning box before a download, no model in use. 1: new model, 2: language name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "When the download is ready, dictation starts with %1$@ and Language changes to Automatic. Then you can't dictate in %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald der Download fertig ist, diktierst du mit %1$@ und „Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %2$@ diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando termine la descarga, el dictado empezará con %1$@ e “Idioma” pasará a “Automático”. Entonces no podrás dictar en %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois le téléchargement terminé, la dictée démarre avec %1$@ et « Langue » passe à « Automatique ». Vous ne pourrez alors plus dicter en %2$@."
           }
         }
       }
@@ -71985,6 +72556,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puedes cambiarlo más adelante en los ajustes de EnviousMeet."
+          }
+        }
+      }
+    },
+    "You can download it again later." : {
+      "comment" : "Speech model list, Remove a model: the line under the title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es später erneut laden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes volver a descargarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez le retélécharger plus tard."
           }
         }
       }
@@ -74636,6 +75230,75 @@
         }
       }
     },
+    "accuracy for %@" : {
+      "comment" : "Setup speech card: caption under Not tested. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genauigkeit für %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "precisión para el %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "précision pour la langue « %@ »"
+          }
+        }
+      }
+    },
+    "accuracy in our %@ test" : {
+      "comment" : "Setup speech card: caption under the accuracy figure. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genauigkeit in unserem Test auf %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "precisión en nuestra prueba en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "précision dans notre test en %@"
+          }
+        }
+      }
+    },
+    "accuracy not tested" : {
+      "comment" : "Setup speech compare, VoiceOver: no accuracy figure for this language. Lowercase; read inside a list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genauigkeit nicht getestet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "precisión no evaluada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "précision non testée"
+          }
+        }
+      }
+    },
     "add spelling" : {
       "comment" : "Quick Add panel: keyboard legend beside the Return key: adds the spelling. Lowercase, very short.",
       "localizations" : {
@@ -74925,29 +75588,8 @@
         }
       }
     },
-    "even after 5 minutes of talking" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "auch nach 5 Minuten Sprechen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "même après 5 minutes de parole"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incluso después de hablar durante 5 minutos"
-          }
-        }
-      }
-    },
     "faster than typing first drafts" : {
+      "comment" : "Setup speech card: caption under About 2x.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77552,29 +78194,6 @@
         }
       }
     },
-    "long" : {
-      "comment" : "Speech engine settings, engine card: caption under the transcribe time of a long recording (about 5 minutes).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "lang"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "long"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "larga"
-          }
-        }
-      }
-    },
     "macOS Sticky Keys is currently off. Both sides of your recording key still start and stop recording while this switch is on." : {
       "localizations" : {
         "de" : {
@@ -77956,29 +78575,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS te pedirá permiso una sola vez. Elige “Permitir”."
-          }
-        }
-      }
-    },
-    "medium" : {
-      "comment" : "Speech engine settings, engine card: caption under the transcribe time of a medium recording (about 30 seconds).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mittel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moyen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "media"
           }
         }
       }
@@ -78617,29 +79213,6 @@
         }
       }
     },
-    "short" : {
-      "comment" : "Speech engine settings, engine card: caption under the transcribe time of a short recording (under 5 seconds).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kurz"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "court"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "corta"
-          }
-        }
-      }
-    },
     "snippetImport.summary.one" : {
       "comment" : "Snippets, import review summary: a sentence of one phrase. %@ is the phrase.",
       "extractionState" : "extracted_with_value",
@@ -79128,6 +79701,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "v%@"
+          }
+        }
+      }
+    },
+    "wait time %@ after 30 seconds of speech" : {
+      "comment" : "Setup speech compare, VoiceOver: a model's wait time. %@ is a time, such as 0.6 s. Lowercase; read inside a list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartezeit %@ nach 30 Sekunden gesprochenem Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tiempo de espera de %@ tras 30 segundos de voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "temps d’attente de %@ après 30 secondes de parole"
           }
         }
       }
@@ -95131,19 +95727,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pausiert bei %lld%%"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "En pause à %lld%%"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "En pausa al %lld%%"
           }
         }
@@ -96832,6 +97428,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos los idiomas instalados están en uso. Elimina uno en “Instalados” para descargar otro."
+          }
+        }
+      }
+    },
+    "All models run on your Mac." : {
+      "comment" : "Speech model list: line under the open list's title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Modelle laufen auf deinem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los modelos se ejecutan en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les modèles fonctionnent sur votre Mac."
+          }
+        }
+      }
+    },
+    "All of them run on your Mac." : {
+      "comment" : "Setup speech compare: line under the title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle laufen auf deinem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos se ejecutan en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous fonctionnent sur votre Mac."
           }
         }
       }
