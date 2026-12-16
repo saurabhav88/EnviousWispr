@@ -260,6 +260,18 @@ struct SpeechModelLibraryTests {
     #expect(upgrade.isInstallWanted)
   }
 
+  /// #5414: when this fails, Remove of a Cohere model never runs (it refused every time in the
+  /// built app), or it deletes the model during a dictation or meeting.
+  @Test("Cohere Remove is allowed and refused exactly as Parakeet Remove is")
+  func cohereRemoveFollowsParakeetRefusal() throws {
+    let (library, _, root) = try parakeetLibrary()
+    defer { try? FileManager.default.removeItem(at: root) }
+    for refusal in [nil, WhisperRemoveNotice.refusedDictationInFlight, .refusedMeetingActive] {
+      library.parakeetRemoval.refusal = { refusal }
+      #expect(library.cohere.removalRefusal() == refusal)
+    }
+  }
+
   /// When this fails, Remove waits for a load, records, unloads or reopens out of order, or a
   /// refused unload drops the record. The fixture seeds no model files, so this proves the order
   /// of the steps and the record, not that bytes are deleted or kept.

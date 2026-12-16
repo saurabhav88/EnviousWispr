@@ -61,7 +61,7 @@ final class CohereModels {
 
   @ObservationIgnored var onInstallationChanged: (@MainActor () -> Void)?
   /// Why Remove must not run now, or nil. Synchronous, before any work. Fails closed until the
-  /// bootstrapper assigns it.
+  /// library assigns it.
   @ObservationIgnored var removalRefusal: @MainActor () -> WhisperRemoveNotice? = { .failed }
   /// Frees every in-memory copy of this model before its file is deleted.
   @ObservationIgnored var unloadForRemoval: @MainActor (SpeechModelID) async -> Void = { _ in }

@@ -94,6 +94,12 @@ final class SpeechModelLibrary {
     self.modelDelivery = modelDelivery
     self.cohere = cohere ?? CohereModels(delivery: modelDelivery)
     self.readParakeetOverride = readParakeetForTesting
+    // #5414: Cohere Remove refuses for the same users of the engine as Parakeet's. Two steps:
+    // `?.refusal() ?? .failed` would turn its "nothing refuses" (nil) into a refusal.
+    self.cohere.removalRefusal = { [weak self] in
+      guard let self else { return .failed }
+      return self.parakeetRemoval.refusal()
+    }
     // Re-read when Parakeet's delivery or usability may have changed (an admission, a
     // coordinator outcome); removal and install commands refresh on completion themselves.
     modelDelivery.addParakeetUsableObserver { [weak self] in self?.refreshParakeet() }

@@ -4314,11 +4314,8 @@ package final class WisprBootstrapper {
       engineCoordinator?.poke(.setupStateChanged)
       modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
-    // #5414: Cohere Remove refuses for the same users of the engine as Parakeet's. An idle
-    // engine holding the size being removed frees it first; the other size stays loaded.
-    speechModels.cohere.removalRefusal = { [weak speechModels] in
-      speechModels?.parakeetRemoval.refusal() ?? .failed
-    }
+    // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
+    // stays loaded. The refusal is the library's own.
     speechModels.cohere.unloadForRemoval = { [weak drivers] model in
       guard activeCohereSize.model == model, let driver = drivers?.driver(for: .cohere) else {
         return
