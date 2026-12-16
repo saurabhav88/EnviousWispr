@@ -2,6 +2,81 @@ import EnviousWisprCore
 import EnviousWisprTranscribeCpp
 import Foundation
 
+extension TranscribeCppCohereBackend {
+  /// #5414: the meeting decode on `handle` at preview priority, over the same speech groups
+  /// Whisper's uses (`MeetingWhisperPreparation.decodeGroups`). Each group is decoded exactly as
+  /// recorded: no silence is added, because Cohere can write words on digital silence.
+  ///
+  /// A group the model cut short or stopped for repetition keeps the text it wrote and the run
+  /// goes on; the result says the worst reason any group gave. When no group wrote anything and
+  /// one stopped, the run failed: it is never reported as silence. `segmentTimings` is never nil,
+  /// so the result stays segment-timed when nothing binds; there are no word times. The
+  /// language is the one the engine was given, never a guess.
+  ///
+  /// Every native exit is joined before this returns; errors as `meetingError` maps them.
+  static func meetingDecode(
+    driver: Driver, handle: Driver.Handle, model: SpeechModelID, samples: [Float],
+    language: String?, route: String, detectSpeech: MeetingSpeechSpans,
+    isAdmitted: @Sendable () async -> Bool
+  ) async throws -> ASRResult {
+    let start = ContinuousClock.now
+    let hint = engineLanguage(language)
+    var ending = TranscribeCppCompletion.complete
+    let grouped = try await MeetingWhisperPreparation.decodeGroups(
+      samples: samples, route: route, log: .cohere, detectSpeech: detectSpeech,
+      isAdmitted: isAdmitted
+    ) { group in
+      let run: TranscribeCppRunResult
+      do {
+        run = try await driver.transcribe(
+          handle, samples: Array(samples[group]), language: hint, lane: .preview,
+          onInferenceEntered: nil)
+      } catch {
+        await driver.waitForDrain(handle)
+        if Task.isCancelled { throw CancellationError() }
+        throw meetingError(error)
+      }
+      switch (ending, run.completion) {
+      case (_, .complete), (.repetition, _): break
+      case (_, .truncated), (_, .repetition): ending = run.completion
+      }
+      let text = run.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      return (
+        text,
+        LiveTranscribeCppWhisperBackend.bindSegments(
+          run.segments, text: text, envelope: group, originalSampleCount: samples.count)
+      )
+    }
+    if grouped.text.isEmpty, let status = ending.incompleteStatus {
+      throw TranscribeCppCohereError.runFailed(status: status)
+    }
+    return ASRResult(
+      text: grouped.text, language: hint, duration: Double(samples.count) / Double(sampleRate),
+      processingTime: Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000,
+      backendType: .cohere, segmentTimings: grouped.segments,
+      meetingSpeechPreparation: grouped.preparation, incomplete: incompleteReason(ending),
+      modelID: model)
+  }
+
+  /// A file or meeting run's error once it has ended (the caller was not cancelled).
+  static func meetingError(_ error: any Error) -> any Error {
+    switch error {
+    case TranscribeCppExecutor.ExecutorError.preempted,
+      TranscribeCppExecutor.ExecutorError.heartBusy,
+      TranscribeCppExecutor.ExecutorError.cancelled,
+      TranscribeCppExecutor.ExecutorError.modelUnavailable,
+      is CancellationError:
+      return MeetingEngineYield()
+    case let native as TranscribeCppError where native.isAborted:
+      return MeetingEngineYield()
+    case let native as TranscribeCppError:
+      return TranscribeCppCohereError.runFailed(status: native.status)
+    default:
+      return error
+    }
+  }
+}
+
 /// #5414: a Cohere model that is not dictation's: the copy one imported file, or one EnviousMeet
 /// operation, runs on. Loaded and decoded at PREVIEW priority, so it never blocks dictation's
 /// own engine work; it frees only the handle it loaded.
@@ -9,7 +84,8 @@ import Foundation
 /// One size at a time. The lifecycle is `MeetingWhisperEngine`'s (an unload overtaking a load, a
 /// load during Remove and a load refused by dictation's work all throw `MeetingEngineYield` and
 /// leave nothing held); the decode conditioning and result mapping are the dictation backend's
-/// (`TranscribeCppCohereBackend`), so a file gets the words dictation would.
+/// (`TranscribeCppCohereBackend`), so a file gets the words dictation would. A file is decoded
+/// whole (`transcribeWholeFile`); a meeting run by its speech groups (`transcribe`).
 package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
   private struct Loaded {
     let handle: Driver.Handle
@@ -28,9 +104,14 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
   /// Set by `closeForRemoval()` until `reopenAfterRemoval()`: no load starts while Remove
   /// deletes model files.
   private var isClosed = false
+  /// The speech detector each meeting decode creates fresh; tests pass their own.
+  private let detectSpeech: MeetingSpeechSpans
 
-  package init(driver: Driver) {
+  package init(
+    driver: Driver, detectSpeech: @escaping MeetingSpeechSpans = MeetingWhisperPreparation.bundled
+  ) {
     self.driver = driver
+    self.detectSpeech = detectSpeech
   }
 
   /// The size held now, or nil.
@@ -80,6 +161,22 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
     loaded = Loaded(handle: handle, model: model)
   }
 
+  /// Whether `handle` is still this engine's loaded model (no unload or Remove since).
+  private func holds(_ handle: Driver.Handle) -> Bool {
+    !isClosed && loaded?.handle == handle
+  }
+
+  /// One EnviousMeet run on the loaded size, decoded by its speech groups
+  /// (`TranscribeCppCohereBackend.meetingDecode`). Throws `MeetingEngineYield` when nothing is
+  /// loaded, when dictation's work comes first, and when the model goes away under it.
+  package func transcribe(samples: [Float], language: String?) async throws -> ASRResult {
+    guard let loaded else { throw MeetingEngineYield() }
+    let handle = loaded.handle
+    return try await TranscribeCppCohereBackend<Driver>.meetingDecode(
+      driver: driver, handle: handle, model: loaded.model, samples: samples, language: language,
+      route: "own_model", detectSpeech: detectSpeech, isAdmitted: { await self.holds(handle) })
+  }
+
   /// Decodes the whole of `samples` (16 kHz mono) in one run, exactly as dictation does. A run
   /// the model cut short or stopped for repetition is returned with its text and its reason
   /// (`ASRResult.incomplete`); a cancelled one throws `CancellationError` after the native call
@@ -99,7 +196,7 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
     } catch {
       await driver.waitForDrain(loaded.handle)
       if Task.isCancelled { throw CancellationError() }
-      throw Self.runError(error)
+      throw TranscribeCppCohereBackend<Driver>.meetingError(error)
     }
     let elapsed = ContinuousClock.now - start
     return TranscribeCppCohereBackend<Driver>.mapResult(
@@ -136,24 +233,6 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
   /// Remove's step after the deletion (successful or not): loads may start again.
   package func reopenAfterRemoval() {
     isClosed = false
-  }
-
-  /// A run's error once it has ended (the caller was not cancelled).
-  private static func runError(_ error: any Error) -> any Error {
-    switch error {
-    case TranscribeCppExecutor.ExecutorError.preempted,
-      TranscribeCppExecutor.ExecutorError.heartBusy,
-      TranscribeCppExecutor.ExecutorError.cancelled,
-      TranscribeCppExecutor.ExecutorError.modelUnavailable,
-      is CancellationError:
-      return MeetingEngineYield()
-    case let native as TranscribeCppError where native.isAborted:
-      return MeetingEngineYield()
-    case let native as TranscribeCppError:
-      return TranscribeCppCohereError.runFailed(status: native.status)
-    default:
-      return error
-    }
   }
 
   private func finishLoad() {

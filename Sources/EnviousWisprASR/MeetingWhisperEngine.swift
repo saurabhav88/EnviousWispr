@@ -6,15 +6,10 @@ extension TranscribeCppWhisperBackend {
   /// #3973 C3: the meeting decode on `handle` at preview priority, with dictation's batch
   /// conditioning (silence padding, the silent-tail filter, segment binding with timestamps).
   ///
-  /// #4254 (plan §17): a fresh speech detector reads the run first (`detectSpeech`). No speech:
-  /// an empty, successful result and no native call. Speech: each group
-  /// (`MeetingWhisperPreparation.groups`, a contiguous original slice) is decoded on its own,
-  /// in order, with the look-ahead; its segment times stay group-relative, the silent-tail filter
-  /// reads the ORIGINAL run with the group's offset and end, and binding applies the group's
-  /// offset once. The result is returned only after every group succeeded; any failure drains
-  /// and propagates, and nothing partial is returned. A detector that cannot run decodes the
-  /// whole run as before, marked unavailable; its cancellation is cancellation. Before each
-  /// native call, admission is checked and then cancellation.
+  /// #4254 (plan §17): the speech groups of the run (`MeetingWhisperPreparation.decodeGroups`,
+  /// which owns detection, order, admission and joining) are each decoded with the look-ahead;
+  /// segment times stay group-relative, the silent-tail filter reads the ORIGINAL run with the
+  /// group's offset and end, and binding applies the group's offset once.
   ///
   /// Every native exit is joined before this returns. A cancelled pass throws
   /// `CancellationError`; preemption, a refusal while dictation's work runs, an aborted run, a
@@ -26,65 +21,14 @@ extension TranscribeCppWhisperBackend {
     isAdmitted: @Sendable () async -> Bool
   ) async throws -> ASRResult {
     let start = ContinuousClock.now
-    let elapsed = { Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000 }
-    try Task.checkCancellation()
-    // Pairs this decode's detection start with its outcome line (counts only). Clock readings
-    // are taken at the events themselves, never when the logger writes.
-    let token = UInt32.random(in: 1...UInt32.max)
-    #if DEBUG
-      let startedNs = MeetingSpeechDetectionActivity.begin(token)
-    #else
-      let startedNs = meetingDetectionUptimeNanos()
-    #endif
-    await AppLogger.shared.log(
-      "whisper_meeting_vad_start token=\(token) route=\(route) run_samples=\(samples.count) uptime_raw_ns=\(startedNs)",
-      level: .info, category: "TranscribeCppWhisper")
-    let detected: Result<[Range<Int>], any Error>
-    do {
-      detected = .success(try await detectSpeech(samples))
-    } catch {
-      detected = .failure(error)
-    }
-    // Detection is over on every path before anything else runs.
-    #if DEBUG
-      let endedNs = MeetingSpeechDetectionActivity.end(token)
-    #else
-      let endedNs = meetingDetectionUptimeNanos()
-    #endif
-    let groups: [Range<Int>]
-    let provenance: MeetingSpeechPreparation
-    switch detected {
-    case .success(let spans):
-      groups = MeetingWhisperPreparation.groups(spans: spans, count: samples.count)
-      provenance = .protectedSpeech
-    case .failure(let error):
-      if error is CancellationError || Task.isCancelled { throw CancellationError() }
-      groups = [0..<samples.count]
-      provenance = .detectionUnavailable
-    }
-    // Detection took time: the pass may have been cancelled meanwhile, even with no speech.
-    try Task.checkCancellation()
-    let speech = groups.reduce(0) { $0 + $1.count }
-    await logVAD(
-      groups.isEmpty ? "vad_skipped_all" : provenance == .protectedSpeech ? "vad_ok" : "vad_unavailable",
-      token: token, route: route, total: samples.count, speech: speech, groups: groups.count,
-      uptimeNs: endedNs)
-    guard !groups.isEmpty else {
-      return ASRResult(
-        text: "", language: language, duration: Double(samples.count) / Double(sampleRate),
-        processingTime: elapsed(), backendType: .whisper, segmentTimings: [],
-        meetingSpeechPreparation: .confirmedSilence)
-    }
-
-    var text = ""
-    var segments: [ASRSegmentTiming] = []
     var dropped = 0
+    var isFirstGroup = true
     var groupLanguage = language
     var reportedLanguage = language
-    for (index, group) in groups.enumerated() {
-      // The pass or this route's admission may have ended since the last native call.
-      guard await isAdmitted() else { throw MeetingEngineYield() }
-      try Task.checkCancellation()
+    let grouped = try await MeetingWhisperPreparation.decodeGroups(
+      samples: samples, route: route, log: .whisper, detectSpeech: detectSpeech,
+      isAdmitted: isAdmitted
+    ) { group in
       var input = Array(samples[group])
       input.append(contentsOf: [Float](repeating: 0, count: silencePaddingSamples))
       let run: TranscribeCppRunResult
@@ -105,38 +49,24 @@ extension TranscribeCppWhisperBackend {
       let part = mapResult(
         tail.result, languageHint: groupLanguage, envelope: group,
         originalSampleCount: samples.count, processingTime: 0, enableTimestamps: true)
-      if index == 0, language == nil, let detected = part.language {
+      if isFirstGroup, language == nil, let detected = part.language {
         // One run keeps one language, as the single decode did. Only the first group decides;
         // when it detects none, later calls stay automatic and no language is reported.
         groupLanguage = detected
         reportedLanguage = detected
       }
-      guard !part.text.isEmpty else { continue }
-      if !text.isEmpty { text += " " }
-      let shift = text.utf16.count
-      text += part.text
-      segments += (part.segmentTimings ?? []).map {
-        ASRSegmentTiming(
-          range: ($0.range.lowerBound + shift)..<($0.range.upperBound + shift),
-          startMs: $0.startMs, endMs: $0.endMs)
-      }
+      isFirstGroup = false
+      return (part.text, part.segmentTimings ?? [])
     }
     await logSilentTail(dropped, route: "meeting")
     return ASRResult(
-      text: text, language: reportedLanguage, duration: Double(samples.count) / Double(sampleRate),
-      processingTime: elapsed(), backendType: .whisper, segmentTimings: segments,
-      silentTailDropped: dropped, meetingSpeechPreparation: provenance)
-  }
-
-  /// One counts-only line per meeting decode: route, outcome, detector version, and sample
-  /// counts. No audio and no text.
-  static func logVAD(
-    _ outcome: String, token: UInt32, route: String, total: Int, speech: Int, groups: Int,
-    uptimeNs: UInt64
-  ) async {
-    await AppLogger.shared.log(
-      "whisper_meeting_vad outcome=\(outcome) token=\(token) route=\(route) detector=\(MeetingWhisperPreparation.detectorVersion) run_samples=\(total) group_samples=\(speech) groups=\(groups) uptime_raw_ns=\(uptimeNs)",
-      level: .info, category: "TranscribeCppWhisper")
+      text: grouped.text, language: reportedLanguage,
+      duration: Double(samples.count) / Double(sampleRate),
+      processingTime: Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000,
+      backendType: .whisper, segmentTimings: grouped.segments,
+      // Nothing was decoded in confirmed silence, so nothing was filtered.
+      silentTailDropped: grouped.preparation == .confirmedSilence ? nil : dropped,
+      meetingSpeechPreparation: grouped.preparation)
   }
 
   /// A meeting decode's error once its run has ended (the caller was not cancelled).
