@@ -510,9 +510,10 @@ final class FileImportCoordinator {
   /// reports a 0...1 fraction through it while decoding, and the wiring installs it on the
   /// engine for this call only. The third is the run's inference observation (#3546), passed
   /// with the engine call itself.
+  /// The language is the FILE's (nil for Automatic), never dictation's (#5414).
   private let transcribe:
     @MainActor (
-      [Float], @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
+      [Float], String?, @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
     ) async throws -> ASRResult
   /// The dormant, phase-2 speaker step (#2809). Runs after ASR on the same PCM, bounded
   /// and cancellable — see `run(generationAtStart:)`. Defaults to reporting the models as
@@ -589,7 +590,10 @@ final class FileImportCoordinator {
   /// Runs BEFORE the claim, deliberately: gate 6b defers an engine switch while
   /// an import holds the engine, so claiming first would make the switch wait
   /// for a run that is itself waiting for the switch.
-  private let ensureEngineReady: @MainActor () async -> EngineReadiness
+  ///
+  /// #5414: for a file on dictation's own model only; the argument is the file's model, and the
+  /// answer is never "ready" for another one. A file on any other model runs on `modelCopies`.
+  private let ensureEngineReady: @MainActor (SpeechModelID) async -> EngineReadiness
   /// #3546 Chunk 12: whether the selected engine is the active one. Read under the claim,
   /// before the second readiness drive: a selection changed during the first drive cannot
   /// converge while this import holds the engine (the engine owner defers that switch until
@@ -659,6 +663,8 @@ final class FileImportCoordinator {
     /// dictation engine (#2772 §3.2), so a live read here would be right today and wrong the
     /// moment the user changes engines between the raw save and the final update.
     let backendType: ASRBackendType
+    /// #5414: the speech model of this run, for the Working page and the History row.
+    var modelID: SpeechModelID? = nil
     /// #3546 §3.7 T1: the model that engine was serving when this run froze (Start is
     /// refused unless the engine is ready). Frozen for the same reason as `backendType`;
     /// nil means unknown, and telemetry then omits the model.
@@ -669,7 +675,23 @@ final class FileImportCoordinator {
   /// run, before the first part — the founder's "one import, one configuration"
   /// call, so a settings change halfway through cannot produce a document
   /// polished two different ways.
-  private let beginRun: @MainActor () -> RunConfiguration
+  private let beginRun: @MainActor (FileRunPlan) -> RunConfiguration
+
+  /// #5414: what a file needs to run on a model dictation is not using.
+  struct ModelCopies {
+    /// The exact installed model to load, or nil when it is not installed now.
+    let selection: @MainActor (SpeechModelID) async -> ImportedASRSelection?
+    let engines: any ImportedASREngines
+  }
+  private let modelCopies: ModelCopies?
+  /// The model dictation uses now.
+  private let dictationModel: @MainActor () -> SpeechModelID
+  /// Whether an import may run on this model now (installed; nothing is downloaded).
+  private let admitsModel: @MainActor (SpeechModelID) async -> Bool
+
+  /// The speech model and language of the chosen file. Starts as dictation's model on Automatic
+  /// for every file, and is never written to settings.
+  private(set) var fileSpeech: FileSpeechChoice
 
   /// Brings THIS run's bundled polisher up, and waits for it.
   ///
@@ -908,7 +930,8 @@ final class FileImportCoordinator {
     decode: @escaping @Sendable (URL) async throws -> AudioFileDecoder.Decoded,
     transcribe:
       @escaping @MainActor (
-        [Float], @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
+        [Float], String?, @escaping @MainActor @Sendable (Double) -> Void,
+        ASRInferenceEntryObserver?
       )
       async throws -> ASRResult,
     speakerLabeler: @escaping @MainActor ([Float], TimeInterval) async -> SpeakerAnalysis = {
@@ -942,9 +965,14 @@ final class FileImportCoordinator {
     disarmEngineTimers: @escaping @MainActor () -> Void = {},
     rearmEngineTimers: @escaping @MainActor () -> Void = {},
     engineSelectionSettled: @escaping @MainActor () -> Bool = { true },
-    ensureEngineReady: @escaping @MainActor () async -> EngineReadiness = { .ready },
+    ensureEngineReady: @escaping @MainActor (SpeechModelID) async -> EngineReadiness = { _ in
+      .ready
+    },
+    dictationModel: @escaping @MainActor () -> SpeechModelID = { .parakeet },
+    admitsModel: @escaping @MainActor (SpeechModelID) async -> Bool = { _ in true },
+    modelCopies: ModelCopies? = nil,
     onEngineReleased: @escaping @MainActor () -> Void = {},
-    beginRun: @escaping @MainActor () -> RunConfiguration,
+    beginRun: @escaping @MainActor (FileRunPlan) -> RunConfiguration,
     // True is "nothing to prepare", which is what a coordinator with no bundled polisher has.
     prepareLocalPolish: @escaping @MainActor (RunConfiguration) async -> Bool = { _ in true },
     // No defaults (#2772): a coordinator built without History closures would report every
@@ -971,6 +999,10 @@ final class FileImportCoordinator {
     self.polishOllamaLocalityNow = polishOllamaLocalityNow
     self.refreshOllamaFacts = refreshOllamaFacts
     self.ensureEngineReady = ensureEngineReady
+    self.dictationModel = dictationModel
+    self.admitsModel = admitsModel
+    self.modelCopies = modelCopies
+    self.fileSpeech = FileSpeechChoice(model: dictationModel())
     self.engineSelectionSettled = engineSelectionSettled
     self.disarmEngineTimers = disarmEngineTimers
     self.rearmEngineTimers = rearmEngineTimers
@@ -2338,7 +2370,7 @@ final class FileImportCoordinator {
       guard let self else { return }
 
       // 1. The engine the user picked, actually active and actually warm.
-      let readiness = await ensureEngineReady()
+      let readiness = await ensureEngineReady(fileSpeech.model)
       guard generationAtStart == generation else { return }
       switch readiness {
       case .notInstalled:
@@ -2402,7 +2434,7 @@ final class FileImportCoordinator {
         showRejection(.engineNotReady)
         return
       }
-      let claimedReadiness = await ensureEngineReady()
+      let claimedReadiness = await ensureEngineReady(fileSpeech.model)
       guard generationAtStart == generation else { return }
       // And again after it: the user can change engines while the drive waits (for example
       // during an in-session Ultra activation). The engine owner then stops waiting for a
@@ -2418,7 +2450,7 @@ final class FileImportCoordinator {
         return
       }
 
-      let configuration = beginRun()
+      let configuration = beginRun(FileRunPlan(choice: fileSpeech, copy: nil))
       runConfiguration = configuration
       runInferenceReceipt = InferenceReceipt<Bool>()
       transcribingFraction = nil
@@ -2525,7 +2557,7 @@ final class FileImportCoordinator {
     // engine is selected now for a transcript Fast made (#2918, local review). History is
     // unaffected: its row was built once from the first run's freeze (`saveRawToHistory`).
     let transcriptionEngine = runConfiguration?.backendType
-    let selected = beginRun()
+    let selected = beginRun(FileRunPlan(choice: fileSpeech, copy: nil))
     let configuration = RunConfiguration(
       polishIsCloud: selected.polishIsCloud,
       localPolishModel: selected.localPolishModel,
@@ -2533,6 +2565,7 @@ final class FileImportCoordinator {
       ollamaModel: selected.ollamaModel,
       polishModel: selected.polishModel,
       backendType: transcriptionEngine ?? selected.backendType,
+      modelID: transcriptionEngine != nil ? runConfiguration?.modelID : selected.modelID,
       // #3546: the engine's model travels with the engine it belongs to.
       asrModel: transcriptionEngine != nil ? runConfiguration?.asrModel : selected.asrModel)
     runConfiguration = configuration
@@ -2644,7 +2677,7 @@ final class FileImportCoordinator {
     do {
       transcribingFraction = nil
       let result = try await transcribe(
-        decodedSamples,
+        decodedSamples, fileSpeech.languageCode,
         { [weak self] fraction in
           self?.noteTranscribing(fraction: fraction, generationAtStart: generationAtStart)
         },

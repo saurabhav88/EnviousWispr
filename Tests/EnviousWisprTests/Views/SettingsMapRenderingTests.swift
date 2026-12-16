@@ -867,10 +867,10 @@ struct SettingsMapRenderingTests {
     let home = try Home()
     let coordinator = FileImportCoordinator(
       decode: { _ in throw Unexpected.work },
-      transcribe: { _, _, _ in throw Unexpected.work },
+      transcribe: { _, _, _, _ in throw Unexpected.work },
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
-      ensureEngineReady: { .notInstalled },
-      beginRun: {
+      ensureEngineReady: { _ in .notInstalled },
+      beginRun: { _ in
         .init(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .none,
           ollamaModel: nil, polishModel: "", backendType: .parakeet)

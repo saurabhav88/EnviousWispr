@@ -514,6 +514,38 @@ import Testing
         reason:
           "a meeting decode on dictation's shared Whisper handle holds no lease, so recovery can claim the engine while it runs"
       )),
+    // #5414 `MeetingCohereEngine`: one Cohere size loaded for a file, on this actor's own driver
+    // handle, never dictation's `TranscribeCppCohereBackend` or recovery's engine
+    // (structurallySafe (c): a different engine instance).
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "unload",
+      text: "if loaded != nil { await unload() }",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "unload",
+      text: "await driver.unload(handle)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "unload",
+      text: "await driver.unload(handle)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "unload",
+      text: "await driver.unload(held.handle)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "unload",
+      text: "await unload()",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "transcribe",
+      text: "run = try await driver.transcribe(",
+      classification: .structurallySafe),
+    // #5414 `transcribeFile`: a `MeetingParakeetEngine`'s own backend decoding one file.
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingParakeetEngine.swift", matcher: "transcribe",
+      text: "let result = try await transcribe(",
+      classification: .structurallySafe),
     // #3972 C13a: the meeting SUMMARY provider set-up (keychain read, Ollama version check,
     // connector choice). An AI Polish text model, not the ASR engine; it holds no adapter and no
     // audio. Matched only by method-name coincidence.
@@ -1545,7 +1577,7 @@ import Testing
       classification: .gated),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadForRemoval",
-      text: "speechModels.cohere.unloadForRemoval = { [weak drivers] model in",
+      text: "speechModels.cohere.unloadForRemoval = { [weak drivers, importCohereEngine] model in",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadEngine",
@@ -1635,16 +1667,15 @@ import Testing
       text: "await engines.unload()", classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "asr = try await engines.transcribe(decoded?.samples ?? [], language: language)",
+      text: "asr = try await engines.transcribe(",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text:
-        "case .parakeet: return try await parakeetEngine.transcribe(samples: samples, language: language)",
+      text: "return try await parakeetEngine.transcribe(",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "case .whisper: return try await whisper.transcribe(samples, language)",
+      text: "return try await whisper.transcribe(samples, language, progress, onInferenceEntered)",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",
@@ -1652,9 +1683,19 @@ import Testing
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",
       text: "case .whisper: await whisper.unload()", classification: .structurallySafe),
+    // #5414: the Cohere copy, on its own `LiveMeetingCohereEngine`; the second
+    // `engine.unload()` below is that engine's.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "transcribe: { try await engine.transcribe(samples: $0, language: $1) },",
+      text: "case .cohere: return try await cohere.transcribe(samples, language, onInferenceEntered)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",
+      text: "case .cohere: await cohere.unload()",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",
+      text: "unload: { await engine.unload() })",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",

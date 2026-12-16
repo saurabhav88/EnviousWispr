@@ -240,6 +240,25 @@ package actor MeetingWhisperEngine<Driver: WhisperExecutorDriving> {
       detectSpeech: detectSpeech, isAdmitted: { await self.holds(handle) })
   }
 
+  /// #5414: one imported file decoded whole, exactly as dictation's own Whisper decodes it
+  /// (`TranscribeCppWhisperBackend.decodeWhole`), at preview priority and with progress.
+  package func transcribeWholeFile(
+    samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)? = nil,
+    onInferenceEntered: ASRInferenceEntryObserver? = nil
+  ) async throws -> ASRResult {
+    guard let handle else { throw MeetingEngineYield() }
+    var options = TranscriptionOptions.default
+    options.language = language
+    do {
+      return try await TranscribeCppWhisperBackend<Driver>.decodeWhole(
+        driver: driver, handle: handle, samples: samples, options: options, lane: .preview,
+        onProgress: onProgress, onInferenceEntered: onInferenceEntered, route: "file_copy")
+    } catch {
+      if Task.isCancelled { throw CancellationError() }
+      throw TranscribeCppWhisperBackend<Driver>.meetingError(error)
+    }
+  }
+
   /// Aborts and drains any run, frees the model, and waits until every free already running
   /// and every load in flight has ended (a late load frees its own result). Repeatable.
   package func unload() async {

@@ -2,6 +2,7 @@ import EnviousWisprASR
 import EnviousWisprCore
 import EnviousWisprModelDelivery
 import EnviousWisprPipeline
+import Foundation
 
 /// Builds the Cohere engine over its two delivered models (#5414). Construction only.
 @MainActor
@@ -39,7 +40,7 @@ enum CohereDeliveryWiring {
     registration(of: model, in: home)?.manifest.identity.asrModelIdentity
   }
 
-  private static func admittedPath(
+  static func admittedPath(
     of model: SpeechModelID, in home: ModelDeliveryHome?
   ) async -> String? {
     guard CohereModels.isOffered, let home, let registration = registration(of: model, in: home),
@@ -48,5 +49,15 @@ enum CohereDeliveryWiring {
     let handle = model == .cohereLarge ? home.cohereLargeHandle : home.cohereSmallHandle
     guard await handle?.isAdmitted() == true else { return nil }
     return registration.installDirectory.appendingPathComponent(file).path
+  }
+
+  /// The installed Cohere model a file run loads now, or nil.
+  static func importSelection(
+    of model: SpeechModelID, in home: ModelDeliveryHome?
+  ) async -> ImportedASRSelection? {
+    guard let home, let identity = identity(of: model, in: home),
+      let path = await admittedPath(of: model, in: home)
+    else { return nil }
+    return .cohere(model, modelFile: URL(fileURLWithPath: path), identity: identity)
   }
 }

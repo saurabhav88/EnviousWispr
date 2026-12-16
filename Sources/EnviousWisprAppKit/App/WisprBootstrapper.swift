@@ -626,6 +626,8 @@ package final class WisprBootstrapper {
     let meetingWhisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
     // #3147 PR3: Transcribe again with's own Whisper copy, freed by Remove like the meeting's.
     let importWhisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
+    // #5414: the Cohere copy of a file that does not run on dictation's model.
+    let importCohereEngine = LiveMeetingCohereEngine(driver: LiveCohereExecutorDriver())
 
     // #1707 Phase 2: DEBUG fault-injection oracle (§11.1/§3.2a-i) — the SOLE
     // owner of every batch-decode fault command, dispatching to whichever
@@ -2844,6 +2846,44 @@ package final class WisprBootstrapper {
     // #3973 C1: a press handed the engine by a meeting, then given back unused, re-arms them.
     dictationRuntime.onTurnGivenBackUnused(rearmEngineTimers)
 
+    // #5414: the models a file can run on, and the one set of engine copies Transcribe a File and
+    // Transcribe again share (the `.fileImport` claim keeps the two from overlapping).
+    let importedModelCatalog = ImportedModelCatalog(
+      offers: SpeechModelTable.offeredRows.map { .init(model: $0.model, title: $0.name) },
+      parakeetSelections: { [parakeetUpgrade] in await parakeetUpgrade.importSelections() },
+      fileSelection: { [weak modelDelivery] model in
+        switch model {
+        case .parakeet: return nil
+        case .whisper:
+          guard let path = await whisper.admittedModelPath(),
+            let identity = modelDelivery?.whisperRegistration?.manifest.identity.asrModelIdentity
+          else { return nil }
+          return .whisper(modelFile: URL(fileURLWithPath: path), identity: identity)
+        case .cohereLarge, .cohereSmall:
+          return await CohereDeliveryWiring.importSelection(of: model, in: modelDelivery)
+        }
+      })
+    let importedEngineCopies = ImportedEngineCopies(
+      parakeet: .init(
+        offlineModeAdmission: concreteASRManager,
+        isModelSourceUsable: { [modelDelivery] in
+          modelDelivery.parakeetHandle?.isEnabled() ?? false
+        },
+        isInstallAdmitted: { [parakeetUpgrade] directory in
+          await parakeetUpgrade.importSelections().contains {
+            $0.directory.standardizedFileURL == directory.standardizedFileURL
+          }
+        },
+        modelUseGate: modelDelivery.controller.meetingModelUseGate),
+      whisper: .live(
+        engine: importWhisperEngine, admittedModelPath: whisper.admittedModelPath,
+        isDeliveryEnabled: whisper.isDeliveryEnabled),
+      cohere: .live(
+        engine: importCohereEngine,
+        admittedModelPath: { [weak modelDelivery] model in
+          await CohereDeliveryWiring.admittedPath(of: model, in: modelDelivery)
+        }))
+
     let fileImportCoordinator = FileImportCoordinator(
       decode: { url in try await AudioFileDecoder.decode(url: url) },
       // **The user's locked language reaches ASR, not just the cleanup.** Cloud
@@ -2861,9 +2901,9 @@ package final class WisprBootstrapper {
       // the claim precisely so the switch it may trigger is not deferred by the
       // claim. A second loader here would be a second answer to the same
       // question, which is the shape that produced this feature's first defect.
-      transcribe: { [activeEngine, settings] samples, onProgress, onInferenceEntered in
+      transcribe: { [activeEngine] samples, language, onProgress, onInferenceEntered in
         var options = TranscriptionOptions.default
-        if case .locked(let code) = settings.languageMode { options.language = code }
+        options.language = language
         // The engine's own language answer travels with the words. Reducing this
         // to `.text` threw away the better half: the cleanup chain's ladder
         // prefers what the engine heard over what a text identifier guesses from
@@ -2951,9 +2991,11 @@ package final class WisprBootstrapper {
       engineSelectionSettled: { [engineCoordinator] in engineCoordinator.isSelectedModelActive },
       // #4578: Transcribe a File asks the one decision first (fresh facts), then the shared
       // readiness drive; a missing engine is refused before any load, so nothing downloads.
-      ensureEngineReady: { [weak engineCoordinator, weak speechModels, settings, asrManager] in
-        guard let engineCoordinator, let speechModels else { return .notReady }
-        let selectedModel = settings.selectedSpeechModel
+      ensureEngineReady: {
+        [weak engineCoordinator, weak speechModels, settings, asrManager] selectedModel in
+        guard let engineCoordinator, let speechModels,
+          settings.selectedSpeechModel == selectedModel
+        else { return .notReady }
         let selected = selectedModel.family
         let installed = await speechModels.admits(.fileImport, model: selectedModel)
         guard settings.selectedSpeechModel == selectedModel else { return .notReady }
@@ -2968,6 +3010,13 @@ package final class WisprBootstrapper {
         if readiness == .notInstalled { return .notInstalled }
         return asrManager.activeBackendType == selected ? readiness : .notReady
       },
+      dictationModel: { [settings] in settings.selectedSpeechModel },
+      admitsModel: { [weak speechModels] model in
+        await speechModels?.admits(.fileImport, model: model) ?? false
+      },
+      modelCopies: .init(
+        selection: { [importedModelCatalog] in await importedModelCatalog.selection(for: $0) },
+        engines: importedEngineCopies),
       // The same three retries a finished dictation fires
       // (`DictationLifecycleCoordinator` on its terminal), because an import
       // blocks the same three things: an engine switch deferred by gate 6b, an
@@ -3014,8 +3063,8 @@ package final class WisprBootstrapper {
       // The wizard's steps WRITE settings when the user picks, so freezing
       // settings here freezes exactly what the user chose on those screens.
       beginRun: {
-        [settings, customWordsPropagator, localPolishRuntimes, drivers] in
-        let snapshot = FileImportSettingsFreeze.snapshot(settings: settings)
+        [settings, customWordsPropagator, localPolishRuntimes, drivers, modelDelivery] plan in
+        let snapshot = FileImportSettingsFreeze.snapshot(settings: settings, choice: plan.choice)
         // #4353 D6: the list is captured here, with the settings, for the whole run.
         fileImportRunner.freeze(
           settings: snapshot, vocabulary: customWordsPropagator.corrector,
@@ -3033,11 +3082,13 @@ package final class WisprBootstrapper {
           ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
             ? ollamaRemoteness(snapshot.llmModel) : false)
         // #3546 §3.7 T1: the frozen engine's serving model, read at the same freeze.
-        configuration.asrModel = FileImportSettingsFreeze.frozenASRModel(
+        // #5414: a run on its own copy names that copy's model.
+        configuration.asrModel = plan.copy?.identity ?? FileImportSettingsFreeze.frozenASRModel(
           backend: configuration.backendType,
           parakeetServing: drivers.driver(for: .parakeet).servingModelAttribution,
           whisperServing: drivers.driver(for: .whisper).servingModelAttribution,
-          whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution)
+          whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution,
+          cohere: CohereDeliveryWiring.identity(of: plan.choice.model, in: modelDelivery))
         // #2772: **the import starts its OWN bundled polisher.**
         //
         // Since the import's polisher is chosen independently of dictation's, EG-1 can be
@@ -3630,22 +3681,15 @@ package final class WisprBootstrapper {
     // relink this owner writes is recognised as its own (`ImportedSources.afterSourceWrite`).
     let importedSources = ImportedSources(
       coordinator: transcriptCoordinator, arbiter: playbackArbiter)
-    let importedModelCatalog = ImportedModelCatalog(
-      parakeetSelections: { [parakeetUpgrade] in await parakeetUpgrade.importSelections() },
-      whisperModelPath: whisper.admittedModelPath,
-      whisperIdentity: { [modelDelivery] in
-        modelDelivery.whisperRegistration?.manifest.identity.asrModelIdentity
-      },
-      whisperTitle: "Whisper Large v3 Turbo")
     // #3147 PR3: Transcribe again with. Same `.fileImport` lease and the same cleanup runner and
     // polisher hold as Transcribe a File (the lease keeps the two from overlapping), the chosen
     // model on its own copy, and the wizard's release retries afterwards.
     let freezeHistoryCleanup:
-      @MainActor (ASRBackendType, HistoryPolishChoice?, Bool) -> ImportedFileTranscriber.FrozenRun =
+      @MainActor (FileSpeechChoice, HistoryPolishChoice?, Bool) -> ImportedFileTranscriber.FrozenRun =
         {
-          backend, choice, appliesDictionaryCleanup in
+          speech, choice, appliesDictionaryCleanup in
           let snapshot = FileImportSettingsFreeze.snapshot(
-            settings: settings, backend: backend, polishOverride: choice,
+            settings: settings, choice: speech, polishOverride: choice,
             appliesDictionaryCleanup: appliesDictionaryCleanup)
           fileImportRunner.freeze(
             settings: snapshot, vocabulary: customWordsPropagator.corrector,
@@ -3662,7 +3706,13 @@ package final class WisprBootstrapper {
           return ImportedFileTranscriber.FrozenRun(settings: snapshot, configuration: configuration)
         }
     let historyCleanup = ImportedFileTranscriber.Cleanup(
-      freeze: { freezeHistoryCleanup($0, nil, true) },
+      // #5414: the file's own language; the person's English spelling applies when it is English.
+      freeze: { selection, language in
+        freezeHistoryCleanup(
+          FileSpeechChoice(
+            model: selection.modelID, language: language, spelling: settings.englishSpelling),
+          nil, true)
+      },
       prepareLocalPolish: { [localPolishRuntimes] configuration in
         // The wizard's `prepareLocalPolish`, verbatim in behaviour.
         guard let localPolish = configuration.localPolishModel else { return true }
@@ -3698,21 +3748,7 @@ package final class WisprBootstrapper {
       })
     let importedFileTranscriber = ImportedFileTranscriber(
       admission: .live(lease: engineLease, as: .fileImport),
-      engines: ImportedEngineCopies(
-        parakeet: .init(
-          offlineModeAdmission: concreteASRManager,
-          isModelSourceUsable: { [modelDelivery] in
-            modelDelivery.parakeetHandle?.isEnabled() ?? false
-          },
-          isInstallAdmitted: { [parakeetUpgrade] directory in
-            await parakeetUpgrade.importSelections().contains {
-              $0.directory.standardizedFileURL == directory.standardizedFileURL
-            }
-          },
-          modelUseGate: modelDelivery.controller.meetingModelUseGate),
-        whisper: .live(
-          engine: importWhisperEngine, admittedModelPath: whisper.admittedModelPath,
-          isDeliveryEnabled: whisper.isDeliveryEnabled)),
+      engines: importedEngineCopies,
       cleanup: historyCleanup,
       captureASRFailure: { error, backend in
         SentryBreadcrumb.captureError(
@@ -3720,8 +3756,8 @@ package final class WisprBootstrapper {
           category: .asrFailed, stage: "file_import",
           extra: ["backend": backend.rawValue, "trigger": "transcribe_again"])
       },
-      installedEngines: { [weak speechModels] in
-        await speechModels?.freshInstalledEngines() ?? []
+      admits: { [weak speechModels] model in
+        await speechModels?.admits(.importedFileRetranscribe, model: model) ?? false
       },
       // #4611: the wizard's speaker step, so Transcribe again with keeps speakers and gives a
       // one-voice file its paragraph times.
@@ -3731,7 +3767,7 @@ package final class WisprBootstrapper {
     let transcriptRetranscription = TranscriptRetranscription(
       history: transcriptCoordinator, sources: importedSources,
       transcriber: importedFileTranscriber,
-      installedModels: { [importedModelCatalog] in importedModelCatalog.choices })
+      models: { [importedModelCatalog] in importedModelCatalog.choices })
     transcriptRetranscriptionForGates = transcriptRetranscription
     let historyChoices = HistoryPolishChoices(
       settings: settings, monitor: polishSetupMonitorHolder, runtime: localPolishRuntimes,
@@ -3746,7 +3782,14 @@ package final class WisprBootstrapper {
         await savedKeyPresence.readUnknown(using: keychainManager)
       },
       admission: .live(lease: engineLease, as: .fileImport),
-      freeze: { freezeHistoryCleanup($0, $1, $2) },
+      // Polish again reads saved text: no speech model runs, only the row's engine family counts.
+      freeze: { backend, choice, appliesDictionaryCleanup in
+        freezeHistoryCleanup(
+          FileSpeechChoice(
+            model: SpeechModelID.defaultModel(of: backend), language: settings.languageMode,
+            spelling: settings.englishSpelling),
+          choice, appliesDictionaryCleanup)
+      },
       cleanup: historyCleanup,
       polishDictation: { try await fileImportRunner.polishSavedDictation($0, language: $1) },
       meetingInfo: { [weak meetingCoordinator] row in
@@ -4332,7 +4375,12 @@ package final class WisprBootstrapper {
     }
     // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
     // stays loaded. The refusal is the library's own.
-    speechModels.cohere.unloadForRemoval = { [weak drivers] model in
+    speechModels.cohere.finishRemoval = { [importCohereEngine] in
+      await importCohereEngine.reopenAfterRemoval()
+    }
+    speechModels.cohere.unloadForRemoval = { [weak drivers, importCohereEngine] model in
+      // A file's copy goes first, whichever size it holds.
+      await importCohereEngine.closeForRemoval()
       guard activeCohereSize.model == model, let driver = drivers?.driver(for: .cohere) else {
         return
       }

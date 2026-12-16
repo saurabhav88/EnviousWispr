@@ -96,6 +96,13 @@ struct MeetingParakeetEngineTests {
         text: "ok", language: nil, duration: 1, processingTime: 0, backendType: .parakeet)
     }
 
+    func transcribeFile(
+      samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+      onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> EnviousWisprCore.ASRResult {
+      try await transcribeMeeting(samples: samples, language: language)
+    }
+
     func unload() async {
       if let unloadGate {
         await record("unload\(id):start")

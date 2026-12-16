@@ -460,7 +460,7 @@ private final class Once<Value: Sendable>: @unchecked Sendable {
 /// running until the test releases it, and `waitForDrain` waits for that return. A native open
 /// whose caller left is freed when it returns ("orphan-free"), and `awaitSettled` waits until no
 /// open runs and no opened model is alive on the lane, whoever opened it.
-private final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
+final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
   typealias Handle = Int
 
   private let lock = NSLock()

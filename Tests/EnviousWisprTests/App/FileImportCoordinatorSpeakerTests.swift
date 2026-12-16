@@ -155,7 +155,7 @@ struct FileImportCoordinatorSpeakerTests {
   ) -> FileImportCoordinator {
     FileImportCoordinator(
       decode: { _ in Self.decoded(seconds: seconds) },
-      transcribe: { _, _, _ in
+      transcribe: { _, _, _, _ in
         ASRResult(
           text: transcribedText, language: "en", duration: 0, processingTime: 0,
           backendType: .parakeet, wordTimings: wordTimings, wordTimingCoverage: wordTimingCoverage,
@@ -169,8 +169,9 @@ struct FileImportCoordinatorSpeakerTests {
       emitTurnsDisplayedTelemetry: emitTurnsDisplayedTelemetry,
       engineAdmission: .live(lease: lease, as: .fileImport),
       onEngineReleased: onEngineReleased,
-      beginRun: beginRunOverride ?? {
-        FileImportCoordinator.RunConfiguration(
+      beginRun: { _ in
+        if let beginRunOverride { return beginRunOverride() }
+        return FileImportCoordinator.RunConfiguration(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
           ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)
       },
@@ -1591,12 +1592,12 @@ struct FileImportCoordinatorSpeakerTests {
     settings.fileImportLLMProvider = .egOne
     settings.selectEGOneSize(.micro)
     let frozen = FileImportSettingsFreeze.configuration(
-      for: FileImportSettingsFreeze.snapshot(settings: settings), ollamaModelIsRemote: nil)
+      for: FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet)), ollamaModelIsRemote: nil)
     #expect(FileImportDocumentMath.partCeiling(frozen) == 200)
     settings.selectEGOneSize(.mini)
     #expect(FileImportDocumentMath.partCeiling(frozen) == 200, "the running import keeps Micro's ceiling")
     let next = FileImportSettingsFreeze.configuration(
-      for: FileImportSettingsFreeze.snapshot(settings: settings), ollamaModelIsRemote: nil)
+      for: FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet)), ollamaModelIsRemote: nil)
     #expect(FileImportDocumentMath.partCeiling(next) == 500)
   }
 

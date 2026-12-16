@@ -69,8 +69,14 @@ struct TranscriptRetranscriptionRealBoundaryTests {
       try await inner.load(selection)
       if let loaded = inner.loadedParakeetSelection { loadedParakeet.append(loaded) }
     }
-    func transcribe(_ samples: [Float], language: String?) async throws -> EnviousWisprCore.ASRResult {
-      try await inner.transcribe(samples, language: language)
+    func transcribe(
+      _ samples: [Float], language: String?,
+      onProgress: @escaping @MainActor @Sendable (Double) -> Void,
+      onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> EnviousWisprCore.ASRResult {
+      try await inner.transcribe(
+        samples, language: language, onProgress: onProgress,
+        onInferenceEntered: onInferenceEntered)
     }
     func unload() async { await inner.unload() }
   }
@@ -112,7 +118,8 @@ struct TranscriptRetranscriptionRealBoundaryTests {
     let transcriber = ImportedFileTranscriber(
       admission: .live(lease: lease, as: .fileImport), engines: engines,
       cleanup: .init(
-        freeze: { backend in
+        freeze: { selection, _ in
+          let backend = selection.backendType
           let settings = RecordingSettingsSnapshot(
             backendType: backend, backendSupportsLanguageDetection: backend == .whisper,
             languageMode: .locked("en"), wordCorrectionEnabled: false,
@@ -134,7 +141,7 @@ struct TranscriptRetranscriptionRealBoundaryTests {
         },
         release: { runner.releaseCheckerSelections() }))
     let owner = TranscriptRetranscription(
-      history: history, sources: sources, transcriber: transcriber, installedModels: { [] })
+      history: history, sources: sources, transcriber: transcriber, models: { [] })
     let outcome = await owner.startConfirmed(rowID: row.id, selection: selection)
     return (outcome, history.currentRow(id: row.id), engines, lease)
   }

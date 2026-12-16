@@ -58,7 +58,11 @@ struct SubtitleExportFlowTests {
 
     func load(_ selection: ImportedASRSelection) async throws {}
 
-    func transcribe(_ samples: [Float], language: String?) async throws -> ASRResult {
+    func transcribe(
+      _ samples: [Float], language: String?,
+      onProgress: @escaping @MainActor @Sendable (Double) -> Void,
+      onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> ASRResult {
       enteredTranscribe = true
       if holdsTranscribe {
         await withCheckedContinuation { transcribeContinuation = $0 }
@@ -186,7 +190,7 @@ struct SubtitleExportFlowTests {
 
   private static func makeImportCoordinator(
     transcribe: @escaping @MainActor (
-      [Float], @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
+      [Float], String?, @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
     ) async throws -> ASRResult,
     speakerLabeler: @escaping @MainActor ([Float], TimeInterval) async -> SpeakerAnalysis = { _, _ in
       .failed(.modelsUnavailable)
@@ -213,7 +217,7 @@ struct SubtitleExportFlowTests {
       emitRunTelemetry: { _, _, _, _, _, _, _, _, _ in },
       engineAdmission: .live(lease: lease, as: .fileImport),
       onEngineReleased: {},
-      beginRun: {
+      beginRun: { _ in
         FileImportCoordinator.RunConfiguration(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
           ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)
@@ -487,7 +491,7 @@ struct SubtitleExportFlowTests {
     let cleanedText = "Hello, world!"
 
     let coordinator = Self.makeImportCoordinator(
-      transcribe: { _, _, _ in
+      transcribe: { _, _, _, _ in
         ASRResult(
           text: rawText, language: "en", duration: 3.0, processingTime: 0.1,
           backendType: .parakeet,
@@ -595,10 +599,10 @@ struct SubtitleExportFlowTests {
     ) {
       let lease = EngineLease()
       let cleanup = ImportedFileTranscriber.Cleanup(
-        freeze: { backend in
+        freeze: { selection, _ in
           .init(
             settings: RecordingSettingsSnapshot(
-              backendType: backend, backendSupportsLanguageDetection: true,
+              backendType: selection.backendType, backendSupportsLanguageDetection: true,
               languageMode: .auto, wordCorrectionEnabled: false, fillerRemovalEnabled: false,
               emojiFormatterEnabled: false, spokenPunctuationEnabled: false,
               spokenPunctuationStartWords: nil, spokenPunctuationEnglishPeriodWord: nil,
@@ -606,7 +610,7 @@ struct SubtitleExportFlowTests {
               egOneSize: nil, s1Control: nil, englishSpelling: nil, casualModeEnabled: false),
             configuration: FileImportCoordinator.RunConfiguration(
               polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
-              ollamaModel: nil, polishModel: "eg-1", backendType: backend))
+              ollamaModel: nil, polishModel: "eg-1", backendType: selection.backendType))
         },
         prepareLocalPolish: { _ in true },
         processParts: { pieces, _, onOutcome in
@@ -622,7 +626,7 @@ struct SubtitleExportFlowTests {
         readIdentity: { _ in identity },
         speakerLabeler: nil)
       let owner = TranscriptRetranscription(
-        history: history, sources: sources, transcriber: transcriber, installedModels: { [] })
+        history: history, sources: sources, transcriber: transcriber, models: { [] })
       return (owner, lease)
     }
 
@@ -1125,10 +1129,10 @@ struct SubtitleExportFlowTests {
       admission: .live(lease: lease, as: .fileImport),
       engines: engines,
       cleanup: .init(
-        freeze: { backend in
+        freeze: { selection, _ in
           .init(
             settings: RecordingSettingsSnapshot(
-              backendType: backend, backendSupportsLanguageDetection: true,
+              backendType: selection.backendType, backendSupportsLanguageDetection: true,
               languageMode: .auto, wordCorrectionEnabled: false, fillerRemovalEnabled: false,
               emojiFormatterEnabled: false, spokenPunctuationEnabled: false,
               spokenPunctuationStartWords: nil, spokenPunctuationEnglishPeriodWord: nil,
@@ -1136,7 +1140,7 @@ struct SubtitleExportFlowTests {
               egOneSize: nil, s1Control: nil, englishSpelling: nil, casualModeEnabled: false),
             configuration: FileImportCoordinator.RunConfiguration(
               polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
-              ollamaModel: nil, polishModel: "eg-1", backendType: backend))
+              ollamaModel: nil, polishModel: "eg-1", backendType: selection.backendType))
         },
         prepareLocalPolish: { _ in
           enteredPolish = true
@@ -1158,11 +1162,13 @@ struct SubtitleExportFlowTests {
       modelFile: URL(fileURLWithPath: "/tmp/whisper.gguf"),
       identity: ASRModelIdentity(name: "whisper", revision: nil, variant: nil))
 
-    let firstTask = Task { await transcriber.transcribe(url: clip, identity: id, selection: selection) }
+    let firstTask = Task { await transcriber.transcribe(
+      url: clip, identity: id, selection: selection, language: .auto) }
     try #require(await settleUntilObserved { enteredPolish })
 
     // Second concurrent call fails with .busy after ASR finished on job 1.
-    let busyResult = await transcriber.transcribe(url: clip, identity: id, selection: selection)
+    let busyResult = await transcriber.transcribe(
+      url: clip, identity: id, selection: selection, language: .auto)
     if case .failure(.busy) = busyResult {
     } else {
       Issue.record("Expected .failure(.busy) for overlapping transcribe call")
@@ -1187,7 +1193,7 @@ struct SubtitleExportFlowTests {
     let sharedLease = EngineLease()
     weak var weakCoordinator: FileImportCoordinator?
     let coordinator = Self.makeImportCoordinator(
-      transcribe: { _, _, _ in
+      transcribe: { _, _, _, _ in
         ASRResult(
           text: "Original speech.", language: "en", duration: 2.0, processingTime: 0.1,
           backendType: .parakeet,
@@ -2173,7 +2179,7 @@ struct SubtitleExportFlowTests {
     var liveRow: Transcript?
 
     let coordinator = Self.makeImportCoordinator(
-      transcribe: { _, _, _ in
+      transcribe: { _, _, _, _ in
         ASRResult(
           text: rawText, language: "en", duration: 2.0, processingTime: 0.1,
           backendType: .parakeet,

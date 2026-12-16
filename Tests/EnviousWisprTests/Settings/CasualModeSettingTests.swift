@@ -22,7 +22,7 @@ struct CasualModeSettingTests {
   func fileImportFreezesOff() {
     let settings = SettingsManager(defaults: Self.freshSuite())
     settings.casualModeEnabled = true
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).casualModeEnabled == false)
+    #expect(FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet)).casualModeEnabled == false)
   }
 
   @Test("the settings telemetry reports the switch as on or off")

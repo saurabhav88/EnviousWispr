@@ -537,7 +537,7 @@ struct HistoryTranscriptView: View {
     labels: (copy: String, save: String, share: String)
   ) -> [HistoryMenuItem] {
     let busy = P.isBusy(retranscription.state(for: rowID))
-    let speechChoices = retranscription.choices(for: rowID)
+    let speechChoices = retranscription.choices(for: rowID).filter(\.isInstalled)
     // No Rename: the title's pencil renames (founder #4611, 2026-11-17).
     // Paste first, as on the Dictations card and the meeting page. Legacy parity: unavailable
     // while the row may not be pasted; without Accessibility it opens the permission page.
@@ -1174,9 +1174,10 @@ struct HistoryTranscriptView: View {
 
   private func startRetranscription(_ choice: ImportedASRChoice) {
     pendingRetranscription = nil
+    guard let selection = choice.selection else { return }
     notice = nil
     Task {
-      _ = await retranscription.startConfirmed(rowID: rowID, selection: choice.selection)
+      _ = await retranscription.startConfirmed(rowID: rowID, selection: selection)
     }
   }
 

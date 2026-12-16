@@ -29,7 +29,7 @@ struct HistoryRepolishOllamaReportTests {
             ollamaModel: nil, polishModel: rig.polishModelName, backendType: backend))
       },
       cleanup: .init(
-        freeze: { rig.snapshot($0).asFrozenRun(rig) },
+        freeze: { selection, _ in rig.snapshot(selection.backendType).asFrozenRun(rig) },
         prepareLocalPolish: { _ in prepared },
         processParts: { _, _, _ in },
         release: { log.events.append("release") }),

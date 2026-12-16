@@ -71,6 +71,8 @@ final class CohereModels {
   @ObservationIgnored var removalRefusal: @MainActor () -> WhisperRemoveNotice? = { .failed }
   /// Frees every in-memory copy of this model before its file is deleted.
   @ObservationIgnored var unloadForRemoval: @MainActor (SpeechModelID) async -> Void = { _ in }
+  /// After the deletion, successful or not: the copies `unloadForRemoval` closed may load again.
+  @ObservationIgnored var finishRemoval: @MainActor () async -> Void = {}
 
   init(ports: [SpeechModelID: Port], engineMutationScope: EngineMutationScope) {
     self.ports = ports
@@ -197,7 +199,9 @@ final class CohereModels {
         () async -> Bool in
         await port.cancel()
         await self.unloadForRemoval(model)
-        return await port.remove()
+        let removed = await port.remove()
+        await self.finishRemoval()
+        return removed
       }
       var removed = false
       if case .completed(let done) = outcome { removed = done }

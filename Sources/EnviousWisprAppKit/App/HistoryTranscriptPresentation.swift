@@ -475,8 +475,8 @@ enum HistoryTranscriptPresentation {
     switch state {
     case .idle:
       return nil
-    case .running(let fraction):
-      guard let fraction else {
+    case .running(let progress):
+      guard let fraction = progress.fraction else {
         return String(
           localized: "Transcribing again…",
           comment: "History transcript: Transcribe again with is running; no progress is known.")

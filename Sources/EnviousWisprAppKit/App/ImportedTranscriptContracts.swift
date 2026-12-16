@@ -94,6 +94,25 @@ protocol ImportedSourceAccessing: AnyObject {
 enum ImportedASRSelection: Equatable, Sendable {
   case parakeet(ParakeetModelSelection, identity: ASRModelIdentity)
   case whisper(modelFile: URL, identity: ASRModelIdentity)
+  /// #5414: one of the two Cohere sizes.
+  case cohere(SpeechModelID, modelFile: URL, identity: ASRModelIdentity)
+
+  var modelID: SpeechModelID {
+    switch self {
+    case .parakeet: .parakeet
+    case .whisper: .whisper
+    case .cohere(let model, _, _): model
+    }
+  }
+
+  var backendType: ASRBackendType { modelID.family }
+
+  var identity: ASRModelIdentity {
+    switch self {
+    case .parakeet(_, let identity), .whisper(_, let identity), .cohere(_, _, let identity):
+      identity
+    }
+  }
 }
 
 /// How a Transcribe again with run ended.
@@ -108,32 +127,49 @@ enum ImportedRetranscriptionOutcome: Equatable, Sendable {
   case failed
 }
 
+/// A running Transcribe again: which model, since when, and how far.
+struct ImportedRetranscriptionProgress: Equatable, Sendable {
+  let model: SpeechModelID
+  /// The model's name as the menu showed it.
+  let modelTitle: String
+  let startedAt: Date
+  /// Nil until the engine reports; a model that never reports
+  /// (`SpeechModelID.reportsTranscriptionProgress`) is shown by time passed instead.
+  var fraction: Double?
+}
+
 /// One row's Transcribe again with progress, as every window shows it.
 enum ImportedRetranscriptionState: Equatable, Sendable {
   case idle
-  /// `fraction` is nil when the engine reports no progress.
-  case running(fraction: Double?)
+  case running(ImportedRetranscriptionProgress)
   case cancelling
   case finished(ImportedRetranscriptionOutcome)
 }
 
-/// One installed speech model the Transcribe again with menu can offer.
+/// One speech model the Transcribe again with menu lists.
 struct ImportedASRChoice: Identifiable, Equatable, Sendable {
   let id: String
   let title: String
-  let selection: ImportedASRSelection
+  let modelID: SpeechModelID
+  /// The installed model to run, or nil when it is not on this Mac (listed dimmed).
+  let selection: ImportedASRSelection?
   /// The model that produced the row's current text.
   let isCurrent: Bool
+
+  var isInstalled: Bool { selection != nil }
 }
 
 /// Runs Transcribe again with in place (lane C implements it). Confirmation happens before
 /// `startConfirmed`; nothing runs without it.
 @MainActor
 protocol ImportedTranscriptRetranscribing: AnyObject {
-  /// The installed models the user can pick for this row; empty means no usable model.
-  /// Never downloads and never changes the global engine.
+  /// The models the menu lists for this row; only one with `isInstalled` can run. Empty for a
+  /// row that cannot be transcribed again. Never downloads and never changes the global engine.
   func choices(for rowID: UUID) -> [ImportedASRChoice]
   func state(for rowID: UUID) -> ImportedRetranscriptionState
+  /// #5414: asked when the person picks a model, before the confirmation: nil when the model can
+  /// run this row's file, else what to ask. Nothing is started.
+  func languageQuestion(rowID: UUID, model: SpeechModelID) -> SpeechLanguageQuestion?
   func startConfirmed(rowID: UUID, selection: ImportedASRSelection) async
     -> ImportedRetranscriptionOutcome
   func cancel(rowID: UUID)

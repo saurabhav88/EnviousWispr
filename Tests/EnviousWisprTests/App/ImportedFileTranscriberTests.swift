@@ -30,6 +30,8 @@ final class FakeImportedEngines: ImportedASREngines {
   /// ignoring cancellation, as a running Core ML or ggml decode does.
   var holdsTranscribe = false
   var onTranscribeEntered: (@MainActor () async -> Void)?
+  /// The progress callback of the last `transcribe`, for a test to report through.
+  var reportProgress: (@MainActor @Sendable (Double) -> Void)?
   private(set) var isInsideTranscribe = false
   private var enteredWaiter: CheckedContinuation<Void, Never>?
   private var release: CheckedContinuation<Void, Never>?
@@ -39,8 +41,13 @@ final class FakeImportedEngines: ImportedASREngines {
     if let loadError { throw loadError }
   }
 
-  func transcribe(_ samples: [Float], language: String?) async throws -> ASRResult {
+  func transcribe(
+    _ samples: [Float], language: String?,
+    onProgress: @escaping @MainActor @Sendable (Double) -> Void,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult {
     transcribedLanguages.append(language)
+    reportProgress = onProgress
     await onTranscribeEntered?()
     if holdsTranscribe {
       isInsideTranscribe = true
@@ -87,6 +94,8 @@ final class ImportedTranscriberRig {
   var polishProvider: LLMProvider = .egOne
   var polishModelName = "eg-1"
   var installed: [ImportedASRChoice] = []
+  /// The models that may run now; nil admits every one.
+  var admitted: Set<SpeechModelID>?
   /// #4611: the speaker step Transcribe again with runs; nil skips it.
   var speakerLabeler: (@MainActor ([Float], TimeInterval) async -> SpeakerAnalysis)?
 
@@ -99,6 +108,13 @@ final class ImportedTranscriberRig {
   static let whisperChoice = ImportedASRSelection.whisper(
     modelFile: URL(fileURLWithPath: "/tmp/whisper-large-v3-turbo-Q8_0.gguf"),
     identity: ASRModelIdentity(name: "whisper-large-v3-turbo", revision: nil, variant: "Q8_0"))
+
+  static let cohereLargeChoice = ImportedASRSelection.cohere(
+    .cohereLarge, modelFile: URL(fileURLWithPath: "/tmp/cohere-large.gguf"),
+    identity: ASRModelIdentity(name: "cohere-transcribe-2.0", revision: "c1", variant: "Q4_K_M"))
+  static let cohereSmallChoice = ImportedASRSelection.cohere(
+    .cohereSmall, modelFile: URL(fileURLWithPath: "/tmp/cohere-small.gguf"),
+    identity: ASRModelIdentity(name: "cohere-transcribe-2.0-nano", revision: "c2", variant: "Q5_K_M"))
 
   func snapshot(_ backend: ASRBackendType) -> RecordingSettingsSnapshot {
     RecordingSettingsSnapshot(
@@ -115,7 +131,9 @@ final class ImportedTranscriberRig {
       admission: .live(lease: lease, as: .fileImport),
       engines: engines,
       cleanup: .init(
-        freeze: { [unowned self] backend in
+        freeze: { [unowned self] selection, language in
+          let backend = selection.backendType
+          languageMode = language
           frozenBackends.append(backend)
           return .init(
             settings: snapshot(backend),
@@ -149,6 +167,7 @@ final class ImportedTranscriberRig {
           codec: "PCM", sampleRate: 16_000, channelCount: 1)
       },
       readIdentity: { [identityNow] _ in identityNow },
+      admits: { [unowned self] in admitted?.contains($0) ?? true },
       speakerLabeler: speakerLabeler)
     transcriber = made
     return made
@@ -196,7 +215,7 @@ struct ImportedFileTranscriberTests {
         return freeze(backend)
       },
       cleanup: .init(
-        freeze: { freeze($0) },
+        freeze: { selection, _ in freeze(selection.backendType) },
         prepareLocalPolish: { _ in rig.lease.currentHolder == .fileImport },
         processParts: { pieces, _, report in
           rig.processedParts.append(pieces)
@@ -218,14 +237,57 @@ struct ImportedFileTranscriberTests {
     #expect(rig.releases == 1)
   }
 
+  @Test(
+    "a transcription the model stopped early is refused, with or without text, so the old row stays",
+    arguments: [ASRIncompleteReason.cutShort, .repeated], ["some words", ""])
+  func incompleteIsRefused(reason: ASRIncompleteReason, text: String) async {
+    let rig = ImportedTranscriberRig()
+    rig.engines.result = ASRResult(
+      text: text, language: nil, duration: 1, processingTime: 0.5, backendType: .cohere,
+      incomplete: reason)
+    let outcome = await rig.makeTranscriber().transcribe(
+      url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
+      selection: ImportedTranscriberRig.cohereLargeChoice, language: .auto)
+    #expect(outcome.failure == .incomplete)
+    #expect(rig.processedParts.isEmpty && rig.engineIsFree && rig.engines.unloads == 1)
+  }
+
+  @Test("one installed Cohere size does not admit the other")
+  func admissionIsPerModel() async throws {
+    let rig = ImportedTranscriberRig()
+    rig.admitted = [.cohereSmall]
+    let refused = await rig.makeTranscriber().transcribe(
+      url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
+      selection: ImportedTranscriberRig.cohereLargeChoice, language: .auto)
+    #expect(refused.failure == .modelUnavailable && rig.engines.loads.isEmpty)
+    let row = try await rig.makeTranscriber().transcribe(
+      url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
+      selection: ImportedTranscriberRig.cohereSmallChoice, language: .auto
+    ).get()
+    #expect(row.speechModel == .cohereSmall && row.backendType == .cohere)
+  }
+
+  @Test("progress is passed on while the engine decodes and never after")
+  func progressEndsWithTheDecode() async {
+    let rig = ImportedTranscriberRig()
+    var seen: [Double] = []
+    rig.engines.onTranscribeEntered = { rig.engines.reportProgress?(0.4) }
+    _ = await rig.makeTranscriber().transcribe(
+      url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
+      selection: ImportedTranscriberRig.whisperChoice, language: .auto,
+      onProgress: { seen.append($0) })
+    rig.engines.reportProgress?(0.9)
+    #expect(seen == [0.4])
+  }
+
   @Test("the chosen engine runs, settings freeze for it, and the words are cleaned")
   func chosenEngineAndCleanup() async throws {
     let rig = ImportedTranscriberRig()
-    rig.languageMode = .locked("de")
     let outcome = await rig.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.whisperChoice)
+      selection: ImportedTranscriberRig.whisperChoice, language: .locked("de"))
     let row = try outcome.get()
+    #expect(row.speechModel == .whisper, "History shows which model wrote the words")
     #expect(rig.engines.loads == [ImportedTranscriberRig.whisperChoice])
     #expect(rig.frozenBackends == [.whisper], "frozen for the chosen engine, not the global one")
     #expect(rig.engines.transcribedLanguages == ["de"], "the frozen lock reaches the engine")
@@ -271,7 +333,7 @@ struct ImportedFileTranscriberTests {
     }
     let row = try await rig.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.parakeetChoice
+      selection: ImportedTranscriberRig.parakeetChoice, language: .auto
     ).get()
     #expect(analyzed == 1)
     #expect(row.speakerAnalysis == .single)
@@ -294,7 +356,7 @@ struct ImportedFileTranscriberTests {
     rig.polish = { index, piece in index == 0 ? nil : "P\(index)" }
     let row = try await rig.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.parakeetChoice
+      selection: ImportedTranscriberRig.parakeetChoice, language: .auto
     ).get()
     let pieces = try #require(rig.processedParts.first)
     #expect(pieces.count > 1, "a long transcript is cut into parts")
@@ -307,7 +369,7 @@ struct ImportedFileTranscriberTests {
     refused.polisherReady = false
     let raw = try await refused.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.parakeetChoice
+      selection: ImportedTranscriberRig.parakeetChoice, language: .auto
     ).get()
     #expect(raw.text == "fresh words from the file")
     #expect(raw.processedText == nil && raw.polishedText == nil)
@@ -323,7 +385,7 @@ struct ImportedFileTranscriberTests {
     }
     let outcome = await rig.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.parakeetChoice)
+      selection: ImportedTranscriberRig.parakeetChoice, language: .auto)
     #expect(outcome.failure == .busy)
     #expect(rig.engines.loads.isEmpty && rig.frozenBackends.isEmpty && rig.releases == 0)
     rig.lease.release(dictation)
@@ -335,7 +397,7 @@ struct ImportedFileTranscriberTests {
     rig.identityNow = ImportedSourceIdentity(byteCount: 11, durationMs: 1000, digest: "bb")
     let outcome = await rig.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.parakeetChoice)
+      selection: ImportedTranscriberRig.parakeetChoice, language: .auto)
     #expect(outcome.failure == .sourceChanged)
     #expect(rig.engines.loads.isEmpty)
     #expect(rig.releases == 1 && rig.engineIsFree)
@@ -347,7 +409,7 @@ struct ImportedFileTranscriberTests {
     rig.engines.loadError = ImportedModelUnavailable()
     let outcome = await rig.makeTranscriber().transcribe(
       url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-      selection: ImportedTranscriberRig.whisperChoice)
+      selection: ImportedTranscriberRig.whisperChoice, language: .auto)
     #expect(outcome.failure == .modelUnavailable)
     #expect(rig.engines.unloads == 1 && rig.releases == 1 && rig.engineIsFree)
     #expect(rig.processedParts.isEmpty)
@@ -361,7 +423,7 @@ struct ImportedFileTranscriberTests {
     let task = Task {
       await transcriber.transcribe(
         url: URL(fileURLWithPath: "/tmp/talk.m4a"), identity: ImportedTranscriberRig.identity,
-        selection: ImportedTranscriberRig.parakeetChoice)
+        selection: ImportedTranscriberRig.parakeetChoice, language: .auto)
     }
     await rig.engines.waitUntilInsideTranscribe()
     task.cancel()
@@ -394,13 +456,43 @@ struct ImportedEngineCopiesTests {
         text: "parakeet words", language: nil, duration: 1, processingTime: 0.1,
         backendType: .parakeet)
     }
+    func transcribeFile(
+      samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+      onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> ASRResult {
+      onProgress?(0.5)
+      return try await transcribeMeeting(samples: samples, language: language)
+    }
     func unload() async { unloaded += 1 }
+  }
+
+  /// What the Cohere copy was asked to do.
+  @MainActor
+  final class CohereLog {
+    var installed: [SpeechModelID: String] = [.cohereLarge: "/tmp/cohere-large.gguf"]
+    var loads: [String] = []
+    var languages: [String?] = []
+    var unloads = 0
+  }
+
+  private static func cohere(_ log: CohereLog) -> ImportedEngineCopies.Cohere {
+    .init(
+      admittedModelPath: { log.installed[$0] },
+      load: { log.loads.append("\($0.rawValue) \($1)") },
+      transcribe: { _, language, _ in
+        log.languages.append(language)
+        return ASRResult(
+          text: "cohere words", language: nil, duration: 1, processingTime: 0.1,
+          backendType: .cohere)
+      },
+      unload: { log.unloads += 1 })
   }
 
   private func copies(
     backend: FakeSpeechBackend, gate: MeetingModelUseGate, admitted: Bool = true,
     whisperPath: String? = "/tmp/whisper-large-v3-turbo-Q8_0.gguf",
-    whisperLoads: @escaping @MainActor (String) -> Void = { _ in }
+    whisperLoads: @escaping @MainActor (String) -> Void = { _ in },
+    cohere: ImportedEngineCopies.Cohere = .none
   ) -> ImportedEngineCopies {
     ImportedEngineCopies(
       parakeet: .init(
@@ -412,12 +504,48 @@ struct ImportedEngineCopiesTests {
       whisper: .init(
         admittedModelPath: { whisperPath }, isDeliveryEnabled: { true },
         load: { whisperLoads($0) },
-        transcribe: { _, _ in
+        transcribe: { _, _, _, _ in
           ASRResult(
             text: "whisper words", language: "en", duration: 1, processingTime: 0.1,
             backendType: .whisper)
         },
-        unload: {}))
+        unload: {}),
+      cohere: cohere)
+  }
+
+  @Test("a Cohere copy loads the chosen size only, transcribes in the file's language and unloads")
+  func cohereLoadsOnlyTheChosenSize() async throws {
+    let log = CohereLog()
+    let engines = copies(
+      backend: FakeSpeechBackend(), gate: MeetingModelUseGate(), cohere: Self.cohere(log))
+    // Small is not installed, and an install at another place is not the file the person chose.
+    await #expect(throws: ImportedModelUnavailable.self) {
+      try await engines.load(ImportedTranscriberRig.cohereSmallChoice)
+    }
+    log.installed[.cohereSmall] = "/tmp/elsewhere.gguf"
+    await #expect(throws: ImportedModelUnavailable.self) {
+      try await engines.load(ImportedTranscriberRig.cohereSmallChoice)
+    }
+    #expect(log.loads.isEmpty)
+    try await engines.load(ImportedTranscriberRig.cohereLargeChoice)
+    #expect(log.loads == ["cohere-large /tmp/cohere-large.gguf"])
+    let words = try await engines.transcribe(
+      [0.1], language: "de", onProgress: { _ in }, onInferenceEntered: nil)
+    #expect(words.text == "cohere words" && log.languages == ["de"])
+    let before = log.unloads
+    await engines.unload()
+    #expect(log.unloads == before + 1)
+  }
+
+  @Test("a Parakeet copy passes on how far its transcription is")
+  func parakeetReportsProgress() async throws {
+    let engines = copies(backend: FakeSpeechBackend(), gate: MeetingModelUseGate())
+    try await engines.load(ImportedTranscriberRig.parakeetChoice)
+    var seen: Double?
+    _ = try await engines.transcribe(
+      [0.1], language: nil, onProgress: { seen = $0 }, onInferenceEntered: nil)
+    #expect(await settleUntilObserved { seen == 0.5 })
+    await engines.unload()
   }
 
   @Test("a Parakeet copy loads the chosen install and holds it against Remove until unloaded")
@@ -431,7 +559,8 @@ struct ImportedEngineCopiesTests {
     #expect(await backend.prepared == [selection])
     #expect(engines.loadedParakeetSelection == selection)
     #expect(await gate.isInUse(key))
-    let words = try await engines.transcribe([0.1], language: nil)
+    let words = try await engines.transcribe(
+      [0.1], language: nil, onProgress: { _ in }, onInferenceEntered: nil)
     #expect(words.text == "parakeet words")
 
     let removal = Task { try await gate.beginMutation(key) }
@@ -481,6 +610,8 @@ struct ImportedEngineCopiesTests {
       whisperLoads: { loaded.append($0) })
     try await chosen.load(ImportedTranscriberRig.whisperChoice)
     #expect(loaded == ["/tmp/whisper-large-v3-turbo-Q8_0.gguf"])
-    #expect(try await chosen.transcribe([0.1], language: "en").text == "whisper words")
+    let words = try await chosen.transcribe(
+      [0.1], language: "en", onProgress: { _ in }, onInferenceEntered: nil)
+    #expect(words.text == "whisper words")
   }
 }

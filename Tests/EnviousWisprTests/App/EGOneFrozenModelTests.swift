@@ -25,7 +25,7 @@ struct EGOneFrozenModelTests {
   func theImportKeepsItsModel() {
     let settings = Self.settings()
     settings.fileImportLLMProvider = .egOne
-    let snapshot = FileImportSettingsFreeze.snapshot(settings: settings)
+    let snapshot = FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet))
     #expect(snapshot.llmProvider == LLMProvider.egOne.rawValue && snapshot.egOneSize == "full")
     let run = FileImportSettingsFreeze.configuration(for: snapshot, ollamaModelIsRemote: nil)
     #expect(run.localPolishModel == .egOne(.full))
@@ -34,7 +34,7 @@ struct EGOneFrozenModelTests {
     settings.selectEGOneSize(.micro)
     #expect(snapshot.polishModelID == .egOne(.full))
     #expect(run.localPolishModel == .egOne(.full))
-    let next = FileImportSettingsFreeze.snapshot(settings: settings)
+    let next = FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet))
     #expect(next.egOneSize == nil && next.polishModelID == .singleModel(for: .s1Mini))
     #expect(
       FileImportSettingsFreeze.configuration(for: next, ollamaModelIsRemote: nil).localPolishModel
@@ -44,7 +44,7 @@ struct EGOneFrozenModelTests {
     settings.fileImportLLMProvider = .claude
     #expect(
       FileImportSettingsFreeze.configuration(
-        for: FileImportSettingsFreeze.snapshot(settings: settings), ollamaModelIsRemote: nil
+        for: FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet)), ollamaModelIsRemote: nil
       ).localPolishModel == nil)
   }
 
@@ -69,7 +69,7 @@ struct EGOneFrozenModelTests {
       settings.selectEGOneSize(size)
       #expect(settings.polishModelID(for: .egOne) == .egOne(size))
       settings.fileImportLLMProvider = .egOne
-      let snapshot = FileImportSettingsFreeze.snapshot(settings: settings)
+      let snapshot = FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet))
       #expect(snapshot.egOneSize == size.rawValue && snapshot.polishModelID == .egOne(size))
     }
     #expect(settings.polishModelID(for: .s1Mini) == .singleModel(for: .s1Mini))

@@ -403,6 +403,12 @@ struct MeetingWiringTests {
     func transcribeMeeting(samples: [Float], language: String?) async throws -> ASRResult {
       DictationSide.heard(samples)
     }
+    func transcribeFile(
+      samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+      onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> EnviousWisprCore.ASRResult {
+      try await transcribeMeeting(samples: samples, language: language)
+    }
     func unload() async {}
   }
 

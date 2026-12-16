@@ -340,14 +340,18 @@ struct HistoryTranscriptPresentationTests {
   @Test("Transcribe again with progress and every outcome have their own line")
   func retranscriptionLines() {
     #expect(P.retranscriptionLine(.idle) == nil)
-    #expect(P.retranscriptionLine(.running(fraction: nil)) != nil)
-    #expect(P.retranscriptionLine(.running(fraction: 0.42))?.contains("42") == true)
+    func running(_ fraction: Double?) -> ImportedRetranscriptionState {
+      .running(
+        .init(model: .whisper, modelTitle: "Whisper", startedAt: Date(), fraction: fraction))
+    }
+    #expect(P.retranscriptionLine(running(nil)) != nil)
+    #expect(P.retranscriptionLine(running(0.42))?.contains("42") == true)
     #expect(P.retranscriptionLine(.cancelling) != nil)
     let outcomes: [ImportedRetranscriptionOutcome] = [
       .replaced, .busy, .sourceUnavailable, .stale, .cancelled, .failed,
     ]
     #expect(Set(outcomes.map(P.outcomeLine)).count == outcomes.count)
-    #expect(P.isBusy(.running(fraction: nil)) && P.isBusy(.cancelling))
+    #expect(P.isBusy(running(nil)) && P.isBusy(.cancelling))
     #expect(P.isBusy(.finished(.failed)) == false)
     #expect(P.isFailure(.finished(.failed)) && P.isFailure(.finished(.stale)))
     #expect(P.isFailure(.finished(.replaced)) == false)
