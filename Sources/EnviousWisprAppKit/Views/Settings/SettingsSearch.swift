@@ -252,6 +252,29 @@ struct SettingsSearchIndex: Sendable {
 
   static let resultCap = 30
 
+  /// Searches whose first result the founder chose, by folded query (2026-12-15, #5406). The bare
+  /// word "shortcut" met Quick Add's help card first, because only that title holds the word. A
+  /// weight cannot change that alone: one low enough for "shortcut" also takes "hotkey" and
+  /// "keyboard" away from the card. The plural found nothing but the card, as a typo.
+  static let chosenFirst: [String: SettingsMapID] = [
+    "shortcut": .recordKeybind, "shortcuts": .recordKeybind,
+  ]
+
+  /// `results` with the chosen place for `query` first; every other result keeps its order. A
+  /// chosen place the index did not find is added: the title-only index, which answers while the
+  /// full one loads, has no word that finds the recording shortcut.
+  static func withChosenFirst(
+    _ results: [SettingsSearchResult], for query: String
+  ) -> [SettingsSearchResult] {
+    guard let id = chosenFirst[SearchText.words(query).joined(separator: " ")]?.rawValue,
+      let kind = SettingsSearchCatalog.kindsByID[id]
+    else { return results }
+    let chosen =
+      results.first { $0.entryID == id }
+      ?? SettingsSearchResult(entryID: id, kind: kind, coverage: 0, score: 0, hint: nil)
+    return [chosen] + results.filter { $0.entryID != id }
+  }
+
   /// Intent and negation words from plan §3.2: never filler, never the one word a long search may
   /// miss. The vocabulary adds each active language's reviewed markers.
   static let baseMarkers: Set<String> = Set(
