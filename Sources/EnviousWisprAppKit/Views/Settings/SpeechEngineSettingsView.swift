@@ -22,6 +22,7 @@ struct SpeechEngineSettingsView: View {
   @Environment(SpeechModelLibrary.self) private var library: SpeechModelLibrary?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  @Environment(NavigationCoordinator.self) private var navigation: NavigationCoordinator?
   @State private var showLanguageLockSheet: Bool = false
   /// #4216: the Spoken punctuation window (start word and the English period switch).
   @State private var showSpokenPunctuationSheet = false
@@ -429,6 +430,11 @@ struct SpeechEngineSettingsView: View {
     .environment(\.settingsPR1Density, true)
     .onAppear {
       detectWhisperStateIfSelected(settings.selectedSpeechModel)
+    }
+    .onChange(of: navigation?.opensSpeechModelList, initial: true) { _, opens in
+      guard opens == true else { return }
+      navigation?.consumeSpeechModelList()
+      setShown(.open(.choose), reader: reader)
     }
     .onChange(of: settings.selectedSpeechModel) { _, newModel in
       // A model change made elsewhere (onboarding, a fallback) closes a list it made obsolete.

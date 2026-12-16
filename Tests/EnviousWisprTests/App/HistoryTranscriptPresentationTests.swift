@@ -412,14 +412,16 @@ struct HistoryTranscriptPresentationTests {
   @Test("the mismatch box names the model and language; Use appears only when a model is ready")
   func mismatchBoxTexts() {
     let ask = SpeechLanguageQuestion(model: .parakeet, languageCode: "ja", other: .whisper)
-    let with = P.mismatchBox(ask, otherTitle: "Whisper Large v3 Turbo")
-    #expect(with.title == "Parakeet does not know Japanese")
+    let with = P.mismatchBox(
+      ask, modelTitle: "Parakeet Ultra", otherTitle: "Whisper Large v3 Turbo")
+    #expect(with.title == "Parakeet Ultra does not know Japanese")
     #expect(
       with.message
         == "This file is in Japanese. The new text would be wrong, so nothing was changed.")
     #expect(with.useOtherTitle == "Use Whisper Large v3 Turbo" && with.other == .whisper)
     let without = P.mismatchBox(
-      SpeechLanguageQuestion(model: .parakeet, languageCode: "ja", other: nil), otherTitle: nil)
+      SpeechLanguageQuestion(model: .parakeet, languageCode: "ja", other: nil),
+      modelTitle: "Parakeet Ultra", otherTitle: nil)
     #expect(without.title == with.title && without.message == with.message)
     #expect(without.useOtherTitle == nil && without.other == nil, "no use-anyway either")
     #expect(P.notDownloadedTitle("Cohere Large") == "Cohere Large (not downloaded)")

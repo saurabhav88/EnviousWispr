@@ -646,7 +646,7 @@ struct HistoryTranscriptView: View {
         ),
         systemImage: "arrow.down.to.line",
         kind: .action {
-          navigation.request(.dictation(.engine))
+          navigation.requestSpeechModelList()
           appWindow.showWindow()
         }))
     items.append(
@@ -1192,7 +1192,8 @@ struct HistoryTranscriptView: View {
       $0.isInstalled && $0.modelID == question.other
     }
     languageMismatch = LanguageMismatch(
-      box: P.mismatchBox(question, otherTitle: other?.title), other: other)
+      box: P.mismatchBox(question, modelTitle: choice.title, otherTitle: other?.title),
+      other: other)
   }
 
   private func startRetranscription(_ choice: ImportedASRChoice) {

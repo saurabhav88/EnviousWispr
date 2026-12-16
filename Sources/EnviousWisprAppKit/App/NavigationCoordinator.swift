@@ -12,12 +12,24 @@ final class NavigationCoordinator {
   func request(_ destination: SettingsDestination) {
     pendingSharedMedia = nil
     pendingExternalReveal = nil
+    opensSpeechModelList = false
     pendingDestination = destination
   }
 
   func consume() {
     pendingDestination = nil
   }
+
+  /// #5414: the Engine page should show its speech model list open when it next appears.
+  private(set) var opensSpeechModelList = false
+
+  /// Opens Dictation Settings on the Engine page with the model list open.
+  func requestSpeechModelList() {
+    request(.dictation(.engine))
+    opensSpeechModelList = true
+  }
+
+  func consumeSpeechModelList() { opensSpeechModelList = false }
 
   private(set) var pendingSharedMedia: SharedMediaTransfer.Claim?
 

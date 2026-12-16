@@ -498,7 +498,7 @@ enum HistoryTranscriptPresentation {
       return String(
         localized: "Transcribing again with \(name)… \(elapsed)",
         comment:
-          "History, Transcribe again with: progress when the model reports no percentage. 1: model name, 2: time so far, such as 44 s."
+          "History, Transcribe again with: progress when the model reports no percentage. 1: model name, 2: time so far, such as 44 sec."
       )
     }
     let percent = Int((min(max(progress.fraction ?? 0, 0), 1) * 100).rounded(.down))
@@ -507,7 +507,7 @@ enum HistoryTranscriptPresentation {
       comment: "History, Transcribe again with: progress. 1: model name, 2: percentage.")
   }
 
-  /// The time passed, such as 44 s or 1 min 3 s. A clock that went backwards reads 0 s.
+  /// The time passed, such as 44 sec or 1 min, 3 sec. A clock that went backwards reads 0 s.
   static func elapsedText(since start: Date, now: Date) -> String {
     let seconds = max(0, Int(now.timeIntervalSince(start).rounded(.down)))
     return Duration.seconds(seconds).formatted(
@@ -544,8 +544,10 @@ enum HistoryTranscriptPresentation {
     let useOtherTitle: String?
   }
 
-  static func mismatchBox(_ question: SpeechLanguageQuestion, otherTitle: String?) -> MismatchBox {
-    let model = question.model.displayName
+  /// The titles are the menu's own ("Parakeet Ultra"), so the box names what was picked.
+  static func mismatchBox(
+    _ question: SpeechLanguageQuestion, modelTitle model: String, otherTitle: String?
+  ) -> MismatchBox {
     let language = LanguageCatalog.entry(for: question.languageCode).nameInSentence
     let title = String(
       localized: "\(model) does not know \(language)",
