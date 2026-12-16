@@ -305,7 +305,9 @@ struct SpeechEngineStatusRow: View {
   }
 
   /// Parakeet's re-check stays beside a running operation; Whisper's waits for it to settle.
-  private var recheckAlwaysShown: Bool {
+  private var recheckAlwaysShown: Bool { Self.recheckAlwaysShown(for: engine) }
+
+  static func recheckAlwaysShown(for engine: ASRBackendType) -> Bool {
     switch engine {
     case .parakeet: true
     case .whisper: false
@@ -619,7 +621,7 @@ enum SpeechEngineStatusCopy {
 extension ASRBackendType {
   /// The other engine in today's two-engine pair; a third engine must choose its
   /// partner in the switch below.
-  fileprivate var counterpartEngine: ASRBackendType {
+  var counterpartEngine: ASRBackendType {
     switch self {
     case .parakeet: .whisper
     case .whisper: .parakeet

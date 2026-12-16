@@ -99,3 +99,17 @@ struct MeetingModelsTabTests {
         == (try EngineChoicePresentationTests.totalBytes("whisper-preview-delivery-manifest.json")))
   }
 }
+
+/// #5414: the mismatch warning follows the meeting engine; pins today's copy per engine.
+@Suite(.tags(.productOutcome))
+struct MeetingEngineMismatchWarningTests {
+  @Test("each meeting engine shows its own mismatch warning")
+  func warningPerEngine() {
+    #expect(
+      String(localized: MeetingTranscriptEngineCard.mismatchWarning(for: .whisper))
+        == String(localized: MeetingsCopy.warningWhisperMeeting))
+    #expect(
+      String(localized: MeetingTranscriptEngineCard.mismatchWarning(for: .parakeet))
+        == String(localized: MeetingsCopy.warningParakeetMeeting))
+  }
+}

@@ -125,3 +125,19 @@ struct SpeechEngineStatusTests {
         == "Dictation won't work until you download a speech engine again. Meetings won't get a transcript until you download a speech engine again.")
   }
 }
+
+/// #5414: the engine choices in the status row are exhaustive switches; these pin today's answers.
+@Suite(.tags(.productOutcome))
+struct SpeechEngineStatusEngineSwitchTests {
+  @Test("each engine's counterpart is the other engine")
+  func counterpart() {
+    #expect(ASRBackendType.parakeet.counterpartEngine == .whisper)
+    #expect(ASRBackendType.whisper.counterpartEngine == .parakeet)
+  }
+
+  @Test("Parakeet's re-check stays beside a running operation, Whisper's does not")
+  func recheckAlwaysShown() {
+    #expect(SpeechEngineStatusRow.recheckAlwaysShown(for: .parakeet))
+    #expect(!SpeechEngineStatusRow.recheckAlwaysShown(for: .whisper))
+  }
+}

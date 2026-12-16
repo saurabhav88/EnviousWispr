@@ -1856,3 +1856,12 @@ import Testing
     return try String(contentsOf: source, encoding: .utf8)
   }
 }
+
+/// #5414: only Whisper names its backend in capture-failure extras.
+@MainActor @Suite struct KernelLifecycleCaptureFailureBackendTests {
+  @Test("Whisper names itself, Parakeet sends nil")
+  func backendLabel() {
+    #expect(KernelLifecycleTelemetrySink.captureFailureBackend(for: .whisper) == "whisper")
+    #expect(KernelLifecycleTelemetrySink.captureFailureBackend(for: .parakeet) == nil)
+  }
+}

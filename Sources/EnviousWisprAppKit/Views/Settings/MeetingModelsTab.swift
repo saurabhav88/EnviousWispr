@@ -848,7 +848,7 @@ struct MeetingTranscriptEngineCard: View {
     modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName
   }
 
-  private static func mismatchWarning(for engine: MeetingEngineChoice) -> LocalizedStringResource {
+  static func mismatchWarning(for engine: MeetingEngineChoice) -> LocalizedStringResource {
     switch engine {
     case .whisper: MeetingsCopy.warningWhisperMeeting
     case .parakeet: MeetingsCopy.warningParakeetMeeting

@@ -927,7 +927,7 @@ final class KernelLifecycleTelemetrySink {
   }
 
   /// Only Whisper names its backend in capture-failure extras today.
-  private var captureFailureBackend: String? {
+  static func captureFailureBackend(for backend: ASRBackendType) -> String? {
     switch backend {
     case .whisper: backend.rawValue
     case .parakeet: nil
@@ -939,7 +939,7 @@ final class KernelLifecycleTelemetrySink {
       error: error,
       audioCapture: audioCapture,
       failureMode: failureMode,
-      backend: captureFailureBackend
+      backend: Self.captureFailureBackend(for: backend)
     )
   }
 

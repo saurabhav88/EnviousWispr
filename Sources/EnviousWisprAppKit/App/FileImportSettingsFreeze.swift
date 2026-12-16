@@ -42,7 +42,7 @@ enum FileImportSettingsFreeze {
   }
 
   /// Whether the engine reports the language it detected (Whisper does; Parakeet does not).
-  private static func supportsLanguageDetection(_ backend: ASRBackendType) -> Bool {
+  static func supportsLanguageDetection(_ backend: ASRBackendType) -> Bool {
     switch backend {
     case .whisper: true
     case .parakeet: false
