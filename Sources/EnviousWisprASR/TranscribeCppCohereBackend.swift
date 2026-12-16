@@ -865,13 +865,16 @@ enum CohereWordTimes {
       }
     }
     let mapped = WordTimingRangeMapper.map(
-      text: text, audioDurationMs: Int(Int64(sampleCount) * 1000 / Int64(AudioConstants.sampleRate)),
+      text: text,
+      audioDurationMs: Int(Int64(sampleCount) * 1000 / Int64(AudioConstants.sampleRate)),
       pieces: pieces)
     guard mapped.coverage.timed > 0 else { return nil }
     var next = 0
     var wordless: [ASRSegmentTiming] = []
     for segment in segments where segment.hasUsableBounds {
-      while next < mapped.words.count, mapped.words[next].range.upperBound <= segment.range.lowerBound {
+      while next < mapped.words.count,
+        mapped.words[next].range.upperBound <= segment.range.lowerBound
+      {
         next += 1
       }
       let inside = mapped.words[next...].prefix { $0.range.lowerBound < segment.range.upperBound }
@@ -885,89 +888,130 @@ enum CohereWordTimes {
   /// One segment's `text` as mapper pieces, one per whitespace-separated run, with the words
   /// written as `text` has them.
   ///
-  /// The library leaves out words that are only punctuation. A Japanese or Chinese run is many
-  /// words, so punctuation between two of them joins the word before it (an opening bracket or
-  /// quote, the word after it), as it does in a language with spaces; without it the mapper
-  /// would not recognise the run. A run in another script that the engine split (a Latin name
-  /// in a Japanese sentence) is one word. A run with no word keeps its place, untimed.
+  /// The library gives no word for punctuation that stands alone, nor for a Japanese or Chinese
+  /// character its timing vocabulary does not hold. Such a character is an untimed word of its
+  /// own (with those beside it). Punctuation joins the word before it (an opening bracket or
+  /// quote, the word after it), as it does in a language with spaces. A run in another script
+  /// that the engine split (a Latin name in a Japanese sentence) is one word.
   private static func pieces(of words: [Word], in text: Substring, at offset: Int)
     -> [WordTimingRangeMapper.Piece]
   {
-    func position(_ index: String.Index) -> Int {
-      offset + text.utf16.distance(from: text.startIndex, to: index)
+    let characters = Array(text)
+    var positions = [offset]
+    positions.reserveCapacity(characters.count + 1)
+    for character in characters {
+      positions.append(positions[positions.count - 1] + character.utf16.count)
     }
-    var runs: [Range<String.Index>] = []
-    while let start = text[(runs.last?.upperBound ?? text.startIndex)...]
-      .firstIndex(where: { !$0.isWhitespace })
-    {
-      runs.append(start..<(text[start...].firstIndex(where: \.isWhitespace) ?? text.endIndex))
-    }
-    guard let placed = place(words, in: text, runs: runs) else {
-      // The engine's words do not follow the text. With spaces the mapper can still find the
-      // ones that fit one way only; without them it has nothing to go by.
-      guard !words.isEmpty, !WordTimingRangeMapper.isSpaceFreeScript(text) else {
-        return runs.map {
-          WordTimingRangeMapper.Piece(
-            span: position($0.lowerBound)..<position($0.upperBound),
-            words: [(word: String(text[$0]), startMs: nil, endMs: nil)])
-        }
-      }
+    let placed = place(words, in: characters)
+    if placed == nil, !words.isEmpty, !WordTimingRangeMapper.isSpaceFreeScript(text) {
+      // The words do not follow the text. With spaces the mapper can still bind the ones that
+      // fit one way only; without them it has nothing to go by.
       return [
         WordTimingRangeMapper.Piece(
-          span: offset..<position(text.endIndex),
+          span: offset..<positions[characters.count],
           words: words.map { (word: $0.text, startMs: $0.startMs, endMs: $0.endMs) })
       ]
     }
-    var next = 0
-    return runs.map { run in
-      let first = next
-      while next < placed.count, placed[next].lowerBound < run.upperBound { next += 1 }
-      var entries: [(word: String, startMs: Int?, endMs: Int?)] = []
-      if first == next {
-        entries = [(String(text[run]), nil, nil)]
-      } else if WordTimingRangeMapper.isSpaceFreeScript(text[run]) {
-        var cut = run.lowerBound
-        for index in first..<next {
-          let from = cut
-          if index + 1 == next {
-            cut = run.upperBound
-          } else {
-            let gap = placed[index].upperBound..<placed[index + 1].lowerBound
-            cut = text[gap].firstIndex(where: opensQuoteOrBracket) ?? gap.upperBound
-          }
-          entries.append((String(text[from..<cut]), words[index].startMs, words[index].endMs))
-        }
-      } else {
-        entries = [(String(text[run]), words[first].startMs, words[next - 1].endMs)]
+
+    typealias Entry = (word: String, startMs: Int?, endMs: Int?)
+    var pieces: [WordTimingRangeMapper.Piece] = []
+    var remaining = (placed ?? [])[...]
+    var start = 0
+    while start < characters.count {
+      guard !characters[start].isWhitespace else {
+        start += 1
+        continue
       }
-      return WordTimingRangeMapper.Piece(
-        span: position(run.lowerBound)..<position(run.upperBound), words: entries)
+      let end = characters[start...].firstIndex(where: \.isWhitespace) ?? characters.count
+      let inside = remaining.prefix { $0.range.lowerBound < end }
+      remaining = remaining.dropFirst(inside.count)
+      let run = String(characters[start..<end])
+      var entries: [Entry] = []
+      if let first = inside.first, let last = inside.last,
+        !WordTimingRangeMapper.isSpaceFreeScript(run[...])
+      {
+        entries = [(run, first.word.startMs, last.word.endMs)]
+      } else {
+        // `open` is the word being written; its text ends where the next entry begins.
+        var open: (from: Int, word: Word?) = (start, nil)
+        var gapStart = start
+        for item in inside {
+          let gap = gapStart..<item.range.lowerBound
+          if let letter = characters[gap].firstIndex(where: isSpoken) {
+            let untimed =
+              characters[gap.lowerBound..<letter].firstIndex(where: opensQuoteOrBracket) ?? letter
+            if open.word != nil {
+              entries.append(
+                (String(characters[open.from..<untimed]), open.word?.startMs, open.word?.endMs))
+              open = (untimed, nil)
+            }
+            let lastLetter = characters[gap].lastIndex(where: isSpoken) ?? letter
+            let next =
+              characters[(lastLetter + 1)..<gap.upperBound].firstIndex(where: opensQuoteOrBracket)
+              ?? gap.upperBound
+            entries.append((String(characters[open.from..<next]), nil, nil))
+            open = (next, item.word)
+          } else if open.word != nil {
+            let next = characters[gap].firstIndex(where: opensQuoteOrBracket) ?? gap.upperBound
+            entries.append(
+              (String(characters[open.from..<next]), open.word?.startMs, open.word?.endMs))
+            open = (next, item.word)
+          } else {
+            open.word = item.word
+          }
+          gapStart = item.range.upperBound
+        }
+        if open.word != nil, let letter = characters[gapStart..<end].firstIndex(where: isSpoken) {
+          let untimed =
+            characters[gapStart..<letter].firstIndex(where: opensQuoteOrBracket) ?? letter
+          entries.append(
+            (String(characters[open.from..<untimed]), open.word?.startMs, open.word?.endMs))
+          open = (untimed, nil)
+        }
+        entries.append((String(characters[open.from..<end]), open.word?.startMs, open.word?.endMs))
+      }
+      pieces.append(
+        WordTimingRangeMapper.Piece(span: positions[start]..<positions[end], words: entries))
+      start = end
     }
+    return pieces
   }
 
-  /// Where each word stands in `text`, each inside one of `runs`; nil unless the words are all
-  /// of the text's letters and digits, in order.
-  private static func place(_ words: [Word], in text: Substring, runs: [Range<String.Index>])
-    -> [Range<String.Index>]?
+  /// Where the words stand in `text`, in order; nil when they do not all fit. Only a word with
+  /// one possible place is returned: its earliest place (every word as far left as it goes) and
+  /// its latest are the same. The others could be either of two, so they are left out.
+  private static func place(_ words: [Word], in text: [Character])
+    -> [(range: Range<Int>, word: Word)]?
   {
-    func isSpoken(_ character: Character) -> Bool { character.isLetter || character.isNumber }
-    var placed: [Range<String.Index>] = []
-    var cursor = text.startIndex
-    var run = 0
-    for word in words {
-      let spoken = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !spoken.isEmpty else { return nil }
-      while !text[cursor...].hasPrefix(spoken) {
-        guard cursor < text.endIndex, !isSpoken(text[cursor]) else { return nil }
-        cursor = text.index(after: cursor)
-      }
-      let end = text.index(cursor, offsetBy: spoken.count)
-      while run < runs.count, runs[run].upperBound <= cursor { run += 1 }
-      guard run < runs.count, end <= runs[run].upperBound else { return nil }
-      placed.append(cursor..<end)
-      cursor = end
+    let spoken = words.map { Array($0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    func holds(_ word: [Character], at index: Int) -> Bool {
+      text[index..<(index + word.count)].elementsEqual(word)
     }
-    return text[cursor...].contains(where: isSpoken) ? nil : placed
+    var earliest: [Int] = []
+    var cursor = 0
+    for word in spoken {
+      while cursor + word.count <= text.count, !holds(word, at: cursor) { cursor += 1 }
+      guard cursor + word.count <= text.count else { return nil }
+      earliest.append(cursor)
+      cursor += word.count
+    }
+    var placed: [(range: Range<Int>, word: Word)] = []
+    var limit = text.count
+    for index in words.indices.reversed() {
+      let word = spoken[index]
+      var at = limit - word.count
+      while at >= 0, !holds(word, at: at) { at -= 1 }
+      guard at >= 0 else { return nil }
+      limit = at
+      if at == earliest[index], !word.isEmpty, !word.contains(where: \.isWhitespace) {
+        placed.append((at..<(at + word.count), words[index]))
+      }
+    }
+    return placed.reversed()
+  }
+
+  private static func isSpoken(_ character: Character) -> Bool {
+    character.isLetter || character.isNumber
   }
 
   private static func opensQuoteOrBracket(_ character: Character) -> Bool {

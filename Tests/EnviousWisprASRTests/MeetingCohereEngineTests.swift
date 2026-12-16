@@ -445,6 +445,45 @@ struct MeetingCohereEngineTests {
       try Self.summary(result) == ["안녕하세요. 100-900", "- untimed", "반갑습니다. 1200-2000"])
   }
 
+  @Test("a character the library gives no word for is untimed, and every word around it keeps its time")
+  func characterWithoutAWord() async throws {
+    let japanese = try await Self.file(
+      Self.native(
+        "彼は「敵」だ、敵対的。",
+        [
+          Self.segment(
+            "彼は「敵」だ、敵対的。", 0, 5_000,
+            [("彼", 100, 300), ("は", 300, 500), ("だ", 900, 1_100), ("対", 1_500, 1_700), ("的", 1_700, 1_900)])
+        ]), language: "ja")
+    #expect(
+      try Self.summary(japanese) == [
+        "彼 100-300", "は 300-500", "「敵」 untimed", "だ、 900-1100", "敵 untimed", "対 1500-1700",
+        "的。 1700-1900",
+      ])
+    let chinese = try await Self.file(
+      Self.native(
+        "篇章的结束,新篇章",
+        [
+          Self.segment(
+            "篇章的结束,新篇章", 0, 5_000,
+            [("的", 600, 700), ("结", 700, 800), ("束", 800, 900), ("新", 1_000, 1_100)])
+        ]), language: "zh")
+    #expect(
+      try Self.summary(chinese) == [
+        "篇章 untimed", "的 600-700", "结 700-800", "束, 800-900", "新 1000-1100", "篇章 untimed",
+      ])
+  }
+
+  @Test("a word that fits the text in two places is not given either")
+  func wordWithTwoPlaces() async throws {
+    let result = try await Self.file(
+      Self.native(
+        "私の敵の家",
+        [Self.segment("私の敵の家", 0, 5_000, [("私", 100, 300), ("の", 300, 500), ("家", 900, 1_200)])]),
+      language: "ja")
+    #expect(try Self.summary(result) == ["私 100-300", "の敵の untimed", "家 900-1200"])
+  }
+
   @Test("a word the text does not hold times nothing it cannot be sure of")
   func wordsThatDoNotFollowTheText() async throws {
     let spaced = try await Self.file(
