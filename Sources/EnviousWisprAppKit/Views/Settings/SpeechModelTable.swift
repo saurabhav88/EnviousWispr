@@ -95,6 +95,9 @@ enum SpeechModelTable {
     let isBestAccuracy: Bool
     /// The shortest wait among the rows; at most one row per list.
     let isBestWait: Bool
+    /// #5414: the wait column's text when it is not a wait in seconds (Transcribe a File's
+    /// Time column: "4 min"). Nil shows `waitSeconds` as seconds.
+    var waitDisplay: String? = nil
 
     var accuracyText: String? {
       switch accuracy {
@@ -106,7 +109,7 @@ enum SpeechModelTable {
       }
     }
 
-    var waitText: String? { waitSeconds.map(EngineChoicePresentation.seconds) }
+    var waitText: String? { waitDisplay ?? waitSeconds.map(EngineChoicePresentation.seconds) }
   }
 
   // MARK: - The table
@@ -267,6 +270,16 @@ enum SpeechModelTable {
     "Wait time",
     comment:
       "Speech model list: column heading over the wait after 30 seconds of speech.")
+  /// #5414: Transcribe a File's column over this file's speech-to-text time, and its note.
+  static let timeHeading = LocalizedStringResource(
+    "Time",
+    comment:
+      "Speech model list in Transcribe a File and EnviousMeet: column heading over the transcription time."
+  )
+  static let fileTimeNote = LocalizedStringResource(
+    "Time: this file on an M1 Mac, speech to text only.",
+    comment:
+      "Speech model list in Transcribe a File: note under the list. M1 is Apple's chip name.")
   static let waitNote = LocalizedStringResource(
     "Wait time: after 30 seconds of speech on an M1 Mac.",
     comment:

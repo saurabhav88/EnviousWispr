@@ -1,0 +1,198 @@
+import EnviousWisprCore
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+
+/// #5414: the Transcription step of Transcribe a File, as values.
+///
+/// **When this fails, a person choosing a model for one file sees the wrong time for their
+/// file, a Continue that runs a model that cannot write the file's language, a box whose
+/// buttons do something else than they say, or a line that says dictation changed.**
+@Suite(.tags(.productOutcome))
+struct TranscribeFileModelStepTests {
+  typealias Step = TranscribeFileModelStep
+
+  private static let rows = SpeechModelTable.rows(cohereOffered: true)
+  private static let parakeetName = SpeechModelTable.row(for: .parakeet).name
+
+  /// A 62-minute file, as in the approved screens.
+  private func facts(
+    model: SpeechModelID = .parakeet, language: LanguageMode = .auto,
+    installs: [SpeechModelID: SpeechModelChoice.Install] = [
+      .parakeet: .ready, .cohereLarge: .ready, .cohereSmall: .notDownloaded, .whisper: .ready,
+    ],
+    downloadPick: SpeechModelID? = nil
+  ) -> Step.Facts {
+    Step.Facts(
+      rows: Self.rows, choice: FileSpeechChoice(model: model, language: language),
+      dictationModel: .parakeet, installs: installs, downloadPick: downloadPick,
+      audioSeconds: 62 * 60)
+  }
+
+  private func item(_ items: [SpeechModelChoice.Item], _ model: SpeechModelID)
+    -> SpeechModelChoice.Item?
+  {
+    items.first { $0.row.model == model }
+  }
+
+  // MARK: - The list
+
+  @Test("the file's model reads Selected; the Time column is this file's speech-to-text time")
+  func listOnAutomatic() throws {
+    let items = Step.items(facts())
+    #expect(item(items, .parakeet)?.install == .inUse)
+    #expect(item(items, .cohereLarge)?.install == .ready)
+    #expect(items.allSatisfy { $0.warning == nil || $0.warning == .slowOnThisMac })
+    // 3,720 s of audio: Parakeet at 150x is 24.8 s; Cohere Large at 17x is 219 s; Cohere Small
+    // at 45x is 83 s; Whisper at 3600/310 is 320 s.
+    #expect(item(items, .parakeet)?.numbers?.waitText == "25 s")
+    #expect(item(items, .cohereLarge)?.numbers?.waitText == "4 min")
+    #expect(item(items, .cohereSmall)?.numbers?.waitText == "1 min")
+    #expect(item(items, .whisper)?.numbers?.waitText == "5 min")
+    let best = items.filter { $0.numbers?.isBestWait == true }.map(\.row.model)
+    #expect(best == [.parakeet], "the shortest time is marked once")
+  }
+
+  @Test("a model that does not know the file's language says so and shows no numbers")
+  func listForJapanese() {
+    let items = Step.items(facts(model: .cohereLarge, language: .locked("ja")))
+    let parakeet = item(items, .parakeet)
+    #expect(parakeet?.numbers == nil)
+    if case .doesNotKnow(let name) = parakeet?.warning {
+      #expect(
+        name == LanguageCatalog.entry(forLockedCode: "ja", spelling: .american).nameInSentence)
+    } else {
+      Issue.record("Parakeet should say it does not know Japanese")
+    }
+    #expect(item(items, .cohereLarge)?.numbers?.waitText == "4 min")
+  }
+
+  @Test("the time cell: whole seconds under 50 seconds, whole minutes from there")
+  func timeCell() {
+    #expect(Step.fileTimeText(seconds: 49.4) == "49 s")
+    #expect(Step.fileTimeText(seconds: 50) == "1 min")
+    #expect(Step.fileTimeText(seconds: 89) == "1 min")
+    #expect(Step.fileTimeText(seconds: 90) == "2 min")
+  }
+
+  @Test("Settings' own list keeps its wait in seconds")
+  func settingsWaitUnchanged() {
+    let numbers = SpeechModelTable.numbers(language: "en", rows: Self.rows)
+    #expect(numbers[.parakeet]?.waitText == "0.3 s")
+    #expect(numbers[.whisper]?.waitText == "2.6 s")
+  }
+
+  // MARK: - The line beside Continue
+
+  @Test("Continue is on only for a model on this Mac that knows the file's language")
+  func continueGate() {
+    #expect(facts().canContinue)
+    #expect(Step.footer(facts()).text == "All models run on this Mac.")
+
+    let missing = facts(model: .cohereSmall)
+    #expect(!missing.canContinue)
+    #expect(
+      Step.footer(missing) == Step.Footer(text: "Choose a model to continue.", isWarning: true))
+
+    let mismatch = facts(language: .locked("ja"))
+    #expect(!mismatch.canContinue)
+    let japanese = LanguageCatalog.entry(forLockedCode: "ja", spelling: .american).nameInSentence
+    #expect(
+      Step.footer(mismatch)
+        == Step.Footer(
+          text: "\(Self.parakeetName) does not know \(japanese). Choose another model.",
+          isWarning: true))
+  }
+
+  @Test("while another model downloads, Continue still uses the file's model")
+  func downloadingLine() {
+    var installs = facts().installs
+    installs[.cohereSmall] = .downloading(percent: 40)
+    let downloading = facts(installs: installs, downloadPick: .cohereSmall)
+    #expect(downloading.canContinue)
+    #expect(
+      Step.footer(downloading).text
+        == "Cohere Small is downloading, 40%. Continue uses \(Self.parakeetName).")
+    installs[.cohereSmall] = .paused(percent: 40)
+    #expect(
+      Step.footer(facts(installs: installs, downloadPick: .cohereSmall)).text
+        == "Cohere Small is paused at 40%. Continue uses \(Self.parakeetName).")
+  }
+
+  // MARK: - Presses
+
+  @Test("Use on a model that knows the file's language chooses it; Selected does nothing")
+  func useKnown() {
+    #expect(Step.press(.use, on: .whisper, facts()) == .choose(.whisper))
+    #expect(
+      Step.press(.download, on: .cohereSmall, facts()) == .download(.cohereSmall, anyway: false))
+    #expect(Step.press(.pause, on: .cohereSmall, facts()) == .pause(.cohereSmall))
+  }
+
+  @Test("Use on a model that does not know the language asks; Use anyway sets Automatic")
+  func useUnknownAsks() throws {
+    let japanese = facts(model: .cohereLarge, language: .locked("ja"))
+    guard case .ask(let dialog) = Step.press(.use, on: .parakeet, japanese) else {
+      Issue.record("expected the does-not-know box")
+      return
+    }
+    let name = LanguageCatalog.entry(forLockedCode: "ja", spelling: .american).nameInSentence
+    #expect(dialog.title == "\(Self.parakeetName) does not know \(name)")
+    #expect(
+      dialog.message
+        == "If people speak \(name) in this file, the text will be wrong. The file's language changes to Automatic."
+    )
+    #expect(dialog.accept == "Use anyway")
+    #expect(dialog.acceptStep == .chooseWithAutomatic(.parakeet))
+    #expect(dialog.other == "Keep Cohere Large")
+    #expect(dialog.otherStep == .nothing)
+  }
+
+  @Test(
+    "a model not on this Mac: Download & use anyway, and the second button offers one that knows")
+  func downloadUnknownAsks() throws {
+    // The file's model does not know Japanese either, so the box offers Cohere Large instead.
+    var installs = facts().installs
+    installs[.cohereLarge] = .ready
+    installs[.cohereSmall] = .ready
+    installs[.parakeet] = .notDownloaded
+    let japanese = facts(model: .parakeet, language: .locked("ja"), installs: installs)
+    guard case .ask(let dialog) = Step.press(.download, on: .parakeet, japanese) else {
+      Issue.record("expected the does-not-know box")
+      return
+    }
+    #expect(dialog.accept == "Download & use anyway")
+    #expect(dialog.acceptStep == .download(.parakeet, anyway: true))
+    #expect(dialog.other == "Use Cohere Large")
+    #expect(dialog.otherStep == .choose(.cohereLarge))
+  }
+
+  // MARK: - Words
+
+  @Test("Review names the file's language, or Automatic")
+  func languageLine() {
+    #expect(Step.languageLine(FileSpeechChoice(model: .parakeet)) == "Language: Automatic")
+    let greek = LanguageCatalog.entry(forLockedCode: "el", spelling: .american).nameInSentence
+    #expect(
+      Step.languageLine(FileSpeechChoice(model: .cohereLarge, language: .locked("el")))
+        == "Language: \(greek)")
+  }
+
+  @Test("the Upload tile counts the models this Mac offers")
+  func uploadTile() {
+    #expect(TranscribeFileView.speechModelsTileTitle(cohereOffered: true) == "Four speech models")
+    #expect(TranscribeFileView.speechModelsTileTitle(cohereOffered: false) == "Two speech models")
+  }
+
+  @Test("the step's fixed lines read as approved")
+  func fixedLines() {
+    #expect(
+      Step.onlyThisFile(dictation: "Parakeet Ultra")
+        == "Only for this file. Dictation keeps Parakeet Ultra.")
+    #expect(Step.dictationStillUses("Parakeet Ultra") == "Dictation still uses Parakeet Ultra.")
+    #expect(Step.heading == "Choose a speech model")
+    #expect(Step.languageTitle == "Language of this file")
+    #expect(Step.noLanguageSet == "No language is set.")
+  }
+}
