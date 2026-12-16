@@ -197,6 +197,38 @@ public enum WordTimingRangeMapper {
     return (result, ASRWordTimingCoverage(timed: timed, total: total))
   }
 
+  // MARK: - Spans without words (#5414)
+
+  /// `words` with every entry inside a span of `spans` replaced by ONE entry: the span's text
+  /// with the span's own time. For a stretch the engine timed only as a whole, among words it
+  /// timed one by one. The time is the engine's, never spread over the words, and the caller's
+  /// coverage still counts that stretch as untimed. `words` and `spans` are each ascending and
+  /// non-overlapping; spans lie inside `text`.
+  package static func replacing(
+    _ words: [ASRWordTiming], in text: String, with spans: [ASRSegmentTiming]
+  ) -> [ASRWordTiming] {
+    guard !spans.isEmpty else { return words }
+    let utf16 = text.utf16
+    var result: [ASRWordTiming] = []
+    result.reserveCapacity(words.count + spans.count)
+    var next = 0
+    for span in spans {
+      while next < words.count, words[next].range.lowerBound < span.range.lowerBound {
+        result.append(words[next])
+        next += 1
+      }
+      while next < words.count, words[next].range.lowerBound < span.range.upperBound { next += 1 }
+      let lower = utf16.index(utf16.startIndex, offsetBy: span.range.lowerBound)
+      let upper = utf16.index(utf16.startIndex, offsetBy: span.range.upperBound)
+      result.append(
+        ASRWordTiming(
+          word: String(text[lower..<upper]), range: span.range,
+          startMs: span.startMs, endMs: span.endMs))
+    }
+    result.append(contentsOf: words[next...])
+    return result
+  }
+
   // MARK: - Space-free scripts (#2838)
 
   /// A script with no spaces (Chinese, Japanese, Thai) tokenizes into ONE run per piece, so
@@ -211,7 +243,7 @@ public enum WordTimingRangeMapper {
   /// A spaced-language window that happens to hold ONE word ("don't" alone) is not carved:
   /// its engine groups are sub-word pieces of a spaced word, and the forced binding is the
   /// right reader (cloud review of PR #2930).
-  static func isSpaceFreeScript(_ text: Substring) -> Bool {
+  package static func isSpaceFreeScript(_ text: Substring) -> Bool {
     text.unicodeScalars.contains { scalar in
       switch scalar.value {
       case 0x0E00...0x0E7F,  // Thai

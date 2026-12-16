@@ -2915,7 +2915,10 @@ package final class WisprBootstrapper {
         await activeEngine.setTranscriptionProgressObserver(onProgress)
         do {
           // #3546 §3.7 T1: the run's own inference observation travels with this call.
-          let result = try await activeEngine.transcribe(samples, options, onInferenceEntered)
+          // #5414: the file call, which asks Cohere for the times the speaker step and the
+          // subtitles need.
+          let result = try await activeEngine.transcribe(
+            fileSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
           await activeEngine.setTranscriptionProgressObserver(nil)
           return result
         } catch {

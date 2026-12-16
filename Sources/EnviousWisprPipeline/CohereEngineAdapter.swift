@@ -435,7 +435,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
       let result = try await vendorDecodeOccupancy.track {
         try Task.checkCancellation()
         return try await backend.transcribe(
-          audioSamples: samples, options: options, onInferenceEntered: observer)
+          audioSamples: samples, options: options, wordTimes: false, onInferenceEntered: observer)
       }
       #if DEBUG
         if batchDecodeFaultController?.cohereFaults.consumeRepeatedResult() == true {

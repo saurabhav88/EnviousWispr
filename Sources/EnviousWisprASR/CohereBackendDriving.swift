@@ -23,9 +23,11 @@ package protocol CohereBackendDriving: Actor {
   /// One decode of the whole recording. A run the engine cut short or stopped for repetition
   /// returns the text it kept with `ASRResult.incomplete` set (the text may be empty); every
   /// other failure throws. `modelID` names the size that ran. Cancellation throws
-  /// `CancellationError` only after the native run physically ended.
+  /// `CancellationError` only after the native run physically ended. `wordTimes` asks for the
+  /// times of the words and segments (a file); dictation reads neither and passes false. It has
+  /// no default, so every caller says which. The text is the same either way.
   func transcribe(
-    audioSamples: [Float], options: TranscriptionOptions,
+    audioSamples: [Float], options: TranscriptionOptions, wordTimes: Bool,
     onInferenceEntered: ASRInferenceEntryObserver?
   ) async throws -> ASRResult
 

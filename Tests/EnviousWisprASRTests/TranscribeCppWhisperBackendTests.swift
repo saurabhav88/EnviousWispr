@@ -1276,7 +1276,8 @@ private final class ScriptedCompletionNative: @unchecked Sendable {
       TranscribeCppLanguageObservation(code: "en", logProb: -0.01)
     }
     func run(
-      samples: [Float], language: String?, onProgress: ((Int64, Int64) -> Void)?,
+      samples: [Float], language: String?, wordTimes: Bool,
+      onProgress: ((Int64, Int64) -> Void)?,
       onInferenceEntered: (() -> Void)?, shouldStop: (() -> Bool)?
     ) throws -> TranscribeCppRunResult {
       onInferenceEntered?()

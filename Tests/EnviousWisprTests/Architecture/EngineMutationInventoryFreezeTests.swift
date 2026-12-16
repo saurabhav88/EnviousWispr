@@ -639,7 +639,8 @@ import Testing
       // call is cleared before the value is returned (and on a throw). Same call site.
       // #3546: carries the run's inference observation as a third argument. Same call,
       // same claim covering it.
-      text: "let result = try await activeEngine.transcribe(samples, options, onInferenceEntered)",
+      // #5414: the file call, so Cohere returns word times. Same claim covering it.
+      text: "let result = try await activeEngine.transcribe(",
       classification: .structurallySafe),
     // #2809: `transcribe` now hands back the full `ASRResult` (word timings and
     // coverage ride alongside the text) rather than a `(text, language)` tuple,
