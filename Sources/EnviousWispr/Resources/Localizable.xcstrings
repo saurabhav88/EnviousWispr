@@ -3804,7 +3804,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.",
+      "comment" : "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.\nVoiceOver, speech model list: a column heading, then this row's value, as in Accuracy, 97%.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
