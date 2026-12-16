@@ -237,7 +237,7 @@ final class EngineCoordinator {
         await self.reconcile(reason)
       }
     }
-    observeInstalledState()
+    lastInstalledAnswers = observeInstalledState()
     poke(.launch)
   }
 
@@ -251,6 +251,10 @@ final class EngineCoordinator {
 
   // MARK: - Download & use (#5414 §3.7)
 
+  /// The held pick whose download has not answered yet. It is not switched to before that: a
+  /// model already on disk may be under repair by this very download.
+  @ObservationIgnored private var pickBeingDownloaded: SpeechModelID?
+
   /// Holds `model` as the pick to switch to once it is installed, and runs its download. The
   /// selected model keeps dictating meanwhile. A download that ends without the model drops the
   /// pick, unless the person has picked something else since.
@@ -258,7 +262,9 @@ final class EngineCoordinator {
     _ model: SpeechModelID, download: @MainActor () async -> SpeechModelLibrary.DownloadRequest
   ) async {
     heldPick = model
+    pickBeingDownloaded = model
     let answer = await download()
+    if pickBeingDownloaded == model { pickBeingDownloaded = nil }
     switch answer {
     case .accepted, .ended(.admitted):
       poke(.settingsChanged)
@@ -278,7 +284,9 @@ final class EngineCoordinator {
   /// A held pick that does not know the chosen language is dropped (its download is kept).
   private func wantedModel() -> SpeechModelID {
     let selected = deps.selectedModel()
-    guard let held = heldPick, deps.isInstallationKnown(held), deps.isInstalled(held) else {
+    guard let held = heldPick, held != pickBeingDownloaded, deps.isInstallationKnown(held),
+      deps.isInstalled(held)
+    else {
       return selected
     }
     guard deps.knowsChosenLanguage(held) else {
@@ -802,18 +810,25 @@ final class EngineCoordinator {
   /// `selectedInstalled`. Reading `isInstalled` inside the tracking
   /// block registers the dependency on `whisperSetup.setupState` (REV-4). In
   /// unit tests the fake reader touches no `@Observable` source, so this is inert.
-  private func observeInstalledState() {
+  ///
+  /// The observed sources also change on every step of a download, so only a changed answer wakes
+  /// anyone (#5414: each step used to start a recovery scan).
+  private func observeInstalledState() -> [Bool?] {
     withObservationTracking {
-      for model in SpeechModelID.allCases { _ = deps.isInstalled(model) }
+      SpeechModelID.allCases.map { deps.isInstallationKnown($0) ? deps.isInstalled($0) : nil }
     } onChange: { [weak self] in
       Task { @MainActor in
         guard let self else { return }
+        let after = self.observeInstalledState()  // re-arm (one-shot per fire)
+        guard after != self.lastInstalledAnswers else { return }
+        self.lastInstalledAnswers = after
         self.poke(.setupStateChanged)
         self.onInstalledFactsChanged?()
-        self.observeInstalledState()  // re-arm (one-shot per fire)
       }
     }
   }
+
+  @ObservationIgnored private var lastInstalledAnswers: [Bool?] = []
 
   // MARK: - Record-start convergence waiters
 

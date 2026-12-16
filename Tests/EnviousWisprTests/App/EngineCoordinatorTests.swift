@@ -1105,6 +1105,26 @@ extension EngineCoordinatorTests {
     #expect(fake.savedSelections.isEmpty)
   }
 
+  @Test("a model on disk that its download is still repairing is not switched to yet")
+  func noSwitchWhileThePickIsRepaired() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.cohereInstalled = [.cohereSmall]
+    let repairing = AsyncLatch()
+    let c = fake.makeStartedCoordinator()
+    let use = Task {
+      await c.useAfterDownload(.cohereSmall) {
+        await repairing.wait()
+        return .ended(.admitted)
+      }
+    }
+    #expect(await enginePoll { c.heldPick == .cohereSmall })
+    c.poke(.setupStateChanged)
+    #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)
+    repairing.release()
+    await use.value
+    #expect(await enginePoll { fake.savedSelections == [.cohereSmall] })
+  }
+
   @Test("a download that ends without the model switches nothing")
   func failedDownloadSwitchesNothing() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
