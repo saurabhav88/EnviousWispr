@@ -48,8 +48,8 @@ struct InterfaceCatalogSourceTests {
     "Dark": "Dunkel",
     // #3482: the engine cards' copy, now owned by EngineChoicePresentation (German as shipped
     // at cdd03bf9, including its range dash).
-    "Fast": "Schnell",
-    "All Languages": "Alle Sprachen",
+    "Fastest": "Am schnellsten",
+    "Most languages": "Die meisten Sprachen",
     "Choose a model": "Modell wählen",
     "Model": "Modell",
     "Languages": "Sprachen",
