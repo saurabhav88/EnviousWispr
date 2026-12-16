@@ -174,12 +174,14 @@ final class ModelDeliveryHome {
   }
 
   /// #5414: how much of `model` a stopped download left on this Mac, from the disk, so it is
-  /// right after a relaunch too. Nil with nothing saved; never 0 for a saved part.
-  func savedPercent(_ model: SpeechModelID) -> Int? {
+  /// right after a relaunch too. Nil with nothing saved; never 0 for a saved part. `percent` is
+  /// where a resume starts; `bytes` is all a removal frees, which can be more after a server change.
+  func savedPart(_ model: SpeechModelID) -> (percent: Int, bytes: Int64)? {
     guard let registration = speechRegistration(model) else { return nil }
-    let saved = ModelDeliveryController.downloadEstimate(registration).savedBytes
-    guard saved > 0, registration.manifest.totalBytes > 0 else { return nil }
-    return min(99, max(1, Int(saved * 100 / registration.manifest.totalBytes)))
+    let estimate = ModelDeliveryController.downloadEstimate(registration)
+    let total = registration.manifest.totalBytes
+    guard estimate.savedBytes > 0, total > 0 else { return nil }
+    return (min(99, max(1, Int(estimate.resumeBytes * 100 / total))), estimate.savedBytes)
   }
 
   private func speechRegistration(_ model: SpeechModelID) -> DeliveryRegistration? {

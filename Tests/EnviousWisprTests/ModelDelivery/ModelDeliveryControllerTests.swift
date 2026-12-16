@@ -210,6 +210,33 @@ import Testing
     #expect(!log.names.contains(where: { $0.hasPrefix("failed") }), "no failure event either")
   }
 
+  /// #5414: an app update that changes a manifest must not make a Cohere user download again, and
+  /// launch must not bring back a model whose removal was cut short.
+  @Test func launchReadmitsAnOldMarkerButNeverAnUnmarkedCache() async throws {
+    let registration = try makeRegistration(files: ManifestFixture.smallFiles)
+    try seedValidCache(registration)
+    let unmarked = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    #expect(await unmarked.readmitMarkedCache(registration) == false)
+    #expect(await unmarked.isAdmitted(registration) == false)
+    #expect(await unmarked.admitIfComplete(registration))
+
+    let marker = registration.metadataDirectory.appendingPathComponent(
+      "\(registration.manifest.identity.cacheKey).admission.json")
+    var object = try #require(
+      JSONSerialization.jsonObject(with: Data(contentsOf: marker)) as? [String: Any])
+    object["manifestDigest"] = String(repeating: "0", count: 64)
+    try JSONSerialization.data(withJSONObject: object).write(to: marker)
+    let updated = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    let log = EventLog()
+    await updated.addEventObserver { _, event in log.append(event) }
+    #expect(await updated.isAdmitted(registration) == false)
+    #expect(await updated.readmitMarkedCache(registration))
+    #expect(await updated.isAdmitted(registration))
+    #expect(log.names == ["admitted_no_fetch:adopted_in_place"])
+  }
+
   @Test func markerFastPathSkipsRevalidation() async throws {
     let registration = try makeRegistration(files: ManifestFixture.smallFiles)
     try seedValidCache(registration)

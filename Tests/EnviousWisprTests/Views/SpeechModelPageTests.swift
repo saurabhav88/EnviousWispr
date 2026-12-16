@@ -302,12 +302,12 @@ struct SpeechModelPageTests {
       other.message
         == "This frees \(SpeechModelTable.sizeText(bytes: SpeechModelTable.row(for: .whisper).downloadBytes))."
     )
-    let partial = P.removeDialog(
-      .cohereLarge, facts([.parakeet: .ready, .cohereLarge: .paused(percent: 50)]))
+    // After a server change more is on disk than the percent says; the real size counts.
+    var stopped = facts([.parakeet: .ready, .cohereLarge: .paused(percent: 50)])
+    stopped.savedBytes = [.cohereLarge: 1_900_000_000]
     #expect(
-      partial.message
-        == "This frees \(SpeechModelTable.sizeText(bytes: SpeechModelTable.row(for: .cohereLarge).downloadBytes / 2))."
-    )
+      P.removeDialog(.cohereLarge, stopped).message
+        == "This frees \(SpeechModelTable.sizeText(bytes: 1_900_000_000)).")
     #expect(
       P.removeDialog(.parakeet, facts([.parakeet: .ready, .whisper: .ready])).message
         == "Dictation won't work until you choose or download a model.")

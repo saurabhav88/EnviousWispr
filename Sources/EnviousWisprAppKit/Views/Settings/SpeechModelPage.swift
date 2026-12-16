@@ -21,6 +21,8 @@ enum SpeechModelPage {
     var selected: SpeechModelID
     /// Where each model stands on this Mac. A missing entry is "not downloaded".
     var installs: [SpeechModelID: Install] = [:]
+    /// The bytes a stopped download of each model holds on disk: what its Remove frees.
+    var savedBytes: [SpeechModelID: Int64] = [:]
     /// Models whose install fact has not settled yet. The selected one counts as in use while
     /// it is unknown, so the card does not flash "No model in use" at launch.
     var unknown: Set<SpeechModelID> = []
@@ -439,9 +441,7 @@ enum SpeechModelPage {
       let bytes: Int64 =
         switch facts.install(model) {
         case .ready: row.downloadBytes
-        case .paused(let percent): row.downloadBytes * Int64(percent) / 100
-        case .failed(_, let saved): row.downloadBytes * Int64(saved ?? 0) / 100
-        default: 0
+        default: facts.savedBytes[model] ?? 0
         }
       lines.append(Copy.frees(SpeechModelTable.sizeText(bytes: bytes)))
     }
@@ -481,7 +481,7 @@ enum SpeechModelPage {
   // MARK: - Facts from the delivery states
 
   /// A delivery state as a list row's install. `savedPercent` is what a stopped download left on
-  /// disk (`ModelDeliveryHome.savedPercent`); `DeliveryState` carries none once stopped.
+  /// disk (`ModelDeliveryHome.savedPart`); `DeliveryState` carries none once stopped.
   static func install(
     installed: Bool?, removing: Bool, delivery: DeliveryState, savedPercent: Int?,
     freeBytes: Int64?
@@ -784,13 +784,19 @@ extension SpeechModelPage {
   static func liveInstalls(
     library: SpeechModelLibrary?, whisper: WhisperSetupService?, delivery: ModelDeliveryHome?,
     freeBytes: Int64? = nil
-  ) -> (installs: [SpeechModelID: Install], unknown: Set<SpeechModelID>) {
+  ) -> (
+    installs: [SpeechModelID: Install], savedBytes: [SpeechModelID: Int64],
+    unknown: Set<SpeechModelID>
+  ) {
     var installs: [SpeechModelID: Install] = [:]
+    var savedBytes: [SpeechModelID: Int64] = [:]
     var unknown: Set<SpeechModelID> = []
     for model in SpeechModelID.allCases {
       let installed = library?.installedSnapshot(model: model)
       if installed == nil { unknown.insert(model) }
-      let saved = installed == true ? nil : delivery?.savedPercent(model)
+      let part = installed == true ? nil : delivery?.savedPart(model)
+      let saved = part?.percent
+      savedBytes[model] = part?.bytes
       switch model {
       case .parakeet:
         installs[model] = install(
@@ -812,7 +818,7 @@ extension SpeechModelPage {
           freeBytes: freeBytes)
       }
     }
-    return (installs, unknown)
+    return (installs, savedBytes, unknown)
   }
 
   /// Free space on the volume that holds the models, nil when unreadable.

@@ -78,7 +78,8 @@ struct SpeechEngineSettingsView: View {
       rows: SpeechModelTable.rows(
         cohereOffered: CohereModels.isOffered, parakeetModel: parakeetModelLabel),
       selected: settings.selectedSpeechModel,
-      installs: live.installs, unknown: live.unknown, language: code, languageName: languageName,
+      installs: live.installs, savedBytes: live.savedBytes, unknown: live.unknown, language: code,
+      languageName: languageName,
       heldPick: engineCoordinator?.heldPick,
       acceptedAnyway: engineCoordinator?.acceptedAnyway,
       lastDownloadPick: lastDownloadPick, languageNote: engineCoordinator?.pickDroppedForLanguage,

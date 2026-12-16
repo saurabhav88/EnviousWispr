@@ -7,8 +7,9 @@ import Foundation
 /// #5414: the two Cohere models on this Mac: whether each is installed, its download, and its
 /// removal. Owned by `SpeechModelLibrary`, which is the door every caller uses.
 ///
-/// Nothing here starts a download by itself, and launch only reads the install marker: a model
-/// left half removed stays absent until the person downloads it again.
+/// Nothing here starts a download by itself. Launch accepts a complete model again after an app
+/// update changed its manifest; a model left half removed stays absent until the person
+/// downloads it again.
 @MainActor
 @Observable
 final class CohereModels {
@@ -17,6 +18,9 @@ final class CohereModels {
   struct Port {
     let isEnabled: @MainActor () -> Bool
     let isAdmitted: @MainActor () async -> Bool
+    /// The first read of a launch. Only that one: it publishes delivery states, and a read that
+    /// follows a state must not start it again.
+    let isAdmittedAtLaunch: @MainActor () async -> Bool
     let ensureAvailable: @MainActor () async -> ModelDeliveryController.DeliveryOutcome
     let cancel: @MainActor () async -> Void
     let remove: @MainActor () async -> Bool
@@ -26,6 +30,7 @@ final class CohereModels {
       Port(
         isEnabled: { handle.isEnabled() },
         isAdmitted: { await handle.isAdmitted() },
+        isAdmittedAtLaunch: { await handle.isAdmittedAtLaunch() },
         ensureAvailable: { await handle.ensureAvailable() },
         cancel: { await handle.cancelActiveFetch() },
         remove: { await handle.remove() },
@@ -73,7 +78,7 @@ final class CohereModels {
     for model in Self.models {
       facts[model] = Facts(installed: ports[model] == nil ? false : nil)
       ports[model]?.observe { [weak self] state in self?.apply(state, to: model) }
-      refresh(model)
+      refresh(model, atLaunch: true)
     }
   }
 
@@ -107,12 +112,12 @@ final class CohereModels {
     ports[model]?.isEnabled() ?? false
   }
 
-  private func refresh(_ model: SpeechModelID) {
+  private func refresh(_ model: SpeechModelID, atLaunch: Bool = false) {
     guard let port = ports[model] else { return }
     let generation = (readGeneration[model] ?? 0) &+ 1
     readGeneration[model] = generation
     reads[model] = Task { [weak self] in
-      let installed = await port.isAdmitted()
+      let installed = await atLaunch ? port.isAdmittedAtLaunch() : port.isAdmitted()
       guard let self, self.readGeneration[model] == generation else { return }
       self.reads[model] = nil
       self.setInstalled(installed, for: model)

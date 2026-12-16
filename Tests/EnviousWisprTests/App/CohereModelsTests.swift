@@ -25,6 +25,8 @@ struct CohereModelsTests {
   @MainActor
   final class FakeDelivery {
     var admitted = false
+    /// Complete files an app update left with an old marker.
+    var staleMarker = false
     var outcome: ModelDeliveryController.DeliveryOutcome = .admitted
     var removeSucceeds = true
     var events: [String] = []
@@ -33,6 +35,10 @@ struct CohereModelsTests {
       CohereModels.Port(
         isEnabled: { true },
         isAdmitted: { self.admitted },
+        isAdmittedAtLaunch: {
+          if self.staleMarker { self.admitted = true }
+          return self.admitted
+        },
         ensureAvailable: {
           self.events.append("download")
           if self.outcome == .admitted { self.admitted = true }
@@ -65,6 +71,15 @@ struct CohereModelsTests {
     #expect(await models.freshInstalled(.cohereSmall))
     #expect(await models.freshInstalled(.cohereLarge) == false)
     #expect(large.events.isEmpty && small.events.isEmpty, "reading never downloads")
+  }
+
+  @Test("a model an app update left with an old marker is ready again without a press")
+  func updateKeepsTheModel() async {
+    large.staleMarker = true
+    let models = makeModels()
+    #expect(await models.freshInstalled(.cohereLarge))
+    #expect(await models.freshInstalled(.cohereSmall) == false)
+    #expect(large.events.isEmpty)
   }
 
   @Test("a finished download reads as installed at once")

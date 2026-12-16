@@ -488,6 +488,16 @@ public actor ModelDeliveryController {
     return false
   }
 
+  /// #5414: an admitted cache whose marker no longer matches (an app update changed the manifest)
+  /// is checked once and admitted in place, without fetching. A cache with no marker is left
+  /// alone: Remove deletes the marker first, so a half-removed model never comes back here.
+  public func readmitMarkedCache(_ registration: DeliveryRegistration) async -> Bool {
+    let admission = admission(for: registration)
+    if admission.isAdmitted() { return true }
+    guard FileManager.default.fileExists(atPath: admission.markerURL.path) else { return false }
+    return await admitIfComplete(registration)
+  }
+
   /// The load-miss repair path (grounded r1 revision 7): identical pipeline
   /// with forced revalidation semantics; emits `validation_repair` with
   /// trigger `load_miss` when components were repaired.
@@ -631,6 +641,8 @@ public actor ModelDeliveryController {
 
   /// #5414: what a screen says about a download before it starts, from file sizes on disk.
   public struct DownloadEstimate: Equatable, Sendable {
+    /// The progress a resumed download starts from, on the first source's path.
+    public let resumeBytes: Int64
     /// Bytes of the model a stopped download left on disk, from either source.
     public let savedBytes: Int64
     /// The free bytes the preflight will ask for now: parts already saved, and files already in
@@ -646,6 +658,7 @@ public actor ModelDeliveryController {
     // An unsafe staging path is never read; the attempt itself refuses it.
     let safe = StagingSafety.isSafe(
       staging: staging, metadataDirectory: registration.metadataDirectory)
+    var resume: Int64 = 0
     var saved: Int64 = 0
     var needed: Int64 = 0
     for file in manifest.files {
@@ -660,11 +673,12 @@ public actor ModelDeliveryController {
       }
       let staged = ManifestFetchTask.stagedEstimate(
         of: file, sources: manifest.sources, in: staging)
+      resume += staged.logicalStaged
       saved += staged.saved
       needed += staged.diskNeeded
     }
     return DownloadEstimate(
-      savedBytes: saved,
+      resumeBytes: resume, savedBytes: saved,
       requiredBytes: Int64(Double(needed) * manifest.admission.headroomFactor))
   }
 

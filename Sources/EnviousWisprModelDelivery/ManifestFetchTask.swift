@@ -1287,20 +1287,21 @@ struct ManifestFetchTask {
   }
 
   /// `stagedAccounting` from file sizes alone, for a screen: a full-size staged file counts as
-  /// good without the hash. The controller's preflight stays the last word. `saved` is every
-  /// byte held for the file, from either kind of source: what a removal frees.
+  /// good without the hash. The controller's preflight stays the last word. `logicalStaged`
+  /// is the progress a resume starts from; `saved` is every byte held for the file, from either
+  /// kind of source: what a removal frees.
   static func stagedEstimate(
     of file: DeliveryManifest.File, sources: [DeliveryManifest.Source], in staging: URL
-  ) -> (saved: Int64, diskNeeded: Int64) {
+  ) -> (logicalStaged: Int64, saved: Int64, diskNeeded: Int64) {
     let wholeURL = staging.appendingPathComponent(file.resolvedInstallPath)
     let whole =
       isContained(wholeURL, in: staging) ? min(stagedSize(wholeURL), file.sizeBytes) : 0
     guard whole < file.sizeBytes, let parts = file.parts,
       sources.contains(where: { $0.deliversParts(of: file) })
-    else { return (whole, file.sizeBytes - whole) }
+    else { return (whole, whole, file.sizeBytes - whole) }
     let staged = stagedPartsAccounting(
       of: file, parts: parts, whole: whole, sources: sources, in: staging)
-    return (whole + staged.partStaged, staged.diskNeeded)
+    return (staged.logicalStaged, whole + staged.partStaged, staged.diskNeeded)
   }
 
   private static func stagedPartsAccounting(
