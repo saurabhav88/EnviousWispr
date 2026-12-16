@@ -28,7 +28,7 @@ enum SpeechModelPage {
     var unknown: Set<SpeechModelID> = []
     /// The locked dictation language (base code), nil on Automatic.
     var language: String? = nil
-    /// The locked language's name, already translated.
+    /// The locked language's name, already translated, for a sentence.
     var languageName: String = ""
     /// The model a "Download & use" holds until it loads (`EngineCoordinator.heldPick`).
     var heldPick: SpeechModelID? = nil

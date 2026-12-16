@@ -41,7 +41,7 @@ struct SetupSpeechScreen: View {
     SetupSpeech.numbersLanguage(language, macLanguage: SpeechModelTable.macLanguage)
   }
   private var numbersLanguageName: String {
-    LanguageCatalog.entry(for: numbersLanguage).displayName
+    LanguageCatalog.entry(for: numbersLanguage).nameInSentence
   }
 
   var body: some View {
@@ -321,7 +321,7 @@ struct SetupSpeechScreen: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, DesignSpacing.md)
         .padding(.bottom, DesignSpacing.xl)
-      HStack(spacing: DesignSpacing.md) {
+      HStack(alignment: .bottom, spacing: DesignSpacing.md) {
         Spacer(minLength: 0)
         Text(SpeechModelTable.accuracyHeading).frame(
           width: Layout.numberColumn, alignment: .trailing)
@@ -329,8 +329,10 @@ struct SetupSpeechScreen: View {
       }
       .font(.firstRunCaption)
       .foregroundStyle(Color.obTextSecondary)
-      .lineLimit(1)
+      .multilineTextAlignment(.trailing)
+      .lineLimit(2)  // "Tiempo de espera"
       .minimumScaleFactor(0.8)
+      .fixedSize(horizontal: false, vertical: true)
       .padding(.trailing, DesignSpacing.xxl)
       .padding(.bottom, DesignSpacing.xs)
       .accessibilityHidden(true)
@@ -382,6 +384,7 @@ struct SetupSpeechScreen: View {
             .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
         }
         .lineLimit(1)
+        .minimumScaleFactor(0.8)  // "Kann diesen Mac verlangsamen"
         .frame(maxWidth: .infinity, alignment: .leading)
         if let numbers = item.numbers {
           numberText(

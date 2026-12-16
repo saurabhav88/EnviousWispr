@@ -276,7 +276,7 @@ enum SpeechModelTable {
   /// Chinese, or "not tested" when no row has a figure for it.
   static func accuracyNote(language: String, rows: [Row]) -> String {
     let code = baseCode(language)
-    let name = LanguageCatalog.entry(for: code).displayName
+    let name = LanguageCatalog.entry(for: code).nameInSentence
     guard rows.contains(where: { $0.knows(code) && $0.errorPercent[code] != nil }) else {
       return String(
         localized: "Accuracy: we have not tested \(name) yet.",

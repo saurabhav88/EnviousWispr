@@ -245,6 +245,18 @@ struct DictationLanguageChoiceTests {
     #expect(models(.parakeet).languageCount(of: .whisper) == "99+ languages")
   }
 
+  @Test("a language name inside a Spanish or French sentence starts with a small letter")
+  func nameInSentence() {
+    let uk = LanguageCatalog.Entry(
+      code: "en-gb", nativeName: "English (UK)", verbatimEnglishName: "English (UK)",
+      displayName: "Inglés (Reino Unido)")
+    #expect(uk.nameInSentence(interface: "es") == "inglés (Reino Unido)")
+    #expect(uk.nameInSentence(interface: "es-419") == "inglés (Reino Unido)")
+    #expect(uk.nameInSentence(interface: "fr") == "inglés (Reino Unido)")
+    #expect(uk.nameInSentence(interface: "de") == "Inglés (Reino Unido)")
+    #expect(LanguageCatalog.entry(for: "hi").nameInSentence(interface: "en") == "Hindi")
+  }
+
   // MARK: - Lock options by model
 
   @Test("knows reads each model's family codes: two Cohere sizes agree, Whisper knows all")

@@ -65,7 +65,7 @@ struct LanguageNeedsModelPrompt: Identifiable {
       $0 != models.inUse && LanguageLockOptions.knows($0, language.lockCode)
     }
     guard !knowing.isEmpty else { return nil }
-    let lang = language.displayName
+    let lang = language.nameInSentence
     let use = models.name(models.inUse)
     let onMac = knowing.first { models.installed.contains($0) }
     let first = String(

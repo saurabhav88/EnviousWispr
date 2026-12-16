@@ -72,7 +72,8 @@ struct SpeechEngineSettingsView: View {
     if case .locked(let locked) = settings.languageMode {
       code = locked
       languageName =
-        LanguageCatalog.entry(forLockedCode: locked, spelling: settings.englishSpelling).displayName
+        LanguageCatalog.entry(forLockedCode: locked, spelling: settings.englishSpelling)
+        .nameInSentence
     }
     return SpeechModelPage.Facts(
       rows: SpeechModelTable.rows(

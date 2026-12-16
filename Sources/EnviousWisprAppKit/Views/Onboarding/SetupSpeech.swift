@@ -57,10 +57,10 @@ enum SetupSpeech {
     SpeechModelTable.sizeText(bytes: downloadBytes(model, parakeetModel: parakeetModel))
   }
 
-  /// The chosen language's name in the interface language, or nil under Auto or before a pick.
+  /// The chosen language's name in the interface language, for a sentence, or nil under Auto or before a pick.
   static func languageName(_ language: LanguageMode?) -> String? {
     guard case .locked(let code)? = language else { return nil }
-    return LanguageCatalog.entry(for: code).displayName
+    return LanguageCatalog.entry(for: code).nameInSentence
   }
 
   /// The language the numbers are for: the locked language, or on Automatic the Mac's.

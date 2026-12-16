@@ -377,20 +377,26 @@ struct SpeechModelChoiceList<Footer: View>: View {
   }
 
   private var columnsHeader: some View {
-    HStack(spacing: SpeechModelChoice.Layout.columnGap) {
+    HStack(alignment: .bottom, spacing: SpeechModelChoice.Layout.columnGap) {
       Spacer(minLength: 0)
-      // A heading wider than its column runs left into the free space, never cut off.
+      // A wider accuracy heading runs left into the free space. The wait heading has the
+      // accuracy heading there, so it takes a second line ("Tiempo de espera").
       Text(SpeechModelTable.accuracyHeading)
+        .lineLimit(1)
         .fixedSize()
         .frame(width: numberWidth, alignment: .trailing)
       Text(SpeechModelTable.waitHeading)
-        .fixedSize()
-        .frame(width: numberWidth, alignment: .trailing)
+        .multilineTextAlignment(.trailing)
+        .lineLimit(2)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(
+          width: numberWidth + SpeechModelChoice.Layout.columnGap / 2, alignment: .trailing
+        )
+        .padding(.leading, -SpeechModelChoice.Layout.columnGap / 2)
       Color.clear.frame(width: trailingWidth, height: 0)
     }
     .font(.stBody)
     .foregroundStyle(Color.stTextBody)
-    .lineLimit(1)
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.top, SettingsPR1Layout.rowPaddingV)
     .padding(.bottom, SettingsPR1Layout.rowPaddingV / 2)
