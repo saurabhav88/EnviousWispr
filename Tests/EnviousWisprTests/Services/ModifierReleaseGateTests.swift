@@ -15,7 +15,9 @@ import os
 /// instead of pasting, or the app releases a Control or Option a person, Voice Control or Sticky
 /// Keys is holding.
 ///
-/// Time is a fake clock that the gate's own `sleep` advances, so no test waits on a wall clock.
+/// Time is a fake clock that the gate's own `sleep` advances, so no test waits on a wall clock. A
+/// test where a paste waits while a clear runs counts both tasks (`Rig.join`), and fake time moves
+/// only while both sleep (#5362).
 @Suite(.tags(.productOutcome), .timeLimit(.minutes(1)))
 struct ModifierReleaseGateTests {
 
@@ -70,6 +72,12 @@ struct ModifierReleaseGateTests {
     let installed: OSAllocatedUnfairLock<(ingress: KeyboardListenerIngress, installation: UInt64)>
     var ingress: KeyboardListenerIngress { installed.withLock { $0.ingress } }
     var installation: UInt64 { installed.withLock { $0.installation } }
+    /// The tasks that share fake time, and the sleeping ones with their wake times.
+    struct Sleepers: Sendable {
+      var tasks = 1
+      var asleep: [(wake: TimeInterval, sleeper: CheckedContinuation<Void, Never>)] = []
+    }
+    let sleepers = OSAllocatedUnfairLock(initialState: Sleepers())
     let gate: ModifierReleaseGate
 
     @MainActor init(modifiers: NSEvent.ModifierFlags = [.control]) {
@@ -98,6 +106,7 @@ struct ModifierReleaseGateTests {
       let polls = self.polls
       let fakeNow = self.fakeNow
       let onPoll = self.onPoll
+      let sleepers = self.sleepers
       gate = ModifierReleaseGate(
         environment: ModifierReleaseGate.Environment(
           live: { _ in
@@ -158,15 +167,65 @@ struct ModifierReleaseGateTests {
           },
           now: { fakeNow.withLock { $0 } },
           sleep: { interval in
-            fakeNow.withLock { $0 += interval }
+            await withCheckedContinuation { sleeper in
+              let wake = fakeNow.withLock { $0 } + interval
+              sleepers.withLock { $0.asleep.append((wake, sleeper)) }
+              Self.wakeNext(sleepers, fakeNow)
+            }
             let poll = polls.withLock { p -> Int in
               p += 1
               return p
             }
             onPoll.withLock { $0 }?(poll)
-            await Task.yield()
           },
           nonce: { 7 }))
+    }
+
+    /// Once every counted task sleeps, moves fake time to the earliest wake and wakes that one
+    /// task. Before #5362 each sleep moved time by itself, so on a loaded Mac the paste's polls
+    /// could use up its whole wait before the clear had run.
+    private static func wakeNext(
+      _ sleepers: OSAllocatedUnfairLock<Sleepers>, _ fakeNow: OSAllocatedUnfairLock<TimeInterval>
+    ) {
+      let next = sleepers.withLock { s -> CheckedContinuation<Void, Never>? in
+        guard s.asleep.count >= s.tasks,
+          let first = s.asleep.indices.min(by: { s.asleep[$0].wake < s.asleep[$1].wake })
+        else { return nil }
+        let (wake, sleeper) = s.asleep.remove(at: first)
+        fakeNow.withLock { $0 = max($0, wake) }
+        return sleeper
+      }
+      next?.resume()
+    }
+
+    /// One more task shares fake time. Call it before that task starts.
+    func join() {
+      sleepers.withLock { $0.tasks += 1 }
+      Task { [weak self] in
+        // deadline-fallback: a counted task that ended without `leave` would hang the suite.
+        try? await Task.sleep(for: .seconds(30))
+        guard let self else { return }
+        let stuck = sleepers.withLock { s -> Bool in
+          if s.asleep.isEmpty { return false }
+          s.tasks = 0
+          return true
+        }
+        guard stuck else { return }
+        Issue.record("Rig.join: fake time stood still for 30 s; a counted task never left")
+        Self.wakeNext(sleepers, fakeNow)
+      }
+    }
+
+    /// A counted task is done with fake time.
+    func leave() {
+      sleepers.withLock { $0.tasks -= 1 }
+      Self.wakeNext(sleepers, fakeNow)
+    }
+
+    /// Runs one counted task and leaves when it ends.
+    func counted<T: Sendable>(_ body: @Sendable () async -> T) async -> T {
+      defer { leave() }
+      return await body()
     }
 
     /// A helper's chord: Control-flagged down and up with no modifier event; it sets Control in
@@ -416,8 +475,11 @@ struct ModifierReleaseGateTests {
     let rig = Rig()
     rig.helperChord(down: 10, up: 10.005)
     let press = Self.ordinaryPress(rig)
-    async let keyUp = rig.gate.clear(press)
-    async let paste = rig.gate.awaitReceipt(for: press.token, mayRetry: true)
+    rig.join()
+    async let keyUp = rig.counted { await rig.gate.clear(press) }
+    async let paste = rig.counted {
+      await rig.gate.awaitReceipt(for: press.token, mayRetry: true)
+    }
     let (fromKeyUp, fromPaste) = await (keyUp, paste)
     #expect(fromKeyUp == .confirmed([.control]))
     #expect(fromPaste == .confirmed([.control]))
@@ -431,14 +493,17 @@ struct ModifierReleaseGateTests {
     let board = NSPasteboard.withUniqueName()
     let cascade = PasteCascadeExecutor(
       pasteboard: board, policy: .baseline, revealPatience: nil,
-      chordModifierClear: { await rig.gate.awaitReceipt(for: $0, mayRetry: true) })
+      chordModifierClear: { token in
+        await rig.counted { await rig.gate.awaitReceipt(for: token, mayRetry: true) }
+      })
     var request = PasteDeliveryRequest(
       legacyText: "Sarah ", repairedText: nil, caretContext: nil,
       candidateDeletesDictatedText: false, targetApp: nil, targetElement: nil,
       targetElementIsRetried: false, restoreClipboardAfterPaste: false,
       keepDictationsOutOfClipboardHistory: false, terminalBudget: nil)
     request.stopToken = press.token
-    async let keyUp = rig.gate.clear(press)
+    rig.join()
+    async let keyUp = rig.counted { await rig.gate.clear(press) }
     async let delivered = cascade.deliver(request)
     let (fromKeyUp, result) = await (keyUp, delivered)
     #expect(fromKeyUp == .confirmed([.control]))
@@ -454,7 +519,12 @@ struct ModifierReleaseGateTests {
     let press = Self.ordinaryPress(rig)
     // The Carbon release arrives while the paste waits.
     rig.onPoll.withLock {
-      $0 = { poll in if poll == 3 { Task.detached { await rig.gate.clear(press) } } }
+      $0 = { poll in
+        if poll == 3 {
+          rig.join()
+          Task.detached { await rig.counted { await rig.gate.clear(press) } }
+        }
+      }
     }
     #expect(await rig.gate.awaitReceipt(for: press.token, mayRetry: true) == .confirmed([.control]))
     #expect(rig.postCount == 1)
@@ -499,10 +569,12 @@ struct ModifierReleaseGateTests {
         }
       }
     }
-    async let keyUp = rig.gate.clear(press)
+    rig.join()
+    async let keyUp = rig.counted { await rig.gate.clear(press) }
     let joined = await rig.gate.awaitReceipt(for: press.token, mayRetry: true)
     #expect(joined == nil)
     #expect(rig.gate.receipt(for: press) == nil, "the clear was still running")
+    rig.leave()
     #expect(await keyUp == .unconfirmed([.control]))
     #expect(rig.postCount == 1)
   }
@@ -515,12 +587,15 @@ struct ModifierReleaseGateTests {
       let join = OSAllocatedUnfairLock<Task<ModifierReleaseGate.Receipt?, Never>?>(
         initialState: nil)
       let upSent = OSAllocatedUnfairLock(initialState: false)
+      let retryIsNext = OSAllocatedUnfairLock(initialState: false)
+      let retryPosted = OSAllocatedUnfairLock(initialState: false)
       // The paste joins halfway through the key-up clear's wait; the listener's up arrives only
       // after that wait ran out (L12).
       rig.onPoll.withLock {
         $0 = { _ in
           let now = rig.fakeNow.withLock { $0 }
           if now >= 0.1, join.withLock({ $0 }) == nil {
+            rig.join()
             join.withLock {
               $0 = Task.detached {
                 await rig.gate.awaitReceipt(for: press.token, mayRetry: mayRetry)
@@ -531,9 +606,21 @@ struct ModifierReleaseGateTests {
             upSent.withLock { $0 = true }
             rig.key(false, at: 10.005)
           }
+          // This wake is the paste's, about to start the retry: count the retry before it runs,
+          // and let it leave once its receipt is in.
+          if retryIsNext.withLock({ $0 }) {
+            retryIsNext.withLock { $0 = false }
+            rig.join()
+          }
+          if rig.postCount == 1, !retryPosted.withLock({ $0 }) {
+            retryPosted.withLock { $0 = true }
+            Task.detached { await rig.counted { await rig.gate.clear(press) } }
+          }
         }
       }
       #expect(await rig.gate.clear(press) == .none)
+      retryIsNext.withLock { $0 = mayRetry }
+      rig.leave()
       let joined = await join.withLock { $0 }?.value
       #expect(joined == (mayRetry ? .confirmed([.control]) : nil))
       #expect(rig.postCount == (mayRetry ? 1 : 0))
