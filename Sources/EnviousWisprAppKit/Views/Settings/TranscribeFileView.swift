@@ -809,7 +809,8 @@ struct TranscribeFileView: View {
     }
     // Only the page and its step bar are Settings search places: the list registers no place
     // (no `mapID`) and the language row is exempt.
-    .onChange(of: fileModelReadySet(facts)) { _, ready in
+    // `initial`: a download may land while another step or page is on screen.
+    .onChange(of: fileModelReadySet(facts), initial: true) { _, ready in
       if let pick = coordinator.downloadPick, ready.contains(pick) {
         coordinator.noteModelInstalled(pick)
       }

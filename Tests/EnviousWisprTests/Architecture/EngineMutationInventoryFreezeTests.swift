@@ -640,7 +640,25 @@ import Testing
     // #3546: the sink and the run's inference observation are now both plain arguments.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "transcribe",
-      text: "let result = try await transcribe(",
+      text: "result = try await transcribe(",
+      classification: .structurallySafe),
+    // #5414: a file whose model is not dictation's runs on its own copy, loaded and unloaded
+    // inside the claim this coordinator holds (`runOnCopy`); dictation's engine is never asked.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "load",
+      text: "try await copy.engines.load(copy.selection)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "transcribe",
+      text: "result = try await copy.engines.transcribe(",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "unload",
+      text: "await copy.engines.unload()",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/FileImportCoordinator.swift", matcher: "unload",
+      text: "await copy.engines.unload()",
       classification: .structurallySafe),
     // Not a call at all: the initializer storing the injected closure. Matched
     // because the scanner reads NAMES, which is the right trade — a scanner that
