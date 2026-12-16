@@ -116,9 +116,11 @@ struct SetupAdviceConsumerTests {
   @Test("the speech badge follows the language: Parakeet for English, Whisper for Japanese")
   func speechBadgeFollowsTheLanguage() {
     let english = SetupAdvice.recommendation(
-      languageMode: .locked("en"), capabilities: LanguageLockOptions.speechCapabilities)
+      languageMode: .locked("en"), capabilities: LanguageLockOptions.speechCapabilities,
+      isOffered: { $0.family != .cohere })
     let japanese = SetupAdvice.recommendation(
-      languageMode: .locked("ja"), capabilities: LanguageLockOptions.speechCapabilities)
+      languageMode: .locked("ja"), capabilities: LanguageLockOptions.speechCapabilities,
+      isOffered: { $0.family != .cohere })
     #expect(english.speech == .parakeet)
     #expect(japanese.speech == .whisper)
   }
@@ -128,7 +130,8 @@ struct SetupAdviceConsumerTests {
   @Test("Greek is recommended Whisper, and a Greek lock on Parakeet stays honoured")
   func greekAdvicePointsToWhisperWithoutTouchingTheLock() throws {
     let greek = SetupAdvice.recommendation(
-      languageMode: .locked("el"), capabilities: LanguageLockOptions.speechCapabilities)
+      languageMode: .locked("el"), capabilities: LanguageLockOptions.speechCapabilities,
+      isOffered: { $0.family != .cohere })
     #expect(greek.speech == .whisper)
     // Auto takes the language from the Mac: a Greek Mac is pointed to Whisper too.
     let greekMac = MacProfile(

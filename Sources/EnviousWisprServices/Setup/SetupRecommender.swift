@@ -12,23 +12,28 @@ public struct SpeechLanguageCapabilities: Sendable, Equatable {
   public let parakeet: Set<String>
   /// Base language codes Whisper transcribes; nil means no restriction.
   public let whisper: Set<String>?
+  /// Base language codes the Cohere models transcribe. Empty means the caller did not pass them,
+  /// so no rule that names the "cohere" set can match.
+  public let cohere: Set<String>
 
-  public init(parakeet: Set<String>, whisper: Set<String>?) {
+  public init(parakeet: Set<String>, whisper: Set<String>?, cohere: Set<String> = []) {
     self.parakeet = parakeet
     self.whisper = whisper
+    self.cohere = cohere
   }
 
   func contains(_ code: String, in set: String) -> Bool {
     switch set {
     case "parakeet": return parakeet.contains(code)
     case "whisper": return whisper.map { $0.contains(code) } ?? true
+    case "cohere": return cohere.contains(code)
     default: return false
     }
   }
 
   /// True when any engine transcribes `code`.
   func supportsAny(_ code: String) -> Bool {
-    parakeet.contains(code) || (whisper.map { $0.contains(code) } ?? true)
+    parakeet.contains(code) || cohere.contains(code) || (whisper.map { $0.contains(code) } ?? true)
   }
 }
 
@@ -38,8 +43,8 @@ public struct SetupRecommendation: Sendable, Equatable {
   public let languageMode: LanguageMode
   /// The Mac's language to offer first on the Language screen, when an engine can transcribe it.
   public let suggestedLanguage: String?
-  /// The speech engine to recommend.
-  public let speech: ASRBackendType
+  /// The speech model to recommend.
+  public let speech: SpeechModelID
   /// The rule identifier of the recommended local polish model ("eg1.mini").
   public let polishPrimary: String
   /// The two AI polish cards, in screen order.
@@ -80,7 +85,8 @@ public struct SetupRecommendation: Sendable, Equatable {
 package enum SetupRecommender {
   package static func recommend(
     profile: MacProfile, rules: SetupRules, languageMode: LanguageMode,
-    capabilities: SpeechLanguageCapabilities
+    capabilities: SpeechLanguageCapabilities,
+    isOffered: (SpeechModelID) -> Bool = { $0.family != .cohere }
   ) -> SetupRecommendation {
     let suggested = profile.primaryMacLanguageCode.flatMap {
       capabilities.supportsAny($0) ? $0 : nil
@@ -111,8 +117,16 @@ package enum SetupRecommender {
       table.first { matches($0.when, primary: primary) }?.pick ?? table[table.count - 1].pick
     }
 
-    let speechPick = first(rules.speechChoice)
-    let speech = SetupRules.registeredSpeech[speechPick] ?? .parakeet
+    // A row whose model this Mac does not offer (Cohere on macOS 14) is skipped, so the file never
+    // encodes the OS. The shipped table ends with Whisper, which every Mac offers; the fallback
+    // below is only for a table whose own last row is not offered.
+    var speech = SpeechModelID.whisper
+    for row in rules.speechChoice where matches(row.when) {
+      if let model = SetupRules.registeredSpeech[row.pick], isOffered(model) {
+        speech = model
+        break
+      }
+    }
     let primary = first(rules.polishPrimary)
     let cards: [SetupRecommendation.PolishCard]
     if profile.appleIntelligence == .available {
@@ -165,13 +179,17 @@ public enum SetupAdvice {
     freeDiskBytes: { nil }, systemLanguages: MacProfileReader.live.systemLanguages)
 
   /// The full recommendation for this Mac.
+  ///
+  /// `isOffered` says whether this Mac offers a model; its live value is `CohereModels.isOffered`
+  /// for the Cohere models (Services cannot import AppKit). It has no default here, so a caller
+  /// cannot forget it.
   public static func recommendation(
     languageMode: LanguageMode, appleIntelligence: AppleIntelligenceSetupState = .unavailable,
-    capabilities: SpeechLanguageCapabilities
+    capabilities: SpeechLanguageCapabilities, isOffered: (SpeechModelID) -> Bool
   ) -> SetupRecommendation {
     SetupRecommender.recommend(
       profile: adviceProfile(appleIntelligence: appleIntelligence), rules: activeRules,
-      languageMode: languageMode, capabilities: capabilities)
+      languageMode: languageMode, capabilities: capabilities, isOffered: isOffered)
   }
 
   /// The recommended EG-1 size. It depends only on memory and the dictation language, never on
@@ -184,14 +202,16 @@ public enum SetupAdvice {
   /// (`EGOneSizeResolution`), and labels a card "Best for this Mac". Automatic language detection
   /// counts as English, so the 8 GB default stays Micro (rules row `lockedNonEnglish`).
   public static func recommendedEGOneSize(languageMode: LanguageMode) -> EGOneSize {
-    egOneSize(of: recommendation(languageMode: languageMode, capabilities: .polishOnly).polishPrimary)
+    egOneSize(of: recommendation(
+      languageMode: languageMode, capabilities: .polishOnly, isOffered: { _ in true }).polishPrimary)
   }
 
   /// The polish provider Setup preselects: the provider of the preselected card (EG-1 under the
   /// approved rules, D1/D2). Read by the provider "Recommended" label and the fresh-install
   /// default.
   public static func recommendedPolishProvider(languageMode: LanguageMode = .auto) -> LLMProvider {
-    let advice = recommendation(languageMode: languageMode, capabilities: .polishOnly)
+    let advice = recommendation(
+      languageMode: languageMode, capabilities: .polishOnly, isOffered: { _ in true })
     let preselected = advice.polishCards.first { $0.preselected }?.model ?? advice.polishPrimary
     return SetupRules.registeredPolish[preselected]?.provider ?? .egOne
   }

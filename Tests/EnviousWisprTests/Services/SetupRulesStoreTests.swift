@@ -115,6 +115,17 @@ struct SetupRulesStoreTests {
       directory: folder.url, bundledData: { bundled }, transport: site.send, now: { clock.now })
   }
 
+  @Test("the store reads the second address and its own cache names, never the first file's")
+  func secondAddressAndNames() {
+    #expect(SetupRulesEndpoints.rules.absoluteString == "https://enviouswispr.com/setup-rules-2.json")
+    #expect(
+      SetupRulesEndpoints.signature.absoluteString
+        == "https://enviouswispr.com/setup-rules-2.json.sig")
+    #expect(Document.cacheFileName == "setup-rules-2-signed.json")
+    #expect(Document.attemptFileName == "setup-rules-2-attempt.json")
+    #expect(Document.bundledURL?.lastPathComponent == "setup-rules-2.json")
+  }
+
   // MARK: - Accepting signed, newer rules
 
   @Test("a signed higher revision is accepted, cached, and still in force after a relaunch")

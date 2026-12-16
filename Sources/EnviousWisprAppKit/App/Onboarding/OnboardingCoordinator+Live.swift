@@ -59,7 +59,8 @@ extension OnboardingCoordinator.Dependencies {
     let recommendation = { (language: LanguageMode?) in
       SetupAdvice.recommendation(
         languageMode: language ?? settings.languageMode, appleIntelligence: appleIntelligence(),
-        capabilities: LanguageLockOptions.speechCapabilities)
+        capabilities: OnboardingLiveMapping.speechCapabilities,
+        isOffered: { $0.family != .cohere || CohereModels.isOffered })
     }
     return Self(
       downloads: OnboardingDownloads(
@@ -308,10 +309,29 @@ enum OnboardingLiveMapping {
     return choices
   }
 
+  /// TEMPORARY BOUNDARY (#5414 chunk 5E): Setup's screens, coordinator and downloads still hold
+  /// two engines, so the recommender's model becomes a Setup engine here. A Cohere suggestion
+  /// becomes what Setup suggested before Cohere: the Cohere row comes after Parakeet's in the
+  /// rules, so a Cohere pick means Parakeet does not speak the language, and today's answer there
+  /// is Whisper. The Setup-screens writer deletes this function and `speechCapabilities` below
+  /// once Setup handles `SpeechModelID`.
+  static func setupEngine(for model: SpeechModelID) -> ASRBackendType {
+    model.family == .cohere ? .whisper : model.family
+  }
+
+  /// The engines' languages for advice, plus Cohere's (`LanguageLockOptions.speechCapabilities`
+  /// does not carry them yet).
+  static var speechCapabilities: SpeechLanguageCapabilities {
+    let base = LanguageLockOptions.speechCapabilities
+    return SpeechLanguageCapabilities(
+      parakeet: base.parakeet, whisper: base.whisper, cohere: CohereLanguages.codes)
+  }
+
   /// The advice a Setup visit holds, every field from this one read (plan M71, M77).
   static func recommended(_ advice: SetupRecommendation) -> OnboardingRecommended {
     OnboardingRecommended(
-      speech: advice.speech, polish: preselectedPolish(advice), rulesVersion: advice.rulesVersion,
+      speech: setupEngine(for: advice.speech), polish: preselectedPolish(advice),
+      rulesVersion: advice.rulesVersion,
       polishCards: advice.polishCards, appleIntelligence: advice.appleIntelligence)
   }
 

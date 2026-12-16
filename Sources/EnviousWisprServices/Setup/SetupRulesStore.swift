@@ -10,7 +10,7 @@ package protocol SetupRulesSigningKey: Sendable {
   static var publicKeyBase64: String { get }
 }
 
-/// The key that signs the published `setup-rules.json` (private half in Secret Manager as
+/// The key that signs the published `setup-rules-2.json` (private half in Secret Manager as
 /// `setup-rules-signing-key`; signing tool `scripts/setup-rules/sign.py`).
 package enum PinnedSetupRulesKey: SetupRulesSigningKey {
   package static let publicKeyBase64 = SetupRulesSignature.pinnedPublicKeyBase64
@@ -60,8 +60,8 @@ package struct SignedSetupRules<Key: SetupRulesSigningKey>: RemoteRulesDocument 
 
   package static var endpoint: URL { SetupRulesEndpoints.rules }
   package static var signatureEndpoint: URL? { SetupRulesEndpoints.signature }
-  package static var cacheFileName: String { "setup-rules-signed.json" }
-  package static var attemptFileName: String { "setup-rules-attempt.json" }
+  package static var cacheFileName: String { "setup-rules-2-signed.json" }
+  package static var attemptFileName: String { "setup-rules-2-attempt.json" }
   /// Rules are a few kilobytes; 64 KB leaves room without allowing anything large.
   package static var maximumBytes: Int { 64 * 1024 }
   /// 64 bytes as base64 is 88 characters; the cap allows a trailing newline.
@@ -70,7 +70,7 @@ package struct SignedSetupRules<Key: SetupRulesSigningKey>: RemoteRulesDocument 
   /// JSON, so a payload at `maximumBytes` must still read back after a relaunch.
   package static var maximumCacheBytes: Int { (maximumBytes * 4) / 3 + 4 * 1024 }
   package static var bundledURL: URL? {
-    Bundle.module.url(forResource: "setup-rules", withExtension: "json")
+    Bundle.module.url(forResource: SetupRules.bundledResourceName, withExtension: "json")
   }
   /// Neither the bundle nor the cache held valid rules: B1's compiled copy.
   package static var empty: SignedSetupRules {
@@ -114,8 +114,9 @@ package struct SignedSetupRules<Key: SetupRulesSigningKey>: RemoteRulesDocument 
 /// The published addresses (plan §3.2).
 package enum SetupRulesEndpoints {
   // swiftlint:disable force_unwrapping
-  package static let rules = URL(string: "https://enviouswispr.com/setup-rules.json")!
-  package static let signature = URL(string: "https://enviouswispr.com/setup-rules.json.sig")!
+  // The second address (#5414): apps before it read `setup-rules.json`, which stays as it is.
+  package static let rules = URL(string: "https://enviouswispr.com/setup-rules-2.json")!
+  package static let signature = URL(string: "https://enviouswispr.com/setup-rules-2.json.sig")!
   // swiftlint:enable force_unwrapping
 }
 
@@ -150,7 +151,7 @@ package struct SetupRulesCacheUnit: Codable, Equatable, Sendable {
 /// the last good signed download, then B1's compiled copy.
 package enum SetupRulesStore {
   package static let live = RemoteRulesStore<SignedSetupRules<PinnedSetupRulesKey>>.live(
-    directoryName: "SetupRules")
+    directoryName: "SetupRules2")
   /// The rules in force for the app's synchronous readers (`SetupAdvice`).
   package static let inForce = SetupRulesHolder(store: live)
 }

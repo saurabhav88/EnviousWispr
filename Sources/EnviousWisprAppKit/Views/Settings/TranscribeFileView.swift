@@ -826,8 +826,9 @@ struct TranscribeFileView: View {
   /// processing choices are never replaced by advice.
   private var recommendedSpeech: ASRBackendType {
     SetupAdvice.recommendation(
-      languageMode: settings.languageMode, capabilities: LanguageLockOptions.speechCapabilities
-    ).speech
+      languageMode: settings.languageMode, capabilities: LanguageLockOptions.speechCapabilities,
+      isOffered: { $0.family != .cohere || CohereModels.isOffered }
+    ).speech.family
   }
 
   private var recommendedPolishProvider: LLMProvider {

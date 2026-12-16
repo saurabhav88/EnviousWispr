@@ -21,6 +21,13 @@ struct SetupRecommenderTests {
     parakeet: ["en", "de", "fr", "es", "it", "nl", "pt", "pl"],
     whisper: ["en", "de", "fr", "es", "it", "nl", "pt", "pl", "hi", "ja"])
 
+  /// Cohere speaks these (a fixture, as for the other engines). Parakeet's set stays Europe, so
+  /// Greek (not in it, as the live advice excludes it) and the Asian languages fall to Cohere.
+  static let cohereCaps = SpeechLanguageCapabilities(
+    parakeet: ["en", "de", "fr", "es", "it", "nl", "pt", "pl"],
+    whisper: nil,
+    cohere: ["ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"])
+
   static func profile(
     memory: Int, afm: AppleIntelligenceSetupState = .unavailable, languages: [String] = ["en-US"],
     macOS: Int = 26
@@ -128,6 +135,56 @@ struct SetupRecommenderTests {
     #expect(french.speech == .parakeet)
   }
 
+  @Test(
+    "Greek, Arabic, Japanese, Korean, Vietnamese and Chinese get Cohere Large from 16 GB and Small below",
+    arguments: ["el", "ar", "ja", "ko", "vi", "zh"])
+  func coherePicks(code: String) throws {
+    let rules = try SetupRules.bundled()
+    func pick(_ memory: Int) -> SpeechModelID {
+      SetupRecommender.recommend(
+        profile: Self.profile(memory: memory), rules: rules, languageMode: .locked(code),
+        capabilities: Self.cohereCaps, isOffered: { _ in true }
+      ).speech
+    }
+    #expect(pick(16) == .cohereLarge)
+    #expect(pick(32) == .cohereLarge)
+    #expect(pick(12) == .cohereSmall)
+    #expect(pick(8) == .cohereSmall)
+  }
+
+  @Test("European languages keep Parakeet and Hindi keeps Whisper, with Cohere offered")
+  func othersAsToday() throws {
+    let rules = try SetupRules.bundled()
+    func pick(_ code: String) -> SpeechModelID {
+      SetupRecommender.recommend(
+        profile: Self.profile(memory: 16), rules: rules, languageMode: .locked(code),
+        capabilities: Self.cohereCaps, isOffered: { _ in true }
+      ).speech
+    }
+    for code in ["en", "de", "fr"] { #expect(pick(code) == .parakeet) }
+    #expect(pick("hi") == .whisper)
+  }
+
+  @Test("a Mac that does not offer Cohere never gets it, for any language")
+  func noCohereWhereNotOffered() throws {
+    let rules = try SetupRules.bundled()
+    for code in Self.cohereCaps.cohere.union(["hi"]) {
+      for memory in [8, 16, 64] {
+        let speech = SetupRecommender.recommend(
+          profile: Self.profile(memory: memory, macOS: 14), rules: rules,
+          languageMode: .locked(code), capabilities: Self.cohereCaps,
+          isOffered: { $0.family != .cohere }
+        ).speech
+        #expect(speech.family != .cohere, "\(code) at \(memory) GiB")
+      }
+    }
+    // And a Greek lock there lands on Whisper, as it did before Cohere.
+    let greek = SetupRecommender.recommend(
+      profile: Self.profile(memory: 16, macOS: 14), rules: rules, languageMode: .locked("el"),
+      capabilities: Self.cohereCaps, isOffered: { $0.family != .cohere })
+    #expect(greek.speech == .whisper)
+  }
+
   @Test("a Hindi Mac under Auto is recommended Whisper, which speaks Hindi")
   func hindiMacGetsWhisper() throws {
     let a = try Self.advice(Self.profile(memory: 16, languages: ["hi-IN"]))
@@ -174,7 +231,7 @@ struct SetupRecommenderTests {
   func carriesRevision() throws {
     let a = try Self.advice(Self.profile(memory: 16))
     #expect(a.rulesRevision == 1)
-    #expect(a.rulesVersion == "2026.11.12")
+    #expect(a.rulesVersion == "2026.12.16")
   }
 
   /// G3: re-ranking registered models is a rules edit, with no Swift change.
