@@ -294,7 +294,7 @@ struct ChatGPTSignInCoordinatorTests {
   }
 
   @Test(
-    "turning on plan use with the wrong account keeps asking for the account in use",
+    "turning on plan use asks for the account in use again after a wrong account or Cancel",
     .timeLimit(.minutes(1)))
   func planUseKeepsTheAccount() async throws {
     let openAI = try await OpenAI(signedOut: false)
@@ -307,6 +307,10 @@ struct ChatGPTSignInCoordinatorTests {
     #expect(world.reports == ["account_mismatch reauth"])
     world.coordinator.retry()
     await Self.wait(world) { $0.opened.count == 2 }
+    #expect(Self.field("client_id", of: try #require(world.opened.last)) == "client-a")
+    world.coordinator.cancel()
+    world.coordinator.start(.turnOnPlanUse)
+    await Self.wait(world) { $0.opened.count == 3 }
     #expect(Self.field("client_id", of: try #require(world.opened.last)) == "client-a")
     world.coordinator.cancel()
   }

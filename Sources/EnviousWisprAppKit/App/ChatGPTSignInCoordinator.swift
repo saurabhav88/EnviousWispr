@@ -200,15 +200,10 @@ final class ChatGPTSignInCoordinator {
       savedRegistrationFailed = false
       phase = .idle
       dependencies.showSettings()
-    case .cancelled:
-      savedRegistrationFailed = kind == "reauth"
-      phase = .idle
-    case .notFinished, .exchangeFailed, .identityRefused, .accountMismatch:
-      // "Turn on plan use" is about the account in use: another account's answer must not let the
-      // next try replace it.
-      let keepsAccount = purpose == .turnOnPlanUse && outcome == .accountMismatch
-      savedRegistrationFailed = kind == "reauth" && !keepsAccount
-      phase = .failed
+    case .cancelled, .notFinished, .exchangeFailed, .identityRefused, .accountMismatch:
+      // "Turn on plan use" is about the account in use, so its next try never asks for another.
+      savedRegistrationFailed = purpose == .signIn && kind == "reauth"
+      phase = outcome == .cancelled ? .idle : .failed
     }
   }
 
