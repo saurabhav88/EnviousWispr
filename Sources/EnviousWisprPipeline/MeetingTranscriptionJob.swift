@@ -145,6 +145,9 @@ package final class MeetingTranscriptionJob {
     /// Ranges (track timeline samples) whose piece failed twice: words missing there, not
     /// silence.
     package let failedRanges: [MeetingTrackKind: [Range<Int>]]
+    /// #5414: pieces whose decode stopped before the end of their audio and kept the text it had,
+    /// pieces taken from a checkpoint included. Successes, so never in `failedPieces`.
+    package var stoppedEarlyPieces: Int = 0
     /// Pieces taken from a checkpoint instead of being transcribed again.
     package let resumedPieces: Int
     /// Checkpoint saves that failed (the previous checkpoint stayed).
@@ -584,6 +587,7 @@ package final class MeetingTranscriptionJob {
       composition: composition, speakerOutcomes: outcomes,
       forcedCuts: all.filter(\.forcedCut).count,
       failedPieces: all.filter(\.isFailed).count, failedRanges: failedRanges,
+      stoppedEarlyPieces: all.filter { $0.stoppedEarly != nil }.count,
       resumedPieces: resumedAtStart == 0 ? 0 : min(resumedAtStart, all.count),
       checkpointSaveFailures: saveFailures, yieldCount: yieldCount,
       processingSeconds: Date().timeIntervalSince(started),
@@ -810,7 +814,8 @@ package final class MeetingTranscriptionJob {
           estimatedEndAnchorStartMs: $0.estimatedEndAnchorStartMs)
       },
       segments: owned.flatMap(Self.storedSegments), speechPreparation: owned?.speechPreparation,
-      wordEndsEstimatedFromNextOnset: owned?.wordEndsEstimatedFromNextOnset == true ? true : nil)
+      wordEndsEstimatedFromNextOnset: owned?.wordEndsEstimatedFromNextOnset == true ? true : nil,
+      stoppedEarly: owned?.stoppedEarly)
   }
 
   /// A piece's segments as the checkpoint stores them. A segment-level piece stores its
@@ -887,7 +892,8 @@ package final class MeetingTranscriptionJob {
         ASRSegmentTiming(range: $0.lower..<$0.upper, startMs: $0.startMs, endMs: $0.endMs)
       }, isSegmentLevel: piece.segments != nil, speechPreparation: piece.speechPreparation,
       wordEndsEstimatedFromNextOnset: piece.wordEndsEstimatedFromNextOnset
-        ?? (defaultWordEndsEstimatedFromNextOnset && piece.segments == nil))
+        ?? (defaultWordEndsEstimatedFromNextOnset && piece.segments == nil),
+      stoppedEarly: piece.stoppedEarly)
   }
 
   /// Whether a stored checkpoint is internally sound for these tracks before any of it is used:
@@ -1009,7 +1015,9 @@ package final class MeetingTranscriptionJob {
 
   /// One segment: read the padded audio, transcribe, keep the words this piece owns (midpoint
   /// inside `start..<end`, R23), all inside one unit. Retries once; nil after the second
-  /// failure. Cancellation and model-source loss are not failures and propagate.
+  /// failure. Cancellation and model-source loss are not failures and propagate. #5414: a decode
+  /// that stopped early with text is a success, never decoded again: the same audio stops the
+  /// same way.
   private func transcribePiece(
     audio: MeetingTrackAudio, run: MeetingTrackAudio.Run, start: Int, end: Int
   )
@@ -1092,16 +1100,16 @@ package final class MeetingTranscriptionJob {
         } : [],
       isSegmentLevel: words.isEmpty && result.segmentTimings != nil,
       speechPreparation: speechPreparation(of: result),
-      wordEndsEstimatedFromNextOnset: false)
+      wordEndsEstimatedFromNextOnset: false, stoppedEarly: result.incomplete)
   }
 
-  /// #4254: a meeting Whisper decode says how it prepared its input; any other engine does not
-  /// use meeting speech detection. A Whisper result without it is unknown.
+  /// #4254: a meeting Whisper or Cohere decode says how it prepared its input, and a result of
+  /// theirs without it is unknown; Parakeet does not use meeting speech detection.
   nonisolated static func speechPreparation(of result: ASRResult) -> MeetingSpeechPreparation? {
     if let preparation = result.meetingSpeechPreparation { return preparation }
     switch result.backendType {
-    case .whisper: return nil
-    case .parakeet, .cohere: return .notApplicable
+    case .whisper, .cohere: return nil
+    case .parakeet: return .notApplicable
     }
   }
 
@@ -1119,7 +1127,7 @@ package final class MeetingTranscriptionJob {
     else {
       return MeetingTrackPiece(
         text: result.text, startMs: startMs, endMs: endMs, words: [],
-        speechPreparation: speechPreparation(of: result))
+        speechPreparation: speechPreparation(of: result), stoppedEarly: result.incomplete)
     }
     func owned(_ w: ASRWordTiming) -> Bool? {
       guard let s = w.startMs, let e = w.endMs else { return nil }
@@ -1154,7 +1162,7 @@ package final class MeetingTranscriptionJob {
     return MeetingTrackPiece(
       text: text, startMs: startMs, endMs: endMs, words: words,
       speechPreparation: speechPreparation(of: result),
-      wordEndsEstimatedFromNextOnset: false)
+      wordEndsEstimatedFromNextOnset: false, stoppedEarly: result.incomplete)
   }
 
   // MARK: - Units and admission
