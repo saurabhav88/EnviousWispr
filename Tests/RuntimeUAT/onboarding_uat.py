@@ -981,11 +981,13 @@ def s_screens_d2(run, speech):
         shot(f"{appearance}-compare-whisper")
         press("Back")
         st = run.status()
-        s.expect(st.get("step") == "speechPick" and setup_button(pid, "Use Whisper") is not None,
-                 "Back keeps the pending pick and the CTA agrees", st.get("step"))
-        shot(f"{appearance}-pick-whisper")
+        s.expect(st.get("step") == "speechPick" and setup_button(pid, "Use Whisper") is None
+                 and (setup_button(pid, "Use Parakeet Ultra") or setup_button(pid, "Use Parakeet v3")) is not None,
+                 "Back shows the recommended model again", st.get("step"))
         if appearance == "light":
             if installed.get("whisper") == "installed":
+                press("Compare speech models")
+                press("Whisper")
                 press("Use Whisper")
                 st = run.until(lambda x: x.get("step") == "polishIntro", 4, "polishIntro")
                 s.expect(st.get("step") == "polishIntro" and (st.get("choices") or {}).get("speech") == "whisper",
