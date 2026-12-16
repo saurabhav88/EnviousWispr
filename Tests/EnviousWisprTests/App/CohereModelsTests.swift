@@ -89,10 +89,14 @@ struct CohereModelsTests {
       #expect(model == .cohereLarge)
       self.large.events.append("unload")
     }
+    var reported: [SpeechModelID] = []
+    models.onModelRemoved = { reported.append($0) }
     let task = models.remove(.cohereLarge)
+    #expect(reported.isEmpty, "nothing is deleted yet")
     #expect(models.installed(.cohereLarge) == false, "no job may start on a model being removed")
     await task?.value
     #expect(large.events == ["cancel", "unload", "remove"])
+    #expect(reported == [.cohereLarge])
     #expect(models.installed(.cohereLarge) == false)
     #expect(await models.freshInstalled(.cohereSmall), "the other size stays")
     #expect(small.events.isEmpty)
@@ -104,6 +108,7 @@ struct CohereModelsTests {
     let models = makeModels()
     #expect(await models.freshInstalled(.cohereLarge))
     models.removalRefusal = { .refusedDictationInFlight }
+    models.onModelRemoved = { _ in Issue.record("a refused Remove deleted nothing") }
     #expect(models.remove(.cohereLarge) == nil)
     #expect(models.facts[.cohereLarge]?.removeNotice == .refusedDictationInFlight)
     #expect(models.installed(.cohereLarge) == true)
@@ -116,6 +121,7 @@ struct CohereModelsTests {
     large.removeSucceeds = false
     let models = makeModels()
     #expect(await models.freshInstalled(.cohereLarge))
+    models.onModelRemoved = { _ in Issue.record("a failed Remove deleted nothing") }
     await models.remove(.cohereLarge)?.value
     #expect(models.installed(.cohereLarge) == true)
     #expect(models.facts[.cohereLarge]?.removeNotice == .failed)

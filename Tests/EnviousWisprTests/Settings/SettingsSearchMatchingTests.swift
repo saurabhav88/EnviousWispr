@@ -205,7 +205,7 @@ struct SettingsSearchMatchingTests {
     }
     #expect(
       ids.first == row.wordLegFirst ?? first, "\(row.testDescription): top five \(ids.prefix(5))")
-    for id in row.alsoInTopFive {
+    for id in [first] + row.alsoInTopFive {
       #expect(ids.prefix(5).contains(id), "\(row.testDescription): \(id) not in \(ids.prefix(5))")
     }
   }

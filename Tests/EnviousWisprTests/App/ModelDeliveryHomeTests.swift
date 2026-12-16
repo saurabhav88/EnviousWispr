@@ -277,10 +277,13 @@ struct ModelDeliveryHomeTests {
     #expect(await library.freshInstalled(.parakeet))
     library.parakeetRemoval.refusal = { nil }
     library.parakeetRemoval.unloadForRemoval = { true }
+    var reported: [SpeechModelID] = []
+    library.onModelRemoved = { reported.append($0) }
 
     await library.removeParakeet()?.value
 
     #expect(library.parakeetRemoveNotice == nil)
+    #expect(reported == [.parakeet])
     #expect(!FileManager.default.fileExists(atPath: ultraDir.path))
     #expect(!FileManager.default.fileExists(atPath: v3Dir.path))
     #expect(!ModelDeliveryController.hasStagedPartialsOnDisk(ultraRegistration))

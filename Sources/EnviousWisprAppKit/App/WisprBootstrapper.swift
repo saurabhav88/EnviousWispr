@@ -4327,6 +4327,9 @@ package final class WisprBootstrapper {
       engineCoordinator?.poke(.setupStateChanged)
       modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
+    speechModels.onModelRemoved = { [weak engineCoordinator] model in
+      engineCoordinator?.personRemovedModel(model)
+    }
     // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
     // stays loaded. The refusal is the library's own.
     speechModels.cohere.unloadForRemoval = { [weak drivers] model in

@@ -56,11 +56,12 @@ struct SpeechModelLibraryTests {
       steps.append("unload:\(f.wired.migration.state(of: .dictation).map { "\($0)" } ?? "none")")
     }
     f.wired.removal.finishRemoval = { steps.append("finish") }
+    f.library.onModelRemoved = { steps.append("removed:\($0)") }
 
     let notice = await f.library.removeWhisperModel()
 
     #expect(notice == nil)
-    #expect(steps == ["unload:declined", "finish"])
+    #expect(steps == ["unload:declined", "removed:whisper", "finish"])
     #expect(f.wired.migration.state(of: .dictation) == .declined)
     #expect(f.settings.selectedBackend == .whisper)
     #expect(f.settings.meetingTranscriptEngine == .whisper)

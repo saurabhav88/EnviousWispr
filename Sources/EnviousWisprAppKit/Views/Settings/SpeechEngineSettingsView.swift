@@ -138,7 +138,6 @@ struct SpeechEngineSettingsView: View {
     case .pause(let model):
       library?.cancelDownload(model: model)
     case .remove(let model):
-      engineCoordinator?.personRemovedModel(model)
       switch model {
       case .parakeet: library?.removeParakeet()
       case .whisper: setup.whisperSetup.removeModel()

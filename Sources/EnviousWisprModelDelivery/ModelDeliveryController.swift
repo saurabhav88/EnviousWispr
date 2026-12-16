@@ -631,7 +631,7 @@ public actor ModelDeliveryController {
 
   /// #5414: what a screen says about a download before it starts, from file sizes on disk.
   public struct DownloadEstimate: Equatable, Sendable {
-    /// Bytes of the model already saved by a stopped download.
+    /// Bytes of the model a stopped download left on disk, from either source.
     public let savedBytes: Int64
     /// The free bytes the preflight will ask for now: parts already saved, and files already in
     /// the install or donor directory, need no room.
@@ -660,7 +660,7 @@ public actor ModelDeliveryController {
       }
       let staged = ManifestFetchTask.stagedEstimate(
         of: file, sources: manifest.sources, in: staging)
-      saved += staged.logicalStaged
+      saved += staged.saved
       needed += staged.diskNeeded
     }
     return DownloadEstimate(

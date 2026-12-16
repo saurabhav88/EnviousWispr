@@ -81,6 +81,11 @@ final class SpeechModelLibrary {
   @ObservationIgnored var onInstallationChanged: (@MainActor () -> Void)? {
     didSet { cohere.onInstallationChanged = onInstallationChanged }
   }
+  /// #5414: told when the person's Remove deleted a model, from any screen. A refused or failed
+  /// Remove says nothing.
+  @ObservationIgnored var onModelRemoved: (@MainActor (SpeechModelID) -> Void)? {
+    didSet { cohere.onModelRemoved = onModelRemoved }
+  }
 
   /// The physical Parakeet read; nil reads the owned Ultra and v3 handles (production). A test
   /// supplies a held read to drive overlapping readers and invalidation.
@@ -378,6 +383,7 @@ final class SpeechModelLibrary {
       }
       var removed = false
       if case .completed(let done) = outcome { removed = done }
+      if removed { self.onModelRemoved?(.parakeet) }
       self.parakeetHasLeftovers = await self.modelDelivery.parakeetHasLeftovers()
       self.isRemovingParakeet = false
       self.parakeetRemoveNotice = removed ? nil : .failed
@@ -438,6 +444,7 @@ final class SpeechModelLibrary {
     await handle.cancelActiveFetch()
     await whisper.removal.unloadForRemoval()
     let removed = await handle.remove()
+    if removed { onModelRemoved?(.whisper) }
     await whisper.removal.finishRemoval()
     whisperHasLeftovers = await modelDelivery.whisperHasLeftovers()
     return removed ? nil : .failed

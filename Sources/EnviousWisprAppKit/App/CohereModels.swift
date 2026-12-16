@@ -60,6 +60,7 @@ final class CohereModels {
   @ObservationIgnored private var reads: [SpeechModelID: Task<Void, Never>] = [:]
 
   @ObservationIgnored var onInstallationChanged: (@MainActor () -> Void)?
+  @ObservationIgnored var onModelRemoved: (@MainActor (SpeechModelID) -> Void)?
   /// Why Remove must not run now, or nil. Synchronous, before any work. Fails closed until the
   /// library assigns it.
   @ObservationIgnored var removalRefusal: @MainActor () -> WhisperRemoveNotice? = { .failed }
@@ -195,6 +196,7 @@ final class CohereModels {
       }
       var removed = false
       if case .completed(let done) = outcome { removed = done }
+      if removed { self.onModelRemoved?(model) }
       let stillInstalled = await port.isAdmitted()
       self.readGeneration[model, default: 0] &+= 1
       self.reads[model] = nil

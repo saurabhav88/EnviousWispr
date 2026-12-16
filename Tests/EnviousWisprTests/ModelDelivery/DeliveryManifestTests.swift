@@ -384,6 +384,9 @@ enum ManifestFixture {
     // The last part plus the joined file, plus a tenth.
     #expect(
       stopped.requiredBytes == Int64(Double(parts[4].sizeBytes + 1_404_711_296) * 1.1))
+    // A backup server's part of the whole file counts too: a removal frees both.
+    try place(staging.appendingPathComponent(file.resolvedInstallPath), 1_000)
+    #expect(ModelDeliveryController.downloadEstimate(registration).savedBytes == saved + 1_000)
     // The file itself in place: nothing left to make room for.
     try place(
       registration.installDirectory.appendingPathComponent(file.resolvedInstallPath), 1_404_711_296)
