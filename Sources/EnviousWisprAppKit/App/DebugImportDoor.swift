@@ -174,7 +174,7 @@
         // The screen's Continue is disabled for this; the door refuses the same way, before
         // any file is chosen. Checked again before Start, because a key can be saved or a
         // daemon can stop during the decode.
-        let readiness = await settledReadiness(deadline: deadline)
+        let readiness = chooseOnly ? .ready : await settledReadiness(deadline: deadline)
         // Everything below assumes the world of before the probe; the probe suspended.
         // Cancelled (uninstall) means no reply and no file; a deadline spent on the probe
         // means timeout, never a late `choose(url:)` nobody is watching.
@@ -213,6 +213,7 @@
           {
             do { try await Task.sleep(for: pollInterval) } catch { return }
           }
+          if case .reading = coordinator.state { releaseOwnFileIfStillHeld() }
           inFlight = nil
           walkTask = nil
           var ready = false

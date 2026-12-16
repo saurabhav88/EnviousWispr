@@ -798,6 +798,9 @@ struct TranscribeFileView: View {
           .settingsButton(
             .quiet, shape: .roundedRect, size: .medium,
             isEnabled: coordinator.canChangeFileSpeech)
+          .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
+          .accessibilityValue(
+            Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
         }
       }
       BrandedSection {
@@ -1985,6 +1988,137 @@ struct TranscribeFileView: View {
     return TranscribeFileModelStep.dictationStillUses(fileModelFacts.name(dictation))
   }
 
+  /// Copy, Save as, Share and New transcription. `spread` pushes the last one to the far edge.
+  @ViewBuilder
+  private func doneButtons(spread: Bool) -> some View {
+    // **Offered only when there is something to hand over.** Stopping before
+    // the first words arrive lands on this step with an empty document, and
+    // Copy would then CLEAR the user's clipboard while Save wrote an empty
+    // file — both of which destroy something the user had, to give them
+    // nothing. Found enumerating (step, state) rather than by review.
+    // No trailing arrow on any of these: the arrow means "this moves you forward a
+    // step", and copying, saving and starting over do not. Titles relabel while Marked
+    // up is showing, disclosing that Copy/Save/Share hand over the CLEANED text instead
+    // (#2811 §2.1, generalized from the founder's existing export-substitution rule).
+    // Copied for two seconds after a press, then the label again (item 8). The revert
+    // is a task keyed on the press time, so a second press restarts the clock and
+    // leaving the step cancels it; New transcription clears it with the generation.
+    let copy = TranscribeFileExport.copyButtonPresentation(
+      label: coordinator.exportButtonLabels.copy, copiedAt: copiedAt, now: Date())
+    wizardPrimary(
+      copy.title, isEnabled: coordinator.hasDocument,
+      systemImage: copy.systemImage, showsArrow: false,
+      action: {
+        TranscribeFileExport.copy(coordinator.exportText)
+        copiedAt = Date()
+      }
+    )
+    .task(id: copiedAt) {
+      guard copiedAt != nil else { return }
+      try? await Task.sleep(for: .seconds(TranscribeFileExport.copiedHoldSeconds))
+      guard !Task.isCancelled else { return }
+      copiedAt = nil
+    }
+    .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
+    let savePlainText = {
+      guard activePickerTask == nil else { return }
+      let originatingGeneration = coordinator.generation
+      let originatingPresentation = coordinator.wizardPresentationGeneration
+      activePickerTask = Task { @MainActor in
+        defer { activePickerTask = nil }
+        let outcome = await TranscribeFileExport.save(
+          suggestedName: coordinator.file?.name,
+          isEligible: {
+            coordinator.generation == originatingGeneration
+              && coordinator.wizardPresentationGeneration == originatingPresentation
+          },
+          text: { coordinator.exportText }
+        )
+        guard !Task.isCancelled,
+          coordinator.generation == originatingGeneration,
+          coordinator.wizardPresentationGeneration == originatingPresentation
+        else { return }
+        switch outcome {
+        case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
+        case .failed(let error): coordinator.noteSaveFailed(error)
+        case nil: break
+        }
+      }
+    }
+    let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
+    let subtitleCaps =
+      cachedSubtitleCaps?.key == subtitleCapKey
+      ? cachedSubtitleCaps!.capabilities : .unavailable
+    let showOriginalSubtitleHint =
+      cachedSubtitleCaps?.key == subtitleCapKey
+      && (cachedSubtitleCaps?.originalFallbackAvailable ?? false)
+    Menu {
+      Button(
+        String(
+          localized: "Plain text (.txt)…",
+          comment: "Transcribe a File, Save menu: saves the transcript as a plain text file."
+        ),
+        action: savePlainText)
+      Divider()
+      Button(
+        String(
+          localized: "SRT (.srt)…",
+          comment: "Transcribe a File, Save menu: exports timed subtitles in SRT format."
+        )
+      ) {
+        TranscribeFileExport.saveSubtitles(
+          coordinator: coordinator, format: .srt, capabilities: subtitleCaps)
+      }
+      .disabled(!subtitleCaps.canExport)
+      Button(
+        String(
+          localized: "WebVTT (.vtt)…",
+          comment: "Transcribe a File, Save menu: exports timed subtitles in WebVTT format."
+        )
+      ) {
+        TranscribeFileExport.saveSubtitles(
+          coordinator: coordinator, format: .vtt, capabilities: subtitleCaps)
+      }
+      .disabled(!subtitleCaps.canExport)
+      if showOriginalSubtitleHint {
+        Divider()
+        Button(SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage) {}
+          .disabled(true)
+      }
+    } label: {
+      EnviousButtonLabel(
+        verbatim: coordinator.exportButtonLabels.save,
+        size: .medium,
+        systemImage: "square.and.arrow.down",
+        trailingSystemImage: "chevron.down"
+      )
+      .modifier(
+        EnviousButtonFace(
+          emphasis: .quiet, shape: .roundedRect, size: .medium,
+          paintsEnabled: coordinator.hasDocument)
+      )
+    }
+    .menuStyle(.button)
+    .menuIndicator(.hidden)
+    .buttonStyle(.plain)
+    .fixedSize()
+    .disabled(!coordinator.hasDocument)
+    // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
+    // entirely. Anchored to its own frame so the macOS picker points at the button the
+    // user pressed rather than at the window corner.
+    shareButton
+    if spread { Spacer(minLength: 12) }
+    wizardSecondary(
+      String(
+        localized: "New transcription",
+        comment:
+          "Transcribe a File, Done step: button that clears this transcript and starts over."),
+      systemImage: "arrow.up"
+    ) {
+      coordinator.startOver()
+    }
+  }
+
   /// The action row and the save message: fixed under the document's scroll on Done.
   @ViewBuilder
   private var doneActions: some View {
@@ -1998,134 +2132,11 @@ struct TranscribeFileView: View {
             .foregroundStyle(Color.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-      HStack(spacing: 10) {
-        // **Offered only when there is something to hand over.** Stopping before
-        // the first words arrive lands on this step with an empty document, and
-        // Copy would then CLEAR the user's clipboard while Save wrote an empty
-        // file — both of which destroy something the user had, to give them
-        // nothing. Found enumerating (step, state) rather than by review.
-        // No trailing arrow on any of these: the arrow means "this moves you forward a
-        // step", and copying, saving and starting over do not. Titles relabel while Marked
-        // up is showing, disclosing that Copy/Save/Share hand over the CLEANED text instead
-        // (#2811 §2.1, generalized from the founder's existing export-substitution rule).
-        // Copied for two seconds after a press, then the label again (item 8). The revert
-        // is a task keyed on the press time, so a second press restarts the clock and
-        // leaving the step cancels it; New transcription clears it with the generation.
-        let copy = TranscribeFileExport.copyButtonPresentation(
-          label: coordinator.exportButtonLabels.copy, copiedAt: copiedAt, now: Date())
-        wizardPrimary(
-          copy.title, isEnabled: coordinator.hasDocument,
-          systemImage: copy.systemImage, showsArrow: false,
-          action: {
-            TranscribeFileExport.copy(coordinator.exportText)
-            copiedAt = Date()
-          }
-        )
-        .task(id: copiedAt) {
-          guard copiedAt != nil else { return }
-          try? await Task.sleep(for: .seconds(TranscribeFileExport.copiedHoldSeconds))
-          guard !Task.isCancelled else { return }
-          copiedAt = nil
+        // One row where it fits, else the buttons wrap: squeezed, their titles broke mid-word.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 10) { doneButtons(spread: true) }
+          WrappingHStack(spacing: 10) { doneButtons(spread: false) }
         }
-        .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
-        let savePlainText = {
-          guard activePickerTask == nil else { return }
-          let originatingGeneration = coordinator.generation
-          let originatingPresentation = coordinator.wizardPresentationGeneration
-          activePickerTask = Task { @MainActor in
-            defer { activePickerTask = nil }
-            let outcome = await TranscribeFileExport.save(
-              suggestedName: coordinator.file?.name,
-              isEligible: {
-                coordinator.generation == originatingGeneration
-                  && coordinator.wizardPresentationGeneration == originatingPresentation
-              },
-              text: { coordinator.exportText }
-            )
-            guard !Task.isCancelled,
-              coordinator.generation == originatingGeneration,
-              coordinator.wizardPresentationGeneration == originatingPresentation
-            else { return }
-            switch outcome {
-            case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
-            case .failed(let error): coordinator.noteSaveFailed(error)
-            case nil: break
-            }
-          }
-        }
-        let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
-        let subtitleCaps =
-          cachedSubtitleCaps?.key == subtitleCapKey
-          ? cachedSubtitleCaps!.capabilities : .unavailable
-        let showOriginalSubtitleHint =
-          cachedSubtitleCaps?.key == subtitleCapKey
-          && (cachedSubtitleCaps?.originalFallbackAvailable ?? false)
-        Menu {
-          Button(
-            String(
-              localized: "Plain text (.txt)…",
-              comment: "Transcribe a File, Save menu: saves the transcript as a plain text file."
-            ),
-            action: savePlainText)
-          Divider()
-          Button(
-            String(
-              localized: "SRT (.srt)…",
-              comment: "Transcribe a File, Save menu: exports timed subtitles in SRT format."
-            )
-          ) {
-            TranscribeFileExport.saveSubtitles(
-              coordinator: coordinator, format: .srt, capabilities: subtitleCaps)
-          }
-          .disabled(!subtitleCaps.canExport)
-          Button(
-            String(
-              localized: "WebVTT (.vtt)…",
-              comment: "Transcribe a File, Save menu: exports timed subtitles in WebVTT format."
-            )
-          ) {
-            TranscribeFileExport.saveSubtitles(
-              coordinator: coordinator, format: .vtt, capabilities: subtitleCaps)
-          }
-          .disabled(!subtitleCaps.canExport)
-          if showOriginalSubtitleHint {
-            Divider()
-            Button(SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage) {}
-              .disabled(true)
-          }
-        } label: {
-          EnviousButtonLabel(
-            verbatim: coordinator.exportButtonLabels.save,
-            size: .medium,
-            systemImage: "square.and.arrow.down",
-            trailingSystemImage: "chevron.down"
-          )
-          .modifier(
-            EnviousButtonFace(
-              emphasis: .quiet, shape: .roundedRect, size: .medium,
-              paintsEnabled: coordinator.hasDocument)
-          )
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .fixedSize()
-        .disabled(!coordinator.hasDocument)
-        // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
-        // entirely. Anchored to its own frame so the macOS picker points at the button the
-        // user pressed rather than at the window corner.
-        shareButton
-        Spacer(minLength: 12)
-        wizardSecondary(
-          String(
-            localized: "New transcription",
-            comment:
-              "Transcribe a File, Done step: button that clears this transcript and starts over."),
-          systemImage: "arrow.up"
-        ) {
-          coordinator.startOver()
-        }
-      }
       }
       .padding(.horizontal, SettingsLayout.rowPaddingH)
       .padding(.vertical, SettingsLayout.rowPaddingV)

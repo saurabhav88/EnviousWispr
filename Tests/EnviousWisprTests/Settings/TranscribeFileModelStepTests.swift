@@ -70,6 +70,7 @@ struct TranscribeFileModelStepTests {
 
   @Test("the time cell: whole seconds under 50 seconds, whole minutes from there")
   func timeCell() {
+    #expect(Step.fileTimeText(seconds: 0.2) == "1 s", "never 0 s")
     #expect(Step.fileTimeText(seconds: 49.4) == "49 s")
     #expect(Step.fileTimeText(seconds: 50) == "1 min")
     #expect(Step.fileTimeText(seconds: 89) == "1 min")
@@ -141,6 +142,10 @@ struct TranscribeFileModelStepTests {
     paused.downloadAnyway = "hi"
     #expect(
       Step.press(.resume, on: .cohereSmall, paused) == .download(.cohereSmall, anyway: "hi"))
+    paused.installs[.cohereSmall] = .failed(.connectionLost, saved: nil)
+    #expect(
+      Step.press(.tryAgain, on: .cohereSmall, paused) == .download(.cohereSmall, anyway: "hi"))
+    paused.installs[.cohereSmall] = .paused(percent: 40)
     paused.choice.language = .locked("ru")
     #expect(
       Step.press(.resume, on: .cohereSmall, paused) == .download(.cohereSmall, anyway: nil))

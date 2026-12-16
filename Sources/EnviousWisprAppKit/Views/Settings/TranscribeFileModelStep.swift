@@ -111,9 +111,9 @@ enum TranscribeFileModelStep {
     return result
   }
 
-  /// The Time cell: whole seconds under 50 seconds ("31 s"), else whole minutes ("4 min").
+  /// The Time cell: whole seconds under 50 seconds ("31 s", never 0), else whole minutes ("4 min").
   static func fileTimeText(seconds: Double) -> String {
-    guard seconds >= 50 else { return EngineChoicePresentation.seconds(seconds.rounded()) }
+    guard seconds >= 50 else { return EngineChoicePresentation.seconds(max(1, seconds.rounded())) }
     let minutes = Int((seconds / 60).rounded())
     return String(
       localized: "\(minutes) min",
@@ -199,9 +199,9 @@ enum TranscribeFileModelStep {
         case .failed(_, let saved): (saved ?? 0) == 0
         default: false
         }
-      if freshStart, !facts.knows(model) { return .ask(languageDialog(model, facts)) }
       // Resume and Try Again keep the yes given for this model and language.
       let accepted = facts.downloadPick == model && facts.downloadAnyway == facts.language
+      if freshStart, !facts.knows(model), !accepted { return .ask(languageDialog(model, facts)) }
       return .download(
         model, anyway: accepted && !facts.knows(model) ? facts.language : nil)
     case .pause:
