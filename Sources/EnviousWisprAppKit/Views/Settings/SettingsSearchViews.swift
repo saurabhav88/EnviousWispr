@@ -179,11 +179,14 @@ private struct SettingsSearchFocusProbe: NSViewRepresentable {
     }
 
     private func handleMouseDown(_ event: NSEvent) {
-      guard let model, model.isPanelPresented, !model.showsPanel,
-        let probeView, let window = probeView.window, event.window === window
+      guard let model, let probeView, let window = probeView.window, event.window === window
       else { return }
       let fieldRect = probeView.convert(probeView.bounds, to: nil)
-      guard !fieldRect.contains(event.locationInWindow) else { return }
+      guard !fieldRect.contains(event.locationInWindow) else {
+        model.prepareForSearch()
+        return
+      }
+      guard model.isPanelPresented, !model.showsPanel else { return }
       model.dismissPanel()
     }
 
@@ -205,12 +208,17 @@ struct SettingsSearchPanel: View {
 
   static let rowHeight: CGFloat = 52
   static let visibleRows: CGFloat = 8
+  static let fadeHeight: CGFloat = 28
+
+  @State private var rowsHeight: CGFloat = 0
 
   var body: some View {
     Group {
       if model.showsNoResults {
         message(SettingsSearchCopy.noResults(model.query.trimmingCharacters(in: .whitespaces)))
       } else if !model.results.isEmpty {
+        let height = Self.listHeight(available: availableHeight)
+        let overflows = rowsHeight > height
         ScrollViewReader { proxy in
           ScrollView {
             LazyVStack(spacing: 2) {
@@ -219,8 +227,28 @@ struct SettingsSearchPanel: View {
               }
             }
             .padding(6)
+            .background(
+              GeometryReader { rows in
+                Color.clear
+                  .onAppear { rowsHeight = rows.size.height }
+                  .onChange(of: rows.size.height) { _, new in rowsHeight = new }
+              })
           }
-          .frame(maxHeight: Self.listHeight(available: availableHeight))
+          // #5406: a soft fade says more results follow, as in What's New. The same room below the
+          // rows lets the last one, and one selected with the arrow keys, sit clear of it.
+          .safeAreaPadding(.bottom, overflows ? Self.fadeHeight : 0)
+          .overlay(alignment: .bottom) {
+            if overflows {
+              LinearGradient(
+                colors: [Color.stSectionBg.opacity(0), Color.stSectionBg],
+                startPoint: .top, endPoint: .bottom
+              )
+              .frame(height: Self.fadeHeight)
+              .allowsHitTesting(false)
+              .accessibilityHidden(true)
+            }
+          }
+          .frame(maxHeight: height)
           .onChange(of: model.selectedEntryID) { _, id in
             if let id { proxy.scrollTo(id) }
           }

@@ -33,10 +33,16 @@ struct SettingsSearchBothLegsTests {
       announcementDelay: .seconds(60))
   }
 
-  /// Types `query` and waits for the meaning pass to finish (or be skipped). The first search
-  /// answers by words while the model loads and runs again with meaning once it is ready, so the
-  /// wait is for a ready model and an ended pass.
+  /// Clicks the field, waits until the search data is loaded, then types `query` and waits for the
+  /// meaning pass to finish (or be skipped). A search typed during the load keeps its first rows in
+  /// place (#5406), so it does not show the ranking these rows judge.
   static func search(_ model: SettingsSearchModel, _ query: String) async -> [String] {
+    model.prepareForSearch()
+    let loaded = await SettingsSearchModelTests.waitUntil(seconds: 60) {
+      guard case .ready = model.indexState else { return false }
+      return model.meaningModel == .ready
+    }
+    #expect(loaded, "the search data did not load for \(query)")
     model.setQuery(query)
     let settled = await SettingsSearchModelTests.waitUntil(seconds: 60) {
       guard case .ready = model.indexState else { return false }
@@ -271,7 +277,7 @@ struct SettingsSearchBothLegsTests {
   func elapsedExcludesLoad() async throws {
     let assets = SettingsSearchMeaningAssets(
       directory: RepoRoot.sourceURL("Sources/EnviousWispr/Resources/SettingsSearchMeaning"))
-    // The load is held back three seconds on purpose; the first search pays for it.
+    // The load is held back three seconds on purpose; `search` waits for it before it types.
     let worker = SettingsSearchMeaningWorker {
       try await Task.sleep(for: .seconds(3))  // test-fixture-timer: the delayed load is the control
       return try await SettingsSearchMeaningWorker.loadProduction(assets: assets)
