@@ -14,7 +14,7 @@ enum LocalPolishUnloadCopy {
     "Frees the on-Mac polish model's memory after the time you choose. Your next dictation wakes it; the first one may take a moment longer.",
     comment: "AI Polish settings: help behind the question mark on the unload polish model row.")
   static let immediatelyWarning = LocalizedStringResource(
-    "The polish model is freed after about 10 seconds without a request. Expect a short wait on the next dictation.",
+    "“Immediately” waits about 10 seconds after the last use, then frees the polish model. Expect a short wait on the next dictation.",
     comment:
       "AI Polish settings: warning under the unload polish model row when Immediately is chosen.")
 }

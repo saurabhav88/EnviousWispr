@@ -14,6 +14,11 @@ the result's destination. Searching only navigates: no probe presses a setting o
 Every wait is bounded and ends on the observation it waits for. A probe whose own driving step
 cannot be done (no search field, no result row, navigation refused) is INSTRUMENT, not FAIL.
 
+Before the probes, the order check (#5406) types a few searches, the first one before the search
+data has loaded, and fails when a row that was on screen moved or the wrong row came first. It
+leaves two pictures of the list for a person: `search-list.png` and `search-list-down.png` (after
+nine presses of Down).
+
 Exit: 0 every probe PASS, 1 a probe FAIL, 2 an INSTRUMENT problem and no FAIL. Receipts:
 <run dir>/settings-search.json (one row per probe) and the console.
 """
@@ -105,6 +110,72 @@ PROBES = [
      "landings": {("target", "silentMicWarning")}},
 ]
 
+# #5406: (search, title its first row must have or None). The first one runs on the app as launched.
+ORDER_SEARCHES = [("polish", None), ("polish", None), ("shortcut", "Start / stop recording"),
+                  ("Tastenkürzel", "Start / stop recording"), ("raccourci", "Start / stop recording"),
+                  ("atajo", "Start / stop recording")]
+
+
+def moved(lists):
+    """The first pair of consecutive lists where a shown row changed place, or None."""
+    for before, after in zip(lists, lists[1:]):
+        if after[:len(before)] != before:
+            return before, after
+    return None
+
+
+def order_check(w, u, run_dir):
+    """Types ORDER_SEARCHES and watches each list for four seconds. Returns one row per search."""
+    def instrument(reason):
+        return [{"name": "order", "outcome": "INSTRUMENT", "reason": reason}]
+
+    if not w.nav("App Settings", "Appearance"):
+        return instrument("navigation to the starting page was refused")
+    ax = w._ax()
+    placeholders = tuple(t.casefold() for t in ax.terms("Search settings"))
+    fields = [e for e in u.find_all_elements(w._app, role="AXTextField")
+              if (u.get_attr(e, "AXPlaceholderValue") or "").casefold().startswith(placeholders)]
+    if len(fields) != 1:
+        return instrument(f"expected one search field, found {len(fields)}")
+    field = fields[0]
+    print(f"search field focused before any search: {u.get_attr(field, 'AXFocused')}")
+    page_buttons = {_label(u, b).strip() for b in u.find_all_elements(w._app, role="AXButton")}
+
+    def shown():
+        labels = (_label(u, b).strip() for b in u.find_all_elements(w._app, role="AXButton"))
+        return [label for label in labels if label and label not in page_buttons and ", " in label]
+
+    rows = []
+    for number, (query, first) in enumerate(ORDER_SEARCHES):
+        u.set_attr(field, "AXFocused", True)
+        u.set_attr(field, "AXValue", "")
+        u.wait_for_condition(lambda: not shown(), timeout=2.0, description="the list to close")
+        u.set_attr(field, "AXValue", query)
+        lists, began = [], _dt.datetime.now()
+        while (_dt.datetime.now() - began).total_seconds() < 4:
+            now = shown()
+            if now and (not lists or lists[-1] != now):
+                lists.append(now)
+        row = {"name": f"order-{number}-{query}", "lists": lists}
+        change = moved(lists)
+        if not lists:
+            row.update(outcome="FAIL", reason="no result row")
+        elif change:
+            row.update(outcome="FAIL", reason=f"a shown row moved: {change[0][:5]} -> {change[1][:5]}")
+        elif first and not any(lists[0][0].startswith(t) for t in ax.terms(first)):
+            row.update(outcome="FAIL", reason=f"first row is {lists[0][0]!r}, expected {first!r}")
+        else:
+            row.update(outcome="PASS", reason=f"{len(lists)} list(s), first row {lists[0][0]!r}")
+        rows.append(row)
+        if query == "shortcut":
+            w.screenshot(os.path.join(run_dir, "search-list.png"))
+            for _ in range(9):
+                w.press_key("down")
+            w.screenshot(os.path.join(run_dir, "search-list-down.png"))
+    u.set_attr(field, "AXValue", "")
+    return rows
+
+
 ARRIVAL = re.compile(r"arrival landed=(\w+) entry=(\S+) at=(\S+)( upgrade=true)?")
 
 
@@ -171,7 +242,7 @@ def run_probe(probe, w, u, sn, pid):
     def matching_rows():
         rows, titled = [], []
         for b in u.find_all_elements(w._app, role="AXButton"):
-            label = _label(u, b)
+            label = _label(u, b).strip()  # an empty AXTitle leaves a space in front
             if any(label.startswith(t) or (" " + t) in (" " + label) for t in titles) and (
                     hints is None or any(h in label for h in hints)):
                 rows.append((b, label))
@@ -238,7 +309,9 @@ def main(argv=None):
     import wispr_eyes as w
     w.connect()
     pid = w._pid
-    rows = []
+    rows = [] if args.only else order_check(w, u, args.run_dir)
+    for row in rows:
+        print(f"{row['outcome']:<10} {row['name']}: {row['reason']}")
     for probe in PROBES:
         if args.only and probe["name"] != args.only:
             continue
@@ -298,6 +371,9 @@ def _self_test():
           verdict(save, True, [("section", "aiPolish.providerSection", False)], "AI Polish", None)[0] == "PASS")
     check("Save: an undeclared landing fails",
           verdict(save, True, [("landing", "page.aiPolish", False)], "AI Polish", None)[0] == "FAIL")
+    check("a row added below does not count as a move", moved([["a", "b"], ["a", "b", "c"]]) is None)
+    check("a row that changes place is a move", moved([["a", "b"], ["b", "a"]]) is not None)
+    check("a row that disappears is a move", moved([["a", "b"], ["a"]]) is not None)
     check("fifteen probes with unique names", len(PROBES) == 15 and len({p["name"] for p in PROBES}) == 15)
     print("self-test:", "FAIL" if failures else "PASS")
     return 1 if failures else 0

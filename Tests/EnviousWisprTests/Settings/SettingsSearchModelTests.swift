@@ -311,7 +311,7 @@ struct SettingsSearchModelTests {
     model.setQuery("beta")
     #expect(await Self.waitUntil { model.results.map(\.entryID) == ["inputDevice"] })
     await gate.open()
-    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["showInDock"] })
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["inputDevice", "showInDock"] })
     #expect(await loads.value == 1, "the full index was loaded more than once")
     // The full index answers "alpha" with nothing: it really replaced the title index.
     model.setQuery("alpha")
@@ -456,13 +456,44 @@ struct SettingsSearchModelTests {
     model.setQuery("alpha")
     #expect(await Self.waitUntil { model.results.map(\.entryID) == ["theme"] })
     await gate.open()
-    #expect(await Self.waitUntil { model.results.first?.entryID == "showInDock" })
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["theme", "showInDock"] })
     #expect(await loads.value == 1)
+  }
+
+  // #5406: a click in the field or Command-F says a search comes, so its data loads then.
+  @Test("clicking the search field loads the full index once, also before the titles are built")
+  func clickingTheFieldLoadsTheFullIndex() async {
+    let loads = LoadCounter()
+    let gate = AsyncGate()
+    await gate.open()
+    let model = Self.gatedModel(
+      gate, loads: loads, titles: Self.fixture([(.theme, "alpha")]),
+      full: Self.fixture([(.showInDock, "alpha")]))
+    model.prepareForSearch()
+    model.prepareForSearch()
+    #expect(await Self.ready(model), "\(model.indexState)")
+    #expect(await loads.value == 1)
+    #expect(model.isPanelPresented == false && model.results.isEmpty)
+    model.setQuery("alpha")
+    #expect(await Self.waitUntil { model.results.map(\.entryID) == ["showInDock"] })
+  }
+
+  @Test("rows on screen keep their place; later places go below them, up to the cap")
+  func shownRowsKeepTheirPlace() {
+    func row(_ id: String) -> SettingsSearchResult {
+      SettingsSearchResult(entryID: id, kind: .setting, coverage: 0, score: 0, hint: nil)
+    }
+    let kept = SettingsSearchModel.keepingShownRows(
+      [row("b"), row("a")], adding: [row("c"), row("a"), row("d"), row("b")])
+    #expect(kept.map(\.entryID) == ["b", "a", "c", "d"])
+    let many = (0..<40).map { row("n\($0)") }
+    #expect(SettingsSearchModel.keepingShownRows([row("b")], adding: many).count == 30)
   }
 
   @Test("the full index keeps a selection the person moved, and never reopens or revives a search")
   func swapKeepsThePersonsState() async throws {
-    // Titles answer A then B; the person moves to B. The full index puts C first; B survives.
+    // Titles answer A then B; the person moves to B. The full index ranks C first; the rows on
+    // screen stay where they are and C goes below them (#5406).
     let gate = AsyncGate()
     let model = Self.gatedModel(
       gate, titles: Self.fixture([(.theme, "gamma"), (.inputDevice, "gamma")]),
@@ -473,7 +504,10 @@ struct SettingsSearchModelTests {
     model.moveSelection(by: 1)
     #expect(model.selectedEntryID == "inputDevice")
     await gate.open()
-    #expect(await Self.waitUntil { model.results.first?.entryID == "showInDock" })
+    #expect(
+      await Self.waitUntil {
+        model.results.map(\.entryID) == ["theme", "inputDevice", "showInDock"]
+      }, "\(model.results.map(\.entryID))")
     #expect(
       model.selectedEntryID == "inputDevice", "the full index took back the person's selection")
 
@@ -712,11 +746,18 @@ struct SettingsSearchModelTests {
     return model
   }
 
-  /// Types `query` into a model whose full index and meaning model are (or become) ready, and
-  /// waits until the meaning pass for it is running and its deadline is waiting.
+  /// Clicks the field, waits until the full index and the meaning model are ready, types `query`
+  /// and waits until the meaning pass for it is running and its deadline is waiting.
   static func typeWithPassRunning(
     _ model: SettingsSearchModel, _ query: String, clock: DeadlineClock
   ) async -> Bool {
+    model.prepareForSearch()
+    guard
+      await waitUntil({
+        guard case .ready = model.indexState else { return false }
+        return model.meaningModel == .ready
+      })
+    else { return false }
     let before = await clock.registered
     model.setQuery(query)
     guard await waitUntil({ model.meaningModel == .ready && model.meaningPass == .pending }) else {
@@ -788,10 +829,12 @@ struct SettingsSearchModelTests {
     }
     #expect(await Self.typeWithPassRunning(model, "alpha", clock: clock))
     #expect(await entered.wait())
-    let words = model.results.map(\.entryID)
-    #expect(words == ["theme"])
+    // The pass still runs: no row shows before its order is known (#5406).
+    #expect(model.results.isEmpty && !model.showsPanel && !model.showsNoResults)
+    let words = ["theme"]
     await clock.fire()
     #expect(await Self.waitUntil { model.meaningPass == .abandoned })
+    #expect(model.results.map(\.entryID) == words, "the deadline did not show the word results")
     await gate.open()
     #expect(await Self.waitUntil { returns.values.count == 1 })
     #expect(returns.values == [false])
@@ -813,9 +856,8 @@ struct SettingsSearchModelTests {
     let model = await Self.meaningModel(worker, clock: clock, returns: returns)
     #expect(await Self.typeWithPassRunning(model, "alpha", clock: clock))
     #expect(await encoder.blocked.wait(), "the encoder never started")
-    let words = model.results.map(\.entryID)
-    #expect(words == ["theme"])
-    #expect(model.showsNoResults == false)
+    #expect(model.results.isEmpty && model.showsNoResults == false)
+    let words = ["theme"]
     await clock.fire()
     #expect(await Self.waitUntil { model.meaningPass == .abandoned })
     #expect(model.results.map(\.entryID) == words)

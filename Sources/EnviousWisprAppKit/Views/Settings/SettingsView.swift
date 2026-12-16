@@ -111,6 +111,7 @@ struct UnifiedWindowView: View {
       .onChange(of: navigationState.meetingsTab) { _, _ in navigationState.noteTabChange() }
       .focusedSceneValue(\.settingsFind) {
         searchFocused = true
+        search.prepareForSearch()
         search.reopenPanel()
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
