@@ -30,11 +30,6 @@ enum RecordingSoundMoment: String, CaseIterable, Sendable {
 /// §11.1).
 @MainActor
 struct RecordingSoundCue {
-  enum Backend: CaseIterable, Hashable, Sendable {
-    case parakeet
-    case whisper
-  }
-
   typealias Playback = @MainActor (
     _ pairing: RecordingSoundPairing,
     _ moment: RecordingSoundMoment
@@ -42,13 +37,13 @@ struct RecordingSoundCue {
 
   private typealias StartPlayback = @MainActor (
     _ pairing: RecordingSoundPairing,
-    _ backend: Backend,
+    _ backend: ASRBackendType,
     _ outputGate: OutputRestoreCueGate?
   ) -> StartCueTicket?
 
   private typealias StopPlayback = @MainActor (
     _ pairing: RecordingSoundPairing,
-    _ backend: Backend,
+    _ backend: ASRBackendType,
     _ matchingStart: StartCueTicket?,
     _ outputGate: OutputRestoreCueGate?
   ) -> Bool
@@ -64,12 +59,12 @@ struct RecordingSoundCue {
     let startTicket: StartCueTicket?
   }
 
-  private var activeByBackend: [Backend: ActiveCue] = [:]
+  private var activeByBackend: [ASRBackendType: ActiveCue] = [:]
   private let startPlayback: StartPlayback
   private let stopPlayback: StopPlayback
   private let recordingEntered: @MainActor () -> Void
 
-  private let settle: @Sendable (Backend) async -> Void
+  private let settle: @Sendable (ASRBackendType) async -> Void
 
   init() {
     self.init(player: .shared)
@@ -133,7 +128,7 @@ struct RecordingSoundCue {
   /// (plus `longestStartCueSeconds`) or been dropped. The other-audio hold awaits
   /// this before lowering the output, because off-main playback can start the
   /// cue later than the moment it was invoked.
-  func startCueSettled(for backend: Backend) -> @Sendable () async -> Void {
+  func startCueSettled(for backend: ASRBackendType) -> @Sendable () async -> Void {
     let settle = settle
     return { await settle(backend) }
   }
@@ -148,7 +143,7 @@ struct RecordingSoundCue {
   /// in the dictionary yet to consume.
   mutating func handle(
     _ state: PipelineState,
-    backend: Backend,
+    backend: ASRBackendType,
     enabled: Bool,
     selectedPairing: RecordingSoundPairing,
     outputGate: OutputRestoreCueGate? = nil
@@ -199,7 +194,7 @@ final class RecordingSoundCuePlayer: Sendable {
 
   private struct State {
     var activePlayers: [any RecordingSoundPlayback] = []
-    var startedBackends: [RecordingSoundCue.Backend: StartCueTicket] = [:]
+    var startedBackends: [ASRBackendType: StartCueTicket] = [:]
     var cachedData: [String: Data] = [:]
   }
 
@@ -218,7 +213,7 @@ final class RecordingSoundCuePlayer: Sendable {
   /// other-audio hold waits on this ticket, never on queue position, so earlier
   /// cues and player cleanup cannot delay it. Own lock, like `recordingEpoch`.
   private let startTickets = OSAllocatedUnfairLock(
-    initialState: [RecordingSoundCue.Backend: StartCueTicket]())
+    initialState: [ASRBackendType: StartCueTicket]())
   private let maxCueDelay: Duration
   private let now: @Sendable () -> ContinuousClock.Instant
   private let loadData: @Sendable (RecordingSoundPairing, RecordingSoundMoment) -> Data?
@@ -261,7 +256,7 @@ final class RecordingSoundCuePlayer: Sendable {
   /// audio at full volume for the whole take, so the wait gives up
   /// `maxCueDelay + cueLength` after the cue was queued, and on task
   /// cancellation (the take ended).
-  func waitForQueuedStartCue(backend: RecordingSoundCue.Backend, cueLength: Duration) async {
+  func waitForQueuedStartCue(backend: ASRBackendType, cueLength: Duration) async {
     guard let ticket = startTickets.withLock({ $0[backend] }) else { return }
     // One deadline, measured from when the cue was queued (not from when this
     // wait began): a cue may start at most `maxCueDelay` after enqueue, so by
@@ -305,7 +300,7 @@ final class RecordingSoundCuePlayer: Sendable {
   @discardableResult
   func enqueueStart(
     pairing: RecordingSoundPairing,
-    backend: RecordingSoundCue.Backend,
+    backend: ASRBackendType,
     outputGate: OutputRestoreCueGate? = nil
   ) -> StartCueTicket {
     let enqueuedAt = now()
@@ -320,7 +315,7 @@ final class RecordingSoundCuePlayer: Sendable {
   @discardableResult
   func enqueueStop(
     pairing: RecordingSoundPairing,
-    backend: RecordingSoundCue.Backend,
+    backend: ASRBackendType,
     matchingStart: StartCueTicket?,
     outputGate: OutputRestoreCueGate? = nil
   ) -> Bool {
@@ -334,7 +329,7 @@ final class RecordingSoundCuePlayer: Sendable {
   func enqueue(
     pairing: RecordingSoundPairing,
     moment: RecordingSoundMoment,
-    backend: RecordingSoundCue.Backend?,
+    backend: ASRBackendType?,
     outputGate: OutputRestoreCueGate? = nil
   ) -> Bool {
     let enqueuedAt = now()
@@ -355,7 +350,7 @@ final class RecordingSoundCuePlayer: Sendable {
   private func enqueue(
     pairing: RecordingSoundPairing,
     moment: RecordingSoundMoment,
-    backend: RecordingSoundCue.Backend?,
+    backend: ASRBackendType?,
     ticket: StartCueTicket?,
     matchingStart: StartCueTicket?,
     enqueuedAt: ContinuousClock.Instant,
@@ -476,7 +471,7 @@ final class RecordingSoundCuePlayer: Sendable {
       return drained.wait(timeout: .now() + timeout) == .success
     }
 
-    func hasStartedBackendForTesting(_ backend: RecordingSoundCue.Backend) -> Bool {
+    func hasStartedBackendForTesting(_ backend: ASRBackendType) -> Bool {
       state.withLockUnchecked { $0.startedBackends[backend] != nil }
     }
   #endif

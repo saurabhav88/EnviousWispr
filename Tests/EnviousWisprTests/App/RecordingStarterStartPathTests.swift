@@ -165,6 +165,8 @@ import os
         audioCapture: activeAudio, asrManager: asr, store: store)
     let whisperKernelDriver = DictationRuntimeFixtures.makeWhisperPipeline(
       audioCapture: audio, store: store)
+    // #5414: one roster shared by every collaborator, as the composition root builds it.
+    let drivers = DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver)
     // #959: isolate each fixture's settings in its own UserDefaults suite so a
     // test that changes `modelUnloadPolicy` (e.g. `warmRespawnRequiresNeverPolicy`)
     // cannot pollute `UserDefaults.standard` for sibling tests. A fresh suite has
@@ -202,8 +204,7 @@ import os
     let pendingRequests = PendingDictationRequests(
       access: engineAdmission, now: { turnClock.now }, log: { turnLog.append($0) })
     let finalizer = RecordingFinalizer(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       asrManager: asr,
       recordingOverlay: overlay,
       heartControlRecovery: hcr,
@@ -246,12 +247,11 @@ import os
     if withLifecycle {
       let hotkey = HotkeyService(effects: RecordingDesktopHotkeyEffects())
       let coordinator = DictationLifecycleCoordinator(
-        kernelDriver: pipeline,
-        whisperKernelDriver: whisperKernelDriver,
+        drivers: drivers,
         recordingOverlay: overlay,
         hotkeyService: hotkey,
         settingsSync: PipelineSettingsSync(
-          kernelDriver: pipeline, whisperKernelDriver: whisperKernelDriver, audioCapture: audio,
+          drivers: drivers, audioCapture: audio,
           asrManager: asr, hotkeyService: hotkey, cloudModelList: { nil }, ollamaRemotenessLookup: { _ in nil }),
         audioCapture: audio,
         transcriptCoordinator: TranscriptCoordinator(store: store),
@@ -269,8 +269,7 @@ import os
     let starter = RecordingStarter(
       audioCapture: activeAudio,
       asrManager: asr,
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       settings: settings,
       permissions: permissions,
       recordingOverlay: overlay,

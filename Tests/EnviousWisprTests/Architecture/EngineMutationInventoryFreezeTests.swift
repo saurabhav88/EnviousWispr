@@ -700,11 +700,11 @@ import Testing
     // it after (`switchEngine`), under the same `isSwitching` protection.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "parkEngine",
-      text: "parkWhisper: { await whisperKernelDriver.parkEngine() },",
+      text: "parkWhisper: { await drivers.driver(for: .whisper).parkEngine() },",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unparkEngine",
-      text: "unparkWhisper: { await whisperKernelDriver.unparkEngine() },",
+      text: "unparkWhisper: { await drivers.driver(for: .whisper).unparkEngine() },",
       classification: .structurallySafe),
     // #3546 A3: the `activateParakeetUpgrade` closure's unload of v3. Its only caller is
     // `EngineCoordinator.activateParakeetUpgrade()`, which runs it inside
@@ -1456,7 +1456,7 @@ import Testing
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadEngine",
-      text: "await whisperKernelDriver?.unloadEngine()",
+      text: "await drivers?.driver(for: .whisper).unloadEngine()",
       classification: .transitivelyCoveredByCaller),
     // #3849: the engine switch's driver forwards, one layer of the switch chain whose
     // protection is the `WisprBootstrapper` rows below.
@@ -1493,7 +1493,7 @@ import Testing
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadForRemoval",
-      text: "speechModels.parakeetRemoval.unloadForRemoval = { [weak kernelDriver, asrManager] in",
+      text: "speechModels.parakeetRemoval.unloadForRemoval = { [weak drivers, asrManager] in",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadModel",

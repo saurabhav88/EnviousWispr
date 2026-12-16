@@ -15,46 +15,37 @@ import Foundation
 /// fresh spy mocks, so test-side cleanup is not required either.
 @MainActor
 final class AudioEventRouter {
-  let kernelDriver: KernelDictationDriver
-  let whisperKernelDriver: KernelDictationDriver
+  let drivers: DictationDriverRoster
 
-  let resolveActiveCaptureBackend:
-    @MainActor () -> DictationLifecycleCoordinator.LastCapturingBackend?
+  let resolveActiveCaptureBackend: @MainActor () -> ASRBackendType?
 
   init(
     audioCapture: any AudioCaptureInterface,
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
-    resolveActiveCaptureBackend: @escaping @MainActor () -> DictationLifecycleCoordinator
-      .LastCapturingBackend?
+    drivers: DictationDriverRoster,
+    resolveActiveCaptureBackend: @escaping @MainActor () -> ASRBackendType?
   ) {
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.resolveActiveCaptureBackend = resolveActiveCaptureBackend
 
     audioCapture.onEngineInterrupted = { [weak self] cause in
       guard let self else { return }
-      let pState = self.kernelDriver.state
-      let wkState = self.whisperKernelDriver.state
+      // #5414: one entry per family in roster order, so the log line and the breadcrumb keys
+      // read exactly as they did with two named engines (`parakeet=…, whisper=…`).
+      let states = self.drivers.families.map { ($0, self.drivers.driver(for: $0).state) }
+      let summary = states.map { "\($0.0.rawValue)=\($0.1)" }.joined(separator: ", ")
       Task {
         await AppLogger.shared.log(
-          "[AudioEventRouter] Audio onEngineInterrupted — parakeet=\(pState), whisper=\(wkState)",
+          "[AudioEventRouter] Audio onEngineInterrupted — \(summary)",
           level: .info, category: "Audio"
         )
       }
+      var data: [String: String] = [:]
+      for (family, state) in states { data["\(family.rawValue)_state"] = "\(state)" }
       SentryBreadcrumb.add(
         stage: "audio", message: "Audio engine interrupted", level: .error,
-        data: [
-          "parakeet_state": "\(pState)",
-          "whisper_state": "\(wkState)",
-        ])
-      switch self.resolveActiveCaptureBackend() {
-      case .parakeet:
-        self.kernelDriver.handleEngineInterruption(cause)
-      case .whisper:
-        self.whisperKernelDriver.handleEngineInterruption(cause)
-      case nil:
-        break
+        data: data)
+      if let backend = self.resolveActiveCaptureBackend() {
+        self.drivers.driver(for: backend).handleEngineInterruption(cause)
       }
     }
 
@@ -63,10 +54,9 @@ final class AudioEventRouter {
     if audioCapture.onVADAutoStop == nil {
       audioCapture.onVADAutoStop = { [weak self] in
         guard let self else { return }
-        if self.kernelDriver.state == .recording {
-          Task { await self.kernelDriver.stopAndTranscribe() }
-        } else if self.whisperKernelDriver.state == .recording {
-          Task { await self.whisperKernelDriver.stopAndTranscribe() }
+        // The first recording driver in roster order (Parakeet before Whisper, as before).
+        if let recording = self.drivers.all.first(where: { $0.state == .recording }) {
+          Task { await recording.stopAndTranscribe() }
         }
       }
     }

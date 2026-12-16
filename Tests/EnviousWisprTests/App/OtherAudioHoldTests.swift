@@ -373,14 +373,14 @@ private struct Rig {
 
   /// Drives the recording transition and lets the apply Task run.
   func start(
-    _ mode: OtherAudioWhileDictating, backend: OtherAudioBackend = .parakeet,
+    _ mode: OtherAudioWhileDictating, backend: ASRBackendType = .parakeet,
     delay: TimeInterval = 0
   ) async {
     hold.handle(.recording, backend: backend, mode: mode, startDelay: delay)
     await awaitApplyCompletion(hold.pendingApplyForTesting)
   }
 
-  func stop(backend: OtherAudioBackend = .parakeet) {
+  func stop(backend: ASRBackendType = .parakeet) {
     hold.handle(.transcribing, backend: backend, mode: .nothing, startDelay: 0)
   }
 
@@ -946,7 +946,7 @@ struct OtherAudioHoldTests {
   @Test("Repeated transitions apply and restore exactly once per take, for either backend")
   func exactOnceBothBackends() async {
     let rig = Rig()
-    for backend in [OtherAudioBackend.parakeet, .whisper] {
+    for backend in [ASRBackendType.parakeet, .whisper] {
       await rig.start(.mute, backend: backend)
       rig.hold.handle(.recording, backend: backend, mode: .mute, startDelay: 0)  // repeated
       await awaitApplyCompletion(rig.hold.pendingApplyForTesting)

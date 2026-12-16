@@ -25,18 +25,17 @@ import Observation
 /// includes a focused `withObservationTracking` check to verify this; if
 /// it fails, switch to concrete types before PR merge.
 ///
-/// **Ceiling-raise note (3 → 4 stored).** The four sources of truth
-/// (`kernelDriver`, `whisperKernelDriver`, `audioCapture`, `asrManager`)
-/// reflect real root-state code; bundling them into a lens value-type would
-/// hide the count rather than reduce coupling. Bible §30 entry filed.
+/// **Stored sources of truth.** `drivers` (every engine's driver, keyed by
+/// family since #5414; two separate slots before), `audioCapture` and
+/// `asrManager` reflect real root-state code; bundling them into a lens
+/// value-type would hide the count rather than reduce coupling. Bible §30 entry filed.
 /// PR-5 Rung 5 (#827) replaced the legacy WhisperKit pipeline class with a
 /// second `KernelDictationDriver`; both backends now share the same
 /// `PipelineState` vocabulary natively, so the prior state-bridge file is
 /// gone.
 @Observable @MainActor
 final class LiveRecordingState {
-  let kernelDriver: KernelDictationDriver
-  let whisperKernelDriver: KernelDictationDriver
+  let drivers: DictationDriverRoster
   let audioCapture: any AudioCaptureInterface
   let asrManager: any ASRManagerInterface
 
@@ -46,13 +45,11 @@ final class LiveRecordingState {
   var isRecordingLocked: Bool = false
 
   init(
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     audioCapture: any AudioCaptureInterface,
     asrManager: any ASRManagerInterface
   ) {
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.audioCapture = audioCapture
     self.asrManager = asrManager
   }
@@ -61,15 +58,12 @@ final class LiveRecordingState {
   /// `asrManager.activeBackendType`. Both drivers expose `PipelineState`
   /// natively post-Rung 5, so no bridge is needed.
   var pipelineState: PipelineState {
-    if asrManager.activeBackendType == .whisper {
-      return whisperKernelDriver.state
-    }
-    return kernelDriver.state
+    drivers.driver(for: asrManager.activeBackendType).state
   }
 
   /// The same selected driver as pipelineState, with its take-bound terminal evidence.
   var practiceTake: SetupPracticeTake {
-    let driver = asrManager.activeBackendType == .whisper ? whisperKernelDriver : kernelDriver
+    let driver = drivers.driver(for: asrManager.activeBackendType)
     return SetupPracticeTake(
       id: driver.practiceTakeID, phase: driver.state, locked: isRecordingLocked,
       terminal: driver.practiceTakeEvidence)
@@ -84,10 +78,7 @@ final class LiveRecordingState {
   /// #1393: monotonic elapsed recording time, mirroring `pipelineState`'s
   /// exact backend-branching shape.
   var recordingElapsedSeconds: TimeInterval? {
-    if asrManager.activeBackendType == .whisper {
-      return whisperKernelDriver.recordingElapsedSeconds
-    }
-    return kernelDriver.recordingElapsedSeconds
+    drivers.driver(for: asrManager.activeBackendType).recordingElapsedSeconds
   }
 
   /// In-flight transcript from the active pipeline. Live fallback in
@@ -96,8 +87,7 @@ final class LiveRecordingState {
   /// next-launch crash-recovery), so the detail pane shows no phantom row.
   /// Telemetry reads the driver's `currentTranscript` directly, unaffected.
   var currentTranscript: Transcript? {
-    let driver =
-      asrManager.activeBackendType == .whisper ? whisperKernelDriver : kernelDriver
+    let driver = drivers.driver(for: asrManager.activeBackendType)
     guard driver.lastHistorySaved else { return nil }
     return driver.currentTranscript
   }
@@ -110,8 +100,8 @@ final class LiveRecordingState {
 /// `DictationActivityProviding` protocol conformance was dropped in #1106 with
 /// its only consumer, the re-polish service; this is now a plain computed read.)
 extension LiveRecordingState {
-  /// True when either pipeline is recording, transcribing, or polishing.
+  /// True when any pipeline is loading, recording, transcribing, or polishing.
   var isDictationActive: Bool {
-    kernelDriver.state.isActive || whisperKernelDriver.state.isActive
+    drivers.isAnySessionActive
   }
 }

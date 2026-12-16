@@ -5,8 +5,8 @@ import EnviousWisprServices
 import Foundation
 
 /// PR9 of #763 — Lifecycle home for pipeline state-change side effects plus the
-/// seven PR8 backend-resolver symbols that PR8 left on the former root state (`LastCapturingBackend`
-/// enum, the three resolver-state vars, and the three resolver helpers).
+/// seven PR8 backend-resolver symbols that PR8 left on the former root state (the
+/// last-capturing-backend tiebreaker, the three resolver-state vars, and the three resolver helpers).
 ///
 /// Owns three responsibilities the former root state god-object held:
 ///   1. Pipeline `onStateChange` side effects (overlay show/clear, hotkey
@@ -22,22 +22,22 @@ import Foundation
 final class DictationLifecycleCoordinator {
   // MARK: - Collaborators
   //
-  // The 11th slot is `recordingLockedAccess`, a get/set closure-pair struct
+  // The 10th slot is `recordingLockedAccess`, a get/set closure-pair struct
   // that lets the coordinator read AND write the hands-free `isRecordingLocked`
   // flag without storing a reference to its owner. PR-C.3 of #763 rehomed that
   // flag onto `LiveRecordingState` (the closures retarget at the call site).
 
-  let kernelDriver: KernelDictationDriver  // 1
-  let whisperKernelDriver: KernelDictationDriver  // 2
-  let recordingOverlay: OverlayDirector  // 3
-  let hotkeyService: HotkeyService  // 4
-  let settingsSync: PipelineSettingsSync  // 5
-  let audioCapture: any AudioCaptureInterface  // 6
-  let transcriptCoordinator: TranscriptCoordinator  // 7
-  let settings: SettingsManager  // 8
-  let lastRecordingResult: LastRecordingResult  // 9
-  let languageSuggestionPresenter: LanguageSuggestionPresenter?  // 10
-  let recordingLockedAccess: RecordingLockedAccess  // 11
+  /// #5414 §3.2: every engine's driver, keyed by family (was two slots, one per engine).
+  let drivers: DictationDriverRoster  // 1
+  let recordingOverlay: OverlayDirector  // 2
+  let hotkeyService: HotkeyService  // 3
+  let settingsSync: PipelineSettingsSync  // 4
+  let audioCapture: any AudioCaptureInterface  // 5
+  let transcriptCoordinator: TranscriptCoordinator  // 6
+  let settings: SettingsManager  // 7
+  let lastRecordingResult: LastRecordingResult  // 8
+  let languageSuggestionPresenter: LanguageSuggestionPresenter?  // 9
+  let recordingLockedAccess: RecordingLockedAccess  // 10
 
   /// #2648 — hands the shared-resource claim back when a session reaches a
   /// terminal state.
@@ -62,9 +62,9 @@ final class DictationLifecycleCoordinator {
   /// #285 tiebreaker — which backend most recently entered an active state
   /// (startup, loading, or recording). Used when both pipelines are active
   /// simultaneously (e.g. one still polishing while the other begins a new
-  /// capture).
-  enum LastCapturingBackend { case parakeet, whisper }
-  var lastCapturingBackend: LastCapturingBackend = .parakeet
+  /// capture). #5414: typed as the engine family itself (was a private
+  /// two-case mirror of it).
+  var lastCapturingBackend: ASRBackendType = .parakeet
   /// #4930: advanced when a new take starts on either engine; a queued Escape offer from an
   /// earlier take shows only while it still matches.
   private var escapeOfferGeneration: UInt64 = 0
@@ -73,8 +73,8 @@ final class DictationLifecycleCoordinator {
   /// `lastCapturingBackend` only on inactive→active transitions. Without this,
   /// `.transcribing → .polishing` (active → active) would re-steal ownership
   /// after a different backend acquired the shared capture.
-  private var prevParakeetActive: Bool = false
-  private var prevWhisperActive: Bool = false
+  /// #5414: keyed by family; a family never seen reads as inactive (`false`, as before).
+  private var prevActive: [ASRBackendType: Bool] = [:]
 
   /// #1342: exact-once start/stop sound cue, tracked per backend. Owned state,
   /// not an injected collaborator.
@@ -102,7 +102,7 @@ final class DictationLifecycleCoordinator {
   /// running this session releases the running session's claim, and the release
   /// looks entirely correct at the site that performs it. Found by cloud review
   /// of this chunk.
-  private var liveEngineToken: (token: EngineLease.Token, backend: LastCapturingBackend)?
+  private var liveEngineToken: (token: EngineLease.Token, backend: ASRBackendType)?
 
   /// Cancellable Task for the deferred polish-failed warning overlay. Cancelled
   /// on every new recording start. Shared across both backends because the
@@ -183,20 +183,24 @@ final class DictationLifecycleCoordinator {
   var offerRemoteDesktopDiscovery: (@MainActor (String) -> Bool)?
   var onRecordingStartedForRemoteDesktopDiscovery: (@MainActor () -> Void)?
 
-  /// Per-pipeline side-effect executors. Lazy so the closures can capture
-  /// `self` after all stored properties are initialized.
-  private lazy var parakeetStateHandler: PipelineStateChangeHandler =
-    makeStateChangeHandler(backendLabel: "parakeet")
-  private lazy var whisperStateHandler: PipelineStateChangeHandler =
-    makeStateChangeHandler(backendLabel: "whisper")
+  /// Per-pipeline side-effect executors, built on a family's first transition so the
+  /// closures can capture `self` after all stored properties are initialized (they were
+  /// two `lazy var`s, one per engine).
+  private var stateHandlers: [ASRBackendType: PipelineStateChangeHandler] = [:]
+
+  private func stateHandler(for backend: ASRBackendType) -> PipelineStateChangeHandler {
+    if let handler = stateHandlers[backend] { return handler }
+    let handler = makeStateChangeHandler(backend: backend)
+    stateHandlers[backend] = handler
+    return handler
+  }
 
   /// #4426: the shared per-app paste patience, handed to Escape Recovery Undo so its paste learns
   /// and waits exactly like a dictation's.
   let revealPatience: PasteRevealPatience
 
   init(
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     recordingOverlay: OverlayDirector,
     hotkeyService: HotkeyService,
     settingsSync: PipelineSettingsSync,
@@ -211,8 +215,7 @@ final class DictationLifecycleCoordinator {
     otherAudioHold: OtherAudioHold? = nil
   ) {
     self.revealPatience = revealPatience
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.recordingOverlay = recordingOverlay
     self.hotkeyService = hotkeyService
     self.settingsSync = settingsSync
@@ -239,30 +242,26 @@ final class DictationLifecycleCoordinator {
   /// composition root (`EnviousWisprApp.init`) after `DictationLifecycleCoordinator`
   /// and the routers are constructed.
   func install() {
-    kernelDriver.onStateChange = { [weak self] newState in
-      guard let self else { return }
-      self.handleParakeet(newState: newState)
-    }
-    whisperKernelDriver.onStateChange = { [weak self] newState in
-      guard let self else { return }
-      self.handleWhisper(newState: newState)
+    // #5414: one loop per callback kind, walking the roster in family order (Parakeet, then
+    // Whisper), so every callback is installed in the same order the per-engine lines used.
+    for backend in drivers.families {
+      drivers.driver(for: backend).onStateChange = { [weak self] newState in
+        guard let self else { return }
+        self.handle(newState: newState, backend: backend)
+      }
     }
     // #1063 PR2 / #1755: the kernel's RAW non-`.completed` terminal signal,
     // carrying the recovery id + terminal KIND. Routed to the recovery cleanup
     // (every represented ending requests best-effort deletion under the
     // discard doctrine). Distinct from `onStateChange` (the pinnable published
     // state) — keyed off the kernel terminal so it never fires during `.finalizing`.
-    kernelDriver.onSessionEndedWithoutSave = { [weak self] id, ending in
-      self?.onRecordingEndedWithoutDurableSave(id, ending)
-      #if DEBUG
-        self?.devControlSessionEndedWithoutSave?(.parakeet, ending)
-      #endif
-    }
-    whisperKernelDriver.onSessionEndedWithoutSave = { [weak self] id, ending in
-      self?.onRecordingEndedWithoutDurableSave(id, ending)
-      #if DEBUG
-        self?.devControlSessionEndedWithoutSave?(.whisper, ending)
-      #endif
+    for backend in drivers.families {
+      drivers.driver(for: backend).onSessionEndedWithoutSave = { [weak self] id, ending in
+        self?.onRecordingEndedWithoutDurableSave(id, ending)
+        #if DEBUG
+          self?.devControlSessionEndedWithoutSave?(backend, ending)
+        #endif
+      }
     }
     // #2648: the shared-resource claim comes back on the kernel's ACCEPTED
     // terminal, not on the published state.
@@ -273,35 +272,31 @@ final class DictationLifecycleCoordinator {
     // recovery — which competes for this same claim — takes it and starts a
     // replay while the first take is still in the polish server. Found by cloud
     // review, which also supplied the sequence.
-    kernelDriver.onSessionTerminalAccepted = { [weak self] takeID in
-      self?.releaseEngineClaimIfHeld(mintedBy: .parakeet)
-      #if DEBUG
-        self?.devControlSessionTerminalAccepted?(.parakeet, takeID)
-      #endif
-    }
-    whisperKernelDriver.onSessionTerminalAccepted = { [weak self] takeID in
-      self?.releaseEngineClaimIfHeld(mintedBy: .whisper)
-      #if DEBUG
-        self?.devControlSessionTerminalAccepted?(.whisper, takeID)
-      #endif
+    for backend in drivers.families {
+      drivers.driver(for: backend).onSessionTerminalAccepted = { [weak self] takeID in
+        self?.releaseEngineClaimIfHeld(mintedBy: backend)
+        #if DEBUG
+          self?.devControlSessionTerminalAccepted?(backend, takeID)
+        #endif
+      }
     }
     // #930: the overlay-only sub-status channel. A `.transcribing` →
     // `.polishing` flip mid-`.finalizing` does NOT change the public
     // `PipelineState`, so it never reaches `onStateChange`; this dedicated
     // callback refreshes the overlay label through the same show seam. It is
     // display-only — wired ONLY to `showOverlayIntent`, never to lifecycle.
-    kernelDriver.onOverlayIntentChange = { [weak self] intent in
-      self?.showOverlayIntent(intent)
-    }
-    whisperKernelDriver.onOverlayIntentChange = { [weak self] intent in
-      self?.showOverlayIntent(intent)
+    for driver in drivers.all {
+      driver.onOverlayIntentChange = { [weak self] intent in
+        self?.showOverlayIntent(intent)
+      }
     }
     // #1060: approaching-cap warning — display-only banner, no lifecycle authority.
     let onApproaching: (TimeInterval, String) -> Void = { [weak self] _, takeID in
       self?.showApproachingCapWarning(takeID: takeID)
     }
-    kernelDriver.onApproachingMaxDuration = onApproaching
-    whisperKernelDriver.onApproachingMaxDuration = onApproaching
+    for driver in drivers.all {
+      driver.onApproachingMaxDuration = onApproaching
+    }
   }
 
   /// The single overlay-show seam. Every push — state-handler driven
@@ -333,8 +328,7 @@ final class DictationLifecycleCoordinator {
     // #1393: resolve the active driver the same way `activeTelemetryTarget()`
     // does, so the elapsed-time provider reads from whichever backend is
     // actually recording.
-    let backend = activeCaptureBackend() ?? lastCapturingBackend
-    let driver = backend == .whisper ? whisperKernelDriver : kernelDriver
+    let driver = drivers.driver(for: activeCaptureBackend() ?? lastCapturingBackend)
 
     switch intent {
     case .hidden:
@@ -397,7 +391,7 @@ final class DictationLifecycleCoordinator {
   private func showApproachingCapWarning(takeID: String) {
     recordingOverlay.update(.inPanelNotice(.approachingCap, dismissAfter: nil))
     TelemetryService.shared.recordingCapWarningShown(
-      backend: lastCapturingBackend == .whisper ? "whisper" : "parakeet",
+      backend: lastCapturingBackend.rawValue,
       capSeconds: TimingConstants.maxRecordingDuration,
       takeID: takeID)
   }
@@ -419,7 +413,11 @@ final class DictationLifecycleCoordinator {
 
   // MARK: - Per-pipeline state-change handling
 
-  private func handleParakeet(newState: PipelineState) {
+  /// One engine's published state change. PR-5 Rung 5 (#827) gave Whisper a second
+  /// `KernelDictationDriver` with the same `PipelineState` vocabulary; #5414 folded the two
+  /// identical per-engine handlers into this one, keyed by the family that published.
+  private func handle(newState: PipelineState, backend: ASRBackendType) {
+    let driver = drivers.driver(for: backend)
     // #4773: first, before any other `.recording` work (status refresh, the
     // other-audio hold's device reads), so a queued Settings preview chime
     // cannot become ready and play into the live recording meanwhile.
@@ -432,18 +430,18 @@ final class DictationLifecycleCoordinator {
     // so the start cue is invoked first; on every other state it restores
     // synchronously, so the stop cue renders at the restored level.
     otherAudioHold?.handle(
-      newState, backend: .parakeet, mode: settings.otherAudioWhileDictating,
+      newState, backend: backend, mode: settings.otherAudioWhileDictating,
       startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
       startCueSettled: settings.playRecordingSounds
-        ? recordingSoundCue.startCueSettled(for: .parakeet) : nil,
-      takeID: kernelDriver.practiceTakeID)
+        ? recordingSoundCue.startCueSettled(for: backend) : nil,
+      takeID: driver.practiceTakeID)
     // #1342: capture-overlap tradeoff documented on `RecordingSoundCue`.
     recordingSoundCue.handle(
-      newState, backend: .parakeet,
+      newState, backend: backend,
       enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing,
       outputGate: otherAudioHold?.outputRestoreGate)
-    // #2087: the cancel affordance is ONE decision, applied identically for both
-    // backends, instead of six register/unregister calls spread across two
+    // #2087: the cancel affordance is ONE decision, applied identically for every
+    // backend, instead of register/unregister calls spread across per-engine
     // switches that could drift apart. The switch keeps its lock, polish and
     // deferred-setting work — those are genuinely per-state and are not an
     // affordance question.
@@ -472,119 +470,41 @@ final class DictationLifecycleCoordinator {
     // the EngineCoordinator via `onEngineRelevantStateChange()` (fired above).
     // #1063 PR2: the recovery-spool cleanup is NO LONGER keyed off this
     // externalError-pinnable published state. It is driven by the kernel's RAW
-    // terminal transition via `kernelDriver.onSessionEndedWithoutSave` (wired in
+    // terminal transition via each driver's `onSessionEndedWithoutSave` (wired in
     // `install()`), which carries the recovery id + terminal KIND and never
     // fires during `.finalizing` — resolving PR1's "delete a beat early" hole.
     }
     let nowActive = newState.isActive
-    if nowActive && !prevParakeetActive {
-      lastCapturingBackend = .parakeet
+    if nowActive && !(prevActive[backend] ?? false) {
+      lastCapturingBackend = backend
       escapeOfferGeneration &+= 1
     }
-    prevParakeetActive = nowActive
-    // The argument assembly lives in `PipelineStateChangeDispatch` so this path
-    // and the Whisper one below cannot drift apart (#2087).
-    PipelineStateChangeDispatch.run(parakeetStateHandler, driver: kernelDriver, to: newState)
-    if !newState.isActive { transcriptCoordinator.retireFinishedTake(kernelDriver.lastHistoryPublication) }
+    prevActive[backend] = nowActive
+    // The argument assembly lives in `PipelineStateChangeDispatch` so every
+    // engine's path runs the same steps (#2087).
+    PipelineStateChangeDispatch.run(stateHandler(for: backend), driver: driver, to: newState)
+    if !newState.isActive { transcriptCoordinator.retireFinishedTake(driver.lastHistoryPublication) }
     // #4841: AFTER the dispatch, which draws the recording pill for this state; the tracker
     // binds to that pill.
-    updateSilentMicTracker(newState, driver: kernelDriver)
+    updateSilentMicTracker(newState, driver: driver)
     // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6): a `.complete`
     // whose History save failed has its spool destroyed (#1740), but `onSessionEndedWithoutSave`
     // never fires for `.complete` — the destruction is marked here, protecting it from THIS
     // SAME transition's own `onDictationEndedForRecovery` wake-up (fired moments later by the
     // kernel's single `fireStateChangeIfNeeded()` turn) before that wake-up runs.
-    if case .complete = newState, !kernelDriver.lastHistorySaved,
-      let sid = kernelDriver.currentTranscript?.recoverySessionID
+    if case .complete = newState, !driver.lastHistorySaved,
+      let sid = driver.currentTranscript?.recoverySessionID
     {
       onDurableSaveFailed(sid)
     }
     // PR7 of #763 — push polish error to the post-recording result home so
     // views can read `lastRecordingResult.polishError` without reaching
     // through the former root state. Sunset PR11.
-    lastRecordingResult.polishError = kernelDriver.lastPolishError
+    lastRecordingResult.polishError = driver.lastPolishError
     dispatchChipLifecycle(
-      newState: newState, lastPolishError: kernelDriver.lastPolishError,
-      escapeOfferMayFollow: kernelDriver.lastHistorySaved
-        && kernelDriver.currentTranscript?.escapeRecoveredAt != nil)
-  }
-
-  /// PR-5 Rung 5 (#827): Whisper recordings now flow through a second
-  /// `KernelDictationDriver`, so this handler takes `PipelineState` (same
-  /// vocabulary as the Parakeet handler). The legacy bespoke WhisperKit
-  /// states `.startingUp` and `.ready` mapped to `.loadingModel` and `.idle`
-  /// respectively in the driver's state-mapping (`KernelDictationDriver
-  /// .pipelineState(for:externalError:failureDetail:)`); the unified switch
-  /// here mirrors the Parakeet handler so the chip-lifecycle dispatch can be
-  /// shared (the previous WhisperKit-specific dispatcher only differed in
-  /// matching `.complete` plus the now-extinct `.ready`).
-  private func handleWhisper(newState: PipelineState) {
-    // #4773: see `handleParakeet` — drop queued preview chimes first.
-    if newState == .recording { recordingSoundCue.noteRecordingEntered() }
-    onPipelineStateChange?(newState)
-    // #1171 — see `handleParakeet`: refresh status + apply a deferred switch on terminal.
-    onEngineRelevantStateChange()
-    // #1413: see `handleParakeet` — hold before cue.
-    otherAudioHold?.handle(
-      newState, backend: .whisper, mode: settings.otherAudioWhileDictating,
-      startDelay: settings.playRecordingSounds ? RecordingSoundCue.longestStartCueSeconds : 0,
-      startCueSettled: settings.playRecordingSounds
-        ? recordingSoundCue.startCueSettled(for: .whisper) : nil,
-      takeID: whisperKernelDriver.practiceTakeID)
-    recordingSoundCue.handle(
-      newState, backend: .whisper,
-      enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing,
-      outputGate: otherAudioHold?.outputRestoreGate)
-    // #2087: see `handleParakeet` — one affordance decision, both backends.
-    hotkeyService.setCancelHotkeyEnabled(
-      CancelAffordancePolicy.isShortcutEnabled(state: newState))
-    hotkeyService.setRecordingActive(newState.isActive)
-    switch newState {
-    case .recording:
-      lastRecordingResult.polishError = nil
-      onRecordingStartedForRemoteDesktopDiscovery?()
-    case .loadingModel, .transcribing, .polishing:
-      recordingLockedAccess.set(false)
-    // #1891: an advisory is a concluded terminal — same teardown as any ending.
-    case .error, .idle, .complete, .advisory:
-      recordingLockedAccess.set(false)
-      settingsSync.retryDeferredOllamaEviction(settings: settings)
-      settingsSync.retryDeferredEGOneDeactivation(settings: settings)
-      settingsSync.retryDeferredOutputClassifierRelease(settings: settings)
-      settingsSync.onWordCheckWorkFinished()
-    // #1171 — a deferred switch is applied by the EngineCoordinator via
-    // `onEngineRelevantStateChange()` (fired above).
-    // #1063 PR2: recovery-spool cleanup is driven by the kernel terminal signal
-    // (`onSessionEndedWithoutSave`), not this published state — see the Parakeet
-    // handler. Nothing to do here.
-    }
-    let nowActive = newState.isActive
-    if nowActive && !prevWhisperActive {
-      lastCapturingBackend = .whisper
-      escapeOfferGeneration &+= 1
-    }
-    prevWhisperActive = nowActive
-    PipelineStateChangeDispatch.run(
-      whisperStateHandler, driver: whisperKernelDriver, to: newState)
-    if !newState.isActive {
-      transcriptCoordinator.retireFinishedTake(whisperKernelDriver.lastHistoryPublication)
-    }
-    // #4841: after the dispatch, as in the Parakeet handler.
-    updateSilentMicTracker(newState, driver: whisperKernelDriver)
-    // #1707 Phase 3 (GitHub cloud review, PR #1732 round 6) — see the Parakeet
-    // handler above for why this must run before the kernel's own wake-up.
-    if case .complete = newState, !whisperKernelDriver.lastHistorySaved,
-      let sid = whisperKernelDriver.currentTranscript?.recoverySessionID
-    {
-      onDurableSaveFailed(sid)
-    }
-    lastRecordingResult.polishError = whisperKernelDriver.lastPolishError
-    dispatchChipLifecycle(
-      newState: newState,
-      lastPolishError: whisperKernelDriver.lastPolishError,
-      escapeOfferMayFollow: whisperKernelDriver.lastHistorySaved
-        && whisperKernelDriver.currentTranscript?.escapeRecoveredAt != nil
-    )
+      newState: newState, lastPolishError: driver.lastPolishError,
+      escapeOfferMayFollow: driver.lastHistorySaved
+        && driver.currentTranscript?.escapeRecoveredAt != nil)
   }
 
   // PR4 of #763 (#252): dispatch chip lifecycle to LanguageSuggestionPresenter.
@@ -624,8 +544,7 @@ final class DictationLifecycleCoordinator {
   /// follows the same rule a recording-start config uses (`allowsAutoPaste`): only while the active
   /// pipeline is idle, so an Undo pressed during a new dictation copies instead of pasting into it.
   private func undoDeliverySettings() -> HeldDeliverySettings {
-    let backend = activeCaptureBackend() ?? lastCapturingBackend
-    let driver = backend == .whisper ? whisperKernelDriver : kernelDriver
+    let driver = drivers.driver(for: activeCaptureBackend() ?? lastCapturingBackend)
     return HeldDeliverySettings(
       smartInsertion: settings.smartInsertion,
       autoPasteToActiveApp: driver.state.allowsAutoPaste && settings.automaticDictationPasteEnabled,
@@ -639,13 +558,10 @@ final class DictationLifecycleCoordinator {
   /// Returns nil when both pipelines are fully idle. Shared helper for both
   /// telemetry routing and engine-interrupt routing so the two paths cannot
   /// drift.
-  func activeCaptureBackend() -> LastCapturingBackend? {
-    let pActive = kernelDriver.state.isActive
-    let wkActive = whisperKernelDriver.state.isActive
-    if pActive && wkActive { return lastCapturingBackend }
-    if pActive { return .parakeet }
-    if wkActive { return .whisper }
-    return nil
+  func activeCaptureBackend() -> ASRBackendType? {
+    let active = drivers.families.filter { drivers.driver(for: $0).state.isActive }
+    if active.count > 1 { return lastCapturingBackend }
+    return active.first
   }
 
   /// #285 — belt-and-suspenders filter for late callbacks that somehow slip
@@ -656,13 +572,8 @@ final class DictationLifecycleCoordinator {
   }
 
   func activeTelemetryTarget() -> (any HeartPathTelemetryTarget)? {
-    switch activeCaptureBackend() {
-    case .whisper: return whisperKernelDriver
-    case .parakeet: return kernelDriver
-    case nil:
-      // Idle → attribute to the backend that most recently owned a session.
-      return lastCapturingBackend == .whisper ? whisperKernelDriver : kernelDriver
-    }
+    // Idle → attribute to the backend that most recently owned a session.
+    drivers.driver(for: activeCaptureBackend() ?? lastCapturingBackend)
   }
 
   // MARK: - Post-completion warning
@@ -680,7 +591,7 @@ final class DictationLifecycleCoordinator {
   /// second call before the first session ends would mean two live sessions,
   /// which the claim itself makes impossible; if it ever happened, the earlier
   /// token would be dropped rather than released, so it is released here first.
-  func acceptEngineToken(_ token: EngineLease.Token, mintedBy backend: LastCapturingBackend) {
+  func acceptEngineToken(_ token: EngineLease.Token, mintedBy backend: ASRBackendType) {
     if let liveEngineToken { releaseEngineClaim(liveEngineToken.token) }
     liveEngineToken = (token, backend)
   }
@@ -700,7 +611,7 @@ final class DictationLifecycleCoordinator {
   /// A repeated or unrelated completion does nothing: the claim is cleared
   /// before it is handed back, and a token that is not the live one cannot
   /// release it (`EngineLease.release`).
-  private func releaseEngineClaimIfHeld(mintedBy backend: LastCapturingBackend) {
+  private func releaseEngineClaimIfHeld(mintedBy backend: ASRBackendType) {
     guard let held = liveEngineToken, held.backend == backend else { return }
     liveEngineToken = nil
     releaseEngineClaim(held.token)
@@ -716,9 +627,7 @@ final class DictationLifecycleCoordinator {
       try? await Task.sleep(for: .milliseconds(400))
       guard !Task.isCancelled, let self else { return }
       // Only show if we're still in the completed state (no new recording started)
-      let parakeetComplete = self.kernelDriver.state == .complete
-      let whisperComplete = self.whisperKernelDriver.state == .complete
-      guard parakeetComplete || whisperComplete else { return }
+      guard self.drivers.all.contains(where: { $0.state == .complete }) else { return }
       self.recordingOverlay.present(.warning(reason: reason))
     }
   }
@@ -731,10 +640,10 @@ final class DictationLifecycleCoordinator {
   /// owns every user-facing sentence. Extracted rather than grown in place: the
   /// coordinator's job is to SEQUENCE a dictation, and the bodies of every
   /// per-state reaction are not that.
-  private func makeStateChangeHandler(backendLabel: String) -> PipelineStateChangeHandler {
-    let driver = backendLabel == "whisper" ? whisperKernelDriver : kernelDriver
+  private func makeStateChangeHandler(backend: ASRBackendType) -> PipelineStateChangeHandler {
+    let driver = drivers.driver(for: backend)
     return PipelineStateChangeHandlerFactory.make(
-      backendLabel: backendLabel,
+      backendLabel: backend.rawValue,
       deps: .init(
         showOverlay: { [weak self] intent in self?.showOverlayIntent(intent) },
         cancelPendingWarning: { [weak self] in self?.postCompletionWarningTask?.cancel() },
@@ -782,7 +691,6 @@ final class DictationLifecycleCoordinator {
         refreshPendingTranscript: { [weak self] transcript, publication, onLive in
           guard let self else { return }
           let generation = self.escapeOfferGeneration
-          let backend: LastCapturingBackend = backendLabel == "whisper" ? .whisper : .parakeet
           // The offer runs inside the History command, and only while no newer take started,
           // the same backend still owns the last capture, and nothing is capturing now.
           self.transcriptCoordinator.enqueueFinishedTakeRefresh(publication, with: transcript) {

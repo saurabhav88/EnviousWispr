@@ -42,8 +42,7 @@ struct SpokenPunctuationSettingsPlumbingTests {
       audioCapture: audio, store: store)
     let settings = Self.freshSettings()
     let sync = PipelineSettingsSync(
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisperDriver),
       audioCapture: audio,
       asrManager: asr,
       hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()), cloudModelList: { nil },

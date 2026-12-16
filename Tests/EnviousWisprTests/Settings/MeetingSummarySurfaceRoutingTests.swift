@@ -307,10 +307,10 @@ struct MeetingSummarySurfaceRoutingTests {
     let asr = RouterTestASRManager()
     let store = DictationRuntimeFixtures.tempStore()
     let sync = PipelineSettingsSync(
-      kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(
-        audioCapture: audio, asrManager: asr, store: store),
-      whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(
-        audioCapture: audio, store: store),
+      drivers: DictationDriverRoster(
+        parakeet: DictationRuntimeFixtures.makeParakeetDriver(
+          audioCapture: audio, asrManager: asr, store: store),
+        whisper: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)),
       audioCapture: audio, asrManager: asr,
       hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()),
       cloudModelList: { nil },

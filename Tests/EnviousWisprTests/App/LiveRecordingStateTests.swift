@@ -40,7 +40,7 @@ struct LiveRecordingStateTests {
     // The prior test left both drivers .idle, so it stayed green even if the
     // router ignored activeBackendType, inverted the condition, or read the
     // wrong driver in the Whisper arm.
-    state.whisperKernelDriver.setTerminalReason(.deviceRemoved)
+    state.drivers.driver(for: .whisper).setTerminalReason(.deviceRemoved)
     // Parakeet arm → reads the (error-free) parakeet driver → .idle.
     state.asrManager.setInitialBackendType(.parakeet)
     #expect(state.pipelineState == .idle)
@@ -139,8 +139,7 @@ struct LiveRecordingStateTests {
     let whisperDriver = DictationRuntimeFixtures.makeWhisperPipeline(
       audioCapture: audioCapture, store: store)
     return LiveRecordingState(
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisperDriver),
       audioCapture: audioCapture,
       asrManager: asrManager
     )

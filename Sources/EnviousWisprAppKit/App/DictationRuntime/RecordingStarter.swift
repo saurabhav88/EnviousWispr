@@ -19,8 +19,7 @@ import Foundation
 final class RecordingStarter {
   let audioCapture: any AudioCaptureInterface
   let asrManager: any ASRManagerInterface
-  let kernelDriver: KernelDictationDriver
-  let whisperKernelDriver: KernelDictationDriver
+  let drivers: DictationDriverRoster
   let settings: SettingsManager
   let recordingOverlay: OverlayDirector
   /// #904 test seam — the accessibility re-arm step `start()`/`toggle()` run.
@@ -222,13 +221,8 @@ final class RecordingStarter {
   /// or polishing) — blocks a new start so the user does not stack
   /// recordings on top of in-flight post-processing.
   var isProcessing: Bool {
-    if asrManager.activeBackendType == .whisper {
-      let state = whisperKernelDriver.state
-      return state == .transcribing || state == .polishing
-    } else {
-      let state = kernelDriver.state
-      return state == .transcribing || state == .polishing
-    }
+    let state = drivers.driver(for: asrManager.activeBackendType).state
+    return state == .transcribing || state == .polishing
   }
 
   /// The driver for the currently-active engine. #879 Phase D — lets the
@@ -236,7 +230,7 @@ final class RecordingStarter {
   /// shared `ensureEngineWarm`. Computed (not a stored slot or a method), so it
   /// adds no entanglement to this start-path home.
   var activeDriver: KernelDictationDriver {
-    asrManager.activeBackendType == .whisper ? whisperKernelDriver : kernelDriver
+    drivers.driver(for: asrManager.activeBackendType)
   }
 
   /// #1707 Phase 3 — the backend + timestamp of the FIRST recovery refusal in
@@ -338,8 +332,7 @@ final class RecordingStarter {
   init(
     audioCapture: any AudioCaptureInterface,
     asrManager: any ASRManagerInterface,
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     settings: SettingsManager,
     permissions: PermissionsService,
     recordingOverlay: OverlayDirector,
@@ -369,8 +362,7 @@ final class RecordingStarter {
     self.endMinting = endMinting
     self.audioCapture = audioCapture
     self.asrManager = asrManager
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.settings = settings
     self.recordingOverlay = recordingOverlay
     self.heartControlRecovery = heartControlRecovery
@@ -402,7 +394,7 @@ final class RecordingStarter {
     guard !Task.isCancelled, !pendingRequests.isClosed, !endedDuringStartUp(preAdmitted),
       audioCapture.audioLifecycleGeneration == entryLifecycleGeneration,
       asrManager.activeBackendType == backend,
-      !kernelDriver.state.isActive, !whisperKernelDriver.state.isActive
+      !drivers.isAnySessionActive
     else { return false }
     if let lastStop = lastUserStopAccess.read(), lastStop > startedAt {
       return false
@@ -446,13 +438,11 @@ final class RecordingStarter {
       audioCapture.audioLifecycleGeneration == entryLifecycleGeneration,
       !audioCapture.isStartAbandoned(startDeadline: originDeadline),
       !(lastUserStopAccess.read().map { $0 > gateEntered } ?? false),
-      !kernelDriver.state.isActive,
-      !whisperKernelDriver.state.isActive
+      !drivers.isAnySessionActive
     else { return true }
 
     let currentBackend = asrManager.activeBackendType
-    let currentDriver: KernelDictationDriver =
-      currentBackend == .whisper ? whisperKernelDriver : kernelDriver
+    let currentDriver = drivers.driver(for: currentBackend)
 
     if recovery.isRecovering() {
       releaseLeaseBeforePrompt()
@@ -487,12 +477,9 @@ final class RecordingStarter {
         guard !granted,
           !Task.isCancelled,
           !self.pendingRequests.isClosed,
-          !self.kernelDriver.state.isActive,
-          !self.whisperKernelDriver.state.isActive
+          !self.drivers.isAnySessionActive
         else { return }
-        let selected: KernelDictationDriver =
-          self.asrManager.activeBackendType == .whisper
-          ? self.whisperKernelDriver : self.kernelDriver
+        let selected = self.drivers.driver(for: self.asrManager.activeBackendType)
         selected.setTerminalReason(.permissionDenied)
       }
       return true
@@ -706,21 +693,13 @@ final class RecordingStarter {
     }
     dictationLifecycleCoordinator?.cancelPendingWarning()
     var backend = asrManager.activeBackendType
-    var isWhisper = backend == .whisper
-    var active: KernelDictationDriver = isWhisper ? whisperKernelDriver : kernelDriver
+    var active = drivers.driver(for: backend)
     // PR-7 (#827): snapshot engine readiness BEFORE prewarm so the cold-start
     // log cohorts warm/cold/mid-flight; snapshot-at-entry avoids retro-labeling.
     let readinessAtEntry = active.engineReadiness
-    if isWhisper {
-      guard !whisperKernelDriver.state.isActive else {
-        return RecordingStartOutcome.make(
-          pipelineActive: true, continuingSessionID: whisperKernelDriver.continuingSessionID)
-      }
-    } else {
-      guard !kernelDriver.state.isActive else {
-        return RecordingStartOutcome.make(
-          pipelineActive: true, continuingSessionID: kernelDriver.continuingSessionID)
-      }
+    guard !active.state.isActive else {
+      return RecordingStartOutcome.make(
+        pipelineActive: true, continuingSessionID: active.continuingSessionID)
     }
     // #1063 PR2 — recovery hold. While the one leftover recording backfills behind
     // the blocking pill, a record-press mints NO session: show the "recovering"
@@ -756,8 +735,7 @@ final class RecordingStarter {
       })
     if didHandleAsk { return .noRecording }
     backend = asrManager.activeBackendType
-    isWhisper = backend == .whisper
-    active = isWhisper ? whisperKernelDriver : kernelDriver
+    active = drivers.driver(for: backend)
     var currentReadiness = active.engineReadiness
     // #2648 — the shared ASR-and-polish resource. Claimed HERE, before any
     // engine work: a refusal must reach the user as a pill at press time, not
@@ -1017,7 +995,7 @@ final class RecordingStarter {
       // release it on the way out, which costs this session's exclusivity and
       // keeps the record button working — the right way round for a limb.
       if let coordinator = dictationLifecycleCoordinator, let engineToken = unmintedEngineToken {
-        coordinator.acceptEngineToken(engineToken, mintedBy: isWhisper ? .whisper : .parakeet)
+        coordinator.acceptEngineToken(engineToken, mintedBy: backend)
         unmintedEngineToken = nil
       } else {
         Self.reportNilCollaborator(callback: "acceptEngineToken")
@@ -1136,10 +1114,8 @@ final class RecordingStarter {
     let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
     dictationLifecycleCoordinator?.cancelPendingWarning()
     var backend = asrManager.activeBackendType
-    var isWK = backend == .whisper
-    var active: KernelDictationDriver = isWK ? whisperKernelDriver : kernelDriver
-    let isStartingFromIdle =
-      !(isWK ? whisperKernelDriver.state.isActive : kernelDriver.state.isActive)
+    var active = drivers.driver(for: backend)
+    let isStartingFromIdle = !active.state.isActive
     // A waited-for turn was a START; it never becomes a stop of some other session.
     if let preAdmitted, !isStartingFromIdle {
       pendingRequests.finishStarting(preAdmitted.ticket, minted: false)
@@ -1197,8 +1173,7 @@ final class RecordingStarter {
         })
       if didHandleAsk || !isToggleStartCurrent(toggleStartID) { return }
       backend = asrManager.activeBackendType
-      isWK = backend == .whisper
-      active = isWK ? whisperKernelDriver : kernelDriver
+      active = drivers.driver(for: backend)
       // #2648 — the shared-resource claim, same as the PTT path and in the same
       // position: after recovery, before any engine work. A STOP toggle never
       // reaches here (guarded by `isStartingFromIdle`), so stopping a recording
@@ -1356,7 +1331,7 @@ final class RecordingStarter {
         if let coordinator = dictationLifecycleCoordinator,
           let token = takeToggleStartClaimedToken(for: toggleStartID)
         {
-          coordinator.acceptEngineToken(token, mintedBy: isWK ? .whisper : .parakeet)
+          coordinator.acceptEngineToken(token, mintedBy: backend)
         } else {
           Self.reportNilCollaborator(callback: "acceptEngineToken")
         }
@@ -1386,7 +1361,7 @@ final class RecordingStarter {
   /// when it handled the mismatch/in-flight switch (the caller must `return`).
   private func reconcileSelectedBackendIfNeeded() -> Bool {
     let selected = settings.selectedBackend
-    let selectedDriver = selected == .whisper ? whisperKernelDriver : kernelDriver
+    let selectedDriver = drivers.driver(for: selected)
     if selectedEngineRequiresRetry(selected) {
       ColdPressGuard.presentExplicitRetry(
         overlay: recordingOverlay, engineLabel: selected.displayName)
@@ -1397,7 +1372,7 @@ final class RecordingStarter {
     guard asrManager.activeBackendType != selected || isEngineSwitching() else { return false }
     if selected == .parakeet, let isActivating = isActivatingParakeetUpgrade, isActivating() {
       ColdPressGuard.reconcileParakeetUpgrade(
-        overlay: recordingOverlay, model: kernelDriver.requestedModelAttribution,
+        overlay: recordingOverlay, model: drivers.driver(for: .parakeet).requestedModelAttribution,
         isActivating: isActivating,
         ensureSelectedReady: ensureSelectedReadyForPress)
       return true
@@ -1450,8 +1425,7 @@ final class RecordingStarter {
       : nil
     return DictationSessionConfigFactory.make(
       asrManager: asrManager,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       settings: settings,
       polishModel: polishModel,
       polishWireModel: polishWireModel,
