@@ -44,6 +44,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case transcriptionEngineFast = "transcriptionEngine.fast"
   case transcriptionEngineAllLanguages = "transcriptionEngine.allLanguages"
   case transcriptionEngineKeepCurrent = "transcriptionEngine.keepCurrent"
+  case transcriptionEngineRemoveModel = "transcriptionEngine.removeModel"
   case transcriptionEngineRecheckFast = "transcriptionEngine.recheckFast"
   case fastModelCancelDownload = "fastModel.cancelDownload"
   case fastModelResume = "fastModel.resume"

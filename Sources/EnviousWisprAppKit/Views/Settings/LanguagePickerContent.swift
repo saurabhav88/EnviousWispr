@@ -108,15 +108,6 @@ struct LanguagePickerAutoRow {
 // MARK: - Dictation
 
 extension LanguagePickerContent {
-  /// LEFTOVER for `SpeechEngineSettingsView` only (#5414): its Hindi-only Whisper offer reads
-  /// these until the Speech model page moves to the model-aware window
-  /// (`dictation(models:...)`), whose NEEDS ANOTHER MODEL section replaces that offer. Delete
-  /// both with the page's last use.
-  static let hindiCode = "hi"
-  static let hindiNeedsWhisper = String(
-    localized: "Hindi needs the Whisper engine.",
-    comment: "Dictation language picker and Settings notice: Hindi needs Whisper instead of Parakeet.")
-
   /// The dictation language window over a set of lockable codes, with no model knowledge (Live
   /// Preview's picker). `LanguageLockOptions.pickerRows` owns filtering and search. A choice uses
   /// `select` (nil is Auto).
