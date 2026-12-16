@@ -460,15 +460,18 @@
       var calls: [String] = []
       var actions = DevControlFixtures.ModelFake().actions
       actions.cohereDownload = { calls.append("download:\($0.rawValue)"); return true }
+      actions.cohereUse = { calls.append("use:\($0.rawValue)") }
       actions.cohereCancel = { calls.append("cancel:\($0.rawValue)") }
       actions.cohereRemove = { calls.append("remove:\($0.rawValue)"); return true }
       actions.cohereState = { ["state": "state-of-\($0.rawValue)"] }
       let dispatcher = Self.dispatcher(models: actions)
       let routes: [(DevControlDispatcher.Command, String, SpeechModelID, String)] = [
         (.modelsCohereLargeDownload, "download", .cohereLarge, "download:cohere-large"),
+        (.modelsCohereLargeUse, "use", .cohereLarge, "use:cohere-large"),
         (.modelsCohereLargeCancel, "cancel", .cohereLarge, "cancel:cohere-large"),
         (.modelsCohereLargeRemove, "remove", .cohereLarge, "remove:cohere-large"),
         (.modelsCohereSmallDownload, "download", .cohereSmall, "download:cohere-small"),
+        (.modelsCohereSmallUse, "use", .cohereSmall, "use:cohere-small"),
         (.modelsCohereSmallCancel, "cancel", .cohereSmall, "cancel:cohere-small"),
         (.modelsCohereSmallRemove, "remove", .cohereSmall, "remove:cohere-small"),
       ]

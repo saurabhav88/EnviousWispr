@@ -1126,6 +1126,25 @@ extension EngineCoordinatorTests {
     #expect(fake.savedSelections.isEmpty)
   }
 
+  @Test("a language chosen while the picked model loads, which it does not know, goes back")
+  func unknownLanguageDuringLoadGoesBack() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    let loading = AsyncLatch()
+    let c = fake.makeStartedCoordinator()
+    _ = await enginePoll { c.status.active == .parakeet && !c.isSwitching }
+    fake.onWarmAwait = { await loading.wait() }
+    await downloadAndUse(.cohereLarge, c, fake)
+    #expect(await enginePoll { fake.active == .cohereLarge && fake.warmCount == 1 })
+
+    fake.knowsChosenLanguage = { $0.family != .cohere }
+    fake.onWarmAwait = nil
+    loading.release()
+    #expect(await enginePoll { fake.switchHistory == [.cohereLarge, .parakeet] })
+    #expect(fake.savedSelections.isEmpty)
+    #expect(fake.selected == .parakeet)
+    #expect(c.heldPick == nil)
+  }
+
   @Test("Cohere Large to Cohere Small is a real switch, through park, size and unpark")
   func cohereSizeChangeSwitches() async {
     let fake = FakeEngineDeps(selected: .cohereLarge, active: .cohereLarge)

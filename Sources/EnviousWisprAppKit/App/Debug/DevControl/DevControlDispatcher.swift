@@ -60,10 +60,12 @@
       case modelsEGMStatus = "models.egm.status"
       /// #5414: the two Cohere speech models, one segment per size.
       case modelsCohereLargeDownload = "models.cohere-large.download"
+      case modelsCohereLargeUse = "models.cohere-large.use"
       case modelsCohereLargeCancel = "models.cohere-large.cancel"
       case modelsCohereLargeRemove = "models.cohere-large.remove"
       case modelsCohereLargeStatus = "models.cohere-large.status"
       case modelsCohereSmallDownload = "models.cohere-small.download"
+      case modelsCohereSmallUse = "models.cohere-small.use"
       case modelsCohereSmallCancel = "models.cohere-small.cancel"
       case modelsCohereSmallRemove = "models.cohere-small.remove"
       case modelsCohereSmallStatus = "models.cohere-small.status"
@@ -231,6 +233,8 @@
       /// answer unavailable until the app wires the model library, so an unwired build refuses
       /// instead of pretending.
       var cohereDownload: @MainActor (SpeechModelID) -> Bool = { _ in false }
+      /// Download & use: hold the pick, download, switch, save after the first good load.
+      var cohereUse: @MainActor (SpeechModelID) -> Void = { _ in }
       var cohereCancel: @MainActor (SpeechModelID) -> Void = { _ in }
       var cohereRemove: @MainActor (SpeechModelID) -> Bool = { _ in false }
       var cohereState: @MainActor (SpeechModelID) -> [String: Any]? = { _ in nil }
@@ -370,6 +374,8 @@
         return egmModel("status", args)
       case .modelsCohereLargeDownload:
         return cohereModel(.cohereLarge, "download", args)
+      case .modelsCohereLargeUse:
+        return cohereModel(.cohereLarge, "use", args)
       case .modelsCohereLargeCancel:
         return cohereModel(.cohereLarge, "cancel", args)
       case .modelsCohereLargeRemove:
@@ -378,6 +384,8 @@
         return cohereModel(.cohereLarge, "status", args)
       case .modelsCohereSmallDownload:
         return cohereModel(.cohereSmall, "download", args)
+      case .modelsCohereSmallUse:
+        return cohereModel(.cohereSmall, "use", args)
       case .modelsCohereSmallCancel:
         return cohereModel(.cohereSmall, "cancel", args)
       case .modelsCohereSmallRemove:
@@ -936,6 +944,9 @@
       switch action {
       case "download": accepted = models.cohereDownload(id)
       case "remove": accepted = models.cohereRemove(id)
+      case "use":
+        models.cohereUse(id)
+        accepted = true
       case "cancel":
         models.cohereCancel(id)
         accepted = true

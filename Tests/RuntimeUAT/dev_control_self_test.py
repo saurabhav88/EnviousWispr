@@ -402,6 +402,7 @@ def routes_and_values(r, tree):
         (["models", "cancel", "s1mini"], "models.s1mini.cancel", None),
         (["models", "download", "cohere-large"], "models.cohere-large.download", None),
         (["models", "cancel", "cohere-small"], "models.cohere-small.cancel", None),
+        (["models", "use", "cohere-large"], "models.cohere-large.use", None),
         (["models", "remove", "cohere-large"], "models.cohere-large.remove", None),
         (["models", "status", "cohere-small"], "models.cohere-small.status", None),
         (["onboarding", "status"], "onboarding.status", None),

@@ -607,7 +607,9 @@ package final class WisprBootstrapper {
     // The first Parakeet installation read (joins the launch migration started just above).
     speechModels.refreshParakeet()
     modelDelivery.isSelectedSpeechModelInstalled = { [weak speechModels] in
-      await speechModels?.freshInstalled(model: settings.selectedSpeechModel) ?? false
+      let selected = settings.selectedSpeechModel
+      guard selected.family != .parakeet else { return false }
+      return await speechModels?.freshInstalled(model: selected) ?? false
     }
     // #4578: whether an interrupted removal left Parakeet bytes behind.
     Task { await speechModels.refreshLeftovers() }
@@ -3292,6 +3294,13 @@ package final class WisprBootstrapper {
               modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState
             },
             cohereDownload: { [speechModels] model in speechModels.cohere.pressDownload(model) },
+            cohereUse: { [speechModels, engineCoordinator] model in
+              Task {
+                await engineCoordinator.useAfterDownload(model) {
+                  await speechModels.requestDownload(model: model)
+                }
+              }
+            },
             cohereCancel: { [speechModels] model in speechModels.cohere.cancelDownload(model) },
             cohereRemove: { [speechModels] model in speechModels.cohere.remove(model) != nil },
             cohereState: { [speechModels] model in
@@ -4294,6 +4303,9 @@ package final class WisprBootstrapper {
       (settingsSync?.isWhisperDictationInFlight() ?? true)
         || (engineCoordinator?.isMintingWhisperSession ?? true)
         || (engineLease?.isBusy ?? true)
+    }
+    engineCoordinator.onInstalledFactsChanged = { [weak modelDelivery] in
+      modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
     engineCoordinator.start()
     // #4578: an installation fact changed (a read settled, a removal or install finished):

@@ -70,11 +70,20 @@ public actor TranscribeCppExecutor {
     case alreadyStarted
   }
 
+  /// #5414: who opened a model. Two engines (Whisper and Cohere) share the heart lane, so a
+  /// teardown waits only for the sessions its own loads opened, never for the other engine's.
+  package struct LoadOwner: Hashable, Sendable {
+    private let id = UUID()
+    package init() {}
+  }
+
   /// #3849: a session from the moment `transcribe_open` returned until its `close()` returned,
-  /// tagged with the lane its load ran on (the heart and the preview each load on one lane).
+  /// tagged with the lane its load ran on (the heart and the preview each load on one lane)
+  /// and with the engine that asked for it.
   struct LiveSession: Sendable {
     let session: any TranscribeCppEngineSession
     let lane: Lane
+    let owner: LoadOwner?
   }
 
   /// #3849: shared by the actor and the native queue; read and written only under `native`.
@@ -131,12 +140,14 @@ public actor TranscribeCppExecutor {
   private final class Request: @unchecked Sendable {
     let lane: Lane
     let work: Work
+    let owner: LoadOwner?
     var continuation: CheckedContinuation<Outcome, any Error>?
     var preempted = false
     private let cancelLatch = OSAllocatedUnfairLock(initialState: false)
-    init(lane: Lane, work: Work) {
+    init(lane: Lane, work: Work, owner: LoadOwner? = nil) {
       self.lane = lane
       self.work = work
+      self.owner = owner
     }
     var isLoad: Bool {
       if case .load = work { return true }
@@ -165,7 +176,8 @@ public actor TranscribeCppExecutor {
   private var active: Request?
   private(set) var counters = Counters()
   /// #3849: callers of `awaitSettled(openedOn:)` waiting for their lane to hold no session.
-  private var settleWaiters: [(lane: Lane, continuation: CheckedContinuation<Int, Never>)] = []
+  private var settleWaiters:
+    [(lane: Lane, owner: LoadOwner?, continuation: CheckedContinuation<Int, Never>)] = []
   /// #3849: the physical lifetime registry and the termination latch.
   private let native = OSAllocatedUnfairLock(initialState: NativeState())
 
@@ -212,9 +224,14 @@ public actor TranscribeCppExecutor {
   // MARK: - Public operations
 
   public func load(modelPath: String, lane: Lane) async throws -> ModelHandle {
+    try await load(modelPath: modelPath, lane: lane, owner: nil)
+  }
+
+  /// - Parameter owner: the engine asking, for `awaitSettled(openedOn:owner:)`.
+  package func load(modelPath: String, lane: Lane, owner: LoadOwner?) async throws -> ModelHandle {
     guard
       case .loaded(let session) = try await submit(
-        Request(lane: lane, work: .load(path: modelPath)))
+        Request(lane: lane, work: .load(path: modelPath), owner: owner))
     else { throw ExecutorError.modelUnavailable }
     let handle = ModelHandle(
       id: UUID(), modelPath: modelPath, capabilities: session.capabilities)
@@ -310,13 +327,17 @@ public actor TranscribeCppExecutor {
   /// closed; otherwise this waits for your own resident handle. A free scheduled for a
   /// preview handle runs on the heart lane but does not count: sessions belong to the lane
   /// their load ran on.
-  package func awaitSettled(openedOn lane: Lane) async -> Int {
+  ///
+  /// - Parameter owner: #5414: counts only the loads and sessions of this engine; nil counts
+  ///   every one on the lane. An engine's teardown passes its own: the other heart engine may
+  ///   hold a model for as long as the person dictates with it.
+  package func awaitSettled(openedOn lane: Lane, owner: LoadOwner? = nil) async -> Int {
     // The check and the install happen in one actor step, so no change can fall between them.
     await withCheckedContinuation { continuation in
-      if let remaining = settledCount(lane) {
+      if let remaining = settledCount(lane, owner) {
         continuation.resume(returning: remaining)
       } else {
-        settleWaiters.append((lane, continuation))
+        settleWaiters.append((lane, owner, continuation))
         stateObserver?(queueDepths)  // test seam: a parked settle is observable state
       }
     }
@@ -396,14 +417,15 @@ public actor TranscribeCppExecutor {
   /// Settle waiters re-check after a free that no request completion announces.
   private func nativeLifetimeChanged() { resumeSettledWaiters() }
 
-  private func settledCount(_ lane: Lane) -> Int? {
-    if let active, active.lane == lane, active.isLoad { return nil }
-    if heartQueue.contains(where: { $0.lane == lane && $0.isLoad })
-      || previewQueue.contains(where: { $0.lane == lane && $0.isLoad })
-    {
-      return nil
+  private func settledCount(_ lane: Lane, _ owner: LoadOwner?) -> Int? {
+    func counts(_ request: Request) -> Bool {
+      request.lane == lane && request.isLoad && (owner == nil || request.owner == owner)
     }
-    let remaining = native.withLock { state in state.live.values.filter { $0.lane == lane }.count }
+    if let active, counts(active) { return nil }
+    if heartQueue.contains(where: counts) || previewQueue.contains(where: counts) { return nil }
+    let remaining = native.withLock { state in
+      state.live.values.filter { $0.lane == lane && (owner == nil || $0.owner == owner) }.count
+    }
     return remaining == 0 ? remaining : nil
   }
 
@@ -411,7 +433,7 @@ public actor TranscribeCppExecutor {
     guard !settleWaiters.isEmpty else { return }
     var ready: [(CheckedContinuation<Int, Never>, Int)] = []
     settleWaiters.removeAll { waiter in
-      guard let remaining = settledCount(waiter.lane) else { return false }
+      guard let remaining = settledCount(waiter.lane, waiter.owner) else { return false }
       ready.append((waiter.continuation, remaining))
       return true
     }
@@ -532,7 +554,7 @@ public actor TranscribeCppExecutor {
         next.isCancelled
         ? Outcome.failed(ExecutorError.cancelled)
         : Self.perform(
-          work, lane: lane, session: session, makeSession: makeSession, native: native,
+          work, lane: lane, owner: next.owner, session: session, makeSession: makeSession, native: native,
           shouldStop: { next.isCancelled })
       Task { await self.complete(next, outcome) }
     }
@@ -570,7 +592,7 @@ public actor TranscribeCppExecutor {
 
   /// Runs on the dedicated queue: the only place native work happens.
   private static func perform(
-    _ work: Work, lane: Lane, session: (any TranscribeCppEngineSession)?,
+    _ work: Work, lane: Lane, owner: LoadOwner?, session: (any TranscribeCppEngineSession)?,
     makeSession: @Sendable (String) throws -> any TranscribeCppEngineSession,
     native: OSAllocatedUnfairLock<NativeState>,
     shouldStop: @escaping () -> Bool
@@ -586,7 +608,8 @@ public actor TranscribeCppExecutor {
         // Registered before anything can close it, so `live` never misses a live session. A
         // load that returns after the quit release began is freed here at once.
         let refused = native.withLock { state -> Bool in
-          state.live[ObjectIdentifier(opened)] = LiveSession(session: opened, lane: lane)
+          state.live[ObjectIdentifier(opened)] = LiveSession(
+            session: opened, lane: lane, owner: owner)
           return state.terminating
         }
         guard !refused else {

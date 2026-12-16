@@ -391,10 +391,11 @@ final class ModelDeliveryHome {
   }
 
   /// Whether the SELECTED speech model is installed, assigned by the bootstrapper from the
-  /// speech-model library and the settings.
+  /// speech-model library and the settings. False for Parakeet: `isParakeetUsable()` is its only
+  /// answer, because an installed Parakeet that cannot load is not usable.
   var isSelectedSpeechModelInstalled: @MainActor () async -> Bool = { false }
 
-  /// Parakeet is usable, or the selected speech model is installed.
+  /// Parakeet is usable, or another selected speech model is installed.
   func isSpeechModelUsable() async -> Bool {
     if await isParakeetUsable() { return true }
     return await isSelectedSpeechModelInstalled()

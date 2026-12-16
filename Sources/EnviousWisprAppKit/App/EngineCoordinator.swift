@@ -337,6 +337,11 @@ final class EngineCoordinator {
   /// observable state).
   @ObservationIgnored var onMintingEnded: (@MainActor () -> Void)?
 
+  /// #5414 §3.10: an installation fact of any model changed. The library's own callback does not
+  /// cover a Whisper download, which only this observation sees; the Word Check and
+  /// Learn-from-edits downloads wait for it.
+  @ObservationIgnored var onInstalledFactsChanged: (@MainActor () -> Void)?
+
   /// The outcome of a record-start readiness drive, so the caller shows the
   /// correct pill for EVERY cell of (press × selected-engine state) rather than
   /// only the ready cell.
@@ -708,10 +713,12 @@ final class EngineCoordinator {
   }
 
   /// #5414 §3.7: the held pick loaded, so it becomes the saved selection. Cleared first: saving
-  /// notifies this coordinator like any pick.
+  /// notifies this coordinator like any pick. A language chosen while it loaded that it does not
+  /// know drops it instead; the caller's poke then brings the saved model back.
   private func commitHeldPick(_ model: SpeechModelID) {
     guard heldPick == model, deps.activeModel() == model else { return }
     heldPick = nil
+    guard deps.knowsChosenLanguage(model) else { return }
     if deps.selectedModel() != model { deps.saveSelection(model) }
     publishStatus()
   }
@@ -802,6 +809,7 @@ final class EngineCoordinator {
       Task { @MainActor in
         guard let self else { return }
         self.poke(.setupStateChanged)
+        self.onInstalledFactsChanged?()
         self.observeInstalledState()  // re-arm (one-shot per fire)
       }
     }

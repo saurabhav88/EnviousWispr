@@ -44,6 +44,8 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   package typealias Handle = TranscribeCppExecutor.ModelHandle
 
   private let executor: TranscribeCppExecutor
+  /// One driver belongs to one engine: its teardown waits only for the models it opened.
+  private let owner = TranscribeCppExecutor.LoadOwner()
 
   package init() { self.init(executor: .shared) }
 
@@ -51,7 +53,7 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   init(executor: TranscribeCppExecutor) { self.executor = executor }
 
   package func load(modelPath: String, lane: TranscribeCppExecutor.Lane) async throws -> Handle {
-    try await executor.load(modelPath: modelPath, lane: lane)
+    try await executor.load(modelPath: modelPath, lane: lane, owner: owner)
   }
 
   package func detectLanguage(
@@ -81,7 +83,7 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   }
 
   package func awaitSettled(openedOn lane: TranscribeCppExecutor.Lane) async -> Int {
-    await executor.awaitSettled(openedOn: lane)
+    await executor.awaitSettled(openedOn: lane, owner: owner)
   }
 }
 

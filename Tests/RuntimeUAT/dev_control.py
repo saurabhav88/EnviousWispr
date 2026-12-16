@@ -310,6 +310,8 @@ models download|cancel egone --size full|mini|micro does the same for one size o
 polish model; the size is required and the reply carries that size's install state.
 models download|cancel|remove|status cohere-large|cohere-small does the same for one Cohere
 speech model (remove and status are Cohere only); the reply carries that model's state.
+models use cohere-large|cohere-small is Download & use: the model is selected after it is
+downloaded and loaded once; the old model dictates until then.
 dictation start records on the ACTIVE engine and prints a receipt; --receipt takes that
 receipt object or the whole document start printed. --front-app brings that app forward
 first (best effort: leave the field you want the text in focused); if the app loses the
@@ -450,6 +452,8 @@ def build_parser():
                         help="required for egone: which EG-1 size")
     cohere_status = models.add_parser("status", help="read one Cohere model's state")
     cohere_status.add_argument("backend", choices=COHERE_MODELS)
+    cohere_use = models.add_parser("use", help="download one Cohere model, then switch to it")
+    cohere_use.add_argument("backend", choices=COHERE_MODELS)
 
     onboarding = sub.add_parser(
         "onboarding", help="drive the new Setup's DEBUG session (status reads only)"
@@ -631,6 +635,8 @@ def route(args):
         return "words.remove", {"id": args.id}, True
     if key == ("models", "status"):
         return f"models.{args.backend}.status", None, False
+    if key == ("models", "use"):
+        return f"models.{args.backend}.use", None, True
     if key == ("models", "remove"):
         if args.backend in COHERE_MODELS:
             if args.size is not None:

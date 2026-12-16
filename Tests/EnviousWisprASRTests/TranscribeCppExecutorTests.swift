@@ -1025,6 +1025,35 @@ struct TranscribeCppExecutorLifetimeTests {
     #expect(native.violations.isEmpty)
   }
 
+  /// #5414: Remove on the Whisper row while the person dictates with Cohere. Both engines load
+  /// on the heart lane, through the production drivers.
+  @Test("one engine's settle waits for its own cancelled open, never for the other engine's model")
+  func settleIsPerOwner() async throws {
+    let native = FakeNative(blocksLoad: ["whisper"], blocksClose: ["whisper"])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    await native.observe(executor)
+    let cohere = LiveCohereExecutorDriver(executor: executor)
+    let whisper = LiveWhisperExecutorDriver(executor: executor)
+    _ = try await cohere.load(modelPath: "cohere", lane: .heart)
+    #expect(try await native.bounded(Task { await whisper.awaitSettled(openedOn: .heart) }) == 0)
+
+    let load = Task { try await whisper.load(modelPath: "whisper", lane: .heart) }
+    await native.waitForLog("load whisper")
+    load.cancel()
+    await #expect(throws: TranscribeCppExecutor.ExecutorError.cancelled) {
+      try await native.bounded(load)
+    }
+    let settle = Task { await whisper.awaitSettled(openedOn: .heart) }
+    await native.waitForSettleWaiters(1)
+    native.releaseLoad("whisper")
+    await native.waitForLog("closing whisper")
+    #expect(await executor.queueDepths.settleWaiting == 1, "its own orphan still holds it")
+    native.releaseClose("whisper")
+    #expect(try await native.bounded(settle) == 0)
+    #expect(native.closeCount("cohere") == 0, "the Cohere model stays loaded")
+    #expect(native.violations.isEmpty)
+  }
+
   @Test("settle stays parked while the quit release is inside a free and completes after it")
   func settleWaitsForTerminationFree() async throws {
     let native = FakeNative(blocksClose: ["m"])

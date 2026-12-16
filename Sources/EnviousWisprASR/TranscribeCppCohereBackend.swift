@@ -25,8 +25,9 @@ package protocol CohereExecutorDriving: Sendable {
   func waitForDrain(_ handle: Handle) async
   /// Aborts and drains work on `handle`, then frees it. Unknown handles return at once.
   func unload(_ handle: Handle) async
-  /// Returns once no load on `lane` is queued or running and no session a load on `lane`
-  /// opened is still alive; returns the count left (0).
+  /// Returns once no load this driver asked for on `lane` is queued or running and no session
+  /// such a load opened is still alive; returns the count left (0). Another engine's model on
+  /// the same lane does not hold it.
   func awaitSettled(openedOn lane: TranscribeCppExecutor.Lane) async -> Int
 }
 
@@ -36,6 +37,8 @@ package struct LiveCohereExecutorDriver: CohereExecutorDriving {
   package typealias Handle = TranscribeCppExecutor.ModelHandle
 
   private let executor: TranscribeCppExecutor
+  /// One driver belongs to one engine: its teardown waits only for the models it opened.
+  private let owner = TranscribeCppExecutor.LoadOwner()
 
   package init() { self.init(executor: .shared) }
 
@@ -43,7 +46,7 @@ package struct LiveCohereExecutorDriver: CohereExecutorDriving {
   init(executor: TranscribeCppExecutor) { self.executor = executor }
 
   package func load(modelPath: String, lane: TranscribeCppExecutor.Lane) async throws -> Handle {
-    try await executor.load(modelPath: modelPath, lane: lane)
+    try await executor.load(modelPath: modelPath, lane: lane, owner: owner)
   }
 
   package func transcribe(
@@ -65,7 +68,7 @@ package struct LiveCohereExecutorDriver: CohereExecutorDriving {
   }
 
   package func awaitSettled(openedOn lane: TranscribeCppExecutor.Lane) async -> Int {
-    await executor.awaitSettled(openedOn: lane)
+    await executor.awaitSettled(openedOn: lane, owner: owner)
   }
 }
 
@@ -145,9 +148,8 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
   private var stateModel: SpeechModelID?
   /// Every handle the driver returned and this actor has not freed.
   private var liveHandles: Set<Driver.Handle> = []
-  /// Native loads started since the last settle. A teardown with none waits for no lane
-  /// settlement, so parking an engine that never loaded cannot wait on another engine's
-  /// heart-lane model.
+  /// Native loads started since the last settle. A teardown with none has nothing to wait for;
+  /// a cancelled load keeps this above zero until its session is closed.
   private var loadsSinceSettle = 0
 
   package private(set) var lastWarmupInferenceMs: Int?
