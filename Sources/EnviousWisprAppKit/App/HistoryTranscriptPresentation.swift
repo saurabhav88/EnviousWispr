@@ -546,7 +546,8 @@ enum HistoryTranscriptPresentation {
 
   /// The titles are the menu's own ("Parakeet Ultra"), so the box names what was picked.
   static func mismatchBox(
-    _ question: SpeechLanguageQuestion, modelTitle model: String, otherTitle: String?
+    _ question: SpeechLanguageQuestion, modelTitle model: String, otherTitle: String?,
+    isMeeting: Bool = false
   ) -> MismatchBox {
     let language = LanguageCatalog.entry(for: question.languageCode).nameInSentence
     let title = String(
@@ -554,12 +555,20 @@ enum HistoryTranscriptPresentation {
       comment:
         "Speech model list: title of the box before switching to a model that cannot transcribe the chosen language. The first %@ is a model name, the second a language name."
     )
-    let message = String(
-      localized:
-        "This file is in \(language). The new text would be wrong, so nothing was changed.",
-      comment:
-        "History, Transcribe again with: box when the model cannot transcribe the file's language. %@ is a language name."
-    )
+    let message =
+      isMeeting
+      ? String(
+        localized:
+          "This meeting is in \(language). The new text would be wrong, so nothing was changed.",
+        comment:
+          "History, Transcribe again with: box when the model cannot transcribe the meeting's language. %@ is a language name."
+      )
+      : String(
+        localized:
+          "This file is in \(language). The new text would be wrong, so nothing was changed.",
+        comment:
+          "History, Transcribe again with: box when the model cannot transcribe the file's language. %@ is a language name."
+      )
     let use = otherTitle.map {
       String(
         localized: "Use \($0)",

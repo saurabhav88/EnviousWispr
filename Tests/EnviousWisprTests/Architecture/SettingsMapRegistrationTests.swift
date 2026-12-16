@@ -127,7 +127,9 @@ struct SettingsMapRegistrationTests {
     // #3975: the Forget learning memory button.
     ".selfLearningDictionaryForgetMemory",
     ".sendCrashReportsRestart", ".deleteAllDictationRecordings", ".deleteAllMeetingAudio",
-    // #5414: the Speech model card, its Change and Close buttons and "Remove a model".
+    // #5414: the Speech model card, its Change and Close buttons and "Remove a model"; on
+    // EnviousMeet the card and its Change.
+    ".meetingTranscriptEngine", ".meetingTranscriptEngineChange",
     ".transcriptionEngine", ".transcriptionEngineChange", ".transcriptionEngineKeepCurrent",
     ".transcriptionEngineRemoveModel",
     ".snippetKeyword", ".snippets", ".snippetsAdd", ".snippetsAddFirst",
@@ -186,7 +188,7 @@ struct SettingsMapRegistrationTests {
     (MeetingsTab.allCases.map(\.mapID), "MeetingsView.swift", "map: $0.mapID"),
     (DictionaryTab.allCases.map(\.mapID), "DictionaryPageView.swift", "map: $0.mapID"),
     // #5414: each speech model list row registers its model's place (Dictation > Speech model).
-    (SpeechModelID.allCases.map(\.settingsMapID), "SpeechModelCard.swift", "mapID: { $0.settingsMapID }"),
+    (SpeechModelID.allCases.map(\.settingsMapID), "SpeechModelCard.swift", "mapID: facts.place == .meetings ? nil : { $0.settingsMapID }"),
     (
       LivePreviewEngineChoice.allCases.map { LivePreviewSettingsView.mapID(for: $0) },
       "LivePreviewSettingsView.swift", "map: .id(Self.mapID(for: choice))"

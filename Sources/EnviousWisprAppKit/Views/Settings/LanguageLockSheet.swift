@@ -56,6 +56,8 @@ struct LanguageLockSheet: View {
     let useModel: @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void
     /// "See models" in that box: open the model list.
     let seeModels: @MainActor () -> Void
+    /// EnviousMeet's saved transcript language: the window then sets that one, never dictation's.
+    var meetingLanguage: LanguageMode? = nil
   }
 
   /// nil for the dictation window.
@@ -91,6 +93,22 @@ struct LanguageLockSheet: View {
       models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels)
   }
 
+  /// #5414: the same window for EnviousMeet's transcript language and the meetings' model.
+  init(
+    meetingLanguage: LanguageMode, models: DictationLanguageModels,
+    pickLanguage: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
+    useModel: @escaping @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void,
+    seeModels: @escaping @MainActor () -> Void
+  ) {
+    self.lockableCodes = LanguageLockOptions.lockableCodes(forModel: models.inUse)
+    self.contextSubtitle = nil
+    self.offersEnglishUK = false
+    self.customContent = nil
+    self.modelChoices = ModelChoices(
+      models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels,
+      meetingLanguage: meetingLanguage)
+  }
+
   /// #4320: a window over a caller's own rows and actions.
   init(content: @escaping ContentBuilder) {
     self.lockableCodes = nil
@@ -105,16 +123,21 @@ struct LanguageLockSheet: View {
     let close: @MainActor () -> Void = { dismiss() }
     if let customContent { return customContent(searchText, close) }
     if let modelChoices {
+      let select: @MainActor (LanguageCatalog.Entry?) -> Void = { entry in
+        modelChoices.pickLanguage(entry)
+        close()
+      }
+      let ask: @MainActor (LanguageCatalog.Entry) -> Void = { entry in
+        prompt = LanguageNeedsModelPrompt.make(language: entry, models: modelChoices.models)
+      }
+      if let language = modelChoices.meetingLanguage {
+        return LanguagePickerContent.meetingTranscript(
+          models: modelChoices.models, language: language, query: searchText, select: select,
+          askAnotherModel: ask)
+      }
       return LanguagePickerContent.dictation(
         models: modelChoices.models, mode: settings.languageMode, stored: settings.englishSpelling,
-        query: searchText, recents: recents,
-        select: { entry in
-          modelChoices.pickLanguage(entry)
-          close()
-        },
-        askAnotherModel: { entry in
-          prompt = LanguageNeedsModelPrompt.make(language: entry, models: modelChoices.models)
-        })
+        query: searchText, recents: recents, select: select, askAnotherModel: ask)
     }
     return LanguagePickerContent.dictation(
       mode: settings.languageMode, stored: settings.englishSpelling,

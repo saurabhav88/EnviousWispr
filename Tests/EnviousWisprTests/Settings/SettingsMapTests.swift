@@ -343,7 +343,16 @@ struct SettingsMapTests {
     #expect(!SettingsMap.isOfferedOnThisMac(.transcriptionEngineCohereLarge, cohereOffered: false))
     #expect(!SettingsMap.isOfferedOnThisMac(.transcriptionEngineCohereSmall, cohereOffered: false))
     // Every other place is offered either way.
-    let others = SettingsMap.nodes.map(\.id).filter { !rows.contains($0) }
+    let meetingCohere: [SettingsMapID] = [
+      .meetingTranscriptEngineCohereLarge, .meetingTranscriptEngineCohereSmall,
+    ]
+    for id in meetingCohere {
+      #expect(SettingsMap.isOfferedOnThisMac(id, cohereOffered: true))
+      #expect(!SettingsMap.isOfferedOnThisMac(id, cohereOffered: false))
+    }
+    let others = SettingsMap.nodes.map(\.id).filter {
+      !rows.contains($0) && !meetingCohere.contains($0)
+    }
     #expect(others.allSatisfy { SettingsMap.isOfferedOnThisMac($0, cohereOffered: false) })
     // The search window's places follow this Mac's answer; the full catalog keeps every place.
     let offered = Set(SettingsSearchCatalog.offeredEntries.map(\.node.id))

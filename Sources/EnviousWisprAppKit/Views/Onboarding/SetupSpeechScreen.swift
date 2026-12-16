@@ -20,7 +20,7 @@ struct SetupSpeechScreen: View {
 
   private var language: LanguageMode? { model.state.choices.languageMode }
   private var parakeetModel: String {
-    model.sources.parakeetModelName?() ?? EngineChoicePresentation.fast.model
+    model.sources.parakeetModelName?() ?? EngineChoicePresentation.parakeetModelName
   }
   private var models: [SpeechModelID] { SetupSpeech.models(cohereOffered: CohereModels.isOffered) }
   /// Full-disk mode: Compare opened from Downloads' "Choose another speech model".

@@ -465,20 +465,6 @@ struct ModelDeliveryHomeTests {
     await rejected.wait()
     #expect(home.parakeetModelLabel == "Parakeet v3", "the frozen name is still v3")
     #expect(home.parakeetRowIsBackgroundUpgrade == false)
-    let downloading = SpeechEngineSettingsView.parakeetRow(
-      needsExplicitRetry: home.parakeetNeedsExplicitRetry,
-      rowIsBackgroundUpgrade: home.parakeetRowIsBackgroundUpgrade,
-      background: home.parakeetBackgroundUpgrade,
-      foreground: .downloading(
-        fractionCompleted: 0.5, bytesWritten: 2_097_152, totalBytes: 4_194_304))
-    #expect(downloading?.owner == .foreground, "Ultra's download shows with its own Cancel")
-    #expect(downloading?.showsCancel == true)
-    let failed = SpeechEngineSettingsView.parakeetRow(
-      needsExplicitRetry: home.parakeetNeedsExplicitRetry,
-      rowIsBackgroundUpgrade: home.parakeetRowIsBackgroundUpgrade,
-      background: home.parakeetBackgroundUpgrade,
-      foreground: .failed(DeliveryFailure(reason: .sourceUnreachable)))
-    #expect(failed?.owner == .foreground, "Ultra's failure is not hidden")
     _ = try await Self.awaitBounded(failure)
   }
 

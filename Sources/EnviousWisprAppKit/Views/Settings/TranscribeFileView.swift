@@ -807,7 +807,7 @@ struct TranscribeFileView: View {
         SpeechModelChoiceList(
           items: TranscribeFileModelStep.items(facts), mode: .choose,
           numbersLanguage: TranscribeFileModelStep.numbersLanguage(facts),
-          actions: fileModelActions(facts), forOneFile: true, footer: { EmptyView() })
+          actions: fileModelActions(facts), times: .file, footer: { EmptyView() })
       }
     }
     // Only the page and its step bar are Settings search places: the list registers no place

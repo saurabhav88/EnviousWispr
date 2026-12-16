@@ -24,6 +24,38 @@ enum SpeechModelChoice {
     case failed(Failure, saved: Int?)
   }
 
+  /// What the time column is about, with its heading, its note and the mark beside the picked row.
+  enum Times: Sendable, Equatable {
+    /// The wait after 30 seconds of speech (dictation, Setup).
+    case wait
+    /// This file's speech-to-text time (Transcribe a File).
+    case file
+    /// A one-hour meeting's speech-to-text time (EnviousMeet).
+    case meeting
+
+    var heading: LocalizedStringResource {
+      switch self {
+      case .wait: SpeechModelTable.waitHeading
+      case .file, .meeting: SpeechModelTable.timeHeading
+      }
+    }
+
+    var note: LocalizedStringResource {
+      switch self {
+      case .wait: SpeechModelTable.waitNote
+      case .file: SpeechModelTable.fileTimeNote
+      case .meeting: SpeechModelPage.MeetingCopy.timeNote
+      }
+    }
+
+    var pickedText: LocalizedStringResource {
+      switch self {
+      case .wait, .meeting: inUseText
+      case .file: selectedText
+      }
+    }
+  }
+
   enum Failure: Sendable, Equatable {
     case noInternet
     case connectionLost
@@ -47,6 +79,9 @@ enum SpeechModelChoice {
     var warning: Warning? = nil
     /// From `SpeechModelTable.numbers(language:rows:)`; nil shows no numbers.
     var numbers: SpeechModelTable.Numbers? = nil
+    /// Remove mode: who uses the model ("Dictation and EnviousMeet"), already in words. Nil shows
+    /// "In use" for the row in use and nothing for the others.
+    var usedBy: String? = nil
 
     var id: SpeechModelID { row.model }
   }
@@ -146,6 +181,7 @@ enum SpeechModelChoice {
     for item: Item, mode: Mode, offersRemoveAModel: Bool = false
   ) -> Status? {
     if mode == .remove {
+      if let usedBy = item.usedBy { return Status(text: usedBy, tone: .success) }
       switch item.install {
       case .inUse: return Status(text: String(localized: inUseText), tone: .success)
       case .notDownloaded:
@@ -345,9 +381,8 @@ struct SpeechModelChoiceList<Footer: View>: View {
   /// result lands on its row while the list is open. Nil elsewhere: Setup, Transcribe a File and
   /// EnviousMeet are not Settings search places.
   var mapID: ((SpeechModelID) -> SettingsMapID)? = nil
-  /// #5414: Transcribe a File's list: "Selected" beside the file's model and the Time column
-  /// for this file. Off everywhere else, where the row in use says "In use" over Wait time.
-  var forOneFile = false
+  /// #5414: what the time column is about.
+  var times: SpeechModelChoice.Times = .wait
   @ViewBuilder var footer: Footer
 
   @State private var width: CGFloat = 0
@@ -393,7 +428,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
         .lineLimit(1)
         .fixedSize()
         .frame(width: numberWidth, alignment: .trailing)
-      Text(forOneFile ? SpeechModelTable.timeHeading : SpeechModelTable.waitHeading)
+      Text(times.heading)
         .multilineTextAlignment(.trailing)
         .lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
@@ -440,7 +475,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
         .accessibilityValue(
           SpeechModelChoice.accessibilityValue(
             for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil,
-            waitHeading: forOneFile ? SpeechModelTable.timeHeading : SpeechModelTable.waitHeading))
+            waitHeading: times.heading))
         .accessibilityAddTraits(trailing == .inUse ? [.isButton, .isSelected] : .isButton)
       }
     }
@@ -597,7 +632,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
     case .inUse:
       HStack(spacing: 6) {
         Image(systemName: "checkmark").accessibilityHidden(true)
-        Text(forOneFile ? SpeechModelChoice.selectedText : SpeechModelChoice.inUseText)
+        Text(times.pickedText)
       }
       .font(.stRowLabel)
       .foregroundStyle(Color.stSuccess)
@@ -611,7 +646,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
     let rows = items.map(\.row)
     return WrappingHStack(spacing: SpeechModelChoice.Layout.columnGap) {
       Text(verbatim: SpeechModelTable.accuracyNote(language: language, rows: rows))
-      Text(forOneFile ? SpeechModelTable.fileTimeNote : SpeechModelTable.waitNote)
+      Text(times.note)
     }
     .font(.stBody)
     .foregroundStyle(Color.stTextBody)

@@ -2,17 +2,18 @@ import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
-/// #4105 / #4320 / #5282: AFTER THE CALL's Transcript language row, under the transcription
-/// model. One control: Change opens the language window (`LanguagePickerContent.meetingTranscript`)
-/// whose first row is Auto (no language set), then the languages the model writes, then (on
-/// Parakeet) the languages that need Whisper. A change applies to the next meeting. One note under
-/// the row, first match: a locked language the model cannot write (with Switch to Whisper and Use
-/// Auto), else the bridge to Live Preview's language. Neither blocks a choice, and nothing but the
-/// user's press writes Live Preview's language.
+/// #4105 / #4320 / #5414: AFTER THE CALL's Transcript language row, under the transcription
+/// model's card. Change opens the language window (`LanguagePickerContent.meetingTranscript`):
+/// Automatic (no language set), the languages the meetings' model knows, then those that need
+/// another model. A change applies to the next meeting. The model's card says when the model does
+/// not know the set language; the note here bridges to Live Preview's language, and nothing but
+/// the user's press writes that.
 struct MeetingTranscriptLanguageRow: View {
   @Environment(MeetingLiveWordsRowModel.self) private var model
-  /// #3973 C3: the language list and its unsupported note follow the transcription model.
   @Environment(MeetingTranscriptEngineRowModel.self) private var engine
+  let models: DictationLanguageModels
+  /// "See models" in the window's box: opens the model list.
+  let seeModels: @MainActor () -> Void
   @State private var showLanguages = false
 
   var body: some View {
@@ -39,47 +40,18 @@ struct MeetingTranscriptLanguageRow: View {
       .rowStatus { note }
     }
     .sheet(isPresented: $showLanguages) {
-      LanguageLockSheet { query, dismiss in
-        LanguagePickerContent.meetingTranscript(
-          model: model, engineModel: engine, query: query, dismiss: dismiss)
-      }
+      LanguageLockSheet(
+        meetingLanguage: model.transcriptLanguage, models: models,
+        pickLanguage: { entry in
+          engine.chooseLanguage(entry.map { .locked($0.lockCode) } ?? .auto)
+        },
+        useModel: { picked, entry in engine.use(picked, language: .locked(entry.lockCode)) },
+        seeModels: seeModels)
     }
   }
 
   @ViewBuilder private var note: some View {
-    if let code = engine.unsupportedTranscriptLanguage {
-      VStack(alignment: .leading, spacing: 6) {
-        // The Engine tab's colour for a lock its engine cannot honour.
-        Text(
-          MeetingsCopy.transcriptLanguageUnsupported(
-            language: LanguageCatalog.entry(for: code).displayName,
-            engine: engine.selectedEngine.backendType.displayName)
-        )
-        .font(.stRowHelper)
-        .foregroundStyle(.stWarning)
-        .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: 8) {
-          Button {
-            engine.switchToWhisper()
-          } label: {
-            EnviousButtonLabel(
-              engine.whisperDownloadStartsOnSwitch
-                ? MeetingTranscriptionCopy.switchToWhisperAndDownload
-                : MeetingTranscriptionCopy.switchToWhisper, size: .medium)
-          }
-          .settingsButton(
-            .quiet, shape: .roundedRect, size: .medium, isEnabled: engine.canSwitchToWhisper)
-          .settingsArrivalWithoutInheritedPlace()
-          Button {
-            model.transcriptLanguage = .auto
-          } label: {
-            EnviousButtonLabel(MeetingTranscriptionCopy.useAuto, size: .medium)
-          }
-          .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
-          .settingsArrivalWithoutInheritedPlace()
-        }
-      }
-    } else if model.liveDiffersFromTranscript, let live = liveLanguageName {
+    if engine.unsupportedTranscriptLanguage == nil, model.liveDiffersFromTranscript, let live = liveLanguageName {
       // The line shows whenever the languages differ; the button only when a switch exists.
       VStack(alignment: .leading, spacing: 6) {
         Text(MeetingTranscriptionCopy.liveIsSetTo(live))
@@ -125,10 +97,10 @@ struct MeetingTranscriptLanguageRow: View {
     return model.languageName(engine: engine, code: code)
   }
 
-  /// "Auto", or the saved language (shown even when the model cannot write it; the note says so).
+  /// "Automatic", or the saved language (also when the model does not know it: its card says so).
   private var languageName: String {
     guard case .locked(let code) = model.transcriptLanguage else {
-      return String(localized: MeetingsCopy.transcriptLanguageAuto)
+      return LanguagePickerContent.meetingAutomatic
     }
     return LanguageCatalog.entry(for: code).displayName
   }
@@ -146,27 +118,9 @@ enum MeetingTranscriptionCopy {
   static let whoSaidWhat = LocalizedStringResource(
     "Who said what",
     comment: "EnviousMeet Transcription tab: heading over Speaker labels.")
-  static let autoTitle = LocalizedStringResource(
-    "Auto",
-    comment: "EnviousMeet Transcript language window: the first row, which sets no language.")
-  static let autoSubtitle = LocalizedStringResource(
-    "No language is set. The transcription model uses its default.",
-    comment: "EnviousMeet Transcript language window: the line under Auto.")
-  static let needsWhisperHeading = LocalizedStringResource(
-    "Needs Whisper",
-    comment: "EnviousMeet Transcript language window: heading over languages Parakeet cannot write.")
-  static let needsWhisperRow = LocalizedStringResource(
-    "Choosing it switches the transcription model to Whisper.",
-    comment: "EnviousMeet Transcript language window: the line under a language that needs Whisper.")
-  static let needsWhisperRowDownloads = LocalizedStringResource(
-    "Choosing it switches the transcription model to Whisper and starts its download.",
-    comment: "EnviousMeet Transcript language window, Whisper not downloaded: the line under a language that needs Whisper; choosing it also starts Whisper's download.")
   static let downloadsUniversalWhenChosen = LocalizedStringResource(
     "Choosing it also downloads the Universal model.",
     comment: "EnviousMeet Live Preview language window (Universal, not downloaded): the line under each language; the first choice starts the Universal model's download.")
-  static let needsWhisperAfterMeeting = LocalizedStringResource(
-    "Choosing it switches to Whisper; download Whisper after the meeting.",
-    comment: "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.")
   static let waitsForCurrentDownload = LocalizedStringResource(
     "Another language is downloading. Download this one when it ends.",
     comment: "EnviousMeet Live Preview row: the chosen Apple language waits because another Apple language is downloading.")
@@ -224,33 +178,18 @@ enum MeetingTranscriptionCopy {
   static let useUniversal = LocalizedStringResource(
     "Use Universal",
     comment: "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine.")
-  static let switchToWhisper = LocalizedStringResource(
-    "Switch to Whisper",
-    comment: "EnviousMeet Transcript language note: makes Whisper the transcription model.")
-  static let switchToWhisperAndDownload = LocalizedStringResource(
-    "Switch to Whisper and download",
-    comment: "EnviousMeet Transcript language note: makes Whisper the transcription model and starts its download.")
   static let chooseUniversalLanguage = LocalizedStringResource(
     "Choose a Universal language",
     comment: "EnviousMeet Live Preview language window (Apple): switches to Universal, which cannot keep the current language (Cantonese), and shows Universal's languages to choose one.")
   static let universalSwitchRefused = LocalizedStringResource(
     "Universal could not start its download, so Live Preview stays as it was.",
     comment: "EnviousMeet Live Preview row: a switch to Universal was undone because its download was refused.")
-  static let setUpAndUse = LocalizedStringResource(
-    "Set up and use for meetings",
-    comment: "EnviousMeet Transcription model window: on a card that is not the meetings' model, downloads it and makes it the model future meeting transcripts use.")
-  static let resumeAndUse = LocalizedStringResource(
-    "Resume and use for meetings",
-    comment: "EnviousMeet Transcription model window: on a card that is not the meetings' model, resumes its paused download and makes it the model future meeting transcripts use.")
   static let useUniversalAndDownload = LocalizedStringResource(
     "Use Universal and download",
     comment: "EnviousMeet Live Preview language window: switches Live Preview to the Universal engine, which is not downloaded yet; its download follows.")
   static let useUniversalForLiveAndDownload = LocalizedStringResource(
     "Use Universal for Live Preview and download",
     comment: "EnviousMeet Transcript language: switches Live Preview to Universal and starts its download.")
-  static let useAuto = LocalizedStringResource(
-    "Use Auto",
-    comment: "EnviousMeet Transcript language note: sets the transcript language back to Auto.")
   static let useUniversalForLive = LocalizedStringResource(
     "Use Universal for Live Preview",
     comment: "EnviousMeet Transcript language: switches Live Preview to Universal, which can listen for the transcript language.")

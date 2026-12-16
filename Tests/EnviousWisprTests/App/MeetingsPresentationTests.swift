@@ -321,4 +321,69 @@ struct MeetingsPresentationTests {
       P.exportDocument(transcript: "You: hello", notes: "Follow up Friday")
         == "You: hello\n\nNotes\n\nFollow up Friday\n")
   }
+
+  // MARK: - #5414: the model that wrote the transcript
+
+  @Test("the note says which model wrote the transcript and why the chosen one did not")
+  func fallbackNote() {
+    func note(
+      _ used: MeetingEngineChoice, _ requested: MeetingEngineChoice,
+      _ reason: MeetingTranscriptFallbackReason, _ language: String? = nil
+    ) -> String {
+      MeetingsCopy.fallbackNote(
+        used: used, requested: requested, reason: reason, language: language)
+    }
+    #expect(
+      note(.parakeet, .cohereLarge, .notDownloaded)
+        == "Used Parakeet because Cohere Large was not on this Mac.")
+    #expect(
+      note(.whisper, .cohereSmall, .languageNotSupported, "hi")
+        == "Used Whisper because Cohere Small does not know Hindi.")
+    #expect(
+      note(.whisper, .cohereSmall, .languageNotSupported)
+        == "Used Whisper because Cohere Small was unavailable.",
+      "a record without the language never names a wrong one")
+    for reason in [MeetingTranscriptFallbackReason.deliveryDisabled, .modelUnavailable] {
+      #expect(
+        note(.parakeet, .whisper, reason) == "Used Parakeet because Whisper was unavailable.")
+    }
+  }
+
+  @Test("Transcribe again with lists every offered model, the missing ones marked and off")
+  func transcribeAgainRows() {
+    let rows = HistoryMeetingAfterView.speechRows(
+      offered: [.parakeet, .cohereLarge, .cohereSmall, .whisper],
+      ready: [.whisper, .parakeet], used: .whisper,
+      title: { MeetingTranscriptEngineRowTitles.title(of: $0) })
+    #expect(rows.map(\.engine) == [.parakeet, .cohereLarge, .cohereSmall, .whisper])
+    #expect(
+      rows.map(\.title) == [
+        "Parakeet Ultra", "Cohere Large (not downloaded)", "Cohere Small (not downloaded)",
+        "Whisper (current)",
+      ])
+    #expect(rows.map(\.isReady) == [true, false, false, true])
+  }
+
+  @Test("a model that does not know the meetings' language asks first; a waiting attempt does not")
+  func transcribeAgainLanguage() throws {
+    func ask(
+      _ state: MeetingState, _ language: LanguageMode, ready: [SpeechModelID]
+    ) -> SpeechLanguageQuestion? {
+      HistoryMeetingAfterView.languageQuestion(
+        .cohereSmall, state: state, language: language, ready: ready)
+    }
+    let question = try #require(ask(.ready, .locked("hi"), ready: [.parakeet, .whisper]))
+    let box = HistoryTranscriptPresentation.mismatchBox(
+      question, modelTitle: "Cohere Small", otherTitle: "Whisper", isMeeting: true)
+    #expect(box.title == "Cohere Small does not know Hindi")
+    #expect(
+      box.message == "This meeting is in Hindi. The new text would be wrong, so nothing was changed."
+    )
+    #expect(box.other == .whisper && box.useOtherTitle == "Use Whisper")
+    #expect(ask(.ready, .locked("hi"), ready: [.parakeet])?.other == nil)
+    #expect(ask(.ready, .auto, ready: [.parakeet]) == nil)
+    #expect(ask(.ready, .locked("de"), ready: [.parakeet]) == nil)
+    #expect(ask(.queued, .locked("hi"), ready: [.whisper]) == nil, "it keeps its saved language")
+    #expect(ask(.processing, .locked("hi"), ready: [.whisper]) == nil)
+  }
 }

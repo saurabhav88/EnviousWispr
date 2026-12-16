@@ -94,9 +94,6 @@ enum DictationSettingsCopy {
       "Change dictation language",
       comment: "Speech engine settings: VoiceOver name of the Change button for the locked language.")
 
-    static let setUpModel = LocalizedStringResource(
-      "Set up model",
-      comment: "Speech engine settings: button that downloads the multilingual engine's model.")
     static let modelSetupHelp = LocalizedStringResource(
       "Whisper needs an 886 MB model download. It runs fully on your Mac, no internet needed after setup."
     )

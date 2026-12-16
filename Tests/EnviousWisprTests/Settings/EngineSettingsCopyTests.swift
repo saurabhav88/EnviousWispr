@@ -32,7 +32,6 @@ struct EngineSettingsCopyTests {
     #expect(Copy.keepCurrent.key == "Close")
     #expect(String(localized: Copy.changeEngine) == "Change speech engine")
     #expect(String(localized: Copy.changeLanguage) == "Change dictation language")
-    #expect(String(localized: Copy.setUpModel) == "Set up model")
   }
 
   @Test("every short line keeps its English and fits")

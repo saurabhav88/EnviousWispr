@@ -2606,7 +2606,7 @@
    "seedParent": null
   },
   {
-   "id": "meetingTranscriptEngine.whisper",
+   "id": "meetingTranscriptEngine.cohereLarge",
    "kind": "choice",
    "destination": {
     "page": "meetings",
@@ -2620,7 +2620,21 @@
    "seedParent": null
   },
   {
-   "id": "meetingTranscriptEngine.apple",
+   "id": "meetingTranscriptEngine.cohereSmall",
+   "kind": "choice",
+   "destination": {
+    "page": "meetings",
+    "tab": "models"
+   },
+   "disposition": "mapped",
+   "parent": "meetingTranscriptEngine",
+   "target": "meetingTranscriptEngine",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null
+  },
+  {
+   "id": "meetingTranscriptEngine.whisper",
    "kind": "choice",
    "destination": {
     "page": "meetings",

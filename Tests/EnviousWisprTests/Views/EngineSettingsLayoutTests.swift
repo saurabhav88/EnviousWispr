@@ -31,13 +31,6 @@ struct EngineSettingsLayoutTests {
     }
   }
 
-  @Test("Fast readiness follows the current admission result, including unknown")
-  func fastReadiness() {
-    #expect(EngineSummaryPresentation.fastModelStatus(admitted: true).label == "Model ready")
-    #expect(EngineSummaryPresentation.fastModelStatus(admitted: false).tone == .needsSetup)
-    #expect(EngineSummaryPresentation.fastModelStatus(admitted: nil).tone == .unavailable)
-  }
-
   @Test("Apple Ready needs current language capability, no stale value and no running install")
   func previewReadiness() {
     let ready = LivePreviewStatusMapping.summary(isEnabled: true, engine: .apple,
