@@ -104,24 +104,24 @@ struct SpeechEngineStatusTests {
   @Test("the confirm box: every engine in use asks; its words follow what stays downloaded")
   func removalConfirmation() {
     #expect(
-      S.removalConfirmation(engine: .parakeet, dictationEngine: .whisper, meetingEngine: .whisper, otherInstalled: true) == nil,
+      S.removalConfirmation(engine: .parakeet, dictationEngine: .whisper, meetingEngine: .whisper, otherInstalled: .whisper) == nil,
       "an unused engine is removed at once")
     let dictation = S.removalConfirmation(
-      engine: .whisper, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: true)
+      engine: .whisper, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: .parakeet)
     #expect(dictation?.title == "Remove Whisper?")
     #expect(dictation?.message == "Dictation won't work until you choose Parakeet or download Whisper again.")
     #expect(
-      S.removalConfirmation(engine: .whisper, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: false)?.message
+      S.removalConfirmation(engine: .whisper, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: nil)?.message
         == "Dictation won't work until you download a speech engine again.")
     let meetingOnly = S.removalConfirmation(
-      engine: .parakeet, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: true)
+      engine: .parakeet, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: .whisper)
     #expect(meetingOnly?.title == "Remove Parakeet?", "the meeting engine still asks")
     #expect(meetingOnly?.message == "", "meetings use the other downloaded engine on their own: no sentence")
     #expect(
-      S.removalConfirmation(engine: .parakeet, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: false)?.message
+      S.removalConfirmation(engine: .parakeet, dictationEngine: .whisper, meetingEngine: .parakeet, otherInstalled: nil)?.message
         == "Meetings won't get a transcript until you download a speech engine again.")
     #expect(
-      S.removalConfirmation(engine: .parakeet, dictationEngine: .parakeet, meetingEngine: .parakeet, otherInstalled: false)?.message
+      S.removalConfirmation(engine: .parakeet, dictationEngine: .parakeet, meetingEngine: .parakeet, otherInstalled: nil)?.message
         == "Dictation won't work until you download a speech engine again. Meetings won't get a transcript until you download a speech engine again.")
   }
 }
@@ -129,12 +129,6 @@ struct SpeechEngineStatusTests {
 /// #5414: the engine choices in the status row are exhaustive switches; these pin today's answers.
 @Suite(.tags(.productOutcome))
 struct SpeechEngineStatusEngineSwitchTests {
-  @Test("each engine's counterpart is the other engine")
-  func counterpart() {
-    #expect(ASRBackendType.parakeet.counterpartEngine == .whisper)
-    #expect(ASRBackendType.whisper.counterpartEngine == .parakeet)
-  }
-
   @Test("Parakeet's re-check stays beside a running operation, Whisper's does not")
   func recheckAlwaysShown() {
     #expect(SpeechEngineStatusRow.recheckAlwaysShown(for: .parakeet))

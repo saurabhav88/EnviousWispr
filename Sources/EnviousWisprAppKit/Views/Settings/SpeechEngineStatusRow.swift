@@ -131,21 +131,20 @@ struct SpeechEngineStatus: Equatable {
   /// a sentence only when none is left, and the box may then carry only its title.
   static func removalConfirmation(
     engine: ASRBackendType, dictationEngine: ASRBackendType, meetingEngine: ASRBackendType,
-    otherInstalled: Bool
+    otherInstalled other: ASRBackendType?
   ) -> (title: String, message: String)? {
     let forDictation = dictationEngine == engine
     let forMeetings = meetingEngine == engine
     guard forDictation || forMeetings else { return nil }
-    let other = engine.counterpartEngine
     var lines: [String] = []
     if forDictation {
       lines.append(
-        otherInstalled
-          ? SpeechEngineStatusCopy.dictationUntilChoose(
-            other: other.displayName, engine: engine.displayName)
-          : SpeechEngineStatusCopy.dictationUntilDownload)
+        other.map {
+          SpeechEngineStatusCopy.dictationUntilChoose(
+            other: $0.displayName, engine: engine.displayName)
+        } ?? SpeechEngineStatusCopy.dictationUntilDownload)
     }
-    if forMeetings, !otherInstalled { lines.append(SpeechEngineStatusCopy.meetingsUntilDownload) }
+    if forMeetings, other == nil { lines.append(SpeechEngineStatusCopy.meetingsUntilDownload) }
     return (SpeechEngineStatusCopy.removeTitle(engine.displayName), lines.joined(separator: " "))
   }
 }
@@ -463,11 +462,14 @@ struct SpeechEngineStatusRow: View {
   // MARK: - Commands
 
   private func requestRemove() {
-    let otherEngine = engine.counterpartEngine
+    // The first other engine on this Mac, in the order the model list shows them.
+    let otherInstalled = SpeechModelID.families.first {
+      $0 != engine && library?.installedSnapshot($0) == true
+    }
     if let confirmation = SpeechEngineStatus.removalConfirmation(
       engine: engine, dictationEngine: settings.selectedBackend,
       meetingEngine: settings.meetingTranscriptEngine.backendType,
-      otherInstalled: library?.installedSnapshot(otherEngine) == true)
+      otherInstalled: otherInstalled)
     {
       pendingConfirmation = confirmation
     } else {
@@ -616,15 +618,4 @@ enum SpeechEngineStatusCopy {
     comment:
       "Speech engine settings, remove confirm box: the removed engine is the meeting engine and no other speech engine is downloaded."
   )
-}
-
-extension ASRBackendType {
-  /// The other engine in today's two-engine pair; a third engine must choose its
-  /// partner in the switch below.
-  var counterpartEngine: ASRBackendType {
-    switch self {
-    case .parakeet: .whisper
-    case .whisper: .parakeet
-    }
-  }
 }
