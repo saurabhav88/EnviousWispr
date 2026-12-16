@@ -23,7 +23,7 @@ import Foundation
 //     and failed decodes cannot grow the window) and after every applied decode: past
 //     `bufferTrimSec` the origin moves to the end of a committed
 //     segment that leaves at least `minRetainedBufferSec` of real audio in the window (live
-//     words also keep a committed segment after it: `trimBoundary`); the
+//     words in dispute also keep a committed segment after it: `trimBoundary`); the
 //     text before it scrolls out. With no such boundary and the buffer past
 //     `maxUnconfirmedWindowSec + 5`, the origin advances to the captured-audio retention line,
 //     ALL held-back and agreement state is cleared (a crossing segment has no word times to
@@ -701,7 +701,9 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
   /// committed one, so a mark it already has would show twice ("in., I looked"). Live words
   /// only: dictation's text is unchanged.
   private func withoutRepeatedPunctuation(_ fresh: [RollingUnit], afterCut: Bool) -> [RollingUnit] {
-    let marks: Set<Character> = [".", ",", "?", "!", "。", "、", "，", "？", "！"]
+    let marks: Set<Character> = [
+      ".", ",", "?", "!", ":", ";", "…", "。", "、", "，", "？", "！", "：", "；", "،", "؟", "؛", "।",
+    ]
     guard publication != nil, afterCut, let first = fresh.first,
       let last = committedInBuffer.last?.unit.text.last(where: { !$0.isWhitespace }),
       marks.contains(last)
@@ -716,22 +718,26 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
   /// Whisper's segment end can fall inside the last word ("Exactly" ended 0.26 s early), so the
   /// new window can open on the rest of a word that already committed. With no committed words
   /// left in the window that rest commits as a new word ("Exactly. Lastly, the West Coast").
-  /// Preview mode therefore takes the latest end that still leaves committed words after it, so
-  /// `cutIndex` can drop the rest. While words are held back it waits for such an end, up to
-  /// `defaultMaxUnconfirmedWindowSec`; then it takes the latest end, as heart mode always does.
+  /// So while words are in dispute, preview mode takes the latest end that still leaves committed
+  /// words after it, and `cutIndex` can drop the rest. It waits for such an end, but never keeps
+  /// more than `defaultMaxUnconfirmedWindowSec` for it: then it takes the latest end. With
+  /// nothing in dispute (a pause) it takes the latest end at once, which `isCovered` needs to
+  /// skip speech that is already final (#4254).
   ///
   /// Heart mode keeps the latest end: on 33 recordings with known text the change left dictation as
   /// wrong as before (896 wrong words, then 898) and dropped spoken words in some of them.
   private func trimBoundary(_ retentionLine: Float, realAudioEnd: Float) -> Float? {
     let reachable = committedInBuffer.map(\.end).filter { $0 <= retentionLine }
-    guard publication != nil, let lastEnd = committedInBuffer.last?.end else {
-      return reachable.last
+    guard publication != nil, !previousHypothesis.isEmpty,
+      let lastEnd = committedInBuffer.last?.end
+    else { return reachable.last }
+    let longest = Self.defaultMaxUnconfirmedWindowSec
+    if let kept = reachable.last(where: { $0 < lastEnd && $0 > bufferStart }),
+      realAudioEnd - kept <= longest
+    {
+      return kept
     }
-    if let kept = reachable.last(where: { $0 < lastEnd && $0 > bufferStart }) { return kept }
-    let waiting =
-      !previousHypothesis.isEmpty
-      && realAudioEnd - bufferStart <= Self.defaultMaxUnconfirmedWindowSec
-    return waiting ? nil : reachable.last
+    return realAudioEnd - bufferStart <= longest ? nil : reachable.last
   }
 
   private func retain(realAudioEnd: Float) {

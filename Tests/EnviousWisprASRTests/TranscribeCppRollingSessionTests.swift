@@ -1485,6 +1485,24 @@ struct TranscribeCppRollingSessionTests {
     #expect(await s.discardedUnstableAudioForTests == false)
   }
 
+  @Test("a late decode never keeps a committed sentence by holding more than 25 s")
+  func trimKeepsTheWindowBounded() async {
+    let s = Self.transcriptSession(Self.noDecode, events: Events())
+    let committed = [Self.seg(0, 1, " One."), Self.seg(1, 14, " Two.")]
+    await s.apply(committed, realAudioEnd: 14)
+    await s.apply(committed, realAudioEnd: 14.4)
+    await s.apply(committed + [Self.seg(14, 27, " disputed")], realAudioEnd: 27)
+    #expect(await s.bufferStartForTests == 14)
+  }
+
+  @Test("in a pause live words trim at the last committed end, so final speech is not decoded again")
+  func trimInAPauseTakesTheLastEnd() async {
+    let s = Self.transcriptSession(Self.noDecode, events: Events())
+    let committed = [Self.seg(0, 6, " One."), Self.seg(6, 11, " Two.")]
+    for end: Float in [12, 12.4, 19.5] { await s.apply(committed, realAudioEnd: end) }
+    #expect(await s.bufferStartForTests == 11)
+  }
+
   @Test("with one committed sentence and nothing in dispute live words trim at once")
   func trimDoesNotWaitWithoutADispute() async {
     let s = Self.transcriptSession(Self.noDecode, events: Events())
@@ -1501,6 +1519,7 @@ struct TranscribeCppRollingSessionTests {
       (" Dive in.", " Dive in, I looked.", " Dive in. I looked."),
       (" Dive in", " Dive in, I looked.", " Dive in, I looked."),
       (" Dive in.", " Dive in. \"I looked.", " Dive in. \"I looked."),
+      (" نعم،", " نعم، أعرف.", " نعم، أعرف."),
       ("時間がなくなり、", "時間がなくなり、費用も。", "時間がなくなり、費用も。"),
     ])
   func noDoubledPunctuation(first: String, second: String, expected: String) async {
