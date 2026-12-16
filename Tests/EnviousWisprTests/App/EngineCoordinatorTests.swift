@@ -1040,9 +1040,11 @@ final class AsyncLatch {
 final class MutableBox<T> {
   var value: T
   init(_ value: T) { self.value = value }
+}
 
-  // MARK: - Cohere (#5414 §3.7)
+// MARK: - Cohere (#5414 §3.7)
 
+extension EngineCoordinatorTests {
   /// A "Download & use" of `model` whose download succeeds at once.
   private func downloadAndUse(
     _ model: SpeechModelID, _ c: EngineCoordinator, _ fake: FakeEngineDeps
@@ -1107,7 +1109,7 @@ final class MutableBox<T> {
   func failedDownloadSwitchesNothing() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
     let c = fake.makeStartedCoordinator()
-    await c.useAfterDownload(.cohereLarge) { .ended(.cancelled) }
+    await c.useAfterDownload(.cohereLarge) { .ended(.cancelled(resumable: true)) }
     #expect(c.heldPick == nil)
     c.poke(.settingsChanged)
     #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)

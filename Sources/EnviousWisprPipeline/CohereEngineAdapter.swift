@@ -163,6 +163,13 @@ final class CohereEngineAdapter: ASREngineAdapter {
       return
     }
     guard cancelEpoch == warmUpCancelEpoch else { throw CancellationError() }
+    #if DEBUG
+      if batchDecodeFaultController?.cohereFaults.consumeLoadFailure() == true {
+        cachedReadiness = .notReady
+        modelReceipt?.attribution = warmUpAttribution(loaded: false)
+        throw ASREngineError.loadFailed
+      }
+    #endif
     cachedReadiness = .warming
     let captured = backend
     let task = Task<Void, Error> { try await captured.prepare() }
@@ -430,6 +437,15 @@ final class CohereEngineAdapter: ASREngineAdapter {
         return try await backend.transcribe(
           audioSamples: samples, options: options, onInferenceEntered: observer)
       }
+      #if DEBUG
+        if batchDecodeFaultController?.cohereFaults.consumeRepeatedResult() == true {
+          return .success(
+            ASRResult(
+              text: result.text, language: result.language, duration: result.duration,
+              processingTime: result.processingTime, backendType: result.backendType,
+              incomplete: .repeated, modelID: result.modelID))
+        }
+      #endif
       return .success(result)
     } catch is CancellationError {
       return .cancelled

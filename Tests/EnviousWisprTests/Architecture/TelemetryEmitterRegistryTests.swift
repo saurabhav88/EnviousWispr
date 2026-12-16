@@ -352,8 +352,7 @@ struct TelemetryEmitterRegistryTests {
   /// #5394: two new events, `chatgpt.sign_in_completed` and `chatgpt.signed_out` (per user action,
   /// one site each, closed labels and a duration, no account data). `llmPolishCompleted` and
   /// `polishFailed` gained `openAIAuth:` (`openai_auth`, OpenAI only, same single sites and cadence).
-  /// #5414: `dictationTerminal`, `dictationCompleted`, `reportDictationCompleted` and
-  /// `engineSwitchFailed` gained defaulted parameters (`speech_model`, `asr_incomplete`,
+  /// #5414: `dictationCompleted`, `reportDictationCompleted` and `engineSwitchFailed` gained defaulted parameters (`speech_model`, `asr_incomplete`,
   /// `switched_back`); same single sites and cadence, closed values, zero new rows.
   static let sitesFingerprint =
     "8931ae6852db774b23d8c0eabe5fb76be1417b13397f23cddf6aff40d5de105a"

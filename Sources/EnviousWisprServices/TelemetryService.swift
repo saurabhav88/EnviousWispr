@@ -2141,11 +2141,7 @@ public final class TelemetryService {
     vadRetainedRatio: Double? = nil,
     vadConditioningReason: String? = nil,
     /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
-    polishIntent: String? = nil,
-    /// #5414: the take's speech model ID (`cohere-large`, `cohere-small`) and why its text may not
-    /// cover the whole recording (`cut_short`, `repeated`). Closed values, never text; nil omits.
-    speechModel: String? = nil,
-    asrIncomplete: String? = nil
+    polishIntent: String? = nil
   ) {
     let event = "dictation.terminal"
     var props: [String: Any] = [
@@ -2174,8 +2170,6 @@ public final class TelemetryService {
     if let vadRetainedRatio { props["vad_retained_ratio"] = vadRetainedRatio }
     if let vadConditioningReason { props["vad_conditioning_reason"] = vadConditioningReason }
     if let polishIntent { props["polish_intent"] = polishIntent }
-    if let speechModel { props["speech_model"] = speechModel }
-    if let asrIncomplete { props["asr_incomplete"] = asrIncomplete }
     props.addModelAttribution(model)
     // #2958: the record-start summary (#1780's three boundaries) rides on the terminal
     // row. Consumed exactly once; a take with no open entry (pre-acceptance failure,
@@ -2197,7 +2191,7 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice", "polish_intent", "speech_model", "asr_incomplete",
+        "silent_mic_notice", "polish_intent",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
       }

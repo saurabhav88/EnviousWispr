@@ -1227,10 +1227,10 @@
   @MainActor
   enum DevControlFixtures {
     static func engine(
-      selected: ASRBackendType = .parakeet, active: ASRBackendType = .parakeet,
+      selected: SpeechModelID = .parakeet, active: SpeechModelID = .parakeet,
       selectedReadiness: ASREngineReadiness = .ready, activeReadiness: ASREngineReadiness = .ready,
       switchPhase: EngineStatus.SwitchPhase = .idle, selectedInstalled: Bool = true,
-      blockedReason: EngineStatus.BlockedReason? = nil, warmInFlight: ASRBackendType? = nil
+      blockedReason: EngineStatus.BlockedReason? = nil, warmInFlight: SpeechModelID? = nil
     ) -> EngineStatus {
       EngineStatus(
         selected: selected, active: active, selectedReadiness: selectedReadiness,

@@ -25,7 +25,9 @@ import Testing
   private static let smallIdentity = ASRModelIdentity(
     name: "cohere-small-gguf", revision: nil, variant: "q8")
 
-  private func makeAdapter(_ backend: FakeCohereBackend) -> CohereEngineAdapter {
+  private func makeAdapter(
+    _ backend: FakeCohereBackend, faults: BatchDecodeFaultController? = nil
+  ) -> CohereEngineAdapter {
     CohereEngineAdapter(
       backend: backend, engineMutationScope: .alwaysAllowedForTesting,
       modelIdentity: { model in
@@ -34,7 +36,8 @@ import Testing
         case .cohereSmall: return Self.smallIdentity
         default: return nil
         }
-      })
+      },
+      batchDecodeFaultController: faults)
   }
 
   /// One second of capture, and a different (shorter) conditioned buffer the adapter must ignore.
@@ -92,6 +95,40 @@ import Testing
     #expect(adapter.lastResult?.incomplete == reason)
     #expect(await backend.lastSampleCount == Self.capture.count, "decodes the raw capture")
   }
+
+  #if DEBUG
+    @Test("an armed load fault fails one Cohere load, and the next load works")
+    func loadFaultFailsOneLoad() async throws {
+      let faults = BatchDecodeFaultController(whisperBackend: nil, asrManager: nil)
+      let adapter = makeAdapter(FakeCohereBackend(), faults: faults)
+      faults.cohereFaults.armLoadFailure()
+
+      await #expect(throws: ASREngineError.self) { try await adapter.warmUp(modelReceipt: nil) }
+      #expect(adapter.readiness == .notReady)
+      try await adapter.warmUp(modelReceipt: nil)
+      #expect(adapter.readiness == .ready)
+    }
+
+    @Test("an armed repeat fault marks one decode, text kept, and the next decode is clean")
+    func repeatFaultMarksOneDecode() async throws {
+      let faults = BatchDecodeFaultController(whisperBackend: nil, asrManager: nil)
+      let backend = FakeCohereBackend()
+      await backend.setResult(Self.result("hello there"))
+      let adapter = makeAdapter(backend, faults: faults)
+      faults.cohereFaults.armRepeatedResult()
+
+      for expected in [ASRIncompleteReason.repeated, nil] {
+        _ = try await beginWithCapture(adapter)
+        guard case .transcript(let result) = await adapter.finalize(batchSamples: Self.conditioned)
+        else {
+          Issue.record("expected a transcript")
+          return
+        }
+        #expect(result.text == "hello there")
+        #expect(result.incomplete == expected)
+      }
+    }
+  #endif
 
   @Test("a complete run keeps its text and carries no flag")
   func completeRunHasNoFlag() async throws {

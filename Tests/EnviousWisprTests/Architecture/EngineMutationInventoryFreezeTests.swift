@@ -696,15 +696,15 @@ import Testing
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "switchBackend",
       text: "await asrManager.switchBackend(to: backend)", classification: .structurallySafe),
-    // #3849: the same `performSwitch` closure parks Whisper before that switch and unparks
+    // #3849: the same `performSwitch` closure parks the leaving engine before that switch and unparks
     // it after (`switchEngine`), under the same `isSwitching` protection.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "parkEngine",
-      text: "parkWhisper: { await drivers.driver(for: .whisper).parkEngine() },",
+      text: "park: { await drivers.driver(for: $0).parkEngine() },",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unparkEngine",
-      text: "unparkWhisper: { await drivers.driver(for: .whisper).unparkEngine() },",
+      text: "unpark: { await drivers.driver(for: $0).unparkEngine() },",
       classification: .structurallySafe),
     // #3546 A3: the `activateParakeetUpgrade` closure's unload of v3. Its only caller is
     // `EngineCoordinator.activateParakeetUpgrade()`, which runs it inside
@@ -1273,11 +1273,11 @@ import Testing
     // reached only through the backend's own methods below, so its safety is that caller's.
     CallSite(
       file: "Sources/EnviousWisprASR/TranscribeCppWhisperBackend.swift", matcher: "transcribe",
-      text: "try await TranscribeCppExecutor.shared.transcribe(",
+      text: "try await executor.transcribe(",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprASR/TranscribeCppWhisperBackend.swift", matcher: "unload",
-      text: "await TranscribeCppExecutor.shared.unload(handle)",
+      text: "await executor.unload(handle)",
       classification: .transitivelyCoveredByCaller),
     // `performWarmup`'s silent decode: part of `prepare()`'s load chain, as the retired WhisperKit backend's was.
     CallSite(
@@ -1463,6 +1463,94 @@ import Testing
         reason:
           "an in-flight batch transcribe is not guaranteed to stop before recovery's gate opens"
       )),
+
+    // MARK: Cohere behind the recovery and import door, its backend, switch and Remove (#5414)
+    // The door's three Cohere routes sit beside Whisper's and share their callers, so they
+    // carry the same tags, never stronger ones.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/ActiveEngineOperation.swift", matcher: "prepare",
+      text: "try await cohereBackend.prepare()",
+      classification: .knownGap(
+        issue: 1749,
+        reason:
+          "recovery's claim does not wait for a just-ended ordinary session's unawaited termination cleanup to finish before this call proceeds"
+      )),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/ActiveEngineOperation.swift", matcher: "transcribe",
+      text: "return try await cohereBackend.transcribe(",
+      classification: .knownGap(
+        issue: 1749,
+        reason:
+          "recovery's claim does not wait for a just-ended ordinary session's unawaited termination cleanup to finish before this call proceeds"
+      )),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/ActiveEngineOperation.swift", matcher: "unload",
+      text: "await cohereBackend.unload()",
+      classification: .knownGap(
+        issue: 1745,
+        reason:
+          "hardCancel fires in an unawaited Task the recovery claim's release does not wait for"
+      )),
+    // The live executor driver: each forward is reached only through the backend's own methods.
+    CallSite(
+      file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "transcribe",
+      text: "try await executor.transcribe(",
+      classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "unload",
+      text: "await executor.unload(handle)",
+      classification: .transitivelyCoveredByCaller),
+    // The warm-up's silent decode, part of `prepare()`'s load chain.
+    CallSite(
+      file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "transcribe",
+      text: "_ = try await driver.transcribe(",
+      classification: .transitivelyCoveredByCaller),
+    // The backend's one batch decode: the adapter's and the door's, the same class as Whisper's.
+    CallSite(
+      file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "transcribe",
+      text: "run = try await driver.transcribe(",
+      classification: .knownGap(
+        issue: 1749,
+        reason:
+          "every currently-known caller of this method is itself part of the #1749 race window"
+      )),
+    // Frees one model handle; its callers (`unload()`, a superseded load) own the safety.
+    CallSite(
+      file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "unload",
+      text: "await driver.unload(handle)",
+      classification: .transitivelyCoveredByCaller),
+    // The pressure teardown, run by the adapter's authorizer inside its
+    // "cohereMemoryPressureUnload" claim closure.
+    CallSite(
+      file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "unload",
+      text: "await unload()",
+      classification: .transitivelyCoveredByCaller),
+    // `switchEngine`'s park and unpark calls, inside `performSwitch` with `isSwitching` held.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "park",
+      text: "if let receipt = await park(leaving.family) {",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unpark",
+      text: "await unpark(.cohere)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unpark",
+      text: "await unpark(.whisper)",
+      classification: .structurallySafe),
+    // Cohere Remove: `CohereModels` awaits the unload inside its "cohereRemove" claim closure.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/CohereModels.swift", matcher: "unloadForRemoval",
+      text: "await self.unloadForRemoval(model)",
+      classification: .gated),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadForRemoval",
+      text: "speechModels.cohere.unloadForRemoval = { [weak drivers] model in",
+      classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadEngine",
+      text: "await driver.unloadEngine()",
+      classification: .transitivelyCoveredByCaller),
 
     // #4528 P2 (plan M70): the new Setup's cancel for the warm-up it requested, bound to the
     // driver captured when that warm-up was requested (`DictationRuntime.onboardingWarmup()`),
@@ -2289,9 +2377,10 @@ import Testing
       // #3735 chunk 10: 14 — the WhisperKit backend decode and the streaming session's three
       // decodes were deleted with WhisperKit.
       // #3973 C3: 15 — the meeting's Whisper decode on dictation's shared handle.
-      // #5414: 16 — the Cohere adapter's batch decode, the same class as Whisper's.
-      gaps.count == 16,
-      "expected exactly 16 `knownGap` entries (2 for #1745, 14 for #1749), found \(gaps.count)"
+      // #5414: 20 — Cohere's adapter decode, backend decode and the door's three Cohere routes,
+      // each the same class as Whisper's row.
+      gaps.count == 20,
+      "expected exactly 20 `knownGap` entries (3 for #1745, 17 for #1749), found \(gaps.count)"
     )
     for gap in gaps {
       #expect(
@@ -2357,6 +2446,18 @@ import Testing
       SiteKey(
         file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "transcribe",
         text: "return try await backend.transcribe("),
+      SiteKey(
+        file: "Sources/EnviousWisprASR/TranscribeCppCohereBackend.swift", matcher: "transcribe",
+        text: "run = try await driver.transcribe("),
+      SiteKey(
+        file: "Sources/EnviousWisprAppKit/App/ActiveEngineOperation.swift", matcher: "prepare",
+        text: "try await cohereBackend.prepare()"),
+      SiteKey(
+        file: "Sources/EnviousWisprAppKit/App/ActiveEngineOperation.swift", matcher: "transcribe",
+        text: "return try await cohereBackend.transcribe("),
+      SiteKey(
+        file: "Sources/EnviousWisprAppKit/App/ActiveEngineOperation.swift", matcher: "unload",
+        text: "await cohereBackend.unload()"),
       SiteKey(
         file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift", matcher: "transcribe",
         text: "let result = try await asrManager.transcribe("),

@@ -23,7 +23,7 @@ struct ModelPreparingRowIntegrationTests {
 
   /// What the row would render right now, through the production mapping.
   private func renderedLabel(_ c: EngineCoordinator) -> String {
-    ModelPreparingCopy.label(warmInFlight: c.status.warmInFlight)
+    ModelPreparingCopy.label(warmInFlight: c.status.warmInFlight?.family)
   }
 
   /// Drive: not installed → user picks Whisper → download admits → coordinator switches
