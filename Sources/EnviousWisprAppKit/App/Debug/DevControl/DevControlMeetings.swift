@@ -844,6 +844,9 @@
         "transcriptEngineUsed": record.transcriptEngineUsed?.rawValue as Any? ?? NSNull(),
         "transcriptEngineFallbackReason":
           record.transcriptEngineFallbackReason?.rawValue as Any? ?? NSNull(),
+        // #5414: set only when the reason is languageNotSupported.
+        "transcriptEngineFallbackLanguage":
+          record.transcriptEngineFallbackLanguage as Any? ?? NSNull(),
         "commitReceiptPending": coordinator.isCommitReceiptPending(record.id),
       ]
     }

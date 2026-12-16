@@ -901,6 +901,116 @@ struct MeetingCoordinatorTests {
     #expect(rewritten.failureCode == nil)
   }
 
+  // MARK: - #5414: a pass whose engine stopped early
+
+  /// A result in which the engine stopped early in `stopped` pieces and kept their words.
+  static func stoppedResult(text: String, stopped: Int) -> MeetingTranscriptionJob.Result {
+    var result = result(text: text)
+    result.stoppedEarlyPieces = stopped
+    return result
+  }
+
+  /// When this fails, Transcribe again replaces a whole transcript with one that stops early.
+  /// Control: the same retry with nothing stopped replaces it.
+  @Test("Transcribe again that stopped early keeps the earlier transcript; a whole one replaces it")
+  func stoppedEarlyRetryKeepsTheTranscript() async throws {
+    let harness = try Harness()
+    harness.jobBehavior = { _ in Self.stoppedResult(text: "the first one", stopped: 0) }
+    let coordinator = harness.coordinator
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.livePassFinished(coordinator, meetingID)
+    let first = try harness.store.load(id: meetingID)
+    let committed = try #require(first.committedTranscriptGeneration)
+
+    harness.resolveEngine = { attempt in
+      await MeetingWiring.resolve(
+        attempt, whisper: nil,
+        cohere: MeetingWiringTests.cohereEngine(installed: [.cohereLarge]),
+        parakeetInstalled: { true })
+    }
+    harness.jobBehavior = { access in
+      try await #require(access).save(Self.checkpoint(try #require(access).meetingID))
+      return Self.stoppedResult(text: "cut short", stopped: 2)
+    }
+    await Self.transcribeAgainOnceOffered(coordinator, meetingID: meetingID, engine: .cohereLarge)
+    await Self.eventually("failed") {
+      coordinator.record(id: meetingID)?.state == .failed && coordinator.processing == nil
+    }
+    let kept = try harness.store.load(id: meetingID)
+    #expect(kept.failureCode == "pass_failed")
+    #expect(kept.committedTranscriptGeneration == committed)
+    #expect(kept.transcriptID == first.transcriptID)
+    #expect(kept.transcriptEngineUsed == first.transcriptEngineUsed)
+    #expect(kept.transcriptEngineFallbackReason == first.transcriptEngineFallbackReason)
+    #expect(harness.saved.map(\.text) == ["the first one"], "History was not written")
+    #expect(harness.removedRows.isEmpty)
+    guard case .none = harness.store.loadTranscriptReplacement(meeting: meetingID) else {
+      Issue.record("a replacement was left to publish")
+      return
+    }
+    #expect(
+      FileManager.default.fileExists(atPath: harness.checkpointURL(meetingID).path),
+      "the attempt's progress stays, as after any failed pass")
+    #expect(harness.ended.count == 2)
+
+    harness.jobBehavior = { _ in Self.stoppedResult(text: "the whole one", stopped: 0) }
+    await Self.transcribeAgainOnceOffered(coordinator, meetingID: meetingID, engine: .cohereLarge)
+    await Self.livePassFinished(coordinator, meetingID, replacing: committed)
+    let replaced = try harness.store.load(id: meetingID)
+    #expect(replaced.transcriptEngineUsed == .cohereLarge)
+    #expect(replaced.failureCode == nil)
+    #expect(harness.saved.map(\.text) == ["the first one", "the whole one"])
+  }
+
+  /// When this fails, a first meeting the engine stopped early in shows no transcript at all.
+  @Test("a first transcript that stopped early is shown: there is nothing better to keep")
+  func stoppedEarlyFirstPassCommits() async throws {
+    let harness = try Harness()
+    harness.jobBehavior = { _ in Self.stoppedResult(text: "most of it", stopped: 1) }
+    let coordinator = harness.coordinator
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.livePassFinished(coordinator, meetingID)
+    #expect(harness.saved.map(\.text) == ["most of it"])
+    #expect(try harness.store.load(id: meetingID).failureCode == nil)
+  }
+
+  /// When this fails, an older build resumes a meeting that already names a Cohere model and
+  /// reads around it. Control: a meeting that stays on Parakeet keeps the format older builds
+  /// read.
+  @Test(
+    "a Parakeet meeting moved to Cohere says so on disk before its pass starts",
+    arguments: [(parakeet: true, format: 5), (parakeet: false, format: 6)])
+  func resolvedEngineIsOnDiskBeforeThePass(row: (parakeet: Bool, format: Int)) async throws {
+    let harness = try Harness()
+    harness.resolveEngine = { attempt in
+      await MeetingWiring.resolve(
+        attempt, whisper: nil,
+        cohere: MeetingWiringTests.cohereEngine(installed: [.cohereLarge]),
+        parakeetInstalled: { row.parakeet })
+    }
+    var formatAtStart: Int?
+    harness.jobBehavior = { [store = harness.store] access in
+      let url = store.folder(for: try #require(access).meetingID)
+        .appendingPathComponent("meeting.json")
+      let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+      formatAtStart = json?["formatVersion"] as? Int
+      return Self.result()
+    }
+    let coordinator = harness.coordinator
+    await coordinator.start(from: .history)
+    let meetingID = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.livePassFinished(coordinator, meetingID)
+    #expect(formatAtStart == row.format)
+    #expect(
+      try harness.store.load(id: meetingID).transcriptEngineUsed
+        == (row.parakeet ? .parakeet : .cohereLarge))
+  }
+
   @Test("the bounded wait fails when its signal never comes")
   func eventuallyFailsOnDeadline() async {
     await withKnownIssue {

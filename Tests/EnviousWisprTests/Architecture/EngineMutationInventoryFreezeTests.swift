@@ -500,6 +500,16 @@ import Testing
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unload",
       text: "ownUnload: { [meetingWhisperEngine] in await meetingWhisperEngine.unload() },",
       classification: .structurallySafe),
+    // #5414: EnviousMeet's own Cohere copy, another `MeetingCohereEngine` instance built once by
+    // the bootstrapper: the same reasoning.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "transcribe",
+      text: "try await meetingCohereEngine.transcribe(samples: samples, language: language)",
+      classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unload",
+      text: "ownUnload: { [meetingCohereEngine] in await meetingCohereEngine.unload() },",
+      classification: .structurallySafe),
     // `meetingDecode`: the meeting's Whisper decode, on the meeting's own handle or, when
     // dictation runs Whisper, on dictation's loaded handle at PREVIEW priority with no
     // `EngineLease`. The executor keeps the handle alive under it (an unload asks the run to
@@ -514,7 +524,7 @@ import Testing
         reason:
           "a meeting decode on dictation's shared Whisper handle holds no lease, so recovery can claim the engine while it runs"
       )),
-    // #5414 `MeetingCohereEngine`: one Cohere size loaded for a file, on this actor's own driver
+    // #5414 `MeetingCohereEngine`: one Cohere size loaded for a file or a meeting, on this actor's own driver
     // handle, never dictation's `TranscribeCppCohereBackend` or recovery's engine
     // (structurallySafe (c): a different engine instance).
     CallSite(
@@ -1602,7 +1612,7 @@ import Testing
       classification: .gated),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadForRemoval",
-      text: "speechModels.cohere.unloadForRemoval = { [weak drivers, importCohereEngine] model in",
+      text: "speechModels.cohere.unloadForRemoval = {",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadEngine",
