@@ -98,6 +98,10 @@ struct TerminationAudioOrderTests {
     }
   }
 
+  /// #5424: the quit deadline for tests that need every save to finish. Real file work runs
+  /// against it, so it only stops a hang; it is not a speed limit and is not the app's 1 s.
+  private static let hangGuard: DispatchTimeInterval = .seconds(10)
+
   private static func makeTempDir(_ name: String) throws -> URL {
     let dir = TestTemporaryDirectory.url.appendingPathComponent("\(name)-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -114,7 +118,8 @@ struct TerminationAudioOrderTests {
     defer { releaseStuck.signal() }
     lane.retire("microphone_release") {
       stuckEntered.fire()
-      _ = releaseStuck.wait(timeout: .now() + 10)  // deadline-fallback: released in defer
+      // deadline-fallback: released in defer; outlasts `hangGuard`, so it stays stuck throughout
+      _ = releaseStuck.wait(timeout: .now() + 60)
     }
     #expect(await stuckEntered.wait())
 
@@ -135,7 +140,7 @@ struct TerminationAudioOrderTests {
     let events = EventLog()
     var barrierFinished = true
     TerminationAudioSequence.run(
-      deadline: .now() + .milliseconds(300),
+      deadline: .now() + Self.hangGuard,
       stopDictation: { events.record("stop_dictation") },
       prepareMeeting: { deadline in
         rig.coordinator.prepareForTermination(deadline: deadline)
@@ -148,7 +153,9 @@ struct TerminationAudioOrderTests {
       },
       waitLane: { remaining in
         events.record("lane_barrier_start")
-        barrierFinished = lane.retireAndWait(deadline: remaining)
+        // The release never ends here, so a short wait shows that the barrier gives up.
+        // test-fixture-timer: the saves are already done, so a busy Mac cannot miss it.
+        barrierFinished = lane.retireAndWait(deadline: min(remaining, .now + .milliseconds(20)))
         events.record("lane_barrier_end")
       })
 
@@ -171,7 +178,7 @@ struct TerminationAudioOrderTests {
     let dictationRetired = OSAllocatedUnfairLock(initialState: false)
     var barrierFinished = false
     TerminationAudioSequence.run(
-      deadline: .now() + 2,
+      deadline: .now() + Self.hangGuard,
       stopDictation: {
         events.record("stop_dictation")
         lane.retire("microphone_release") {
@@ -275,7 +282,7 @@ struct TerminationAudioOrderTests {
       let events = EventLog()
       var (spoolFlushed, barrierFinished) = (false, false)
       TerminationAudioSequence.run(
-        deadline: .now() + 2,
+        deadline: .now() + Self.hangGuard,
         stopDictation: {
           events.record("stop_dictation")
           manager.stopForTermination()
