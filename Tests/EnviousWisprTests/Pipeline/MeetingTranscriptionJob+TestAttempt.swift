@@ -37,7 +37,7 @@ extension MeetingTranscriptionJob.Result {
   /// This result as the pass for `attempt` returns it: resolved to the attempt's requested
   /// engine and language, as every C2 attempt is.
   func resolving(_ attempt: MeetingAttemptConfiguration) -> Self {
-    .init(
+    Self(
       composition: composition, speakerOutcomes: speakerOutcomes, forcedCuts: forcedCuts,
       failedPieces: failedPieces, failedRanges: failedRanges, resumedPieces: resumedPieces,
       checkpointSaveFailures: checkpointSaveFailures, yieldCount: yieldCount,
@@ -47,6 +47,13 @@ extension MeetingTranscriptionJob.Result {
         resolvedEngine: attempt.requestedEngine,
         effectiveLanguage: attempt.requestedEffectiveLanguage,
         modelIdentity: resolved.modelIdentity, fallbackReason: nil), naming: naming)
+      .stoppedEarly(stoppedEarlyPieces)
+  }
+
+  private func stoppedEarly(_ pieces: Int) -> Self {
+    var copy = self
+    copy.stoppedEarlyPieces = pieces
+    return copy
   }
 
   /// #4578: this result as the real pass stamps it for `resolution` (`MeetingTranscriptionJob`
@@ -54,7 +61,7 @@ extension MeetingTranscriptionJob.Result {
   func resolving(
     _ attempt: MeetingAttemptConfiguration, resolution: MeetingEngineResolution, language: String?
   ) -> Self {
-    .init(
+    Self(
       composition: composition, speakerOutcomes: speakerOutcomes, forcedCuts: forcedCuts,
       failedPieces: failedPieces, failedRanges: failedRanges, resumedPieces: resumedPieces,
       checkpointSaveFailures: checkpointSaveFailures, yieldCount: yieldCount,
@@ -64,5 +71,6 @@ extension MeetingTranscriptionJob.Result {
         resolvedEngine: resolution.engine, effectiveLanguage: language,
         modelIdentity: resolved.modelIdentity, fallbackReason: resolution.fallbackReason),
       naming: naming)
+      .stoppedEarly(stoppedEarlyPieces)
   }
 }
