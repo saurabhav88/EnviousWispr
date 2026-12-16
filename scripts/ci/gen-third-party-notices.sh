@@ -91,12 +91,13 @@ COMPONENTS=(
   # llama-server-PROVENANCE.md); its MIT license text is vendored in-repo,
   # hence the repo: path scheme (#1271 Codex code-diff r6).
   "llama.cpp (bundled llama-server binary)|fdb1db87|MIT|repo:Sources/EnviousWispr/Resources/llama-server-LICENSE.txt|https://github.com/ggml-org/llama.cpp|"
-  # #3735: transcribe.cpp is a SwiftPM BINARY target (CTranscribe.framework, built from our
-  # fork saurabhav88/transcribe.cpp at da01aa11, release ew-3735-v0.4.0.4), so it has no
+  # #3735, #5414: transcribe.cpp is a SwiftPM BINARY target (CTranscribe.framework, built from
+  # our fork saurabhav88/transcribe.cpp at d0755029, release ew-5414-v0.6.0.1), so it has no
   # .build/checkouts source; its MIT text and the texts of the three components it vendors
-  # and links (ggml, miniz, Silero VAD) are copied verbatim from that commit beside the
-  # other vendored licences (the repo: scheme, as for llama.cpp above).
-  "transcribe.cpp (bundled CTranscribe.framework)|da01aa11 (fork saurabhav88/transcribe.cpp of v0.4.0)|MIT|repo:Sources/EnviousWispr/Resources/transcribe-cpp-LICENSE.txt|https://github.com/saurabhav88/transcribe.cpp|"
+  # and links (ggml, miniz, Silero VAD) are copied verbatim from the fork beside the other
+  # vendored licences (the repo: scheme, as for llama.cpp above); v0.6.0 left all four texts
+  # byte-identical. Its compiled-in SLEEF ports are credited after this list (inline text).
+  "transcribe.cpp (bundled CTranscribe.framework)|d0755029 (fork saurabhav88/transcribe.cpp of v0.6.0)|MIT|repo:Sources/EnviousWispr/Resources/transcribe-cpp-LICENSE.txt|https://github.com/saurabhav88/transcribe.cpp|"
   "ggml (bundled in CTranscribe.framework)|n/a|MIT|repo:Sources/EnviousWispr/Resources/transcribe-cpp-ggml-LICENSE.txt|https://github.com/ggml-org/ggml|"
   "miniz (bundled in CTranscribe.framework)|n/a|MIT|repo:Sources/EnviousWispr/Resources/transcribe-cpp-miniz-LICENSE.txt|https://github.com/richgel999/miniz|"
   "Silero VAD (bundled in CTranscribe.framework)|n/a|MIT|repo:Sources/EnviousWispr/Resources/transcribe-cpp-silero-vad-LICENSE.txt|https://github.com/snakers4/silero-vad|"
@@ -294,7 +295,7 @@ if [[ "$MODE" == "check" ]]; then
   # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -359,6 +360,47 @@ for entry in "${COMPONENTS[@]}"; do
   cat "$lf"
   printf '\n\n'
 done
+
+# #5414: transcribe.cpp v0.6.0 compiles in scalar ports of SLEEF's single-precision functions
+# (src/arch/nemotron3_diar/torch_logf.h, whose header names SLEEF's copyright and licence, and
+# src/arch/cohere_v2/align.cpp), so its results match PyTorch bit for bit. SLEEF is Boost
+# Software License 1.0. The text below is SLEEF's own LICENSE.txt
+# (https://github.com/shibatch/sleef, commit 7623d6cf), inline because it has no vendored copy.
+# The licence excuses object code, but crediting compiled-in code is this file's rule.
+cat <<'SLEEF_NOTICE'
+--------------------------------------------------------------------------------
+SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)
+  Version: n/a (scalar ports in transcribe.cpp v0.6.0)
+  License: BSL-1.0
+  Source:  https://github.com/shibatch/sleef
+--------------------------------------------------------------------------------
+
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+SLEEF_NOTICE
 
 printf -- '--------------------------------------------------------------------------------\n'
 printf 'Speech recognition model (downloaded at runtime, NOT bundled in this DMG)\n'

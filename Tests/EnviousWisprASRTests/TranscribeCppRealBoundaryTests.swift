@@ -185,6 +185,91 @@ struct TranscribeCppRealBoundaryTests {
     #expect(!result.text.isEmpty)
     #expect(entries == 1)
   }
+
+  // MARK: - #5414: a Cohere Transcribe 2 model through the same session
+
+  @Test(
+    "#5414: a Cohere Transcribe 2 model decodes with its own progress and refuses detection by type",
+    .enabled(if: CohereRealBoundaryFixture.modelPath != nil),
+    .tags(.realBoundary), .realBoundaryRun
+  )
+  func cohereDecodesWithItsOwnProgress() throws {
+    let samples = try AudioConverter().resampleAudioFile(
+      path: TranscribeCppRealBoundaryFixture.audioURL.path)
+    let session = try TranscribeCppSession(modelPath: try #require(CohereRealBoundaryFixture.modelPath))
+    defer { session.close() }
+    #expect(session.capabilities.family == .cohereV2, "the family comes from the loaded model")
+    #expect(!session.capabilities.detectsLanguage)
+
+    #expect(throws: TranscribeCppCapabilityError.languageDetectionUnsupported) {
+      _ = try session.detectLanguage(samples: samples)
+    }
+
+    // The Whisper hook refuses a Cohere session; the run installs the Cohere one instead.
+    let recorder = ProgressRecorder()
+    let result = try session.run(samples: samples, language: "en") { done, total in
+      recorder.record(advanced: done, total: total)
+    }
+    #expect(result.completion == .complete)
+    #expect(
+      TranscribeCppPreviewRealBoundaryTests.words(result.text)
+        == TranscribeCppRealBoundaryFixture.expectedWords)
+    let calls = recorder.snapshot()
+    #expect(!calls.isEmpty, "no Cohere progress callback was observed")
+    #expect(calls.last.map { $0.advanced == $0.total && $0.total > 0 } == true)
+    #expect(calls.dropLast().allSatisfy { $0.advanced < $0.total })
+
+    // No observer: the run never touches a progress hook and still decodes.
+    let quiet = try session.run(samples: samples, language: "en")
+    #expect(quiet.text == result.text)
+  }
+
+  @Test(
+    "#5414: a looping Cohere decode returns its kept text with the repetition state",
+    .enabled(if: CohereRealBoundaryFixture.loopCase != nil),
+    .tags(.realBoundary), .realBoundaryRun
+  )
+  func cohereLoopReturnsKeptText() async throws {
+    let loop = try #require(CohereRealBoundaryFixture.loopCase)
+    let samples = try AudioConverter().resampleAudioFile(path: loop.audio)
+    // Through the executor, as the app runs it: the state survives scheduling.
+    let executor = TranscribeCppExecutor()
+    let handle = try await executor.load(modelPath: loop.model, lane: .heart)
+    #expect(handle.capabilities.family == .cohereV2)
+    await #expect(throws: TranscribeCppCapabilityError.languageDetectionUnsupported) {
+      _ = try await executor.detectLanguage(handle, samples: samples, lane: .heart)
+    }
+    let result = try await executor.transcribe(
+      handle, samples: samples, language: "en", lane: .heart)
+    await executor.unload(handle)
+    #expect(result.completion == .repetition)
+    #expect(!result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    #expect(result.text.count < 200, "the repeats were dropped: \(result.text.count) characters")
+    #expect(throws: TranscribeCppError(rawStatus: 19)) { try result.requireComplete() }
+  }
+}
+
+/// #5414: Cohere Transcribe 2 models are not in the repository. These cases run only when a
+/// local model path is given from the shell (`TEST_RUNNER_EW_TRANSCRIBECPP_COHERE_GGUF`; the
+/// loop case also `TEST_RUNNER_EW_TRANSCRIBECPP_COHERE_LOOP_GGUF` and
+/// `TEST_RUNNER_EW_TRANSCRIBECPP_COHERE_LOOP_WAV`, a clip known to loop on that model, such as
+/// the #5414 benchmark's `edt-6-183` on the Small Q5_K_M file).
+enum CohereRealBoundaryFixture {
+  static var modelPath: String? { existing("EW_TRANSCRIBECPP_COHERE_GGUF") }
+
+  static var loopCase: (model: String, audio: String)? {
+    guard let model = existing("EW_TRANSCRIBECPP_COHERE_LOOP_GGUF"),
+      let audio = existing("EW_TRANSCRIBECPP_COHERE_LOOP_WAV")
+    else { return nil }
+    return (model, audio)
+  }
+
+  private static func existing(_ name: String) -> String? {
+    guard let path = ProcessInfo.processInfo.environment[name], !path.isEmpty,
+      FileManager.default.fileExists(atPath: path)
+    else { return nil }
+    return path
+  }
 }
 
 /// #3735 plan §3.2a on real bytes: the same native work routed through the executor.

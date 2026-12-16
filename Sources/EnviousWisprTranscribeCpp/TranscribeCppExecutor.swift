@@ -45,6 +45,8 @@ public actor TranscribeCppExecutor {
   public struct ModelHandle: Hashable, Sendable {
     public let id: UUID
     public let modelPath: String
+    /// #5414: what the loaded model can do, as its session reported at load.
+    public let capabilities: TranscribeCppModelCapabilities
   }
 
   public enum ExecutorError: Error, Equatable, Sendable {
@@ -214,14 +216,21 @@ public actor TranscribeCppExecutor {
       case .loaded(let session) = try await submit(
         Request(lane: lane, work: .load(path: modelPath)))
     else { throw ExecutorError.modelUnavailable }
-    let handle = ModelHandle(id: UUID(), modelPath: modelPath)
+    let handle = ModelHandle(
+      id: UUID(), modelPath: modelPath, capabilities: session.capabilities)
     sessions[handle.id] = session
     return handle
   }
 
+  /// #5414: a model without language detection throws
+  /// `TranscribeCppCapabilityError.languageDetectionUnsupported` before admission, so the
+  /// request has no lane side effect (a heart request would otherwise preempt previews).
   public func detectLanguage(
     _ handle: ModelHandle, samples: [Float], lane: Lane
   ) async throws -> TranscribeCppLanguageObservation {
+    if let session = sessions[handle.id], !session.capabilities.detectsLanguage {
+      throw TranscribeCppCapabilityError.languageDetectionUnsupported
+    }
     guard
       case .detected(let observation) = try await submit(
         Request(lane: lane, work: .detect(handle, samples: samples)))
@@ -232,6 +241,8 @@ public actor TranscribeCppExecutor {
   /// - Parameter onInferenceEntered: called synchronously on the native thread immediately
   ///   before `transcribe_run`. Never called while the request only waits in a queue, nor
   ///   for a request cancelled before its native work starts.
+  /// - Returns: #5414: the run's result with its completion state. A truncated or repeated run
+  ///   returns its partial text here; a caller that cannot use it calls `requireComplete()`.
   public func transcribe(
     _ handle: ModelHandle, samples: [Float], language: String?, lane: Lane,
     onProgress: (@Sendable (Int64, Int64) -> Void)? = nil,
@@ -604,7 +615,10 @@ public actor TranscribeCppExecutor {
 
 /// The native operations the executor drives. `TranscribeCppSession` is the production
 /// conformer; `requestAbort()` is the only member callable while another call is in flight.
+/// #5414: `run` returns a finished run's completion state in its result; `capabilities` is
+/// fixed at load.
 protocol TranscribeCppEngineSession: AnyObject, Sendable {
+  var capabilities: TranscribeCppModelCapabilities { get }
   func requestAbort()
   func clearAbort()
   func detectLanguage(samples: [Float]) throws -> TranscribeCppLanguageObservation

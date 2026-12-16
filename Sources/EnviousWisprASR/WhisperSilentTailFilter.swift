@@ -108,7 +108,8 @@ enum WhisperSilentTailFilter {
     guard segments.contains(where: { lacksSupport($0) == false }) else { return (run, 0) }
     return (
       TranscribeCppRunResult(
-        text: text, detectedLanguage: run.detectedLanguage, segments: segments),
+        text: text, detectedLanguage: run.detectedLanguage, segments: segments,
+        completion: run.completion),
       dropped
     )
   }

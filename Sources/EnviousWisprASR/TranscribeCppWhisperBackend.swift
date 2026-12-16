@@ -35,19 +35,29 @@ package protocol WhisperExecutorDriving: Sendable {
 }
 
 /// The production driver: a thin forwarder to the one process-wide executor.
+///
+/// #5414: every Whisper consumer (dictation, files, meetings, the Universal preview) decodes
+/// through this driver, so this is where a run that did not complete becomes exactly the
+/// `TranscribeCppError` the session threw for it before partial text was returned. Whisper
+/// behaviour, retries and log lines therefore do not change.
 package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   package typealias Handle = TranscribeCppExecutor.ModelHandle
 
-  package init() {}
+  private let executor: TranscribeCppExecutor
+
+  package init() { self.init(executor: .shared) }
+
+  /// Test seam: a test executor with fake native sessions. Production uses `init()`.
+  init(executor: TranscribeCppExecutor) { self.executor = executor }
 
   package func load(modelPath: String, lane: TranscribeCppExecutor.Lane) async throws -> Handle {
-    try await TranscribeCppExecutor.shared.load(modelPath: modelPath, lane: lane)
+    try await executor.load(modelPath: modelPath, lane: lane)
   }
 
   package func detectLanguage(
     _ handle: Handle, samples: [Float], lane: TranscribeCppExecutor.Lane
   ) async throws -> TranscribeCppLanguageObservation {
-    try await TranscribeCppExecutor.shared.detectLanguage(handle, samples: samples, lane: lane)
+    try await executor.detectLanguage(handle, samples: samples, lane: lane)
   }
 
   package func transcribe(
@@ -56,21 +66,22 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
     onInferenceEntered: (@Sendable () -> Void)?,
     onProgress: (@Sendable (Int64, Int64) -> Void)?
   ) async throws -> TranscribeCppRunResult {
-    try await TranscribeCppExecutor.shared.transcribe(
+    try await executor.transcribe(
       handle, samples: samples, language: language, lane: lane, onProgress: onProgress,
-      onInferenceEntered: onInferenceEntered)
+      onInferenceEntered: onInferenceEntered
+    ).requireComplete()
   }
 
   package func waitForDrain(_ handle: Handle) async {
-    await TranscribeCppExecutor.shared.waitForDrain(handle)
+    await executor.waitForDrain(handle)
   }
 
   package func unload(_ handle: Handle) async {
-    await TranscribeCppExecutor.shared.unload(handle)
+    await executor.unload(handle)
   }
 
   package func awaitSettled(openedOn lane: TranscribeCppExecutor.Lane) async -> Int {
-    await TranscribeCppExecutor.shared.awaitSettled(openedOn: lane)
+    await executor.awaitSettled(openedOn: lane)
   }
 }
 
