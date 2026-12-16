@@ -61,8 +61,13 @@ class FakeSettings:
         self.press_lands = press_lands     # whether the press CHANGES anything
         self.duplicate_sidebar_label = duplicate_sidebar_label
         self.description_only = description_only
-        self.choices_open = False
-        self.engine = "Fast"
+        # The SPEECH MODEL card. `models`: name -> where it stands on this Mac ("ready",
+        # "none", "downloading", "paused", "failed"); `in_use` is a ready model or None.
+        # `list_mode`: None (closed), "choose" or "remove".
+        self.models = {"Parakeet Ultra": "ready", "Cohere Large": "none",
+                       "Cohere Small": "none", "Whisper": "ready"}
+        self.in_use = "Parakeet Ultra"
+        self.list_mode = None
         # The stored choice is a UID ("" = Auto); Auto opens `auto_uid`. (uid, name, badge).
         self.input_uid = ""
         self.auto_uid = "BuiltInMicrophoneDevice"
@@ -355,20 +360,58 @@ class FakeSettings:
         return el("AXGroup", children=kids,
                   frame={"x": 310, "y": 100, "width": 690, "height": 700})
 
+    # The action word a model row ends with in the pick list, by install state.
+    ROW_ACTIONS = {"ready": "Use", "none": "Download & use", "downloading": "Pause",
+                   "paused": "Resume", "failed": "Try Again"}
+
+    def _set_list(self, mode):
+        return self._act(f"list:{mode}", lambda: setattr(self, "list_mode", mode))
+
+    def _row(self, name):
+        state = self.models[name]
+        if self.list_mode == "remove":
+            action = "Remove" if state == "ready" else None
+            value = ("In use, " if name == self.in_use else "") + "25 languages · 632 MB"
+            row = el("AXButton", desc=name, value=value + (f", {action}" if action else ""))
+            return row
+
+        def press():
+            if name == self.in_use:
+                self.list_mode = None
+            elif state == "ready":
+                self.in_use, self.list_mode = name, None
+            else:
+                self.models[name] = "downloading"      # a download starts
+        action = None if name == self.in_use else self.ROW_ACTIONS[state]
+        value = "Fastest, 25 languages · 632 MB, Accuracy, 87%, Wait time, 0.3 s"
+        return el("AXButton", desc=name, value=value + (f", {action}" if action else ""),
+                  press=self._act(f"row:{name}:{action}", press))
+
     def engine_tree(self):
-        out = [self.named("AXButton", "Change preview engine")]
-        if self.choices_open:
-            for label in sn.ENGINE_LABELS:
-                def choose(label=label):
-                    self.engine = label
-                    self.choices_open = False
-                out.append(self.named("AXButton", label, value=self.sel(label == self.engine),
-                                      press=self._act(f"engine:{label}", choose)))
-            out.append(self.named("AXButton", "Keep current engine"))
+        # A "Change" elsewhere on the page (before the card), named like the card's opener.
+        out = [self.named("AXButton", "Change preview engine"),
+               self.named("AXButton", "Change", press=self._act("decoy-change", lambda: None)),
+               el("AXHeading", desc="SPEECH MODEL")]
+        if self.list_mode is None:
+            out.append(el("AXStaticText", value=self.in_use or "No model in use"))
+            if self.in_use:
+                out.append(el("AXStaticText", value="In use"))
+            out.append(self.named("AXButton", "Change" if self.in_use else "Choose",
+                                  press=self._act("change", lambda: setattr(self, "list_mode",
+                                                                            "choose"))))
         else:
-            out.append(el("AXGroup", desc=f"{self.t(self.engine)}, Parakeet v3, For everyday"))
-            out.append(self.named("AXButton", sn.CHANGE_ENGINE,
-                                  press=self._act("change", lambda: setattr(self, "choices_open", True))))
+            remove = self.list_mode == "remove"
+            out.append(el("AXStaticText", value="Remove a model" if remove else "Choose a model"))
+            out.append(self.named("AXButton", "Back" if remove else "Close",
+                                  press=self._act("back" if remove else "close", lambda: setattr(
+                                      self, "list_mode", "choose" if remove else None))))
+            out += [self._row(n) for n in self.models]
+            if not remove and "ready" in self.models.values():
+                out.append(self.named("AXButton", "Remove a model", press=self._act(
+                    "remove-a-model", lambda: setattr(self, "list_mode", "remove"))))
+        # Past the card: the model's own section, with a button named like a model.
+        out += [el("AXHeading", desc=(self.in_use or "").upper()),
+                el("AXButton", desc="Whisper", value="Fastest, 99+ languages, Use")]
         return out
 
     def device(self, uid):
@@ -523,9 +566,108 @@ def raising_cases():
         def doubled():
             r = real_root()
             content = r["AXChildren"][0]["AXChildren"][1]
-            content["AXChildren"].append(f.named("AXButton", sn.CHANGE_ENGINE))
+            kids = content["AXChildren"]
+            # a second opener INSIDE the card, right after the first
+            at = max(i for i, k in enumerate(kids) if k.get("AXDescription") == "Change")
+            kids.insert(at + 1, f.named("AXButton", "Change"))
             return r
-        sn.choose_engine(ax, doubled, "All Languages")
+        sn.choose_engine(ax, doubled, "Whisper")
+
+    def engine_page(**kw):
+        f = FakeSettings(**kw)
+        f.page, f.remembered_tab = "Dictation Settings", "Engine"
+        return f
+
+    def refuse_model(label, setup=None):
+        f = engine_page()
+        if setup:
+            setup(f)
+        try:
+            sn.choose_engine(f.ax(), f.root, label)
+        finally:
+            # a refusal never presses a row, and a list the call opened is closed again
+            assert not [p for p in f.presses if p.startswith("row:")], f.presses
+            assert f.list_mode is None, f.list_mode
+            assert f.presses.count("change") <= 1, f.presses
+            assert "decoy-change" not in f.presses, f.presses
+
+    def not_downloaded_model():
+        refuse_model("Cohere Small")
+
+    def model_in_use_row():
+        refuse_model("Parakeet Ultra")
+
+    def paused_model():
+        refuse_model("Cohere Large", lambda f: f.models.update({"Cohere Large": "paused"}))
+
+    def failed_model():
+        refuse_model("Cohere Large", lambda f: f.models.update({"Cohere Large": "failed"}))
+
+    def downloading_model():
+        refuse_model("Cohere Large", lambda f: f.models.update({"Cohere Large": "downloading"}))
+
+    def remove_view_row():
+        f = engine_page()
+        f.list_mode = "remove"
+        sn.choose_engine(f.ax(), f.root, "Whisper")
+
+    def two_rows_one_model():
+        f = engine_page()
+        f.list_mode = "choose"
+        ax = f.ax()
+        real_root = f.root
+
+        def doubled():
+            r = real_root()
+            kids = r["AXChildren"][0]["AXChildren"][1]["AXChildren"]
+            at = max(i for i, k in enumerate(kids) if k.get("AXDescription") == "Whisper"
+                     and k.get("AXValue", "").endswith(", Use") and "Fastest, 25" in k["AXValue"])
+            kids.insert(at + 1, dict(kids[at]))
+            return r
+        sn.choose_engine(ax, doubled, "Whisper")
+
+    def no_opener_in_card():
+        f = engine_page()
+        ax = f.ax()
+        real_root = f.root
+
+        def decoy_only():   # only the Change before the heading remains
+            r = real_root()
+            kids = r["AXChildren"][0]["AXChildren"][1]["AXChildren"]
+            heading = next(i for i, k in enumerate(kids) if k.get("AXDescription") == "SPEECH MODEL")
+            kids[:] = [k for i, k in enumerate(kids)
+                       if not (i > heading and k.get("AXDescription") == "Change")]
+            return r
+        sn.choose_engine(ax, decoy_only, "Whisper")
+
+    def opener_never_opens():
+        f = engine_page(press_lands=False)
+        sn.choose_engine(f.ax(), f.root, "Whisper")
+
+    def row_press_never_lands():
+        f = engine_page()
+        ax = f.ax()
+        real_press = ax.press
+
+        def press(e):
+            if e.get("AXDescription") == "Whisper":
+                f.presses.append("row-swallowed")
+                return True
+            return real_press(e)
+        ax.press = press
+        sn.choose_engine(ax, f.root, "Whisper")
+
+    def two_speech_headings():
+        f = engine_page()
+        ax = f.ax()
+        real_root = f.root
+
+        def doubled():
+            r = real_root()
+            kids = r["AXChildren"][0]["AXChildren"][1]["AXChildren"]
+            kids.append(el("AXHeading", desc="SPEECH MODEL"))
+            return r
+        sn.choose_engine(ax, doubled, "Whisper")
 
     def mic(**kw):
         f = FakeSettings(**kw)
@@ -693,7 +835,21 @@ def raising_cases():
         ("a tab press that never lands fails", tab_never_lands, sn.NavigationError),
         ("unreadable frames refuse instead of assuming the tab is on screen", frames_unreadable,
          sn.NavigationError),
-        ("two 'Change speech engine' buttons refuse", change_ambiguous, sn.NavigationError),
+        ("two 'Change' buttons in the SPEECH MODEL card refuse", change_ambiguous,
+         sn.NavigationError),
+        ("a model that is not downloaded (Download & use) is refused, nothing pressed",
+         not_downloaded_model, sn.ModelActionRefused),
+        ("the model already in use is refused", model_in_use_row, sn.ModelActionRefused),
+        ("a paused download (Resume) is refused", paused_model, sn.ModelActionRefused),
+        ("a failed download (Try Again) is refused", failed_model, sn.ModelActionRefused),
+        ("a running download (Pause) is refused", downloading_model, sn.ModelActionRefused),
+        ("a row in Remove a model (Remove) is refused", remove_view_row, sn.ModelActionRefused),
+        ("two rows for one model refuse", two_rows_one_model, sn.NavigationError),
+        ("a card with no Change of its own refuses (a Change elsewhere is not pressed)",
+         no_opener_in_card, sn.NavigationError),
+        ("a Change that never opens the list fails", opener_never_opens, sn.NavigationError),
+        ("a row press that never lands fails", row_press_never_lands, sn.NavigationError),
+        ("two SPEECH MODEL headings refuse", two_speech_headings, sn.NavigationError),
         ("two menu items matching one device refuse", input_ambiguous, sn.NavigationError),
         ("a missing Input device control refuses", input_missing, sn.NavigationError),
         ("two open popovers that both offer the choices refuse (#3606)",
@@ -731,6 +887,11 @@ def raising_cases():
          closed_window_no_opener, sn.NavigationError),
         ("an unknown engine label is refused",
          lambda: sn.choose_engine(FakeSettings().ax(), FakeSettings().root, "Turbo"), sn.RouteError),
+        ("an old card name is refused as an unknown model",
+         lambda: sn.choose_engine(FakeSettings().ax(), FakeSettings().root, "All Languages"),
+         sn.RouteError),
+        ("an unknown model id is refused",
+         lambda: sn.choose_model(FakeSettings().ax(), FakeSettings().root, "turbo"), sn.RouteError),
     ]
 
 
@@ -903,17 +1064,48 @@ def valued_cases():
     blocks.append(('A closed window with an opener opens it first', block_8))
 
     def block_9(rows):
-        # Engine choices: opens the RIGHT Change button, selects, requires collapse + summary.
+        # Speech model: opens the card's own Change once, presses a "Use" row, requires the
+        # list closed and the card naming the model as in use.
         f = FakeSettings()
         f.page, f.remembered_tab = "Dictation Settings", "Engine"
-        sn.choose_engine(f.ax(), f.root, "All Languages")
-        rows.append(("choose_engine opens 'Change speech engine', not the preview one, and lands",
-                     (f.engine, f.choices_open, "change" in f.presses), ("All Languages", False, True)))
-        sn.choose_engine(f.ax(), f.root, "Fast")
-        rows.append(("restoring the engine re-opens Change before pressing",
-                     (f.engine, f.presses.count("change")), ("Fast", 2)))
+        sn.choose_engine(f.ax(), f.root, "Whisper")
+        rows.append(("choose_engine opens the card's Change, not another one, and lands",
+                     (f.in_use, f.list_mode, f.presses.count("change"), "decoy-change" in f.presses),
+                     ("Whisper", None, 1, False)))
+        sn.choose_engine(f.ax(), f.root, "Parakeet Ultra")
+        rows.append(("restoring the model re-opens Change before pressing",
+                     (f.in_use, f.presses.count("change")), ("Parakeet Ultra", 2)))
+        f.list_mode = "choose"
+        sn.choose_engine(f.ax(), f.root, "Whisper")
+        rows.append(("an open list is used as it is: Change is not pressed again",
+                     (f.in_use, f.presses.count("change")), ("Whisper", 2)))
+        f = FakeSettings()
+        f.page, f.remembered_tab = "Dictation Settings", "Engine"
+        f.models["Cohere Small"] = "ready"
+        sn.choose_model(f.ax(), f.root, "cohere-small")
+        rows.append(("choose_model takes a stored id and presses that model's row",
+                     (f.in_use, list(f.presses)),
+                     ("Cohere Small", ["change", "row:Cohere Small:Use"])))
+        sn.choose_model(f.ax(), f.root, "parakeet")
+        rows.append(("choose_model finds Parakeet under whichever name it shows",
+                     f.in_use, "Parakeet Ultra"))
+        f = FakeSettings()
+        f.page, f.remembered_tab = "Dictation Settings", "Engine"
+        f.in_use = None
+        sn.choose_engine(f.ax(), f.root, "Whisper")
+        rows.append(("with no model in use the card's Choose opens the list",
+                     (f.in_use, f.presses), ("Whisper", ["change", "row:Whisper:Use"])))
+        f = FakeSettings()
+        f.page, f.remembered_tab = "Dictation Settings", "Engine"
+        try:
+            sn.choose_engine(f.ax(), f.root, "Cohere Small")
+        except sn.ModelActionRefused:
+            pass
+        rows.append(("a refused model leaves the list closed and starts nothing",
+                     (f.list_mode, f.models["Cohere Small"], f.presses), (None, "none",
+                                                                          ["change", "close"])))
 
-    blocks.append(('Engine choices: opens the RIGHT Change button, selects, requires collapse + summary', block_9))
+    blocks.append(('Speech model: the card\'s own Change, a Use row, list closed and card naming it', block_9))
 
     def block_10(rows):
         # Microphone: the stored UID is the choice; the display only names it.
@@ -1259,13 +1451,13 @@ def scan_cases():
     got = run([_grouped("Pause duration", el("AXSlider", value=1.5, frame=_f(110)))], "slider",
               "Pause duration")
     rows.append(("the row's slider is read", got, ("OK", "slider:Pause duration=1.5")))
-    got = run([_grouped("Auto-detect language", el("AXButton", desc="Reset", frame=_f(106)))],
+    got = run([_grouped("Using a Bluetooth microphone?", el("AXButton", desc="Learn more", frame=_f(106)))],
               "rowbtn",
-              ("Auto-detect language", "Reset"))
+              ("Using a Bluetooth microphone?", "Learn more"))
     rows.append(("a row's own button is found inside its row", got[0], "OK"))
-    got = run([_grouped("Auto-detect language", el("AXStaticText", value="x")),
-               el("AXButton", desc="Reset", frame=_f(400))], "rowbtn",
-              ("Auto-detect language", "Reset"))
+    got = run([_grouped("Using a Bluetooth microphone?", el("AXStaticText", value="x")),
+               el("AXButton", desc="Learn more", frame=_f(400))], "rowbtn",
+              ("Using a Bluetooth microphone?", "Learn more"))
     rows.append(("a same-named button outside the row is not the row's (FAIL)",
                  (got[0], "0 AXButton" in got[1]), ("FAIL", True)))
 
@@ -1354,25 +1546,25 @@ def scan_cases():
     rows.append(("the Model popup is read, not the card title of the same name", got,
                  ("OK", "popup:Model=gpt-5")))
 
-    # Engine choosers: opened, the Selected card read, closed with Keep, nothing chosen.
+    # Preview engine chooser: opened, the Selected card read, closed with Keep, nothing chosen.
     class Chooser:
-        def __init__(self, selected=("Fast",), keep_works=True):
+        def __init__(self, selected=("Apple",), keep_works=True):
             self.open, self.selected, self.keep_works, self.chosen = False, selected, keep_works, []
 
         def root(self):
             if not self.open:
-                kids = [el("AXButton", desc=sn.CHANGE_ENGINE,
+                kids = [el("AXButton", desc="Change preview engine",
                            press=lambda: setattr(self, "open", True))]
             else:
                 kids = [el("AXButton", desc=c, value=("Selected" if c in self.selected else ""),
-                           press=lambda c=c: self.chosen.append(c)) for c in sn.ENGINE_LABELS]
-                kids.append(el("AXButton", desc="Keep current engine",
+                           press=lambda c=c: self.chosen.append(c)) for c in ("Apple", "Universal")]
+                kids.append(el("AXButton", desc="Keep current preview engine",
                                press=lambda: setattr(self, "open", not self.keep_works)))
             return _window(kids)
 
     def chooser_run(c):
         try:
-            got = sn.scan_control(ax, c.root(), "disclose", sn.ENGINE_DISCLOSURE,
+            got = sn.scan_control(ax, c.root(), "disclose", sn.PREVIEW_DISCLOSURE,
                                   {"root_of": c.root})[0]
         except sn.ScanStop:
             got = "STOP"
@@ -1381,9 +1573,69 @@ def scan_cases():
         ("an engine chooser is read and closed with nothing chosen", chooser_run(Chooser()),
          ("OK", False, [])),
         ("two Selected engine cards FAIL and the chooser is still closed",
-         chooser_run(Chooser(selected=("Fast", "All Languages"))), ("FAIL", False, [])),
+         chooser_run(Chooser(selected=("Apple", "Universal"))), ("FAIL", False, [])),
         ("a chooser that will not close stops the scan", chooser_run(Chooser(keep_works=False)),
          ("STOP", True, [])),
+    ]
+
+    # The speech model card: every row read without pressing one, Remove a model walked, closed.
+    def card_scan(setup=None, edit=None, sticky_close=False):
+        f = FakeSettings()
+        f.page, f.remembered_tab = "Dictation Settings", "Engine"
+        if setup:
+            setup(f)
+        sax = f.ax()
+
+        def root():
+            r = f.root()
+            kids = r["AXChildren"][0]["AXChildren"][1]["AXChildren"]
+            if edit:
+                edit(kids)
+            if sticky_close:
+                for k in kids:
+                    if k.get("AXDescription") == "Close":
+                        k["_press"] = lambda: True
+            return r
+        try:
+            got = sn.scan_control(sax, root(), "speech_model", None, {"root_of": root})
+        except sn.ScanStop:
+            got = ("STOP", "")
+        rows_pressed = [p for p in f.presses if p.startswith("row:")]
+        return got[0], f.list_mode, f.presses, rows_pressed
+
+    def strip_action(name):
+        def edit(kids):
+            for k in kids:
+                if k.get("AXDescription") == name and k.get("AXValue", "").endswith(", Use"):
+                    k["AXValue"] = k["AXValue"][: -len(", Use")]
+        return edit
+
+    def retitle(kids):
+        for k in kids:
+            if k.get("AXRole") == "AXStaticText" and k.get("AXValue") == "Parakeet Ultra":
+                k["AXValue"] = "Whisper"
+
+    def odd_action(kids):
+        for k in kids:
+            if k.get("AXDescription") == "Whisper" and k.get("AXValue", "").endswith(", Use"):
+                k["AXValue"] = k["AXValue"][: -len("Use")] + "Remove"
+
+    rows += [
+        ("the speech model card is read, Remove a model walked, and closed with no row pressed",
+         card_scan(), ("OK", None, ["change", "remove-a-model", "back", "close"], [])),
+        ("with no model in use the card reads Choose and every row has an action",
+         card_scan(lambda f: (setattr(f, "in_use", None), f.models.update({"Parakeet Ultra": "none",
+                                                                           "Whisper": "none"}))),
+         ("OK", None, ["change", "close"], [])),
+        ("two rows without an action beside one In use FAIL, closed",
+         card_scan(edit=strip_action("Whisper")),
+         ("FAIL", None, ["change", "close"], [])),
+        ("a card that names another model than the row in use FAILs",
+         card_scan(edit=retitle), ("FAIL", None, ["change", "close"], [])),
+        ("a Remove action in the pick list FAILs", card_scan(edit=odd_action),
+         ("FAIL", None, ["change", "close"], [])),
+        ("a Close that does nothing stops the scan", card_scan(sticky_close=True),
+         ("STOP", "choose", ["change", "remove-a-model", "back"], [])),
     ]
 
     # Live Preview: a downloaded Universal engine's Remove sits inside the engine choices
@@ -1489,16 +1741,11 @@ def scan_cases():
 # must be scanned (surface, kind, spec) or exempted by key in `SCAN_EXEMPT`.
 E, M, L, P, C, K = (("Dictation Settings", t) for t in sn.TABS["Dictation Settings"])
 INVENTORY = [
-    ("1 engine cards (behind Change)", E, ("disclose", sn.ENGINE_DISCLOSURE)),
-    ("1 Whisper model actions", E, ("one_of", sn.WHISPER_ACTIONS)),
-    ("1 Whisper re-check", E, ("button", "Re-check model status")),
-    ("1 Fast read-only re-check", E, ("button", "Re-check Fast model status")),
-    ("1 Auto-detect language", E, ("toggle", "Auto-detect language")),
-    ("1 Change (language)", E, ("button", "Change dictation language")),
-    ("1 Reset (Language suggestions)", E, ("rowbtn", ("Auto-detect language", "Reset"))),
+    ("1 speech model list (behind Change)", E, ("speech_model", None)),
+    ("1 Remove a model (inside the list)", E, ("speech_model", None)),
+    ("1 Language", E, ("button", "Language")),
     ("1 Stop recording on silence", E, ("toggle", "Stop recording on silence")),
     ("1 Pause duration", E, ("slider", "Pause duration")),
-    ("1 Parakeet delivery Cancel/Resume/Try Again", E, ("one_of", sn.PARAKEET_ACTIONS)),
     ("1 Faster Transcription", E, ("toggle", "Faster Transcription")),
     ("1 per-engine ? help", None, "info-buttons"),
     ("1 Remove filler words", E, ("toggle", "Remove filler words (um, uh, hmm...)")),
@@ -1571,11 +1818,9 @@ def coverage_cases():
         ("the Diagnostics inventory has its 12 controls", sum(
             1 for _, s, _ in INVENTORY if s == ("Diagnostics", None)), 12),
         ("the conditions the manifest names", sorted(conditions), sorted([
-            "apple_packs_shown", "debug_mode_on", "language_locked", "language_section_visible",
-            "model_picker_shown", "polish_enabled", "multi_input_device", "parakeet_delivery_actions_shown",
-            "pill_holds_words", "preview_language_shown", "preview_needs_language",
-            "universal_engine_built", "vad_auto_stop", "whisper_actions_shown",
-            "whisper_recheck_shown", "parakeet_selected"])),
+            "apple_packs_shown", "debug_mode_on", "model_in_use", "model_picker_shown",
+            "polish_enabled", "multi_input_device", "pill_holds_words", "preview_language_shown",
+            "preview_needs_language", "universal_engine_built", "vad_auto_stop"])),
     ]
 
 
