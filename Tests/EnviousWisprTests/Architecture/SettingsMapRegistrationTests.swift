@@ -114,7 +114,7 @@ struct SettingsMapRegistrationTests {
     ".enableAIPolish", ".fixLearnedWords", ".importContacts",
     ".licenseGplView", ".licenseNoticesView", ".livePreviewBrowseDownloads",
     ".livePreviewLanguage", ".localModelCancel", ".localModelDownload", ".localModelResume",
-    ".localModelTestLive", ".localModelTryAgain", ".lockedLanguageChange",
+    ".localModelTestLive", ".localModelTryAgain",
     ".ollamaBrowseModels",
     ".ollamaCancelPull", ".ollamaDownloadModel", ".ollamaDownloadOllama", ".ollamaPrepareModel",
     ".ollamaRecheck", ".ollamaStart", ".ollamaTryAgain",
@@ -127,6 +127,9 @@ struct SettingsMapRegistrationTests {
     // #3975: the Forget learning memory button.
     ".selfLearningDictionaryForgetMemory",
     ".sendCrashReportsRestart", ".deleteAllDictationRecordings", ".deleteAllMeetingAudio",
+    // #5414: the Speech model card, its Change and Close buttons and "Remove a model".
+    ".transcriptionEngine", ".transcriptionEngineChange", ".transcriptionEngineKeepCurrent",
+    ".transcriptionEngineRemoveModel",
     ".snippetKeyword", ".snippets", ".snippetsAdd", ".snippetsAddFirst",
     ".snippetsClearSearch", ".snippetsExport", ".snippetsImport", ".snippetsSearch",
     ".transcribeFileSteps",
@@ -182,7 +185,8 @@ struct SettingsMapRegistrationTests {
     (AppSettingsTab.allCases.map(\.mapID), "AppSettingsView.swift", "map: $0.mapID"),
     (MeetingsTab.allCases.map(\.mapID), "MeetingsView.swift", "map: $0.mapID"),
     (DictionaryTab.allCases.map(\.mapID), "DictionaryPageView.swift", "map: $0.mapID"),
-    (EngineChoicePresentation.choices.map(\.mapID), "SpeechEngineSettingsView.swift", "map: .id(choice.mapID)"),
+    // #5414: each speech model list row registers its model's place (Dictation > Speech model).
+    (SpeechModelID.allCases.map(\.settingsMapID), "SpeechModelCard.swift", "mapID: { $0.settingsMapID }"),
     (
       LivePreviewEngineChoice.allCases.map { LivePreviewSettingsView.mapID(for: $0) },
       "LivePreviewSettingsView.swift", "map: .id(Self.mapID(for: choice))"
@@ -192,19 +196,9 @@ struct SettingsMapRegistrationTests {
       "RecordingChimesContent.swift", "card.settingsMapRegistration(Self.mapID(for: pairing))"
     ),
     ([.apiKeyOpenAI, .apiKeyGemini, .apiKeyClaude], "ProviderSetup.swift", "map: .id(mapID)"),
-    ([.transcriptionEngineChange, .transcriptionEngineKeepCurrent], "SpeechEngineSettingsView.swift", "keepCurrent: .transcriptionEngineKeepCurrent"),
     ([.previewEngineChange, .previewEngineKeepCurrent], "LivePreviewSettingsView.swift", "keepCurrent: .previewEngineKeepCurrent"),
     ([.meetingSummaryEngineChange], "MeetingSummariesTab.swift", "change: .meetingSummaryEngineChange"),
     ([.localModelResumeUpgrade, .localModelFinishUpgrade], "LocalEngineStatusCard.swift", ".settingsMapRegistration(action.id)"),
-    // #4578: the shared engine status row registers its controls only on the Dictation summary,
-    // through one computed place per button (`SpeechEngineStatusRow.mapID`, `removeButton`, ...).
-    (
-      [
-        .fastModelResume, .fastModelTryAgain, .fastModelCancelDownload,
-        .transcriptionEngineRecheckFast, .whisperModelCancelDownload, .whisperModelRecheck,
-        .whisperModelRemove, .whisperModelResume, .whisperModelSetUp, .whisperModelTryAgain,
-      ], "SpeechEngineStatusRow.swift", ".settingsMapRegistration(id)"
-    ),
     (
       [
         .aiPolishWhyUseEgOne, .aiPolishWhyUseS1Mini, .aiPolishWhyUseAppleIntelligence,

@@ -122,8 +122,8 @@ enum SettingsMapRef: Sendable {
 /// Typed runtime inputs for the dynamic resolvers: the state a title depends on, never a title.
 /// A context that does not fit the node's resolver is a wiring fault (`SettingsMap.wiringFault`).
 enum SettingsMapTitleContext: Sendable {
-  case currentEngine(EngineChoicePresentation.Choice)
-  case lockedLanguage(code: String, spelling: EnglishSpelling)
+  /// #5414: the verbatim name of the speech model in use ("Cohere Large").
+  case speechModel(name: String)
   case appleIntelligenceStatus(unavailable: Bool)
   /// The Live Preview language catalog's load state, which renames the install row.
   case livePreviewPacks(loading: Bool, failed: Bool)
@@ -157,16 +157,9 @@ extension SettingsMap {
       return String(localized: resource)
     case (.verbatim(let text), .id):
       return text
-    case (.dynamic(.currentEngineHeading), .dynamic(_, .currentEngine(let choice))):
-      let name = String(localized: choice.title)
-      return String(
-        localized: "\(name) · \(choice.model)",
-        comment:
-          "Speech engine settings: heading naming the current engine, then its model. Shown in capitals."
-      ).uppercased()
-    case (.dynamic(.lockedLanguage), .dynamic(_, .lockedLanguage(let code, let spelling))):
-      return LanguageCatalog.lockDisplayName(
-        for: LanguageCatalog.entry(forLockedCode: code, spelling: spelling))
+    case (.dynamic(.currentEngineHeading), .dynamic(_, .speechModel(let name))):
+      // #5414 (lab3.js): the heading over the model's own rows is its name alone, in capitals.
+      return name.uppercased()
     case (
       .dynamic(.appleIntelligenceStatus), .dynamic(_, .appleIntelligenceStatus(let unavailable))
     ):

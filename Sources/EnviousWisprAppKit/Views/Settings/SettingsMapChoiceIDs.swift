@@ -36,6 +36,18 @@ extension ModelUnloadPolicy {
   }
 }
 
+// #5414: the speech model list's rows (`SpeechModelTable`), one place per model.
+extension SpeechModelID {
+  var settingsMapID: SettingsMapID {
+    switch self {
+    case .parakeet: .transcriptionEngineFast
+    case .cohereLarge: .transcriptionEngineCohereLarge
+    case .cohereSmall: .transcriptionEngineCohereSmall
+    case .whisper: .transcriptionEngineAllLanguages
+    }
+  }
+}
+
 extension RecordingPillDesign {
   var settingsMapID: SettingsMapID {
     switch self {

@@ -342,8 +342,7 @@ struct SpeechEngineStatusRow: View {
   // MARK: - Buttons
 
   private var removeButton: some View {
-    // The approved label "Remove" (plan §3.8). The Settings search title stays "Remove Model"
-    // (`SettingsItemCopy.Engine.whisperRemove`), so searches keep landing on this button.
+    // The approved label "Remove" (plan §3.8).
     Button(action: requestRemove) {
       Text(SpeechEngineStatusCopy.removeButton).font(.stHelper)
         .settingsHoverQuiet(tint: .stError)

@@ -235,15 +235,12 @@ struct SettingsMapTests {
     func title(_ id: SettingsMapID, _ context: SettingsMapTitleContext) -> String {
       SettingsMapRef.dynamic(id, context).title
     }
-    #expect(
-      title(.currentEngineSection, .currentEngine(EngineChoicePresentation.fast))
-        == "FAST · PARAKEET ULTRA")
-    // #3546: screens pass the model this Mac presents.
-    #expect(
-      title(
-        .currentEngineSection,
-        .currentEngine(EngineChoicePresentation.fast(parakeetModel: "Parakeet v3")))
-        == "FAST · PARAKEET V3")
+    // #5414 (lab3.js): the heading over the model's rows is the model in use alone, so the two
+    // Cohere sizes are told apart.
+    #expect(title(.currentEngineSection, .speechModel(name: "Parakeet Ultra")) == "PARAKEET ULTRA")
+    #expect(title(.currentEngineSection, .speechModel(name: "Cohere Large")) == "COHERE LARGE")
+    #expect(title(.currentEngineSection, .speechModel(name: "Cohere Small")) == "COHERE SMALL")
+    #expect(title(.currentEngineSection, .speechModel(name: "Whisper")) == "WHISPER")
     #expect(
       title(.appleIntelligenceStatus, .appleIntelligenceStatus(unavailable: true))
         == "Not available on this Mac")
@@ -274,7 +271,6 @@ struct SettingsMapTests {
     #expect(title(.apiKeyReveal, .apiKeyReveal(revealed: false)) == "Show key")
     #expect(title(.apiKeyReveal, .apiKeyReveal(revealed: true)) == "Hide key")
     #expect(title(.appLanguageShipped, .appLanguage(code: "de")) == "Deutsch")
-    #expect(title(.lockedLanguage, .lockedLanguage(code: "de", spelling: .american)) == "Deutsch (German)")
     let packs = title(.previewLanguagesInstall, .livePreviewPacks(loading: false, failed: false))
     #expect(packs == String(localized: LivePreviewSettingsCopy.packsInstallRowTitleResource))
     #expect(
@@ -311,7 +307,12 @@ struct SettingsMapTests {
     }
     // Independent literal English for one name from each kind of owner.
     let expected: [(SettingsMapID, String)] = [
-      (.theme, "Theme"), (.themeDark, "Dark"), (.transcriptionEngineFast, "Fast"),
+      (.theme, "Theme"), (.themeDark, "Dark"),
+      // #5414: the model list's rows by their product names, the list's Close, the Language row.
+      (.transcriptionEngineFast, "Parakeet Ultra"), (.transcriptionEngineCohereLarge, "Cohere Large"),
+      (.transcriptionEngineCohereSmall, "Cohere Small"), (.transcriptionEngineAllLanguages, "Whisper"),
+      (.transcriptionEngineKeepCurrent, "Close"), (.lockedLanguage, "Language"),
+      (.sectionTranscriptionEngine, "SPEECH MODEL"), (.sectionEngineShared, "APPLIES TO ALL MODELS"),
       (.stopOnSilence, "Stop recording on silence"), (.pauseDuration, "Pause duration"),
       (.unloadModelOneHour, "After 1 hour"), (.micReadiness30s, "30 sec"),
       (.aiPolishProviderGemini, "Google Gemini"), (.enableAIPolish, "Enable AI Polish"),
@@ -321,6 +322,35 @@ struct SettingsMapTests {
     for (id, english) in expected {
       #expect(Array(SettingsMapRef.id(id).title.utf8) == Array(english.utf8), "\(id.rawValue)")
     }
+  }
+
+  /// #5414: each model row is its own arrival target (the open list shows it), falling back to
+  /// the model card; a Mac that does not offer Cohere leaves its two rows out of search only.
+  @Test("model rows land on themselves, and only offered models are offered to search")
+  func speechModelChoicesOffered() {
+    let rows: [SettingsMapID] = [
+      .transcriptionEngineFast, .transcriptionEngineCohereLarge, .transcriptionEngineCohereSmall,
+      .transcriptionEngineAllLanguages,
+    ]
+    for id in rows {
+      let node = SettingsMap.node(id)
+      #expect(node.target == id, "\(id.rawValue) target")
+      #expect(node.fallbacks == [.transcriptionEngine], "\(id.rawValue) fallbacks")
+      #expect(SettingsMap.isOfferedOnThisMac(id, cohereOffered: true))
+    }
+    #expect(SettingsMap.isOfferedOnThisMac(.transcriptionEngineFast, cohereOffered: false))
+    #expect(SettingsMap.isOfferedOnThisMac(.transcriptionEngineAllLanguages, cohereOffered: false))
+    #expect(!SettingsMap.isOfferedOnThisMac(.transcriptionEngineCohereLarge, cohereOffered: false))
+    #expect(!SettingsMap.isOfferedOnThisMac(.transcriptionEngineCohereSmall, cohereOffered: false))
+    // Every other place is offered either way.
+    let others = SettingsMap.nodes.map(\.id).filter { !rows.contains($0) }
+    #expect(others.allSatisfy { SettingsMap.isOfferedOnThisMac($0, cohereOffered: false) })
+    // The search window's places follow this Mac's answer; the full catalog keeps every place.
+    let offered = Set(SettingsSearchCatalog.offeredEntries.map(\.node.id))
+    let all = Set(SettingsSearchCatalog.entries.map(\.node.id))
+    #expect(all.isSuperset(of: rows))
+    #expect(offered == all.filter { SettingsMap.isOfferedOnThisMac($0) })
+    #expect(Set(SettingsSearchCatalog.kindsByID.keys) == Set(offered.map(\.rawValue)))
   }
 
   /// The names of a parent's choice children, in map order.
@@ -341,9 +371,14 @@ struct SettingsMapTests {
         == ThemeChoicePresentation.choices.map { String(localized: $0.label) })
     #expect(
       ThemeChoicePresentation.choices.map(\.mapID) == [.themeSystem, .themeLight, .themeDark])
+    // #5414: every model on every macOS, in the list's order; search drops what a Mac does not
+    // offer (`speechModelChoicesOffered`).
     #expect(
       Self.choiceTitles(of: .transcriptionEngine)
-        == EngineChoicePresentation.choices.map { String(localized: $0.title) })
+        == ["Parakeet Ultra", "Cohere Large", "Cohere Small", "Whisper"])
+    #expect(
+      SettingsMap.nodes.filter { $0.parent == .transcriptionEngine && $0.item == .choice }.map(\.id)
+        == SpeechModelTable.allRows().map(\.model.settingsMapID))
     #expect(
       Self.choiceTitles(of: .unloadModelAfter)
         == ModelUnloadPolicy.allCases.map { String(localized: $0.displayNameResource) })

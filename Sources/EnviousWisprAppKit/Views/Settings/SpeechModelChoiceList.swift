@@ -304,6 +304,19 @@ private struct RemoveLinkAnchorKey: PreferenceKey {
   }
 }
 
+/// A list row's Settings Map place, when its caller gives one.
+private struct RowRegistration: ViewModifier {
+  let id: SettingsMapID?
+
+  func body(content: Content) -> some View {
+    if let id {
+      content.settingsMapRegistration(id)
+    } else {
+      content
+    }
+  }
+}
+
 /// #5414: the speech model list body that Settings, Setup, Transcribe a File and EnviousMeet
 /// share: a columns header, one row per model with one trailing control, the notes, and the
 /// caller's footer. Approved design: `final-settings/lab3.js` (`mrow`, `stat`, `nums`, `act`).
@@ -323,6 +336,10 @@ struct SpeechModelChoiceList<Footer: View>: View {
   /// The language the numbers are for, for the accuracy note. Nil hides the notes.
   var numbersLanguage: String? = nil
   let actions: Actions
+  /// The Settings Map place each row registers (#5414: Dictation > Speech model only), so a search
+  /// result lands on its row while the list is open. Nil elsewhere: Setup, Transcribe a File and
+  /// EnviousMeet are not Settings search places.
+  var mapID: ((SpeechModelID) -> SettingsMapID)? = nil
   @ViewBuilder var footer: Footer
 
   @State private var width: CGFloat = 0
@@ -431,6 +448,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
       }
     }
     .opacity(mode == .remove && trailing == .nothing ? 0.55 : 1)
+    .modifier(RowRegistration(id: mapID?(item.row.model)))
   }
 
   private func rowLabel(_ item: Item, status: Status?, trailing: Trailing) -> some View {

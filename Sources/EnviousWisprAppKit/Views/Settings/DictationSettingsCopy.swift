@@ -72,21 +72,21 @@ enum DictationSettingsCopy {
   /// full explanation behind "?" is the sentence the page showed before.
   enum Engine {
     static let sectionHeading = LocalizedStringResource(
-      "TRANSCRIPTION ENGINE",
-      comment: "Speech engine settings: section heading above the engine summary, in capitals.")
+      "SPEECH MODEL",
+      comment: "Dictation Settings, Engine: section heading above the model card, in capitals.")
     static let nextRecordingNote = LocalizedStringResource(
       "Changes apply to the next recording",
       comment:
         "Speech engine settings: note beside the heading; a change made while recording applies next time."
     )
     static let sharedHeading = LocalizedStringResource(
-      "APPLIES TO BOTH ENGINES",
+      "APPLIES TO ALL MODELS",
       comment:
-        "Speech engine settings: heading over settings that work the same on both engines, in capitals."
+        "Dictation Settings, Engine: heading over settings that work the same on every model, in capitals."
     )
+    /// #5414: the open model list's Close button (`SpeechModelPage.Copy.close`, same key).
     static let keepCurrent = LocalizedStringResource(
-      "Keep current engine",
-      comment: "Speech engine settings: closes the engine choices without changing the engine.")
+      "Close", comment: "Speech model list: closes the open list.")
     static let changeEngine = LocalizedStringResource(
       "Change speech engine",
       comment: "Speech engine settings: VoiceOver name of the Change button for the engine.")
@@ -94,44 +94,12 @@ enum DictationSettingsCopy {
       "Change dictation language",
       comment: "Speech engine settings: VoiceOver name of the Change button for the locked language.")
 
-    static let fastSummary = LocalizedStringResource(
-      "For everyday English and European dictation",
-      comment: "Speech engine settings: short line under the fast engine's name.")
-    static let allLanguagesSummary = LocalizedStringResource(
-      "For other languages or the toughest audio",
-      comment: "Speech engine settings: short line under the multilingual engine's name.")
-
-    static let modelNotSetUp = LocalizedStringResource(
-      "Model not set up",
-      comment: "Speech engine settings: row title when the multilingual engine's model is not downloaded.")
     static let setUpModel = LocalizedStringResource(
       "Set up model",
       comment: "Speech engine settings: button that downloads the multilingual engine's model.")
-    static let modelSetupShort = LocalizedStringResource(
-      "Runs on your Mac after the model is set up.",
-      comment: "Speech engine settings: short line under the model setup row.")
     static let modelSetupHelp = LocalizedStringResource(
       "Whisper needs an 886 MB model download. It runs fully on your Mac, no internet needed after setup."
     )
-
-    static let autoDetectTitle = LocalizedStringResource("Auto-detect language")
-    static let autoDetectFastShort = LocalizedStringResource(
-      "Detects the language you speak. 25 European languages.",
-      comment: "Speech engine settings: short line under Auto-detect language on the fast engine.")
-    static let autoDetectMultilingualShort = LocalizedStringResource(
-      "Detects the language you speak. 99+ languages.",
-      comment:
-        "Speech engine settings: short line under Auto-detect language on the multilingual engine.")
-
-    static let lockedLanguageShort = LocalizedStringResource(
-      "Choose the language for dictation and preview.",
-      comment: "Speech engine settings: short line under the locked language row.")
-    static let lockedLanguageHelp = LocalizedStringResource(
-      "Choose a language, or choose Automatic to clear the lock.",
-      comment: "Speech engine settings: explains the locked language row's Change button.")
-
-    static let suggestionsHelp = LocalizedStringResource(
-      "Reset to allow the app to suggest locking a detected language again.")
 
     static let fasterFastShort = LocalizedStringResource(
       "Works during recording; may miss the last words.",

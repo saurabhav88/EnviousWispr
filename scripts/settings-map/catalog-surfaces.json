@@ -156,46 +156,17 @@
    "transcriptionEngine.change",
    "transcriptionEngine.keepCurrent"
   ],
-  "mac-ctl-fast-recheck": [
-   "transcriptionEngine.recheckFast"
-  ],
-  "mac-ctl-parakeet-cancel": [
-   "fastModel.cancelDownload"
-  ],
-  "mac-ctl-parakeet-resume": [
-   "fastModel.resume",
-   "fastModel.tryAgain"
-  ],
-  "mac-ctl-wk-setup": [
-   "whisperModel.setUp"
-  ],
-  "mac-ctl-wk-cancel": [
-   "whisperModel.cancelDownload"
-  ],
-  "mac-ctl-wk-resume": [
-   "whisperModel.resume"
-  ],
-  "mac-ctl-wk-remove": [
-   "whisperModel.remove"
-  ],
-  "mac-ctl-wk-recheck": [
-   "whisperModel.recheck"
-  ],
-  "mac-ctl-wk-try-again": [
-   "whisperModel.tryAgain"
+  "mac-ctl-engine-remove-model": [
+   "transcriptionEngine.removeModel"
   ],
   "mac-sec-engine-current": [
    "currentEngineSection"
-  ],
-  "mac-ctl-auto-detect-language": [
-   "autoDetectLanguage"
   ],
   "mac-ctl-language-suggestions-reset": [
    "autoDetectLanguage.resetSuggestions"
   ],
   "mac-ctl-language-change": [
-   "lockedLanguage",
-   "lockedLanguage.change"
+   "lockedLanguage"
   ],
   "mac-ctl-faster-transcription": [
    "fasterTranscription"
@@ -652,6 +623,12 @@
   "mac-ctl-engine-fast": [
    "transcriptionEngine.fast"
   ],
+  "mac-ctl-engine-cohere-large": [
+   "transcriptionEngine.cohereLarge"
+  ],
+  "mac-ctl-engine-cohere-small": [
+   "transcriptionEngine.cohereSmall"
+  ],
   "mac-ctl-engine-all-languages": [
    "transcriptionEngine.allLanguages"
   ],
@@ -1044,6 +1021,21 @@
    "kind": "control",
    "parent": "mac-sec-polish-setup",
    "label": "ChatGPT plan / API key [switch; OpenAI]"
+  },
+  "mac-ctl-engine-cohere-large": {
+   "kind": "control",
+   "parent": "mac-sec-engine-transcription",
+   "label": "Cohere Large [speech model list row]"
+  },
+  "mac-ctl-engine-cohere-small": {
+   "kind": "control",
+   "parent": "mac-sec-engine-transcription",
+   "label": "Cohere Small [speech model list row]"
+  },
+  "mac-ctl-engine-remove-model": {
+   "kind": "control",
+   "parent": "mac-sec-engine-transcription",
+   "label": "Remove a model [speech model list]"
   }
  }
 }

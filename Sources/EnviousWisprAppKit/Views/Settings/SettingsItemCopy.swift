@@ -100,12 +100,8 @@ enum SettingsItemCopy {
     static let fastTryAgain = LocalizedStringResource("Try Again", comment: "Speech engine settings, speech model download: button after a failure.")
     static let lockedLanguageChange = LocalizedStringResource("Change")
     static let pauseDuration = LocalizedStringResource("Pause duration", comment: "Speech engine settings, Auto-Stop: slider for how long a silence ends the recording.")
-    static let resetSuggestions = LocalizedStringResource("Reset suggestions")
-    static let whisperCancel = LocalizedStringResource("Cancel")
-    static let whisperRecheck = LocalizedStringResource("Re-check model status")
-    static let whisperRemove = LocalizedStringResource("Remove Model")
-    static let whisperResume = LocalizedStringResource("Resume")
-    static let whisperTryAgain = LocalizedStringResource("Try Again")
+    static let resetSuggestions = LocalizedStringResource(
+      "Reset suggestions", comment: "Dictation Settings, Engine: link in the Language help.")
   }
 
   enum Keybinds {
