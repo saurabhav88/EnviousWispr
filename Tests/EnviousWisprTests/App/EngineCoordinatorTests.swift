@@ -1219,7 +1219,7 @@ extension EngineCoordinatorTests {
     #expect(await enginePoll { fake.savedSelections == [.cohereLarge] })
     #expect(fake.automaticSwitches == [.parakeet], "Automatic is set just before the save")
     #expect(fake.chosenLanguage == nil)
-    #expect(c.heldPick == nil && c.heldPickAnywayLanguage == nil)
+    #expect(c.heldPick == nil && c.acceptedAnyway == nil)
   }
 
   @Test("Download & use anyway: a newer language choice cancels it and keeps the old model")
@@ -1241,6 +1241,21 @@ extension EngineCoordinatorTests {
     #expect(c.pickDroppedForLanguage == nil)
   }
 
+  @Test("Download & use anyway: choosing the same language again also cancels it")
+  func sameLanguageAgainCancelsAnyway() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.chosenLanguage = "hi"
+    fake.knowsChosenLanguage = { $0.family != .cohere }
+    let c = fake.makeStartedCoordinator()
+    await c.useAfterDownload(.cohereLarge, anywayLanguage: "hi") {
+      c.personChoseLanguage()
+      fake.cohereInstalled.insert(.cohereLarge)
+      return .ended(.admitted)
+    }
+    #expect(await enginePoll { c.pickDroppedForLanguage == .cohereLarge })
+    #expect(fake.automaticSwitches.isEmpty && fake.savedSelections.isEmpty)
+  }
+
   @Test("Download & use anyway changes nothing when the download or the load fails")
   func anywayFailureChangesNothing() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
@@ -1248,7 +1263,9 @@ extension EngineCoordinatorTests {
     fake.knowsChosenLanguage = { $0.family != .cohere }
     let c = fake.makeStartedCoordinator()
     await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") { .ended(.cancelled(resumable: true)) }
-    #expect(c.heldPick == nil && c.heldPickAnywayLanguage == nil)
+    #expect(c.heldPick == nil)
+    #expect(
+      c.acceptedAnyway == .init(model: .cohereSmall, language: "hi"), "Resume would lose the answer")
 
     fake.warmOutcome[.cohere] = .failed(FakeWarmError.failed)
     await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") {

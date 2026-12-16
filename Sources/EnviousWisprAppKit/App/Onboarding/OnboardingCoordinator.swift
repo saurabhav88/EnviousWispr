@@ -997,6 +997,13 @@ final class OnboardingCoordinator {
       {
         effects.insert(.startSpeechDownload(speech), at: 0)
       }
+      // The same full disk stopped the polish start; a smaller speech model made room for it.
+      if self.block == nil, let polish = picks.polish, polish == previous.polish,
+        OnboardingDownloads.localModel(forPolish: polish) != nil,
+        deps.downloads.polishPhase(polish) == .notStarted
+      {
+        effects.append(.startPolishDownload(polish))
+      }
     }
   }
 
@@ -1050,8 +1057,11 @@ final class OnboardingCoordinator {
     // Only a model KNOWN to be missing counts; `unknown` is never missing (P1).
     let missing: (OnboardingDownloadPhase?) -> Bool = { $0 != .installed && $0 != .unknown }
     if let speech, missing(deps.downloads.speechPhase(speech)) {
+      // With a part saved the download needs less than a first one; it credits the part itself
+      // and stays the last word, so only a first download is held to its full requirement.
+      let first = deps.downloads.speechPhase(speech) == .notStarted
       needed +=
-        deps.speechRequiredBytes(speech)
+        (first ? deps.speechRequiredBytes(speech) : nil)
         ?? deps.downloadBytes(.speech(speech)).map { $0 + $0 / 5 } ?? 0
     }
     if let polish = state.choices.polish,

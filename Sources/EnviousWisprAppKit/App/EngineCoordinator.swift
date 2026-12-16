@@ -170,11 +170,17 @@ final class EngineCoordinator {
   /// In memory only. Any pick the person makes afterwards replaces it.
   private(set) var heldPick: SpeechModelID?
 
-  /// #5414: the language a "Download & use anyway" accepted for `heldPick`: when the pick is
-  /// saved while dictation is still locked to exactly this language, the language goes to
-  /// Automatic in the same step. Any other language choice since cancels it. Cleared with the
-  /// held pick.
-  private(set) var heldPickAnywayLanguage: String?
+  /// #5414: a "Download & use anyway": the model, and the locked language the person accepted it
+  /// does not know.
+  struct AcceptedAnyway: Equatable {
+    let model: SpeechModelID
+    let language: String
+  }
+
+  /// When the accepted model is saved while dictation is still locked to the accepted language,
+  /// the language goes to Automatic in the same step. Any language or model choice since cancels
+  /// it. A paused or failed download keeps it, so Resume and Try Again need no second question.
+  private(set) var acceptedAnyway: AcceptedAnyway?
 
   /// #5414: a held pick that finished but does not know the language chosen since, so it was not
   /// used. The Speech model page says so until the person picks again or closes the note.
@@ -287,7 +293,7 @@ final class EngineCoordinator {
     pickPress &+= 1
     let press = pickPress
     heldPick = model
-    heldPickAnywayLanguage = anywayLanguage
+    acceptedAnyway = anywayLanguage.map { AcceptedAnyway(model: model, language: $0) }
     pickDroppedForLanguage = nil
     pickBeingDownloaded = model
     let answer = await download()
@@ -297,7 +303,7 @@ final class EngineCoordinator {
     case .accepted, .ended(.admitted):
       poke(.settingsChanged)
     case .refused, .ended:
-      if heldPick == model { dropHeldPick() }
+      if heldPick == model { heldPick = nil }
     }
   }
 
@@ -309,6 +315,12 @@ final class EngineCoordinator {
     poke(.settingsChanged)
   }
 
+  /// The person chose a language: an earlier "anyway" no longer speaks for it, also when the
+  /// choice is the accepted language again.
+  func personChoseLanguage() {
+    acceptedAnyway = nil
+  }
+
   /// The person closed the "ready, but it does not know" note.
   func dismissLanguageNote() {
     pickDroppedForLanguage = nil
@@ -316,15 +328,15 @@ final class EngineCoordinator {
 
   private func dropHeldPick() {
     heldPick = nil
-    heldPickAnywayLanguage = nil
+    acceptedAnyway = nil
   }
 
   /// Whether the held pick may be used with the language chosen now: it knows it, or the person
   /// accepted "anyway" for exactly this language.
   private func heldPickAcceptsLanguage(_ model: SpeechModelID) -> Bool {
     if deps.knowsChosenLanguage(model) { return true }
-    guard let anyway = heldPickAnywayLanguage else { return false }
-    return anyway == deps.chosenLanguage()
+    guard let accepted = acceptedAnyway, accepted.model == model else { return false }
+    return accepted.language == deps.chosenLanguage()
   }
 
   /// The model the engine should run: a held pick that is installed, else the saved selection.

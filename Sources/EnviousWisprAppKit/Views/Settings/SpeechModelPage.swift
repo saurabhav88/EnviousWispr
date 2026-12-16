@@ -15,7 +15,7 @@ enum SpeechModelPage {
 
   /// What the page knows about the models at one moment.
   struct Facts {
-    /// The models this Mac offers, in list order (`SpeechModelTable.offeredRows`).
+    /// The models this Mac offers, in list order, with the Parakeet model it presents.
     var rows: [SpeechModelTable.Row]
     /// The saved pick (`settings.selectedSpeechModel`).
     var selected: SpeechModelID
@@ -30,8 +30,8 @@ enum SpeechModelPage {
     var languageName: String = ""
     /// The model a "Download & use" holds until it loads (`EngineCoordinator.heldPick`).
     var heldPick: SpeechModelID? = nil
-    /// The language a "Download & use anyway" accepted for the held pick.
-    var anywayLanguage: String? = nil
+    /// The last "Download & use anyway", kept while its download is paused or failed.
+    var acceptedAnyway: EngineCoordinator.AcceptedAnyway? = nil
     /// The model last pressed with Download & use, Resume or Try Again on this page. Only for
     /// the "next" line of a pick whose download paused or failed (the coordinator drops those).
     var lastDownloadPick: SpeechModelID? = nil
@@ -67,7 +67,7 @@ enum SpeechModelPage {
     /// "Download & use anyway" for this exact language.
     func will(_ model: SpeechModelID) -> Bool {
       if knows(model) { return true }
-      return model == heldPick && anywayLanguage != nil && anywayLanguage == language
+      return acceptedAnyway?.model == model && acceptedAnyway?.language == language
     }
 
     /// The pick the "next" line is about: a held pick that is not ready yet, or this page's
@@ -299,12 +299,27 @@ enum SpeechModelPage {
     let offersRemove: Bool
   }
 
+  /// Whether anything can be removed: a model on this Mac, or the saved part of a stopped
+  /// download. A full disk with only a saved part must leave a way to free it.
+  static func canRemove(_ facts: Facts) -> Bool {
+    facts.rows.contains {
+      switch facts.install($0.model) {
+      case .ready: true
+      case .paused(let percent): percent > 0
+      case .failed(_, let saved): (saved ?? 0) > 0
+      case .notDownloaded, .downloading, .inUse: false
+      }
+    }
+  }
+
   /// "{X} used on this Mac" (every model on this Mac) with "Remove a model", or
   /// "No models on this Mac".
   static func footer(_ facts: Facts) -> Footer {
     let ready = facts.rows.filter { facts.install($0.model) == .ready }
     let bytes = ready.reduce(Int64(0)) { $0 + $1.downloadBytes }
-    guard bytes > 0 else { return Footer(text: Copy.noModelsOnMac, offersRemove: false) }
+    guard bytes > 0 else {
+      return Footer(text: Copy.noModelsOnMac, offersRemove: canRemove(facts))
+    }
     return Footer(
       text: Copy.usedOnThisMac(SpeechModelTable.sizeText(bytes: bytes)), offersRemove: true)
   }

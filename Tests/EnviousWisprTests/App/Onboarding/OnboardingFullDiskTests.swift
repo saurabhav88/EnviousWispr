@@ -60,6 +60,28 @@ struct OnboardingFullDiskTests {
     #expect(world.log.contains("request(cohereSmall)"))
   }
 
+  @Test("a download with a part saved is not held to a first download's requirement")
+  func savedPartNeedsLess() {
+    let (world, coordinator) = Self.fullDisk()
+    world.speechRequired = [.whisper: 5000, .cohereSmall: 5000]
+    world.bytes[.speech(.whisper)] = 500
+    world.speechPhase[.whisper] = .paused
+    #expect(coordinator.fitsOnDisk(.whisper), "Setup blocked a download that would resume")
+    #expect(!coordinator.fitsOnDisk(.cohereSmall))
+  }
+
+  @Test("the polish start the full disk refused is taken up again once a smaller model fits")
+  func polishStartsAfterSmallerPick() async {
+    let (world, coordinator) = Self.fullDisk()
+    #expect(coordinator.queuedPolishID == nil && !world.log.contains { $0.hasPrefix("requestPolish") })
+    coordinator.send(.chooseAnotherSpeech)
+    coordinator.send(.chooseSpeech(.cohereSmall))
+    await coordinator.settle()
+    #expect(
+      coordinator.queuedPolishID == "eg1.mini"
+        || world.log.contains { $0.hasPrefix("requestPolish") }, "AI polish stayed idle")
+  }
+
   @Test("Back from the full-disk Compare returns to Downloads with the pick unchanged")
   func backReturnsToDownloads() {
     let (_, coordinator) = Self.fullDisk()

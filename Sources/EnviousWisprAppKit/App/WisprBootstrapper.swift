@@ -2187,6 +2187,9 @@ package final class WisprBootstrapper {
     // `isDictationActive` (wired above) can read its minting state.
     engineCoordinatorForRecoveryGate = engineCoordinator
     // The picker change notifies the coordinator (it reads the live selection).
+    settingsSync.onLanguageModeChanged = { [weak engineCoordinator] in
+      engineCoordinator?.personChoseLanguage()
+    }
     settingsSync.onSelectedBackendChanged = { [weak engineCoordinator, weak modelDelivery] in
       engineCoordinator?.personPickedModel()
       modelDelivery?.speechModelUsabilityMayHaveChanged()

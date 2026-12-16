@@ -110,7 +110,7 @@ struct SpeechModelCard: View {
   private func list(_ mode: SpeechModelChoice.Mode) -> some View {
     let top = SpeechModelPage.listTop(facts, mode: mode)
     let footer = SpeechModelPage.footer(facts)
-    let anyReady = facts.rows.contains { facts.install($0.model) == .ready }
+    let canRemove = SpeechModelPage.canRemove(facts)
     return VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top, spacing: 12) {
         VStack(alignment: .leading, spacing: 2) {
@@ -142,7 +142,7 @@ struct SpeechModelCard: View {
           pause: { press(.pause, $0) }, resume: { press(.resume, $0) },
           tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
           selectInUse: close,
-          removeAModel: anyReady ? enterRemove : nil)
+          removeAModel: canRemove ? enterRemove : nil)
       ) {
         if mode == .choose { footerRow(footer) }
       }

@@ -71,10 +71,12 @@ struct SpeechEngineSettingsView: View {
         LanguageCatalog.entry(forLockedCode: locked, spelling: settings.englishSpelling).displayName
     }
     return SpeechModelPage.Facts(
-      rows: SpeechModelTable.offeredRows, selected: settings.selectedSpeechModel,
+      rows: SpeechModelTable.rows(
+        cohereOffered: CohereModels.isOffered, parakeetModel: parakeetModelLabel),
+      selected: settings.selectedSpeechModel,
       installs: live.installs, unknown: live.unknown, language: code, languageName: languageName,
       heldPick: engineCoordinator?.heldPick,
-      anywayLanguage: engineCoordinator?.heldPickAnywayLanguage,
+      acceptedAnyway: engineCoordinator?.acceptedAnyway,
       lastDownloadPick: lastDownloadPick, languageNote: engineCoordinator?.pickDroppedForLanguage,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
       meetingModel: SpeechModelID.defaultModel(of: settings.meetingTranscriptEngine.backendType))

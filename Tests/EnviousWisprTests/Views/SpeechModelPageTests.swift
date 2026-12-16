@@ -26,7 +26,10 @@ struct SpeechModelPageTests {
   ) -> P.Facts {
     P.Facts(
       rows: Self.rows, selected: selected, installs: installs, language: language,
-      languageName: languageName, heldPick: held, anywayLanguage: anyway, lastDownloadPick: last,
+      languageName: languageName, heldPick: held,
+      acceptedAnyway: anyway.flatMap { code in
+        (held ?? last).map { .init(model: $0, language: code) }
+      }, lastDownloadPick: last,
       languageNote: note, memoryGiB: memory)
   }
 
@@ -274,6 +277,19 @@ struct SpeechModelPageTests {
       languageName: "Hindi",
       held: .cohereLarge, anyway: "hi")
     #expect(P.press(.resume, on: .cohereLarge, accepted) == .download(.cohereLarge, anyway: "hi"))
+    // A pause ends the held pick; the accepted answer stays.
+    let paused = facts(
+      [.parakeet: .ready, .cohereLarge: .paused(percent: 20)], language: "hi",
+      languageName: "Hindi", anyway: "hi", last: .cohereLarge)
+    #expect(P.press(.resume, on: .cohereLarge, paused) == .download(.cohereLarge, anyway: "hi"))
+  }
+
+  @Test("the saved part of a stopped download can be removed with no model on this Mac")
+  func savedPartCanBeRemoved() {
+    let stopped = facts(
+      selected: .cohereLarge, [.cohereLarge: .failed(.needsSpace(bytes: 1), saved: 80)])
+    #expect(P.footer(stopped).offersRemove && P.canRemove(stopped), "no way to free the disk")
+    #expect(!P.canRemove(facts(selected: .cohereLarge, [.cohereLarge: .failed(.noInternet, saved: 0)])))
   }
 
   @Test("Remove asks with what it frees, or what stops working")
