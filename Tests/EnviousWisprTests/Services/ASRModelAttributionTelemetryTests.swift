@@ -203,5 +203,28 @@ struct ASRModelAttributionPropertiesTests {
       #expect(
         events["engine.switch_failed"]?.stringProps == ["engine": "cohere", "reason": "load_failed"])
     }
+    @Test("reportDictationCompleted passes the model and incomplete reason to the emitted row")
+    func reportDictationCompletedPassesValues() {
+      func completedRow(speechModel: String?, asrIncomplete: String?) -> CapturedTelemetryEvent? {
+        let box = Box()
+        let service = TelemetryService.shared
+        let previous = service.testEventHook
+        service.testEventHook = { box.events.append($0) }
+        defer { service.testEventHook = previous }
+        service.reportDictationCompleted(
+          transcript: EnviousWisprCore.Transcript(
+            text: "hello there", metrics: ExecutionMetrics(e2eSeconds: 1.0)),
+          inputMode: "ptt", model: nil, takeID: Self.take,
+          speechModel: speechModel, asrIncomplete: asrIncomplete)
+        return box.events.first { $0.name == "dictation.completed" }
+      }
+      let given = completedRow(speechModel: "cohere-large", asrIncomplete: "cut_short")
+      #expect(given?.stringProps["speech_model"] == "cohere-large")
+      #expect(given?.stringProps["asr_incomplete"] == "cut_short")
+      let none = completedRow(speechModel: nil, asrIncomplete: nil)
+      #expect(none != nil)
+      #expect(none?.stringProps["speech_model"] == nil)
+      #expect(none?.stringProps["asr_incomplete"] == nil)
+    }
   }
 #endif
