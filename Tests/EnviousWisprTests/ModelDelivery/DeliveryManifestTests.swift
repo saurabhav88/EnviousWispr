@@ -326,14 +326,14 @@ enum ManifestFixture {
 /// #5414: the Cohere Transcribe 2.0 GGUF manifests. Each pins a Hugging Face commit read from
 /// the Hub API; size and SHA-256 of the pinned file equal the local benchmark file (checked
 /// 2026-12-15 against the Hub's LFS record and `shasum -a 256`). Large is served from our copy
-/// as five ordered transport parts of at most about 300 MB; Small is one object under the
-/// 450 MB warn line. Digests were produced with `scripts/regen-delivery-manifest-digest.py`'s
+/// as five ordered transport parts of at most about 300 MB, Small as two (one object is over
+/// the 300 MiB upload limit of our bucket's API). Digests were produced with `scripts/regen-delivery-manifest-digest.py`'s
 /// `canonical_digest` and are reproduced by the Swift loader below.
 @Suite(.tags(.driftGuard)) struct CohereGGUFManifestTests {
   static let largeGoldenDigest =
     "a897a94d86aa19e6222be88e503499cd91f7b94a365e9aace4a2d5b84237efe3"
   static let smallGoldenDigest =
-    "42e40514d327b24829072b0b2c280a593f08b30f02190e3369db442926cc928d"
+    "c6dda0c08af168876a0a884064a8359cdb0c2a9c18daf62b71826faf449d9166"
 
   static func load(_ name: String) throws -> (manifest: DeliveryManifest, data: Data) {
     let data = try Data(
@@ -381,7 +381,7 @@ enum ManifestFixture {
     #expect(parts.allSatisfy { $0.sizeBytes <= 300_000_000 })
   }
 
-  @Test func smallManifestPinsTheApprovedFileAsOneObject() throws {
+  @Test func smallManifestPinsTheApprovedFileAsTwoOrderedParts() throws {
     let (manifest, data) = try Self.load("cohere-small-delivery-manifest")
     #expect(manifest.manifestDigest == Self.smallGoldenDigest)
     #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.smallGoldenDigest)
@@ -391,7 +391,7 @@ enum ManifestFixture {
     #expect(manifest.identity.variant == "q5_k_m")
     #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
     #expect(manifest.sources.map(\.id) == ["our_copy", "hf_pinned"])
-    #expect(manifest.sources.contains { $0.servesParts == true } == false)
+    #expect(manifest.sources.first?.servesParts == true)
     #expect(
       manifest.sources.first?.baseURL.absoluteString
         == "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-nano-gguf/e964315c3683c5c767418452ccce0819f455ac11/"
@@ -405,7 +405,17 @@ enum ManifestFixture {
     #expect(file.path == "cohere-transcribe-2.0-nano-Q5_K_M.gguf")
     #expect(file.sizeBytes == 385_788_960)
     #expect(file.sha256 == "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f")
-    #expect(file.parts == nil)
+    #expect(manifest.totalBytes == file.sizeBytes)
+    let parts = try #require(file.parts)
+    #expect(
+      parts.map(\.path) == (1...2).map { "cohere-transcribe-2.0-nano-Q5_K_M.gguf.part\($0)" })
+    #expect(
+      parts.map(\.sha256) == [
+        "0d2c5fbdc54fa676d694264461d4a53b9c26bf2d75dc52fdf8f9e5059587f4af",
+        "9453e235edc6c4d7a701a1c6de9fe365e3a2fdb689b717599e7740e822124d13",
+      ])
+    #expect(parts.reduce(0) { $0 + $1.sizeBytes } == file.sizeBytes)
+    #expect(parts.allSatisfy { $0.sizeBytes <= 300_000_000 })
   }
 
   @Test func bothSizesAreCohereFamilyWithTheirOwnIdentityAndFolderToken() throws {

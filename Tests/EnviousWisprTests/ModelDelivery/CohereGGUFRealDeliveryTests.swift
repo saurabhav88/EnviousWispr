@@ -6,7 +6,7 @@ import Testing
 import EnviousWisprAppKitTestSupport
 
 /// #5414 real-byte receipt for the two Cohere Transcribe 2.0 manifests: the production
-/// controller downloads each from the real sources (Large as five parts from our copy),
+/// controller downloads each from the real sources (from our copy, Large as five parts and Small as two),
 /// assembles and admits it, and the admitted file equals the manifest's size and SHA-256.
 /// Decoding is a later chunk; this proves delivery only.
 ///
@@ -15,8 +15,7 @@ import EnviousWisprAppKitTestSupport
 ///
 /// It downloads about 1.8 GB into a private temporary directory, never the app's own data, so
 /// it runs only when `EW_REAL_COHERE_DELIVERY=1` (shell: prefix `TEST_RUNNER_`) and reports
-/// skipped otherwise. A skipped receipt is not a passed one. It needs the files uploaded to
-/// models.enviouswispr.com first, so it was NOT run in the chunk that added it. Run it alone
+/// skipped otherwise. A skipped receipt is not a passed one. Run it alone
 /// with `--filter`: a delivery suite elsewhere in the process stubs URLs.
 @Suite("Cohere Transcribe 2.0 delivery on real bytes (#5414)", .serialized, .tags(.productOutcome))
 struct CohereGGUFRealDeliveryTests {
@@ -40,7 +39,7 @@ struct CohereGGUFRealDeliveryTests {
 
   /// Downloads, assembles and admits one bundled manifest in a private root, then checks the
   /// admitted file against the manifest.
-  static func deliver(manifestName: String, expectedParts: Int?, installFolder: String) async throws {
+  static func deliver(manifestName: String, expectedParts: Int, installFolder: String) async throws {
     try #require(
       ChunkAppendDelegate.protocolClassesForTesting == nil,
       "run this row alone (--filter): the delivery URL stub is installed in this process")
@@ -105,13 +104,13 @@ struct CohereGGUFRealDeliveryTests {
   }
 
   @Test(
-    "the Small manifest downloads one object from our copy and admits",
+    "the Small manifest downloads two parts from our copy, assembles and admits",
     .enabled(if: CohereGGUFRealDeliveryTests.enabled),
     .tags(.realBoundary),
     .timeLimit(.minutes(30)), .realBoundaryRun)
   func smallDelivers() async throws {
     try await Self.deliver(
-      manifestName: "cohere-small-delivery-manifest", expectedParts: nil,
+      manifestName: "cohere-small-delivery-manifest", expectedParts: 2,
       installFolder: "cohere-small-gguf")
   }
 }

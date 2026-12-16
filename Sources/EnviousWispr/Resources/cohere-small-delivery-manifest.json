@@ -17,13 +17,26 @@
    "path": "cohere-transcribe-2.0-nano-Q5_K_M.gguf",
    "sizeBytes": 385788960,
    "sha256": "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f",
-   "component": "cohere-transcribe-2.0-nano-Q5_K_M.gguf"
+   "component": "cohere-transcribe-2.0-nano-Q5_K_M.gguf",
+   "parts": [
+    {
+     "path": "cohere-transcribe-2.0-nano-Q5_K_M.gguf.part1",
+     "sizeBytes": 192894480,
+     "sha256": "0d2c5fbdc54fa676d694264461d4a53b9c26bf2d75dc52fdf8f9e5059587f4af"
+    },
+    {
+     "path": "cohere-transcribe-2.0-nano-Q5_K_M.gguf.part2",
+     "sizeBytes": 192894480,
+     "sha256": "9453e235edc6c4d7a701a1c6de9fe365e3a2fdb689b717599e7740e822124d13"
+    }
+   ]
   }
  ],
  "sources": [
   {
    "id": "our_copy",
-   "baseURL": "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-nano-gguf/e964315c3683c5c767418452ccce0819f455ac11/"
+   "baseURL": "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-nano-gguf/e964315c3683c5c767418452ccce0819f455ac11/",
+   "servesParts": true
   },
   {
    "id": "hf_pinned",
@@ -41,5 +54,5 @@
   "evictPreviousRevisions": false,
   "entrypointFile": "cohere-transcribe-2.0-nano-Q5_K_M.gguf"
  },
- "manifestDigest": "42e40514d327b24829072b0b2c280a593f08b30f02190e3369db442926cc928d"
+ "manifestDigest": "c6dda0c08af168876a0a884064a8359cdb0c2a9c18daf62b71826faf449d9166"
 }

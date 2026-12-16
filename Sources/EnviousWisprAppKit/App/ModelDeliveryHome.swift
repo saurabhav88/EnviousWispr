@@ -198,7 +198,7 @@ final class ModelDeliveryHome {
   private(set) var cohereLargeHandle: DeliveredModelHandle?
   private(set) var cohereLargeRegistration: DeliveryRegistration?
 
-  /// #5414: Cohere Transcribe 2.0 Small (Q5_K_M, one object). The SECOND artifact in the
+  /// #5414: Cohere Transcribe 2.0 Small (Q5_K_M, two parts). The SECOND artifact in the
   /// `cohere` family and its own install folder (`Models/cohere-small-gguf`), because
   /// admission treats an install folder as exhaustive: one shared folder would make each
   /// admission delete the other size's file, and Remove of one size would delete the other.
