@@ -1125,6 +1125,39 @@ extension EngineCoordinatorTests {
     #expect(await enginePoll { fake.savedSelections == [.cohereSmall] })
   }
 
+  @Test("Cancel, then the same model again: the cancelled press does not drop the new one")
+  func sameModelPressedAgainAfterCancel() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    let firstEnds = AsyncLatch()
+    let secondEnds = AsyncLatch()
+    let c = fake.makeStartedCoordinator()
+    let first = Task {
+      await c.useAfterDownload(.cohereLarge) {
+        await firstEnds.wait()
+        return .ended(.cancelled(resumable: true))
+      }
+    }
+    #expect(await enginePoll { c.heldPick == .cohereLarge })
+    var secondStarted = false
+    let second = Task {
+      await c.useAfterDownload(.cohereLarge) {
+        secondStarted = true
+        await secondEnds.wait()
+        fake.cohereInstalled.insert(.cohereLarge)
+        return .ended(.admitted)
+      }
+    }
+    #expect(await enginePoll { secondStarted })
+
+    firstEnds.release()
+    await first.value
+    #expect(c.heldPick == .cohereLarge)
+    secondEnds.release()
+    await second.value
+    #expect(await enginePoll { fake.savedSelections == [.cohereLarge] })
+    #expect(fake.active == .cohereLarge)
+  }
+
   @Test("a download that ends without the model switches nothing")
   func failedDownloadSwitchesNothing() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)

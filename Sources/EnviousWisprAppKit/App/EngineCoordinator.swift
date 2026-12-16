@@ -254,6 +254,9 @@ final class EngineCoordinator {
   /// The held pick whose download has not answered yet. It is not switched to before that: a
   /// model already on disk may be under repair by this very download.
   @ObservationIgnored private var pickBeingDownloaded: SpeechModelID?
+  /// Counts the "Download & use" presses. Two presses can name the same model (Cancel, then the
+  /// same model again), and only the newest one may clear the pick.
+  @ObservationIgnored private var pickPress: UInt64 = 0
 
   /// Holds `model` as the pick to switch to once it is installed, and runs its download. The
   /// selected model keeps dictating meanwhile. A download that ends without the model drops the
@@ -261,10 +264,13 @@ final class EngineCoordinator {
   func useAfterDownload(
     _ model: SpeechModelID, download: @MainActor () async -> SpeechModelLibrary.DownloadRequest
   ) async {
+    pickPress &+= 1
+    let press = pickPress
     heldPick = model
     pickBeingDownloaded = model
     let answer = await download()
-    if pickBeingDownloaded == model { pickBeingDownloaded = nil }
+    guard press == pickPress else { return }
+    pickBeingDownloaded = nil
     switch answer {
     case .accepted, .ended(.admitted):
       poke(.settingsChanged)
