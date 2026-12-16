@@ -4,7 +4,7 @@ description: "How to polish with your ChatGPT Plus or Pro plan instead of an API
 category: "ai-polish"
 section: "Polish"
 order: 8
-keywords: ["chatgpt plan", "chatgpt plus", "chatgpt pro", "chatgpt subscription", "sign in with chatgpt", "continue with chatgpt", "log in to chatgpt", "use chatgpt without api key", "plan limit reached", "manage usage", "sign out of chatgpt", "sign in again", "signed out of chatgpt", "sign-in did not finish", "plan use is off"]
+keywords: ["chatgpt plan", "switch chatgpt account", "use another account", "different chatgpt account", "chatgpt plus", "chatgpt pro", "chatgpt subscription", "sign in with chatgpt", "continue with chatgpt", "log in to chatgpt", "use chatgpt without api key", "plan limit reached", "manage usage", "sign out of chatgpt", "sign in again", "signed out of chatgpt", "sign-in did not finish", "plan use is off"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "ai-polish-and-cloud-data", "api-key-security"]
 updated: 2026-12-15
 deflection: "can_resolve"
@@ -64,6 +64,12 @@ If the card says **Plan use is off for this account**, you signed in but did not
 ### What is sent to OpenAI?
 
 For a dictation, OpenAI gets your transcribed text and the cleanup instructions. The instructions can include the name of the app you are dictating into, your custom words and the language you chose. Your audio stays on your Mac. The text goes straight from your Mac to OpenAI, never through Envious Labs, and EnviousWispr asks OpenAI not to store it. [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) covers files and meeting summaries too.
+
+### How do I switch to a different ChatGPT account?
+
+1. **Sign out.** Open **Settings** > **AI Polish**, choose **OpenAI** and click **Sign out**.
+2. **Click Use another account.** The button is next to **Continue with ChatGPT**, or below it in a narrow window.
+3. **Sign in with the other account.** Your browser opens OpenAI's sign-in page. If it offers the old account, choose the other one there.
 
 ### How do I sign out?
 
