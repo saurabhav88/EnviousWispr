@@ -192,7 +192,7 @@ function easternOffsetMinutesAt(date) {
 
 // ----- Adoption presentation -------------------------------------------------
 
-const ENGINE_LABELS = { parakeet: "Parakeet", whisper: "Whisper" };
+const ENGINE_LABELS = { parakeet: "Parakeet", whisper: "Whisper", cohere: "Cohere" };
 const PROVIDER_LABELS = {
   appleIntelligence: "Apple Intelligence",
   egOne: "EG-1 (our own model)",

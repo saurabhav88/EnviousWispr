@@ -1583,9 +1583,16 @@ def _scan_probes():
         except NavigationError:
             return None
 
-    def parakeet_selected():
+    def engine_family():
+        # #5414: `selectedBackend` stores a speech model ID (`cohere-large`); the family is the
+        # part before the dash. None when it cannot be read.
         backend = stored_or_none("selectedBackend")
-        return None if backend is None else backend == "parakeet"
+        return None if backend is None else backend.split("-")[0]
+
+    def parakeet_selected():
+        family = engine_family()
+        # Cohere has no screens here until PR5, so it answers "cannot tell".
+        return None if family in (None, "cohere") else family == "parakeet"
 
     def summary_only():
         # #4578: with "Change speech engine" open, every engine card shows its own status row
@@ -1596,8 +1603,8 @@ def _scan_probes():
         return None if open_panel is None else not open_panel
 
     def language_section_visible():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
+        backend = engine_family()
+        if backend in (None, "cohere"): return None
         if backend == "parakeet": return True
         if summary_only() is not True: return None
         # Whisper shows the language rows only once its model is ready, the state that
@@ -1608,8 +1615,8 @@ def _scan_probes():
         return None
 
     def whisper_actions_shown():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
+        backend = engine_family()
+        if backend in (None, "cohere"): return None
         if backend == "parakeet": return False
         if summary_only() is not True: return None
         # Every Whisper model state offers one action except checking and removing.
@@ -1618,8 +1625,8 @@ def _scan_probes():
         return not (checking or removing)
 
     def whisper_recheck_shown():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
+        backend = engine_family()
+        if backend in (None, "cohere"): return None
         if backend == "parakeet": return False
         if summary_only() is not True: return None
         # Re-check shows while the model is not downloaded, paused or ready (not removing).
@@ -1630,8 +1637,8 @@ def _scan_probes():
         return None
 
     def parakeet_delivery_actions_shown():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
+        backend = engine_family()
+        if backend in (None, "cohere"): return None
         if backend != "parakeet": return False
         # The delivery row offers an action only while downloading (Cancel), paused (Resume)
         # or failed (Try Again); preparing and verifying show none.
@@ -4387,7 +4394,15 @@ def _self_test():
     prof = lambda n: {"SPAudioDataType": [{"_items": [{"_name": "Scarlett 2i2",
                                                        "coreaudio_device_input": n}]}]}
     WK, PK = {"selectedBackend": "whisper"}, {"selectedBackend": "parakeet"}
+    CL = {"selectedBackend": "cohere-large"}
     probe_rows = [
+        # #5414: Cohere has no Settings screens here until PR5, so every engine predicate says
+        # "cannot tell" rather than reading the model ID as Whisper or Parakeet.
+        ("parakeet_selected", (), CL, None, None, None),
+        ("language_section_visible", (), CL, None, None, None),
+        ("whisper_actions_shown", (btn("Set up model"),), CL, None, None, None),
+        ("whisper_recheck_shown", (btn("Remove"),), CL, None, None, None),
+        ("parakeet_delivery_actions_shown", (), CL, None, None, None),
         ("parakeet_selected", (), PK, None, None, True),
         ("parakeet_selected", (), WK, None, None, False),
         ("parakeet_selected", (), None, None, None, None),

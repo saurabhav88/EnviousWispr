@@ -947,7 +947,9 @@ class PreferenceError(RuntimeError):
 LEGACY_ENUM_VALUES = {"selectedBackend": {"whisperKit": "whisper"}}
 
 STORED = {
-    "selectedBackend": ("enum", ("parakeet", "whisper"), "parakeet"),
+    # #5414: the key stores a `SpeechModelID` raw value; "parakeet" and "whisper" are the family
+    # strings older builds wrote and the app still reads.
+    "selectedBackend": ("enum", ("parakeet", "whisper", "cohere-large", "cohere-small"), "parakeet"),
     "llmProvider": ("enum", ("openAI", "gemini", "claude", "ollama", "appleIntelligence",
                              "egOne", "s1Mini", "none"), "appleIntelligence"),
     "wordCorrectionEnabled": ("bool", None, True),

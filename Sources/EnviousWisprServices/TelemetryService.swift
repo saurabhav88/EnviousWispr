@@ -374,7 +374,11 @@ public final class TelemetryService {
     /// `llm.polish_completed` only; nil omits.
     afmPrewarm: String? = nil,
     /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
-    polishIntent: String? = nil
+    polishIntent: String? = nil,
+    /// #5414: the take's speech model ID (`cohere-large`, `cohere-small`) and why its text may not
+    /// cover the whole recording (`cut_short`, `repeated`). Closed values, never text; nil omits.
+    speechModel: String? = nil,
+    asrIncomplete: String? = nil
   ) {
     let m = t.metrics
     // #2958 phase 2: the ASR and paste facts ride the terminal row. Each block
@@ -499,7 +503,9 @@ public final class TelemetryService {
       pasteLatencyMs: pasteFold?.latencyMs,
       pasteInsertion: pasteFold?.insertion ?? .init(),
       takeID: takeID,
-      polishIntent: polishIntent
+      polishIntent: polishIntent,
+      speechModel: speechModel,
+      asrIncomplete: asrIncomplete
     )
     if let llmLat = m?.llmLatencySeconds, llmLat > 0, t.llmProvider != nil {
       llmPolishCompleted(
@@ -2135,7 +2141,11 @@ public final class TelemetryService {
     vadRetainedRatio: Double? = nil,
     vadConditioningReason: String? = nil,
     /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
-    polishIntent: String? = nil
+    polishIntent: String? = nil,
+    /// #5414: the take's speech model ID (`cohere-large`, `cohere-small`) and why its text may not
+    /// cover the whole recording (`cut_short`, `repeated`). Closed values, never text; nil omits.
+    speechModel: String? = nil,
+    asrIncomplete: String? = nil
   ) {
     let event = "dictation.terminal"
     var props: [String: Any] = [
@@ -2164,6 +2174,8 @@ public final class TelemetryService {
     if let vadRetainedRatio { props["vad_retained_ratio"] = vadRetainedRatio }
     if let vadConditioningReason { props["vad_conditioning_reason"] = vadConditioningReason }
     if let polishIntent { props["polish_intent"] = polishIntent }
+    if let speechModel { props["speech_model"] = speechModel }
+    if let asrIncomplete { props["asr_incomplete"] = asrIncomplete }
     props.addModelAttribution(model)
     // #2958: the record-start summary (#1780's three boundaries) rides on the terminal
     // row. Consumed exactly once; a take with no open entry (pre-acceptance failure,
@@ -2185,7 +2197,7 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice", "polish_intent",
+        "silent_mic_notice", "polish_intent", "speech_model", "asr_incomplete",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
       }
@@ -2414,7 +2426,11 @@ public final class TelemetryService {
     /// #1846: which dictation this event belongs to. Omit-when-nil.
     takeID: String? = nil,
     /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
-    polishIntent: String? = nil
+    polishIntent: String? = nil,
+    /// #5414: the take's speech model ID (`cohere-large`, `cohere-small`) and why its text may not
+    /// cover the whole recording (`cut_short`, `repeated`). Closed values, never text; nil omits.
+    speechModel: String? = nil,
+    asrIncomplete: String? = nil
   ) {
     var props: [String: Any] = [
       "result": result,
@@ -2525,6 +2541,8 @@ public final class TelemetryService {
     if let rrs = routeResolutionSource { props["route_resolution_source"] = rrs }
     if let takeID { props["take_id"] = takeID }
     if let polishIntent { props["polish_intent"] = polishIntent }
+    if let speechModel { props["speech_model"] = speechModel }
+    if let asrIncomplete { props["asr_incomplete"] = asrIncomplete }
     // #1714: WHY the microphone was chosen. One word from
     // `route_resolution_source` above and a different question entirely.
     // Set BEFORE the hook below, which now DERIVES from `props` — a line added
@@ -4271,16 +4289,20 @@ public final class TelemetryService {
   /// Telemetry Bible Phase 2 (#1171): the warm/load of a just-switched engine
   /// failed. The switch itself is nonthrowing, so this is the only place a load
   /// failure for a switch surfaces. Metadata only (engine identity + reason).
-  public func engineSwitchFailed(engine: String, reason: String) {
+  ///
+  /// #5414: `switchedBack` is true when the previous model was reloaded and stays selected; nil
+  /// omits the key (every older call site).
+  public func engineSwitchFailed(engine: String, reason: String, switchedBack: Bool? = nil) {
+    var props: [String: Any] = ["engine": engine, "reason": reason]
+    if let switchedBack { props["switched_back"] = switchedBack }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
           name: "engine.switch_failed",
-          stringProps: ["engine": engine, "reason": reason]))
+          stringProps: ["engine": engine, "reason": reason],
+          boolProps: switchedBack.map { ["switched_back": $0] } ?? [:]))
     #endif
-    postHogLane.capture(
-      "engine.switch_failed",
-      properties: ["engine": engine, "reason": reason])
+    postHogLane.capture("engine.switch_failed", properties: props)
   }
 
   /// Telemetry Bible Phase 2 (#1171): a coordinator-owned background warm of an
