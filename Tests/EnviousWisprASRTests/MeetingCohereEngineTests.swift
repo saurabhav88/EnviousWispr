@@ -349,6 +349,26 @@ struct MeetingCohereEngineTests {
       ], "the segment times stay beside the word times")
   }
 
+  @Test("with the word-time switch off, files and meetings ask for no words and are segment-timed")
+  func switchOff() async throws {
+    let driver = FakeCohereDriver()
+    driver.runOutcome = { _, _ in Self.native("One two", [Self.segment("One two", 0, 1_000)]) }
+    let engine = try await Self.meetingEngine(driver)
+    let (file, meeting) = try await CohereWordTimes.$isEnabled.withValue(false) {
+      (
+        try await engine.transcribeWholeFile(samples: Self.meetingRun, language: "en"),
+        try await engine.transcribe(samples: Self.meetingRun, language: "en")
+      )
+    }
+    #expect(driver.wordTimes == [false, false, false], "the file and the meeting's two groups")
+    for result in [file, meeting] {
+      #expect(result.wordTimings == nil)
+      #expect(result.wordTimingCoverage == nil)
+    }
+    #expect(file.segmentTimings?.count == 1)
+    #expect(meeting.segmentTimings?.count == 2)
+  }
+
   @Test("a group the engine could not align is one entry of its own segment time among the words")
   func groupWithoutWords() async throws {
     let driver = FakeCohereDriver()

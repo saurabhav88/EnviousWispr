@@ -70,7 +70,7 @@ struct TranscribeCppCohereRealBoundaryTests {
     #expect(await backend.lastWarmupInferenceMs != nil, "the 1 s silence warm-up completed")
     let entered = LockedCount()
     let result = try await backend.transcribe(
-      audioSamples: samples, options: TranscriptionOptions(language: "en"),
+      audioSamples: samples, options: TranscriptionOptions(language: "en"), wordTimes: false,
       onInferenceEntered: { entered.increment() })
     await backend.unload()
     #expect(entered.value == 1)
@@ -96,7 +96,7 @@ struct TranscribeCppCohereRealBoundaryTests {
     let backend = await Self.makeBackend(executor, model: model)
     try await backend.prepare()
     let result = try await backend.transcribe(
-      audioSamples: samples, options: TranscriptionOptions(language: "en"),
+      audioSamples: samples, options: TranscriptionOptions(language: "en"), wordTimes: false,
       onInferenceEntered: nil)
     await backend.unload()
     #expect(result.incomplete == .repeated)
@@ -125,7 +125,7 @@ struct TranscribeCppCohereRealBoundaryTests {
     #expect(await backend.isReady == false)
     try await backend.prepare()
     let result = try await backend.transcribe(
-      audioSamples: samples, options: TranscriptionOptions(language: "en"),
+      audioSamples: samples, options: TranscriptionOptions(language: "en"), wordTimes: false,
       onInferenceEntered: nil)
     #expect(result.modelID == .cohereSmall)
     #expect(!result.text.isEmpty)

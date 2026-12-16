@@ -73,6 +73,75 @@ struct ActiveEngineLoadPostconditionTests {
   }
 }
 
+// MARK: - The two transcription routes
+
+/// #5414. When this fails, a file transcribed on dictation's own Cohere model loses its speaker
+/// names, timed paragraphs and subtitles, or dictation pays for word times it never reads.
+@Suite("Active engine transcription routes (#5414)", .tags(.productOutcome))
+@MainActor
+struct ActiveEngineTranscriptionRouteTests {
+  private static func operation(
+    _ manager: RecoverySpoolReplayerTests.FakeBatchASR, _ cohere: FakeCohereBackend
+  ) -> ActiveEngineOperation {
+    ActiveEngineOperation.live(
+      asrManager: manager, parakeetUpgrade: .legacyForTesting(),
+      whisperBackend: LiveTranscribeCppWhisperBackend(
+        driver: LiveWhisperExecutorDriver(), modelVariant: "q8_0", admittedModelPath: { nil }),
+      cohereBackend: cohere)
+  }
+
+  @Test("on Cohere the file route asks for word times and the other route does not")
+  func cohereFileRouteAsks() async throws {
+    let manager = RecoverySpoolReplayerTests.FakeBatchASR()
+    manager.activeBackendType = .cohere
+    let cohere = FakeCohereBackend()
+    let operation = Self.operation(manager, cohere)
+    let samples = [Float](repeating: 0.1, count: 16_000)
+    let file = try await operation.transcribe(
+      fileSamples: samples, options: .default, onInferenceEntered: nil)
+    let other = try await operation.transcribe(samples, .default, nil)
+    #expect(await cohere.wordTimes == [true, false])
+    #expect(file.text == other.text)
+    #expect(manager.transcribeCallCount == 0)
+  }
+
+  @Test("on Parakeet both routes are the manager's one call")
+  func parakeetIsTheSame() async throws {
+    let manager = RecoverySpoolReplayerTests.FakeBatchASR()
+    let cohere = FakeCohereBackend()
+    let operation = Self.operation(manager, cohere)
+    let options = TranscriptionOptions(language: "fr")
+    let file = try await operation.transcribe(
+      fileSamples: [0.1], options: options, onInferenceEntered: nil)
+    let other = try await operation.transcribe([0.1], options, nil)
+    #expect(manager.transcribeCallCount == 2)
+    #expect(await cohere.transcribeCount == 0)
+    for result in [file, other] {
+      #expect(result.text == manager.cannedText)
+      #expect(result.language == "fr")
+      #expect(result.backendType == .parakeet)
+    }
+  }
+
+  @Test("on Whisper both routes reach Whisper's own backend, never the manager or Cohere")
+  func whisperIsTheSame() async throws {
+    let manager = RecoverySpoolReplayerTests.FakeBatchASR()
+    manager.activeBackendType = .whisper
+    let cohere = FakeCohereBackend()
+    let operation = Self.operation(manager, cohere)
+    // No model is loaded, so Whisper's own backend refuses both the same way.
+    await #expect(throws: ASRError.self) {
+      try await operation.transcribe(
+        fileSamples: [0.1], options: .default, onInferenceEntered: nil)
+    }
+    await #expect(throws: ASRError.self) {
+      try await operation.transcribe([0.1], .default, nil)
+    }
+    #expect(manager.transcribeCallCount == 0)
+    #expect(await cohere.transcribeCount == 0)
+  }
+}
+
 // MARK: - Telemetry vocabulary
 
 @Suite("Readiness retry telemetry contract (#2207)", .tags(.observabilityContract))

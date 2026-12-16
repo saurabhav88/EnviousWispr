@@ -94,6 +94,7 @@ import Testing
     #expect(result.duration == 1.0, "duration comes from the capture, not the backend")
     #expect(adapter.lastResult?.incomplete == reason)
     #expect(await backend.lastSampleCount == Self.capture.count, "decodes the raw capture")
+    #expect(await backend.wordTimes == [false], "dictation asks for no word times")
   }
 
   #if DEBUG
@@ -388,7 +389,7 @@ private enum FakeCohereError: Error { case runFailed }
 
 /// The `CohereBackendDriving` double: configurable result or error, an optional hold inside
 /// `transcribe` for cancel tests, and call counters. A parked fake refuses `prepare()`.
-private actor FakeCohereBackend: CohereBackendDriving {
+actor FakeCohereBackend: CohereBackendDriving {
   var isReady = false
   var selectedModel: SpeechModelID = .cohereLarge
   var lastWarmupInferenceMs: Int?
@@ -404,6 +405,8 @@ private actor FakeCohereBackend: CohereBackendDriving {
 
   private(set) var transcribeCount = 0
   private(set) var lastSampleCount: Int?
+  /// Per decode, whether the caller asked for word times.
+  private(set) var wordTimes: [Bool] = []
   private(set) var prepareCount = 0
   private(set) var parkCount = 0
   private(set) var unparkCount = 0
@@ -448,10 +451,11 @@ private actor FakeCohereBackend: CohereBackendDriving {
   }
 
   func transcribe(
-    audioSamples: [Float], options: TranscriptionOptions,
+    audioSamples: [Float], options: TranscriptionOptions, wordTimes: Bool,
     onInferenceEntered: ASRInferenceEntryObserver?
   ) async throws -> ASRResult {
     transcribeCount += 1
+    self.wordTimes.append(wordTimes)
     lastSampleCount = audioSamples.count
     onInferenceEntered?()
     transcribeWaiters.notify(reached: transcribeCount)

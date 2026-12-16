@@ -135,7 +135,7 @@ struct TranscribeCppCohereBackendTests {
     #expect(freed < loadedSmall)
     #expect(driver.liveCount == 1, "one size resident")
     let result = try await backend.transcribe(
-      audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+      audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     #expect(result.modelID == .cohereSmall)
   }
 
@@ -217,14 +217,14 @@ struct TranscribeCppCohereBackendTests {
     try await backend.prepare()
     driver.runOutcome = { _, _ in Self.run("  Colleagues, college, co- ", completion) }
     let kept = try await backend.transcribe(
-      audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+      audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     #expect(kept.text == "Colleagues, college, co-")
     #expect(kept.incomplete == reason)
     #expect(kept.backendType == .cohere)
     #expect(kept.modelID == .cohereLarge)
     driver.runOutcome = { _, _ in Self.run("", completion) }
     let empty = try await backend.transcribe(
-      audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+      audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     #expect(empty.text.isEmpty)
     #expect(empty.incomplete == reason)
   }
@@ -238,7 +238,7 @@ struct TranscribeCppCohereBackendTests {
       language: "en",
       speechSegments: [SpeechSegment(startSample: 8_000, endSample: 16_000)])
     let result = try await backend.transcribe(
-      audioSamples: Self.speech, options: options, onInferenceEntered: nil)
+      audioSamples: Self.speech, options: options, wordTimes: false, onInferenceEntered: nil)
     #expect(result.incomplete == nil)
     #expect(result.text == "ok")
     #expect(driver.lastSampleCount == Self.speech.count, "no speech cut and no padding")
@@ -248,23 +248,69 @@ struct TranscribeCppCohereBackendTests {
     #expect(driver.wordTimes == [false, false], "dictation asks for no word times")
   }
 
+  @Test(
+    "a file on dictation's model gets word and segment times, and is otherwise what dictation gets",
+    arguments: [TranscribeCppCompletion.complete, .truncated, .repetition])
+  func fileOnDictationsModel(completion: TranscribeCppCompletion) async throws {
+    let driver = FakeCohereDriver()
+    let backend = await Self.makeBackend(driver)
+    try await backend.prepare()
+    driver.runOutcome = { _, _ in
+      TranscribeCppRunResult(
+        text: " One two", detectedLanguage: nil,
+        segments: [
+          TranscribeCppSegment(
+            startMs: 0, endMs: 1_500, text: "One two",
+            words: [
+              TranscribeCppWord(startMs: 100, endMs: 400, text: "One"),
+              TranscribeCppWord(startMs: 400, endMs: 900, text: "two"),
+            ])
+        ], completion: completion)
+    }
+    let options = TranscriptionOptions(language: "en")
+    let dictation = try await backend.transcribe(
+      audioSamples: Self.speech, options: options, wordTimes: false, onInferenceEntered: nil)
+    let file = try await backend.transcribe(
+      audioSamples: Self.speech, options: options, wordTimes: true, onInferenceEntered: nil)
+    let off = try await CohereWordTimes.$isEnabled.withValue(false) {
+      try await backend.transcribe(
+        audioSamples: Self.speech, options: options, wordTimes: true, onInferenceEntered: nil)
+    }
+    #expect(
+      driver.wordTimes == [false, false, true, false],
+      "the warm-up, dictation, the file, and the file with the switch off")
+    #expect(dictation.wordTimings == nil)
+    #expect(dictation.segmentTimings == nil)
+    #expect(file.wordTimings?.map(\.startMs) == [100, 400])
+    #expect(file.wordTimingCoverage == ASRWordTimingCoverage(timed: 6, total: 6))
+    #expect(file.segmentTimings == [ASRSegmentTiming(range: 0..<7, startMs: 0, endMs: 1_500)])
+    #expect(off.segmentTimings == file.segmentTimings, "with the switch off segments remain")
+    for result in [file, off] {
+      #expect(result.text == dictation.text)
+      #expect(result.incomplete == dictation.incomplete)
+      #expect(result.language == dictation.language)
+      #expect(result.modelID == dictation.modelID)
+      #expect(result.duration == dictation.duration)
+    }
+  }
+
   @Test("an unsupported language reaches the engine as nil; a supported one is the hint")
   func languageHint() async throws {
     let driver = FakeCohereDriver()
     let backend = await Self.makeBackend(driver)
     try await backend.prepare()
     let unsupported = try await backend.transcribe(
-      audioSamples: Self.speech, options: TranscriptionOptions(language: "hi"),
+      audioSamples: Self.speech, options: TranscriptionOptions(language: "hi"), wordTimes: false,
       onInferenceEntered: nil)
     #expect(driver.lastLanguage == nil)
     #expect(unsupported.language == nil)
     let supported = try await backend.transcribe(
-      audioSamples: Self.speech, options: TranscriptionOptions(language: "de"),
+      audioSamples: Self.speech, options: TranscriptionOptions(language: "de"), wordTimes: false,
       onInferenceEntered: nil)
     #expect(driver.lastLanguage == "de")
     #expect(supported.language == "de")
     _ = try await backend.transcribe(
-      audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+      audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     #expect(driver.lastLanguage == nil)
   }
 
@@ -276,12 +322,12 @@ struct TranscribeCppCohereBackendTests {
     driver.runOutcome = { _, _ in throw TranscribeCppError(rawStatus: 7) }
     await #expect(throws: TranscribeCppCohereError.runFailed(status: 7)) {
       try await backend.transcribe(
-        audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+        audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     }
     driver.runOutcome = { _, _ in throw TranscribeCppExecutor.ExecutorError.heartBusy }
     await #expect(throws: ASRError.self) {
       try await backend.transcribe(
-        audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+        audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     }
   }
 
@@ -292,7 +338,7 @@ struct TranscribeCppCohereBackendTests {
     let entered = Counter()
     await #expect(throws: ASRError.self) {
       try await backend.transcribe(
-        audioSamples: Self.speech, options: .default,
+        audioSamples: Self.speech, options: .default, wordTimes: false,
         onInferenceEntered: { entered.increment() })
     }
     #expect(entered.value == 0)
@@ -307,7 +353,7 @@ struct TranscribeCppCohereBackendTests {
     driver.holdRuns()
     let take = Task {
       try await backend.transcribe(
-        audioSamples: Self.speech, options: .default,
+        audioSamples: Self.speech, options: .default, wordTimes: false,
         onInferenceEntered: { entered.increment() })
     }
     await driver.waitForLog("enter 1 lang=nil samples=32000")
@@ -431,7 +477,7 @@ struct TranscribeCppCohereBackendTests {
     driver.holdRuns()
     let take = Task {
       try await backend.transcribe(
-        audioSamples: Self.speech, options: .default, onInferenceEntered: nil)
+        audioSamples: Self.speech, options: .default, wordTimes: false, onInferenceEntered: nil)
     }
     await driver.waitForLog("enter 1 lang=nil samples=32000")
     let pressure = Task { await backend.handleMemoryPressure() }

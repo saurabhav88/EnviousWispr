@@ -531,7 +531,7 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
   }
 
   package func transcribe(
-    audioSamples: [Float], options: TranscriptionOptions,
+    audioSamples: [Float], options: TranscriptionOptions, wordTimes: Bool,
     onInferenceEntered inferenceObserver: ASRInferenceEntryObserver?
   ) async throws -> ASRResult {
     guard !admissionClosed else { throw ASRError.notReady }
@@ -547,8 +547,8 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
     let run: TranscribeCppRunResult
     do {
       run = try await driver.transcribe(
-        model.handle, samples: audioSamples, language: language, lane: .heart, wordTimes: false,
-        onInferenceEntered: inferenceObserver)
+        model.handle, samples: audioSamples, language: language, lane: .heart,
+        wordTimes: wordTimes && CohereWordTimes.isEnabled, onInferenceEntered: inferenceObserver)
     } catch {
       let mapped = Self.mapRunError(error)
       if mapped is CancellationError {
@@ -561,7 +561,7 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
     let elapsed = ContinuousClock.now - start
     return Self.mapResult(
       run, language: language, model: model.model, sampleCount: audioSamples.count,
-      processingTime: Double(elapsed / .milliseconds(1)) / 1000)
+      processingTime: Double(elapsed / .milliseconds(1)) / 1000, timed: wordTimes)
   }
 
   /// One EnviousMeet final-transcript decode on dictation's loaded model, at PREVIEW priority, as
@@ -629,7 +629,7 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
   /// times. Dictation's carries neither.
   static func mapResult(
     _ run: TranscribeCppRunResult, language: String?, model: SpeechModelID, sampleCount: Int,
-    processingTime: TimeInterval, timed: Bool = false
+    processingTime: TimeInterval, timed: Bool
   ) -> ASRResult {
     let text = run.text.trimmingCharacters(in: .whitespacesAndNewlines)
     let segments =
@@ -805,8 +805,9 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
 /// The word times of a Cohere file or meeting. Dictation never asks for them.
 enum CohereWordTimes {
   /// The one switch: false makes every file and meeting run ask for no word times, and their
-  /// results are then timed by the engine's segments (pieces of up to 35 s).
-  static let isEnabled = true
+  /// results are then timed by the engine's segments (pieces of up to 35 s). Task-local only so
+  /// that a test can run with it off; the app never overrides it.
+  @TaskLocal static var isEnabled = true
 
   /// One word on the recording's clock; nil times when the engine's were not inside the audio.
   typealias Word = (text: String, startMs: Int?, endMs: Int?)

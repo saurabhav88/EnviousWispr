@@ -75,6 +75,26 @@ struct ActiveEngineOperation {
       _ audioSamples: [Float], _ options: TranscriptionOptions,
       _ onInferenceEntered: ASRInferenceEntryObserver?
     ) async throws -> ASRResult
+  /// Thrown by an operation built without `fileDecode`; production always wires one.
+  struct FileDecodeNotWired: Error {}
+  /// The decode behind `transcribe(fileSamples:options:onInferenceEntered:)`. Only the production
+  /// wiring sets it: an operation built by hand without one fails a file run loudly instead of
+  /// handing back a result with no times.
+  var fileDecode:
+    (
+      _ audioSamples: [Float], _ options: TranscriptionOptions,
+      _ onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> ASRResult = { _, _, _ in throw FileDecodeNotWired() }
+  /// #5414: `transcribe` for an imported file, whose speaker names, paragraphs and subtitles need
+  /// times. Cohere is asked for its word and segment times here and only here; the other engines
+  /// answer both calls alike. A method named `transcribe`, so the engine inventory
+  /// (`EngineMutationInventoryFreezeTests`) sees its callers.
+  func transcribe(
+    fileSamples: [Float], options: TranscriptionOptions,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult {
+    try await fileDecode(fileSamples, options, onInferenceEntered)
+  }
   /// #2918: install a 0...1 transcription-progress observer on whichever engine the next
   /// `transcribe` drives (the backend clears it on exit). Defaulted to a no-op so the tests
   /// that build the operation by hand keep their shape; the production wiring routes it
@@ -120,6 +140,25 @@ struct ActiveEngineOperation {
       case .cohere: return await cohereBackend.isReady
       }
     }
+    // Both routes are this one decode; they differ only in what Cohere is asked for.
+    let decode:
+      @MainActor (
+        _ samples: [Float], _ options: TranscriptionOptions, _ wordTimes: Bool,
+        _ onInferenceEntered: ASRInferenceEntryObserver?
+      ) async throws -> ASRResult = { samples, options, wordTimes, onInferenceEntered in
+        switch asrManager.activeBackendType {
+        case .whisper:
+          return try await whisperBackend.transcribe(
+            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
+        case .parakeet:
+          return try await asrManager.transcribe(
+            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
+        case .cohere:
+          return try await cohereBackend.transcribe(
+            audioSamples: samples, options: options, wordTimes: wordTimes,
+            onInferenceEntered: onInferenceEntered)
+        }
+      }
     var operation = ActiveEngineOperation(
       isLoaded: readiness,
       load: {
@@ -154,17 +193,7 @@ struct ActiveEngineOperation {
         guard ready else { throw ASREngineNotReadyAfterLoadError() }
       },
       transcribe: { samples, options, onInferenceEntered in
-        switch asrManager.activeBackendType {
-        case .whisper:
-          return try await whisperBackend.transcribe(
-            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
-        case .parakeet:
-          return try await asrManager.transcribe(
-            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
-        case .cohere:
-          return try await cohereBackend.transcribe(
-            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
-        }
+        try await decode(samples, options, false, onInferenceEntered)
       },
       hardCancel: {
         // Mirrors load/transcribe's routing. Whisper's `unload()` supersedes
@@ -181,6 +210,9 @@ struct ActiveEngineOperation {
           await cohereBackend.unload()
         }
       })
+    operation.fileDecode = { samples, options, onInferenceEntered in
+      try await decode(samples, options, true, onInferenceEntered)
+    }
     // #2918: routed exactly as `transcribe` is. The file path calls Whisper directly, so
     // the observer goes straight on that backend (hopping to the MainActor here, as
     // `ASRManager.transcribe` does for its own backends); every other engine goes through

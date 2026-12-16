@@ -105,7 +105,8 @@ public struct ASRWordTimingCoverage: Sendable, Codable, Equatable {
 }
 
 /// One engine segment's span of `ASRResult.text` with its time on the original audio, for an
-/// engine that reports segment timing but no word timing (#3735 §3.10: transcribe.cpp whisper).
+/// engine that reports segment timing (transcribe.cpp): Whisper, which has no word timing
+/// (#3735 §3.10), and Cohere, which gives it beside its word timing (#5414).
 ///
 /// `range` is real text (UTF-16 offsets into `text`, ascending, never overlapping); the text
 /// is never changed to fit a segment. `startMs`/`endMs` are on the ORIGINAL input timeline
@@ -180,8 +181,9 @@ public struct ASRResult: Sendable, Codable {
   public let wordTimings: [ASRWordTiming]?
   /// Paired with `wordTimings`: `nil` exactly when `wordTimings` is `nil`.
   public let wordTimingCoverage: ASRWordTimingCoverage?
-  /// Segment-level timing (#3735 §3.10), from an engine with no word timing. `nil` when
-  /// timestamps were not requested or the engine has no segment timing. Optional + defaulted
+  /// Segment-level timing (#3735 §3.10). It can stand beside `wordTimings` (Cohere, #5414);
+  /// readers prefer the words. `nil` when timestamps were not requested or the engine has no
+  /// segment timing. Optional + defaulted
   /// so existing callers and old Codable payloads still decode.
   public let segmentTimings: [ASRSegmentTiming]?
   /// #3801: trailing segments the Whisper silent-tail filter removed from the decode that
