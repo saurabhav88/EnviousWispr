@@ -1,0 +1,73 @@
+{
+ "schemaVersion": 1,
+ "identity": {
+  "family": "cohere",
+  "name": "cohere-large-gguf",
+  "revision": "c5ee570b152bafdede71a08da15a10526d889209",
+  "variant": "q4_k_m",
+  "runtimeABI": "transcribecpp-ew-5414-v0.6.0.1"
+ },
+ "runtimeCompatibility": {
+  "minAppVersion": "2.6.3"
+ },
+ "optionalFiles": [],
+ "totalBytes": 1404711296,
+ "files": [
+  {
+   "path": "cohere-transcribe-2.0-Q4_K_M.gguf",
+   "sizeBytes": 1404711296,
+   "sha256": "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
+   "component": "cohere-transcribe-2.0-Q4_K_M.gguf",
+   "parts": [
+    {
+     "path": "cohere-transcribe-2.0-Q4_K_M.gguf.part1",
+     "sizeBytes": 280942260,
+     "sha256": "7b622bd88555d59cf77bc604a0039eae3906ba30daca178122a0d8adce0f2adc"
+    },
+    {
+     "path": "cohere-transcribe-2.0-Q4_K_M.gguf.part2",
+     "sizeBytes": 280942260,
+     "sha256": "e585261927514975142a0fb95ce53dc587197ccaa9b665cd45d97c0c5d00fa7a"
+    },
+    {
+     "path": "cohere-transcribe-2.0-Q4_K_M.gguf.part3",
+     "sizeBytes": 280942260,
+     "sha256": "4b5c162179d28f434643784b063ed8587795fed95da4be606e596e06c367bff7"
+    },
+    {
+     "path": "cohere-transcribe-2.0-Q4_K_M.gguf.part4",
+     "sizeBytes": 280942260,
+     "sha256": "c8e040b80e8aaa6a11ab6c9b8ff29f8b932cb1f1abd34ee535ebad75a2527ae7"
+    },
+    {
+     "path": "cohere-transcribe-2.0-Q4_K_M.gguf.part5",
+     "sizeBytes": 280942256,
+     "sha256": "9b9c3cbaeec981f9919fa9af8df43105f04cab6ea8e3153f555d7b7bcb182660"
+    }
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "our_copy",
+   "baseURL": "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-gguf/c5ee570b152bafdede71a08da15a10526d889209/",
+   "servesParts": true
+  },
+  {
+   "id": "hf_pinned",
+   "baseURL": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/"
+  }
+ ],
+ "license": {
+  "name": "Apache-2.0 (Cohere Transcribe 2.0 weights, GGUF conversion by handy-computer; as declared on the repo card)",
+  "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf"
+ },
+ "admission": {
+  "layout": "componentSet",
+  "installLocation": "cohereLargeGGUFModelsCache",
+  "diskHeadroomFactor": "2.2",
+  "evictPreviousRevisions": false,
+  "entrypointFile": "cohere-transcribe-2.0-Q4_K_M.gguf"
+ },
+ "manifestDigest": "a897a94d86aa19e6222be88e503499cd91f7b94a365e9aace4a2d5b84237efe3"
+}

@@ -182,4 +182,28 @@ struct DeliveryManifestSourcePinningTests {
       #expect(!text.contains("models.enviouslabs.co"), "\(name) still names models.enviouslabs.co")
     }
   }
+
+  /// #5414: each Cohere manifest keeps its own repository under our `cohere/` mirror prefix and
+  /// pins the SAME 40-character commit in both sources, so a bump of one source alone fails.
+  @Test("Cohere manifests pin one commit in both sources, under the cohere mirror prefix")
+  func cohereManifestsPinOneCommitInBothSources() throws {
+    let repos = [
+      "cohere-large-delivery-manifest.json": "cohere-transcribe-2.0-gguf",
+      "cohere-small-delivery-manifest.json": "cohere-transcribe-2.0-nano-gguf",
+    ]
+    let all = try Self.deliveryManifests()
+    for (file, repo) in repos {
+      let entry = try #require(
+        all.first { $0.path.hasSuffix("/\(file)") }, "\(file) is not in the resources folder")
+      let revision = try #require(entry.manifest.identity?.revision)
+      #expect(Self.isFullCommitSHA(revision))
+      let urls = Dictionary(
+        uniqueKeysWithValues: (entry.manifest.sources ?? []).map { ($0.id, $0.baseURL) })
+      #expect(
+        urls["our_copy"]
+          == "https://models.enviouswispr.com/cohere/handy-computer/\(repo)/\(revision)/")
+      #expect(
+        urls["hf_pinned"] == "https://huggingface.co/handy-computer/\(repo)/resolve/\(revision)/")
+    }
+  }
 }

@@ -221,14 +221,14 @@ public actor ModelDeliveryController {
   public nonisolated let meetingModelUseGate = MeetingModelUseGate()
 
   /// Acquires the meeting gate for one mutation of `registration`'s install; nil when no gate
-  /// applies (neither Parakeet nor speaker models). Keyed by install directory, so reading one model never
+  /// applies (not Parakeet, speaker or Cohere models). Keyed by install directory, so reading one model never
   /// delays a change to another. Throws `CancellationError` when the caller is cancelled while
   /// a meeting holds the model. Acquiring is an await, so every caller re-checks cancellation,
   /// generation and terminal-winner conditions after it, before mutating. The caller releases
   /// with an awaited `endInstallMutation` after the mutation (never across a network fetch).
   private func beginInstallMutation(_ registration: DeliveryRegistration) async throws -> String? {
     let family = registration.manifest.identity.family
-    guard family == .parakeet || family == .speakerLive else { return nil }
+    guard family == .parakeet || family == .speakerLive || family == .cohere else { return nil }
     let key = MeetingModelUseGate.key(forInstallDirectory: registration.installDirectory)
     try await meetingModelUseGate.beginMutation(key)
     return key

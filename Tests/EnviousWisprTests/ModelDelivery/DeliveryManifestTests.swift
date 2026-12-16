@@ -224,7 +224,7 @@ enum ManifestFixture {
     // Contract §7 mirror-first. #3735 removed the one exception (the retired WhisperKit
     // family's HF-pinned CoreML source), so a non-our_copy primary is refused everywhere.
     let hfOnly = [["id": "hugging_face", "baseURL": "https://hf.invalid.example/base/"]]
-    for family in ["parakeet", "whisper", "eg_one", "s1_mini"] {
+    for family in ["parakeet", "whisper", "cohere", "eg_one", "s1_mini"] {
       let hfFirst = try ManifestFixture.manifestJSON(
         files: ManifestFixture.smallFiles, sources: hfOnly, family: family)
       #expect(throws: (any Error).self, "\(family)") {
@@ -320,6 +320,122 @@ enum ManifestFixture {
         project.contains("Sources/EnviousWispr/Resources/\(name)"),
         "\(name) must be listed in the app target's resources")
     }
+  }
+}
+
+/// #5414: the Cohere Transcribe 2.0 GGUF manifests. Each pins a Hugging Face commit read from
+/// the Hub API; size and SHA-256 of the pinned file equal the local benchmark file (checked
+/// 2026-12-15 against the Hub's LFS record and `shasum -a 256`). Large is served from our copy
+/// as five ordered transport parts of at most about 300 MB; Small is one object under the
+/// 450 MB warn line. Digests were produced with `scripts/regen-delivery-manifest-digest.py`'s
+/// `canonical_digest` and are reproduced by the Swift loader below.
+@Suite(.tags(.driftGuard)) struct CohereGGUFManifestTests {
+  static let largeGoldenDigest =
+    "a897a94d86aa19e6222be88e503499cd91f7b94a365e9aace4a2d5b84237efe3"
+  static let smallGoldenDigest =
+    "42e40514d327b24829072b0b2c280a593f08b30f02190e3369db442926cc928d"
+
+  static func load(_ name: String) throws -> (manifest: DeliveryManifest, data: Data) {
+    let data = try Data(
+      contentsOf: ParakeetShippedManifestTests.repoRoot.appendingPathComponent(
+        "Sources/EnviousWispr/Resources/\(name).json"))
+    return (try DeliveryManifest.load(from: data), data)
+  }
+
+  @Test func largeManifestPinsTheApprovedFileAsFiveOrderedParts() throws {
+    let (manifest, data) = try Self.load("cohere-large-delivery-manifest")
+    #expect(manifest.manifestDigest == Self.largeGoldenDigest)
+    #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.largeGoldenDigest)
+    #expect(manifest.identity.family == .cohere)
+    #expect(manifest.identity.name == "cohere-large-gguf")
+    #expect(manifest.identity.revision == "c5ee570b152bafdede71a08da15a10526d889209")
+    #expect(manifest.identity.variant == "q4_k_m")
+    #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
+    #expect(manifest.sources.map(\.id) == ["our_copy", "hf_pinned"])
+    #expect(manifest.sources.first?.servesParts == true)
+    #expect(
+      manifest.sources.first?.baseURL.absoluteString
+        == "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-gguf/c5ee570b152bafdede71a08da15a10526d889209/"
+    )
+    #expect(
+      manifest.sources.last?.baseURL.absoluteString
+        == "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/"
+    )
+    let file = try #require(manifest.files.first)
+    #expect(manifest.files.count == 1)
+    #expect(file.path == "cohere-transcribe-2.0-Q4_K_M.gguf")
+    #expect(file.sizeBytes == 1_404_711_296)
+    #expect(file.sha256 == "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890")
+    #expect(manifest.totalBytes == file.sizeBytes)
+    let parts = try #require(file.parts)
+    #expect(parts.map(\.path) == (1...5).map { "cohere-transcribe-2.0-Q4_K_M.gguf.part\($0)" })
+    #expect(
+      parts.map(\.sha256) == [
+        "7b622bd88555d59cf77bc604a0039eae3906ba30daca178122a0d8adce0f2adc",
+        "e585261927514975142a0fb95ce53dc587197ccaa9b665cd45d97c0c5d00fa7a",
+        "4b5c162179d28f434643784b063ed8587795fed95da4be606e596e06c367bff7",
+        "c8e040b80e8aaa6a11ab6c9b8ff29f8b932cb1f1abd34ee535ebad75a2527ae7",
+        "9b9c3cbaeec981f9919fa9af8df43105f04cab6ea8e3153f555d7b7bcb182660",
+      ])
+    #expect(parts.reduce(0) { $0 + $1.sizeBytes } == file.sizeBytes)
+    #expect(parts.allSatisfy { $0.sizeBytes <= 300_000_000 })
+  }
+
+  @Test func smallManifestPinsTheApprovedFileAsOneObject() throws {
+    let (manifest, data) = try Self.load("cohere-small-delivery-manifest")
+    #expect(manifest.manifestDigest == Self.smallGoldenDigest)
+    #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.smallGoldenDigest)
+    #expect(manifest.identity.family == .cohere)
+    #expect(manifest.identity.name == "cohere-small-gguf")
+    #expect(manifest.identity.revision == "e964315c3683c5c767418452ccce0819f455ac11")
+    #expect(manifest.identity.variant == "q5_k_m")
+    #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
+    #expect(manifest.sources.map(\.id) == ["our_copy", "hf_pinned"])
+    #expect(manifest.sources.contains { $0.servesParts == true } == false)
+    #expect(
+      manifest.sources.first?.baseURL.absoluteString
+        == "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-nano-gguf/e964315c3683c5c767418452ccce0819f455ac11/"
+    )
+    #expect(
+      manifest.sources.last?.baseURL.absoluteString
+        == "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/"
+    )
+    let file = try #require(manifest.files.first)
+    #expect(manifest.files.count == 1)
+    #expect(file.path == "cohere-transcribe-2.0-nano-Q5_K_M.gguf")
+    #expect(file.sizeBytes == 385_788_960)
+    #expect(file.sha256 == "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f")
+    #expect(file.parts == nil)
+  }
+
+  @Test func bothSizesAreCohereFamilyWithTheirOwnIdentityAndFolderToken() throws {
+    let large = try Self.load("cohere-large-delivery-manifest").manifest
+    let small = try Self.load("cohere-small-delivery-manifest").manifest
+    #expect(large.identity.cacheKey != small.identity.cacheKey)
+    #expect(large.identity.family == .cohere && small.identity.family == .cohere)
+    #expect(large.admission.installLocation != small.admission.installLocation)
+    #expect(large.files.first?.path != small.files.first?.path)
+  }
+
+  @Test func bothManifestsAreDeclaredAsAppResources() throws {
+    let project = try String(
+      contentsOf: ParakeetShippedManifestTests.repoRoot.appendingPathComponent("Project.swift"),
+      encoding: .utf8)
+    for name in ["cohere-large-delivery-manifest.json", "cohere-small-delivery-manifest.json"] {
+      #expect(
+        project.contains("Sources/EnviousWispr/Resources/\(name)"),
+        "\(name) must be listed in the app target's resources")
+    }
+  }
+
+  @Test func whisperAndParakeetManifestsKeepTheirDigests() throws {
+    // A digest change makes every installed user re-verify; Cohere work must never move these.
+    #expect(
+      try Self.load("whisper-delivery-manifest").manifest.manifestDigest
+        == WhisperGGUFManifestTests.turboGoldenDigest)
+    #expect(
+      try Self.load("whisper-preview-delivery-manifest").manifest.manifestDigest
+        == WhisperGGUFManifestTests.previewGoldenDigest)
   }
 }
 

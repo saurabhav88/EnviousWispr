@@ -830,6 +830,9 @@ let project = Project(
         // this array is the only thing that bundles a manifest; nothing globs Resources/.
         "Sources/EnviousWispr/Resources/whisper-delivery-manifest.json",
         "Sources/EnviousWispr/Resources/whisper-preview-delivery-manifest.json",
+        // #5414: the two Cohere Transcribe 2.0 GGUF models (Large as verified parts, Small whole).
+        "Sources/EnviousWispr/Resources/cohere-large-delivery-manifest.json",
+        "Sources/EnviousWispr/Resources/cohere-small-delivery-manifest.json",
         // #1348 Phase 3: EG-1 delivery manifest — the DELIVERY trust root for
         // EG-1's convergence onto the shared engine (the runtime trust root
         // stays eg1-manifest.json). Same Bundle.main route.

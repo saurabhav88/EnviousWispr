@@ -192,6 +192,19 @@ final class ModelDeliveryHome {
   private(set) var whisperPreviewHandle: DeliveredModelHandle?
   private(set) var whisperPreviewRegistration: DeliveryRegistration?
 
+  /// #5414: Cohere Transcribe 2.0 Large (Q4_K_M, five transport parts). Delivery only: nothing
+  /// offers or loads it yet. Nil when the bundled manifest failed to load; no download can
+  /// then start, and nothing falls back to an unverified route.
+  private(set) var cohereLargeHandle: DeliveredModelHandle?
+  private(set) var cohereLargeRegistration: DeliveryRegistration?
+
+  /// #5414: Cohere Transcribe 2.0 Small (Q5_K_M, one object). The SECOND artifact in the
+  /// `cohere` family and its own install folder (`Models/cohere-small-gguf`), because
+  /// admission treats an install folder as exhaustive: one shared folder would make each
+  /// admission delete the other size's file, and Remove of one size would delete the other.
+  private(set) var cohereSmallHandle: DeliveredModelHandle?
+  private(set) var cohereSmallRegistration: DeliveryRegistration?
+
   /// #996 phase D: the correction judge (`edit_judge` family). Its install
   /// directory is its own sibling under `Models/`, for the same reason the
   /// preview model's is: admission is exhaustive per directory. Nil when the
@@ -246,6 +259,25 @@ final class ModelDeliveryHome {
   ) throws -> DeliveryRegistration {
     try bundledRegistration(
       resource: "whisper-preview-delivery-manifest", directory: "whisper-preview-gguf",
+      manifestBundle: manifestBundle, appSupport: appSupport)
+  }
+
+  /// #5414: Cohere Large registration, built by `init`; installs into `Models/cohere-large-gguf`.
+  static func cohereLargeRegistration(
+    manifestBundle: Bundle, appSupport: URL
+  ) throws -> DeliveryRegistration {
+    try bundledRegistration(
+      resource: "cohere-large-delivery-manifest", directory: "cohere-large-gguf",
+      manifestBundle: manifestBundle, appSupport: appSupport)
+  }
+
+  /// #5414: Cohere Small registration, built by `init`; installs into `Models/cohere-small-gguf`,
+  /// a sibling of Large's folder, never that folder.
+  static func cohereSmallRegistration(
+    manifestBundle: Bundle, appSupport: URL
+  ) throws -> DeliveryRegistration {
+    try bundledRegistration(
+      resource: "cohere-small-delivery-manifest", directory: "cohere-small-gguf",
       manifestBundle: manifestBundle, appSupport: appSupport)
   }
 
@@ -768,6 +800,43 @@ final class ModelDeliveryHome {
           "Live Preview model manifest unavailable — the universal preview engine will report "
             + "unavailable-in-this-build (#2123: NOT not-installed, since no download can "
             + "supply what this build never shipped): \(error)",
+          level: .info, category: "Delivery")
+      }
+    }
+
+    // #5414: the two Cohere models. Registration only: no screen offers them and nothing
+    // loads them yet, so there is no launch probe, observer or download door here. Each size
+    // has its own install folder (admission is exhaustive per folder), and each registration
+    // is independent, so one failing to load never removes the other.
+    do {
+      let registration = try Self.cohereLargeRegistration(
+        manifestBundle: manifestBundle, appSupport: appSupportRoot)
+      cohereLargeRegistration = registration
+      Task { await controller.sweepSupersededStaging(registration) }
+      cohereLargeHandle = DeliveredModelHandle(
+        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
+      let home = self
+      Task { await home.recordFirstRunBaseline(for: registration) }
+    } catch {
+      Task {
+        await AppLogger.shared.log(
+          "Cohere Large delivery manifest unavailable, it cannot be downloaded: \(error)",
+          level: .info, category: "Delivery")
+      }
+    }
+    do {
+      let registration = try Self.cohereSmallRegistration(
+        manifestBundle: manifestBundle, appSupport: appSupportRoot)
+      cohereSmallRegistration = registration
+      Task { await controller.sweepSupersededStaging(registration) }
+      cohereSmallHandle = DeliveredModelHandle(
+        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
+      let home = self
+      Task { await home.recordFirstRunBaseline(for: registration) }
+    } catch {
+      Task {
+        await AppLogger.shared.log(
+          "Cohere Small delivery manifest unavailable, it cannot be downloaded: \(error)",
           level: .info, category: "Delivery")
       }
     }
