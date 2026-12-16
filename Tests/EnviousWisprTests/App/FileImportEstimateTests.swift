@@ -47,8 +47,26 @@ struct FileImportEstimateTests {
   func whisperEstimateIsLonger() {
     #expect(FileImportCoordinator.secondsPerAudioMinute(for: .whisper) == 6.2)
     #expect(FileImportCoordinator.secondsPerAudioMinute(for: .parakeet) == 3.8)
-    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, backend: .whisper) == "about 12 minutes")
-    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, backend: .parakeet) == "about 8 minutes")
-    #expect(FileImportCoordinator.estimateText(audioSeconds: 2_902.5, backend: .whisper) == "about 5 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, model: .whisper) == "about 12 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, model: .parakeet) == "about 8 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 2_902.5, model: .whisper) == "about 5 minutes")
+  }
+
+  /// #5414: Cohere has no whole run measured in the app. Its line is built from Parakeet's
+  /// measured run plus its own example decode time, so it never reads shorter than Parakeet's.
+  @Test("Cohere's estimates come from the model and are marked as examples")
+  func cohereEstimatesAreExamples() {
+    // 60 minutes: Cohere Large decodes at 17x (212 s), Cohere Small at 45x (80 s).
+    #expect(FileImportCoordinator.transcriptionSeconds(audioSeconds: 3_600, model: .cohereLarge).rounded() == 212)
+    #expect(FileImportCoordinator.transcriptionSeconds(audioSeconds: 3_600, model: .cohereSmall) == 80)
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 3_600, model: .cohereLarge) == "about 7 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 3_600, model: .cohereSmall) == "about 5 minutes")
+    #expect(
+      FileImportCoordinator.secondsPerAudioMinute(for: .cohereSmall)
+        > FileImportCoordinator.secondsPerAudioMinute(for: .parakeet))
+    let examples = FileImportCoordinator.exampleFigures()
+    #expect(examples.contains("Cohere Large file transcription speed"))
+    #expect(examples.contains("Cohere Small file transcription speed"))
+    #expect(examples.count == 4, "every model's decode speed is still an example: \(examples)")
   }
 }

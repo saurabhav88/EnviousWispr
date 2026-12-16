@@ -241,6 +241,10 @@ enum SpeechModelChoice {
 
   static let inUseText = LocalizedStringResource(
     "In use", comment: "Speech model list: beside the model dictation uses now.")
+  /// #5414: beside the file's model in Transcribe a File's list, where "In use" would read as
+  /// dictation's.
+  static let selectedText = LocalizedStringResource(
+    "Selected", comment: "Transcribe a File, model list: beside the model chosen for this file.")
   static let notDownloadedText = LocalizedStringResource(
     "Not downloaded", comment: "Speech model list: status of a model that is not on this Mac.")
   static let removeAModelText = LocalizedStringResource(
@@ -251,7 +255,8 @@ enum SpeechModelChoice {
   /// language count and size, in the pick list the numbers, and last what a click does. All in
   /// the value, not the hint, because people can turn hints off.
   static func accessibilityValue(
-    for item: Item, mode: Mode, offersRemoveAModel: Bool = false
+    for item: Item, mode: Mode, offersRemoveAModel: Bool = false,
+    waitHeading: LocalizedStringResource = SpeechModelTable.waitHeading
   ) -> String {
     let line = status(for: item, mode: mode, offersRemoveAModel: offersRemoveAModel)
     var parts = [
@@ -262,7 +267,7 @@ enum SpeechModelChoice {
         parts.append(spoken(SpeechModelTable.accuracyHeading, accuracy))
       }
       if let wait = numbers.waitText {
-        parts.append(spoken(SpeechModelTable.waitHeading, wait))
+        parts.append(spoken(waitHeading, wait))
       }
     }
     if case .button(let action) = trailing(for: item.install, mode: mode) {
@@ -340,6 +345,9 @@ struct SpeechModelChoiceList<Footer: View>: View {
   /// result lands on its row while the list is open. Nil elsewhere: Setup, Transcribe a File and
   /// EnviousMeet are not Settings search places.
   var mapID: ((SpeechModelID) -> SettingsMapID)? = nil
+  /// #5414: Transcribe a File's list: "Selected" beside the file's model and the Time column
+  /// for this file. Off everywhere else, where the row in use says "In use" over Wait time.
+  var forOneFile = false
   @ViewBuilder var footer: Footer
 
   @State private var width: CGFloat = 0
@@ -385,7 +393,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
         .lineLimit(1)
         .fixedSize()
         .frame(width: numberWidth, alignment: .trailing)
-      Text(SpeechModelTable.waitHeading)
+      Text(forOneFile ? SpeechModelTable.timeHeading : SpeechModelTable.waitHeading)
         .multilineTextAlignment(.trailing)
         .lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
@@ -431,7 +439,8 @@ struct SpeechModelChoiceList<Footer: View>: View {
         .accessibilityLabel(item.row.name)
         .accessibilityValue(
           SpeechModelChoice.accessibilityValue(
-            for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil))
+            for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil,
+            waitHeading: forOneFile ? SpeechModelTable.timeHeading : SpeechModelTable.waitHeading))
         .accessibilityAddTraits(trailing == .inUse ? [.isButton, .isSelected] : .isButton)
       }
     }
@@ -588,7 +597,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
     case .inUse:
       HStack(spacing: 6) {
         Image(systemName: "checkmark").accessibilityHidden(true)
-        Text(SpeechModelChoice.inUseText)
+        Text(forOneFile ? SpeechModelChoice.selectedText : SpeechModelChoice.inUseText)
       }
       .font(.stRowLabel)
       .foregroundStyle(Color.stSuccess)
@@ -602,7 +611,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
     let rows = items.map(\.row)
     return WrappingHStack(spacing: SpeechModelChoice.Layout.columnGap) {
       Text(verbatim: SpeechModelTable.accuracyNote(language: language, rows: rows))
-      Text(SpeechModelTable.waitNote)
+      Text(forOneFile ? SpeechModelTable.fileTimeNote : SpeechModelTable.waitNote)
     }
     .font(.stBody)
     .foregroundStyle(Color.stTextBody)

@@ -42,6 +42,35 @@ struct TranscribeFileWorkingCardTests {
     #expect(bare?.active?.fraction == nil, "no tick yet: indeterminate, elapsed seconds only")
   }
 
+  /// #5414: Cohere reports no percentage. Its row is shown by time passed and the usual time
+  /// for the file, because of the model, not because no tick came yet.
+  @Test("a model with no progress is shown by time, whatever the fraction says")
+  func noProgressModel() {
+    let timed = WorkingStepModel.make(
+      state: .transcribing(fileName: "a.m4a"), phase: "Writing down what was said",
+      speakerStepState: .notStarted, transcribingFraction: 0.5, fileSeconds: 6000,
+      reportsProgress: false)
+    #expect(timed?.active?.title == "Transcribing")
+    #expect(timed?.active?.fraction == nil, "never a bar for a model that says no progress")
+    #expect(timed?.active?.countsTime == true)
+    let warming = WorkingStepModel.make(
+      state: .transcribing(fileName: "a.m4a"), phase: "Getting the engine ready",
+      speakerStepState: .notStarted, reportsProgress: false)
+    #expect(warming?.active?.title == "Getting the engine ready")
+    #expect(warming?.active?.countsTime == false)
+    let waiting = make(.transcribing(fileName: "a.m4a"), phase: "Writing down what was said")
+    #expect(waiting?.active?.countsTime == false, "a reporting model with no tick keeps today's row")
+  }
+
+  @Test("the time so far reads as a duration after Transcribing")
+  func transcribingClock() {
+    let start = Date(timeIntervalSinceReferenceDate: 0)
+    let text = TranscribeFileWorkingCard.transcribingClock(
+      since: start, now: start.addingTimeInterval(63))
+    #expect(text.hasPrefix("Transcribing · 1 min"), "\(text)")
+    #expect(text.contains("3"), "\(text)")
+  }
+
   @Test("a fraction names the minutes reached over the file's length and fills the bar")
   func transcribingFraction() {
     let model = make(
