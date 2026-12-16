@@ -289,13 +289,14 @@ def step_seconds(steps: list) -> dict:
 def marker_problem(job: dict, records: list) -> str | None:
     """Why this job's metrics cannot be trusted, or None. No marker is expected
     when the job has no metrics step, or the step was skipped or cancelled, or
-    the job was stopped before the step finished. A stopped job (a newer push
-    cancels the older one) also reports inputs it never got to write."""
+    the job was stopped before the step finished. Only a successful job must
+    have every input: one that failed or was cancelled (a newer push cancels
+    the older one) also reports inputs it never got to write."""
     stopped = job.get("conclusion") in ("cancelled", "timed_out")
     for rec in records:
         if rec.get("parse_error"):
             return f"marker: {rec['parse_error']}"
-        if rec.get("errors") and not stopped:
+        if rec.get("errors") and job.get("conclusion") == "success":
             return f"emit: {rec['errors']}"
     if records:
         return None
@@ -308,20 +309,37 @@ def marker_problem(job: dict, records: list) -> str | None:
     return None
 
 
-def unclassified_workflow_jobs(directory: str) -> list:
-    """"file: job" for every workflow job whose runner RUNNER_LABELS cannot
-    name. Expressions, lists and reusable workflows are not plain labels, so
-    they are reported too."""
-    import yaml  # self-test only: `emit` runs on Macs that may not have it
+def drop_rerun_copies(jobs: list) -> list:
+    """"Re-run failed jobs" copies each job that already passed into the new
+    attempt: new id, same runner and start time. It ran once, so the earliest
+    attempt's record is kept."""
+    seen, out = set(), []
+    for job in sorted(jobs, key=lambda job: job.get("run_attempt") or 0):
+        ran = (job.get("name"), job.get("runner_name"), job.get("started_at"))
+        if job.get("runner_name") and ran in seen:
+            continue
+        seen.add(ran)
+        out.append(job)
+    return out
 
+
+def unclassified_runner_lines(directory: str) -> list:
+    """"file:line: value" for every workflow `runs-on:` whose runner
+    RUNNER_LABELS cannot name. Expressions and lists are not plain labels, so
+    they are reported too. Read as text: this runs before every push, on Macs
+    whose Python has no YAML parser. A job that calls a reusable workflow has no
+    `runs-on:`: one in this repo is scanned in its own file, one in another repo
+    is not seen here, and `collect` reports its runner."""
     out = []
     for path in sorted(glob.glob(os.path.join(directory, "*.yml")) + glob.glob(os.path.join(directory, "*.yaml"))):
         with open(path, encoding="utf-8") as fh:
-            jobs = (yaml.safe_load(fh) or {}).get("jobs") or {}
-        for name, job in jobs.items():
-            label = job.get("runs-on")
-            if not isinstance(label, str) or runner_class([label]) == "unknown":
-                out.append(f"{os.path.basename(path)}: {name}")
+            for number, line in enumerate(fh, 1):
+                match = re.search(r"""\bruns-on["']?\s*:(.*)""", re.sub(r"(^|\s)#.*", "", line.rstrip("\n")))
+                if not match:
+                    continue
+                label = match.group(1).strip().strip("\"'")
+                if not re.fullmatch(r"[\w.-]+", label) or runner_class([label]) == "unknown":
+                    out.append(f"{os.path.basename(path)}:{number}: {label}")
     return out
 
 
@@ -367,7 +385,7 @@ def cmd_collect(args) -> int:
             # cost Mac-minutes too, and the default filter hides it.
             pages = _gh_json(["api", "--paginate", "--slurp",
                               f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100"])
-            jobs = [job for page in pages for job in page["jobs"]]
+            jobs = drop_rerun_copies([job for page in pages for job in page["jobs"]])
         except Exception as exc:
             print(json.dumps({"run_id": run.get("databaseId"), "run_error": f"{type(exc).__name__}: {exc}"}))
             problems += 1
@@ -403,6 +421,10 @@ def collect_job(repo: str, run: dict, job: dict) -> dict:
         "job_id": job.get("id"),
         "job_labels": job.get("labels"),
     }
+    if not job.get("runner_name") and not job.get("steps"):
+        # Ended while it waited for a runner: no Mac time, and no log exists.
+        row.update(never_started=True, metrics_missing=True, queue_s=None, execution_s=0)
+        return row
     try:
         created = _iso(job["created_at"]) if job.get("created_at") else None
         started = _iso(job["started_at"]) if job.get("started_at") else None
@@ -533,13 +555,16 @@ def self_test() -> int:
         expect("a job with no labels is unknown", runner_class([]) == "unknown" and runner_class(None) == "unknown")
         workflows = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.github/workflows")
         expect("the workflow scan finds workflows", len(glob.glob(os.path.join(workflows, "*.yml"))) > 5)
-        unknown = unclassified_workflow_jobs(workflows)
-        expect(f"every workflow job has a runner label RUNNER_LABELS knows {unknown or ''}", unknown == [])
+        unknown = unclassified_runner_lines(workflows)
+        expect(f"every workflow runner is a label RUNNER_LABELS knows {unknown or ''}", unknown == [])
         with open(os.path.join(tmp, "w.yml"), "w") as fh:
-            fh.write("jobs:\n  good: {runs-on: xcode-28}\n  win: {runs-on: windows-latest}\n"
-                     "  expr: {runs-on: '${{ matrix.os }}'}\n  list: {runs-on: [self-hosted]}\n  call: {uses: a/b@c}\n")
-        expect("the workflow scan names each job it cannot classify",
-               unclassified_workflow_jobs(tmp) == ["w.yml: win", "w.yml: expr", "w.yml: list", "w.yml: call"])
+            fh.write("jobs:\n  good:\n    runs-on: xcode-28   # runs-on: nothing\n    # runs-on: windows-latest\n"
+                     "  quoted:\n    runs-on: 'ubuntu-latest'\n  win:\n    runs-on: windows-latest\n"
+                     "  expr:\n    runs-on: ${{ matrix.os }}\n  list:\n    runs-on: [self-hosted]\n"
+                     "  block:\n    runs-on:\n      - xcode-28\n  flow: {runs-on: windows-latest}\n")
+        expect("the workflow scan names each runner it cannot classify",
+               unclassified_runner_lines(tmp) == ["w.yml:8: windows-latest", "w.yml:10: ${{ matrix.os }}",
+                                                  "w.yml:12: [self-hosted]", "w.yml:14: ", "w.yml:16: windows-latest}"])
 
         # collect end to end, with a stand-in for `gh`.
         when = {"created_at": "2026-12-15T00:00:00Z", "started_at": "2026-12-15T00:00:05Z",
@@ -547,7 +572,7 @@ def self_test() -> int:
 
         def job(job_id, label="xcode-27", conclusion="success", step="success"):
             return {"id": job_id, "name": f"j{job_id}", "labels": [label], "conclusion": conclusion, **when,
-                    "steps": [{"name": METRICS_STEP, "conclusion": step, **when}]}
+                    "runner_name": f"r{job_id}", "run_attempt": 1, "steps": [{"name": METRICS_STEP, "conclusion": step, **when}]}
 
         good_log = f'T \x1b[36;1m{MARKER}{{"restore_s":7}}\x1b[0m\nT \x1b[1mCache Size:\x1b[0m ~1 MB (9 B)\n'
 
@@ -599,9 +624,25 @@ def self_test() -> int:
         code, rows = run_collect({1: {"jobs": [stopped, job(20, step="skipped")]}}, {10: "plain", 20: "plain"})
         expect("collect: no marker from a stopped job or a skipped metrics step is expected, not a problem",
                code == 0 and [r.get("metrics_missing") for r in rows] == [True, True])
-        code, rows = run_collect({1: {"jobs": [job(10, conclusion="cancelled")]}}, {10: MARKER + '{"errors":["x"]}'})
-        expect("collect: a cancelled build's unwritten inputs are expected and stay in its row",
-               code == 0 and rows[0]["errors"] == ["x"])
+        for ended in ("cancelled", "failure"):
+            code, rows = run_collect({1: {"jobs": [job(10, conclusion=ended)]}}, {10: MARKER + '{"errors":["x"]}'})
+            expect(f"collect: unwritten inputs of a build that ended in {ended} are expected and stay in its row",
+                   code == 0 and rows[0]["errors"] == ["x"])
+        code, rows = run_collect({1: {"jobs": [job(10, conclusion="failure")]}}, {10: "plain"})
+        expect("collect: a failed build whose metrics step left no marker is still a problem",
+               code == 1 and "metrics_error" in rows[0])
+        for ended in ("cancelled", "failure"):
+            queued = {**job(10, conclusion=ended), "runner_name": None, "steps": []}
+            code, rows = run_collect({1: {"jobs": [queued]}}, {10: RuntimeError("gh api: HTTP 404")})
+            expect(f"collect: a job that ended in {ended} before it got a runner cost no Mac time and has no log to read",
+                   code == 0 and rows[0].get("never_started") and rows[0].get("execution_s") == 0)
+        copy = {**job(10), "id": 11, "run_attempt": 2, "created_at": "2026-12-15T00:05:00Z"}
+        redone = {**job(20), "id": 21, "run_attempt": 2, "started_at": "2026-12-15T00:05:05Z",
+                  "completed_at": "2026-12-15T00:06:05Z"}
+        code, rows = run_collect({1: {"jobs": [copy, redone, job(10), job(20, conclusion="failure")]}},
+                                 {10: good_log, 11: good_log, 20: good_log, 21: good_log})
+        expect("collect: a re-run counts the failed job twice and the copied passed job once",
+               code == 0 and [r["job_id"] for r in rows] == [10, 20, 21] and rows[0]["queue_s"] == 5)
         expect("collect: no Mac job at all exits 1", run_collect({1: {"jobs": []}}, {}) == (1, []))
 
     print("== ci-metrics self-test " + ("PASS" if fails == 0 else f"FAIL ({fails})") + " ==")
