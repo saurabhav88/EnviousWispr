@@ -178,8 +178,7 @@ struct SpeechEngineSettingsView: View {
               map: .id(.autoDetectLanguage),
               icon: "globe",
               runtimeShort: String(
-                localized: settings.selectedBackend == .parakeet
-                  ? Copy.autoDetectFastShort : Copy.autoDetectMultilingualShort),
+                localized: autoDetectRuntimeShort),
               resolvedHelp: languageSectionCopy + "\n\n" + String(localized: Copy.suggestionsHelp)
             ) {
               HStack(spacing: 10) {
@@ -262,15 +261,14 @@ struct SpeechEngineSettingsView: View {
         // ── Section 4: Transcription Mode ────────────────────────────────
         // #3809: present the settings owner's language prerequisite without disabling
         // its remedy or help. #1276's clean-batch runtime fallback stays unchanged.
-        if settings.selectedBackend == .parakeet || settings.selectedBackend == .whisper {
+        if showsTranscriptionModeRow {
           BrandedRow(showDivider: false) {
             VStack(alignment: .leading, spacing: 6) {
               SettingsRow(
                 map: .id(.fasterTranscription),
                 icon: "waveform",
                 runtimeShort: String(
-                  localized: settings.selectedBackend == .parakeet
-                    ? Copy.fasterFastShort : Copy.fasterMultilingualShort)
+                  localized: fasterTranscriptionRuntimeShort)
               ) {
                 VStack(alignment: .leading, spacing: 12) {
                   Text(LiveTranscriptionCopy.toggleDescription(for: settings.selectedBackend))
@@ -446,15 +444,11 @@ struct SpeechEngineSettingsView: View {
     }
     .environment(\.settingsPR1Density, true)
     .onAppear {
-      if settings.selectedBackend == .whisper {
-        Task { await setup.whisperSetup.detectState() }
-      }
+      detectWhisperStateIfSelected(settings.selectedBackend)
     }
     .onChange(of: settings.selectedBackend) { _, newBackend in
       pendingHindiChoice = false
-      if newBackend == .whisper {
-        Task { await setup.whisperSetup.detectState() }
-      }
+      detectWhisperStateIfSelected(newBackend)
     }
     .onChange(of: settings.languageMode) { _, _ in pendingHindiChoice = false }
     .onDisappear { pendingHindiChoice = false }
@@ -467,7 +461,39 @@ struct SpeechEngineSettingsView: View {
 
   // MARK: - Engine summary and status (#3385)
 
-  private var isParakeet: Bool { settings.selectedBackend == .parakeet }
+  private var isParakeet: Bool {
+    switch settings.selectedBackend {
+    case .parakeet: true
+    case .whisper: false
+    }
+  }
+
+  private var autoDetectRuntimeShort: LocalizedStringResource {
+    switch settings.selectedBackend {
+    case .parakeet: Copy.autoDetectFastShort
+    case .whisper: Copy.autoDetectMultilingualShort
+    }
+  }
+
+  private var fasterTranscriptionRuntimeShort: LocalizedStringResource {
+    switch settings.selectedBackend {
+    case .parakeet: Copy.fasterFastShort
+    case .whisper: Copy.fasterMultilingualShort
+    }
+  }
+
+  private var showsTranscriptionModeRow: Bool {
+    switch settings.selectedBackend {
+    case .parakeet, .whisper: true
+    }
+  }
+
+  private func detectWhisperStateIfSelected(_ backend: ASRBackendType) {
+    switch backend {
+    case .whisper: Task { await setup.whisperSetup.detectState() }
+    case .parakeet: break
+    }
+  }
 
   private var currentEngine: EngineChoicePresentation.Choice {
     EngineChoicePresentation.choice(for: settings.selectedBackend, parakeetModel: parakeetModelLabel)

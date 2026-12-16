@@ -158,14 +158,15 @@ struct SettingsShellRenderHarness {
     let asr = RouterTestASRManager()
     let store = TranscriptStore(directory: Self.runDirectory.appending(path: "fixture-history"))
     let recording = LiveRecordingState(
-      kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(audioCapture: audio, asrManager: asr, store: store),
-      whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store),
+      drivers: DictationDriverRoster(
+        parakeet: DictationRuntimeFixtures.makeParakeetDriver(audioCapture: audio, asrManager: asr, store: store),
+        whisper: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)),
       audioCapture: audio, asrManager: asr)
     let runtime = DictationSettingsRenderHarness.idleRuntime(
       settings: settings, audio: audio, asr: asr, recording: recording, store: store)
     let holder = UpdateCoordinatorHolder()
     // Force paint only. No capture, hotkey, provider probe or update check starts.
-    #expect(recording.kernelDriver.kernelForTesting.testForceTransition(to: .arming))
+    #expect(recording.drivers.driver(for: .parakeet).kernelForTesting.testForceTransition(to: .arming))
     #expect(recording.pipelineState == .loadingModel)
     for width in [750, 820, 1300] {
       for german in [false, true] {

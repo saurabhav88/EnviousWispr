@@ -74,7 +74,7 @@ struct RecordingSoundCueTests {
 
   @Test("start fires exactly once per recording, snapshotting the pairing active at that moment")
   func cuesAreExactOnceAndSnapshotThePairing() {
-    for backend in RecordingSoundCue.Backend.allCases {
+    for backend in SpeechModelID.families {
       var events: [String] = []
       var cue = RecordingSoundCue { pairing, moment in
         events.append("\(pairing.rawValue):\(moment.rawValue)")
@@ -130,9 +130,9 @@ struct RecordingSoundCueTests {
 
   @Test(
     "cold-start .loadingModel reachable before any .recording is a safe no-op",
-    arguments: RecordingSoundCue.Backend.allCases
+    arguments: SpeechModelID.families
   )
-  func loadingModelBeforeRecordingDoesNotEmitAStop(backend: RecordingSoundCue.Backend) {
+  func loadingModelBeforeRecordingDoesNotEmitAStop(backend: ASRBackendType) {
     var events: [String] = []
     var cue = RecordingSoundCue { pairing, moment in
       events.append("\(pairing.rawValue):\(moment.rawValue)")
@@ -164,9 +164,9 @@ struct RecordingSoundCueTests {
 
   @Test(
     "a fast cancel immediately followed by a new recording produces two matched pairs",
-    arguments: RecordingSoundCue.Backend.allCases
+    arguments: SpeechModelID.families
   )
-  func rapidStartCancelStartProducesTwoMatchedPairs(backend: RecordingSoundCue.Backend) {
+  func rapidStartCancelStartProducesTwoMatchedPairs(backend: ASRBackendType) {
     var events: [String] = []
     var cue = RecordingSoundCue { pairing, moment in
       events.append("\(pairing.rawValue):\(moment.rawValue)")

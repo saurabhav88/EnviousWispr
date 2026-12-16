@@ -22,8 +22,7 @@ import Foundation
 /// Clock source is `ContinuousClock`, NOT `Date`.
 @MainActor
 final class RecordingFinalizer {
-  let kernelDriver: KernelDictationDriver
-  let whisperKernelDriver: KernelDictationDriver
+  let drivers: DictationDriverRoster
   let asrManager: any ASRManagerInterface
   let recordingOverlay: OverlayDirector
 
@@ -71,8 +70,7 @@ final class RecordingFinalizer {
   }
 
   init(
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     asrManager: any ASRManagerInterface,
     recordingOverlay: OverlayDirector,
     heartControlRecovery: HeartControlRecovery,
@@ -83,8 +81,7 @@ final class RecordingFinalizer {
   ) {
     self.pendingRequests = pendingRequests
     self.abandonPendingStart = abandonPendingStart
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.asrManager = asrManager
     self.recordingOverlay = recordingOverlay
     self.heartControlRecovery = heartControlRecovery
@@ -98,8 +95,7 @@ final class RecordingFinalizer {
     // #3973 C1: a press still waiting for its engine turn ends here, before any await, so the
     // turn it reserved cannot start a recording after the user let go or pressed Stop.
     pendingRequests.cancelPending()
-    let active: KernelDictationDriver =
-      asrManager.activeBackendType == .whisper ? whisperKernelDriver : kernelDriver
+    let active = drivers.driver(for: asrManager.activeBackendType)
     // #4601 §5: a release during a sessionless pre-warm reaches no session (the kernel ignores a
     // stop while idle), so the waiting microphone start is given up here, before any await, and
     // the starter's post-await check then dismisses with no notice.
@@ -130,8 +126,7 @@ final class RecordingFinalizer {
     // WhisperKit-specific cancel branch (which used `handle(.cancelRecording)`
     // and gated on the now-extinct `.startingUp` state) onto the same
     // `cancelRecording()` shape Parakeet uses.
-    let active: KernelDictationDriver =
-      asrManager.activeBackendType == .whisper ? whisperKernelDriver : kernelDriver
+    let active = drivers.driver(for: asrManager.activeBackendType)
     // #4601 §5: same as `userStop`, before the early returns below.
     if !active.hasSession { abandonPendingStart() }
     // #2087: abandonment returns at once — no teardown, no terminal await; see policy.

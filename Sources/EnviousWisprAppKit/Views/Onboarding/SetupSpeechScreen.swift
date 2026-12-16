@@ -75,14 +75,31 @@ struct SetupSpeechScreen: View {
     let reduceMotion: Bool
   }
 
+  private var shownLipsAnimation: LipsAnimationState {
+    switch shown {
+    case .parakeet: .modelFast
+    case .whisper: .modelVoice
+    }
+  }
+
+  private var shownRunsOnDetail: LocalizedStringKey {
+    switch shown {
+    case .parakeet: "Runs on the Neural Engine. Works offline."
+    case .whisper: "Runs on the Apple GPU. Works offline."
+    }
+  }
+
   private var lips: some View {
     let greetings = SetupSpeech.worldGreetings(for: language)
-    let greeting =
-      shown == .whisper && !greetings.isEmpty
-      ? greetings[tour.index % greetings.count] : nil
+    let showsGreetings: Bool
+    switch shown {
+    case .whisper: showsGreetings = !greetings.isEmpty
+    case .parakeet: showsGreetings = false
+    }
+    let greeting = showsGreetings ? greetings[tour.index % greetings.count] : nil
     return ZStack(alignment: .topLeading) {
       RainbowLipsView(
-        animationState: shown == .parakeet ? .modelFast : .modelVoice,
+        animationState: shownLipsAnimation,
         size: SetupMetrics.screenLips, burst: burst
       )
       .accessibilityHidden(true)
@@ -172,8 +189,7 @@ struct SetupSpeechScreen: View {
           symbol: "arrow.down.to.line",
           title:
             "\(String(localized: EngineChoicePresentation.downloadSize(bytes: SetupSpeech.downloadBytes(shown, parakeetModel: parakeetModel)))) download",
-          detail: shown == .parakeet
-            ? "Runs on the Neural Engine. Works offline." : "Runs on the Apple GPU. Works offline."
+          detail: shownRunsOnDetail
         )
         .modifier(SetupRise(delay: 0.2, reduceMotion: reduceMotion))
       }
@@ -328,9 +344,12 @@ struct SetupSpeechScreen: View {
       return String(
         localized: "Recommended", comment: "Setup speech compare: the recommended engine's tag.")
     }
-    return engine == .parakeet
-      ? String(localized: "Fastest", comment: "Setup speech compare: Parakeet's tag.")
-      : String(localized: "All languages", comment: "Setup speech compare: Whisper's tag.")
+    switch engine {
+    case .parakeet:
+      return String(localized: "Fastest", comment: "Setup speech compare: Parakeet's tag.")
+    case .whisper:
+      return String(localized: "All languages", comment: "Setup speech compare: Whisper's tag.")
+    }
   }
 
   /// What VoiceOver reads after the name: the tag, the tile's facts, and why it is unavailable.

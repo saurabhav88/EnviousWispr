@@ -590,7 +590,7 @@ package final class WisprBootstrapper {
     }
 
     // #1707 Phase 2: `whisperBackend` is hoisted here (only these two
-    // lines — NOT the full `whisperKernelDriver`, which still needs
+    // lines — NOT the full Whisper dictation driver, which still needs
     // `vadSource`/`languageDetector` built later) so `BatchDecodeFaultController`
     // can be constructed with BOTH backend references before the Parakeet
     // driver below. No circular dependency: `WhisperDeliveryWiring.make`'s
@@ -941,7 +941,7 @@ package final class WisprBootstrapper {
     // #5331: both engines ask the one record-chord release gate, which the hotkey owner below
     // creates; the relay carries it to them once it exists.
     let chordModifierClear = ChordModifierClearRelay()
-    let kernelDriver = KernelDictationDriverFactory.makeForParakeet(
+    let parakeetDriver = KernelDictationDriverFactory.makeForParakeet(
       inputs: KernelDictationDriverFactory.ParakeetInputs(
         audioCapture: audioCapture,
         asrManager: asrManager,
@@ -1017,7 +1017,7 @@ package final class WisprBootstrapper {
     // SAME already-constructed `whisper` value.
     let whisperMigration = whisper.migration
 
-    let whisperKernelDriver = KernelDictationDriverFactory.makeForWhisper(
+    let whisperDriver = KernelDictationDriverFactory.makeForWhisper(
       inputs: KernelDictationDriverFactory.WhisperInputs(
         audioCapture: audioCapture,
         whisperBackend: whisperBackend,
@@ -1057,9 +1057,12 @@ package final class WisprBootstrapper {
         snippetStartup: snippetsCoordinator.startup,
         chordModifierClear: chordModifierClear
       ))
+    // #5414 §3.2: the one holder of both drivers. Everything below reaches a driver through it;
+    // the two locals above exist only to build it.
+    let drivers = DictationDriverRoster(parakeet: parakeetDriver, whisper: whisperDriver)
 
     // Phase F (#501) — `SetupCoordinator` needs `asrManager` + the Whisper
-    // preload closure. `[weak whisperKernelDriver]` so it does not retain it.
+    // preload closure. `[weak drivers]` so it does not retain the Whisper driver.
     // The Whisper launch warm-up routes through the shared
     // `ensureEngineWarm(reason: .launch)` (gated by `SetupCoordinator` on
     // `setupState == .ready`, so it only fires for a downloaded model — never
@@ -1075,8 +1078,8 @@ package final class WisprBootstrapper {
       runDocumentsMigration: { [weak whisperMigration] in
         await whisperMigration?.runLaunch()
       },
-      preloadAction: { [weak whisperKernelDriver] in
-        await whisperKernelDriver?.ensureEngineWarm(reason: .launch)
+      preloadAction: { [weak drivers] in
+        _ = await drivers?.driver(for: .whisper).ensureEngineWarm(reason: .launch)
         #if DEBUG
           // Re-check the SELECTED and ACTIVE backend, not just this driver's
           // own readiness (#2377, C1 repair). A backend switch mid-await can
@@ -1086,7 +1089,7 @@ package final class WisprBootstrapper {
           // ColdPressGuard (#879) false alarm this marker exists to avoid.
           if settings.selectedBackend == .whisper,
             asrManager.activeBackendType == .whisper,
-            whisperKernelDriver?.engineReadiness == .ready
+            drivers?.driver(for: .whisper).engineReadiness == .ready
           {
             OverlayFirstRenderMarkers.emitEngineReadyOnce()
           }
@@ -1141,8 +1144,8 @@ package final class WisprBootstrapper {
     // #3973 C3: EnviousMeet's own Turbo copy is freed too, before the bytes go, and it
     // starts no load until the deletion has finished.
     whisper.removal.unloadForRemoval = {
-      [weak whisperKernelDriver, meetingWhisperEngine, importWhisperEngine] in
-      await whisperKernelDriver?.unloadEngine()
+      [weak drivers, meetingWhisperEngine, importWhisperEngine] in
+      await drivers?.driver(for: .whisper).unloadEngine()
       await meetingWhisperEngine.closeForRemoval()
       // #3147 PR3: Transcribe again with's own Whisper copy goes too; its decode then fails
       // and the old History text stays.
@@ -1238,8 +1241,7 @@ package final class WisprBootstrapper {
       }
     }
     let settingsSync = PipelineSettingsSync(
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       audioCapture: audioCapture,
       asrManager: asrManager,
       hotkeyService: hotkeyService,
@@ -1320,9 +1322,9 @@ package final class WisprBootstrapper {
     let livePreviewInstallation = LivePreviewInstaller.install(
       capture: audioCapture, settings: settings,
       settingsSync: settingsSync, modelDelivery: modelDelivery,
-      recordingFixLearnedWords: { [weak kernelDriver, weak whisperKernelDriver] in
-        kernelDriver?.currentSessionConfig?.fixLearnedWords
-          ?? whisperKernelDriver?.currentSessionConfig?.fixLearnedWords
+      recordingFixLearnedWords: { [weak drivers] in
+        // The first driver, in roster order, with a take in flight.
+        drivers?.all.lazy.compactMap { $0.currentSessionConfig?.fixLearnedWords }.first
           ?? settings.fixLearnedWords
       })
     let livePreview = livePreviewInstallation.coordinator
@@ -1414,11 +1416,10 @@ package final class WisprBootstrapper {
     // drivers' callbacks; the director is held weakly by the notice.
     retainedPasteNotice.connect(recordingOverlay)
     // #5005: a take's own driver says whether its translation failed (its last take only).
-    retainedPasteNotice.isUntranslatedTake = { [weak kernelDriver, weak whisperKernelDriver] takeID in
-      [kernelDriver, whisperKernelDriver].contains { driver in
-        guard let driver else { return false }
-        return driver.lastTakeID == takeID && driver.lastPolishNotice?.isTranslationFailure == true
-      }
+    retainedPasteNotice.isUntranslatedTake = { [weak drivers] takeID in
+      drivers?.all.contains { driver in
+        driver.lastTakeID == takeID && driver.lastPolishNotice?.isTranslationFailure == true
+      } ?? false
     }
     // #3546 A3: the Parakeet Ultra upgrade's downloading and ready pills. Only with the Ultra
     // target is there an upgrade to show. Chained after the telemetry observer the delivery
@@ -1536,19 +1537,17 @@ package final class WisprBootstrapper {
     wireCustomWords(
       propagator: customWordsPropagator,
       initialWords: customWordsCoordinator.customWords,
-      correctorConsumers: [
-        kernelDriver.wordCorrection,
-        kernelDriver.learnedWordCheck,
-        whisperKernelDriver.wordCorrection,
-        whisperKernelDriver.learnedWordCheck,
+      // Per driver in roster order: its corrector, then its learned-word check.
+      correctorConsumers: drivers.all.flatMap { driver -> [any CorrectorVocabularyConsumer] in
+        [driver.wordCorrection, driver.learnedWordCheck]
+      } + [
         // #1988: the preview corrects displayed text with the SAME lane, so a
         // user's own names do not visibly mangle while the pasted text is fixed.
-        livePreview,
+        livePreview
       ],
-      polishConsumers: [
-        kernelDriver.llmPolish,
-        whisperKernelDriver.llmPolish,
-      ],
+      polishConsumers: drivers.all.map { driver -> any PolishVocabularyConsumer in
+        driver.llmPolish
+      },
       coordinator: customWordsCoordinator,
       packManager: vocabularyPackManager
     )
@@ -1567,10 +1566,8 @@ package final class WisprBootstrapper {
     //
     // Recovery is wired separately, at `RecoverySpoolReplayer`'s `currentSnippets` provider,
     // because that processor is built per replay.
-    let seedSnippets: @MainActor (SnippetVocabulary) -> Void = {
-      [kernelDriver, whisperKernelDriver] vocabulary in
-      kernelDriver.snippetExpansion.snippetVocabulary = vocabulary
-      whisperKernelDriver.snippetExpansion.snippetVocabulary = vocabulary
+    let seedSnippets: @MainActor (SnippetVocabulary) -> Void = { [drivers] vocabulary in
+      for driver in drivers.all { driver.snippetExpansion.snippetVocabulary = vocabulary }
     }
     seedSnippets(snippetsCoordinator.vocabulary)
     snippetsCoordinator.onVocabularyChanged = seedSnippets
@@ -1642,7 +1639,7 @@ package final class WisprBootstrapper {
         weak settingsSync, weak settings, weak settingsChangeTelemetry,
         bluetoothAwarenessPresenterHolder, weak egOneCoordinator = egOneUpgrade?.coordinator,
         weak learnFromEdits, weak appWindowCoordinator, polishSetupMonitorHolder,
-        remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak kernelDriver,
+        remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak drivers,
         asrManager, weak translateKeyEligibility, weak chatGPTAccount
       ] key
       in
@@ -1736,13 +1733,13 @@ package final class WisprBootstrapper {
         // completion warms instead. Setup usually left the engine warm already (this joins or
         // no-ops); after a completion restored on relaunch, or Skip practice while Practice
         // was still preparing, it is what keeps the first dictation from starting cold.
-        Task { [weak kernelDriver, weak speechModels] in
+        Task { [weak drivers, weak speechModels] in
           // #4578: a missing engine is not warmed (a warm of a missing Parakeet downloads it).
           guard await speechModels?.freshInstalled(.parakeet) == true else { return }
           guard settings.selectedBackend == .parakeet,
             asrManager.activeBackendType == .parakeet
           else { return }
-          _ = await kernelDriver?.ensureEngineWarm(reason: .onboarding)
+          _ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .onboarding)
         }
       }
       // #1480: tips on/off, input-device change, and onboarding completion each
@@ -1771,22 +1768,22 @@ package final class WisprBootstrapper {
     // #3546 row T: Settings' Try again loads right after the granted cycle,
     // through the same guarded warm-up, only while Parakeet is selected and
     // active.
-    modelDelivery.warmParakeetAfterExplicitRetry = { [weak kernelDriver, asrManager] in
+    modelDelivery.warmParakeetAfterExplicitRetry = { [weak drivers, asrManager] in
       guard settings.selectedBackend == .parakeet,
         asrManager.activeBackendType == .parakeet
       else { return }
-      _ = await kernelDriver?.ensureEngineWarm(reason: .explicitRetry)
+      _ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .explicitRetry)
     }
 
     // #4837: a Parakeet download admitted while the app runs loads the engine now. Setup warms
     // itself and launch skips the warm until Setup ends, so this runs only after Setup finished.
-    modelDelivery.warmParakeetAfterAdmission = { [weak kernelDriver, asrManager] in
+    modelDelivery.warmParakeetAfterAdmission = { [weak drivers, asrManager] in
       guard
         LaunchEngineWarm.allowedAfterDownload(
           selectedBackend: settings.selectedBackend, activeBackend: asrManager.activeBackendType,
           onboardingState: settings.onboardingState)
       else { return }
-      _ = await kernelDriver?.ensureEngineWarm(reason: .afterDownload)
+      _ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .afterDownload)
     }
 
     if LaunchEngineWarm.allowed(
@@ -1794,19 +1791,19 @@ package final class WisprBootstrapper {
     {
       // #3546: launch is a model-selection point.
       parakeetUpgrade.markSelectionPoint()
-      Task { [weak kernelDriver, weak speechModels] in
+      Task { [weak drivers, weak speechModels] in
         // #4578: the initial installation read settles first; a missing engine is not warmed.
         guard await speechModels?.freshInstalled(.parakeet) == true else { return }
         // Discard the outcome so the Task's Success type stays Void
         // (`EngineWarmupOutcome` does not declare Sendable conformance).
-        _ = await kernelDriver?.ensureEngineWarm(reason: .launch)
+        _ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .launch)
         #if DEBUG
           // Same re-check as the Whisper path, mirrored: the SELECTED and
           // ACTIVE backend, not just this driver's own readiness (#2377, C1
           // repair).
           if settings.selectedBackend == .parakeet,
             asrManager.activeBackendType == .parakeet,
-            kernelDriver?.engineReadiness == .ready
+            drivers?.driver(for: .parakeet).engineReadiness == .ready
           {
             OverlayFirstRenderMarkers.emitEngineReadyOnce()
           }
@@ -1838,11 +1835,11 @@ package final class WisprBootstrapper {
         isEngineSwitching: { engineCoordinatorForRecoveryGate?.isSwitching ?? false },
         // #4578: both speed-test entry points load through `ensureModelLoaded`; the job
         // decision runs there first. The active engine is the one the test loads.
-        missingEngineLabel: { [weak speechModels, asrManager, kernelDriver, whisperKernelDriver] in
+        missingEngineLabel: { [weak speechModels, asrManager, drivers] in
           guard let speechModels else { return nil }
           let engine = asrManager.activeBackendType
           guard await !speechModels.admits(.benchmark, requested: engine) else { return nil }
-          return (engine == .whisper ? whisperKernelDriver : kernelDriver).engineDisplayName
+          return drivers.driver(for: engine).engineDisplayName
         }))
 
     // **Two arguments, and no self-reference problem to solve** (#2292 C3).
@@ -1878,8 +1875,7 @@ package final class WisprBootstrapper {
       })
 
     let liveRecordingState = LiveRecordingState(
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       audioCapture: audioCapture,
       asrManager: asrManager
     )
@@ -1994,14 +1990,12 @@ package final class WisprBootstrapper {
       dependencies: EngineCoordinator.Dependencies(
         selectedBackend: { settings.selectedBackend },
         activeBackend: { [asrManager] in asrManager.activeBackendType },
-        readiness: { [kernelDriver, whisperKernelDriver] backend in
-          (backend == .whisper ? whisperKernelDriver : kernelDriver).engineReadiness
-        },
+        readiness: { [drivers] backend in drivers.driver(for: backend).engineReadiness },
         // #2787: an engine whose abandoned decode is still running is ACTIVE
         // for switching purposes, whatever the pipeline state says.
-        isEngineActive: { [kernelDriver, whisperKernelDriver, engineLease] backend in
+        isEngineActive: { [drivers, engineLease] backend in
           engineLease.currentHolder == .abandonedDecode
-            || (backend == .whisper ? whisperKernelDriver : kernelDriver).state.isActive
+            || drivers.driver(for: backend).state.isActive
         },
         isRecovering: { [weak recoveryCoordinator] in recoveryCoordinator?.isRecovering ?? false },
         // `isEngineHeld`, not `isRunning`: Stop flips the visible state at the
@@ -2033,10 +2027,8 @@ package final class WisprBootstrapper {
         awaitInstallation: { [weak speechModels] backend in
           _ = await speechModels?.freshInstalled(backend)
         },
-        stateLabel: { [kernelDriver, whisperKernelDriver] backend in
-          (backend == .whisper ? whisperKernelDriver : kernelDriver).state.telemetryLabel
-        },
-        performSwitch: { [asrManager, parakeetUpgrade, whisperKernelDriver, meetingWakes] backend in
+        stateLabel: { [drivers] backend in drivers.driver(for: backend).state.telemetryLabel },
+        performSwitch: { [asrManager, parakeetUpgrade, drivers, meetingWakes] backend in
           // #3546 E21: an actual transition INTO Parakeet is a selection point;
           // re-selecting the already-active Parakeet is not.
           if backend == .parakeet, asrManager.activeBackendType != .parakeet {
@@ -2044,11 +2036,11 @@ package final class WisprBootstrapper {
           }
           await Self.switchEngine(
             to: backend, activeBackend: { asrManager.activeBackendType },
-            parkWhisper: { await whisperKernelDriver.parkEngine() },
+            parkWhisper: { await drivers.driver(for: .whisper).parkEngine() },
             switchManager: { backend in
               await asrManager.switchBackend(to: backend)
             },
-            unparkWhisper: { await whisperKernelDriver.unparkEngine() },
+            unparkWhisper: { await drivers.driver(for: .whisper).unparkEngine() },
             log: { line in
               await AppLogger.shared.log(line, level: .info, category: "ASR")
             })
@@ -2058,9 +2050,8 @@ package final class WisprBootstrapper {
           // #4052: a meeting pass waiting for the switch to settle chooses its route now.
           meetingWakes.poke()
         },
-        warm: { [kernelDriver, whisperKernelDriver] backend in
-          await (backend == .whisper ? whisperKernelDriver : kernelDriver)
-            .ensureEngineWarm(reason: .engineSwap)
+        warm: { [drivers] backend in
+          await drivers.driver(for: backend).ensureEngineWarm(reason: .engineSwap)
         },
         // #1707 Phase 3 (§3.2, row 4) / #1741 Chunk 7: `startWarm()`'s
         // background convenience warm must never race recovery on the shared
@@ -2071,10 +2062,10 @@ package final class WisprBootstrapper {
         // unload the idle timer uses, then warms; the load's own plan (row A, A-fail, E19)
         // decides whether Ultra or v3 serves.
         isParakeetActivationOwed: { [parakeetUpgrade] in parakeetUpgrade.isActivationOwed },
-        activateParakeetUpgrade: { [parakeetUpgrade, asrManager, kernelDriver] in
+        activateParakeetUpgrade: { [parakeetUpgrade, asrManager, drivers] in
           guard parakeetUpgrade.beginOwedActivation() else { return }
           // An idle-unload timer firing mid-load would cancel the Ultra load it lands on.
-          kernelDriver.cancelPendingEngineUnload()
+          drivers.driver(for: .parakeet).cancelPendingEngineUnload()
           await asrManager.unloadModel()
           // The quiet gates exclude a live stream and recovery, the unload's only two
           // refusals. If v3 is somehow still resident, load nothing now: the marked
@@ -2085,7 +2076,7 @@ package final class WisprBootstrapper {
               level: .info, category: "Upgrade")
             return
           }
-          _ = await kernelDriver.ensureEngineWarm(reason: .engineSwap)
+          _ = await drivers.driver(for: .parakeet).ensureEngineWarm(reason: .engineSwap)
         }))
     parakeetUpgrade.onActivationOwed = { [weak engineCoordinator] in
       engineCoordinator?.poke(.parakeetUpgradeOwed)
@@ -2139,13 +2130,13 @@ package final class WisprBootstrapper {
     }
     // Rows 4/12/13/15/16/18 (via `ensureEngineWarm()`'s shared choke point) +
     // row 6 (the Whisper adapter) + row 21 (the owned
-    // `RecordingSessionKernel`'s `preWarm()`) — #1741 Chunk 9: `kernelDriver`
-    // and `whisperKernelDriver`, their owned kernels, and the Whisper
+    // `RecordingSessionKernel`'s `preWarm()`) — #1741 Chunk 9: every
+    // dictation driver, their owned kernels, and the Whisper
     // adapter all received the shared `engineMutationScope` directly at
     // THEIR OWN construction, via the factories above; no post-init
     // forwarding needed here anymore. §3.4's "active dictation ended" wake-up
     // cause still needs per-driver wiring.
-    for driver in [kernelDriver, whisperKernelDriver] {
+    for driver in drivers.all {
       driver.onDictationEndedForRecovery = { [weak recoveryCoordinator] in
         recoveryCoordinator?.requestRecoveryRecheck()
       }
@@ -2232,8 +2223,7 @@ package final class WisprBootstrapper {
         },
         isMeetingCapturing: { [meetingBox] in meetingBox.coordinator?.isCapturing ?? false }))
     let dictationLifecycleCoordinator = DictationLifecycleCoordinator(
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       recordingOverlay: recordingOverlay,
       hotkeyService: hotkeyService,
       settingsSync: settingsSync,
@@ -2265,8 +2255,7 @@ package final class WisprBootstrapper {
     let dictationRuntime = DictationRuntime(
       audioCapture: audioCapture,
       asrManager: asrManager,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       settings: settings,
       permissions: permissions,
       recordingOverlay: recordingOverlay,
@@ -2519,9 +2508,8 @@ package final class WisprBootstrapper {
     // counts from Start, before its claim. The word check's idle
     // timer asks a narrower question, work that uses THAT check (`inFlightWorkNeedsWordCheck`).
     let isWorkInFlight: @MainActor () -> Bool = {
-      [weak kernelDriver, weak whisperKernelDriver, weak engineLease] in
-      kernelDriver?.currentSessionConfig != nil
-        || whisperKernelDriver?.currentSessionConfig != nil
+      [weak drivers, weak engineLease] in
+      drivers?.all.contains { $0.currentSessionConfig != nil } == true
         || engineLease?.isBusy == true
         // An import is running from Start, including while it readies the engine before it claims
         // the lease (#3289 final review).
@@ -2544,14 +2532,12 @@ package final class WisprBootstrapper {
           checkerEligibility?.wordCheck?.isWantedForTelemetry ?? false
         )
       },
-      emit: { [asrManager, kernelDriver, whisperKernelDriver] sample in
+      emit: { [asrManager, drivers] sample in
         TelemetryService.shared.appIdleMemory(
           footprintMB: sample.footprintMB, minutesSinceLaunch: sample.minutesSinceLaunch,
           wordCheckLoaded: sample.wordCheckLoaded, wordCheckWanted: sample.wordCheckWanted,
           // #3546 §3.7 T1: the active engine's loaded model, nil when none is loaded.
-          model: asrManager.activeBackendType == .whisper
-            ? whisperKernelDriver.servingModelAttribution
-            : kernelDriver.servingModelAttribution)
+          model: drivers.driver(for: asrManager.activeBackendType).servingModelAttribution)
       })
     idleMemoryObserver.start()
     idleMemoryObserverForSettings = idleMemoryObserver
@@ -2573,8 +2559,7 @@ package final class WisprBootstrapper {
       aiAvailability: aiAvailability,
       audioCapture: audioCapture,
       asrManager: asrManager,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       setup: setup,
       dictationRuntime: dictationRuntime,
       dictationLifecycleCoordinator: dictationLifecycleCoordinator,
@@ -2607,14 +2592,14 @@ package final class WisprBootstrapper {
       // the app stopped it, so the next dictation is polished again.
       onRecordingStarted: {
         [
-          weak learnFromEdits, weak checkerEligibility, weak kernelDriver,
-          weak whisperKernelDriver, localPolishRuntimes, localPolishSleepIdle
+          weak learnFromEdits, weak checkerEligibility, weak drivers,
+          localPolishRuntimes, localPolishSleepIdle
         ] in
         learnFromEdits?.recordingStarted()
-        // The take's frozen provider (set at arming), never the mutable setting.
+        // The take's frozen provider (set at arming), never the mutable setting: the first
+        // driver, in roster order, with a take in flight.
         guard
-          let config = kernelDriver?.currentSessionConfig
-            ?? whisperKernelDriver?.currentSessionConfig
+          let config = drivers?.all.lazy.compactMap(\.currentSessionConfig).first
         else { return }
         checkerEligibility?.wordCheck?.recordingStarted(
           needsWordCheckForRecording: config.fixLearnedWords && settings.wordCorrectionEnabled
@@ -2756,14 +2741,11 @@ package final class WisprBootstrapper {
     // the adapters covers both engines rather than one of them twice.
     // Idempotent, so both are always touched rather than whichever looks
     // active.
-    let disarmEngineTimers: @MainActor () -> Void = { [kernelDriver, whisperKernelDriver] in
-      kernelDriver.cancelPendingEngineUnload()
-      whisperKernelDriver.cancelPendingEngineUnload()
+    let disarmEngineTimers: @MainActor () -> Void = { [drivers] in
+      for driver in drivers.all { driver.cancelPendingEngineUnload() }
     }
-    let rearmEngineTimers: @MainActor () -> Void = {
-      [kernelDriver, whisperKernelDriver, settings] in
-      kernelDriver.applyEngineUnloadPolicy(settings.modelUnloadPolicy)
-      whisperKernelDriver.applyEngineUnloadPolicy(settings.modelUnloadPolicy)
+    let rearmEngineTimers: @MainActor () -> Void = { [drivers, settings] in
+      for driver in drivers.all { driver.applyEngineUnloadPolicy(settings.modelUnloadPolicy) }
     }
     // #3973 C1: a press handed the engine by a meeting, then given back unused, re-arms them.
     dictationRuntime.onTurnGivenBackUnused(rearmEngineTimers)
@@ -2939,8 +2921,7 @@ package final class WisprBootstrapper {
       // The wizard's steps WRITE settings when the user picks, so freezing
       // settings here freezes exactly what the user chose on those screens.
       beginRun: {
-        [settings, customWordsPropagator, localPolishRuntimes, kernelDriver, whisperKernelDriver]
-        in
+        [settings, customWordsPropagator, localPolishRuntimes, drivers] in
         let snapshot = FileImportSettingsFreeze.snapshot(settings: settings)
         // #4353 D6: the list is captured here, with the settings, for the whole run.
         fileImportRunner.freeze(
@@ -2961,9 +2942,9 @@ package final class WisprBootstrapper {
         // #3546 §3.7 T1: the frozen engine's serving model, read at the same freeze.
         configuration.asrModel = FileImportSettingsFreeze.frozenASRModel(
           backend: configuration.backendType,
-          parakeetServing: kernelDriver.servingModelAttribution,
-          whisperServing: whisperKernelDriver.servingModelAttribution,
-          whisperValidated: whisperKernelDriver.requestedModelAttribution)
+          parakeetServing: drivers.driver(for: .parakeet).servingModelAttribution,
+          whisperServing: drivers.driver(for: .whisper).servingModelAttribution,
+          whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution)
         // #2772: **the import starts its OWN bundled polisher.**
         //
         // Since the import's polisher is chosen independently of dictation's, EG-1 can be
@@ -3063,14 +3044,11 @@ package final class WisprBootstrapper {
     // coordinator exists, so the closure can see it.
     checkerEligibility.wordCheck?.inFlightWorkNeedsWordCheck = {
       [
-        weak kernelDriver, weak whisperKernelDriver, weak fileImportCoordinator,
-        weak fileImportRunner
+        weak drivers, weak fileImportCoordinator, weak fileImportRunner
       ] in
       WordCheckRuntime.workNeedsWordCheck(
-        dictationProviders: [
-          kernelDriver?.currentSessionConfig, whisperKernelDriver?.currentSessionConfig,
-        ]
-        .compactMap { $0 }.filter(\.fixLearnedWords).map(\.llmProvider),
+        dictationProviders: (drivers?.all ?? []).compactMap(\.currentSessionConfig)
+          .filter(\.fixLearnedWords).map(\.llmProvider),
         importHoldsEngine: fileImportCoordinator?.isEngineHeld == true
           || transcriptRetranscriptionForGates?.isEngineHeld == true
           || historyRepolishForGates?.heldRun != nil,
@@ -3132,9 +3110,8 @@ package final class WisprBootstrapper {
             chatGPTPlan: chatGPTAccount.planFact)
         })
       // #3765: every closure reads the app's own owner at request time; none caches.
-      let driverFor: @MainActor (ASRBackendType) -> KernelDictationDriver = {
-        [kernelDriver, whisperKernelDriver] backend in
-        backend == .whisper ? whisperKernelDriver : kernelDriver
+      let driverFor: @MainActor (ASRBackendType) -> KernelDictationDriver = { [drivers] backend in
+        drivers.driver(for: backend)
       }
       let devControlDictation = DevControlDictation(
         launchID: UUID(),
@@ -3184,9 +3161,7 @@ package final class WisprBootstrapper {
           status: DevControlDispatcher.StatusSources(
             engineStatus: { [engineCoordinator] in engineCoordinator.status },
             isSwitching: { [engineCoordinator] in engineCoordinator.isSwitching },
-            driverState: { [kernelDriver, whisperKernelDriver] backend in
-              (backend == .whisper ? whisperKernelDriver : kernelDriver).state
-            },
+            driverState: { [drivers] backend in drivers.driver(for: backend).state },
             parakeetDelivery: { [modelDelivery] in modelDelivery.parakeetState },
             whisperSetup: { [setup] in setup.whisperSetup.setupState },
             isFileImportRunning: { [fileImportCoordinator] in fileImportCoordinator.isRunning },
@@ -3710,7 +3685,7 @@ package final class WisprBootstrapper {
     // #4287 PR 3: both live dictation polish steps skip polish while a summary call runs on
     // the same local engine. File import, re-polish and recovery build their own steps and
     // keep the default (never skip).
-    for polishStep in [kernelDriver.llmPolish, whisperKernelDriver.llmPolish] {
+    for polishStep in drivers.all.map(\.llmPolish) {
       // #4319: an EG-1 summary holds the server for its whole attempt, between calls too.
       polishStep.runningLocalSummary = {
         [weak summaries = meetingCoordinator.summaries, localPolishRuntimes] in
@@ -4144,14 +4119,12 @@ package final class WisprBootstrapper {
           after: outcome, dataLossDisclosureScheduled: mayOfferCard == false,
           translation: translation)
       })
-    kernelDriver.polishSetupHooks = polishSetupTakeHooks
-    whisperKernelDriver.polishSetupHooks = polishSetupTakeHooks
+    for driver in drivers.all { driver.polishSetupHooks = polishSetupTakeHooks }
     // #4353 D6: each take reads the cloud model list once, at its start.
     let captureCloudModelList: @MainActor () -> CloudModelList? = { [cloudModelList] in
       cloudModelList.snapshot?.list
     }
-    kernelDriver.captureCloudModelList = captureCloudModelList
-    whisperKernelDriver.captureCloudModelList = captureCloudModelList
+    for driver in drivers.all { driver.captureCloudModelList = captureCloudModelList }
     self.polishSetup = PolishSetupWiring(
       savedKeyPresence: savedKeyPresence, monitor: polishSetupMonitor, card: polishSetupCard,
       summary: SummarySetupMonitorHolder(monitor: summarySetupMonitor),
@@ -4246,13 +4219,12 @@ package final class WisprBootstrapper {
     // shared). With those refused, the dictation engine is the only resident copy left.
     speechModels.parakeetRemoval.refusal = {
       [
-        weak kernelDriver, weak whisperKernelDriver, weak engineCoordinator, weak engineLease,
+        weak drivers, weak engineCoordinator, weak engineLease,
         liveRecordingState, weak recoveryCoordinator, weak diagnosticsCoordinator,
         meetingIsActive
       ] in
       let busy =
-        kernelDriver?.currentSessionConfig != nil
-        || whisperKernelDriver?.currentSessionConfig != nil
+        drivers?.all.contains { $0.currentSessionConfig != nil } == true
         || (engineCoordinator?.isMintingAnySession ?? true)
         || (engineCoordinator?.isSwitching ?? true)
         || liveRecordingState.isDictationActive
@@ -4267,10 +4239,10 @@ package final class WisprBootstrapper {
     speechModels.parakeetRemoval.settleLoad = { [concreteASRManager] in
       await concreteASRManager.awaitInFlightLoad()
     }
-    speechModels.parakeetRemoval.unloadForRemoval = { [weak kernelDriver, asrManager] in
+    speechModels.parakeetRemoval.unloadForRemoval = { [weak drivers, asrManager] in
       // The idle-unload timer must not race the unload; the same order as the Ultra
       // activation's unload.
-      kernelDriver?.cancelPendingEngineUnload()
+      drivers?.driver(for: .parakeet).cancelPendingEngineUnload()
       await asrManager.unloadModel()
       // Freed only when no Parakeet model stays loaded (an unload refused mid-stream).
       return !(asrManager.activeBackendType == .parakeet && asrManager.isModelLoaded)
@@ -4776,7 +4748,9 @@ extension WisprBootstrapper {
     unparkWhisper: () async -> Void,
     log: (String) async -> Void
   ) async {
-    if activeBackend() == .whisper, backend != .whisper {
+    // Exhaustive (#5414): a new engine must say here whether it parks before it is replaced.
+    switch activeBackend() {
+    case .whisper where backend != .whisper:
       if let receipt = await parkWhisper() {
         await log(
           "Whisper model released for engine switch freed=\(receipt.freed) "
@@ -4784,6 +4758,8 @@ extension WisprBootstrapper {
       } else {
         await log("Whisper model release for engine switch: no Whisper engine to park")
       }
+    case .whisper, .parakeet:
+      break
     }
     await switchManager(backend)
     if backend == .whisper, activeBackend() == .whisper {

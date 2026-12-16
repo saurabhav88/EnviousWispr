@@ -113,15 +113,18 @@ struct ActiveEngineOperation {
     afterLoadForTesting: (@MainActor () async -> Void)? = nil
   ) -> ActiveEngineOperation {
     let readiness: @MainActor () async -> Bool = {
-      asrManager.activeBackendType == .whisper
-        ? await whisperBackend.isReady : asrManager.isModelLoaded
+      switch asrManager.activeBackendType {
+      case .whisper: return await whisperBackend.isReady
+      case .parakeet: return asrManager.isModelLoaded
+      }
     }
     var operation = ActiveEngineOperation(
       isLoaded: readiness,
       load: {
-        if asrManager.activeBackendType == .whisper {
+        switch asrManager.activeBackendType {
+        case .whisper:
           try await whisperBackend.prepare()
-        } else {
+        case .parakeet:
           // #3546: every Parakeet load here runs the same load and failure
           // sequence a warm-up does. A pending selection settles first (A-fail,
           // E19, bounded repair); a frozen reload keeps the identity already
@@ -147,12 +150,14 @@ struct ActiveEngineOperation {
         guard ready else { throw ASREngineNotReadyAfterLoadError() }
       },
       transcribe: { samples, options, onInferenceEntered in
-        if asrManager.activeBackendType == .whisper {
+        switch asrManager.activeBackendType {
+        case .whisper:
           return try await whisperBackend.transcribe(
             audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
+        case .parakeet:
+          return try await asrManager.transcribe(
+            audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
         }
-        return try await asrManager.transcribe(
-          audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
       },
       hardCancel: {
         // Mirrors load/transcribe's routing. Whisper's `unload()` supersedes
@@ -160,9 +165,10 @@ struct ActiveEngineOperation {
         // recovery `prepare()` aborts instead of blocking dictation until the
         // model finishes loading (Codex 2b-r2 P1). Engine switches defer while
         // recovery replays, so the routing read here is stable.
-        if asrManager.activeBackendType == .whisper {
+        switch asrManager.activeBackendType {
+        case .whisper:
           await whisperBackend.unload()
-        } else {
+        case .parakeet:
           asrManager.cancelInFlightLoad()
         }
       })
@@ -171,13 +177,14 @@ struct ActiveEngineOperation {
     // `ASRManager.transcribe` does for its own backends); every other engine goes through
     // the manager, which installs it per call.
     operation.setTranscriptionProgressObserver = { observer in
-      if asrManager.activeBackendType == .whisper {
+      switch asrManager.activeBackendType {
+      case .whisper:
         var hopped: (@Sendable (Double) -> Void)? = nil
         if let observer {
           hopped = { @Sendable fraction in Task { @MainActor in observer(fraction) } }
         }
         await whisperBackend.setTranscriptionProgressObserver(hopped)
-      } else {
+      case .parakeet:
         asrManager.onTranscriptionProgress = observer
       }
     }

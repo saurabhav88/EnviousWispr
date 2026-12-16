@@ -94,7 +94,7 @@ struct SmartInsertionSettingRoutingTests {
     // owners makes a future live-sync addition fail here rather than silently
     // altering an in-flight dictation.
     for forbidden in [
-      "settings.smartInsertion", "kernelDriver", "whisperKernelDriver", "audioCapture",
+      "settings.smartInsertion", "drivers", "audioCapture",
       "hotkeyService",
     ] {
       #expect(

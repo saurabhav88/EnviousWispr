@@ -25,8 +25,6 @@ struct WedgeRecoveryRouterTests {
 
     let router = WedgeRecoveryRouter(
       audioCapture: audio,
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
       isCurrentSession: { _ in true },
       resolveActiveTelemetryTarget: { nil }
     )
@@ -50,8 +48,6 @@ struct WedgeRecoveryRouterTests {
 
     let router = WedgeRecoveryRouter(
       audioCapture: audio,
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
       isCurrentSession: { sessionID in
         sessionFilterCalls.append(sessionID)
         return false  // always stale
@@ -83,8 +79,6 @@ struct WedgeRecoveryRouterTests {
 
     let router = WedgeRecoveryRouter(
       audioCapture: audio,
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
       isCurrentSession: { _ in true },
       resolveActiveTelemetryTarget: {
         resolverCallCount += 1

@@ -1063,11 +1063,13 @@ def test_the_host_marker_is_emitted_with_a_real_window_number():
     boot = BOOTSTRAPPER.read_text()
     for label, anchor, backend, driver in (
         ("Whisper preloadAction",
-         "preloadAction: { [weak whisperKernelDriver] in",
-         "whisper", "whisperKernelDriver"),
+         "preloadAction: { [weak drivers] in",
+         "whisper", "drivers?.driver(for: .whisper)"),
+        # #5414: anchored on the launch warm itself; the onboarding-completion Task above it
+        # has the same capture list and no marker.
         ("parakeet launch Task",
-         "Task { [weak kernelDriver] in",
-         "parakeet", "kernelDriver"),
+         "_ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .launch)",
+         "parakeet", "drivers?.driver(for: .parakeet)"),
     ):
         start = boot.find(anchor)
         if start < 0:
@@ -1077,7 +1079,7 @@ def test_the_host_marker_is_emitted_with_a_real_window_number():
         required_block = "\n".join((
             f"          if settings.selectedBackend == .{backend},",
             f"            asrManager.activeBackendType == .{backend},",
-            f"            {driver}?.engineReadiness == .ready",
+            f"            {driver}.engineReadiness == .ready",
             "          {",
             "            OverlayFirstRenderMarkers.emitEngineReadyOnce()",
             "          }",

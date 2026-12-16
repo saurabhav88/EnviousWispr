@@ -70,8 +70,7 @@ import Testing
       }
       return DebugFaultEndpoint(
         audioCapture: audioCapture,
-        kernelDriver: makeDriver(),
-        whisperKernelDriver: makeDriver(),
+        drivers: DictationDriverRoster(parakeet: makeDriver(), whisper: makeDriver()),
         activeBackend: { .parakeet })
     }
 
