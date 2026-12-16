@@ -22,7 +22,7 @@ const faqs = [
   },
   {
     "q": "Does EnviousWispr work offline?",
-    "a": "Transcription runs entirely on-device and works without internet. AI polish requires an LLM; you can use a local model for fully offline operation or bring your own API key for a cloud provider."
+    "a": "Transcription runs entirely on-device and works without internet. AI polish requires an LLM; you can use a local model for fully offline operation or connect a cloud provider with your own API key or, for OpenAI, your ChatGPT plan."
   },
   {
     "q": "Will my audio be used for training?",
@@ -38,7 +38,7 @@ const faqs = [
   },
   {
     "q": "Does EnviousWispr use the cloud at all?",
-    "a": "Transcription is always on-device. If you choose a cloud AI provider (OpenAI, Gemini, or Claude), only text is sent, using your own API key: the transcript for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary. You can also use a local model for fully offline operation. The choice is yours."
+    "a": "Transcription is always on-device. If you choose a cloud AI provider (OpenAI, Gemini, or Claude), only text is sent, using your own API key or, for OpenAI, your ChatGPT plan: the transcript and cleanup instructions for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary. You can also use a local model for fully offline operation. The choice is yours."
   },
   {
     "q": "Is there a free alternative to WisprFlow?",
@@ -330,12 +330,12 @@ const faqs = [
           </tr>
           <tr>
             <td>Audio leaves your Mac</td>
-            <td><span class="table-check">Never.</span> Audio stays on your Mac. If you choose a cloud AI provider, only text is sent: the transcript for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary.</td>
+            <td><span class="table-check">Never.</span> Audio stays on your Mac. If you choose a cloud AI provider, only text is sent: the transcript and cleanup instructions for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary.</td>
             <td>Yes, audio uploaded for transcription</td>
           </tr>
           <tr>
             <td>Offline AI polish</td>
-            <td><span class="table-highlight">Yes.</span> Transcription + AI polish can both run fully offline via EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence (macOS 26+). Cloud options (OpenAI, Gemini, Claude) available with your own key.</td>
+            <td><span class="table-highlight">Yes.</span> Transcription + AI polish can both run fully offline via EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence (macOS 26+). Cloud options available: OpenAI with your ChatGPT plan or your own key, Gemini and Claude with your own key.</td>
             <td><span class="table-cross">No.</span> Requires internet for both transcription and AI editing.</td>
           </tr>
           <tr>
@@ -375,7 +375,7 @@ const faqs = [
           </tr>
           <tr>
             <td>Writing style control</td>
-            <td>Voice-preserving AI polish across seven engines (EG-1, S1-mini by Superwhisper, Ollama on-device; Apple Intelligence on-device, macOS 26+; OpenAI, Gemini, Claude with your own key).</td>
+            <td>Voice-preserving AI polish across seven engines (EG-1, S1-mini by Superwhisper, Ollama on-device; Apple Intelligence on-device, macOS 26+; OpenAI with your ChatGPT plan or your own key; Gemini and Claude with your own key).</td>
             <td>Auto-adjusts tone per app (English, desktop only).</td>
           </tr>
           <tr>
@@ -493,7 +493,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">🔑</div>
         <div class="advantage-title">Your choice of AI polish</div>
-        <p class="advantage-desc">EG-1, S1-mini by Superwhisper, and Ollama run entirely on-device, and so does Apple Intelligence on macOS 26+. Want cloud speed? Bring your own OpenAI, Gemini, or Claude key. You control which services touch your text, if any.</p>
+        <p class="advantage-desc">EG-1, S1-mini by Superwhisper, and Ollama run entirely on-device, and so does Apple Intelligence on macOS 26+. Want a cloud model? Use OpenAI with your ChatGPT plan, or bring your own OpenAI, Gemini, or Claude key. You control which services touch your text, if any.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">📖</div>
@@ -528,7 +528,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>AI polish runs locally or with your own API key. If you use a cloud provider, only the text transcript is sent; you control the key.</div>
+          <div>AI polish runs locally or with a cloud provider you connect yourself, using your own API key or, for OpenAI, your ChatGPT plan. With a cloud provider, text is sent, never audio.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>

@@ -42,13 +42,13 @@
       ]
     },
     {
-      "title": "Cloud models (BYOK)",
-      "note": "Your provider account or API key. No EnviousWispr markup or subscription. Provider charges may apply.",
+      "title": "Cloud models",
+      "note": "Your ChatGPT plan, provider account or API key. No EnviousWispr markup or subscription. Provider charges may apply.",
       "tone": "cloud",
       "items": [
         [
           "OpenAI",
-          "Choose an available OpenAI model with your API key. Text goes directly to OpenAI."
+          "Use your ChatGPT Plus or Pro plan, or your own API key. Text goes directly to OpenAI."
         ],
         ["Anthropic Claude", "Polish with a Claude model under your own Anthropic API key."],
         [

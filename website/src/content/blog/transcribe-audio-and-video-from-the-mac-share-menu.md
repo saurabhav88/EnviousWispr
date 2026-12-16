@@ -16,7 +16,7 @@ faqs:
   - question: "Which files can I share to EnviousWispr?"
     answer: "One audio or video file at a time: M4A, MP3, WAV, AIFF, CAF, MP4, QuickTime MOV or FLAC."
   - question: "Is my recording uploaded?"
-    answer: "No. The audio is transcribed on your Mac, and your original file is not changed. If you choose a cloud polisher with your own key, the transcript, cleanup instructions and any custom words it needs go to that provider; the audio stays on your Mac."
+    answer: "No. The audio is transcribed on your Mac, and your original file is not changed. If you choose a cloud polisher, the transcript and cleanup instructions go to that provider; the audio stays on your Mac."
 ---
 
 You recorded a voice memo, a lecture, or a client call, and now you want it as text. Before, that meant opening EnviousWispr and finding the file. In EnviousWispr 2.6.1, you can start from the file itself.
@@ -35,7 +35,7 @@ Share one file at a time in any of these formats: M4A, MP3, WAV, AIFF, CAF, MP4,
 
 ## What stays private
 
-EnviousWispr transcribes the audio on your Mac and does not change your original file. If you pick an on-device polisher like EG-1, everything stays on your machine. If you pick a cloud polisher, such as your own OpenAI, Gemini or Claude key or a hosted Ollama model, the transcript, cleanup instructions and any custom words it needs go to that provider. The audio never does.
+EnviousWispr transcribes the audio on your Mac and does not change your original file. If you pick an on-device polisher like EG-1, everything stays on your machine. If you pick a cloud polisher, such as OpenAI, Gemini, Claude or a hosted Ollama model, the transcript and cleanup instructions go to that provider. The audio never does.
 
 ## Two small things to know
 

@@ -6,7 +6,7 @@ section: "AI Polish Issues"
 order: 6
 keywords: ["apple intelligence missing", "apple intelligence greyed out", "cant use apple intelligence", "not available", "unavailable", "why cant i pick apple", "polish does nothing", "macos 15 apple intelligence"]
 related: ["apple-intelligence-setup", "system-requirements"]
-updated: 2026-10-30
+updated: 2026-12-15
 deflection: "can_resolve"
 ---
 Apple Intelligence polish needs macOS 26 or later, on a Mac that supports Apple Intelligence. Dictation keeps working normally when it is unavailable. Below macOS 26, the AI step is skipped and you get your cleaned-up text without AI polish. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **Settings** > **AI Polish**. To keep AI polish, choose EG-1 or another option.
@@ -24,4 +24,4 @@ Open **Settings** > **AI Polish** and select **Apple Intelligence**. EnviousWisp
 
 ### What can I use instead of Apple Intelligence?
 
-Pick EG-1, S1-mini, or an Ollama model you downloaded to polish your dictation text on your Mac. Or enter your own API key for OpenAI, Gemini, or Claude, which sends your text to that company. Compare them in [_Choosing an AI Provider_](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
+Pick EG-1, S1-mini, or an Ollama model you downloaded to polish your dictation text on your Mac. Or connect OpenAI, with your ChatGPT plan or an API key, or Gemini or Claude with your own API key. Those send your text to that company. Compare them in [_Choosing an AI Provider_](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).

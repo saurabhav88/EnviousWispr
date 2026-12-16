@@ -30,7 +30,7 @@ const faqs = [
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
-    "a": "Yes. After the one-time model download, transcription runs entirely on-device with no internet required. AI polish can also run offline using EG-1 (our own model, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama with a local model. Cloud providers like OpenAI, Claude, or Gemini are optional and require your own API key."
+    "a": "Yes. After the one-time model download, transcription runs entirely on-device with no internet required. AI polish can also run offline using EG-1 (our own model, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama with a local model. Cloud providers are optional: OpenAI with your ChatGPT plan or your own API key, and Claude or Gemini with your own API key."
   },
   {
     "q": "Is EnviousWispr open source like Handy?",
@@ -351,7 +351,7 @@ const faqs = [
           </tr>
           <tr>
             <td>AI polish (cleanup after transcription)</td>
-            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Apple Intelligence, or a local Ollama model on-device;</span> OpenAI, Claude, or Gemini with your own key, or Ollama's hosted models with your Ollama sign-in</td>
+            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Apple Intelligence, or a local Ollama model on-device;</span> OpenAI with your ChatGPT plan or your own key, Claude or Gemini with your own key, or Ollama's hosted models with your Ollama sign-in</td>
             <td><span class="table-check">Yes</span>: OpenAI, OpenRouter, Anthropic, Groq, Cerebras, Apple Intelligence, Custom, Z.AI, or AWS Bedrock through Mantle</td>
           </tr>
           <tr>
@@ -509,7 +509,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>AI polish runs locally by default (EG-1, S1-mini by Superwhisper, Apple Intelligence, or a downloaded Ollama model). If you choose a cloud provider instead (your own key for OpenAI, Claude, or Gemini, or your Ollama sign-in for Ollama's hosted models), your transcript, custom words, and the app you're dictating into are sent. Audio is never sent, either way.</div>
+          <div>AI polish runs locally by default (EG-1, S1-mini by Superwhisper, Apple Intelligence, or a downloaded Ollama model). If you choose a cloud provider instead (your own key for OpenAI, Claude, or Gemini, your ChatGPT plan for OpenAI, or your Ollama sign-in for Ollama's hosted models), your transcript, custom words, and the app you're dictating into are sent. Audio is never sent, either way.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>

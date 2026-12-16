@@ -30,7 +30,7 @@ const faqs = [
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
-    "a": "Yes. After the one-time model download, transcription runs entirely on-device with no internet required. AI polish can also run offline using EG-1 (our own model, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama with a local model. Cloud AI providers like OpenAI, Gemini, or Claude are optional and require your own API key."
+    "a": "Yes. After the one-time model download, transcription runs entirely on-device with no internet required. AI polish can also run offline using EG-1 (our own model, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama with a local model. Cloud AI providers are optional: OpenAI with your ChatGPT plan or your own API key, and Gemini or Claude with your own API key."
   },
   {
     "q": "Does Superwhisper have offline AI polish?",
@@ -339,7 +339,7 @@ const faqs = [
           </tr>
           <tr>
             <td>AI polish</td>
-            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Ollama on-device, Apple Intelligence</span> on-device (macOS 26+); OpenAI, Gemini, or Claude with your own key</td>
+            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Ollama on-device, Apple Intelligence</span> on-device (macOS 26+); OpenAI with your ChatGPT plan or your own key, Gemini or Claude with your own key</td>
             <td>Cloud AI via GPT-5, Claude, Llama 4, Grok, Gemini, Ministral (requires Pro); or S1-mini on-device for basic cleanup (experimental, free)</td>
           </tr>
           <tr>
@@ -482,7 +482,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">🔑</div>
         <div class="advantage-title">Your choice of AI polish</div>
-        <p class="advantage-desc">EG-1, S1-mini by Superwhisper, and Ollama run entirely on-device, and so does Apple Intelligence on macOS 26+. Want cloud speed? Bring your own OpenAI, Gemini, or Claude key. You control which services touch your text. Superwhisper's cloud AI requires a Pro subscription.</p>
+        <p class="advantage-desc">EG-1, S1-mini by Superwhisper, and Ollama run entirely on-device, and so does Apple Intelligence on macOS 26+. Want a cloud model? Use OpenAI with your ChatGPT plan, or bring your own OpenAI, Gemini, or Claude key. You control which services touch your text. Superwhisper's cloud AI requires a Pro subscription.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">📖</div>
@@ -517,7 +517,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>AI polish runs locally (EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence on macOS 26+) or with your own API key. If you use a cloud provider, only the text transcript is sent; you control the key.</div>
+          <div>AI polish runs locally (EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence on macOS 26+) or with a cloud provider you connect yourself, using your own API key or, for OpenAI, your ChatGPT plan. With a cloud provider, text is sent, never audio.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>

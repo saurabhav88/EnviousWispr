@@ -6,7 +6,7 @@ section: "Recording"
 order: 6
 keywords: ["escape recovery", "cancelled by mistake", "i cancelled by accident", "get my dictation back", "undo cancel", "recover a cancelled recording", "keep a cancelled recording", "pressed escape by mistake", "lost what i said", "accidental cancel", "dictation cancelled", "undo button", "deleted in 23h", "cancelled recording disappeared"]
 related: ["canceling-a-recording", "transcript-history"]
-updated: 2026-10-04
+updated: 2026-12-15
 deflection: "can_resolve"
 ---
 Escape Recovery keeps a recording when you cancel it with your cancel keybind, instead of throwing it away. It is on from the start. If you cancelled by mistake, press **Undo** on the **Dictation cancelled** notice, or find the text in your History.
@@ -24,7 +24,7 @@ If you miss the notice, the text is waiting in **Settings** > **History** for 24
 Your cancel keybind, Escape by default, still stops the recording. Instead of discarding it, EnviousWispr transcribes and polishes it the way it would any dictation, then holds the text rather than pasting it.
 
 - **A new recording cannot start until it finishes**, the same as after any dictation. How long that takes depends on how much you said, which speech engine you use, and which AI polish you chose. No recording length is refused.
-- **AI polish runs as usual.** If you picked a cloud provider and added your own key, that polish uses your key and counts towards your usage with that company, exactly as it does for a normal dictation.
+- **AI polish runs as usual.** If you picked a cloud provider, that polish uses your own account with that company, such as your API key, ChatGPT plan or Ollama sign-in, and counts towards your usage, as it does for a normal dictation. **Faster polish** is not used, even if it is on.
 
 In Push to Talk, three quick presses of your recording keybind cancel a hands-free recording. Escape Recovery treats that as your cancel keybind and keeps the recording too.
 
@@ -61,4 +61,4 @@ Cancelled dictations are left out of search and out of your dictation counts unt
 
 ### Where the audio and text go
 
-The audio is deleted once the text is saved, exactly as it is after a normal dictation, and it never leaves your Mac. If you use a cloud provider for AI polish, the text is sent to that provider under your own key in the usual way. Envious Labs receives neither.
+The audio is deleted once the text is saved, exactly as it is after a normal dictation, and it never leaves your Mac. If you use a cloud provider for AI polish, the text is sent to that provider under your own account in the usual way. Envious Labs receives neither.

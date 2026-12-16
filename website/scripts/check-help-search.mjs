@@ -57,6 +57,8 @@ const ADVERSARIAL = [
   ['extra space before my text', 'how-text-gets-pasted-into-your-app', ['paste-not-working']],
   ['set up apple intelligence', 'apple-intelligence-setup', ['apple-intelligence-not-available']],
   ['apple intelligence greyed out', 'apple-intelligence-not-available', ['apple-intelligence-setup']],
+  ['use my chatgpt subscription', 'using-your-chatgpt-plan-for-ai-polish', ['api-key-security']],
+  ['sign in with chatgpt', 'using-your-chatgpt-plan-for-ai-polish', ['api-key-security']],
   ['is my text sent to openai', 'ai-polish-and-cloud-data', ['api-key-security', 'privacy-overview']],
   ['change my hotkey', 'customizing-your-keybind', ['push-to-talk-mode', 'toggle-mode']],
   ['change my keybind', 'customizing-your-keybind', ['push-to-talk-mode', 'toggle-mode']],
