@@ -60,8 +60,7 @@
         backend: { asr.activeBackendType.rawValue }
       )
       let finalizer = RecordingFinalizer(
-        kernelDriver: pipeline,
-        whisperKernelDriver: whisperKernelDriver,
+        drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
         asrManager: asr,
         recordingOverlay: overlay,
         heartControlRecovery: hcr,

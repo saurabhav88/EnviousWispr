@@ -12,8 +12,7 @@ import Foundation
 /// see #195 plan for the full frozen/live classification.
 @MainActor
 final class PipelineSettingsSync {
-  private let kernelDriver: KernelDictationDriver
-  private let whisperKernelDriver: KernelDictationDriver
+  private let drivers: DictationDriverRoster
   private let audioCapture: any AudioCaptureInterface
   private let asrManager: any ASRManagerInterface
   private let hotkeyService: HotkeyService
@@ -81,7 +80,7 @@ final class PipelineSettingsSync {
   ///
   /// Shaped as an optional OVERRIDE rather than a defaulted closure (the shape
   /// `LLMPolishStep.evictOllamaModel` uses) because the production default
-  /// needs `self.kernelDriver`, and a stored property cannot reference `self`
+  /// needs `self.drivers`, and a stored property cannot reference `self`
   /// in its own initializer. The alternative — a no-op default reassigned in
   /// `init` — would leave a closure that silently disables eviction for any
   /// future initializer that forgot to overwrite it.
@@ -113,8 +112,7 @@ final class PipelineSettingsSync {
   private let cloudModelList: @MainActor () -> CloudModelList?
 
   init(
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     audioCapture: any AudioCaptureInterface,
     asrManager: any ASRManagerInterface,
     hotkeyService: HotkeyService,
@@ -177,8 +175,7 @@ final class PipelineSettingsSync {
     self.importPinnedOllamaModel = importPinnedOllamaModel
     self.summaryPinnedOllamaModel = summaryPinnedOllamaModel
     self.summaryOllamaDemand = summaryOllamaDemand
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.audioCapture = audioCapture
     self.asrManager = asrManager
     self.hotkeyService = hotkeyService
@@ -221,8 +218,9 @@ final class PipelineSettingsSync {
     (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)?
 
   private func syncEGOneLearnedWordChecker() {
-    kernelDriver.learnedWordCheck.selectionProvider = checkerSelectionProvider
-    whisperKernelDriver.learnedWordCheck.selectionProvider = checkerSelectionProvider
+    for driver in drivers.all {
+      driver.learnedWordCheck.selectionProvider = checkerSelectionProvider
+    }
   }
 
   /// Seed live-mutable subsystems. Per-recording values are captured fresh
@@ -233,18 +231,14 @@ final class PipelineSettingsSync {
   func applyInitialSettings(_ settings: SettingsManager) {
     syncPolishDiagnosticSelection(settings)
     syncEGOneLearnedWordChecker()
-    kernelDriver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
-    kernelDriver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
-    kernelDriver.emojiFormatter.emojiFormatterEnabled = settings.emojiFormatterEnabled
-    whisperKernelDriver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
-    kernelDriver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
-    whisperKernelDriver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
-    whisperKernelDriver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
-    whisperKernelDriver.emojiFormatter.emojiFormatterEnabled = settings.emojiFormatterEnabled
-    kernelDriver.spokenPunctuation = settings.spokenPunctuation
-    whisperKernelDriver.spokenPunctuation = settings.spokenPunctuation
-    kernelDriver.casualModeEnabled = settings.casualModeEnabled
-    whisperKernelDriver.casualModeEnabled = settings.casualModeEnabled
+    for driver in drivers.all {
+      driver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
+      driver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
+      driver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
+      driver.emojiFormatter.emojiFormatterEnabled = settings.emojiFormatterEnabled
+      driver.spokenPunctuation = settings.spokenPunctuation
+      driver.casualModeEnabled = settings.casualModeEnabled
+    }
 
     audioCapture.selectedInputDeviceUID = settings.selectedInputDeviceUID
     audioCapture.preferredInputDeviceIDOverride = settings.preferredInputDeviceIDOverride
@@ -415,28 +409,30 @@ final class PipelineSettingsSync {
       // changes only when the reconciliation goes through, so nothing relaunches under a pin.
       reconcileLocalPolishUnloadPolicy(settings: settings)
     case .emojiFormatterEnabled:
-      kernelDriver.emojiFormatter.emojiFormatterEnabled = settings.emojiFormatterEnabled
-      whisperKernelDriver.emojiFormatter.emojiFormatterEnabled = settings.emojiFormatterEnabled
+      for driver in drivers.all {
+        driver.emojiFormatter.emojiFormatterEnabled = settings.emojiFormatterEnabled
+      }
     case .wordCorrectionEnabled:
-      kernelDriver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
-      whisperKernelDriver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
-      kernelDriver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
-      whisperKernelDriver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
+      for driver in drivers.all {
+        driver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
+      }
+      for driver in drivers.all {
+        driver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
+      }
       onWordCheckInputsChanged()
     case .fillerRemovalEnabled:
-      kernelDriver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
-      whisperKernelDriver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
+      for driver in drivers.all {
+        driver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
+      }
     case .spokenPunctuation:
       // Live-mutable, matching its three Cleanup siblings above. A take already in
       // text processing keeps the value it started with (the step snapshots before
       // its actor hop); the next take uses the new value.
-      kernelDriver.spokenPunctuation = settings.spokenPunctuation
-      whisperKernelDriver.spokenPunctuation = settings.spokenPunctuation
+      for driver in drivers.all { driver.spokenPunctuation = settings.spokenPunctuation }
     case .casualModeEnabled:
       // #3737: live-mutable; a change also affects an in-flight take
       // if its Casual Ending step has not run yet.
-      kernelDriver.casualModeEnabled = settings.casualModeEnabled
-      whisperKernelDriver.casualModeEnabled = settings.casualModeEnabled
+      for driver in drivers.all { driver.casualModeEnabled = settings.casualModeEnabled }
     case .isDebugModeEnabled:
       Task { await AppLogger.shared.setDebugMode(settings.isDebugModeEnabled) }
     case .debugLogLevel:
@@ -716,9 +712,9 @@ final class PipelineSettingsSync {
   /// #1386 PR-2c: true while a Whisper dictation session is in flight —
   /// the Remove refusal's one read (a session-state READ, not an engine
   /// write; L7 untouched). Same authority pattern as the EG-1 twin below:
-  /// this class owns both drivers, so it owns the read.
+  /// this class owns the drivers, so it owns the read.
   func isWhisperDictationInFlight() -> Bool {
-    whisperKernelDriver.currentSessionConfig != nil
+    drivers.driver(for: .whisper).currentSessionConfig != nil
   }
 
   /// #2649: which LOCAL engine an in-flight recording froze, if any.
@@ -737,7 +733,7 @@ final class PipelineSettingsSync {
     if let imported = importPinnedLocalModel() { return imported }
     // #4319: an EnviousMeet summary is a fourth holder, with no session config either.
     if let summarized = summaryPinnedLocalModel() { return summarized }
-    for cfg in [kernelDriver.currentSessionConfig, whisperKernelDriver.currentSessionConfig] {
+    for cfg in drivers.all.map(\.currentSessionConfig) {
       // #2651: the optional is unwrapped BEFORE the switch, so `.none` means
       // `LLMProvider.none` and nothing else. Matching on `cfg?.llmProvider`
       // directly makes `.none` read as `Optional.none`, which leaves the
@@ -935,7 +931,8 @@ final class PipelineSettingsSync {
       evictionScheduler(model)
       return
     }
-    let polishStep = kernelDriver.llmPolish
+    // Any driver's step can evict; the Parakeet driver's is the one this always used.
+    let polishStep = drivers.driver(for: .parakeet).llmPolish
     Task { [polishStep, model] in
       await polishStep.evictPreviousOllamaModel(model)
     }
@@ -1000,7 +997,7 @@ final class PipelineSettingsSync {
     if importPinnedOllamaModel().map(Self.canonical) == target { return true }
     // #4287: a running local meeting summary call is the fourth.
     if summaryPinnedOllamaModel().map(Self.canonical) == target { return true }
-    for cfg in [kernelDriver.currentSessionConfig, whisperKernelDriver.currentSessionConfig] {
+    for cfg in drivers.all.map(\.currentSessionConfig) {
       guard let cfg else { continue }
       if cfg.llmProvider == .ollama && Self.canonical(cfg.llmModel) == target {
         return true
@@ -1023,8 +1020,7 @@ final class PipelineSettingsSync {
   /// changes the settings but not a take that already started, so that take keeps its classifier.
   func outputClassifierIsNeeded(settings: SettingsManager) -> Bool {
     if recoveriesNeedingOutputClassifier > 0 { return true }
-    let inFlight = [kernelDriver.currentSessionConfig, whisperKernelDriver.currentSessionConfig]
-      .compactMap { $0?.llmProvider }
+    let inFlight = drivers.all.compactMap { $0.currentSessionConfig?.llmProvider }
     let providers =
       [settings.llmProvider, settings.effectiveFileImportLLMProvider] + inFlight
       + [importPinnedPolishProvider()].compactMap { $0 }

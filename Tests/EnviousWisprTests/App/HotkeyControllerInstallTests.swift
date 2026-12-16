@@ -53,8 +53,7 @@ import Testing
       microphoneReader: { .authorized }, flagStore: TestDefaults.permissionFlags())
     let hotkey = HotkeyService(effects: effects, stickyKeysReader: stickyKeysReader)
     let settingsSync = PipelineSettingsSync(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       audioCapture: audio,
       asrManager: asr,
       hotkeyService: hotkey, cloudModelList: { nil },
@@ -81,8 +80,7 @@ import Testing
     let pendingRequests = PendingDictationRequests(
       access: engineAdmission, log: { turnLog.append($0) })
     let finalizer = RecordingFinalizer(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       asrManager: asr,
       recordingOverlay: overlay,
       heartControlRecovery: hcr,
@@ -94,8 +92,7 @@ import Testing
     let starter = RecordingStarter(
       audioCapture: audio,
       asrManager: asr,
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       settings: settings,
       permissions: permissions,
       recordingOverlay: overlay,

@@ -724,10 +724,11 @@ import Testing
         directory: TestTemporaryDirectory.url.appendingPathComponent(
           "permissions-menubar-\(UUID().uuidString)"))
       let liveRecordingState = LiveRecordingState(
-        kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(
-          audioCapture: audioCapture, asrManager: asrManager, store: store),
-        whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(
-          audioCapture: audioCapture, store: store),
+        drivers: DictationDriverRoster(
+          parakeet: DictationRuntimeFixtures.makeParakeetDriver(
+            audioCapture: audioCapture, asrManager: asrManager, store: store),
+          whisper: DictationRuntimeFixtures.makeWhisperPipeline(
+            audioCapture: audioCapture, store: store)),
         audioCapture: audioCapture, asrManager: asrManager)
       let backendMetadata = BackendMetadata(
         settings: settings,

@@ -1953,7 +1953,7 @@ struct MenuBarControllerTests {
     let whisperDriver = DictationRuntimeFixtures.makeWhisperPipeline(
       audioCapture: audioCapture, store: store)
     let liveRecordingState = LiveRecordingState(
-      kernelDriver: parakeet, whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisperDriver),
       audioCapture: audioCapture, asrManager: asrManager)
     let backendMetadata = BackendMetadata(
       settings: settings,

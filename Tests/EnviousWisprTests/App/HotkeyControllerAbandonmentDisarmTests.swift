@@ -114,8 +114,7 @@ struct HotkeyControllerAbandonmentDisarmTests {
         backend: { "parakeet" })
       let pendingRequests = PendingDictationRequests(access: .alwaysAllowedForTesting)
       let finalizer = RecordingFinalizer(
-        kernelDriver: pipeline,
-        whisperKernelDriver: whisperKernelDriver,
+        drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
         asrManager: asr,
         recordingOverlay: overlay,
         heartControlRecovery: hcr,
@@ -125,8 +124,7 @@ struct HotkeyControllerAbandonmentDisarmTests {
       let starter = RecordingStarter(
         audioCapture: audio,
         asrManager: asr,
-        kernelDriver: pipeline,
-        whisperKernelDriver: whisperKernelDriver,
+        drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
         settings: settings,
         permissions: permissions,
         recordingOverlay: overlay,

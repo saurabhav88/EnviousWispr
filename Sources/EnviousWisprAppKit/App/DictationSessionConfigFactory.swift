@@ -14,8 +14,7 @@ enum DictationSessionConfigFactory {
   @MainActor
   static func make(
     asrManager: any ASRManagerInterface,
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     settings: SettingsManager,
     polishModel: LocalPolishModelID,
     polishWireModel: String,
@@ -29,8 +28,7 @@ enum DictationSessionConfigFactory {
     // PR-5 Rung 5 (#827): both backends share `PipelineState` vocabulary now,
     // so the per-backend idle switch collapses; the legacy `.ready` case
     // (Whisper-only) maps to `.idle` in the kernel driver's state mapping.
-    let active: KernelDictationDriver =
-      asrManager.activeBackendType == .whisper ? whisperKernelDriver : kernelDriver
+    let active = drivers.driver(for: asrManager.activeBackendType)
     let activePipelineIdle = active.state.allowsAutoPaste
     // #500: drop the legacy `permissions.hasAccessibilityPermission` gate so the
     // paste cascade always runs. The cascade already handles AX-not-trusted

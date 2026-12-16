@@ -294,7 +294,10 @@ struct UnifiedWindowView: View {
             }
           }
         if case .working? = status?.operation { return true }
-        return library?.isInstallingParakeet == true && engine == .parakeet
+        switch engine {
+        case .parakeet: return library?.isInstallingParakeet == true
+        case .whisper: return false
+        }
       })
   }
 
@@ -327,7 +330,11 @@ struct UnifiedWindowView: View {
       // The tab's own picker setter, as choosing it there.
       switch request.scope {
       case .dictation: settings.selectedBackend = engine
-      case .meetings: settings.meetingTranscriptEngine = engine == .whisper ? .whisper : .parakeet
+      case .meetings:
+        switch engine {
+        case .whisper: settings.meetingTranscriptEngine = .whisper
+        case .parakeet: settings.meetingTranscriptEngine = .parakeet
+        }
       }
       leave(to: intent)
     }

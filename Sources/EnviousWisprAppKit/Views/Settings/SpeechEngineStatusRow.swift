@@ -131,21 +131,20 @@ struct SpeechEngineStatus: Equatable {
   /// a sentence only when none is left, and the box may then carry only its title.
   static func removalConfirmation(
     engine: ASRBackendType, dictationEngine: ASRBackendType, meetingEngine: ASRBackendType,
-    otherInstalled: Bool
+    otherInstalled other: ASRBackendType?
   ) -> (title: String, message: String)? {
     let forDictation = dictationEngine == engine
     let forMeetings = meetingEngine == engine
     guard forDictation || forMeetings else { return nil }
-    let other: ASRBackendType = engine == .parakeet ? .whisper : .parakeet
     var lines: [String] = []
     if forDictation {
       lines.append(
-        otherInstalled
-          ? SpeechEngineStatusCopy.dictationUntilChoose(
-            other: other.displayName, engine: engine.displayName)
-          : SpeechEngineStatusCopy.dictationUntilDownload)
+        other.map {
+          SpeechEngineStatusCopy.dictationUntilChoose(
+            other: $0.displayName, engine: engine.displayName)
+        } ?? SpeechEngineStatusCopy.dictationUntilDownload)
     }
-    if forMeetings, !otherInstalled { lines.append(SpeechEngineStatusCopy.meetingsUntilDownload) }
+    if forMeetings, other == nil { lines.append(SpeechEngineStatusCopy.meetingsUntilDownload) }
     return (SpeechEngineStatusCopy.removeTitle(engine.displayName), lines.joined(separator: " "))
   }
 }
@@ -202,7 +201,7 @@ struct SpeechEngineStatusRow: View {
     let status = status
     // Keep the existing re-check destinations even when an operation replaces the install line.
     let showsRecheck = registers && status.install != .removing
-      && (engine == .parakeet || status.operation == nil || status.isPaused)
+      && (recheckAlwaysShown || status.operation == nil || status.isPaused)
     VStack(alignment: .leading, spacing: 6) {
       if status.showsInstallLine || showsRecheck {
         HStack(spacing: 8) {
@@ -298,7 +297,41 @@ struct SpeechEngineStatusRow: View {
 
   /// The warm in flight as Whisper's row sees it: nil on Parakeet's row.
   private var whisperWarmInFlight: ASRBackendType? {
-    engine == .whisper ? engineCoordinator?.status.warmInFlight : nil
+    switch engine {
+    case .whisper: engineCoordinator?.status.warmInFlight
+    case .parakeet: nil
+    }
+  }
+
+  /// Parakeet's re-check stays beside a running operation; Whisper's waits for it to settle.
+  private var recheckAlwaysShown: Bool { Self.recheckAlwaysShown(for: engine) }
+
+  static func recheckAlwaysShown(for engine: ASRBackendType) -> Bool {
+    switch engine {
+    case .parakeet: true
+    case .whisper: false
+    }
+  }
+
+  private var removeMapID: SettingsMapID? {
+    switch engine {
+    case .whisper: .whisperModelRemove
+    case .parakeet: nil
+    }
+  }
+
+  private var setUpMapID: SettingsMapID? {
+    switch engine {
+    case .whisper: .whisperModelSetUp
+    case .parakeet: nil
+    }
+  }
+
+  private var recheckMapID: SettingsMapID {
+    switch engine {
+    case .whisper: .whisperModelRecheck
+    case .parakeet: .transcriptionEngineRecheckFast
+    }
   }
 
   @ViewBuilder private func operationView(_ operation: SpeechEngineStatus.Operation) -> some View {
@@ -360,7 +393,7 @@ struct SpeechEngineStatusRow: View {
     .buttonStyle(.borderless)
     .foregroundStyle(.stError)
     .disabled(meetingActive)
-    .mapRegistration(registers && engine == .whisper ? .whisperModelRemove : nil)
+    .mapRegistration(registers ? removeMapID : nil)
   }
 
   private var setUpButton: some View {
@@ -371,7 +404,7 @@ struct SpeechEngineStatusRow: View {
         size: .medium)
     }
     .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: !meetingActive)
-    .mapRegistration(registers && engine == .whisper ? .whisperModelSetUp : nil)
+    .mapRegistration(registers ? setUpMapID : nil)
   }
 
   private var leftoverButton: some View {
@@ -393,12 +426,14 @@ struct SpeechEngineStatusRow: View {
     .buttonStyle(.borderless)
     .help(Text(recheckLabel))
     .accessibilityLabel(Text(recheckLabel))
-    .mapRegistration(engine == .whisper ? .whisperModelRecheck : .transcriptionEngineRecheckFast)
+    .mapRegistration(recheckMapID)
   }
 
   private var recheckLabel: LocalizedStringResource {
-    engine == .whisper
-      ? SettingsItemCopy.Engine.whisperRecheck : EngineSummaryCopy.recheckFast
+    switch engine {
+    case .whisper: SettingsItemCopy.Engine.whisperRecheck
+    case .parakeet: EngineSummaryCopy.recheckFast
+    }
   }
 
   private func actionButton(
@@ -427,11 +462,14 @@ struct SpeechEngineStatusRow: View {
   // MARK: - Commands
 
   private func requestRemove() {
-    let otherEngine: ASRBackendType = engine == .parakeet ? .whisper : .parakeet
+    // The first other engine on this Mac, in the order the model list shows them.
+    let otherInstalled = SpeechModelID.families.first {
+      $0 != engine && library?.installedSnapshot($0) == true
+    }
     if let confirmation = SpeechEngineStatus.removalConfirmation(
       engine: engine, dictationEngine: settings.selectedBackend,
       meetingEngine: settings.meetingTranscriptEngine.backendType,
-      otherInstalled: library?.installedSnapshot(otherEngine) == true)
+      otherInstalled: otherInstalled)
     {
       pendingConfirmation = confirmation
     } else {

@@ -769,10 +769,11 @@ struct SettingsMapRenderingTests {
     let asr = RouterTestASRManager()
     let store = TranscriptStore(directory: home.directory.appending(path: "history"))
     let recording = LiveRecordingState(
-      kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(
-        audioCapture: audio, asrManager: asr, store: store),
-      whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(
-        audioCapture: audio, store: store), audioCapture: audio, asrManager: asr)
+      drivers: DictationDriverRoster(
+        parakeet: DictationRuntimeFixtures.makeParakeetDriver(
+          audioCapture: audio, asrManager: asr, store: store),
+        whisper: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)),
+      audioCapture: audio, asrManager: asr)
     let runtime = DictationSettingsRenderHarness.idleRuntime(
       settings: home.settings, audio: audio, asr: asr, recording: recording, store: store)
     return try await registrations(

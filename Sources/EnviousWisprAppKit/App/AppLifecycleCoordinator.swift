@@ -69,8 +69,7 @@ final class AppLifecycleCoordinator {
   private let aiAvailability: AIAvailabilityCoordinator
   private let audioCapture: any AudioCaptureInterface
   private let asrManager: any ASRManagerInterface
-  private let kernelDriver: KernelDictationDriver
-  private let whisperKernelDriver: KernelDictationDriver
+  private let drivers: DictationDriverRoster
   private let setup: SetupCoordinator
   private let dictationRuntime: DictationRuntime
   private let dictationLifecycleCoordinator: DictationLifecycleCoordinator
@@ -139,8 +138,7 @@ final class AppLifecycleCoordinator {
     aiAvailability: AIAvailabilityCoordinator,
     audioCapture: any AudioCaptureInterface,
     asrManager: any ASRManagerInterface,
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     setup: SetupCoordinator,
     dictationRuntime: DictationRuntime,
     dictationLifecycleCoordinator: DictationLifecycleCoordinator,
@@ -184,8 +182,7 @@ final class AppLifecycleCoordinator {
     self.aiAvailability = aiAvailability
     self.audioCapture = audioCapture
     self.asrManager = asrManager
-    self.kernelDriver = kernelDriver
-    self.whisperKernelDriver = whisperKernelDriver
+    self.drivers = drivers
     self.setup = setup
     self.dictationRuntime = dictationRuntime
     self.dictationLifecycleCoordinator = dictationLifecycleCoordinator
@@ -380,8 +377,7 @@ final class AppLifecycleCoordinator {
       if DebugFaultEndpoint.isRequested {
         let endpoint = DebugFaultEndpoint(
           audioCapture: audioCapture as? AudioCaptureManager,
-          kernelDriver: kernelDriver,
-          whisperKernelDriver: whisperKernelDriver,
+          drivers: drivers,
           activeBackend: { [weak self] in
             self?.settings.selectedBackend ?? .parakeet
           },

@@ -56,8 +56,7 @@ import Testing
     let overlay = OverlayTestDouble.headlessDirector()
     let hotkey = HotkeyService(effects: RecordingDesktopHotkeyEffects())
     let settingsSync = PipelineSettingsSync(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       audioCapture: audio,
       asrManager: asr,
       hotkeyService: hotkey, cloudModelList: { nil },
@@ -71,8 +70,7 @@ import Testing
     let lockBox = TestRecordingLockedBox()
     let engineLease = EngineLease()
     let coordinator = DictationLifecycleCoordinator(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       recordingOverlay: overlay,
       hotkeyService: hotkey,
       settingsSync: settingsSync,
@@ -325,7 +323,8 @@ import Testing
 
   private static func liveParakeetFixture() -> (
     coordinator: DictationLifecycleCoordinator, audio: FakeAudioCapture,
-    kernelDriver: KernelDictationDriver, whisperKernelDriver: KernelDictationDriver,
+    kernelDriver: KernelDictationDriver,
+    whisperKernelDriver: KernelDictationDriver,
     recordingLocked: TestRecordingLockedBox, engineLease: EngineLease
   ) {
     let asr = StubParakeetASRManager()

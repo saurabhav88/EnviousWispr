@@ -144,23 +144,42 @@ enum MuteSilenceP4 {
     return all
   }
 
+  /// `text` walked against the script in order: script words found, other words before the last
+  /// script word, and every word after it.
+  static func match(_ text: String) -> (found: Int, between: [String], after: [String]) {
+    var found = 0
+    var between: [String] = []
+    var after: [String] = []
+    for word in words(text) {
+      if found == script.count {
+        after.append(word)
+      } else if word == script[found] {
+        found += 1
+      } else {
+        between.append(word)
+      }
+    }
+    return (found, between, after)
+  }
+
   /// The P4 verdict for one route, against the literal script, never against engine output:
   /// exact zeros give no words; the laid-out speech gives every script word in order exactly
-  /// once, so the protected speech on both sides of each zero span is checked; the control is
-  /// the script, of which at most `controlShortfall` final words may be missing (a limitation
-  /// recorded per route). How many of those tail words commit before the session ends depends on
-  /// decode timing (#4366: 64, 78, 64, 76, 78, 67 words on one Mac), so the control is judged as an
-  /// in-order prefix of the script, never as an exact count.
+  /// once, so the protected speech on both sides of each zero span is checked; the unmodified
+  /// speech gives every script word in order too. `misheard`: how many extra words that control
+  /// may hold BETWEEN script words (an engine's slip, reason at the caller); a word after the
+  /// last script word always fails, because only silence follows it. The layout gets no such
+  /// allowance: next to its zero spans a slip and a word invented from silence look the same.
   static func judge(
-    route: String, control: String, layout: String, silent: String, controlShortfall: Int = 0
+    route: String, control: String, layout: String, silent: String, misheard: Int = 0
   ) {
     #expect(words(silent) == [], "\(route): exact zeros give no words")
     #expect(words(layout) == script, "\(route): every script word around the zero spans, in order")
-    let got = words(control)
+    let got = match(control)
     #expect(
-      got.count >= script.count - controlShortfall && got.count <= script.count
-        && got == Array(script.prefix(got.count)),
-      "\(route): the unmodified speech gives the script (\(got.count) of \(script.count) words)")
+      got.found == script.count,
+      "\(route): the control gives every script word in order (\(got.found)): \(control)")
+    #expect(got.between.count <= misheard, "\(route): the control adds words: \(got.between)")
+    #expect(got.after == [], "\(route): no word follows the speech: \(got.after)")
   }
 
   static func receipt(_ route: String, _ label: String, _ text: String, extra: String = "") {
@@ -185,8 +204,11 @@ struct MeetingMuteSilenceRealBoundaryTests {
   /// returns once `end()` has delivered the session's `.ended`.
   /// `requireDetection`: the session's meeting speech detection must have run, undegraded,
   /// before `end()`.
+  /// `settlingAt`: keep feeding exact zeros after `samples` until this many script words are
+  /// final, as a meeting goes on after its last sentence (0 ends with the last sample).
   private func transcribe(
-    _ samples: [Float], on engine: any LivePreviewEngine, requireDetection: Bool
+    _ samples: [Float], on engine: any LivePreviewEngine, requireDetection: Bool,
+    settlingAt wordCount: Int = 0
   ) async throws -> String {
     let finalized = OSAllocatedUnfairLock(initialState: "")
     let ended = OSAllocatedUnfairLock<LiveWordsEnd?>(initialState: nil)
@@ -219,6 +241,28 @@ struct MeetingMuteSilenceRealBoundaryTests {
       // settle: real-time playback; chunk i is due at start + i x 100 ms.
       try await Task.sleep(until: start + .milliseconds(100 * index), clock: clock)
     }
+    // Words must become final while the audio plays, not only once it stops. Half is a loose
+    // floor: the lowest count seen at the end of the control is 62 of 84 (#4366).
+    let finalCount = { MuteSilenceP4.match(finalized.withLock { $0 }).found }
+    let atAudioEnd = finalCount()
+    #expect(
+      atAudioEnd * 2 >= wordCount, "final when the audio ended: \(atAudioEnd) of \(wordCount) words")
+    if wordCount > 0 {
+      // The 15 s cap only stops a session that never settles. Once settled, 2 s more of zeros
+      // give a word invented after the speech time to become final and fail the verdict.
+      let audioEnd = index
+      var settledAt: Int?
+      while index < (settledAt.map { $0 + 20 } ?? audioEnd + 150) {
+        await session.feed([Float](repeating: 0, count: MuteSilenceP4.chunk))
+        index += 1
+        // settle: real-time playback; chunk i is due at start + i x 100 ms.
+        try await Task.sleep(until: start + .milliseconds(100 * index), clock: clock)
+        if settledAt == nil, finalCount() >= wordCount { settledAt = index }
+      }
+      let settleTime = settledAt.map { "\(($0 - audioEnd) * 100) ms" } ?? "never (15 s cap)"
+      print("P4 settle words_at_audio_end=\(atAudioEnd) settled_after=\(settleTime)")
+      #expect(settledAt != nil, "only \(finalCount()) of \(wordCount) words final at the 15 s cap")
+    }
     if requireDetection {
       #if DEBUG
         let report = await session.detectionReport()
@@ -237,9 +281,11 @@ struct MeetingMuteSilenceRealBoundaryTests {
     return finalized.withLock { $0 }
   }
 
-  /// Control, layout and all-zero cases on one engine, with the P4 verdict.
+  /// Control, layout and all-zero cases on one engine, with the P4 verdict. `settlingAt`
+  /// applies to the two cases with speech.
   private func runCases(
-    route: String, engine: any LivePreviewEngine, requireDetection: Bool, controlShortfall: Int = 0
+    route: String, engine: any LivePreviewEngine, requireDetection: Bool, settlingAt: Int = 0,
+    misheard: Int = 0
   ) async throws {
     let speech = try MuteSilenceP4.speech()
     let layout = MuteSilenceP4.layout(speech)
@@ -264,8 +310,10 @@ struct MeetingMuteSilenceRealBoundaryTests {
     }
 
     let control = try await transcribe(
-      try MuteSilenceP4.decoded(controlAudio), on: engine, requireDetection: requireDetection)
-    let spliced = try await transcribe(laidOut, on: engine, requireDetection: requireDetection)
+      try MuteSilenceP4.decoded(controlAudio), on: engine, requireDetection: requireDetection,
+      settlingAt: settlingAt)
+    let spliced = try await transcribe(
+      laidOut, on: engine, requireDetection: requireDetection, settlingAt: settlingAt)
     let silent = try await transcribe(zero, on: engine, requireDetection: requireDetection)
     let spans = layout.zeroSpans.map { "\($0.lowerBound)..<\($0.upperBound)" }.joined(
       separator: ",")
@@ -275,8 +323,7 @@ struct MeetingMuteSilenceRealBoundaryTests {
     MuteSilenceP4.receipt(route, "all_zero", silent)
 
     MuteSilenceP4.judge(
-      route: route, control: control, layout: spliced, silent: silent,
-      controlShortfall: controlShortfall)
+      route: route, control: control, layout: spliced, silent: silent, misheard: misheard)
   }
 
   @Test(
@@ -309,12 +356,14 @@ struct MeetingMuteSilenceRealBoundaryTests {
       liveSpeechDetector: { MeetingSpeechDetector(modelBundle: Bundle(path: bundlePath) ?? .main) })
     try await recognizer.prepare()
     do {
-      // Control limitation (receipt p4-repair2.log, 2026-10-31): the control ends with the
-      // speech, and the session can end before up to the last 21 words ("the west coast ...
-      // staffing plan") commit; how many commit varies with decode timing (#4366). The layout's 2 s of trailing zeros let them commit, so the layout still
-      // checks every word on both sides of each span.
+      // Universal makes words final only after two decodes agree, and `end()` cancels without a
+      // last decode, so a session ended at a fixed time loses a tail that depends on decode
+      // timing (#4366: 62 to 78 of 84 words; 63 once even with 2 s of trailing zeros).
+      // One extra word: 3 of 24 runs gave "Exactly. Lastly, the West Coast" for "Exactly. The
+      // West Coast", in the middle of the speech, not from zeros.
       try await runCases(
-        route: "universal-live", engine: recognizer, requireDetection: true, controlShortfall: 21)
+        route: "universal-live", engine: recognizer, requireDetection: true,
+        settlingAt: MuteSilenceP4.script.count, misheard: 1)
     } catch {
       await runtime.releaseAndDrain()
       throw error

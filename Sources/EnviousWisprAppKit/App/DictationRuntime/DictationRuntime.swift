@@ -56,8 +56,7 @@ final class DictationRuntime {
   init(
     audioCapture: any AudioCaptureInterface,
     asrManager: any ASRManagerInterface,
-    kernelDriver: KernelDictationDriver,
-    whisperKernelDriver: KernelDictationDriver,
+    drivers: DictationDriverRoster,
     settings: SettingsManager,
     permissions: PermissionsService,
     recordingOverlay: OverlayDirector,
@@ -73,8 +72,7 @@ final class DictationRuntime {
     // path needs so the composition root stays the only place that knows the
     // shared claim exists.
     engineAdmission: EngineAdmissionAccess,
-    resolveActiveCaptureBackend: @escaping @MainActor () -> DictationLifecycleCoordinator
-      .LastCapturingBackend?,
+    resolveActiveCaptureBackend: @escaping @MainActor () -> ASRBackendType?,
     resolveActiveTelemetryTarget: @escaping @MainActor () -> (any HeartPathTelemetryTarget)?,
     isCurrentSession: @escaping @MainActor (UInt64) -> Bool,
     // #1171 — start-of-recording engine reconciliation; bound to
@@ -104,14 +102,11 @@ final class DictationRuntime {
     self.translateKeyEligibility = translateKeyEligibility
     self.audioEventRouter = AudioEventRouter(
       audioCapture: audioCapture,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       resolveActiveCaptureBackend: resolveActiveCaptureBackend
     )
     self.wedgeRecoveryRouter = WedgeRecoveryRouter(
       audioCapture: audioCapture,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
       isCurrentSession: isCurrentSession,
       resolveActiveTelemetryTarget: resolveActiveTelemetryTarget
     )
@@ -133,8 +128,7 @@ final class DictationRuntime {
     let pendingRequests = PendingDictationRequests(access: engineAdmission)
     self.pendingRequests = pendingRequests
     let finalizer = RecordingFinalizer(
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       asrManager: asrManager,
       recordingOverlay: recordingOverlay,
       heartControlRecovery: heartControlRecovery,
@@ -147,8 +141,7 @@ final class DictationRuntime {
     let starter = RecordingStarter(
       audioCapture: audioCapture,
       asrManager: asrManager,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       settings: settings,
       permissions: permissions,
       recordingOverlay: recordingOverlay,

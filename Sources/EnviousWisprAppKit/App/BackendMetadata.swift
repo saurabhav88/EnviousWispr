@@ -41,7 +41,10 @@ final class BackendMetadata {
   }
 
   var modelLabel: String {
-    settings.selectedBackend == .parakeet ? parakeetModelLabel() : "Whisper"
+    switch settings.selectedBackend {
+    case .parakeet: parakeetModelLabel()
+    case .whisper: "Whisper"
+    }
   }
 
   /// Sidebar AI Polish row label. Reads the CONFIGURED polish target

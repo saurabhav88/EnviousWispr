@@ -49,8 +49,7 @@ struct PipelineSettingsSyncLocalEngineSwitchTests {
       engine: LlamaServerEngine(), coordinator: coordinator,
       modelID: .s1Mini)
     let sync = PipelineSettingsSync(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperDriver),
       audioCapture: audio,
       asrManager: asr,
       hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()), cloudModelList: { nil },

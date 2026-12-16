@@ -88,7 +88,11 @@ final class SetupGreetingTour {
   /// Shows the first greeting, then (Whisper, motion allowed) advances until cancelled.
   func run(engine: ASRBackendType, reduceMotion: Bool) async {
     index = 0
-    guard engine == .whisper, !reduceMotion else { return }
+    switch engine {
+    case .whisper: break
+    case .parakeet: return
+    }
+    guard !reduceMotion else { return }
     while !Task.isCancelled {
       try? await Task.sleep(for: interval)
       guard !Task.isCancelled else { return }

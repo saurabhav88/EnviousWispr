@@ -53,14 +53,13 @@ struct DictationSettingsRenderHarness {
       store: OtherAudioHoldStore(directory: runDirectory.appending(path: "fixture-holds")),
       telemetry: NoTelemetry(), log: { _ in }, nowMicros: { 0 }, sleep: { _ in },
       pid: 0, isProcessAlive: { _ in false }))
-    let sync = PipelineSettingsSync(kernelDriver: recording.kernelDriver,
-      whisperKernelDriver: recording.whisperKernelDriver, audioCapture: audio,
+    let sync = PipelineSettingsSync(drivers: recording.drivers, audioCapture: audio,
       asrManager: asr, hotkeyService: hotkey, cloudModelList: { nil }, ollamaRemotenessLookup: { _ in nil })
     let last = LastRecordingResult()
     let locked = DictationLifecycleCoordinator.RecordingLockedAccess(get: { false }, set: { _ in })
     let lease = EngineLease()
     let lifecycle = DictationLifecycleCoordinator(
-      kernelDriver: recording.kernelDriver, whisperKernelDriver: recording.whisperKernelDriver,
+      drivers: recording.drivers,
       recordingOverlay: overlay, hotkeyService: hotkey, settingsSync: sync,
       audioCapture: audio, transcriptCoordinator: TranscriptCoordinator(store: store),
       settings: settings, lastRecordingResult: last, languageSuggestionPresenter: nil,
@@ -73,7 +72,7 @@ struct DictationSettingsRenderHarness {
       recoveryEngineClaim: .alwaysAllowedForTesting,
       engineAdmission: .live(lease: lease, as: .crashRecovery))
     return DictationRuntime(audioCapture: audio, asrManager: asr,
-      kernelDriver: recording.kernelDriver, whisperKernelDriver: recording.whisperKernelDriver,
+      drivers: recording.drivers,
       settings: settings, permissions: PermissionsService(accessibilityReader: { true },
         microphoneReader: { .authorized }, openMicrophoneSettings: { _ in },
         flagStore: TestDefaults.permissionFlags()),
@@ -193,8 +192,9 @@ struct DictationSettingsRenderHarness {
     let asr = RouterTestASRManager()
     let store = TranscriptStore(directory: runDirectory.appending(path: "fixture-history"))
     let recording = LiveRecordingState(
-      kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(audioCapture: audio, asrManager: asr, store: store),
-      whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store),
+      drivers: DictationDriverRoster(
+        parakeet: DictationRuntimeFixtures.makeParakeetDriver(audioCapture: audio, asrManager: asr, store: store),
+        whisper: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)),
       audioCapture: audio, asrManager: asr)
     let runtime = idleRuntime(settings: settings, audio: audio, asr: asr, recording: recording, store: store)
     // The app reports .previewOff while Live Preview is off, which selects the wordless design.
