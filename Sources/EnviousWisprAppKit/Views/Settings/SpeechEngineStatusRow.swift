@@ -617,8 +617,8 @@ enum SpeechEngineStatusCopy {
 }
 
 extension ASRBackendType {
-  /// The other engine in today's two-engine pair; each switch below is where a third engine
-  /// has to say what it pairs with.
+  /// The other engine in today's two-engine pair; a third engine must choose its
+  /// partner in the switch below.
   fileprivate var counterpartEngine: ASRBackendType {
     switch self {
     case .parakeet: .whisper

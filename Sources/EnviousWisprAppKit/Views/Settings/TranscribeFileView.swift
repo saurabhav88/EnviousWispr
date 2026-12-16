@@ -1435,8 +1435,6 @@ struct TranscribeFileView: View {
     }
   }
 
-  /// The two engines this run will use, stacked in the order they run with an
-  /// arrow between them. It answers "what is about to happen to my recording" in
   private var selectedEngineIcon: String {
     switch settings.selectedBackend {
     case .parakeet: "bolt.fill"
@@ -1451,6 +1449,8 @@ struct TranscribeFileView: View {
     }
   }
 
+  /// The two engines this run will use, stacked in the order they run with an
+  /// arrow between them. It answers "what is about to happen to my recording" in
   /// one glance.
   private var processingPath: some View {
     VStack(alignment: .leading, spacing: 8) {
