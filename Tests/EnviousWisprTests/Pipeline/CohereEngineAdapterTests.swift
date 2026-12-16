@@ -294,6 +294,65 @@ import Testing
     #expect(await backend.bindCount == 1)
   }
 
+  // MARK: Adapter to History row
+
+  /// The whole chain in one test: a flagged run decoded by the real adapter, then the production
+  /// finalization `store` closure reading that same adapter, then the saved History row. The
+  /// metadata-propagation suite checks the closure with a `FakeEngine`; this one proves the
+  /// adapter's own `lastResult` is what reaches the row.
+  @Test("a cut-short Cohere run saves its model and incomplete flag on the History row")
+  func flaggedRunReachesTheSavedTranscript() async throws {
+    let backend = FakeCohereBackend()
+    await backend.setResult(Self.result("kept words", incomplete: .cutShort, model: .cohereSmall))
+    let adapter = makeAdapter(backend)
+    _ = try await beginWithCapture(adapter)
+    guard case .transcript = await adapter.finalize(batchSamples: Self.conditioned) else {
+      Issue.record("expected a transcript from the adapter")
+      return
+    }
+
+    let outcome = KernelFinalizationOutcome()
+    outcome.rawText = "kept words"
+    let saved = CohereSavedTranscriptBox()
+    let wiring = KernelFinalizationWiring(
+      outcome: outcome,
+      context: KernelSessionContext(),
+      adapter: adapter,
+      steps: LimbSteps(
+        snippetExpansion: SnippetExpansionStep(),
+        wordCorrection: WordCorrectionStep(),
+        learnedWordCheck: LearnedWordCheckStep(),
+        fillerRemoval: FillerRemovalStep(),
+        emojiFormatter: EmojiFormatterStep(),
+        inverseTextNormalization: InverseTextNormalizationStep(),
+        englishSpelling: EnglishSpellingStep(target: .text),
+        llmPolish: LLMPolishStep(
+          keychainManager: KeychainManager(), localPolishers: .llamaForTests),
+        englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
+        emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep()),
+      textProcessingRunner: TextProcessingRunner(),
+      save: { transcript, _ in
+        saved.transcript = transcript
+        return nil
+      },
+      deliverPaste: { _ in
+        PasteDeliveryResult(
+          tier: .cgEvent, durationMs: 1,
+          outcome: .delivered(tier: .cgEvent, durationMs: 1))
+      },
+      pasteCompletionRegistry: nil,
+      copyToClipboard: { _, _ in true })
+
+    try await wiring.store("kept words", UUID(), .ordinary)
+
+    let transcript = try #require(saved.transcript)
+    #expect(transcript.backendType == .cohere)
+    #expect(transcript.speechModelRaw == "cohere-small")
+    #expect(transcript.incompleteRaw == "cut_short")
+    #expect(transcript.incomplete == .cutShort)
+    #expect(transcript.duration == 1.0, "duration comes from the capture")
+  }
+
   #if DEBUG
     @Test("makeForCohere builds a Cohere driver whose park reaches the Cohere backend")
     func makeForCohereBuildsACohereDriver() async throws {
@@ -316,6 +375,11 @@ import Testing
       #expect(await backend.parkCount == 1)
     }
   #endif
+}
+
+@MainActor
+private final class CohereSavedTranscriptBox {
+  var transcript: Transcript?
 }
 
 // MARK: - FakeCohereBackend
