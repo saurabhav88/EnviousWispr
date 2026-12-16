@@ -1983,7 +1983,7 @@ def s_detect(run, speech):
     saved can influence the advice."""
     s = Scenario("detect")
     rules_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
-                              "Sources/EnviousWisprServices/Resources/setup-rules.json")
+                              "Sources/EnviousWisprServices/Resources/setup-rules-2.json")
     with open(rules_path) as fh:
         rules = json.load(fh)
     memory_gib = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True,
