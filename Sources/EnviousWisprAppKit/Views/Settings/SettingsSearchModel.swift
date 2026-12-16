@@ -467,7 +467,8 @@ final class SettingsSearchModel {
   ) {
     guard generation == self.generation else { return }
     let previouslyShowing = wasShowing ?? showsPanel
-    rankedResults = newResults
+    // Every answer passes here (titles, words, meaning), so a chosen first row never moves.
+    rankedResults = SettingsSearchIndex.withChosenFirst(newResults, for: query)
     applyHiddenEntries()
     guard reconcilePendingPanelPresentation(wasShowing: previouslyShowing) else { return }
     recordSnapshot()

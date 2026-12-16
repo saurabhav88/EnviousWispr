@@ -120,10 +120,15 @@ struct SettingsSearchMatchingTests {
   /// expected ones; the plan's original first places stay in the top five where the winner keeps
   /// them, and "WhisperKit" joined the All Languages engine's reviewed words. A change to any row
   /// is a ranking change for the founder, not a tuning edit.
+  /// Founder decision 2026-12-15 (#5406): a bare "shortcut" shows the recording shortcut first
+  /// (`SettingsSearchIndex.chosenFirst`); "keyboard shortcut" still finds Quick Add's card.
   static let bothLegsTable: [Row] = [
     Row(
-      language: "en", query: "shortcut", first: "quickAdd.shortcut",
-      alsoInTopFive: ["recordKeybind"]),
+      language: "en", query: "shortcut", first: "recordKeybind",
+      alsoInTopFive: ["quickAdd.shortcut"]),
+    Row(language: "de", query: "Shortcut", first: "recordKeybind"),
+    Row(language: "en", query: "shortcuts", first: "recordKeybind"),
+    Row(language: "en", query: "keyboard shortcut", first: "quickAdd.shortcut"),
     Row(
       language: "de", query: "kürzel", first: "yourWords.category.acronym",
       alsoInTopFive: ["recordKeybind"]),

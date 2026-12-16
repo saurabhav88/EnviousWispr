@@ -8,7 +8,8 @@ import SwiftUI
 enum ChatGPTSetupState: Equatable {
   /// The saved session could not be read, or has not answered yet.
   case unknown
-  case signIn(revocationUnconfirmed: Bool)
+  /// `returning`: the account that signed out is still remembered, so the card also offers another.
+  case signIn(revocationUnconfirmed: Bool, returning: Bool)
   case waitingForBrowser
   case finishing
   /// `signedIn`: the account from before is still connected, so the card still offers Sign out.
@@ -34,7 +35,8 @@ enum ChatGPTSetupState: Equatable {
     }
     switch session {
     case .unknown: return .unknown
-    case .signedOut: return .signIn(revocationUnconfirmed: revocationUnconfirmed)
+    case .signedOut(let account):
+      return .signIn(revocationUnconfirmed: revocationUnconfirmed, returning: account != nil)
     case .signedOutByServer: return .signedOutByServer
     case .signedIn(_, false, _): return .planUseOff
     case .signedIn(let email, true, let block):
@@ -169,9 +171,9 @@ struct ChatGPTPlanRows: View {
 
   var body: some View {
     switch state {
-    case .unknown: signInRow
-    case .signIn(let revocationUnconfirmed):
-      signInRow
+    case .unknown: signInRow()
+    case .signIn(let revocationUnconfirmed, let returning):
+      signInRow(offersAnotherAccount: returning)
       if revocationUnconfirmed {
         notice(ChatGPTSignInCopy.revocationUnconfirmed) {
           button(ChatGPTSignInCopy.openChatGPTSettings, .quiet) {
@@ -218,7 +220,7 @@ struct ChatGPTPlanRows: View {
       }
     case .notEligible(let email):
       notice(verbatim: ChatGPTSignInCopy.notEligible(email)) {
-        button(ChatGPTSignInCopy.useAnotherAccount, .filled) { signIn.start(.useAnotherAccount) }
+        useAnotherAccountButton(.filled)
         signOutButton
       }
     case .planUseOff:
@@ -229,25 +231,29 @@ struct ChatGPTPlanRows: View {
     case .signedOutByServer:
       notice(ChatGPTSignInCopy.signedOut) {
         button(ChatGPTSignInCopy.chipSignedOut, .filled) { signIn.start(.signIn) }
+        useAnotherAccountButton(.quiet)
       }
     }
   }
 
   @ViewBuilder
-  private var signInRow: some View {
-    HStack(spacing: 14) {
-      Button {
-        signIn.start(.signIn)
-      } label: {
-        EnviousButtonLabel(ChatGPTSignInCopy.continueWithChatGPT, size: .large)
+  private func signInRow(offersAnotherAccount: Bool = false) -> some View {
+    // One line where everything fits, else the second button goes under the first.
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 14) {
+        continueButton
+        planLimitsText
+        Spacer(minLength: 0)
+        if offersAnotherAccount { useAnotherAccountButton(.quiet) }
       }
-      .settingsButton(.filled, size: .large, isEnabled: true)
-      .fixedSize()
-      Text(ChatGPTSignInCopy.planLimits)
-        .font(.stRowHelper)
-        .foregroundStyle(Color.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 0)
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 14) {
+          continueButton
+          planLimitsText
+          Spacer(minLength: 0)
+        }
+        if offersAnotherAccount { useAnotherAccountButton(.quiet) }
+      }
     }
     .padding(.horizontal, PolishSectionLayout.rowPaddingH)
     .padding(.bottom, PolishSectionLayout.rowPaddingV)
@@ -271,6 +277,23 @@ struct ChatGPTPlanRows: View {
     .padding(.vertical, PolishSectionLayout.rowPaddingV)
   }
 
+  private var continueButton: some View {
+    Button {
+      signIn.start(.signIn)
+    } label: {
+      EnviousButtonLabel(ChatGPTSignInCopy.continueWithChatGPT, size: .large)
+    }
+    .settingsButton(.filled, size: .large, isEnabled: true)
+    .fixedSize()
+  }
+
+  private var planLimitsText: some View {
+    Text(ChatGPTSignInCopy.planLimits)
+      .font(.stRowHelper)
+      .foregroundStyle(Color.stTextSecondary)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+
   /// `showsUsage`: false where the notice under the row has the same button.
   private func accountRow(_ email: String?, showsUsage: Bool = true) -> some View {
     PolishRow(
@@ -284,6 +307,10 @@ struct ChatGPTPlanRows: View {
         signOutButton
       }
     }
+  }
+
+  private func useAnotherAccountButton(_ emphasis: EnviousButtonFace.Emphasis) -> some View {
+    button(ChatGPTSignInCopy.useAnotherAccount, emphasis) { signIn.start(.useAnotherAccount) }
   }
 
   private var signOutButton: some View {
