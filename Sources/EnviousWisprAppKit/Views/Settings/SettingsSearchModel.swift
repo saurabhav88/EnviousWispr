@@ -43,8 +43,9 @@ final class SettingsSearchModel {
     isPanelPresented && answeringIndex != nil && (!results.isEmpty || showsNoResults)
   }
 
-  /// The meaning pass (plan §3.7 item 8): word results show at once; a final "no results" waits
-  /// until the pass completes, is skipped or is abandoned at its deadline (#3545).
+  /// The meaning pass (plan §3.7 item 8): while it runs, word results with no rows on screen yet
+  /// wait for it (`heldWordResults`, #5406), and so does a final "no results", until the pass
+  /// completes, is skipped or is abandoned at its deadline (#3545).
   enum MeaningPass: Equatable {
     case pending
     case completed
@@ -55,8 +56,8 @@ final class SettingsSearchModel {
   }
 
   /// The longest a meaning pass (encoding, the vector view and scoring, once the model is loaded)
-  /// may hold "No settings match" and the result-count announcement (#3545 plan §3.5). An explicit
-  /// wait cap (founder 2026-10-09): the p99 of 29 ordinary process-cold passes that included the
+  /// may hold the first rows (#5406), "No settings match" and the result-count announcement (#3545
+  /// plan §3.5). An explicit wait cap (founder 2026-10-09): the p99 of 29 ordinary process-cold passes that included the
   /// model load, 713.4 ms, measured on an M5 Max in a Debug test process by
   /// `scripts/settings-map/meaning-deadline-campaign.sh`
   /// (`.validation/runs/20261009-003707-3545-meaning-deadline`; 30 warm passes p99 11.0 ms). A
@@ -80,6 +81,9 @@ final class SettingsSearchModel {
   /// #5230: the latest ranked answer before `hiddenEntries` applies, so a permission change can
   /// show or hide a result again without rescoring or moving it.
   @ObservationIgnored private var rankedResults: [SettingsSearchResult] = []
+  /// #5406: this search's word results while the meaning pass that orders them runs and no row is
+  /// on screen. They show if the pass ends without an order of its own.
+  @ObservationIgnored private var heldWordResults: [SettingsSearchResult]?
   /// Follows the top result until the person moves it; then stays on that entry by id while it
   /// is still a result.
   private(set) var selectedEntryID: String?
@@ -349,27 +353,43 @@ final class SettingsSearchModel {
     indexState = .loading(titleOnly: titles)
     indexVersion &+= 1
     completedWordResults = nil
+    if searchExpected { requestFullIndex() }
     refresh()
     recordSnapshot()
   }
 
-  /// The full index loads once, off the main actor, and only when someone searches: it repeats
-  /// the per-language lookups, so a window opened without a search never pays for it (#4772).
+  /// The full index loads once, off the main actor, and only when someone searches or is about to
+  /// (`prepareForSearch`): it repeats the per-language lookups, so a window opened without a search
+  /// never pays for it (#4772).
   private(set) var fullIndexRequested = false
+  private var searchExpected = false
+
+  /// The person clicked the search field or pressed Command-F (#5406): load the full index and the
+  /// meaning model now, so the first answer is more often already the final one. Focus alone is no
+  /// sign of a search: a Settings window that opens gives this field focus by itself.
+  func prepareForSearch() {
+    searchExpected = true
+    prepareIndex()
+    if answeringIndex != nil { requestFullIndex() }
+    if let worker = meaningWorker, !meaningSkipped { startMeaningLoad(worker) }
+  }
+
+  private func requestFullIndex() {
+    guard !fullIndexRequested else { return }
+    fullIndexRequested = true
+    let load = loadIndex
+    Task { [weak self] in
+      let index = await Self.buildFullIndex(load)
+      self?.indexLoaded(index)
+    }
+  }
 
   private func refresh() {
     prepareIndex()
     guard let index = answeringIndex,
       !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { return }
-    if !fullIndexRequested {
-      fullIndexRequested = true
-      let load = loadIndex
-      Task { [weak self] in
-        let index = await Self.buildFullIndex(load)
-        self?.indexLoaded(index)
-      }
-    }
+    requestFullIndex()
     startWordSearch(index: index)
   }
 
@@ -451,13 +471,20 @@ final class SettingsSearchModel {
     deliver(output.results, for: generation, wasShowing: wasShowing)
   }
 
-  /// Word results for `generation`: shown at once, then the meaning pass may re-order them.
+  /// Word results for `generation`. While a meaning pass runs and no row is on screen, they wait
+  /// for its order, at most until its deadline, so the first rows shown are the ordered ones
+  /// (#5406). Without a pass they show at once.
   private func deliver(
     _ wordResults: [SettingsSearchResult], for generation: Int, wasShowing: Bool
   ) {
     guard generation == self.generation else { return }
     // Pending first, so the snapshot shows never record an unfinished search as finished.
     startMeaning(wordResults, for: generation)
+    if meaningPass == .pending, results.isEmpty, !wordResults.isEmpty {
+      heldWordResults = wordResults
+      recordSnapshot()
+      return
+    }
     show(wordResults, for: generation, wasShowing: wasShowing)
   }
 
@@ -467,12 +494,27 @@ final class SettingsSearchModel {
   ) {
     guard generation == self.generation else { return }
     let previouslyShowing = wasShowing ?? showsPanel
+    heldWordResults = nil
     // Every answer passes here (titles, words, meaning), so a chosen first row never moves.
-    rankedResults = SettingsSearchIndex.withChosenFirst(newResults, for: query)
+    let ranked = SettingsSearchIndex.withChosenFirst(newResults, for: query)
+    // A later answer to the same search (the full index, the meaning pass) never moves a row the
+    // person can see: shown rows stay as they are and new places go below them (#5406).
+    rankedResults =
+      previouslyShowing && !results.isEmpty
+      ? Self.keepingShownRows(rankedResults, adding: ranked) : ranked
     applyHiddenEntries()
     guard reconcilePendingPanelPresentation(wasShowing: previouslyShowing) else { return }
     recordSnapshot()
     scheduleAnnouncement(for: generation)
+  }
+
+  /// `shown` unchanged, then the places in `ranked` it does not have, up to the result cap.
+  static func keepingShownRows(
+    _ shown: [SettingsSearchResult], adding ranked: [SettingsSearchResult]
+  ) -> [SettingsSearchResult] {
+    let shownIDs = Set(shown.map(\.entryID))
+    let room = max(0, SettingsSearchIndex.resultCap - shown.count)
+    return shown + ranked.filter { !shownIDs.contains($0.entryID) }.prefix(room)
   }
 
   /// `results` is the ranked answer minus the entries the page does not draw now (#5230).
@@ -647,8 +689,9 @@ final class SettingsSearchModel {
 
   // MARK: - Meaning pass
 
-  /// Encodes the typed text off the main actor and re-orders the word results by meaning, adding
-  /// places only the meaning model found (shown without a hint). Word results never wait for it.
+  /// Encodes the typed text off the main actor and orders the word results by meaning, adding
+  /// places only the meaning model found (shown without a hint). See `deliver` for what shows
+  /// while it runs.
   private func startMeaning(_ wordResults: [SettingsSearchResult], for generation: Int) {
     guard let worker = meaningWorker, !meaningSkipped, case .ready(let index) = indexState else {
       meaningPass = .skipped
@@ -873,8 +916,8 @@ final class SettingsSearchModel {
     }
     let wasShowing = showsPanel
     meaningPass = skipped ? .skipped : .completed
-    if let fused {
-      show(fused, for: generation, wasShowing: wasShowing)
+    if let answer = fused ?? heldWordResults {
+      show(answer, for: generation, wasShowing: wasShowing)
     } else if reconcilePendingPanelPresentation(wasShowing: wasShowing) {
       recordSnapshot()
       // The pass ended without new results: the word results are final, so say how many.
@@ -905,12 +948,17 @@ final class SettingsSearchModel {
     meaningTask = nil
     meaningPass = .abandoned
     meaningElapsedMilliseconds = nil
+    if let held = heldWordResults {
+      show(held, for: generation, wasShowing: wasShowing)
+      return
+    }
     guard reconcilePendingPanelPresentation(wasShowing: wasShowing) else { return }
     recordSnapshot()
     scheduleAnnouncement(for: generation)
   }
 
   private func cancelMeaning() {
+    heldWordResults = nil
     meaningPassID &+= 1
     meaningTask?.cancel()
     meaningTask = nil

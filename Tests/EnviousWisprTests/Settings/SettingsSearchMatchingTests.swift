@@ -128,6 +128,11 @@ struct SettingsSearchMatchingTests {
       alsoInTopFive: ["quickAdd.shortcut"]),
     Row(language: "de", query: "Shortcut", first: "recordKeybind"),
     Row(language: "en", query: "shortcuts", first: "recordKeybind"),
+    Row(language: "de", query: "Tastenkürzel", first: "recordKeybind"),
+    Row(language: "fr", query: "raccourci", first: "recordKeybind"),
+    Row(language: "fr", query: "raccourcis", first: "recordKeybind"),
+    Row(language: "es", query: "atajo", first: "recordKeybind"),
+    Row(language: "es", query: "atajos", first: "recordKeybind"),
     Row(language: "en", query: "keyboard shortcut", first: "quickAdd.shortcut"),
     Row(
       language: "de", query: "kürzel", first: "yourWords.category.acronym",
