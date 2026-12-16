@@ -22755,7 +22755,6 @@
       }
     },
     "Dictation language" : {
-      "comment" : "The language dictation is locked to: the language sheet's title and a Settings search result.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
