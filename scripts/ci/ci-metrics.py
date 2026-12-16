@@ -32,13 +32,19 @@ AFTER printing whatever was collected, with `"errors": [...]` in the JSON.
 collect needs `gh` authenticated with actions:read on the repository:
   ci-metrics.py collect --workflow pr-check.yml --runs 10 [--event pull_request]
   ci-metrics.py collect --workflow cache-warm.yml --runs 10 --event push
+It prints every row it could read, then exits 1 if anything was unreadable: a
+job log, a run's job list, a broken marker, or a runner label RUNNER_LABELS does
+not know (#3729: it once reported zero Mac jobs after a runner rename, and
+exited 0 with a log error on every row).
 
 `--self-test` runs the fixture matrix and never touches GitHub.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import glob
+import io
 import json
 import os
 import re
@@ -46,6 +52,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
+from unittest import mock
 
 MARKER = "EW-CI-METRICS "
 # Xcode's compilation-cache remarks. The job's own diagnostic line
@@ -58,7 +65,15 @@ PHASE_RE = re.compile(r"^phase_([A-Za-z0-9_]+)_s=(\d+)$")
 # collect: every job that ran on a macOS runner counts toward Mac-minutes,
 # including the advisory older-macOS launch and jobs that failed before their
 # metrics step. Selected by runner LABEL, never by name, so a renamed or added
-# macOS job cannot fall out of the accounting.
+# macOS job cannot fall out of the accounting. A label in neither row is
+# "unknown": collect reports it, and the self-test fails on any workflow in
+# .github/workflows that uses one, so a new runner name is added here first.
+RUNNER_LABELS = {
+    "macos": re.compile(r"macos(-[0-9a-z.]+)*|xcode-\d+(\.\d+)*"),
+    "linux": re.compile(r"ubuntu(-[0-9a-z.]+)*"),
+}
+METRICS_STEP = "CI metrics"
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CACHE_SIZE_RE = re.compile(r"Cache Size: ~\d+ MB \((\d+) B\)")
 CACHE_KEY_RE = re.compile(r"Cache restored from key: (\S+)")
 
@@ -219,6 +234,19 @@ def _gh_text(args: list) -> str:
     return proc.stdout
 
 
+def _job_log(repo: str, job_id) -> str:
+    """One job's log without colour codes. Current `gh` refuses to print a log
+    holding terminal escapes unless told to; an older one rejects that flag."""
+    path = f"repos/{repo}/actions/jobs/{job_id}/logs"
+    try:
+        text = _gh_text(["api", path, "--allow-escape-sequences"])
+    except RuntimeError as exc:
+        if "unknown flag" not in str(exc):
+            raise
+        text = _gh_text(["api", path])
+    return ANSI_RE.sub("", text)
+
+
 def _iso(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
 
@@ -237,9 +265,64 @@ def extract_restore_facts(log_text: str) -> dict:
     return out
 
 
-def is_macos_job(job: dict) -> bool:
-    labels = job.get("labels") or []
-    return any(str(label).lower().startswith("macos") for label in labels)
+def runner_class(labels) -> str:
+    """"macos" if any label is a Mac runner, "linux" if every label is Linux,
+    else "unknown" (no labels included)."""
+    names = [str(label).lower() for label in labels or []]
+    if any(RUNNER_LABELS["macos"].fullmatch(name) for name in names):
+        return "macos"
+    if names and all(RUNNER_LABELS["linux"].fullmatch(name) for name in names):
+        return "linux"
+    return "unknown"
+
+
+def step_seconds(steps: list) -> dict:
+    """Step name -> seconds, for the steps that ran. Repeated names are summed."""
+    out: dict = {}
+    for step in steps:
+        if step.get("conclusion") != "skipped" and step.get("started_at") and step.get("completed_at"):
+            seconds = int((_iso(step["completed_at"]) - _iso(step["started_at"])).total_seconds())
+            out[step["name"]] = out.get(step["name"], 0) + seconds
+    return out
+
+
+def marker_problem(job: dict, records: list) -> str | None:
+    """Why this job's metrics cannot be trusted, or None. No marker is expected
+    when the job has no metrics step, or the step was skipped or cancelled, or
+    the job was stopped before the step finished. A stopped job (a newer push
+    cancels the older one) also reports inputs it never got to write."""
+    stopped = job.get("conclusion") in ("cancelled", "timed_out")
+    for rec in records:
+        if rec.get("parse_error"):
+            return f"marker: {rec['parse_error']}"
+        if rec.get("errors") and not stopped:
+            return f"emit: {rec['errors']}"
+    if records:
+        return None
+    for step in job.get("steps") or []:
+        if step.get("name") != METRICS_STEP or step.get("conclusion") in ("skipped", "cancelled"):
+            continue
+        if step.get("conclusion") is None and stopped:
+            continue
+        return f"the {METRICS_STEP} step ended {step.get('conclusion')} but the log has no marker"
+    return None
+
+
+def unclassified_workflow_jobs(directory: str) -> list:
+    """"file: job" for every workflow job whose runner RUNNER_LABELS cannot
+    name. Expressions, lists and reusable workflows are not plain labels, so
+    they are reported too."""
+    import yaml  # self-test only: `emit` runs on Macs that may not have it
+
+    out = []
+    for path in sorted(glob.glob(os.path.join(directory, "*.yml")) + glob.glob(os.path.join(directory, "*.yaml"))):
+        with open(path, encoding="utf-8") as fh:
+            jobs = (yaml.safe_load(fh) or {}).get("jobs") or {}
+        for name, job in jobs.items():
+            label = job.get("runs-on")
+            if not isinstance(label, str) or runner_class([label]) == "unknown":
+                out.append(f"{os.path.basename(path)}: {name}")
+    return out
 
 
 def extract_metric_lines(log_text: str) -> list:
@@ -274,62 +357,82 @@ def cmd_collect(args) -> int:
     if not isinstance(runs, list):
         print("ci-metrics collect: run list is not a JSON array", file=sys.stderr)
         return 1
-    emitted = 0
+    emitted = problems = 0
     for run in runs:
-        run_id = run["databaseId"]
-        # Every attempt (filter=all) and every page: a rerun's earlier attempt
-        # cost Mac-minutes too, and the default filter hides it.
-        pages = _gh_json(["api", "--paginate", "--slurp",
-                          f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100"])
-        jobs = [job for page in pages for job in page.get("jobs", [])]
+        # One unreadable run or job must not lose the rows around it, so each is
+        # caught whole, printed as a row, and turns the exit status red.
+        try:
+            run_id = run["databaseId"]
+            # Every attempt (filter=all) and every page: a rerun's earlier attempt
+            # cost Mac-minutes too, and the default filter hides it.
+            pages = _gh_json(["api", "--paginate", "--slurp",
+                              f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100"])
+            jobs = [job for page in pages for job in page["jobs"]]
+        except Exception as exc:
+            print(json.dumps({"run_id": run.get("databaseId"), "run_error": f"{type(exc).__name__}: {exc}"}))
+            problems += 1
+            continue
         for job in jobs:
-            name = job.get("name", "")
-            if not is_macos_job(job):
+            # A skipped job used no runner.
+            kind = runner_class(job.get("labels"))
+            if job.get("conclusion") == "skipped" or kind == "linux":
                 continue
-            base = {
-                "run_id": run_id,
-                "run_created_at": run.get("createdAt"),
-                "run_event": run.get("event"),
-                "run_conclusion": run.get("conclusion"),
-                "run_branch": run.get("headBranch"),
-                "sha": run.get("headSha"),
-                "job_name": name,
-                "job_conclusion": job.get("conclusion"),
-                "job_id": job.get("id"),
-                "job_labels": job.get("labels"),
-            }
-            try:
-                created = _iso(job["created_at"]) if job.get("created_at") else None
-                started = _iso(job["started_at"]) if job.get("started_at") else None
-                completed = _iso(job["completed_at"]) if job.get("completed_at") else None
-                base["queue_s"] = int((started - created).total_seconds()) if created and started else None
-                base["execution_s"] = int((completed - started).total_seconds()) if started and completed else None
-            except (ValueError, KeyError) as exc:
-                base["time_error"] = str(exc)
-            restore_facts: dict = {}
-            try:
-                log_text = _gh_text(["api", f"repos/{repo}/actions/jobs/{job['id']}/logs"])
-                records = extract_metric_lines(log_text)
-                restore_facts = extract_restore_facts(log_text)
-            except RuntimeError as exc:
-                records = [{"log_error": str(exc)}]
-            if not records:
-                # A macOS job with no marker: the advisory launch (no metrics
-                # step by design) or a job that died before its metrics step.
-                # Reported, never dropped, so Mac-minutes stay complete.
-                records = [{"metrics_missing": True}]
-            if len(records) > 1:
-                # One accounting row per job: a second marker (a re-run step)
-                # must not double the job's queue/execution seconds.
-                records = [{**records[-1], "metric_records": records}]
-            base.update(restore_facts)
-            for rec in records:
-                merged = dict(base)
-                merged.update(rec)
-                print(json.dumps(merged, sort_keys=True))
-                emitted += 1
-    print(f"ci-metrics collect: {emitted} job record(s) from {len(runs)} run(s)", file=sys.stderr)
-    return 0 if emitted else 1
+            row = collect_job(repo, run, job)
+            if kind == "unknown":
+                row["runner_unclassified"] = True
+            print(json.dumps(row, sort_keys=True))
+            emitted += 1
+            if any(key in row for key in ("log_error", "time_error", "metrics_error", "runner_unclassified")):
+                problems += 1
+    print(f"ci-metrics collect: {emitted} job record(s) from {len(runs)} run(s), {problems} with a problem",
+          file=sys.stderr)
+    return 1 if problems or not emitted else 0
+
+
+def collect_job(repo: str, run: dict, job: dict) -> dict:
+    """One accounting row for one job attempt."""
+    row = {
+        "run_id": run["databaseId"],
+        "run_created_at": run.get("createdAt"),
+        "run_event": run.get("event"),
+        "run_conclusion": run.get("conclusion"),
+        "run_branch": run.get("headBranch"),
+        "sha": run.get("headSha"),
+        "job_name": job.get("name", ""),
+        "job_conclusion": job.get("conclusion"),
+        "job_id": job.get("id"),
+        "job_labels": job.get("labels"),
+    }
+    try:
+        created = _iso(job["created_at"]) if job.get("created_at") else None
+        started = _iso(job["started_at"]) if job.get("started_at") else None
+        completed = _iso(job["completed_at"]) if job.get("completed_at") else None
+        row["queue_s"] = int((started - created).total_seconds()) if created and started else None
+        row["execution_s"] = int((completed - started).total_seconds()) if started and completed else None
+        row["step_seconds"] = step_seconds(job.get("steps") or [])
+    except Exception as exc:
+        row["time_error"] = f"{type(exc).__name__}: {exc}"
+    try:
+        log_text = _job_log(repo, job["id"])
+    except Exception as exc:
+        row["log_error"] = f"{type(exc).__name__}: {exc}"
+        return row
+    records = extract_metric_lines(log_text)
+    row.update(extract_restore_facts(log_text))
+    problem = marker_problem(job, records)
+    if problem:
+        row["metrics_error"] = problem
+    if not records:
+        # No metrics step by design, or the job died before it. Reported, never
+        # dropped, so Mac-minutes stay complete.
+        row["metrics_missing"] = True
+    else:
+        row.update(records[-1])
+        if len(records) > 1:
+            # One accounting row per job: a second marker (a re-run step)
+            # must not double the job's queue/execution seconds.
+            row["metric_records"] = records
+    return row
 
 
 # --- self-test ---------------------------------------------------------------
@@ -423,9 +526,83 @@ def self_test() -> int:
         expect("collect: archive bytes and restored key come from the restore log lines",
                facts == {"cache_archive_bytes": 5683439065, "cache_restored_from_key": "macOS-ARM64-xcode-release-abc"})
         expect("collect: no restore lines means no archive facts", extract_restore_facts("Cache not found for input keys: k") == {})
-        expect("collect: macOS jobs are picked by runner label, including the advisory launch",
-               is_macos_job({"labels": ["macos-14"]}) and is_macos_job({"labels": ["macos-26"]})
-               and not is_macos_job({"labels": ["ubuntu-latest"]}) and not is_macos_job({}))
+        for label, kind in (("macos-15", "macos"), ("macos-15-xlarge", "macos"), ("xcode-27", "macos"),
+                            ("xcode-27.2", "macos"), ("ubuntu-latest", "linux"), ("ubuntu-24.04-arm", "linux"),
+                            ("windows-latest", "unknown"), ("xcode-remote", "unknown")):
+            expect(f"runner label {label} is {kind}", runner_class([label]) == kind)
+        expect("a job with no labels is unknown", runner_class([]) == "unknown" and runner_class(None) == "unknown")
+        workflows = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.github/workflows")
+        expect("the workflow scan finds workflows", len(glob.glob(os.path.join(workflows, "*.yml"))) > 5)
+        unknown = unclassified_workflow_jobs(workflows)
+        expect(f"every workflow job has a runner label RUNNER_LABELS knows {unknown or ''}", unknown == [])
+        with open(os.path.join(tmp, "w.yml"), "w") as fh:
+            fh.write("jobs:\n  good: {runs-on: xcode-28}\n  win: {runs-on: windows-latest}\n"
+                     "  expr: {runs-on: '${{ matrix.os }}'}\n  list: {runs-on: [self-hosted]}\n  call: {uses: a/b@c}\n")
+        expect("the workflow scan names each job it cannot classify",
+               unclassified_workflow_jobs(tmp) == ["w.yml: win", "w.yml: expr", "w.yml: list", "w.yml: call"])
+
+        # collect end to end, with a stand-in for `gh`.
+        when = {"created_at": "2026-12-15T00:00:00Z", "started_at": "2026-12-15T00:00:05Z",
+                "completed_at": "2026-12-15T00:01:05Z"}
+
+        def job(job_id, label="xcode-27", conclusion="success", step="success"):
+            return {"id": job_id, "name": f"j{job_id}", "labels": [label], "conclusion": conclusion, **when,
+                    "steps": [{"name": METRICS_STEP, "conclusion": step, **when}]}
+
+        good_log = f'T \x1b[36;1m{MARKER}{{"restore_s":7}}\x1b[0m\nT \x1b[1mCache Size:\x1b[0m ~1 MB (9 B)\n'
+
+        def run_collect(jobs_by_run, logs, old_gh=False):
+            def fake(cmd, **_):
+                def reply(code, out="", err=""):
+                    return subprocess.CompletedProcess(cmd, code, out, err)
+                if cmd[1] == "run":
+                    return reply(0, json.dumps([{"databaseId": run} for run in jobs_by_run]))
+                if "--slurp" in cmd:
+                    return reply(0, json.dumps([jobs_by_run[int(cmd[-1].split("/")[-2])]]))
+                allowed = "--allow-escape-sequences" in cmd
+                if allowed and old_gh:
+                    return reply(1, err="unknown flag: --allow-escape-sequences")
+                log = logs[int(cmd[2].split("/")[-2])]
+                if isinstance(log, Exception):
+                    raise log
+                if "\x1b" in log and not allowed and not old_gh:
+                    return reply(1, err="the response contains terminal escape sequences")
+                return reply(0, log)
+
+            out = io.StringIO()
+            with mock.patch.object(subprocess, "run", fake), contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                code = main(["collect", "--workflow", "w.yml"])
+            return code, [json.loads(line) for line in out.getvalue().splitlines()]
+
+        for old in (False, True):
+            code, rows = run_collect({1: {"jobs": [job(10), job(11, "ubuntu-latest"), job(12, "", "skipped")]}},
+                                     {10: good_log}, old_gh=old)
+            expect(f"collect: one clean row through colour codes, Linux and skipped jobs left out (old gh: {old})",
+                   code == 0 and [r["job_id"] for r in rows] == [10] and rows[0]["restore_s"] == 7
+                   and rows[0]["cache_archive_bytes"] == 9 and rows[0]["queue_s"] == 5
+                   and rows[0]["step_seconds"] == {METRICS_STEP: 60})
+        for label, jobs, logs, key in (
+                ("a log read that times out", job(20), subprocess.TimeoutExpired("gh", 300), "log_error"),
+                ("a runner label nobody classified", job(20, "windows-latest"), good_log, "runner_unclassified"),
+                ("an earlier broken marker before a clean one", job(20), MARKER + "{bad\n" + good_log, "metrics_error"),
+                ("errors reported by emit", job(20), MARKER + '{"errors":["x"]}', "metrics_error"),
+                ("a metrics step that ran but left no marker", job(20), "plain", "metrics_error"),
+                ("an unreadable timestamp", {**job(20), "started_at": "soon"}, good_log, "time_error")):
+            code, rows = run_collect({1: {"jobs": [job(10), jobs, job(30)]}}, {10: good_log, 20: logs, 30: good_log})
+            expect(f"collect: {label} exits 1 and keeps the rows around it",
+                   code == 1 and [r["job_id"] for r in rows] == [10, 20, 30] and [key in r for r in rows] == [False, True, False])
+        code, rows = run_collect({1: {"jobs": [job(10)]}, 2: {}, 3: {"jobs": [job(30)]}}, {10: good_log, 30: good_log})
+        expect("collect: an unreadable job list exits 1 and keeps the other runs",
+               code == 1 and [r["run_id"] for r in rows] == [1, 2, 3] and "run_error" in rows[1])
+        stopped = job(10, conclusion="cancelled", step=None)
+        code, rows = run_collect({1: {"jobs": [stopped, job(20, step="skipped")]}}, {10: "plain", 20: "plain"})
+        expect("collect: no marker from a stopped job or a skipped metrics step is expected, not a problem",
+               code == 0 and [r.get("metrics_missing") for r in rows] == [True, True])
+        code, rows = run_collect({1: {"jobs": [job(10, conclusion="cancelled")]}}, {10: MARKER + '{"errors":["x"]}'})
+        expect("collect: a cancelled build's unwritten inputs are expected and stay in its row",
+               code == 0 and rows[0]["errors"] == ["x"])
+        expect("collect: no Mac job at all exits 1", run_collect({1: {"jobs": []}}, {}) == (1, []))
 
     print("== ci-metrics self-test " + ("PASS" if fails == 0 else f"FAIL ({fails})") + " ==")
     return 1 if fails else 0
