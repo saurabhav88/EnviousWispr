@@ -69,7 +69,10 @@ enum DictationTimingBuilder {
   /// identity is read here, outside the kernel, on purpose: anchors are a Parakeet-batch
   /// product, and any other engine or source stays untimed.
   private static func isTimedDecode(_ asr: DictationASREvidence) -> Bool {
-    guard asr.backend == .parakeet else { return false }
+    switch asr.backend {
+    case .parakeet: break
+    case .whisper: return false
+    }
     switch asr.source {
     case .batch, .batchRescue, .leadSalvage, .phase2Retry: break
     case .streaming: return false

@@ -543,7 +543,11 @@ final class KernelLifecycleTelemetrySink {
       // ("ASR XPC service crashed (WhisperKit)") so Sentry can slice the
       // crash bucket by backend again.
       let bv = backend.rawValue
-      let backendLabel = backend == .whisper ? "Whisper" : "Parakeet"
+      let backendLabel: String
+      switch backend {
+      case .whisper: backendLabel = "Whisper"
+      case .parakeet: backendLabel = "Parakeet"
+      }
       // #1707: which salvage outcome preceded this terminal — absent when the
       // interruption was never salvage-eligible (recovery not attempted).
       var extra: [String: Any] = ["was_recording": wasRecording, "backend": bv]
@@ -922,12 +926,20 @@ final class KernelLifecycleTelemetrySink {
     )
   }
 
+  /// Only Whisper names its backend in capture-failure extras today.
+  private var captureFailureBackend: String? {
+    switch backend {
+    case .whisper: backend.rawValue
+    case .parakeet: nil
+    }
+  }
+
   private func captureFailureExtra(error: any Error, failureMode: String) -> [String: Any] {
     AudioCaptureFailureExtras.build(
       error: error,
       audioCapture: audioCapture,
       failureMode: failureMode,
-      backend: backend == .whisper ? backend.rawValue : nil
+      backend: captureFailureBackend
     )
   }
 

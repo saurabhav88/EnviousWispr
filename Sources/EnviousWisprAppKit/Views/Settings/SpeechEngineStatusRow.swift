@@ -136,7 +136,7 @@ struct SpeechEngineStatus: Equatable {
     let forDictation = dictationEngine == engine
     let forMeetings = meetingEngine == engine
     guard forDictation || forMeetings else { return nil }
-    let other: ASRBackendType = engine == .parakeet ? .whisper : .parakeet
+    let other = engine.counterpartEngine
     var lines: [String] = []
     if forDictation {
       lines.append(
@@ -202,7 +202,7 @@ struct SpeechEngineStatusRow: View {
     let status = status
     // Keep the existing re-check destinations even when an operation replaces the install line.
     let showsRecheck = registers && status.install != .removing
-      && (engine == .parakeet || status.operation == nil || status.isPaused)
+      && (recheckAlwaysShown || status.operation == nil || status.isPaused)
     VStack(alignment: .leading, spacing: 6) {
       if status.showsInstallLine || showsRecheck {
         HStack(spacing: 8) {
@@ -298,7 +298,39 @@ struct SpeechEngineStatusRow: View {
 
   /// The warm in flight as Whisper's row sees it: nil on Parakeet's row.
   private var whisperWarmInFlight: ASRBackendType? {
-    engine == .whisper ? engineCoordinator?.status.warmInFlight : nil
+    switch engine {
+    case .whisper: engineCoordinator?.status.warmInFlight
+    case .parakeet: nil
+    }
+  }
+
+  /// Parakeet's re-check stays beside a running operation; Whisper's waits for it to settle.
+  private var recheckAlwaysShown: Bool {
+    switch engine {
+    case .parakeet: true
+    case .whisper: false
+    }
+  }
+
+  private var removeMapID: SettingsMapID? {
+    switch engine {
+    case .whisper: .whisperModelRemove
+    case .parakeet: nil
+    }
+  }
+
+  private var setUpMapID: SettingsMapID? {
+    switch engine {
+    case .whisper: .whisperModelSetUp
+    case .parakeet: nil
+    }
+  }
+
+  private var recheckMapID: SettingsMapID {
+    switch engine {
+    case .whisper: .whisperModelRecheck
+    case .parakeet: .transcriptionEngineRecheckFast
+    }
   }
 
   @ViewBuilder private func operationView(_ operation: SpeechEngineStatus.Operation) -> some View {
@@ -360,7 +392,7 @@ struct SpeechEngineStatusRow: View {
     .buttonStyle(.borderless)
     .foregroundStyle(.stError)
     .disabled(meetingActive)
-    .mapRegistration(registers && engine == .whisper ? .whisperModelRemove : nil)
+    .mapRegistration(registers ? removeMapID : nil)
   }
 
   private var setUpButton: some View {
@@ -371,7 +403,7 @@ struct SpeechEngineStatusRow: View {
         size: .medium)
     }
     .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: !meetingActive)
-    .mapRegistration(registers && engine == .whisper ? .whisperModelSetUp : nil)
+    .mapRegistration(registers ? setUpMapID : nil)
   }
 
   private var leftoverButton: some View {
@@ -393,12 +425,14 @@ struct SpeechEngineStatusRow: View {
     .buttonStyle(.borderless)
     .help(Text(recheckLabel))
     .accessibilityLabel(Text(recheckLabel))
-    .mapRegistration(engine == .whisper ? .whisperModelRecheck : .transcriptionEngineRecheckFast)
+    .mapRegistration(recheckMapID)
   }
 
   private var recheckLabel: LocalizedStringResource {
-    engine == .whisper
-      ? SettingsItemCopy.Engine.whisperRecheck : EngineSummaryCopy.recheckFast
+    switch engine {
+    case .whisper: SettingsItemCopy.Engine.whisperRecheck
+    case .parakeet: EngineSummaryCopy.recheckFast
+    }
   }
 
   private func actionButton(
@@ -427,7 +461,7 @@ struct SpeechEngineStatusRow: View {
   // MARK: - Commands
 
   private func requestRemove() {
-    let otherEngine: ASRBackendType = engine == .parakeet ? .whisper : .parakeet
+    let otherEngine = engine.counterpartEngine
     if let confirmation = SpeechEngineStatus.removalConfirmation(
       engine: engine, dictationEngine: settings.selectedBackend,
       meetingEngine: settings.meetingTranscriptEngine.backendType,
@@ -580,4 +614,15 @@ enum SpeechEngineStatusCopy {
     comment:
       "Speech engine settings, remove confirm box: the removed engine is the meeting engine and no other speech engine is downloaded."
   )
+}
+
+extension ASRBackendType {
+  /// The other engine in today's two-engine pair; each switch below is where a third engine
+  /// has to say what it pairs with.
+  fileprivate var counterpartEngine: ASRBackendType {
+    switch self {
+    case .parakeet: .whisper
+    case .whisper: .parakeet
+    }
+  }
 }

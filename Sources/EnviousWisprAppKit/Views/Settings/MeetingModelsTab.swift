@@ -848,6 +848,13 @@ struct MeetingTranscriptEngineCard: View {
     modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName
   }
 
+  private static func mismatchWarning(for engine: MeetingEngineChoice) -> LocalizedStringResource {
+    switch engine {
+    case .whisper: MeetingsCopy.warningWhisperMeeting
+    case .parakeet: MeetingsCopy.warningParakeetMeeting
+    }
+  }
+
   /// The model's name, its shared status line, then the dictation mismatch line (#4578).
   private var status: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -855,9 +862,7 @@ struct MeetingTranscriptEngineCard: View {
       SpeechEngineStatusRow(engine: model.selectedEngine.backendType, place: .meetings)
       if let engine = model.engineMismatch {
         meetingStatusText(
-          String(
-            localized: engine == .whisper
-              ? MeetingsCopy.warningWhisperMeeting : MeetingsCopy.warningParakeetMeeting))
+          String(localized: Self.mismatchWarning(for: engine)))
         Button {
           navigate(.meetings(.general))
         } label: {

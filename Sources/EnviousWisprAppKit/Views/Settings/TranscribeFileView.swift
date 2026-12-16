@@ -1437,6 +1437,20 @@ struct TranscribeFileView: View {
 
   /// The two engines this run will use, stacked in the order they run with an
   /// arrow between them. It answers "what is about to happen to my recording" in
+  private var selectedEngineIcon: String {
+    switch settings.selectedBackend {
+    case .parakeet: "bolt.fill"
+    case .whisper: "globe"
+    }
+  }
+
+  private var selectedEngineRunsOn: String {
+    switch settings.selectedBackend {
+    case .parakeet: Self.runsOnNeuralEngine
+    case .whisper: Self.runsOnAppleGPU
+    }
+  }
+
   /// one glance.
   private var processingPath: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -1444,7 +1458,7 @@ struct TranscribeFileView: View {
         .font(.stSectionHeader).tracking(0.6).foregroundStyle(Color.stAccent)
       pathCard(
         mark: {
-          Image(systemName: settings.selectedBackend == .parakeet ? "bolt.fill" : "globe")
+          Image(systemName: selectedEngineIcon)
             .foregroundStyle(Color.stAccent)
         },
         title: WorkingPageModel.engineName(settings.selectedBackend),
@@ -1457,7 +1471,7 @@ struct TranscribeFileView: View {
         rows: [
           (
             Self.specRunsOn,
-            settings.selectedBackend == .parakeet ? Self.runsOnNeuralEngine : Self.runsOnAppleGPU
+            selectedEngineRunsOn
           )
         ])
       Image(systemName: "arrow.down")
