@@ -256,9 +256,11 @@ struct SettingsSearchIndex: Sendable {
   /// word "shortcut" met Quick Add's help card first, because only that title holds the word. A
   /// weight cannot change that alone: one low enough for "shortcut" also takes "hotkey" and
   /// "keyboard" away from the card. The plural found nothing but the card, as a typo.
-  static let chosenFirst: [String: SettingsMapID] = [
-    "shortcut": .recordKeybind, "shortcuts": .recordKeybind,
-  ]
+  /// The same words in the other interface languages follow the same choice.
+  static let chosenFirst: [String: SettingsMapID] = Dictionary(
+    uniqueKeysWithValues: [
+      "shortcut", "shortcuts", "Tastenkürzel", "raccourci", "raccourcis", "atajo", "atajos",
+    ].map { (SearchText.words($0).joined(separator: " "), SettingsMapID.recordKeybind) })
 
   /// `results` with the chosen place for `query` first; every other result keeps its order. A
   /// chosen place the index did not find is added: the title-only index, which answers while the

@@ -62017,25 +62017,25 @@
         }
       }
     },
-    "The polish model is freed after about 10 seconds without a request. Expect a short wait on the next dictation." : {
+    "“Immediately” waits about 10 seconds after the last use, then frees the polish model. Expect a short wait on the next dictation." : {
       "comment" : "AI Polish settings: warning under the unload polish model row when Immediately is chosen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Polish-Modell wird nach etwa 10 Sekunden ohne Anfrage freigegeben. Beim nächsten Diktat musst du kurz warten."
+            "value" : "„Sofort“ wartet nach der letzten Nutzung etwa 10 Sekunden und gibt dann das Polish-Modell frei. Beim nächsten Diktat musst du kurz warten."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le modèle de retouche est libéré après environ 10 secondes sans requête. Prévoyez une courte attente à la prochaine dictée."
+            "value" : "« Immédiatement » attend environ 10 secondes après la dernière utilisation, puis libère le modèle de retouche. Prévoyez une courte attente à la prochaine dictée."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El modelo de Pulido se libera tras unos 10 segundos sin ninguna solicitud. Habrá una breve espera en el próximo dictado."
+            "value" : "“Inmediatamente” espera unos 10 segundos tras el último uso y después libera el modelo de Pulido. Habrá una breve espera en el próximo dictado."
           }
         }
       }
