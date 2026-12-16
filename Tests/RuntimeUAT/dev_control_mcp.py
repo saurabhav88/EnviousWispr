@@ -322,9 +322,12 @@ def build_server():
         return call(*args, "--", id)
 
     @server.tool()
-    def ew_meeting_retry(id: str) -> CallToolResult:
-        """Transcribe a finished, failed or interrupted meeting again."""
-        return call("meeting", "retry", "--", id, mutation=True)
+    def ew_meeting_retry(
+        id: str,
+        engine: Literal["parakeet", "whisper", "cohere-large", "cohere-small"] = "parakeet",
+    ) -> CallToolResult:
+        """Transcribe a finished, failed or interrupted meeting again, on this speech model."""
+        return call("meeting", "retry", "--engine", engine, "--", id, mutation=True)
 
     @server.tool()
     def ew_meeting_delete_audio(id: str) -> CallToolResult:

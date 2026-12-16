@@ -626,6 +626,10 @@ package final class WisprBootstrapper {
     let meetingWhisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
     // #3147 PR3: Transcribe again with's own Whisper copy, freed by Remove like the meeting's.
     let importWhisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
+    // #5414: EnviousMeet's own Cohere copy, used only while dictation runs another model. Apart
+    // from a file's copy below, as with Whisper: each holds one size, so sharing one would let a
+    // file run free the model under a meeting.
+    let meetingCohereEngine = LiveMeetingCohereEngine(driver: LiveCohereExecutorDriver())
     // #5414: the Cohere copy of a file that does not run on dictation's model.
     let importCohereEngine = LiveMeetingCohereEngine(driver: LiveCohereExecutorDriver())
 
@@ -3658,6 +3662,42 @@ package final class WisprBootstrapper {
       isReadyForMenu: { [setupService = whisper.setupService] in
         setupService.setupState == .ready
       })
+    // #5414: the Cohere final engines, the same three parts. None on a Mac that is not offered
+    // Cohere, so a meeting there never runs on it.
+    if CohereModels.isOffered {
+      meetingInputs.cohere = MeetingWiring.CohereEngine(
+        installed: { [weak speechModels] model in
+          await speechModels?.admits(.meetingTranscript, model: model) ?? false
+        },
+        isDeliveryEnabled: { [weak speechModels] model in
+          speechModels?.isDeliveryEnabled(model: model) ?? false
+        },
+        modelPath: { [weak modelDelivery] model in
+          await CohereDeliveryWiring.admittedPath(of: model, in: modelDelivery)
+        },
+        modelIdentity: { [modelDelivery] model in
+          CohereDeliveryWiring.registration(of: model, in: modelDelivery).map {
+            "\($0.manifest.identity.name):\($0.manifest.identity.revision)"
+          }
+        },
+        activeModel: { [asrManager] in
+          activeCohereSize.activeModel(family: asrManager.activeBackendType)
+        },
+        transcribeShared: { [cohereBackend] model, samples, language in
+          try await cohereBackend.transcribeForMeeting(
+            model: model, audioSamples: samples, language: language)
+        },
+        ownLoad: { [meetingCohereEngine] model, path in
+          try await meetingCohereEngine.load(model: model, modelPath: path)
+        },
+        ownTranscribe: { [meetingCohereEngine] samples, language in
+          try await meetingCohereEngine.transcribe(samples: samples, language: language)
+        },
+        ownUnload: { [meetingCohereEngine] in await meetingCohereEngine.unload() },
+        isReadyForMenu: { [weak speechModels] model in
+          speechModels?.installedSnapshot(model: model) == true
+        })
+    }
     let meetingCoordinator = MeetingWiring.make(meetingInputs)
     // #3147: one now-playing owner for meeting and dictation recordings: starting one pauses
     // the other, and every deletion stops that recording's players before its files go.
@@ -4375,11 +4415,14 @@ package final class WisprBootstrapper {
     }
     // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
     // stays loaded. The refusal is the library's own.
-    speechModels.cohere.finishRemoval = { [importCohereEngine] in
+    speechModels.cohere.finishRemoval = { [meetingCohereEngine, importCohereEngine] in
+      await meetingCohereEngine.reopenAfterRemoval()
       await importCohereEngine.reopenAfterRemoval()
     }
-    speechModels.cohere.unloadForRemoval = { [weak drivers, importCohereEngine] model in
-      // A file's copy goes first, whichever size it holds.
+    speechModels.cohere.unloadForRemoval = {
+      [weak drivers, meetingCohereEngine, importCohereEngine] model in
+      // EnviousMeet's and a file's copies go first, whichever size they hold.
+      await meetingCohereEngine.closeForRemoval()
       await importCohereEngine.closeForRemoval()
       guard activeCohereSize.model == model, let driver = drivers?.driver(for: .cohere) else {
         return

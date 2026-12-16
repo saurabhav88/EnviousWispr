@@ -745,8 +745,8 @@ enum MeetingWiring {
       with: coordinator?.record(id: meetingID), previous: coordinator?.historyPrevious(meetingID))
   }
 
-  /// The final pass's job. It decodes through a `MeetingParakeetRoute` (#4052), whole runs at a
-  /// time.
+  /// The final pass's job. It decodes through the route of its resolved engine (#4052, #3973 C3,
+  /// #5414), whole runs at a time.
   static func makeJob(
     _ inputs: Inputs, lane: MeetingLocalModelLane,
     resolution: MeetingEngineResolution = MeetingEngineResolution(engine: .parakeet)
@@ -775,9 +775,8 @@ enum MeetingWiring {
       forwardedNeural = nil
     }
     let shared = inputs.sharedEngine
-    let route: MeetingFinalEngineRoute
-    if resolution.engine == .whisper, let whisper = inputs.whisper {
-      route = MeetingWhisperRoute(
+    func whisperRoute(_ whisper: WhisperEngine) -> MeetingFinalEngineRoute {
+      MeetingWhisperRoute(
         dependencies: .init(
           isAdmitted: isIdle,
           isDictationIdle: inputs.isDictationIdle,
@@ -796,8 +795,31 @@ enum MeetingWiring {
           ownUnload: whisper.ownUnload,
           ownResidencyEnded: workChanged,
           log: inputs.log))
-    } else {
-      route = MeetingParakeetRoute(
+    }
+    func cohereRoute(_ cohere: CohereEngine) -> MeetingFinalEngineRoute {
+      MeetingCohereRoute(
+        model: resolution.engine.modelID,
+        dependencies: .init(
+          isAdmitted: isIdle,
+          isDictationIdle: inputs.isDictationIdle,
+          isSwitchSettled: shared.isSwitchSettled,
+          activeModel: cohere.activeModel,
+          wakes: wakes,
+          admission: shared.admission,
+          ensureDictationReady: shared.ensureReady,
+          modelPath: cohere.usablePath,
+          modelIdentity: cohere.modelIdentity,
+          transcribeShared: cohere.transcribeShared,
+          disarmEngineTimers: shared.disarmEngineTimers,
+          rearmEngineTimers: shared.rearmEngineTimers,
+          ownLoad: cohere.ownLoad,
+          ownTranscribe: cohere.ownTranscribe,
+          ownUnload: cohere.ownUnload,
+          ownResidencyEnded: workChanged,
+          log: inputs.log))
+    }
+    func parakeetRoute() -> MeetingFinalEngineRoute {
+      MeetingParakeetRoute(
         dependencies: .init(
           isAdmitted: isIdle,
           isDictationIdle: inputs.isDictationIdle,
@@ -826,6 +848,14 @@ enum MeetingWiring {
           ownResidencyEnded: workChanged,
           log: inputs.log))
     }
+    // `resolve` never picks an engine this build was given no input for. If one arrived anyway,
+    // `isModelSourceUsable` below is false for it, so the pass fails before any decode.
+    let route: MeetingFinalEngineRoute =
+      switch resolution.engine {
+      case .parakeet: parakeetRoute()
+      case .whisper: inputs.whisper.map(whisperRoute) ?? parakeetRoute()
+      case .cohereLarge, .cohereSmall: inputs.cohere.map(cohereRoute) ?? parakeetRoute()
+      }
     var configuration = MeetingTranscriptionJob.Configuration()
     configuration.cutsPieces = false
     let job = MeetingTranscriptionJob(
@@ -846,15 +876,19 @@ enum MeetingWiring {
           await analyzeSpeakers(audio, analyze: analyze, workChanged: workChanged)
         },
         // Only the meeting's own Parakeet throws this (offline-mode contention); the shared
-        // route waits inside `acquire()` and never surfaces it. #3973 C3: a Whisper load that
-        // gave way to dictation is the same: wait, then load again.
+        // route waits inside `acquire()` and never surfaces it. #3973 C3: a Whisper or Cohere
+        // load that gave way to dictation is the same: wait, then load again.
         isTemporaryEngineContention: {
           $0 is MeetingEngineYield || MeetingParakeetEngine.isTemporaryContention($0)
         },
         waitForEngineAvailability: { try await route.waitForEngineAvailability() },
-        isModelSourceUsable: { [whisper = inputs.whisper] in
-          resolution.engine == .whisper
-            ? (whisper?.isDeliveryEnabled() ?? false) : isDeliveryEnabled()
+        isModelSourceUsable: { [whisper = inputs.whisper, cohere = inputs.cohere] in
+          switch resolution.engine {
+          case .parakeet: isDeliveryEnabled()
+          case .whisper: whisper?.isDeliveryEnabled() ?? false
+          case .cohereLarge, .cohereSmall:
+            cohere?.isDeliveryEnabled(resolution.engine.modelID) ?? false
+          }
         },
         engineIdentity: { route.engineIdentity },
         isMemoryPressureElevated: { pressure.isElevated },
