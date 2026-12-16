@@ -326,6 +326,62 @@ struct TranscribeCppCohereBackendTests {
     #expect(entered.value == 1)
   }
 
+  // MARK: - EnviousMeet on dictation's model
+
+  /// 20 s of run with speech at 1-2 s and 12-13 s: two groups, 0-2 s and 12-20 s.
+  static let meetingRun = [Float](repeating: 0.1, count: 320_000)
+  static let twoGroups: MeetingSpeechSpans = { _ in [16_000..<32_000, 192_000..<208_000] }
+
+  @Test("a meeting decodes on dictation's model at preview priority, by speech groups")
+  func meetingOnDictationsModel() async throws {
+    let driver = FakeCohereDriver()
+    let backend = await Self.makeBackend(driver)
+    await backend.setMeetingSpeechSpans(Self.twoGroups)
+    try await backend.prepare()
+    let result = try await backend.transcribeForMeeting(
+      model: .cohereLarge, audioSamples: Self.meetingRun, language: "en")
+    #expect(result.text == "ok ok")
+    #expect(result.modelID == .cohereLarge)
+    #expect(result.meetingSpeechPreparation == .protectedSpeech)
+    #expect(driver.lanes == [.heart, .preview, .preview], "the warm-up, then the two groups")
+    #expect(await backend.operationCountsForTesting.inFlight == 0)
+  }
+
+  @Test("a meeting for the other size, or with nothing loaded, yields and decodes nothing")
+  func meetingForTheOtherSize() async throws {
+    let driver = FakeCohereDriver()
+    let backend = await Self.makeBackend(driver, model: .cohereSmall)
+    await backend.setMeetingSpeechSpans(Self.twoGroups)
+    await #expect(throws: MeetingEngineYield()) {
+      _ = try await backend.transcribeForMeeting(
+        model: .cohereSmall, audioSamples: Self.meetingRun, language: "en")
+    }
+    try await backend.prepare()
+    await #expect(throws: MeetingEngineYield()) {
+      _ = try await backend.transcribeForMeeting(
+        model: .cohereLarge, audioSamples: Self.meetingRun, language: "en")
+    }
+    #expect(driver.lanes == [.heart], "only the warm-up ran")
+  }
+
+  @Test("dictation changing its size during a meeting decode ends that decode as a yield")
+  func sizeChangeDuringMeeting() async throws {
+    let driver = FakeCohereDriver()
+    let backend = await Self.makeBackend(driver)
+    await backend.setMeetingSpeechSpans(Self.twoGroups)
+    try await backend.prepare()
+    driver.holdRuns()
+    let meeting = Task {
+      try await backend.transcribeForMeeting(
+        model: .cohereLarge, audioSamples: Self.meetingRun, language: "en")
+    }
+    await driver.waitForLog("enter 1 lang=en samples=32000")
+    try await driver.bounded(Task { await backend.select(.cohereSmall) })
+    await #expect(throws: MeetingEngineYield()) { try await driver.bounded(meeting) }
+    #expect(
+      !driver.log.contains("enter 1 lang=en samples=128000"), "no second group on the freed model")
+  }
+
   // MARK: - Memory pressure
 
   @Test("memory pressure while idle unloads only through the authorizer")
@@ -476,6 +532,7 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
   private var logWaiters: [(String, CheckedContinuation<Void, Never>)] = []
   private var _lastLanguage: String??
   private var _lastSampleCount = 0
+  private var _lanes: [TranscribeCppExecutor.Lane] = []
 
   var failLoad: (any Error)? {
     get { lock.withLock { _failLoad } }
@@ -494,6 +551,8 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
   var log: [String] { lock.withLock { _log } }
   var lastLanguage: String? { lock.withLock { _lastLanguage ?? nil } }
   var lastSampleCount: Int { lock.withLock { _lastSampleCount } }
+  /// The lane of every native run, in order.
+  var lanes: [TranscribeCppExecutor.Lane] { lock.withLock { _lanes } }
   var liveCount: Int { lock.withLock { live.count } }
 
   func holdLoad(_ path: String) { lock.withLock { loadGates[path] = Gate(open: false) } }
@@ -577,6 +636,7 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
     let (gate, outcome) = lock.withLock { () -> (Gate, _) in
       _lastLanguage = .some(language)
       _lastSampleCount = samples.count
+      _lanes.append(lane)
       nativeRunning[handle, default: 0] += 1
       return (runGate, _runOutcome)
     }

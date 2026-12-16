@@ -541,6 +541,16 @@ import Testing
       file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "transcribe",
       text: "run = try await driver.transcribe(",
       classification: .structurallySafe),
+    // Its `meetingDecode`, also run on dictation's loaded Cohere handle
+    // (`TranscribeCppCohereBackend.transcribeForMeeting`): the same gap as Whisper's above.
+    CallSite(
+      file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "transcribe",
+      text: "run = try await driver.transcribe(",
+      classification: .knownGap(
+        issue: 1749,
+        reason:
+          "a meeting decode on dictation's shared Cohere handle holds no lease, so recovery can claim the engine while it runs"
+      )),
     // #5414 `transcribeFile`: a `MeetingParakeetEngine`'s own backend decoding one file.
     CallSite(
       file: "Sources/EnviousWisprASR/MeetingParakeetEngine.swift", matcher: "transcribe",
@@ -2434,8 +2444,9 @@ import Testing
       // #3973 C3: 15 — the meeting's Whisper decode on dictation's shared handle.
       // #5414: 20 — Cohere's adapter decode, backend decode and the door's three Cohere routes,
       // each the same class as Whisper's row.
-      gaps.count == 20,
-      "expected exactly 20 `knownGap` entries (3 for #1745, 17 for #1749), found \(gaps.count)"
+      // #5414: 21 — the meeting's Cohere decode on dictation's shared handle, as Whisper's.
+      gaps.count == 21,
+      "expected exactly 21 `knownGap` entries (3 for #1745, 18 for #1749), found \(gaps.count)"
     )
     for gap in gaps {
       #expect(
@@ -2494,6 +2505,9 @@ import Testing
         text: "let run = try await driver.transcribe("),
       SiteKey(
         file: "Sources/EnviousWisprASR/MeetingWhisperEngine.swift", matcher: "transcribe",
+        text: "run = try await driver.transcribe("),
+      SiteKey(
+        file: "Sources/EnviousWisprASR/MeetingCohereEngine.swift", matcher: "transcribe",
         text: "run = try await driver.transcribe("),
       SiteKey(
         file: "Sources/EnviousWisprPipeline/WhisperEngineAdapter.swift", matcher: "transcribe",

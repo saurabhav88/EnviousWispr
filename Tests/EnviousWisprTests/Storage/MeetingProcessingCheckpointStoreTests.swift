@@ -165,6 +165,45 @@ struct MeetingProcessingCheckpointStoreTests {
     #expect(key(model: nil) != base)
   }
 
+  @Test("#5414: the two Cohere sizes never share saved pieces, even with one identity string")
+  func cohereSizesHaveDifferentKeys() {
+    let base = checkpoint().key
+    func key(_ resolved: MeetingEngineChoice, model: String) -> MeetingProcessingCheckpoint.Key {
+      .init(
+        meetingID: base.meetingID, attemptID: base.attemptID,
+        processingVersion: base.processingVersion, pieceTargetSeconds: base.pieceTargetSeconds,
+        pieceSearchSeconds: base.pieceSearchSeconds, seamPaddingSeconds: base.seamPaddingSeconds,
+        cutsPieces: base.cutsPieces, transcriptLanguage: nil,
+        engine: .init(requested: .parakeet, resolved: resolved, modelIdentity: model),
+        microphoneCopy: base.microphoneCopy ?? .raw(nil), inputs: base.inputs)
+    }
+    #expect(key(.cohereLarge, model: "cohere:r1") != key(.cohereSmall, model: "cohere:r1"))
+    #expect(key(.cohereLarge, model: "cohere:r1") != key(.cohereLarge, model: "cohere:r2"))
+    #expect(key(.cohereLarge, model: "cohere:r1") == key(.cohereLarge, model: "cohere:r1"))
+  }
+
+  @Test("#5414: a piece the engine stopped early keeps its text and reason; an older piece reads as complete")
+  func stoppedPieceRoundTrips() throws {
+    let store = MeetingProcessingCheckpointStore(meetingFolder: try meetingFolder())
+    var saved = checkpoint(pieces: 0)
+    saved.tracks[.microphone]?.pieces = [ASRIncompleteReason.cutShort, .repeated, nil]
+      .enumerated().map { index, reason in
+        .init(
+          startSample: index * 16_000, endSample: (index + 1) * 16_000, forcedCut: false,
+          text: "Half", words: [], segments: [], speechPreparation: .protectedSpeech,
+          stoppedEarly: reason)
+      }
+    try store.save(saved)
+    #expect(store.load() == .checkpoint(saved))
+    #expect(saved.tracks[.microphone]?.pieces.map(\.isReusable) == [true, true, true])
+
+    let older = try JSONDecoder().decode(
+      MeetingProcessingCheckpoint.Piece.self,
+      from: Data(
+        #"{"startSample":0,"endSample":16000,"forcedCut":false,"text":"Hi","words":[]}"#.utf8))
+    #expect(older.stoppedEarly == nil)
+  }
+
   @Test("Auto has one spelling in the key: absent, nil and empty all compare equal")
   func autoKeysCompareEqual() throws {
     let base = checkpoint().key

@@ -178,6 +178,8 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
 
   private var inFlight = 0
   private var admissionClosed = false
+  /// The speech detector each meeting decode creates fresh; tests set their own.
+  private var meetingSpeechSpans: MeetingSpeechSpans = MeetingWhisperPreparation.bundled
   /// Cohere may load only while it is the active heart engine. Set by `park()` or at
   /// construction; cleared only by `unpark()`.
   private var parked: Bool
@@ -559,6 +561,37 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
       processingTime: Double(elapsed / .milliseconds(1)) / 1000)
   }
 
+  /// One EnviousMeet final-transcript decode on dictation's loaded model, at PREVIEW priority, as
+  /// `TranscribeCppWhisperBackend.transcribeForMeeting`: dictation's own work preempts it, and
+  /// that, or a model unloaded under it, throws `MeetingEngineYield` after the native run has
+  /// ended. `model` is the size the meeting resolved to: when dictation holds the other size (it
+  /// may have switched since the caller looked) this yields and decodes nothing, so one meeting
+  /// never mixes two models.
+  package func transcribeForMeeting(
+    model: SpeechModelID, audioSamples: [Float], language: String?
+  ) async throws -> ASRResult {
+    guard !admissionClosed else { throw MeetingEngineYield() }
+    inFlight += 1
+    defer { endOperation() }
+    guard let loaded = await readyModelAfterWarmupDrain(), !admissionClosed, loaded.model == model
+    else { throw MeetingEngineYield() }
+    let handle = loaded.handle
+    return try await Self.meetingDecode(
+      driver: driver, handle: handle, model: model, samples: audioSamples, language: language,
+      route: "shared_model", detectSpeech: meetingSpeechSpans,
+      isAdmitted: { await self.admitsMeetingDecode(on: handle) })
+  }
+
+  /// Whether `handle` is still the loaded model and admits a meeting decode's next native call.
+  private func admitsMeetingDecode(on handle: Driver.Handle) -> Bool {
+    !admissionClosed && currentModel()?.handle == handle
+  }
+
+  /// Tests give meeting decodes their own detector.
+  func setMeetingSpeechSpans(_ spans: @escaping MeetingSpeechSpans) {
+    meetingSpeechSpans = spans
+  }
+
   static func mapRunError(_ error: any Error) -> any Error {
     switch error {
     case is CancellationError:
@@ -578,23 +611,26 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
     }
   }
 
+  /// Why a run stopped early, as the app stores it; nil for a complete run.
+  static func incompleteReason(_ completion: TranscribeCppCompletion) -> ASRIncompleteReason? {
+    switch completion {
+    case .complete: nil
+    case .truncated: .cutShort
+    case .repetition: .repeated
+    }
+  }
+
   /// One native run as a dictation result. A shortened run keeps its text (even empty) and
   /// says why; the reported language is the hint the engine received, never a guess.
   static func mapResult(
     _ run: TranscribeCppRunResult, language: String?, model: SpeechModelID, sampleCount: Int,
     processingTime: TimeInterval
   ) -> ASRResult {
-    let incomplete: ASRIncompleteReason?
-    switch run.completion {
-    case .complete: incomplete = nil
-    case .truncated: incomplete = .cutShort
-    case .repetition: incomplete = .repeated
-    }
-    return ASRResult(
+    ASRResult(
       text: run.text.trimmingCharacters(in: .whitespacesAndNewlines), language: language,
       duration: Double(sampleCount) / Double(sampleRate),
       processingTime: processingTime, backendType: .cohere,
-      incomplete: incomplete, modelID: model)
+      incomplete: incompleteReason(run.completion), modelID: model)
   }
 
   // MARK: - Unload, park and memory pressure

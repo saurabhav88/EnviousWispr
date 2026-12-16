@@ -29,11 +29,15 @@ public struct MeetingTrackPiece: Sendable, Equatable {
   /// True when the engine stretched each word's end to the next token onset (e.g. Parakeet).
   public let wordEndsEstimatedFromNextOnset: Bool
 
+  /// #5414: why the decode stopped before the end of this piece's audio; nil when it did not.
+  /// Carried to the checkpoint and the pass's result only; composition never reads it.
+  public let stoppedEarly: ASRIncompleteReason?
+
   public init(
     text: String, startMs: Int, endMs: Int, words: [ASRWordTiming],
     segments: [ASRSegmentTiming] = [], isSegmentLevel: Bool = false, isSpeech: Bool = true,
     speechPreparation: MeetingSpeechPreparation? = nil,
-    wordEndsEstimatedFromNextOnset: Bool = false
+    wordEndsEstimatedFromNextOnset: Bool = false, stoppedEarly: ASRIncompleteReason? = nil
   ) {
     self.text = text
     self.startMs = startMs
@@ -44,6 +48,7 @@ public struct MeetingTrackPiece: Sendable, Equatable {
     self.isSpeech = isSpeech
     self.speechPreparation = speechPreparation
     self.wordEndsEstimatedFromNextOnset = wordEndsEstimatedFromNextOnset
+    self.stoppedEarly = stoppedEarly
   }
 
   /// #3973 C3: speech timed by segment only.

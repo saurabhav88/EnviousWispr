@@ -184,10 +184,13 @@ public enum MeetingEngineChoice: String, Sendable, Equatable, Codable, CaseItera
 public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   /// 2 adds `MeetingState.notesOnly` (#3972 R56). 3 adds transcription attempts and the
   /// committed transcript generation (#3973 C2). 4 adds `MeetingEngineChoice.whisper` (#3973
-  /// C3). 5 adds the committed compressed audio inventory (#3147 PR4B). A record keeps the
-  /// version it was created with until it needs a newer value: `markNotesOnly()`,
-  /// `beginAttempt(_:)` and `commitCompressedAudio(_:)` raise it.
-  public static let currentFormatVersion = 5
+  /// C3). 5 adds the committed compressed audio inventory (#3147 PR4B). 6 adds the Cohere sizes
+  /// of `MeetingEngineChoice` and `MeetingTranscriptFallbackReason.languageNotSupported` (#5414).
+  /// A new record starts at `newRecordFormatVersion`, or higher when its engine needs it, and
+  /// keeps its version until it needs a newer value: `markNotesOnly()`, `beginAttempt(_:)`,
+  /// `noteResolution(requested:resolved:reason:)`, `commitAttempt(_:)` and
+  /// `commitCompressedAudio(_:)` raise it.
+  public static let currentFormatVersion = 6
   /// The format that introduced `MeetingState.notesOnly`.
   public static let notesOnlyFormatVersion = 2
   /// The format that introduced attempts (#3973 C2). An older build lists such a meeting
@@ -198,6 +201,29 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   /// The format that introduced `compressedAudio` (#3147 PR4B). An older build lists a compacted
   /// meeting read-only rather than reading CAF files that may have been retired.
   public static let compressedAudioFormatVersion = 5
+  /// The format that introduced the Cohere sizes and `languageNotSupported` (#5414).
+  public static let cohereFormatVersion = 6
+  /// The format a new record starts at when nothing in it needs a newer one (#5414), so an older
+  /// app keeps full use of a meeting that holds no Cohere value.
+  public static let newRecordFormatVersion = compressedAudioFormatVersion
+
+  /// The oldest format whose readers know `engine` (#5414).
+  public static func formatVersion(for engine: MeetingEngineChoice) -> Int {
+    switch engine {
+    case .parakeet: attemptFormatVersion
+    case .whisper: whisperFormatVersion
+    case .cohereLarge, .cohereSmall: cohereFormatVersion
+    }
+  }
+
+  /// The oldest format whose readers know `reason` (#5414).
+  public static func formatVersion(for reason: MeetingTranscriptFallbackReason) -> Int {
+    switch reason {
+    case .notDownloaded, .deliveryDisabled, .modelUnavailable: attemptFormatVersion
+    case .languageNotSupported: cohereFormatVersion
+    }
+  }
+
   /// The generation of a transcript committed before attempts existed (#3973 C2): its History
   /// row carries no attempt ID, and its record no committed ID while it is ready.
   public static let legacyTranscriptAttemptID = UUID(
@@ -253,6 +279,10 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   public var requestedTranscriptEngine: MeetingEngineChoice?
   public var transcriptEngineUsed: MeetingEngineChoice?
   public var transcriptEngineFallbackReason: MeetingTranscriptFallbackReason?
+  /// #5414: the language (a code) the committed transcript was made in, set only when
+  /// `transcriptEngineFallbackReason` is `languageNotSupported`: the language the requested model
+  /// does not know. Not `transcriptLanguage`, which Transcribe again does not use.
+  public private(set) var transcriptEngineFallbackLanguage: String?
   /// #4355 PR B: the echo cleaner that wrote this meeting's cleaned microphone copy, set at
   /// Start when cleaning runs. Absent (older meetings, or no cleaning) means the raw copy is the
   /// only one the final pass may use. The cleaned segment files themselves are not listed here:
@@ -298,9 +328,20 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
     }
     pendingAttempt = attempt
     resolvedAttempt = nil
+    formatVersion = max(formatVersion, Self.formatVersion(for: attempt.requestedEngine))
+  }
+
+  /// Raises the format to what the resolved attempt needs (#5414). Called with what an attempt
+  /// resolved to, before anything that names the resolved engine is saved beside this record, so
+  /// an older build never reads around a value it does not know. `commitAttempt(_:)` applies it
+  /// again.
+  public mutating func noteResolution(
+    requested: MeetingEngineChoice, resolved: MeetingEngineChoice,
+    reason: MeetingTranscriptFallbackReason?
+  ) {
     formatVersion = max(
-      formatVersion,
-      attempt.requestedEngine == .whisper ? Self.whisperFormatVersion : Self.attemptFormatVersion)
+      formatVersion, Self.formatVersion(for: requested), Self.formatVersion(for: resolved),
+      reason.map(Self.formatVersion(for:)) ?? 0)
   }
 
   /// A new attempt from the record's saved Start values (#3973 C2): its Start language on its
@@ -316,10 +357,15 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
   /// Commits `resolved`'s attempt as the shown transcript's generation (#3973 C2), at the
   /// ready barrier only.
   public mutating func commitAttempt(_ resolved: MeetingResolvedAttempt) {
+    noteResolution(
+      requested: resolved.requestedEngine, resolved: resolved.resolvedEngine,
+      reason: resolved.fallbackReason)
     committedTranscriptAttemptID = resolved.attemptID
     requestedTranscriptEngine = resolved.requestedEngine
     transcriptEngineUsed = resolved.resolvedEngine
     transcriptEngineFallbackReason = resolved.fallbackReason
+    transcriptEngineFallbackLanguage =
+      resolved.fallbackReason == .languageNotSupported ? resolved.effectiveLanguage : nil
     pendingAttempt = nil
     didUseAutomaticFinalPassRetry = nil
     resolvedAttempt = nil
@@ -348,7 +394,7 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
     createdAt: Date = Date(), engine: MeetingEngineChoice,
     trackStatus: [MeetingTrackKind: MeetingTrackStatus]
   ) {
-    self.formatVersion = Self.currentFormatVersion
+    self.formatVersion = max(Self.newRecordFormatVersion, Self.formatVersion(for: engine))
     self.id = id
     self.transcriptID = transcriptID
     self.title = title
@@ -374,6 +420,7 @@ public struct MeetingRecord: Sendable, Equatable, Codable, Identifiable {
     self.requestedTranscriptEngine = nil
     self.transcriptEngineUsed = nil
     self.transcriptEngineFallbackReason = nil
+    self.transcriptEngineFallbackLanguage = nil
     self.echoProvenance = nil
     self.compressedAudio = nil
   }
