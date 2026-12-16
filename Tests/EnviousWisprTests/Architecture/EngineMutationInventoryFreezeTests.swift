@@ -1273,11 +1273,11 @@ import Testing
     // reached only through the backend's own methods below, so its safety is that caller's.
     CallSite(
       file: "Sources/EnviousWisprASR/TranscribeCppWhisperBackend.swift", matcher: "transcribe",
-      text: "try await TranscribeCppExecutor.shared.transcribe(",
+      text: "try await executor.transcribe(",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprASR/TranscribeCppWhisperBackend.swift", matcher: "unload",
-      text: "await TranscribeCppExecutor.shared.unload(handle)",
+      text: "await executor.unload(handle)",
       classification: .transitivelyCoveredByCaller),
     // `performWarmup`'s silent decode: part of `prepare()`'s load chain, as the retired WhisperKit backend's was.
     CallSite(
