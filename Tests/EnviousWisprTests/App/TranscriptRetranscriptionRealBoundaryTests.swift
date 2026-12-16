@@ -53,6 +53,17 @@ struct TranscriptRetranscriptionRealBoundaryTests {
     return size?.int64Value == 886_381_760
   }
 
+  /// The Cohere Small model file given from the shell (`TEST_RUNNER_EW_TRANSCRIBECPP_COHERE_SMALL_GGUF`,
+  /// the variable `TranscribeCppCohereRealBoundaryTests` reads); nil when unset or missing.
+  nonisolated static var cohereSmallPath: String? {
+    guard let path = ProcessInfo.processInfo.environment["EW_TRANSCRIBECPP_COHERE_SMALL_GGUF"],
+      !path.isEmpty, FileManager.default.fileExists(atPath: path)
+    else { return nil }
+    return path
+  }
+
+  nonisolated static var cohereSmallIsGiven: Bool { cohereSmallPath != nil }
+
   nonisolated static func words(_ text: String) -> [String] {
     text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
   }
@@ -81,8 +92,10 @@ struct TranscriptRetranscriptionRealBoundaryTests {
     func unload() async { await inner.unload() }
   }
 
-  private func run(selection: ImportedASRSelection, whisperEngine: LiveMeetingWhisperEngine)
-    async throws -> (
+  private func run(
+    selection: ImportedASRSelection, whisperEngine: LiveMeetingWhisperEngine,
+    cohere: ImportedEngineCopies.Cohere = .none
+  ) async throws -> (
       outcome: ImportedRetranscriptionOutcome, row: Transcript?, engines: RecordingEngines,
       lease: EngineLease
     )
@@ -111,7 +124,8 @@ struct TranscriptRetranscriptionRealBoundaryTests {
           modelUseGate: MeetingModelUseGate()),
         whisper: .live(
           engine: whisperEngine, admittedModelPath: { Self.whisperModel.path },
-          isDeliveryEnabled: { true })))
+          isDeliveryEnabled: { true }),
+        cohere: cohere))
     // The real deterministic chain with no polisher: what an import gets with polish off.
     let runner = FileImportRunner(
       keychainManager: KeychainManager(), localPolishers: .llamaForTests)
@@ -189,5 +203,30 @@ struct TranscriptRetranscriptionRealBoundaryTests {
     #expect(row.processedText != nil, "the deterministic cleanup ran")
     #expect(result.lease.currentHolder == nil, "the engine is free afterwards")
     #expect(await whisperEngine.isLoaded == false, "the copy was freed")
+  }
+
+  @Test(
+    "Cohere Small, given by file, transcribes a real file again and replaces the entry",
+    .enabled(if: TranscriptRetranscriptionRealBoundaryTests.cohereSmallIsGiven),
+    .tags(.realBoundary), .timeLimit(.minutes(5)), .realBoundaryRun)
+  func cohereSmall() async throws {
+    let path = try #require(Self.cohereSmallPath)
+    let whisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
+    let cohereEngine = LiveMeetingCohereEngine(driver: LiveCohereExecutorDriver())
+    let result = try await run(
+      selection: .cohere(
+        .cohereSmall, modelFile: URL(fileURLWithPath: path),
+        identity: ASRModelIdentity(
+          name: "cohere-transcribe-2.0-nano", revision: nil, variant: nil)),
+      whisperEngine: whisperEngine,
+      cohere: .live(engine: cohereEngine, admittedModelPath: { _ in path }))
+    #expect(result.outcome == .replaced)
+    let row = try #require(result.row)
+    #expect(row.speechModel == .cohereSmall && row.backendType == .cohere)
+    let heard = Self.words(row.text)
+    #expect(heard.count >= 15, "real words, not an empty decode: \(row.text)")
+    #expect(heard.contains("fox") && heard.contains("hills"), "\(row.text)")
+    #expect(row.processedText != nil, "the deterministic cleanup ran")
+    #expect(result.lease.currentHolder == nil, "the engine is free afterwards")
   }
 }

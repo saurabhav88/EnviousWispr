@@ -471,20 +471,15 @@ enum HistoryTranscriptPresentation {
   // MARK: - Transcribe again with
 
   /// The line shown for a row's Transcribe again with job; nil when nothing is worth saying.
-  static func retranscriptionLine(_ state: ImportedRetranscriptionState) -> String? {
+  /// `now` only matters for a model that reports no percentage: its line shows the time so far.
+  static func retranscriptionLine(_ state: ImportedRetranscriptionState, now: Date = Date())
+    -> String?
+  {
     switch state {
     case .idle:
       return nil
     case .running(let progress):
-      guard let fraction = progress.fraction else {
-        return String(
-          localized: "Transcribing again…",
-          comment: "History transcript: Transcribe again with is running; no progress is known.")
-      }
-      let percent = Int((min(max(fraction, 0), 1) * 100).rounded(.down))
-      return String(
-        localized: "Transcribing again… \(percent)%",
-        comment: "History transcript: Transcribe again with is running. %lld is a percentage.")
+      return runningLine(progress, now: now)
     case .cancelling:
       return String(
         localized: "Stopping…",
@@ -492,6 +487,85 @@ enum HistoryTranscriptPresentation {
     case .finished(let outcome):
       return outcomeLine(outcome)
     }
+  }
+
+  /// Capability decides the form, never "no report yet": a model that reports progress shows a
+  /// percentage (0% before its first report), one that does not shows the time passed.
+  static func runningLine(_ progress: ImportedRetranscriptionProgress, now: Date) -> String {
+    let name = progress.modelTitle
+    guard progress.model.reportsTranscriptionProgress else {
+      let elapsed = elapsedText(since: progress.startedAt, now: now)
+      return String(
+        localized: "Transcribing again with \(name)… \(elapsed)",
+        comment:
+          "History, Transcribe again with: progress when the model reports no percentage. 1: model name, 2: time so far, such as 44 s."
+      )
+    }
+    let percent = Int((min(max(progress.fraction ?? 0, 0), 1) * 100).rounded(.down))
+    return String(
+      localized: "Transcribing again with \(name)… \(percent)%",
+      comment: "History, Transcribe again with: progress. 1: model name, 2: percentage.")
+  }
+
+  /// The time passed, such as 44 s or 1 min 3 s. A clock that went backwards reads 0 s.
+  static func elapsedText(since start: Date, now: Date) -> String {
+    let seconds = max(0, Int(now.timeIntervalSince(start).rounded(.down)))
+    return Duration.seconds(seconds).formatted(
+      .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+  }
+
+  /// Under the progress line: which model the text below still comes from. The row's stored
+  /// model name, else the family name of its engine (an older row stores only the engine).
+  static func stillFromLine(_ row: Transcript) -> String {
+    let name = row.speechModel?.displayName ?? row.backendType.displayName
+    return String(
+      localized: "The text below is still from \(name).",
+      comment:
+        "History, Transcribe again with: under the progress line. %@ is the model the shown text came from."
+    )
+  }
+
+  /// The menu row of a model that is not on this Mac (shown dimmed).
+  static func notDownloadedTitle(_ title: String) -> String {
+    String(
+      localized: "\(title) (not downloaded)",
+      comment:
+        "History, Transcribe again with: a model that is not on this Mac; dimmed. %@ is a model name."
+    )
+  }
+
+  /// The box that asks before a model that does not know the file's language starts.
+  struct MismatchBox: Equatable {
+    let title: String
+    let message: String
+    /// The ready model that knows the language, or nil when none is.
+    let other: SpeechModelID?
+    /// "Use {other}", or nil: there is no "use anyway".
+    let useOtherTitle: String?
+  }
+
+  static func mismatchBox(_ question: SpeechLanguageQuestion, otherTitle: String?) -> MismatchBox {
+    let model = question.model.displayName
+    let language = LanguageCatalog.entry(for: question.languageCode).nameInSentence
+    let title = String(
+      localized: "\(model) does not know \(language)",
+      comment:
+        "Speech model list: title of the box before switching to a model that cannot transcribe the chosen language. The first %@ is a model name, the second a language name."
+    )
+    let message = String(
+      localized:
+        "This file is in \(language). The new text would be wrong, so nothing was changed.",
+      comment:
+        "History, Transcribe again with: box when the model cannot transcribe the file's language. %@ is a language name."
+    )
+    let use = otherTitle.map {
+      String(
+        localized: "Use \($0)",
+        comment: "Speech model list: switches to the named model. %@ is a model name.")
+    }
+    return MismatchBox(
+      title: title, message: message, other: otherTitle == nil ? nil : question.other,
+      useOtherTitle: use)
   }
 
   static func outcomeLine(_ outcome: ImportedRetranscriptionOutcome) -> String {

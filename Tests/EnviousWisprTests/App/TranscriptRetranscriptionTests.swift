@@ -252,6 +252,44 @@ struct TranscriptRetranscriptionTests {
     #expect(f.rig.engines.transcribedLanguages == ["ja"], "the file's language, not dictation's")
   }
 
+  @Test("a model no ready model can replace is refused: no job, no ticket, row untouched")
+  func mismatchWithNoReadyModelNeverBegins() async throws {
+    let f = try await fixture(language: "ja")
+    f.rig.installed = [
+      ImportedASRChoice(
+        id: "parakeet.ultra", title: "Parakeet Ultra", modelID: .parakeet,
+        selection: ImportedTranscriberRig.parakeetChoice, isCurrent: false)
+    ]
+    #expect(
+      f.owner.languageQuestion(rowID: f.row.id, model: .parakeet)
+        == SpeechLanguageQuestion(model: .parakeet, languageCode: "ja", other: nil))
+    #expect(
+      await f.owner.startConfirmed(
+        rowID: f.row.id, selection: ImportedTranscriberRig.parakeetChoice) == .failed)
+    // The ticket and the source lookup both come after the language check.
+    #expect(f.sources.lookups == 0 && f.rig.engines.loads.isEmpty && f.rig.frozenBackends.isEmpty)
+    #expect(f.owner.state(for: f.row.id) == .idle)
+    #expect(stored(f.history.currentRow(id: f.row.id)) == stored(f.row))
+    #expect(f.rig.engineIsFree)
+  }
+
+  @Test("a row that never learned its language runs on Automatic and is asked nothing")
+  func rowWithoutLanguageRunsAutomatic() async throws {
+    let f = try await fixture()
+    f.rig.installed = [
+      ImportedASRChoice(
+        id: "parakeet.ultra", title: "Parakeet Ultra", modelID: .parakeet,
+        selection: ImportedTranscriberRig.parakeetChoice, isCurrent: false)
+    ]
+    for model in SpeechModelID.allCases {
+      #expect(f.owner.languageQuestion(rowID: f.row.id, model: model) == nil)
+    }
+    #expect(
+      await f.owner.startConfirmed(
+        rowID: f.row.id, selection: ImportedTranscriberRig.parakeetChoice) == .replaced)
+    #expect(f.rig.engines.transcribedLanguages == [nil])
+  }
+
   @Test("a transcription the model stopped early keeps the old row")
   func incompleteKeepsRow() async throws {
     let f = try await fixture()

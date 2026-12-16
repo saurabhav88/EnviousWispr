@@ -154,11 +154,14 @@ struct HistoryTranscriptCard: View {
     HStack(spacing: DesignSpacing.sm) {
       // While Transcribe again runs, the busy chip meeting cards show (#4611).
       if let state = retranscription?.state(for: rowID), P.isBusy(state),
-        let line = P.retranscriptionLine(state)
+        P.retranscriptionLine(state) != nil
       {
         HStack(spacing: DesignSpacing.xxs) {
           ProgressView().controlSize(.mini).accessibilityHidden(true)
-          Text(verbatim: line)
+          // A model with no percentage shows the time so far, redrawn each second while visible.
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(verbatim: P.retranscriptionLine(state, now: context.date) ?? "")
+          }
         }
         .historyChip(tint: .stAccent, fill: Color.stAccent.opacity(0.14))
       }
