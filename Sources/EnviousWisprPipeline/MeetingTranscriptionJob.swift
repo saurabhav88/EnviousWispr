@@ -1098,7 +1098,11 @@ package final class MeetingTranscriptionJob {
   /// #4254: a meeting Whisper decode says how it prepared its input; any other engine does not
   /// use meeting speech detection. A Whisper result without it is unknown.
   nonisolated static func speechPreparation(of result: ASRResult) -> MeetingSpeechPreparation? {
-    result.meetingSpeechPreparation ?? (result.backendType == .whisper ? nil : .notApplicable)
+    if let preparation = result.meetingSpeechPreparation { return preparation }
+    switch result.backendType {
+    case .whisper: return nil
+    case .parakeet: return .notApplicable
+    }
   }
 
   /// The words of `result` whose midpoint falls in this piece's own range, as a piece on the

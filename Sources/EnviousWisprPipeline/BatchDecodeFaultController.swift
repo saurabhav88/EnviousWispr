@@ -60,7 +60,10 @@ package final class BatchDecodeFaultController {
     setPendingFailure(.none, backend: backend)
     clearAttemptSampleCounts(backend: backend)
     #if DEBUG
-      if backend == .whisper { whisperStatus8Remaining = 0 }
+      switch backend {
+      case .whisper: whisperStatus8Remaining = 0
+      case .parakeet: break
+      }
     #endif
   }
 

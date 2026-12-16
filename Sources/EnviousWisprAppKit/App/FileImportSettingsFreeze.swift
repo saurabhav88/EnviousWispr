@@ -41,6 +41,14 @@ enum FileImportSettingsFreeze {
     snapshot(settings: settings, backend: settings.selectedBackend)
   }
 
+  /// Whether the engine reports the language it detected (Whisper does; Parakeet does not).
+  static func supportsLanguageDetection(_ backend: ASRBackendType) -> Bool {
+    switch backend {
+    case .whisper: true
+    case .parakeet: false
+    }
+  }
+
   /// The same freeze for an explicit engine (#3147 PR3, Transcribe again with): the language
   /// lock, language detection and spelling follow `backend`, never the selected engine.
   static func snapshot(
@@ -57,7 +65,7 @@ enum FileImportSettingsFreeze {
       // whatever WhisperKit reported, so an automatic-language import fell back
       // to identifying the language from the ASR text — the weakest source in
       // the ladder, on the text least safe to guess from. Found by cloud review.
-      backendSupportsLanguageDetection: backend == .whisper,
+      backendSupportsLanguageDetection: Self.supportsLanguageDetection(backend),
       languageMode: languageMode,
       wordCorrectionEnabled: settings.wordCorrectionEnabled,
       fixLearnedWords: appliesDictionaryCleanup && settings.fixLearnedWords,
