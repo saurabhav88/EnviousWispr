@@ -135,6 +135,12 @@ final class EngineCoordinator {
     var onHeldPickFailed: @MainActor (_ failed: SpeechModelID, _ kept: SpeechModelID) -> Void = {
       _, _ in
     }
+    /// #5414: the language dictation is locked to (its code), nil on Automatic. Compared with the
+    /// language a "Download & use anyway" accepted.
+    var chosenLanguage: @MainActor () -> String? = { nil }
+    /// #5414: sets dictation's language to Automatic. Called only when an accepted "anyway" pick
+    /// is saved, in the same step.
+    var setLanguageAutomatic: @MainActor () -> Void = {}
   }
 
   // MARK: - Published snapshot + gate
@@ -163,6 +169,16 @@ final class EngineCoordinator {
   /// stays the old model until the first good load, so a failure or a restart undoes nothing.
   /// In memory only. Any pick the person makes afterwards replaces it.
   private(set) var heldPick: SpeechModelID?
+
+  /// #5414: the language a "Download & use anyway" accepted for `heldPick`: when the pick is
+  /// saved while dictation is still locked to exactly this language, the language goes to
+  /// Automatic in the same step. Any other language choice since cancels it. Cleared with the
+  /// held pick.
+  private(set) var heldPickAnywayLanguage: String?
+
+  /// #5414: a held pick that finished but does not know the language chosen since, so it was not
+  /// used. The Speech model page says so until the person picks again or closes the note.
+  private(set) var pickDroppedForLanguage: SpeechModelID?
 
   // MARK: - Wiring
 
@@ -261,12 +277,18 @@ final class EngineCoordinator {
   /// Holds `model` as the pick to switch to once it is installed, and runs its download. The
   /// selected model keeps dictating meanwhile. A download that ends without the model drops the
   /// pick, unless the person has picked something else since.
+  ///
+  /// `anywayLanguage` is the locked language the person accepted the model does not know
+  /// ("Download & use anyway"); nil for an ordinary pick.
   func useAfterDownload(
-    _ model: SpeechModelID, download: @MainActor () async -> SpeechModelLibrary.DownloadRequest
+    _ model: SpeechModelID, anywayLanguage: String? = nil,
+    download: @MainActor () async -> SpeechModelLibrary.DownloadRequest
   ) async {
     pickPress &+= 1
     let press = pickPress
     heldPick = model
+    heldPickAnywayLanguage = anywayLanguage
+    pickDroppedForLanguage = nil
     pickBeingDownloaded = model
     let answer = await download()
     guard press == pickPress else { return }
@@ -275,15 +297,34 @@ final class EngineCoordinator {
     case .accepted, .ended(.admitted):
       poke(.settingsChanged)
     case .refused, .ended:
-      if heldPick == model { heldPick = nil }
+      if heldPick == model { dropHeldPick() }
     }
   }
 
   /// The person picked a model directly. It replaces a held pick, also when it is the model
   /// already selected.
   func personPickedModel() {
-    heldPick = nil
+    dropHeldPick()
+    pickDroppedForLanguage = nil
     poke(.settingsChanged)
+  }
+
+  /// The person closed the "ready, but it does not know" note.
+  func dismissLanguageNote() {
+    pickDroppedForLanguage = nil
+  }
+
+  private func dropHeldPick() {
+    heldPick = nil
+    heldPickAnywayLanguage = nil
+  }
+
+  /// Whether the held pick may be used with the language chosen now: it knows it, or the person
+  /// accepted "anyway" for exactly this language.
+  private func heldPickAcceptsLanguage(_ model: SpeechModelID) -> Bool {
+    if deps.knowsChosenLanguage(model) { return true }
+    guard let anyway = heldPickAnywayLanguage else { return false }
+    return anyway == deps.chosenLanguage()
   }
 
   /// The model the engine should run: a held pick that is installed, else the saved selection.
@@ -295,8 +336,9 @@ final class EngineCoordinator {
     else {
       return selected
     }
-    guard deps.knowsChosenLanguage(held) else {
-      heldPick = nil
+    guard heldPickAcceptsLanguage(held) else {
+      dropHeldPick()
+      pickDroppedForLanguage = held
       return selected
     }
     return held
@@ -696,7 +738,7 @@ final class EngineCoordinator {
             engine: model.rawValue, reason: "warm_failed",
             switchedBack: goesBack ? true : nil)
           if goesBack {
-            self.heldPick = nil
+            self.dropHeldPick()
             self.deps.onHeldPickFailed(model, self.deps.selectedModel())
           } else {
             self.currentSwitchPhase = .failed(reason: "warm_failed")
@@ -706,7 +748,7 @@ final class EngineCoordinator {
           // install, which shares the single-flighted load this warm joined) is
           // a choice, not a failure — no failed switch phase, no
           // engine_switch_failed. The next genuine poke/press re-attempts.
-          if self.heldPick == model { self.heldPick = nil }
+          if self.heldPick == model { self.dropHeldPick() }
           TelemetryService.shared.engineWarm(
             engine: model.rawValue, durationMs: ms, outcome: "cancelled")
         }
@@ -728,11 +770,18 @@ final class EngineCoordinator {
 
   /// #5414 §3.7: the held pick loaded, so it becomes the saved selection. Cleared first: saving
   /// notifies this coordinator like any pick. A language chosen while it loaded that it does not
-  /// know drops it instead; the caller's poke then brings the saved model back.
+  /// know drops it instead; the caller's poke then brings the saved model back. An accepted
+  /// "anyway" for the language still chosen sets Automatic in the same step as the save.
   private func commitHeldPick(_ model: SpeechModelID) {
     guard heldPick == model, deps.activeModel() == model else { return }
-    heldPick = nil
-    guard deps.knowsChosenLanguage(model) else { return }
+    let accepted = heldPickAcceptsLanguage(model)
+    let switchesToAutomatic = accepted && !deps.knowsChosenLanguage(model)
+    dropHeldPick()
+    guard accepted else {
+      pickDroppedForLanguage = model
+      return
+    }
+    if switchesToAutomatic { deps.setLanguageAutomatic() }
     if deps.selectedModel() != model { deps.saveSelection(model) }
     publishStatus()
   }

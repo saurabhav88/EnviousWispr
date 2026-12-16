@@ -27,6 +27,10 @@ final class FakeEngineDeps {
   /// #5414: the Cohere sizes on this Mac.
   var cohereInstalled: Set<SpeechModelID> = []
   var knowsChosenLanguage: (SpeechModelID) -> Bool = { _ in true }
+  /// #5414: the locked language code, nil on Automatic.
+  var chosenLanguage: String?
+  /// #5414: each "set Automatic", with the selection saved at that moment.
+  private(set) var automaticSwitches: [SpeechModelID] = []
   private(set) var savedSelections: [SpeechModelID] = []
   private(set) var failedPicks: [SpeechModelID] = []
 
@@ -225,7 +229,12 @@ final class FakeEngineDeps {
         self.savedSelections.append($0)
         self.selected = $0
       },
-      onHeldPickFailed: { failed, _ in self.failedPicks.append(failed) })
+      onHeldPickFailed: { failed, _ in self.failedPicks.append(failed) },
+      chosenLanguage: { self.chosenLanguage },
+      setLanguageAutomatic: {
+        self.automaticSwitches.append(self.selected)
+        self.chosenLanguage = nil
+      })
   }
 
   /// Mirror `switchBackend`: the old engine is unloaded and the new one is set active but NOT

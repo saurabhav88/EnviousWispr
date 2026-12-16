@@ -1788,7 +1788,8 @@ package final class WisprBootstrapper {
         Task { [weak drivers, weak speechModels] in
           // #4578: a missing engine is not warmed (a warm of a missing Parakeet downloads it).
           let model = settings.selectedSpeechModel
-          guard LaunchEngineWarm.allowed(selectedBackend: model.family, onboardingState: .completed),
+          guard
+            LaunchEngineWarm.allowed(selectedBackend: model.family, onboardingState: .completed),
             await speechModels?.freshInstalled(model: model) == true,
             settings.selectedSpeechModel == model, asrManager.activeBackendType == model.family
           else { return }
@@ -2086,7 +2087,8 @@ package final class WisprBootstrapper {
           _ = await speechModels?.freshInstalled(model: model)
         },
         stateLabel: { [drivers] backend in drivers.driver(for: backend).state.telemetryLabel },
-        performSwitch: { [asrManager, parakeetUpgrade, drivers, meetingWakes, cohereBackend] model in
+        performSwitch: {
+          [asrManager, parakeetUpgrade, drivers, meetingWakes, cohereBackend] model in
           let backend = model.family
           // #3546 E21: an actual transition INTO Parakeet is a selection point;
           // re-selecting the already-active Parakeet is not.
@@ -2151,7 +2153,13 @@ package final class WisprBootstrapper {
         onHeldPickFailed: { [weak recordingOverlay] failed, _ in
           recordingOverlay?.present(
             .warning(reason: .modelRequiresExplicitRetry(engineLabel: failed.displayName)))
-        }))
+        },
+        // #5414: "Download & use anyway" sets Automatic when its pick is saved.
+        chosenLanguage: {
+          guard case .locked(let code) = settings.languageMode else { return nil }
+          return code
+        },
+        setLanguageAutomatic: { LanguagePickerContent.commitDictation(nil, to: settings) }))
     parakeetUpgrade.onActivationOwed = { [weak engineCoordinator] in
       engineCoordinator?.poke(.parakeetUpgradeOwed)
     }
@@ -3725,7 +3733,8 @@ package final class WisprBootstrapper {
     let historyChoices = HistoryPolishChoices(
       settings: settings, monitor: polishSetupMonitorHolder, runtime: localPolishRuntimes,
       availability: aiAvailability, setup: setup, discovery: llmDiscovery,
-      savedKeys: savedKeyPresence, chatGPT: chatGPTAccount, ollamaRemoteness: { ollamaRemoteness($0) },
+      savedKeys: savedKeyPresence, chatGPT: chatGPTAccount,
+      ollamaRemoteness: { ollamaRemoteness($0) },
       egmState: { [modelDelivery] in modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState }
     )
     let historyRepolish = HistoryRepolishRunner(
@@ -3888,7 +3897,8 @@ package final class WisprBootstrapper {
     self.meetingTranscriptEngineRow = MeetingTranscriptEngineRowModel(
       environment: .init(
         settings: settings, whisperSetup: whisper.setupService,
-        isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false }))
+        isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false
+        }))
     let meetingStartFlow = MeetingStartFlow(
       dependencies: .init(
         isSetUp: { [settings] in settings.meetingOnboardingComplete },
