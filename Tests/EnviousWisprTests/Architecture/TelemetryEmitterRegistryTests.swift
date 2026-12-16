@@ -355,7 +355,7 @@ struct TelemetryEmitterRegistryTests {
   /// #5414: `dictationCompleted`, `reportDictationCompleted` and `engineSwitchFailed` gained defaulted parameters (`speech_model`, `asr_incomplete`,
   /// `switched_back`); same single sites and cadence, closed values, zero new rows.
   static let sitesFingerprint =
-    "8931ae6852db774b23d8c0eabe5fb76be1417b13397f23cddf6aff40d5de105a"
+    "61be75d5143e41854cdb385b7e6629ddd26ad034895f25ffcd732a78ebb098b8"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.
