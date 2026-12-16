@@ -1,0 +1,325 @@
+{
+ "id": "transcriptionEngine.cohereSmall",
+ "blocks": {
+  "ar": {
+   "title": "Cohere Small",
+   "words": [
+    "الأصغر"
+   ],
+   "phrases": [
+    "أختار Cohere Small للإملاء",
+    "أبغى نموذج إملاء بأصغر حجم تنزيل"
+   ]
+  },
+  "bg": {
+   "title": "Cohere Small",
+   "words": [
+    "най-малък модел"
+   ],
+   "phrases": [
+    "как да избера Cohere Small за диктовка",
+    "кой модел за диктовка заема най-малко място"
+   ]
+  },
+  "cs": {
+   "title": "Cohere Small",
+   "words": [
+    "nejmenší model"
+   ],
+   "phrases": [
+    "jak nastavit Cohere Small pro diktování",
+    "který model pro diktování má nejmenší soubor ke stažení"
+   ]
+  },
+  "da": {
+   "title": "Cohere Small",
+   "words": [
+    "mindste model"
+   ],
+   "phrases": [
+    "vælg Cohere Small til diktering",
+    "hvilken dikteringsmodel fylder mindst"
+   ]
+  },
+  "de": {
+   "words": [
+    "kleinster Download"
+   ],
+   "phrases": [
+    "wie stelle ich Cohere Small fürs Diktieren ein",
+    "wähl fürs Diktieren das Modell mit dem kleinsten Download"
+   ]
+  },
+  "el": {
+   "title": "Cohere Small",
+   "words": [
+    "μικρότερο μοντέλο"
+   ],
+   "phrases": [
+    "πώς να επιλέξω το Cohere Small για υπαγόρευση",
+    "ποιο μοντέλο υπαγόρευσης έχει το μικρότερο αρχείο για λήψη"
+   ]
+  },
+  "en": {
+   "words": [
+    "smallest download"
+   ],
+   "phrases": [
+    "use Cohere Small for dictation",
+    "what's the smallest dictation model"
+   ]
+  },
+  "es": {
+   "words": [
+    "modelo de voz más pequeño",
+    "descarga más pequeña"
+   ],
+   "phrases": [
+    "elige Cohere Small para el dictado",
+    "usa el modelo de dictado más pequeño"
+   ]
+  },
+  "et": {
+   "title": "Cohere Small",
+   "words": [
+    "väikseim mudel"
+   ],
+   "phrases": [
+    "kuidas valida dikteerimiseks Cohere Small",
+    "mis on kõige väiksem dikteerimismudel"
+   ]
+  },
+  "fi": {
+   "title": "Cohere Small",
+   "words": [
+    "pienin malli"
+   ],
+   "phrases": [
+    "miten valitsen Cohere Smallin saneluun",
+    "mikä sanelumalli vie vähiten levytilaa"
+   ]
+  },
+  "fr": {
+   "words": [
+    "plus petit modèle vocal"
+   ],
+   "phrases": [
+    "choisir Cohere Small pour la dictée",
+    "quel modèle de dictée prend le moins de place"
+   ]
+  },
+  "hi": {
+   "title": "Cohere Small",
+   "words": [
+    "सबसे छोटा मॉडल"
+   ],
+   "phrases": [
+    "डिक्टेशन के लिए Cohere Small कैसे चुनें",
+    "डिक्टेशन का सबसे छोटा मॉडल कौन सा है"
+   ]
+  },
+  "hr": {
+   "title": "Cohere Small",
+   "words": [
+    "najmanji model"
+   ],
+   "phrases": [
+    "kako odabrati Cohere Small za diktiranje",
+    "koji je najmanji model za diktiranje"
+   ]
+  },
+  "hu": {
+   "title": "Cohere Small",
+   "words": [
+    "legkisebb modell"
+   ],
+   "phrases": [
+    "hogyan állítsam be a Cohere Small modellt diktáláshoz",
+    "melyik a legkisebb modell diktáláshoz"
+   ]
+  },
+  "it": {
+   "title": "Cohere Small",
+   "words": [
+    "modello più piccolo",
+    "download più leggero"
+   ],
+   "phrases": [
+    "come scegliere Cohere Small per la dettatura",
+    "qual è il modello più piccolo per la dettatura"
+   ]
+  },
+  "ja": {
+   "title": "Cohere Small",
+   "words": [
+    "最小モデル"
+   ],
+   "phrases": [
+    "音声入力にCohere Smallを使う",
+    "ダウンロードサイズが一番小さい音声認識モデルはどれ"
+   ]
+  },
+  "ko": {
+   "title": "Cohere Small",
+   "words": [
+    "최소형 모델"
+   ],
+   "phrases": [
+    "음성 입력에 Cohere Small 쓰기",
+    "받아쓰기 모델 중에 다운로드 용량이 제일 작은 건 뭐야"
+   ]
+  },
+  "lt": {
+   "title": "Cohere Small",
+   "words": [
+    "mažiausias modelis"
+   ],
+   "phrases": [
+    "kaip pasirinkti Cohere Small diktavimui",
+    "kuris diktavimo modelis užima mažiausiai vietos"
+   ]
+  },
+  "lv": {
+   "title": "Cohere Small",
+   "words": [
+    "mazākais modelis"
+   ],
+   "phrases": [
+    "kā diktēšanai izvēlēties Cohere Small",
+    "kurš diktēšanas modelis aizņem vismazāk vietas"
+   ]
+  },
+  "mt": {
+   "title": "Cohere Small",
+   "words": [
+    "l-iżgħar mudell"
+   ],
+   "phrases": [
+    "kif nagħżel Cohere Small għad-dettatura",
+    "liema hu l-iżgħar mudell għad-dettatura"
+   ]
+  },
+  "nl": {
+   "title": "Cohere Small",
+   "words": [
+    "kleinste model",
+    "kleinste download"
+   ],
+   "phrases": [
+    "Cohere Small gebruiken voor dicteren",
+    "wat is het kleinste model voor dicteren"
+   ]
+  },
+  "pl": {
+   "title": "Cohere Small",
+   "words": [
+    "najmniejszy model"
+   ],
+   "phrases": [
+    "jak ustawić Cohere Small do dyktowania",
+    "który model do dyktowania jest najmniejszy"
+   ]
+  },
+  "pt": {
+   "title": "Cohere Small",
+   "words": [
+    "menor modelo",
+    "menor download"
+   ],
+   "phrases": [
+    "como escolher Cohere Small para ditado",
+    "qual é o menor modelo de ditado"
+   ]
+  },
+  "ro": {
+   "title": "Cohere Small",
+   "words": [
+    "cel mai mic model"
+   ],
+   "phrases": [
+    "cum aleg Cohere Small pentru dictare",
+    "ce model de dictare descarcă cele mai puține date"
+   ]
+  },
+  "ru": {
+   "title": "Cohere Small",
+   "words": [
+    "самая маленькая модель"
+   ],
+   "phrases": [
+    "как выбрать Cohere Small для диктовки",
+    "какая модель для диктовки меньше всего весит"
+   ]
+  },
+  "sk": {
+   "title": "Cohere Small",
+   "words": [
+    "najmenší model"
+   ],
+   "phrases": [
+    "ako nastaviť Cohere Small na diktovanie",
+    "ktorý model na diktovanie je najmenší"
+   ]
+  },
+  "sl": {
+   "title": "Cohere Small",
+   "words": [
+    "najmanjši model"
+   ],
+   "phrases": [
+    "kako izberem Cohere Small za narekovanje",
+    "kateri model za narekovanje zavzame najmanj prostora"
+   ]
+  },
+  "sv": {
+   "title": "Cohere Small",
+   "words": [
+    "minsta modellen"
+   ],
+   "phrases": [
+    "välj Cohere Small för diktering",
+    "vilken dikteringsmodell tar minst plats"
+   ]
+  },
+  "tr": {
+   "title": "Cohere Small",
+   "words": [
+    "en küçük model"
+   ],
+   "phrases": [
+    "dikte için Cohere Small nasıl seçilir",
+    "en küçük dikte modeli hangisi"
+   ]
+  },
+  "uk": {
+   "title": "Cohere Small",
+   "words": [
+    "найменша модель"
+   ],
+   "phrases": [
+    "як вибрати Cohere Small для диктування",
+    "яка модель для диктування займає найменше місця"
+   ]
+  },
+  "vi": {
+   "title": "Cohere Small",
+   "words": [
+    "mô hình nhỏ nhất"
+   ],
+   "phrases": [
+    "chọn Cohere Small để nhập văn bản bằng giọng nói",
+    "mô hình nhập giọng nói nào tải về nhẹ nhất"
+   ]
+  },
+  "zh": {
+   "title": "Cohere Small",
+   "words": [
+    "最小模型"
+   ],
+   "phrases": [
+    "怎么用 Cohere Small 听写",
+    "哪个听写模型下载最小"
+   ]
+  }
+ }
+}

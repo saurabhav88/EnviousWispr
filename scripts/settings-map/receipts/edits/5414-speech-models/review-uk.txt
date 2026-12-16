@@ -1,0 +1,103 @@
+{
+  "transcriptionEngine": {
+    "language": "uk",
+    "title": "Модель розпізнавання мовлення",
+    "words": [
+      "модель диктування",
+      "рушій розпізнавання"
+    ],
+    "phrases": [
+      "де подивитися список моделей для диктування"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "uk",
+    "title": "Parakeet Ultra",
+    "words": [
+      "найшвидша модель",
+      "ANE диктування"
+    ],
+    "phrases": [
+      "вибрати Parakeet для диктування",
+      "диктувати через Apple Neural Engine",
+      "яка модель найшвидше розпізнає мовлення"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "uk",
+    "title": "Cohere Large",
+    "words": [
+      "точність розпізнавання"
+    ],
+    "phrases": [
+      "найточніша модель для диктування",
+      "вибрати Cohere Large для диктування"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "uk",
+    "title": "Cohere Small",
+    "words": [
+      "найменша модель"
+    ],
+    "phrases": [
+      "як вибрати Cohere Small для диктування",
+      "яка модель для диктування займає найменше місця"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "uk",
+    "title": "Whisper",
+    "words": [
+      "99 мов",
+      "найбільше мов"
+    ],
+    "phrases": [
+      "вибрати Whisper для диктування",
+      "яка модель підтримує найбільше мов"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "uk",
+    "title": "Закрити",
+    "words": [
+      "залишити модель диктування"
+    ],
+    "phrases": [
+      "закрити список і залишити поточну модель диктування"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "uk",
+    "title": "Видалити модель",
+    "words": [],
+    "phrases": [
+      "як прибрати завантажену модель диктування з Mac",
+      "звільнити місце на диску, видаливши модель диктування"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "uk",
+    "title": "Параметри поточної моделі розпізнавання мовлення",
+    "words": [
+      "налаштування активної моделі"
+    ],
+    "phrases": [
+      "показати параметри моделі диктування, якою я зараз користуюся"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "uk",
+    "title": "Мова",
+    "words": [
+      "фіксована мова",
+      "закріплена мова",
+      "автовизначення",
+      "автовизначення мови"
+    ],
+    "phrases": [
+      "завжди диктувати однією мовою без автовизначення",
+      "нехай програма сама визначає, якою мовою я говорю"
+    ]
+  }
+}

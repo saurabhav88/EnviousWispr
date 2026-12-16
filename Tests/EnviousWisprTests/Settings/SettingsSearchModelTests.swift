@@ -629,16 +629,16 @@ struct SettingsSearchModelTests {
       appLanguage: "de", preferredLanguages: ["de-DE", "en-US"], copy: Self.builtCatalogWithLabels)
     let english = SettingsSearchIndex.titleOnly(
       appLanguage: "en", preferredLanguages: ["en-US"], copy: Self.builtCatalogWithLabels)
-    let id = SettingsMapID.lockedLanguage.rawValue
+    let id = SettingsMapID.currentEngineSection.rawValue
     let de = try #require(german.places.first { $0.id == id })
     let en = try #require(english.places.first { $0.id == id })
-    #expect(de.visibleTitle["diktiersprache"] != nil, "German label missing: \(de.visibleTitle)")
+    #expect(de.visibleTitle["sprachmodell"] != nil, "German label missing: \(de.visibleTitle)")
     #expect(
-      de.otherTitle["dictation"] != nil, "English label missing under German: \(de.otherTitle)")
-    #expect(en.visibleTitle["dictation"] != nil, "English label missing: \(en.visibleTitle)")
-    #expect(en.visibleTitle["diktiersprache"] == nil)
+      de.otherTitle["speech"] != nil, "English label missing under German: \(de.otherTitle)")
+    #expect(en.visibleTitle["speech"] != nil, "English label missing: \(en.visibleTitle)")
+    #expect(en.visibleTitle["sprachmodell"] == nil)
     // A German search finds it by its German name.
-    #expect(german.results(for: "diktiersprache").first?.entryID == id)
+    #expect(german.results(for: "aktuelles sprachmodell").first?.entryID == id)
   }
 
   @Test("nothing matching shows no results once the search is finished")

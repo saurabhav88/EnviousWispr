@@ -1,0 +1,105 @@
+{
+  "transcriptionEngine": {
+    "language": "cs",
+    "title": "Model pro přepis diktátu",
+    "words": [
+      "rozpoznávání řeči",
+      "engine přepisu"
+    ],
+    "phrases": [
+      "kde vidím, který model mi přepisuje diktát a jaké další modely mám na výběr"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "cs",
+    "title": "Parakeet Ultra",
+    "words": [
+      "nejrychlejší model",
+      "ANE"
+    ],
+    "phrases": [
+      "použít Parakeet pro diktování",
+      "vybrat pro diktování model využívající Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "cs",
+    "title": "Cohere Large",
+    "words": [
+      "nejvyšší přesnost"
+    ],
+    "phrases": [
+      "nejpřesnější model pro diktování",
+      "přepnout diktování na Cohere Large"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "cs",
+    "title": "Cohere Small",
+    "words": [
+      "nejmenší model"
+    ],
+    "phrases": [
+      "jak nastavit Cohere Small pro diktování",
+      "který model pro diktování má nejmenší soubor ke stažení"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "cs",
+    "title": "Whisper",
+    "words": [
+      "nejvíc jazyků",
+      "99 jazyků"
+    ],
+    "phrases": [
+      "použít Whisper pro diktování",
+      "který model umí přepisovat diktát v nejvíc jazycích"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "cs",
+    "title": "Zavřít",
+    "words": [
+      "ponechat model diktování"
+    ],
+    "phrases": [
+      "nechat současný model diktování beze změny",
+      "zavřít seznam a nechat stejný model pro diktování"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "cs",
+    "title": "Odebrat model",
+    "words": [
+      "smazání modelu"
+    ],
+    "phrases": [
+      "jak smazat stažený model pro diktování",
+      "uvolnit místo na Macu smazáním modelu pro diktování"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "cs",
+    "title": "Nastavení používaného modelu diktování",
+    "words": [
+      "volby používaného modelu"
+    ],
+    "phrases": [
+      "ukázat možnosti modelu, který právě používám pro diktování"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "cs",
+    "title": "Jazyk",
+    "words": [
+      "pevný jazyk",
+      "autodetekce",
+      "detekce jazyka",
+      "automatické rozpoznání jazyka"
+    ],
+    "phrases": [
+      "vždy používat stejný jazyk pro diktování i náhled",
+      "automaticky poznat, jakým jazykem mluvím"
+    ]
+  }
+}

@@ -20899,25 +20899,25 @@
         }
       }
     },
-    "Current dictation engine" : {
-      "comment" : "Settings search result: the heading that names the speech engine in use.",
+    "Current speech model" : {
+      "comment" : "Settings search result: the heading that names the speech model in use.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktuelle Diktier-Engine"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moteur de dictée actuel"
+            "value" : "Aktuelles Sprachmodell"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Motor de dictado actual"
+            "value" : "Modelo de voz actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle vocal actuel"
           }
         }
       }
@@ -48968,28 +48968,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Prefieres no esperar? Saltar este paso"
-          }
-        }
-      }
-    },
-    "Re-check Fast model status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modellstatus von „Schnell“ erneut prüfen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifier à nouveau l’état du modèle « Rapide »"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobar de nuevo el estado del modelo Rápido"
           }
         }
       }

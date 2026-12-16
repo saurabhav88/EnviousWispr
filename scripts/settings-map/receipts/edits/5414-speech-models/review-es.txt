@@ -1,0 +1,104 @@
+{
+  "transcriptionEngine": {
+    "language": "es",
+    "words": [
+      "modelo de dictado",
+      "motor de transcripción"
+    ],
+    "phrases": [
+      "qué modelo convierte mi dictado en texto",
+      "ver la lista de modelos de dictado"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "es",
+    "words": [
+      "Parakeet dictado",
+      "ANE dictado",
+      "modelo de dictado más rápido"
+    ],
+    "phrases": [
+      "usar Parakeet para dictar",
+      "elegir el modelo de dictado que usa el Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "es",
+    "words": [
+      "precisión"
+    ],
+    "phrases": [
+      "modelo más preciso para dictar",
+      "usa Cohere Large para el dictado"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "es",
+    "words": [
+      "modelo de voz más pequeño",
+      "descarga más pequeña"
+    ],
+    "phrases": [
+      "elige Cohere Small para el dictado",
+      "usa el modelo de dictado más pequeño"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "es",
+    "words": [
+      "Whisper dictado",
+      "99 idiomas"
+    ],
+    "phrases": [
+      "usar Whisper para dictar",
+      "elegir el modelo de dictado que admite más idiomas"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "es",
+    "words": [
+      "mantener modelo de voz",
+      "conservar modelo de dictado"
+    ],
+    "phrases": [
+      "dejar el modelo de dictado como está",
+      "cerrar la lista y seguir usando el mismo modelo de voz"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "es",
+    "words": [
+      "borrar modelo de dictado",
+      "quitar modelo de voz"
+    ],
+    "phrases": [
+      "borra un modelo de dictado",
+      "liberar espacio borrando un modelo de dictado descargado"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "es",
+    "words": [
+      "ajustes del modelo actual"
+    ],
+    "phrases": [
+      "ver las opciones del modelo de voz que estoy usando"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "es",
+    "words": [
+      "idioma fijo",
+      "fijar idioma",
+      "bloquear idioma",
+      "autodetección",
+      "detectar idioma",
+      "idioma automático"
+    ],
+    "phrases": [
+      "usar siempre el mismo idioma para el dictado y la vista previa",
+      "detectar automáticamente en qué idioma hablo",
+      "no quiero elegir a mano el idioma del dictado"
+    ]
+  }
+}

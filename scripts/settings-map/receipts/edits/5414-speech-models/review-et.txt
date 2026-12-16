@@ -1,0 +1,111 @@
+{
+  "transcriptionEngine": {
+    "language": "et",
+    "title": "Kõnemudel",
+    "words": [
+      "dikteerimismudel",
+      "dikteerimismootor",
+      "kõnetuvastusmudel"
+    ],
+    "phrases": [
+      "milline mudel on dikteerimiseks kasutusel",
+      "näita kõiki dikteerimismudeleid"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "et",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE",
+      "kiire dikteerimismudel"
+    ],
+    "phrases": [
+      "vali dikteerimiseks Parakeet Ultra",
+      "vali dikteerimismudel, mis kasutab Apple Neural Engine'it",
+      "milline dikteerimismudel on kõige kiirem"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "et",
+    "title": "Cohere Large",
+    "words": [
+      "täpsus"
+    ],
+    "phrases": [
+      "kõige täpsem mudel dikteerimiseks",
+      "vali dikteerimiseks Cohere Large"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "et",
+    "title": "Cohere Small",
+    "words": [
+      "väikseim mudel"
+    ],
+    "phrases": [
+      "kuidas valida dikteerimiseks Cohere Small",
+      "mis on kõige väiksem dikteerimismudel"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "et",
+    "title": "Whisper",
+    "words": [
+      "99 keelt",
+      "enim keeli"
+    ],
+    "phrases": [
+      "vali dikteerimiseks Whisper",
+      "milline dikteerimismudel toetab kõige rohkem keeli"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "et",
+    "title": "Sulge",
+    "words": [
+      "säilita praegune kõnemudel"
+    ],
+    "phrases": [
+      "jäta praegune dikteerimismudel muutmata",
+      "sulge mudelivalik kõnemudelit vahetamata"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "et",
+    "title": "Eemalda mudel",
+    "words": [
+      "mudeli kustutamine"
+    ],
+    "phrases": [
+      "kuidas kõnetuvastusmudelit kustutada",
+      "vabasta kettaruumi, kustutades allalaaditud dikteerimismudeli"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "et",
+    "title": "Praeguse kõnemudeli seaded",
+    "words": [
+      "aktiivse mudeli seaded"
+    ],
+    "phrases": [
+      "näita kasutusel oleva dikteerimismudeli seadeid"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "et",
+    "title": "Keel",
+    "words": [
+      "dikteerimiskeel",
+      "lukustatud keel",
+      "fikseeritud keel",
+      "keeletuvastus",
+      "autodetect",
+      "automaatne keelevalik"
+    ],
+    "phrases": [
+      "kasuta dikteerimisel alati sama keelt",
+      "tuvasta ise, mis keeles ma räägin",
+      "tahan, et dikteerimiskeel valitaks automaatselt"
+    ]
+  }
+}

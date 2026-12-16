@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "sl",
+    "title": "Govorni model",
+    "words": [
+      "model narekovanja",
+      "pogon za prepis"
+    ],
+    "phrases": [
+      "kje odprem seznam vseh modelov za narekovanje"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "sl",
+    "title": "Parakeet Ultra",
+    "words": [
+      "najhitrejši model",
+      "narekovanje z ANE"
+    ],
+    "phrases": [
+      "za narekovanje izberi Parakeet Ultra",
+      "kateri model za narekovanje je najhitrejši",
+      "za narekovanje uporabi model, ki deluje na Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "sl",
+    "title": "Cohere Large",
+    "words": [
+      "največja natančnost prepoznavanja"
+    ],
+    "phrases": [
+      "najbolj natančen model za narekovanje",
+      "izberi Cohere Large za narekovanje"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "sl",
+    "title": "Cohere Small",
+    "words": [
+      "najmanjši model"
+    ],
+    "phrases": [
+      "kako izberem Cohere Small za narekovanje",
+      "kateri model za narekovanje zavzame najmanj prostora"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "sl",
+    "title": "Whisper",
+    "words": [
+      "največ jezikov",
+      "99 jezikov"
+    ],
+    "phrases": [
+      "za narekovanje izberi Whisper",
+      "kateri model za narekovanje podpira največ jezikov"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "sl",
+    "title": "Zapri",
+    "words": [
+      "obdrži govorni model"
+    ],
+    "phrases": [
+      "zapri seznam in obdrži trenutni model za narekovanje"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "sl",
+    "title": "Odstrani model",
+    "words": [
+      "brisanje govornega modela"
+    ],
+    "phrases": [
+      "kako z Maca izbrišem preneseni model za narekovanje",
+      "sprosti prostor na disku z odstranitvijo modela za narekovanje"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "sl",
+    "title": "Nastavitve trenutnega govornega modela",
+    "words": [
+      "možnosti aktivnega modela"
+    ],
+    "phrases": [
+      "pokaži nastavitve modela za narekovanje, ki ga trenutno uporabljam"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "sl",
+    "title": "Jezik",
+    "words": [
+      "stalni jezik",
+      "fiksni jezik",
+      "zaklenjeni jezik",
+      "zaznavanje jezika",
+      "samodejno zaznavanje",
+      "autodetect"
+    ],
+    "phrases": [
+      "vedno uporabljaj isti jezik za narekovanje in sprotni predogled",
+      "nastavi stalni jezik namesto samodejnega zaznavanja",
+      "samodejno ugotovi, v katerem jeziku govorim"
+    ]
+  }
+}

@@ -1,0 +1,233 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "pt".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "pt":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "pt" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "pt" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "pt",
+  "title": "Modelo de transcrição do ditado",
+  "words": [
+   "modelo de ditado",
+   "transcritor do ditado"
+  ],
+  "phrases": [
+   "onde escolho o modelo que transforma meu ditado em texto"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "pt",
+  "title": "Rápido",
+  "words": [
+   "Parakeet no ditado",
+   "ANE no ditado",
+   "ditado europeu"
+  ],
+  "phrases": [
+   "usar Parakeet para ditar",
+   "escolher o modelo de ditado que usa o Apple Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "pt",
+  "title": "Cohere Large",
+  "words": [
+   "precisão"
+  ],
+  "phrases": [
+   "modelo mais preciso para ditado",
+   "usar Cohere Large para ditar"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "pt",
+  "title": "Cohere Small",
+  "words": [
+   "menor modelo"
+  ],
+  "phrases": [
+   "como escolher Cohere Small para ditado",
+   "qual é o menor modelo de ditado"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "pt",
+  "title": "Todos os idiomas",
+  "words": [
+   "Whisper no ditado",
+   "Turbo no ditado",
+   "GPU no ditado",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "usar Whisper para ditar",
+   "escolher o modelo de ditado para áudio difícil"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "pt",
+  "title": "Manter modelo de ditado atual",
+  "words": [
+   "manter transcritor"
+  ],
+  "phrases": [
+   "continuar com meu modelo de ditado atual"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "pt",
+  "title": "remover um modelo",
+  "words": [
+   "apagar modelo",
+   "excluir modelo"
+  ],
+  "phrases": [
+   "como apagar um modelo de ditado"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "pt",
+  "title": "Modelo de ditado em uso",
+  "words": [
+   "motor em uso",
+   "opções do modelo ativo"
+  ],
+  "phrases": [
+   "mostrar as opções do modelo de ditado que estou usando"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "pt",
+  "title": "Idioma fixo do ditado",
+  "words": [
+   "idioma fixo",
+   "fixar idioma",
+   "travar idioma"
+  ],
+  "phrases": [
+   "usar sempre o mesmo idioma no ditado e na prévia",
+   "parar de tentar adivinhar o idioma que estou falando"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "pt", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "pt",
+  "title": "Detectar idioma automaticamente",
+  "words": [
+   "detecção de idioma",
+   "autodetectar",
+   "reconhecer idioma"
+  ],
+  "phrases": [
+   "detectar automaticamente o idioma que estou falando",
+   "não quero escolher manualmente o idioma do ditado"
+  ]
+ }
+}
+
+Sibling blocks in "pt" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "pt",
+  "title": "Trocar modelo de ditado",
+  "words": [
+   "trocar transcritor",
+   "alterar motor do ditado"
+  ],
+  "phrases": [
+   "trocar o modelo usado para transcrever meu ditado"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "pt",
+  "title": "Transcrição mais rápida",
+  "words": [
+   "transcrição antecipada",
+   "latência do ditado",
+   "processamento antecipado"
+  ],
+  "phrases": [
+   "processar o ditado enquanto ainda estou gravando",
+   "diminuir a espera pela transcrição final"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "pt",
+  "title": "Motor de ditado",
+  "words": [
+   "aba do motor",
+   "página do motor"
+  ],
+  "phrases": [
+   "abrir a aba do motor de ditado"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "pt",
+  "title": "Universal",
+  "words": [
+   "prévia Universal",
+   "270 MB",
+   "prévia macOS 14"
+  ],
+  "phrases": [
+   "usar o modelo Universal na prévia ao vivo",
+   "escolher o modelo de prévia que funciona no macOS 14"
+  ]
+ },
+ "appLanguage": {
+  "language": "pt",
+  "title": "Idioma do app",
+  "words": [
+   "idioma dos menus",
+   "tradução",
+   "idioma da interface"
+  ],
+  "phrases": [
+   "mudar o idioma dos menus do app"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "pt",
+  "title": "Restaurar sugestões de idioma",
+  "words": [
+   "restaurar sugestões"
+  ],
+  "phrases": [
+   "voltar a sugerir que eu fixe o idioma detectado"
+  ]
+ },
+ "livePreview.language": {
+  "language": "pt",
+  "title": "Trocar idioma pela prévia",
+  "words": [
+   "trocar idioma na prévia"
+  ],
+  "phrases": [
+   "trocar o idioma do ditado e da prévia pelas configurações da prévia"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "pt", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

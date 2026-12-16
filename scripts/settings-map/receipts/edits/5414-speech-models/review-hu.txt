@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "hu",
+    "title": "Beszédmodell",
+    "words": [
+      "átírómodell",
+      "diktálási motor"
+    ],
+    "phrases": [
+      "melyik modell van használatban a diktáláshoz",
+      "hol látom az összes választható diktálási modellt"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "hu",
+    "title": "Parakeet Ultra",
+    "words": [
+      "leggyorsabb modell",
+      "Apple Neural Engine",
+      "ANE"
+    ],
+    "phrases": [
+      "Parakeettel szeretnék diktálni",
+      "a Neural Engine-t használó modellt választanám diktáláshoz",
+      "melyik a leggyorsabb modell diktáláshoz"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "hu",
+    "title": "Cohere Large",
+    "words": [
+      "felismerési pontosság"
+    ],
+    "phrases": [
+      "legpontosabb modell diktáláshoz",
+      "Cohere Large beállítása diktáláshoz"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "hu",
+    "title": "Cohere Small",
+    "words": [
+      "legkisebb modell"
+    ],
+    "phrases": [
+      "hogyan állítsam be a Cohere Small modellt diktáláshoz",
+      "melyik a legkisebb modell diktáláshoz"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "hu",
+    "title": "Whisper",
+    "words": [
+      "legtöbb nyelv",
+      "99 nyelv"
+    ],
+    "phrases": [
+      "Whisperrel szeretnék diktálni",
+      "melyik diktálási modell ismeri a legtöbb nyelvet"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "hu",
+    "title": "Bezárás",
+    "words": [
+      "diktálási modell megtartása"
+    ],
+    "phrases": [
+      "maradjon a mostani diktálási modell"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "hu",
+    "title": "Modell eltávolítása",
+    "words": [
+      "diktálási modell törlése"
+    ],
+    "phrases": [
+      "hogyan törlök egy diktálási modellt",
+      "helyet szabadítanék fel egy letöltött diktálási modell törlésével"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "hu",
+    "title": "Aktív diktálási modell beállításai",
+    "words": [],
+    "phrases": [
+      "hol vannak a most használt diktálási modell saját beállításai"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "hu",
+    "title": "Nyelv",
+    "words": [
+      "rögzített nyelv",
+      "fix nyelv",
+      "diktálás nyelve",
+      "nyelvfelismerés",
+      "nyelvdetektálás",
+      "autodetect"
+    ],
+    "phrases": [
+      "mindig ugyanazt a nyelvet használja diktáláshoz és előnézethez",
+      "ne találgassa, milyen nyelven beszélek",
+      "ismerje fel automatikusan, milyen nyelven beszélek"
+    ]
+  }
+}

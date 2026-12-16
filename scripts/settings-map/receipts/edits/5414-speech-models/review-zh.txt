@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "zh",
+    "title": "语音模型",
+    "words": [
+      "听写模型",
+      "语音识别模型",
+      "听写引擎"
+    ],
+    "phrases": [
+      "在哪里看有哪些听写模型可以用"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "zh",
+    "title": "Parakeet Ultra",
+    "words": [
+      "Parakeet 听写",
+      "最快的听写模型",
+      "ANE 听写"
+    ],
+    "phrases": [
+      "用 Parakeet 来听写",
+      "听写时用苹果神经网络引擎"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "zh",
+    "title": "Cohere Large",
+    "words": [
+      "最高识别准确率"
+    ],
+    "phrases": [
+      "哪个听写模型识别最准确",
+      "把语音输入模型换成 Cohere Large"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "zh",
+    "title": "Cohere Small",
+    "words": [
+      "最小模型"
+    ],
+    "phrases": [
+      "怎么用 Cohere Small 听写",
+      "哪个听写模型下载最小"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "zh",
+    "title": "Whisper",
+    "words": [
+      "Whisper 听写",
+      "支持语言最多"
+    ],
+    "phrases": [
+      "用 Whisper 来听写",
+      "哪个听写模型支持的语言最多"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "zh",
+    "title": "关闭",
+    "words": [
+      "保留当前听写模型"
+    ],
+    "phrases": [
+      "继续用现在的听写模型"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "zh",
+    "title": "删除模型",
+    "words": [
+      "移除听写模型"
+    ],
+    "phrases": [
+      "怎么删掉已经下载的听写模型"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "zh",
+    "title": "当前听写模型设置",
+    "words": [
+      "在用模型设置"
+    ],
+    "phrases": [
+      "我现在用的听写模型有哪些设置"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "zh",
+    "title": "语言",
+    "words": [
+      "固定语言",
+      "锁定语种",
+      "指定听写语言",
+      "自动识别语言",
+      "自动检测语种",
+      "自动判断语言"
+    ],
+    "phrases": [
+      "听写和预览一直用同一种语言",
+      "自动判断我说的是什么语言",
+      "不想手动选听写语言"
+    ]
+  }
+}

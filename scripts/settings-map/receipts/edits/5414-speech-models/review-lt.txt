@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "lt",
+    "title": "Kalbos modelis",
+    "words": [
+      "diktavimo modelis",
+      "kalbos atpažinimo variklis"
+    ],
+    "phrases": [
+      "kur rasti visų diktavimo modelių sąrašą"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "lt",
+    "title": "Parakeet Ultra",
+    "words": [
+      "Parakeet diktavimui",
+      "ANE diktavimui",
+      "greičiausias diktavimo modelis"
+    ],
+    "phrases": [
+      "diktavimui pasirinkti Parakeet",
+      "diktavimui naudoti Apple Neural Engine",
+      "kuris diktavimo modelis greičiausias"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "lt",
+    "title": "Cohere Large",
+    "words": [
+      "atpažinimo tikslumas"
+    ],
+    "phrases": [
+      "tiksliausias modelis diktavimui",
+      "pasirinkti Cohere Large diktavimui"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "lt",
+    "title": "Cohere Small",
+    "words": [
+      "mažiausias modelis"
+    ],
+    "phrases": [
+      "kaip pasirinkti Cohere Small diktavimui",
+      "kuris diktavimo modelis užima mažiausiai vietos"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "lt",
+    "title": "Whisper",
+    "words": [
+      "Whisper diktavimui",
+      "daugiausia kalbų",
+      "99 kalbos"
+    ],
+    "phrases": [
+      "diktavimui pasirinkti Whisper",
+      "kuris diktavimo modelis atpažįsta daugiausia kalbų"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "lt",
+    "title": "Uždaryti",
+    "words": [
+      "nekeisti diktavimo modelio"
+    ],
+    "phrases": [
+      "uždaryti sąrašą ir palikti dabartinį diktavimo modelį"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "lt",
+    "title": "Pašalinti modelį",
+    "words": [
+      "modelio ištrynimas"
+    ],
+    "phrases": [
+      "kaip ištrinti kalbos atpažinimo modelį",
+      "atlaisvinti vietos diske ištrinant atsisiųstą diktavimo modelį"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "lt",
+    "title": "Naudojamo kalbos modelio nustatymai",
+    "words": [
+      "dabartinio diktavimo modelio parinktys"
+    ],
+    "phrases": [
+      "kur rasti naudojamo diktavimo modelio nustatymus"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "lt",
+    "title": "Kalba",
+    "words": [
+      "fiksuota kalba",
+      "pastovi kalba",
+      "kalbos fiksavimas",
+      "kalbos aptikimas"
+    ],
+    "phrases": [
+      "visada diktuoti ta pačia kalba",
+      "automatiškai nustatyti, kokia kalba kalbu",
+      "nenoriu pats rinktis diktavimo kalbos"
+    ]
+  }
+}

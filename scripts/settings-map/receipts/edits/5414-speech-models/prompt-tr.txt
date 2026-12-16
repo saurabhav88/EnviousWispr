@@ -1,0 +1,229 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "tr".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "tr":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "tr" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "tr" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "tr",
+  "title": "Dikte Motoru",
+  "words": [
+   "dikte modeli"
+  ],
+  "phrases": [
+   "konuşmamı yazıya çevirecek modeli nereden seçerim"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "tr",
+  "title": "Hızlı",
+  "words": [
+   "Parakeet dikte",
+   "ANE dikte",
+   "hızlı dikte"
+  ],
+  "phrases": [
+   "dikte için Parakeet kullan",
+   "diktemi Apple Neural Engine ile yazıya çevir"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "tr",
+  "title": "Cohere Large",
+  "words": [
+   "tanıma doğruluğu"
+  ],
+  "phrases": [
+   "dikte için en doğru model",
+   "dikte modelini Cohere Large olarak seç"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "tr",
+  "title": "Cohere Small",
+  "words": [
+   "en küçük model"
+  ],
+  "phrases": [
+   "dikte için Cohere Small nasıl seçilir",
+   "en küçük dikte modeli hangisi"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "tr",
+  "title": "Tüm Diller",
+  "words": [
+   "Whisper dikte",
+   "Turbo dikte",
+   "GPU dikte",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "dikte için Whisper kullan",
+   "zor anlaşılan konuşmalar için Whisper seç"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "tr",
+  "title": "Mevcut Dikte Motoruyla Devam Et",
+  "words": [
+   "dikte motoru kalsın"
+  ],
+  "phrases": [
+   "şu anki dikte modelimi değiştirme"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "tr",
+  "title": "modeli kaldır",
+  "words": [
+   "model silme"
+  ],
+  "phrases": [
+   "dikte modelini nasıl silerim"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "tr",
+  "title": "Kullanılan Dikte Motorunun Seçenekleri",
+  "words": [
+   "aktif motor",
+   "mevcut motor"
+  ],
+  "phrases": [
+   "kullandığım dikte modelinin seçeneklerini göster"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "tr",
+  "title": "Sabit Dikte Dili",
+  "words": [
+   "sabit dil",
+   "dil kilidi",
+   "dil sabitleme"
+  ],
+  "phrases": [
+   "dikte ve önizlemede hep aynı dili kullan",
+   "hangi dilde konuştuğumu tahmin etmesin"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "tr", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "tr",
+  "title": "Dili Otomatik Algıla",
+  "words": [
+   "dil algılama",
+   "otomatik dil",
+   "autodetect"
+  ],
+  "phrases": [
+   "konuştuğum dili kendisi bulsun",
+   "dikte dilini elle seçmek istemiyorum"
+  ]
+ }
+}
+
+Sibling blocks in "tr" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "tr",
+  "title": "Dikte Motorunu Değiştir",
+  "words": [
+   "dikte modeli değiştir"
+  ],
+  "phrases": [
+   "dikte için başka bir modele geç"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "tr",
+  "title": "Daha Hızlı Yazıya Çevir",
+  "words": [
+   "erken işleme",
+   "dikte gecikmesi",
+   "dikte beklemesi"
+  ],
+  "phrases": [
+   "kayıt bitmeden konuşmamı işlemeye başlasın",
+   "dikte bitince daha az bekleyeyim"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "tr",
+  "title": "Motor",
+  "words": [
+   "motor sekmesi",
+   "motor ayarları"
+  ],
+  "phrases": [
+   "dikte motorunun ayarlar sayfasını aç"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "tr",
+  "title": "Universal",
+  "words": [
+   "270 MB",
+   "macOS 14 önizleme"
+  ],
+  "phrases": [
+   "canlı önizleme için Universal seç",
+   "önizlemede daha çok dil destekleyen motoru kullan"
+  ]
+ },
+ "appLanguage": {
+  "language": "tr",
+  "title": "Uygulama Dili",
+  "words": [
+   "arayüz dili",
+   "menü dili",
+   "yerelleştirme"
+  ],
+  "phrases": [
+   "uygulamanın menü dilini nereden seçerim"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "tr",
+  "title": "Dil Sabitleme Önerilerini Sıfırla",
+  "words": [
+   "dil önerilerini sıfırla"
+  ],
+  "phrases": [
+   "algılanan dili sabitlemeyi yeniden önersin"
+  ]
+ },
+ "livePreview.language": {
+  "language": "tr",
+  "title": "Önizlemeden Dikte Dilini Değiştir",
+  "words": [
+   "önizlemeden dil değiştir"
+  ],
+  "phrases": [
+   "canlı önizleme ayarlarından dikte ve önizleme dilini birlikte değiştir"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "tr", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

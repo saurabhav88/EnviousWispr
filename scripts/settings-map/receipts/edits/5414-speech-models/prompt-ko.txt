@@ -1,0 +1,228 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "ko".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "ko":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "ko" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "ko" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "ko",
+  "title": "받아쓰기 엔진",
+  "words": [
+   "받아쓰기 모델"
+  ],
+  "phrases": [
+   "받아쓴 글을 완성할 음성 인식 모델 고르기"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "ko",
+  "title": "빠른 인식",
+  "words": [
+   "Parakeet 받아쓰기",
+   "빠른 받아쓰기",
+   "ANE 받아쓰기"
+  ],
+  "phrases": [
+   "Parakeet으로 받아쓰기",
+   "애플 뉴럴 엔진으로 받아쓰기"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "ko",
+  "title": "Cohere Large",
+  "words": [
+   "인식 정확도"
+  ],
+  "phrases": [
+   "받아쓰기 정확도가 가장 높은 모델",
+   "받아쓰기 모델을 Cohere Large로 바꾸기"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "ko",
+  "title": "Cohere Small",
+  "words": [
+   "최소형 모델"
+  ],
+  "phrases": [
+   "음성 입력에 Cohere Small 쓰기",
+   "음성 입력 모델 중에 뭐가 제일 작아"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "ko",
+  "title": "모든 언어",
+  "words": [
+   "Whisper 받아쓰기",
+   "Turbo 받아쓰기",
+   "GPU 받아쓰기",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "유럽 언어 외의 언어로 받아쓰기",
+   "잘 안 들리는 음성을 Whisper로 받아쓰기"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "ko",
+  "title": "현재 받아쓰기 엔진 유지",
+  "words": [
+   "받아쓰기 엔진 유지"
+  ],
+  "phrases": [
+   "지금 쓰는 받아쓰기 모델 그대로 쓰기"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "ko",
+  "title": "모델 삭제",
+  "words": [
+   "모델 제거"
+  ],
+  "phrases": [
+   "음성 인식 모델을 지우려면"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "ko",
+  "title": "현재 엔진 세부 설정",
+  "words": [
+   "현재 엔진 옵션",
+   "사용 중인 모델 설정"
+  ],
+  "phrases": [
+   "지금 쓰는 받아쓰기 엔진의 세부 설정 보기"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "ko",
+  "title": "받아쓰기 언어 고정",
+  "words": [
+   "언어 고정",
+   "고정 언어",
+   "받아쓰기 언어"
+  ],
+  "phrases": [
+   "받아쓰기와 미리보기에 쓸 언어 고정하기",
+   "말하는 언어를 추측하지 않고 정해 둔 언어 쓰기"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "ko", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "ko",
+  "title": "언어 자동 감지",
+  "words": [
+   "언어 자동 인식",
+   "언어 감지"
+  ],
+  "phrases": [
+   "내가 말하는 언어 자동으로 알아내기",
+   "받아쓰기 언어를 직접 고르지 않기"
+  ]
+ }
+}
+
+Sibling blocks in "ko" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "ko",
+  "title": "받아쓰기 엔진 변경",
+  "words": [
+   "받아쓰기 모델 변경"
+  ],
+  "phrases": [
+   "받아쓰기 모델을 다른 걸로 바꾸기"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "ko",
+  "title": "더 빠른 받아쓰기 처리",
+  "words": [
+   "녹음 중 처리",
+   "받아쓰기 대기",
+   "처리 지연"
+  ],
+  "phrases": [
+   "녹음이 끝나기 전에 받아쓰기 처리 시작하기",
+   "받아쓰기 결과가 나올 때까지 기다리는 시간 줄이기"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "ko",
+  "title": "엔진",
+  "words": [
+   "엔진 탭",
+   "엔진 페이지"
+  ],
+  "phrases": [
+   "받아쓰기 엔진 설정 탭 열기"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "ko",
+  "title": "유니버설",
+  "words": [
+   "유니버설 미리보기",
+   "Universal 미리보기",
+   "270MB 미리보기",
+   "macOS 14 미리보기"
+  ],
+  "phrases": [
+   "macOS 14에서도 되는 Universal 미리보기 쓰기"
+  ]
+ },
+ "appLanguage": {
+  "language": "ko",
+  "title": "앱 언어",
+  "words": [
+   "메뉴 언어",
+   "인터페이스 언어"
+  ],
+  "phrases": [
+   "앱 메뉴와 설정에 쓰는 언어 바꾸기"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "ko",
+  "title": "언어 고정 제안 초기화",
+  "words": [
+   "언어 제안 초기화"
+  ],
+  "phrases": [
+   "감지한 언어를 고정하라는 제안 다시 받기"
+  ]
+ },
+ "livePreview.language": {
+  "language": "ko",
+  "title": "미리보기에서 받아쓰기 언어 변경",
+  "words": [
+   "미리보기 탭 언어 변경"
+  ],
+  "phrases": [
+   "미리보기 설정에서 받아쓰기 언어도 함께 바꾸기"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "ko", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

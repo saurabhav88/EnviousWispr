@@ -1,0 +1,110 @@
+{
+  "transcriptionEngine": {
+    "language": "ko",
+    "title": "음성 모델",
+    "words": [
+      "받아쓰기 엔진",
+      "받아쓰기 모델"
+    ],
+    "phrases": [
+      "지금 어떤 받아쓰기 모델을 쓰고 있는지 확인하기",
+      "받아쓰기에 쓸 수 있는 음성 모델 목록 보기"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "ko",
+    "title": "Parakeet Ultra",
+    "words": [
+      "Parakeet 받아쓰기",
+      "ANE 받아쓰기"
+    ],
+    "phrases": [
+      "가장 빠른 받아쓰기 모델",
+      "Parakeet으로 받아쓰기",
+      "애플 뉴럴 엔진으로 받아쓰기"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "ko",
+    "title": "Cohere Large",
+    "words": [
+      "인식 정확도"
+    ],
+    "phrases": [
+      "받아쓰기 정확도가 가장 높은 모델",
+      "받아쓰기 모델을 Cohere Large로 바꾸기"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "ko",
+    "title": "Cohere Small",
+    "words": [
+      "최소형 모델"
+    ],
+    "phrases": [
+      "음성 입력에 Cohere Small 쓰기",
+      "받아쓰기 모델 중에 다운로드 용량이 제일 작은 건 뭐야"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "ko",
+    "title": "Whisper",
+    "words": [
+      "Whisper 받아쓰기",
+      "99개 언어"
+    ],
+    "phrases": [
+      "가장 많은 언어를 지원하는 받아쓰기 모델"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "ko",
+    "title": "닫기",
+    "words": [
+      "받아쓰기 엔진 유지",
+      "음성 모델 유지"
+    ],
+    "phrases": [
+      "지금 쓰는 받아쓰기 모델 그대로 쓰기",
+      "음성 모델 선택 창 닫기"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "ko",
+    "title": "모델 삭제",
+    "words": [
+      "받아쓰기 모델 제거"
+    ],
+    "phrases": [
+      "다운로드한 음성 인식 모델 지우기",
+      "안 쓰는 받아쓰기 모델을 지워서 디스크 공간 확보하기"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "ko",
+    "title": "현재 음성 모델 설정",
+    "words": [
+      "현재 엔진 옵션",
+      "사용 중인 모델 설정"
+    ],
+    "phrases": [
+      "지금 쓰는 받아쓰기 모델의 세부 설정 보기"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "ko",
+    "title": "언어",
+    "words": [
+      "언어 고정",
+      "고정 언어",
+      "받아쓰기 언어",
+      "언어 자동 감지",
+      "언어 자동 인식",
+      "언어 감지"
+    ],
+    "phrases": [
+      "받아쓰기와 미리보기에 쓸 언어 고정하기",
+      "내가 말하는 언어 자동으로 알아내기"
+    ]
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "transcriptionEngine": {
+    "language": "de",
+    "words": [
+      "Diktiermodell",
+      "Transkriptions-Engine"
+    ],
+    "phrases": [
+      "welches Modell macht aus meinem Diktat den fertigen Text",
+      "wo sehe ich alle Modelle fürs Diktieren"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "de",
+    "words": [
+      "ANE"
+    ],
+    "phrases": [
+      "nimm Parakeet fürs Diktieren",
+      "wähle das schnellste Modell fürs Diktieren"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "de",
+    "words": [
+      "Erkennungsgenauigkeit"
+    ],
+    "phrases": [
+      "genauestes Modell fürs Diktieren",
+      "stell fürs Diktieren auf Cohere Large um"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "de",
+    "words": [
+      "kleinster Download"
+    ],
+    "phrases": [
+      "wie stelle ich Cohere Small fürs Diktieren ein",
+      "wähl fürs Diktieren das Modell mit dem kleinsten Download"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "de",
+    "words": [
+      "99 Sprachen"
+    ],
+    "phrases": [
+      "nimm Whisper fürs Diktieren",
+      "welches Diktiermodell unterstützt die meisten Sprachen"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "behalte mein bisheriges Diktiermodell",
+      "schließ die Modellauswahl und behalte mein Sprachmodell"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "de",
+    "words": [
+      "Modell löschen"
+    ],
+    "phrases": [
+      "lösche ein heruntergeladenes Diktiermodell von meinem Mac"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "zeig mir die Einstellungen für mein aktuelles Sprachmodell",
+      "wo sind die Optionen für das Diktiermodell, das ich gerade nutze"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "de",
+    "words": [
+      "Diktiersprache",
+      "automatische Sprachwahl"
+    ],
+    "phrases": [
+      "verwende fürs Diktieren immer dieselbe Sprache",
+      "erkenne automatisch, welche Sprache ich spreche"
+    ]
+  }
+}

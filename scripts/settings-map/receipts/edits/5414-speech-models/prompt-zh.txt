@@ -1,0 +1,234 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "zh".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "zh":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "zh" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "zh" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "zh",
+  "title": "听写转写模型",
+  "words": [
+   "听写模型",
+   "听写识别模型",
+   "听写转写引擎"
+  ],
+  "phrases": [
+   "在哪里选择把听写转成文字的模型"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "zh",
+  "title": "快速",
+  "words": [
+   "Parakeet听写",
+   "快速听写",
+   "欧洲语言听写",
+   "ANE听写"
+  ],
+  "phrases": [
+   "用Parakeet来听写",
+   "听写时用苹果神经网络引擎"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "zh",
+  "title": "Cohere Large",
+  "words": [
+   "识别准确率"
+  ],
+  "phrases": [
+   "语音输入最准确的模型",
+   "把语音输入模型换成 Cohere Large"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "zh",
+  "title": "Cohere Small",
+  "words": [
+   "最小模型"
+  ],
+  "phrases": [
+   "怎么用 Cohere Small 听写",
+   "哪个语音输入模型最小"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "zh",
+  "title": "所有语言",
+  "words": [
+   "Whisper听写",
+   "Turbo听写",
+   "非欧洲语言听写",
+   "疑难音频听写",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "用Whisper来听写",
+   "听写非欧洲语言选哪个模型"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "zh",
+  "title": "保留当前听写引擎",
+  "words": [
+   "保留听写引擎"
+  ],
+  "phrases": [
+   "继续用现在的听写模型"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "zh",
+  "title": "删除模型",
+  "words": [
+   "移除模型"
+  ],
+  "phrases": [
+   "怎么删掉语音识别模型"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "zh",
+  "title": "当前听写引擎的设置",
+  "words": [
+   "当前引擎设置",
+   "在用模型设置"
+  ],
+  "phrases": [
+   "我现在用的听写模型有哪些设置"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "zh",
+  "title": "固定听写语言",
+  "words": [
+   "固定语言",
+   "锁定语种",
+   "指定听写语言"
+  ],
+  "phrases": [
+   "听写和预览一直用同一种语言",
+   "不要再猜我说的是什么语言"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "zh", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "zh",
+  "title": "自动识别语言",
+  "words": [
+   "自动检测语种",
+   "自动判断语言"
+  ],
+  "phrases": [
+   "自动判断我说的是什么语言",
+   "不想手动选听写语言"
+  ]
+ }
+}
+
+Sibling blocks in "zh" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "zh",
+  "title": "更换听写模型",
+  "words": [
+   "切换听写引擎"
+  ],
+  "phrases": [
+   "把听写模型换成另一个"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "zh",
+  "title": "加快转写",
+  "words": [
+   "边录边转写",
+   "提前转写",
+   "转写提速",
+   "减少转写等待"
+  ],
+  "phrases": [
+   "还没录完就开始转文字",
+   "说完以后少等一会儿再出结果"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "zh",
+  "title": "听写引擎设置",
+  "words": [
+   "引擎页",
+   "听写引擎页"
+  ],
+  "phrases": [
+   "打开听写引擎设置页面"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "zh",
+  "title": "Universal通用预览引擎",
+  "words": [
+   "通用预览",
+   "Universal预览",
+   "270MB",
+   "macOS14预览"
+  ],
+  "phrases": [
+   "用支持更多语言的通用预览引擎",
+   "选择macOS14也能用的预览引擎"
+  ]
+ },
+ "appLanguage": {
+  "language": "zh",
+  "title": "界面语言",
+  "words": [
+   "菜单语言",
+   "显示语言"
+  ],
+  "phrases": [
+   "更改应用菜单和设置的显示语言"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "zh",
+  "title": "重置语言锁定建议",
+  "words": [
+   "重置锁定建议"
+  ],
+  "phrases": [
+   "让应用重新建议固定听写语言"
+  ]
+ },
+ "livePreview.language": {
+  "language": "zh",
+  "title": "从预览页更改听写语言",
+  "words": [
+   "预览页换语言"
+  ],
+  "phrases": [
+   "在实时预览里一起更改听写和预览语言"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "zh", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

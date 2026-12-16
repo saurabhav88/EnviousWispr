@@ -1,0 +1,105 @@
+{
+  "transcriptionEngine": {
+    "language": "lv",
+    "title": "Runas atpazīšanas modelis",
+    "words": [
+      "transkripcijas dzinis"
+    ],
+    "phrases": [
+      "kur apskatīt visus diktēšanas modeļus",
+      "kurš modelis pašlaik atpazīst manu diktējumu"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "lv",
+    "title": "Parakeet Ultra",
+    "words": [
+      "Apple Neural Engine",
+      "ANE diktēšanai",
+      "ātrākais modelis"
+    ],
+    "phrases": [
+      "diktēšanai izmantot Parakeet",
+      "izvēlēties ātro diktēšanas modeli Eiropas valodām"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "lv",
+    "title": "Cohere Large",
+    "words": [
+      "atpazīšanas precizitāte"
+    ],
+    "phrases": [
+      "precīzākais modelis diktēšanai",
+      "izvēlēties Cohere Large diktēšanai"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "lv",
+    "title": "Cohere Small",
+    "words": [
+      "mazākais modelis"
+    ],
+    "phrases": [
+      "kā diktēšanai izvēlēties Cohere Small",
+      "kurš diktēšanas modelis aizņem vismazāk vietas"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "lv",
+    "title": "Whisper",
+    "words": [
+      "99 valodas"
+    ],
+    "phrases": [
+      "diktēšanai izmantot Whisper",
+      "kurš diktēšanas modelis atbalsta visvairāk valodu"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "lv",
+    "title": "Aizvērt",
+    "words": [
+      "paturēt diktēšanas modeli"
+    ],
+    "phrases": [
+      "atstāt pašreizējo diktēšanas modeli nemainītu",
+      "aizvērt diktēšanas modeļu sarakstu"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "lv",
+    "title": "Noņemt modeli",
+    "words": [
+      "modeļa dzēšana"
+    ],
+    "phrases": [
+      "kā izdzēst runas atpazīšanas modeli",
+      "atbrīvot vietu diskā, izdzēšot lejupielādētu diktēšanas modeli"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "lv",
+    "title": "Pašreizējā diktēšanas modeļa iestatījumi",
+    "words": [],
+    "phrases": [
+      "kur ir pašlaik izmantotā diktēšanas modeļa iestatījumi"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "lv",
+    "title": "Valoda",
+    "words": [
+      "fiksēta valoda",
+      "pastāvīga valoda",
+      "autodetect",
+      "valodas noteikšana",
+      "valodas atpazīšana"
+    ],
+    "phrases": [
+      "vienmēr diktēt vienā valodā",
+      "iestatīt pastāvīgu valodu diktēšanai un priekšskatījumam",
+      "automātiski noteikt, kurā valodā runāju"
+    ]
+  }
+}

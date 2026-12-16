@@ -1,0 +1,82 @@
+{
+  "transcriptionEngine": {
+    "language": "fi",
+    "title": "Puheentunnistusmalli",
+    "words": ["sanelumalli", "sanelumoottori"],
+    "phrases": ["näytä kaikki sanelumallit"]
+  },
+  "transcriptionEngine.fast": {
+    "language": "fi",
+    "title": "Parakeet Ultra",
+    "words": ["Parakeet-sanelu", "ANE-sanelu", "nopein sanelumalli"],
+    "phrases": [
+      "käytä Parakeetia saneluun",
+      "valitse Apple Neural Engineä käyttävä sanelumalli"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "fi",
+    "title": "Cohere Large",
+    "words": ["tunnistustarkkuus"],
+    "phrases": [
+      "tarkin malli saneluun",
+      "valitse Cohere Large saneluun"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "fi",
+    "title": "Cohere Small",
+    "words": ["pienin malli"],
+    "phrases": [
+      "miten valitsen Cohere Smallin saneluun",
+      "mikä sanelumalli vie vähiten levytilaa"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "fi",
+    "title": "Whisper",
+    "words": ["Whisper-sanelu", "99 kieltä"],
+    "phrases": [
+      "käytä Whisperiä saneluun",
+      "mikä sanelumalli tukee eniten kieliä"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "fi",
+    "title": "Sulje",
+    "words": ["säilytä sanelumalli"],
+    "phrases": ["pidä nykyinen sanelumalli käytössä"]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "fi",
+    "title": "Poista malli",
+    "words": [],
+    "phrases": [
+      "miten poistan sanelumallin",
+      "vapauta levytilaa poistamalla ladattu sanelumalli"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "fi",
+    "title": "Nykyisen sanelumallin asetukset",
+    "words": ["mallikohtaiset asetukset"],
+    "phrases": ["näytä käytössä olevan sanelumallin asetukset"]
+  },
+  "lockedLanguage": {
+    "language": "fi",
+    "title": "Kieli",
+    "words": [
+      "sanelukieli",
+      "kielilukitus",
+      "kiinteä kieli",
+      "kielentunnistus",
+      "automaattitunnistus",
+      "autodetect"
+    ],
+    "phrases": [
+      "käytä sanelussa ja esikatselussa aina samaa kieltä",
+      "tunnista automaattisesti, mitä kieltä puhun",
+      "en halua valita sanelukieltä itse"
+    ]
+  }
+}

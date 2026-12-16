@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""#5414: one fresh isolated Codex session per language reviews the search blocks of the speech model
+places on Dictation Settings > Engine: three added (drafted by draft-vocabulary.sh) and six kept ones
+whose English changed. Isolation mirrors scripts/settings-map/draft-vocabulary.sh.
+Usage: review-driver.py <worktree> <outdir> <draft.json> <draft.json> <draft.json>"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+wt = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+INTERFACE = {"en", "de", "es", "fr"}
+vocab = json.load(open(wt / "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json", encoding="utf-8"))
+by_id = {e["id"]: {b["language"]: b for b in e["blocks"]} for e in vocab["entries"]}
+for path in sys.argv[3:]:
+    d = json.load(open(path, encoding="utf-8"))
+    by_id[d["id"]] = {b["language"]: b for b in d["blocks"]}
+
+PLACES = {
+    "transcriptionEngine": ("Speech model", "Sprachmodell", "Modèle vocal", "Modelo de voz",
+        "the card that shows the speech model in use for dictation and opens the list of all four models. Before this "
+        "change its English title was 'Transcription engine'; people still type engine words, so keep one."),
+    "transcriptionEngine.fast": ("Parakeet Ultra (line under it: Fastest)",) * 4 + (
+        "one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European "
+        "languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not "
+        "claim that it is the only model for European languages: the other three models know most of them too.",),
+    "transcriptionEngine.cohereLarge": ("Cohere Large (line under it: Most accurate)",) * 4 + (
+        "one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.",),
+    "transcriptionEngine.cohereSmall": ("Cohere Small (line under it: Smallest)",) * 4 + (
+        "one row of the model list: the Cohere Small model, the smallest download, 14 languages.",),
+    "transcriptionEngine.allLanguages": ("Whisper (line under it: Most languages)",) * 4 + (
+        "one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All "
+        "Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or "
+        "phrase about difficult or noisy audio.",),
+    "transcriptionEngine.keepCurrent": ("Close", "Schließen", "Fermer", "Cerrar",
+        "the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was "
+        "'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model."),
+    "transcriptionEngine.removeModel": ("Remove a model", "Modell entfernen", "Supprimer un modèle", "Eliminar un modelo",
+        "a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it "
+        "from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models."),
+    "currentEngineSection": ("the name of the model in use, for example Parakeet Ultra",) * 4 + (
+        "the heading over the settings of the dictation model in use (language and faster transcription). The title is a "
+        "live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for "
+        "'settings of the current speech model'.",),
+    "lockedLanguage": ("Language", "Sprache", "Langue", "Idioma",
+        "the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the "
+        "spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect "
+        "language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my "
+        "language, and always use one fixed language."),
+}
+OLD = ["autoDetectLanguage"]
+SIBLINGS = ["transcriptionEngine.change", "fasterTranscription", "dictation.tab.engine", "previewEngine.universal",
+            "appLanguage", "autoDetectLanguage.resetSuggestions", "livePreview.language"]
+
+BRIEF = """You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "{lang}".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+{places}
+
+For each place, review its block for "{lang}":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "{lang}" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. {title_rule}
+
+The blocks to review:
+{blocks}
+
+The old 'Auto-detect language' block in "{lang}", which is removed; move its useful searches into "lockedLanguage":
+{old}
+
+Sibling blocks in "{lang}" (for collisions only, do not return them):
+{siblings}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {shape}. After the JSON add nothing.
+"""
+
+
+def run(lang):
+    dest = out / f"review-{lang}.txt"
+    if dest.exists():
+        return lang, 0
+    if lang in INTERFACE:
+        title_rule = f'For "{lang}" there is NO "title" field, because the app interface supplies it. German uses du, French vous, Spanish tú.'
+        shape = f'{{"language": "{lang}", "words": [...], "phrases": [...]}}'
+    else:
+        title_rule = (f'"title" is how a macOS app in "{lang}" would label the place. It must match the new English title. '
+                      'For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.')
+        shape = f'{{"language": "{lang}", "title": "...", "words": [...], "phrases": [...]}}'
+    places = "\n".join(f'- "{i}": {p[0]} / {p[1]} / {p[2]} / {p[3]}. What it is: {p[4]}' for i, p in PLACES.items())
+    pick = lambda ids: json.dumps({i: by_id[i][lang] for i in ids if lang in by_id.get(i, {})}, ensure_ascii=False, indent=1)
+    prompt = BRIEF.format(lang=lang, places=places, title_rule=title_rule, shape=shape, blocks=pick(PLACES),
+                          old=pick(OLD), siblings=pick(SIBLINGS))
+    (out / f"prompt-{lang}.txt").write_text(prompt, encoding="utf-8")
+    iso = pathlib.Path(tempfile.mkdtemp(prefix="ew-vocab-review."))
+    (iso / "work").mkdir()
+    (iso / "codex-home").mkdir()
+    os.symlink(os.path.expanduser("~/.codex/auth.json"), iso / "codex-home" / "auth.json")
+    answer = iso / "out.txt"
+    proc = subprocess.run(
+        [os.path.expanduser("~/.claude/bin/codex-run"), str(answer), "-c", "tools.web_search=false", "exec",
+         "--sandbox", "read-only", "--skip-git-repo-check", "--ignore-rules", "--ephemeral", "-C", str(iso / "work")],
+        input=prompt, text=True, env=dict(os.environ, CODEX_HOME=str(iso / "codex-home")), cwd=str(iso / "work"),
+        capture_output=True)
+    last = pathlib.Path(str(answer) + ".last")
+    if proc.returncode == 0 and last.exists():
+        dest.write_text(last.read_text(encoding="utf-8"), encoding="utf-8")
+    else:
+        (out / f"review-{lang}.FAILED").write_text(f"exit {proc.returncode}\n{proc.stderr[-2000:]}", encoding="utf-8")
+    return lang, proc.returncode
+
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    for lang, rc in pool.map(run, [b["language"] for b in vocab["entries"][0]["blocks"]]):
+        print(f"{lang}: exit {rc}", flush=True)
+print("DONE", flush=True)

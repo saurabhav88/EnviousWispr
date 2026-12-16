@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "nl",
+    "title": "Spraakmodel",
+    "words": [
+      "dicteerengine",
+      "dictatiemodel"
+    ],
+    "phrases": [
+      "welk model zet mijn spraak om in tekst"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "nl",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE",
+      "snelste dicteermodel"
+    ],
+    "phrases": [
+      "gebruik Parakeet voor mijn dictatie",
+      "kies voor dicteren het model dat de Apple Neural Engine gebruikt",
+      "wat is het snelste model voor dicteren"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "nl",
+    "title": "Cohere Large",
+    "words": [
+      "herkenningsnauwkeurigheid"
+    ],
+    "phrases": [
+      "nauwkeurigste model voor dicteren",
+      "overschakelen op Cohere Large voor dicteren"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "nl",
+    "title": "Cohere Small",
+    "words": [
+      "kleinste model",
+      "kleinste download"
+    ],
+    "phrases": [
+      "Cohere Small gebruiken voor dicteren",
+      "wat is het kleinste model voor dicteren"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "nl",
+    "title": "Whisper",
+    "words": [
+      "meeste talen",
+      "99 talen"
+    ],
+    "phrases": [
+      "gebruik Whisper voor mijn dictatie",
+      "welk dicteermodel ondersteunt de meeste talen"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "nl",
+    "title": "Sluiten",
+    "words": [
+      "spraakmodel behouden"
+    ],
+    "phrases": [
+      "laat mijn huidige dicteermodel ongewijzigd"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "nl",
+    "title": "Een model verwijderen",
+    "words": [
+      "model wissen"
+    ],
+    "phrases": [
+      "hoe verwijder ik een dicteermodel",
+      "maak schijfruimte vrij door een gedownload dicteermodel te wissen"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "nl",
+    "title": "Instellingen van het huidige spraakmodel",
+    "words": [
+      "opties huidig dicteermodel"
+    ],
+    "phrases": [
+      "toon de opties van het dicteermodel dat ik nu gebruik"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "nl",
+    "title": "Taal",
+    "words": [
+      "vaste taal",
+      "taal vastzetten",
+      "taaldetectie",
+      "taalherkenning",
+      "autodetect"
+    ],
+    "phrases": [
+      "gebruik altijd dezelfde taal voor dictatie en live tekst",
+      "herken automatisch welke taal ik spreek",
+      "ik wil mijn dicteertaal niet handmatig kiezen"
+    ]
+  }
+}

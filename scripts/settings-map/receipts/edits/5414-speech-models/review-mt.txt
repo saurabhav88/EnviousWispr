@@ -1,0 +1,105 @@
+{
+  "transcriptionEngine": {
+    "language": "mt",
+    "title": "mudell tad-diskors",
+    "words": [
+      "mudell tad-dettatura",
+      "magna tat-traskrizzjoni",
+      "lista tal-mudelli"
+    ],
+    "phrases": [
+      "fejn nara l-mudelli kollha tad-dettatura"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "mt",
+    "title": "Parakeet Ultra",
+    "words": [
+      "l-aktar mudell mgħaġġel",
+      "ANE"
+    ],
+    "phrases": [
+      "uża Parakeet għad-dettatura",
+      "agħżel il-mudell tad-dettatura li juża l-Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "mt",
+    "title": "Cohere Large",
+    "words": [
+      "preċiżjoni"
+    ],
+    "phrases": [
+      "l-aktar mudell preċiż għad-dettatura",
+      "agħżel Cohere Large għad-dettatura"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "mt",
+    "title": "Cohere Small",
+    "words": [
+      "l-iżgħar mudell"
+    ],
+    "phrases": [
+      "kif nagħżel Cohere Small għad-dettatura",
+      "liema hu l-iżgħar mudell għad-dettatura"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "mt",
+    "title": "Whisper",
+    "words": [
+      "l-aktar lingwi",
+      "99 lingwa"
+    ],
+    "phrases": [
+      "uża Whisper għad-dettatura",
+      "liema mudell tad-dettatura jaħdem bl-aktar lingwi"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "mt",
+    "title": "agħlaq",
+    "words": [
+      "żomm il-mudell tad-dettatura"
+    ],
+    "phrases": [
+      "ħalli l-mudell tad-dettatura kif inhu"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "mt",
+    "title": "neħħi mudell",
+    "words": [
+      "ħassar mudell"
+    ],
+    "phrases": [
+      "kif inħassar mudell tad-dettatura",
+      "neħħi mudell tad-dettatura biex nagħmel spazju fuq il-Mac"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "mt",
+    "title": "settings tal-mudell tad-diskors attwali",
+    "words": [
+      "għażliet tal-mudell attiv"
+    ],
+    "phrases": [
+      "urini l-għażliet tal-mudell tad-dettatura li qed nuża"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "mt",
+    "title": "lingwa",
+    "words": [
+      "lingwa fissa",
+      "lingwa tad-dettatura",
+      "autodetect",
+      "lingwa awtomatika"
+    ],
+    "phrases": [
+      "dejjem uża l-istess lingwa għad-dettatura u l-preview",
+      "agħraf awtomatikament b'liema lingwa qed nitkellem"
+    ]
+  }
+}

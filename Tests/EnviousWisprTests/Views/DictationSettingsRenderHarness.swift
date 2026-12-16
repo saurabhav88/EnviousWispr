@@ -363,7 +363,7 @@ struct DictationSettingsRenderHarness {
                 HStack {
                   ProviderStatusChip(status: EngineSummaryPresentation.fastModelStatus(admitted: actual), isHeadline: true)
                   Button {} label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel(Text(EngineSummaryCopy.recheckFast))
+                    .accessibilityLabel(Text(verbatim: "Re-check"))
                 }
               } choices: { EmptyView() }
               .statusAlongsideChange()

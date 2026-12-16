@@ -1,0 +1,230 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "hi".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "hi":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "hi" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "hi" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "hi",
+  "title": "डिक्टेशन इंजन",
+  "words": [
+   "डिक्टेशन मॉडल",
+   "ट्रांसक्राइबर"
+  ],
+  "phrases": [
+   "बोलना खत्म होने पर टेक्स्ट बनाने वाला मॉडल कहाँ चुनूँ"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "hi",
+  "title": "तेज़",
+  "words": [
+   "Parakeet डिक्टेशन",
+   "यूरोपीय डिक्टेशन",
+   "ANE डिक्टेशन"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए Parakeet चुनो",
+   "बोलकर लिखने के लिए Apple Neural Engine वाला मॉडल चाहिए"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "hi",
+  "title": "Cohere Large",
+  "words": [
+   "सटीकता"
+  ],
+  "phrases": [
+   "बोलकर लिखने के लिए सबसे सटीक मॉडल",
+   "डिक्टेशन के लिए Cohere Large चुनें"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "hi",
+  "title": "Cohere Small",
+  "words": [
+   "सबसे छोटा मॉडल"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए Cohere Small कैसे चुनें",
+   "डिक्टेशन का सबसे छोटा मॉडल कौन सा है"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "hi",
+  "title": "सभी भाषाएँ",
+  "words": [
+   "Whisper डिक्टेशन",
+   "Turbo डिक्टेशन",
+   "GPU डिक्टेशन",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए Whisper चुनो",
+   "यूरोप के बाहर की भाषा में बोलकर लिखना है"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "hi",
+  "title": "मौजूदा डिक्टेशन इंजन रखें",
+  "words": [
+   "डिक्टेशन इंजन रखें"
+  ],
+  "phrases": [
+   "अभी वाला डिक्टेशन मॉडल रहने दो"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "hi",
+  "title": "मॉडल हटाएँ",
+  "words": [
+   "मॉडल डिलीट"
+  ],
+  "phrases": [
+   "बोलकर लिखने वाला मॉडल कैसे हटाएँ"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "hi",
+  "title": "मौजूदा डिक्टेशन इंजन के विकल्प",
+  "words": [
+   "चालू इंजन विकल्प",
+   "मौजूदा इंजन सेटिंग"
+  ],
+  "phrases": [
+   "अभी इस्तेमाल हो रहे डिक्टेशन मॉडल के विकल्प दिखाओ"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "hi",
+  "title": "डिक्टेशन की तय भाषा",
+  "words": [
+   "भाषा लॉक",
+   "तय भाषा",
+   "फिक्स्ड भाषा"
+  ],
+  "phrases": [
+   "डिक्टेशन और प्रीव्यू के लिए हमेशा एक ही भाषा रखो"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "hi", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "hi",
+  "title": "भाषा अपने आप पहचानें",
+  "words": [
+   "भाषा पहचान",
+   "ऑटो डिटेक्ट",
+   "ऑटोडिटेक्ट"
+  ],
+  "phrases": [
+   "मैं कौन सी भाषा बोल रहा हूँ, अपने आप पहचानो",
+   "डिक्टेशन की भाषा खुद नहीं चुननी"
+  ]
+ }
+}
+
+Sibling blocks in "hi" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "hi",
+  "title": "डिक्टेशन इंजन बदलें",
+  "words": [],
+  "phrases": [
+   "डिक्टेशन का इंजन बदलने वाला बटन दिखाओ"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "hi",
+  "title": "तेज़ ट्रांसक्रिप्शन",
+  "words": [
+   "ट्रांसक्रिप्शन स्पीड",
+   "ट्रांसक्रिप्शन देरी",
+   "रिकॉर्डिंग में प्रोसेसिंग"
+  ],
+  "phrases": [
+   "रिकॉर्डिंग बंद करने से पहले ही टेक्स्ट बनाना शुरू करो",
+   "बोलने के बाद तैयार टेक्स्ट का इंतज़ार कम करना है"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "hi",
+  "title": "इंजन",
+  "words": [
+   "इंजन टैब",
+   "इंजन पेज"
+  ],
+  "phrases": [
+   "डिक्टेशन का इंजन वाला टैब खोलो"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "hi",
+  "title": "Universal",
+  "words": [
+   "Universal प्रीव्यू",
+   "यूनिवर्सल प्रीव्यू",
+   "270 MB",
+   "macOS 14 प्रीव्यू"
+  ],
+  "phrases": [
+   "लाइव प्रीव्यू के लिए Universal चुनो",
+   "मैकओएस 14 पर चलने वाला प्रीव्यू इंजन चाहिए"
+  ]
+ },
+ "appLanguage": {
+  "language": "hi",
+  "title": "ऐप की भाषा",
+  "words": [
+   "मेन्यू भाषा",
+   "इंटरफ़ेस भाषा",
+   "ऐप अनुवाद"
+  ],
+  "phrases": [
+   "ऐप के मेन्यू की भाषा बदलनी है",
+   "सेटिंग किस भाषा में दिखे, यह बदलना है"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "hi",
+  "title": "भाषा लॉक करने के सुझाव रीसेट करें",
+  "words": [
+   "भाषा सुझाव रीसेट"
+  ],
+  "phrases": [
+   "पहचानी गई भाषा लॉक करने का सुझाव फिर से दिखाओ"
+  ]
+ },
+ "livePreview.language": {
+  "language": "hi",
+  "title": "प्रीव्यू से डिक्टेशन की भाषा बदलें",
+  "words": [
+   "प्रीव्यू भाषा बदलें"
+  ],
+  "phrases": [
+   "लाइव प्रीव्यू से डिक्टेशन और प्रीव्यू दोनों की भाषा बदलने वाला बटन दिखाओ"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "hi", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.
