@@ -10,8 +10,9 @@ extension TranscribeCppCohereBackend {
   /// A group the model cut short or stopped for repetition keeps the text it wrote and the run
   /// goes on; the result says the worst reason any group gave. When no group wrote anything and
   /// one stopped, the run failed: it is never reported as silence. `segmentTimings` is never nil,
-  /// so the result stays segment-timed when nothing binds; there are no word times. The
-  /// language is the one the engine was given, never a guess.
+  /// so the result stays segment-timed when no word is timed; with word times, a segment that has
+  /// none is one entry of its own time (`CohereWordTimes.map`). The language is the one the
+  /// engine was given, never a guess.
   ///
   /// Every native exit is joined before this returns; errors as `meetingError` maps them.
   static func meetingDecode(
@@ -22,6 +23,8 @@ extension TranscribeCppCohereBackend {
     let start = ContinuousClock.now
     let hint = engineLanguage(language)
     var ending = TranscribeCppCompletion.complete
+    // Beside every bound segment of `grouped`, in order.
+    var words: [[CohereWordTimes.Word]] = []
     let grouped = try await MeetingWhisperPreparation.decodeGroups(
       samples: samples, route: route, log: .cohere, detectSpeech: detectSpeech,
       isAdmitted: isAdmitted
@@ -41,19 +44,21 @@ extension TranscribeCppCohereBackend {
       case (_, .truncated), (_, .repetition): ending = run.completion
       }
       let text = run.text.trimmingCharacters(in: .whitespacesAndNewlines)
-      return (
-        text,
-        LiveTranscribeCppWhisperBackend.bindSegments(
-          run.segments, text: text, envelope: group, originalSampleCount: samples.count)
-      )
+      let segments = LiveTranscribeCppWhisperBackend.bindSegments(
+        run.segments, text: text, envelope: group, originalSampleCount: samples.count)
+      words += CohereWordTimes.words(of: run.segments, bound: segments, envelope: group)
+      return (text, segments)
     }
     if grouped.text.isEmpty, let status = ending.incompleteStatus {
       throw TranscribeCppCohereError.runFailed(status: status)
     }
+    let timed = CohereWordTimes.map(
+      text: grouped.text, segments: grouped.segments, words: words, sampleCount: samples.count)
     return ASRResult(
       text: grouped.text, language: hint, duration: Double(samples.count) / Double(sampleRate),
       processingTime: Double((ContinuousClock.now - start) / .milliseconds(1)) / 1000,
-      backendType: .cohere, segmentTimings: grouped.segments,
+      backendType: .cohere, wordTimings: timed?.words, wordTimingCoverage: timed?.coverage,
+      segmentTimings: grouped.segments,
       meetingSpeechPreparation: grouped.preparation, incomplete: incompleteReason(ending),
       modelID: model)
   }
@@ -202,7 +207,7 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
     let elapsed = ContinuousClock.now - start
     return TranscribeCppCohereBackend<Driver>.mapResult(
       run, language: hint, model: loaded.model, sampleCount: samples.count,
-      processingTime: Double(elapsed / .milliseconds(1)) / 1000)
+      processingTime: Double(elapsed / .milliseconds(1)) / 1000, timed: true)
   }
 
   /// Aborts and drains any run, frees the model, and waits until every free already running and

@@ -623,16 +623,31 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
     }
   }
 
-  /// One native run as a dictation result. A shortened run keeps its text (even empty) and
-  /// says why; the reported language is the hint the engine received, never a guess.
+  /// One native run over the whole input. A shortened run keeps its text (even empty) and
+  /// says why; the reported language is the hint the engine received, never a guess. A file's
+  /// result is `timed`: it carries its segment times and, when the engine gave any, its word
+  /// times. Dictation's carries neither.
   static func mapResult(
     _ run: TranscribeCppRunResult, language: String?, model: SpeechModelID, sampleCount: Int,
-    processingTime: TimeInterval
+    processingTime: TimeInterval, timed: Bool = false
   ) -> ASRResult {
-    ASRResult(
-      text: run.text.trimmingCharacters(in: .whitespacesAndNewlines), language: language,
+    let text = run.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let segments =
+      timed
+      ? LiveTranscribeCppWhisperBackend.bindSegments(
+        run.segments, text: text, envelope: 0..<sampleCount, originalSampleCount: sampleCount)
+      : nil
+    let words = segments.flatMap {
+      CohereWordTimes.map(
+        text: text, segments: $0,
+        words: CohereWordTimes.words(of: run.segments, bound: $0, envelope: 0..<sampleCount),
+        sampleCount: sampleCount)
+    }
+    return ASRResult(
+      text: text, language: language,
       duration: Double(sampleCount) / Double(sampleRate),
       processingTime: processingTime, backendType: .cohere,
+      wordTimings: words?.words, wordTimingCoverage: words?.coverage, segmentTimings: segments,
       incomplete: incompleteReason(run.completion), modelID: model)
   }
 
@@ -792,4 +807,173 @@ enum CohereWordTimes {
   /// The one switch: false makes every file and meeting run ask for no word times, and their
   /// results are then timed by the engine's segments (pieces of up to 35 s).
   static let isEnabled = true
+
+  /// One word on the recording's clock; nil times when the engine's were not inside the audio.
+  typealias Word = (text: String, startMs: Int?, endMs: Int?)
+
+  /// The words of each segment in `bound` (the result of binding `segments` to their text), on
+  /// the clock of the recording that `envelope` is a part of. When a segment could not be bound,
+  /// which words belong to which bound segment is not known, so none has any.
+  static func words(
+    of segments: [TranscribeCppSegment], bound: [ASRSegmentTiming], envelope: Range<Int>
+  ) -> [[Word]] {
+    let written = segments.filter {
+      !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    guard written.count == bound.count else { return bound.map { _ in [] } }
+    let sampleRate = Int64(AudioConstants.sampleRate)
+    let endMs = Int64(envelope.count) * 1000 / sampleRate
+    let offsetMs = Int64(envelope.lowerBound) * 1000 / sampleRate
+    return written.map { segment in
+      segment.words.map { word in
+        guard word.startMs >= 0, word.endMs >= word.startMs, word.startMs < endMs else {
+          return (word.text, nil, nil)
+        }
+        return (
+          word.text, Int(word.startMs + offsetMs), Int(min(word.endMs, endMs) + offsetMs)
+        )
+      }
+    }
+  }
+
+  /// Binds each segment's words to `text` through `WordTimingRangeMapper`.
+  ///
+  /// The rule for a recording where only some segments have word times: it stays word-timed. A
+  /// segment with no timed word is one entry over its whole text with the segment's own time,
+  /// which `coverage` counts as untimed. Nil when no segment has a timed word: the result is
+  /// then timed by `segments` alone.
+  static func map(
+    text: String, segments: [ASRSegmentTiming], words: [[Word]], sampleCount: Int
+  ) -> (words: [ASRWordTiming], coverage: ASRWordTimingCoverage)? {
+    guard words.contains(where: { !$0.isEmpty }) else { return nil }
+    let utf16 = text.utf16
+    var pieces: [WordTimingRangeMapper.Piece] = []
+    for (segment, spoken) in zip(segments, words) {
+      let lower = utf16.index(utf16.startIndex, offsetBy: segment.range.lowerBound)
+      let upper = utf16.index(utf16.startIndex, offsetBy: segment.range.upperBound)
+      for piece in Self.pieces(
+        of: spoken, in: text[lower..<upper], at: segment.range.lowerBound)
+      {
+        // Japanese and Chinese segments follow each other with no space, so one run of the text
+        // can hold several: the mapper takes a run whole.
+        if let last = pieces.last, last.span.upperBound == piece.span.lowerBound {
+          pieces[pieces.count - 1] = WordTimingRangeMapper.Piece(
+            span: last.span.lowerBound..<piece.span.upperBound, words: last.words + piece.words)
+        } else {
+          pieces.append(piece)
+        }
+      }
+    }
+    let mapped = WordTimingRangeMapper.map(
+      text: text, audioDurationMs: Int(Int64(sampleCount) * 1000 / Int64(AudioConstants.sampleRate)),
+      pieces: pieces)
+    guard mapped.coverage.timed > 0 else { return nil }
+    var next = 0
+    var wordless: [ASRSegmentTiming] = []
+    for segment in segments where segment.hasUsableBounds {
+      while next < mapped.words.count, mapped.words[next].range.upperBound <= segment.range.lowerBound {
+        next += 1
+      }
+      let inside = mapped.words[next...].prefix { $0.range.lowerBound < segment.range.upperBound }
+      if !inside.contains(where: { $0.startMs != nil }) { wordless.append(segment) }
+    }
+    return (
+      WordTimingRangeMapper.replacing(mapped.words, in: text, with: wordless), mapped.coverage
+    )
+  }
+
+  /// One segment's `text` as mapper pieces, one per whitespace-separated run, with the words
+  /// written as `text` has them.
+  ///
+  /// The library leaves out words that are only punctuation. A Japanese or Chinese run is many
+  /// words, so punctuation between two of them joins the word before it (an opening bracket or
+  /// quote, the word after it), as it does in a language with spaces; without it the mapper
+  /// would not recognise the run. A run in another script that the engine split (a Latin name
+  /// in a Japanese sentence) is one word. A run with no word keeps its place, untimed.
+  private static func pieces(of words: [Word], in text: Substring, at offset: Int)
+    -> [WordTimingRangeMapper.Piece]
+  {
+    func position(_ index: String.Index) -> Int {
+      offset + text.utf16.distance(from: text.startIndex, to: index)
+    }
+    var runs: [Range<String.Index>] = []
+    while let start = text[(runs.last?.upperBound ?? text.startIndex)...]
+      .firstIndex(where: { !$0.isWhitespace })
+    {
+      runs.append(start..<(text[start...].firstIndex(where: \.isWhitespace) ?? text.endIndex))
+    }
+    guard let placed = place(words, in: text, runs: runs) else {
+      // The engine's words do not follow the text. With spaces the mapper can still find the
+      // ones that fit one way only; without them it has nothing to go by.
+      guard !words.isEmpty, !WordTimingRangeMapper.isSpaceFreeScript(text) else {
+        return runs.map {
+          WordTimingRangeMapper.Piece(
+            span: position($0.lowerBound)..<position($0.upperBound),
+            words: [(word: String(text[$0]), startMs: nil, endMs: nil)])
+        }
+      }
+      return [
+        WordTimingRangeMapper.Piece(
+          span: offset..<position(text.endIndex),
+          words: words.map { (word: $0.text, startMs: $0.startMs, endMs: $0.endMs) })
+      ]
+    }
+    var next = 0
+    return runs.map { run in
+      let first = next
+      while next < placed.count, placed[next].lowerBound < run.upperBound { next += 1 }
+      var entries: [(word: String, startMs: Int?, endMs: Int?)] = []
+      if first == next {
+        entries = [(String(text[run]), nil, nil)]
+      } else if WordTimingRangeMapper.isSpaceFreeScript(text[run]) {
+        var cut = run.lowerBound
+        for index in first..<next {
+          let from = cut
+          if index + 1 == next {
+            cut = run.upperBound
+          } else {
+            let gap = placed[index].upperBound..<placed[index + 1].lowerBound
+            cut = text[gap].firstIndex(where: opensQuoteOrBracket) ?? gap.upperBound
+          }
+          entries.append((String(text[from..<cut]), words[index].startMs, words[index].endMs))
+        }
+      } else {
+        entries = [(String(text[run]), words[first].startMs, words[next - 1].endMs)]
+      }
+      return WordTimingRangeMapper.Piece(
+        span: position(run.lowerBound)..<position(run.upperBound), words: entries)
+    }
+  }
+
+  /// Where each word stands in `text`, each inside one of `runs`; nil unless the words are all
+  /// of the text's letters and digits, in order.
+  private static func place(_ words: [Word], in text: Substring, runs: [Range<String.Index>])
+    -> [Range<String.Index>]?
+  {
+    func isSpoken(_ character: Character) -> Bool { character.isLetter || character.isNumber }
+    var placed: [Range<String.Index>] = []
+    var cursor = text.startIndex
+    var run = 0
+    for word in words {
+      let spoken = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !spoken.isEmpty else { return nil }
+      while !text[cursor...].hasPrefix(spoken) {
+        guard cursor < text.endIndex, !isSpoken(text[cursor]) else { return nil }
+        cursor = text.index(after: cursor)
+      }
+      let end = text.index(cursor, offsetBy: spoken.count)
+      while run < runs.count, runs[run].upperBound <= cursor { run += 1 }
+      guard run < runs.count, end <= runs[run].upperBound else { return nil }
+      placed.append(cursor..<end)
+      cursor = end
+    }
+    return text[cursor...].contains(where: isSpoken) ? nil : placed
+  }
+
+  private static func opensQuoteOrBracket(_ character: Character) -> Bool {
+    switch character.unicodeScalars.first?.properties.generalCategory {
+    case .openPunctuation, .initialPunctuation: true
+    default: false
+    }
+  }
 }
