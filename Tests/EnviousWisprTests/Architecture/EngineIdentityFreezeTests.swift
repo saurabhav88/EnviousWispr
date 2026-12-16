@@ -28,11 +28,16 @@ import Testing
   /// `TranscribeCppWhisperBackend` type names.
   private static let bannedWhisperLiteral = #"\.whisper\b"#
 
+  /// #5414: matches the `.cohere` enum-case literal. Does NOT match `Cohere` or
+  /// `CohereEngineAdapter`.
+  private static let bannedCohereLiteral = #"\.cohere\b"#
+
   /// All banned engine-identity literals — both must be absent at every
   /// reader site (epic §3.4, PR-5 Rung 1 + Rung 3).
   private static let bannedIdentityLiterals: [(name: String, pattern: String)] = [
     ("parakeet", bannedParakeetLiteral),
     ("whisper", bannedWhisperLiteral),
+    ("cohere", bannedCohereLiteral),
   ]
 
   /// Sites that must read identity from the adapter and must not carry any
@@ -376,6 +381,18 @@ import Testing
       "`.whisper` literal must be flagged by the scanner")
   }
 
+  @Test("a source line with `.cohere` is flagged (#5414 adversarial mirror)")
+  func adversarialCohereRegressionFlagged() {
+    let source = "    if adapter.engineIdentity.backendType == .cohere { return }"
+    #expect(
+      Self.regexFlags(source: source, pattern: Self.bannedCohereLiteral),
+      "`.cohere` literal must be flagged by the scanner")
+    #expect(
+      Self.regexFlags(source: "let adapter: CohereEngineAdapter", pattern: Self.bannedCohereLiteral)
+        == false,
+      "the capitalized `CohereEngineAdapter` type name must NOT be flagged")
+  }
+
   // MARK: Negative controls — capitalized engine-name references are not flagged
 
   @Test("`Parakeet`, `ParakeetEngineAdapter`, and `Parakeet v3` strings are not flagged")
@@ -499,7 +516,7 @@ import Testing
 
   /// The whole-word concrete adapter type names PR-6 confines.
   private static let concreteAdapterTypeNames = [
-    "ParakeetEngineAdapter", "WhisperEngineAdapter",
+    "ParakeetEngineAdapter", "WhisperEngineAdapter", "CohereEngineAdapter",
   ]
 
   /// The one allowlisted construction home (epic #827, PR-6).

@@ -1427,6 +1427,43 @@ import Testing
       file: "Sources/EnviousWisprAppKit/App/BenchmarkSuite.swift", matcher: "cancelStreaming",
       text: "await asrManager.cancelStreaming()", classification: .gated),
 
+    // MARK: CohereEngineAdapter (#5414) — the same shapes as the Whisper rows above.
+    // `recoverFromWedge()`'s deadline-bounded unload: called only by the kernel's wedge
+    // detectors, inside a live session.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "unload",
+      text: "await captured.unload()", classification: .structurallySafe),
+    // `unloadModel()`'s unload: reached only through the driver's Remove forward
+    // (`KernelDictationDriver.unloadEngine()`), whose caller holds the Remove claim.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "unload",
+      text: "await backend.unload()", classification: .transitivelyCoveredByCaller),
+    // Inside the "cohereIdleUnload" claim closure.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "unload",
+      text: "await backend.unload()", classification: .gated),
+    // `parkEngine()`/`unparkEngine()`: reached only via the engine switch's driver forwards.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "park",
+      text: "let receipt = await backend.park()", classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "unpark",
+      text: "await backend.unpark()", classification: .transitivelyCoveredByCaller),
+    // `warmUp()`'s prepare, reached via the same callers as the Whisper adapter's.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "prepare",
+      text: "let task = Task<Void, Error> { try await captured.prepare() }",
+      classification: .transitivelyCoveredByCaller),
+    // The batch decode inside `finalize()`/`retryDecode()`: the same #1749 class as Whisper's.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "transcribe",
+      text: "return try await backend.transcribe(",
+      classification: .knownGap(
+        issue: 1749,
+        reason:
+          "an in-flight batch transcribe is not guaranteed to stop before recovery's gate opens"
+      )),
+
     // #4528 P2 (plan M70): the new Setup's cancel for the warm-up it requested, bound to the
     // driver captured when that warm-up was requested (`DictationRuntime.onboardingWarmup()`),
     // so it can never reach a newer engine's load; a just-completed load makes it a no-op.
@@ -1452,7 +1489,7 @@ import Testing
     // its `unloadForRemoval` name through #3849's rename: it names Remove's need.
     CallSite(
       file: "Sources/EnviousWisprPipeline/KernelDictationDriver.swift", matcher: "unloadModel",
-      text: "await (adapter as? WhisperEngineAdapter)?.unloadModel()",
+      text: "await (adapter as? any ASREngineParking)?.unloadModel()",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "unloadEngine",
@@ -1462,11 +1499,11 @@ import Testing
     // protection is the `WisprBootstrapper` rows below.
     CallSite(
       file: "Sources/EnviousWisprPipeline/KernelDictationDriver.swift", matcher: "parkEngine",
-      text: "await (adapter as? WhisperEngineAdapter)?.parkEngine()",
+      text: "await (adapter as? any ASREngineParking)?.parkEngine()",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprPipeline/KernelDictationDriver.swift", matcher: "unparkEngine",
-      text: "await (adapter as? WhisperEngineAdapter)?.unparkEngine()",
+      text: "await (adapter as? any ASREngineParking)?.unparkEngine()",
       classification: .transitivelyCoveredByCaller),
     // The closure WIRING itself — a property assignment, not a call; safety
     // inherited from wherever it is actually invoked (the same chain above).
@@ -2252,8 +2289,9 @@ import Testing
       // #3735 chunk 10: 14 — the WhisperKit backend decode and the streaming session's three
       // decodes were deleted with WhisperKit.
       // #3973 C3: 15 — the meeting's Whisper decode on dictation's shared handle.
-      gaps.count == 15,
-      "expected exactly 15 `knownGap` entries (2 for #1745, 13 for #1749), found \(gaps.count)"
+      // #5414: 16 — the Cohere adapter's batch decode, the same class as Whisper's.
+      gaps.count == 16,
+      "expected exactly 16 `knownGap` entries (2 for #1745, 14 for #1749), found \(gaps.count)"
     )
     for gap in gaps {
       #expect(
@@ -2315,6 +2353,9 @@ import Testing
         text: "run = try await driver.transcribe("),
       SiteKey(
         file: "Sources/EnviousWisprPipeline/WhisperEngineAdapter.swift", matcher: "transcribe",
+        text: "return try await backend.transcribe("),
+      SiteKey(
+        file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift", matcher: "transcribe",
         text: "return try await backend.transcribe("),
       SiteKey(
         file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift", matcher: "transcribe",

@@ -922,7 +922,11 @@ struct KernelFinalizationWiring {
         // long gone.
         escapeRecoveredAt: disposition.escapeRecoveryTriggeredAt,
         escapeRecoveryTakeID:
-          disposition.isEscapeRecovery ? telemetryState.takeID : nil)
+          disposition.isEscapeRecovery ? telemetryState.takeID : nil,
+        // #5414: which model wrote the text and whether it covers the whole recording, as the
+        // engine reported them; nil for an engine that reports no model and for a complete run.
+        speechModelRaw: adapter.lastResult?.modelID?.rawValue,
+        incompleteRaw: adapter.lastResult?.incomplete?.rawValue)
       outcome.transcript = transcript
       outcome.permanentSaveRowID = nil
       outcome.historyPublication = nil
