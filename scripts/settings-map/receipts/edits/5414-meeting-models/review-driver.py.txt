@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""#5414: one fresh isolated Codex session per language reviews the search blocks of the meeting
+model places on EnviousMeet > Transcription: two added (drafted by draft-vocabulary.sh) and three kept ones
+whose English changed. Isolation mirrors scripts/settings-map/draft-vocabulary.sh.
+Usage: review-driver.py <worktree> <outdir> <draft.json> <draft.json>"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+wt = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+INTERFACE = {"en", "de", "es", "fr"}
+vocab = json.load(open(wt / "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json", encoding="utf-8"))
+by_id = {e["id"]: {b["language"]: b for b in e["blocks"]} for e in vocab["entries"]}
+for path in sys.argv[3:]:
+    d = json.load(open(path, encoding="utf-8"))
+    by_id[d["id"]] = {b["language"]: b for b in d["blocks"]}
+
+PLACES = {
+    "meetingTranscriptEngine.parakeet": ("Parakeet Ultra (line under it: Fastest)",) * 4 + (
+        "one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a "
+        "meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.",),
+    "meetingTranscriptEngine.cohereLarge": ("Cohere Large (line under it: Most accurate)",) * 4 + (
+        "one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 "
+        "languages, writes the full transcript after a meeting.",),
+    "meetingTranscriptEngine.cohereSmall": ("Cohere Small (line under it: Smallest)",) * 4 + (
+        "one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the "
+        "full transcript after a meeting.",),
+    "meetingTranscriptEngine.whisper": ("Whisper (line under it: Most languages)",) * 4 + (
+        "one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript "
+        "after a meeting. Its title was 'Whisper Large v3 Turbo'.",),
+    "meetingTranscriptEngine.change": ("Change", "Ändern", "Modifier", "Cambiar",
+        "the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models "
+        "(Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. "
+        "The app now says model, not engine; people still type engine words, so one may stay."),
+}
+OLD = ["meetingTranscriptEngine.apple"]
+SIBLINGS = ["meetingTranscriptEngine", "meetingTranscriptLanguage", "meetingLiveWords", "meetingLiveWords.change",
+            "meetingSummaryEngine.change", "transcriptionEngine", "transcriptionEngine.change", "transcriptionEngine.fast",
+            "transcriptionEngine.cohereLarge", "transcriptionEngine.cohereSmall", "transcriptionEngine.allLanguages"]
+
+BRIEF = """You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "{lang}".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+{places}
+
+For each place, review its block for "{lang}":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "{lang}" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. {title_rule}
+
+The blocks to review:
+{blocks}
+
+The old Apple "coming soon" card in "{lang}", which is removed. Do not carry over anything about Apple:
+{old}
+
+Sibling blocks in "{lang}" (for collisions only, do not return them):
+{siblings}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {shape}. After the JSON add nothing.
+"""
+
+
+def run(lang):
+    dest = out / f"review-{lang}.txt"
+    if dest.exists():
+        return lang, 0
+    if lang in INTERFACE:
+        title_rule = f'For "{lang}" there is NO "title" field, because the app interface supplies it. German uses du, French vous, Spanish tú.'
+        shape = f'{{"language": "{lang}", "words": [...], "phrases": [...]}}'
+    else:
+        title_rule = (f'"title" is how a macOS app in "{lang}" would label the place. It must match the new English title. '
+                      'For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.')
+        shape = f'{{"language": "{lang}", "title": "...", "words": [...], "phrases": [...]}}'
+    places = "\n".join(f'- "{i}": {p[0]} / {p[1]} / {p[2]} / {p[3]}. What it is: {p[4]}' for i, p in PLACES.items())
+    pick = lambda ids: json.dumps({i: by_id[i][lang] for i in ids if lang in by_id.get(i, {})}, ensure_ascii=False, indent=1)
+    prompt = BRIEF.format(lang=lang, places=places, title_rule=title_rule, shape=shape, blocks=pick(PLACES),
+                          old=pick(OLD), siblings=pick(SIBLINGS))
+    (out / f"prompt-{lang}.txt").write_text(prompt, encoding="utf-8")
+    iso = pathlib.Path(tempfile.mkdtemp(prefix="ew-vocab-review."))
+    (iso / "work").mkdir()
+    (iso / "codex-home").mkdir()
+    os.symlink(os.path.expanduser("~/.codex/auth.json"), iso / "codex-home" / "auth.json")
+    answer = iso / "out.txt"
+    proc = subprocess.run(
+        [os.path.expanduser("~/.claude/bin/codex-run"), str(answer), "-c", "tools.web_search=false", "exec",
+         "--sandbox", "read-only", "--skip-git-repo-check", "--ignore-rules", "--ephemeral", "-C", str(iso / "work")],
+        input=prompt, text=True, env=dict(os.environ, CODEX_HOME=str(iso / "codex-home")), cwd=str(iso / "work"),
+        capture_output=True)
+    last = pathlib.Path(str(answer) + ".last")
+    if proc.returncode == 0 and last.exists():
+        dest.write_text(last.read_text(encoding="utf-8"), encoding="utf-8")
+    else:
+        (out / f"review-{lang}.FAILED").write_text(f"exit {proc.returncode}\n{proc.stderr[-2000:]}", encoding="utf-8")
+    return lang, proc.returncode
+
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    for lang, rc in pool.map(run, [b["language"] for b in vocab["entries"][0]["blocks"]]):
+        print(f"{lang}: exit {rc}", flush=True)
+print("DONE", flush=True)

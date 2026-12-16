@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-331 nodes, 303 searchable, 9696 vocabulary blocks.
+332 nodes, 304 searchable, 9728 vocabulary blocks.
 
-Fingerprints: mapSHA256 `992bf7243d8a287e9fbab58fb7977b9d8a32c51e148647d2410c6b3b98ded20b`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `d2de545bd1fec70755b7cdffa4357af87b4ebf60376474368a8da803cd6a44cc`
+Fingerprints: mapSHA256 `409f557cdbaf89fae2a6ff4b0f15b5e20c55a720805f887e07c926b1a675b911`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `fa8b4f0e03e6d99f84474a425c476a78af53b7143d0c6822bbca50c6891f90d8`
 
 ## Structure
 
@@ -318,9 +318,10 @@ Fingerprints: mapSHA256 `992bf7243d8a287e9fbab58fb7977b9d8a32c51e148647d2410c6b3
       - [Live Preview language / Sprache der Live-Vorschau / Idioma de la Vista previa en tiempo real / Langue de l’Aperçu en direct](#node-meetingLiveWordsLanguage) `meetingLiveWordsLanguage` (setting)
       - [Transcription model / Transkriptionsmodell / Modelo de transcripción / Modèle de transcription](#node-meetingTranscriptEngine) `meetingTranscriptEngine` (setting)
         - [Change / Ändern / Cambiar / Modifier](#node-meetingTranscriptEngine-change) `meetingTranscriptEngine.change` (action)
-        - [Parakeet / Parakeet / Parakeet / Parakeet](#node-meetingTranscriptEngine-parakeet) `meetingTranscriptEngine.parakeet` (choice)
-        - [Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo](#node-meetingTranscriptEngine-whisper) `meetingTranscriptEngine.whisper` (choice)
-        - [Apple](#node-meetingTranscriptEngine-apple) `meetingTranscriptEngine.apple` (choice)
+        - [Parakeet Ultra](#node-meetingTranscriptEngine-parakeet) `meetingTranscriptEngine.parakeet` (choice)
+        - [Cohere Large](#node-meetingTranscriptEngine-cohereLarge) `meetingTranscriptEngine.cohereLarge` (choice)
+        - [Cohere Small](#node-meetingTranscriptEngine-cohereSmall) `meetingTranscriptEngine.cohereSmall` (choice)
+        - [Whisper](#node-meetingTranscriptEngine-whisper) `meetingTranscriptEngine.whisper` (choice)
       - [Transcript language / Transkriptsprache / Idioma de la transcripción / Langue de transcription](#node-meetingTranscriptLanguage) `meetingTranscriptLanguage` (setting)
       - [Speaker labels / Sprecherkennzeichnung / Etiquetas de participantes / Libellés des intervenants](#node-meetingSpeakerLabels) `meetingSpeakerLabels` (feature)
     - [Summaries / Zusammenfassungen / Resúmenes / Résumés](#node-meetings-tab-summaries) `meetings.tab.summaries` (feature)
@@ -2876,10 +2877,10 @@ Fingerprints: mapSHA256 `992bf7243d8a287e9fbab58fb7977b9d8a32c51e148647d2410c6b3
 | Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: open the full meeting transcript engine choices in EnviousMeet |
-| Search (de) | phrases: Engine für das Transkript nach dem Meeting ändern |
-| Search (es) | phrases: abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet |
-| Search (fr) | phrases: afficher les moteurs disponibles pour transcrire toute la réunion après l’enregistrement dans EnviousMeet |
+| Search (en) | phrases: show all model options for full meeting transcripts; show all engine options for full meeting transcripts |
+| Search (de) | phrases: Modellauswahl für Meeting-Transkripte öffnen; Liste der Engines für Meeting-Transkripte öffnen |
+| Search (es) | phrases: abrir la lista de modelos para transcribir reuniones después de la llamada |
+| Search (fr) | phrases: voir la liste des modèles pour transcrire toute la réunion après l’appel dans EnviousMeet |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingTranscriptLanguage"></a>
@@ -6129,53 +6130,7 @@ Fingerprints: mapSHA256 `992bf7243d8a287e9fbab58fb7977b9d8a32c51e148647d2410c6b3
 
 <a id="node-meetingTranscriptEngine-parakeet"></a>
 
-### Parakeet / Parakeet / Parakeet / Parakeet (`meetingTranscriptEngine.parakeet`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | choice |
-| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Title source | catalog key `Parakeet` |
-| Description | none |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: use Parakeet for meeting transcripts |
-| Search (de) | phrases: Parakeet für das Transkript nach dem Meeting nutzen |
-| Search (es) | phrases: usar Parakeet para transcribir reuniones |
-| Search (fr) | phrases: utiliser Parakeet pour transcrire les réunions |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-meetingTranscriptEngine-whisper"></a>
-
-### Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo (`meetingTranscriptEngine.whisper`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | choice |
-| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Title source | catalog key `Whisper Large v3 Turbo` |
-| Description | none |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: use Whisper for meeting transcripts |
-| Search (de) | phrases: Whisper für das Transkript nach dem Meeting nutzen |
-| Search (es) | phrases: usar Whisper para transcribir reuniones |
-| Search (fr) | phrases: utiliser Whisper pour transcrire les réunions |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-meetingTranscriptEngine-apple"></a>
-
-### Apple (`meetingTranscriptEngine.apple`)
+### Parakeet Ultra (`meetingTranscriptEngine.parakeet`)
 
 | Field | Value |
 |---|---|
@@ -6190,10 +6145,79 @@ Fingerprints: mapSHA256 `992bf7243d8a287e9fbab58fb7977b9d8a32c51e148647d2410c6b3
 | Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: Apple engine for full meeting transcripts coming soon |
-| Search (de) | phrases: wann kann ich Apple für das Transkript nutzen; Apple Spracherkennung für Meeting-Transkripte |
-| Search (es) | phrases: Apple para la transcripción completa de reuniones en EnviousMeet (próximamente) |
-| Search (fr) | phrases: moteur Apple bientôt disponible pour la transcription complète des réunions dans EnviousMeet |
+| Search (en) | phrases: use Parakeet for meeting transcripts; is Parakeet Ultra the fastest model for meeting transcripts |
+| Search (de) | phrases: Parakeet für das Transkript nach dem Meeting nutzen; schnellstes Modell für Meeting-Transkripte |
+| Search (es) | phrases: usar Parakeet Ultra para transcribir reuniones; modelo más rápido para transcribir reuniones |
+| Search (fr) | phrases: utiliser Parakeet Ultra pour transcrire les réunions; quel modèle transcrit les réunions le plus vite |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingTranscriptEngine-cohereLarge"></a>
+
+### Cohere Large (`meetingTranscriptEngine.cohereLarge`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Title source | product name |
+| Description | none |
+| Destination | `meetings` › `models` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: use Cohere Large for meeting transcripts; most accurate model for meeting transcripts |
+| Search (de) | phrases: Meetings mit Cohere Large transkribieren; genauestes Modell für Meeting-Transkripte |
+| Search (es) | phrases: transcribe tus reuniones con Cohere Large; modelo más preciso para transcribir reuniones |
+| Search (fr) | phrases: transcrire les réunions avec Cohere Large; modèle le plus précis pour transcrire les réunions |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingTranscriptEngine-cohereSmall"></a>
+
+### Cohere Small (`meetingTranscriptEngine.cohereSmall`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Title source | product name |
+| Description | none |
+| Destination | `meetings` › `models` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: use Cohere Small to transcribe meetings; smallest model download for meeting transcripts |
+| Search (de) | phrases: Cohere Small für Meeting-Transkripte wählen; Meeting-Modell mit dem kleinsten Download |
+| Search (es) | phrases: usa Cohere Small para transcribir tus reuniones; modelo con la descarga más pequeña para transcribir reuniones |
+| Search (fr) | phrases: utiliser Cohere Small pour transcrire les réunions; quel modèle de transcription des réunions prend le moins de place |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingTranscriptEngine-whisper"></a>
+
+### Whisper (`meetingTranscriptEngine.whisper`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Title source | product name |
+| Description | none |
+| Destination | `meetings` › `models` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: use Whisper for meeting transcripts; which meeting transcription model supports the most languages |
+| Search (de) | phrases: Whisper für das Transkript nach dem Meeting nutzen; Modell mit den meisten Sprachen für Meeting-Transkripte; Whisper Large v3 Turbo für Meeting-Transkripte |
+| Search (es) | phrases: usar Whisper para transcribir reuniones; modelo que admite más idiomas para transcribir reuniones |
+| Search (fr) | phrases: utiliser Whisper pour transcrire les réunions; quel modèle prend en charge le plus de langues pour transcrire les réunions |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingSummaryEngine-egM"></a>

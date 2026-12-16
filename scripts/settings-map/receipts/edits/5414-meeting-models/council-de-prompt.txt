@@ -1,0 +1,87 @@
+You check texts of EnviousWispr, a macOS dictation app. EnviousMeet is its meeting recorder; after a meeting a speech model (Parakeet Ultra, Cohere Large, Cohere Small, Whisper) writes the transcript. %@ is a product name or a language name (nominative, as macOS writes it). Style: short, plain, friendly; German du, French vous, Spanish (Spain and Latin America) tú. No em or en dashes. Keep placeholders.
+
+PART 1. For each English text, the German, French and Spanish translation. Report ONLY real problems (wrong meaning, wrong grammar with the placeholder, unnatural), with the corrected full text. Quoted labels are the app's own and are right. If a text is fine, do not mention it.
+1. EN: %@ stays in use until then.
+   note: EnviousMeet page, Transcription, After the call: after a download line. %@ is the meeting model in use.
+   DE: %@ bleibt bis dahin in Verwendung.
+   FR: %@ reste utilisé d’ici là.
+   ES: %@ sigue en uso hasta entonces.
+2. EN: Changes apply to new meetings
+   note: EnviousMeet page, Transcription, After the call: note beside the heading.
+   DE: Änderungen gelten für neue Meetings
+   FR: Les modifications s’appliquent aux nouvelles réunions
+   ES: Los cambios se aplican a las reuniones nuevas
+3. EN: Choose a language when your meetings are always in it. Transcribe again also uses this language.
+   note: EnviousMeet page: help for Transcript language. Transcribe again is the menu item on a meeting's page that writes its transcript again.
+   DE: Wähle eine Sprache, wenn deine Meetings immer in dieser Sprache sind. „Erneut transkribieren“ verwendet diese Sprache auch.
+   FR: Choisissez une langue si vos réunions sont toujours dans cette langue. « Retranscrire » l’utilise aussi.
+   ES: Elige un idioma si tus reuniones son siempre en ese idioma. “Volver a transcribir” también lo usa.
+4. EN: Choose a model to get transcripts.
+   note: EnviousMeet page, Transcription, After the call: model card when no model is usable.
+   DE: Wähle ein Modell, um Transkripte zu erhalten.
+   FR: Choisissez un modèle pour obtenir des transcriptions.
+   ES: Elige un modelo para obtener transcripciones.
+5. EN: Dictation uses %@. If you dictate during a meeting, both models load and your Mac can slow down.
+   note: EnviousMeet page, Transcription, After the call: note under the card when dictation uses another model. %@ is the dictation model.
+   DE: Beim Diktieren wird %@ verwendet. Wenn du während eines Meetings diktierst, werden beide Modelle geladen und dein Mac kann langsamer werden.
+   FR: La dictée utilise %@. Si vous dictez pendant une réunion, les deux modèles sont chargés et votre Mac peut ralentir.
+   ES: El dictado usa %@. Si dictas durante una reunión, se cargan los dos modelos y tu Mac puede ir más lento.
+6. EN: Dictation uses it. Dictation won't work until you choose another model.
+   note: Speech model list: Remove confirm box, after This frees %@. The model is dictation's.
+   DE: Es wird beim Diktieren verwendet. Diktieren funktioniert erst wieder, wenn du ein anderes Modell wählst.
+   FR: La dictée l’utilise. La dictée ne fonctionnera pas tant que vous n’aurez pas choisi un autre modèle.
+   ES: El dictado lo usa. El dictado no funcionará hasta que elijas otro modelo.
+7. EN: EnviousMeet uses it. New meetings then get no transcript.
+   note: Speech model list: Remove confirm box. The model is EnviousMeet's and no other is on this Mac.
+   DE: EnviousMeet verwendet es. Neue Meetings erhalten dann kein Transkript.
+   FR: EnviousMeet l’utilise. Les nouvelles réunions n’auront alors pas de transcription.
+   ES: EnviousMeet lo usa. Las reuniones nuevas no tendrán transcripción.
+8. EN: EnviousMeet uses it. New meetings then use another model on this Mac.
+   note: Speech model list: Remove confirm box. The model is EnviousMeet's and another is on this Mac.
+   DE: EnviousMeet verwendet es. Neue Meetings verwenden dann ein anderes Modell auf diesem Mac.
+   FR: EnviousMeet l’utilise. Les nouvelles réunions utiliseront alors un autre modèle de ce Mac.
+   ES: EnviousMeet lo usa. Las reuniones nuevas usarán entonces otro modelo de este Mac.
+9. EN: If your meetings are in %@, the transcripts will be wrong. Transcript language changes to Automatic.
+   note: EnviousMeet, language warning box. %@ is a language name; Transcript language and Automatic are in-app labels.
+   DE: Wenn in deinen Meetings %@ gesprochen wird, sind die Transkripte falsch. „Transkriptsprache“ wird auf „Automatisch“ gestellt.
+   FR: Si la langue de vos réunions est « %@ », les transcriptions seront incorrectes. « Langue de transcription » passe à « Automatique ».
+   ES: Si tus reuniones son en %@, las transcripciones serán incorrectas. “Idioma de la transcripción” pasa a “Automático”.
+10. EN: No model in use. Choose one.
+   note: EnviousMeet page, Transcription, After the call: open model list, line under the title when no model is usable.
+   DE: Kein Modell in Verwendung. Wähle eins.
+   FR: Aucun modèle utilisé. Choisissez-en un.
+   ES: Ningún modelo en uso. Elige uno.
+11. EN: This meeting is in %@. The new text would be wrong, so nothing was changed.
+   note: History, Transcribe again with: box when the model cannot transcribe the meeting's language. %@ is a language name.
+   DE: In diesem Meeting wird %@ gesprochen. Der neue Text wäre falsch, daher wurde nichts geändert.
+   FR: Cette réunion est en %@. Le nouveau texte serait incorrect, rien n’a donc été modifié.
+   ES: Esta reunión está en %@. El texto nuevo sería incorrecto, así que no se ha cambiado nada.
+12. EN: Time: a 1-hour meeting on an M1 Mac, speech to text only.
+   note: Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.
+   DE: Dauer: ein einstündiges Meeting auf einem Mac mit M1, nur Spracherkennung.
+   FR: Temps : une réunion d’une heure sur un Mac M1, transcription seule.
+   ES: Tiempo: una reunión de 1 hora en un Mac con M1, solo la transcripción.
+13. EN: Used %1$@ because %2$@ does not know %3$@.
+   note: History meeting: note under the facts. 1: model used, 2: model chosen for meetings, 3: language name.
+   DE: %1$@ verwendet, weil %2$@ kein %3$@ versteht.
+   FR: %1$@ a été utilisé, car %2$@ ne reconnaît pas la langue « %3$@ ».
+   ES: Se usó %1$@ porque %2$@ no reconoce el %3$@.
+14. EN: Used %1$@ because %2$@ was not on this Mac.
+   note: History meeting: note under the facts. 1: model used, 2: model chosen for meetings.
+   DE: %1$@ verwendet, weil %2$@ nicht auf diesem Mac war.
+   FR: %1$@ a été utilisé, car %2$@ n’était pas sur ce Mac.
+   ES: Se usó %1$@ porque %2$@ no estaba en este Mac.
+15. EN: Used %1$@ because %2$@ was unavailable.
+   note: History meeting: note under the facts; the chosen model was turned off or could not run. 1: model used, 2: model chosen for meetings.
+   DE: %1$@ verwendet, weil %2$@ nicht verfügbar war.
+   FR: %1$@ a été utilisé, car %2$@ n’était pas disponible.
+   ES: Se usó %1$@ porque %2$@ no estaba disponible.
+
+PART 2. German Settings search vocabulary: phrases German users may type to find each model row of EnviousMeet's model list, or the Change button that opens the list. Report only phrases that are unnatural or wrong, and at most one missing everyday search per place.
+- meetingTranscriptEngine.parakeet: [] ['Parakeet für das Transkript nach dem Meeting nutzen', 'schnellstes Modell für Meeting-Transkripte']
+- meetingTranscriptEngine.cohereLarge: [] ['Meetings mit Cohere Large transkribieren', 'genauestes Modell für Meeting-Transkripte']
+- meetingTranscriptEngine.cohereSmall: [] ['Cohere Small für Meeting-Transkripte wählen', 'Modell mit dem kleinsten Download für Meeting-Transkripte']
+- meetingTranscriptEngine.whisper: [] ['Whisper für das Transkript nach dem Meeting nutzen', 'Modell mit den meisten Sprachen für Meeting-Transkripte', 'Whisper Large v3 Turbo für Meeting-Transkripte']
+- meetingTranscriptEngine.change: [] ['Modellauswahl für Meeting-Transkripte öffnen', 'Liste der Engines für Meeting-Transkripte öffnen']
+
+Answer as a short list. Say "Part 1: fine" or "Part 2: fine" when there is nothing.

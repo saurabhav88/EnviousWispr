@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "hi",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Parakeet Ultra चुनें",
+      "मीटिंग की ट्रांसक्रिप्ट बनाने का सबसे तेज़ मॉडल"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "hi",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "Cohere Large से मीटिंग को टेक्स्ट में बदलें",
+      "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे सटीक मॉडल"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "hi",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "मीटिंग की ट्रांसक्रिप्ट के लिए Cohere Small कैसे चुनें",
+      "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे छोटा डाउनलोड किस मॉडल का है"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "hi",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें",
+      "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे ज़्यादा भाषाओं वाला मॉडल"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "hi",
+    "title": "बदलें",
+    "words": [],
+    "phrases": [
+      "EnviousMeet में मीटिंग के बाद की ट्रांसक्रिप्ट का मॉडल बदलने का बटन कहाँ है"
+    ]
+  }
+}

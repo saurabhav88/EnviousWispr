@@ -1,0 +1,256 @@
+{
+ "id": "meetingTranscriptEngine.cohereSmall",
+ "blocks": {
+  "ar": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "اختيار Cohere Small لتفريغ الاجتماع بعد انتهائه",
+    "نموذج تفريغ الاجتماعات بأصغر حجم تنزيل"
+   ]
+  },
+  "bg": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "Cohere Small, най-малкият модел за транскрипция на срещи"
+   ]
+  },
+  "cs": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "jak nastavit Cohere Small pro přepis schůzek",
+    "nejmenší model pro přepis schůzek"
+   ]
+  },
+  "da": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "vælg Cohere Small til at transskribere møder",
+    "model til mødetransskription med den mindste download"
+   ]
+  },
+  "de": {
+   "words": [],
+   "phrases": [
+    "Cohere Small für Meeting-Transkripte wählen",
+    "Meeting-Modell mit dem kleinsten Download"
+   ]
+  },
+  "el": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "πώς βάζω το Cohere Small για απομαγνητοφώνηση συσκέψεων",
+    "ποιο μοντέλο για απομαγνητοφώνηση συσκέψεων έχει το μικρότερο αρχείο για λήψη"
+   ]
+  },
+  "en": {
+   "words": [],
+   "phrases": [
+    "use Cohere Small to transcribe meetings",
+    "smallest model download for meeting transcripts"
+   ]
+  },
+  "es": {
+   "words": [],
+   "phrases": [
+    "usa Cohere Small para transcribir tus reuniones",
+    "modelo con la descarga más pequeña para transcribir reuniones"
+   ]
+  },
+  "et": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "koosolekute transkribeerimine Cohere Smalliga",
+    "väikseima allalaadimismahuga mudel koosolekute transkribeerimiseks"
+   ]
+  },
+  "fi": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "valitse Cohere Small kokousten litterointiin",
+    "minkä kokousten litterointimallin lataus on pienin"
+   ]
+  },
+  "fr": {
+   "words": [],
+   "phrases": [
+    "utiliser Cohere Small pour transcrire les réunions",
+    "quel modèle de transcription des réunions prend le moins de place"
+   ]
+  },
+  "hi": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "मीटिंग की ट्रांसक्रिप्ट के लिए Cohere Small कैसे चुनें",
+    "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे छोटा डाउनलोड किस मॉडल का है"
+   ]
+  },
+  "hr": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "kako odabrati Cohere Small za prijepis sastanaka",
+    "najmanji model za prijepis sastanaka"
+   ]
+  },
+  "hu": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "Cohere Small kiválasztása a megbeszélések átírásához",
+    "a legkisebb letöltésű modell a megbeszélések átírásához"
+   ]
+  },
+  "it": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "usa Cohere Small per trascrivere le riunioni",
+    "modello con il download più leggero per trascrivere le riunioni"
+   ]
+  },
+  "ja": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "会議の文字起こしにCohere Smallを使う",
+    "会議後の文字起こし用でダウンロードサイズが一番小さいモデル"
+   ]
+  },
+  "ko": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "회의가 끝난 뒤 Cohere Small로 텍스트 변환",
+    "다운로드 용량이 가장 작은 회의 녹취록 모델"
+   ]
+  },
+  "lt": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "kaip pasirinkti Cohere Small susitikimams transkribuoti",
+    "mažiausias atsisiunčiamas modelis susitikimams transkribuoti"
+   ]
+  },
+  "lv": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "izmantot Cohere Small sapulču atšifrēšanai",
+    "sapulču transkripcijas modelis ar mazāko lejupielādes apjomu"
+   ]
+  },
+  "mt": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "uża Cohere Small biex tittraskrivi l-laqgħat",
+    "liema mudell għat-traskrizzjoni tal-laqgħat għandu l-iżgħar fajl biex jitniżżel"
+   ]
+  },
+  "nl": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "gebruik Cohere Small om vergaderingen uit te schrijven",
+    "welk model voor vergadertranscriptie heeft de kleinste download"
+   ]
+  },
+  "pl": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "jak ustawić Cohere Small do transkrypcji spotkań",
+    "najmniejszy model do transkrypcji spotkań"
+   ]
+  },
+  "pt": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "como usar o Cohere Small para transcrever reuniões",
+    "modelo de transcrição de reuniões com o menor download"
+   ]
+  },
+  "ro": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "cum aleg Cohere Small pentru transcrierea ședințelor",
+    "ce model pentru transcrierea ședințelor consumă cele mai puține date la descărcare"
+   ]
+  },
+  "ru": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "как выбрать Cohere Small для расшифровки встреч",
+    "какая модель для расшифровки встреч весит меньше всего"
+   ]
+  },
+  "sk": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "ako nastaviť Cohere Small na prepis stretnutí",
+    "ktorý model na prepis stretnutí zaberá najmenej miesta"
+   ]
+  },
+  "sl": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "kako izberem Cohere Small za prepis sestankov",
+    "najmanjši model za prepis sestankov"
+   ]
+  },
+  "sv": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "använd Cohere Small för att transkribera möten",
+    "minsta modellen att ladda ner för att transkribera möten"
+   ]
+  },
+  "tr": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "Cohere Small ile toplantıları yazıya dökme",
+    "toplantı dökümü için indirme boyutu en küçük model hangisi"
+   ]
+  },
+  "uk": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "як вибрати Cohere Small для розшифрування зустрічей",
+    "найменша модель для розшифрування зустрічей"
+   ]
+  },
+  "vi": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "dùng Cohere Small để chuyển ghi âm cuộc họp thành văn bản",
+    "mô hình chép lời sau cuộc họp nào tải về nhẹ nhất"
+   ]
+  },
+  "zh": {
+   "title": "Cohere Small",
+   "words": [],
+   "phrases": [
+    "用 Cohere Small 把会议录音转成文字",
+    "哪个会议转写模型的下载包最小"
+   ]
+  }
+ }
+}

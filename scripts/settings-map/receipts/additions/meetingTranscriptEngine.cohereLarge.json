@@ -1,0 +1,257 @@
+{
+ "id": "meetingTranscriptEngine.cohereLarge",
+ "blocks": {
+  "ar": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "تحويل تسجيل الاجتماع إلى نص باستخدام Cohere Large",
+    "أدق نموذج لتفريغ الاجتماعات"
+   ]
+  },
+  "bg": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "транскрибиране на срещи с Cohere Large",
+    "Cohere Large за най-точна транскрипция на срещи"
+   ]
+  },
+  "cs": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "přepis schůzek pomocí Cohere Large",
+    "nejpřesnější model pro přepis schůzek"
+   ]
+  },
+  "da": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "brug Cohere Large til mødetransskription",
+    "mest præcise model til mødetransskription"
+   ]
+  },
+  "de": {
+   "words": [],
+   "phrases": [
+    "Meetings mit Cohere Large transkribieren",
+    "genauestes Modell für Meeting-Transkripte"
+   ]
+  },
+  "el": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "απομαγνητοφώνηση συναντήσεων με Cohere Large",
+    "το πιο ακριβές μοντέλο για απομαγνητοφώνηση συναντήσεων"
+   ]
+  },
+  "en": {
+   "words": [],
+   "phrases": [
+    "use Cohere Large for meeting transcripts",
+    "most accurate model for meeting transcripts"
+   ]
+  },
+  "es": {
+   "words": [],
+   "phrases": [
+    "transcribe tus reuniones con Cohere Large",
+    "modelo más preciso para transcribir reuniones"
+   ]
+  },
+  "et": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "koosolekute transkribeerimine Cohere Large’iga",
+    "kõige täpsem mudel koosolekute transkribeerimiseks"
+   ]
+  },
+  "fi": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "kokousten litterointi Cohere Large -mallilla",
+    "tarkin malli kokousten litterointiin"
+   ]
+  },
+  "fr": {
+   "words": [],
+   "phrases": [
+    "transcrire les réunions avec Cohere Large",
+    "modèle le plus précis pour transcrire les réunions"
+   ]
+  },
+  "hi": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "Cohere Large से मीटिंग को टेक्स्ट में बदलें",
+    "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे सटीक मॉडल"
+   ]
+  },
+  "hr": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "prijepis sastanaka uz Cohere Large",
+    "najtočniji model za prijepis sastanaka"
+   ]
+  },
+  "hu": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "megbeszélések átírása a Cohere Large modellel",
+    "legpontosabb modell a megbeszélések átírásához"
+   ]
+  },
+  "it": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "trascrivere le riunioni con Cohere Large",
+    "modello più preciso per trascrivere le riunioni"
+   ]
+  },
+  "ja": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "会議の文字起こしにCohere Largeを使う",
+    "会議後の文字起こしで一番精度が高いモデル"
+   ]
+  },
+  "ko": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "Cohere Large로 회의 녹음을 텍스트로 변환",
+    "정확도가 가장 높은 회의 녹취록 모델"
+   ]
+  },
+  "lt": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "susitikimų transkribavimas su Cohere Large",
+    "tiksliausias modelis susitikimams transkribuoti"
+   ]
+  },
+  "lv": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "sapulču transkribēšana ar Cohere Large",
+    "precīzākais modelis sapulču transkripcijai"
+   ]
+  },
+  "mt": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "uża Cohere Large biex tittraskrivi l-laqgħat",
+    "l-aktar mudell preċiż għat-traskrizzjoni wara l-laqgħa"
+   ]
+  },
+  "nl": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "vergaderingen uitschrijven met Cohere Large",
+    "nauwkeurigste model om vergaderingen uit te schrijven"
+   ]
+  },
+  "pl": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "transkrypcja spotkań za pomocą Cohere Large",
+    "najdokładniejszy model do transkrypcji spotkań"
+   ]
+  },
+  "pt": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "transcrever reuniões com Cohere Large",
+    "modelo mais preciso para transcrever reuniões"
+   ]
+  },
+  "ro": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "transcrierea ședințelor cu Cohere Large",
+    "care e cel mai precis model pentru transcrierea ședințelor"
+   ]
+  },
+  "ru": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "расшифровка встреч с помощью Cohere Large",
+    "самая точная модель для расшифровки встреч"
+   ]
+  },
+  "sk": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "prepis stretnutí pomocou Cohere Large",
+    "najpresnejší model na prepis stretnutí"
+   ]
+  },
+  "sl": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "prepis sestankov z modelom Cohere Large",
+    "najbolj natančen model za prepis sestankov"
+   ]
+  },
+  "sv": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "använd Cohere Large för att transkribera möten",
+    "mest träffsäkra modellen för att transkribera möten"
+   ]
+  },
+  "tr": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "Cohere Large ile toplantıları yazıya dökme",
+    "toplantı dökümü için en doğru model hangisi"
+   ]
+  },
+  "uk": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "розшифрування зустрічей за допомогою Cohere Large",
+    "найточніша модель для розшифрування зустрічей"
+   ]
+  },
+  "vi": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "dùng Cohere Large để chuyển ghi âm cuộc họp thành văn bản",
+    "mô hình chép lời sau cuộc họp chính xác nhất"
+   ]
+  },
+  "zh": {
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "用 Cohere Large 把会议录音转成文字",
+    "哪个模型转写会议录音最准确"
+   ]
+  }
+ }
+}

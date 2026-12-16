@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "hu",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "megbeszélések leirata Parakeettel",
+      "leggyorsabb modell a megbeszélések átírásához"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "hu",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "megbeszélések átírása a Cohere Large modellel",
+      "legpontosabb modell a megbeszélések átírásához"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "hu",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "Cohere Small kiválasztása a megbeszélések átírásához",
+      "a legkisebb letöltésű modell a megbeszélések átírásához"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "hu",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "Whisper használata megbeszélések átírásához",
+      "melyik modell tud a legtöbb nyelven átiratot készíteni a megbeszélésekről"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "hu",
+    "title": "módosítás",
+    "words": [],
+    "phrases": [
+      "másik modellt választanék a megbeszélés utáni teljes átirathoz"
+    ]
+  }
+}

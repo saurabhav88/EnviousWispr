@@ -1,0 +1,206 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "zh".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "zh":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "zh" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "zh" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "zh",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "用Parakeet把会议语音转成文字"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "zh",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "用 Cohere Large 把会议录音转成文字"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "zh",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "用 Cohere Small 把会议录音转成文字"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "zh",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "用Whisper转写会议"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "zh",
+  "title": "更换会后转写引擎",
+  "words": [],
+  "phrases": [
+   "打开会后完整会议转写的引擎选择列表"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "zh", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "zh",
+  "title": "Apple会后转写引擎（即将推出）",
+  "words": [],
+  "phrases": [
+   "即将推出的Apple会议转写引擎"
+  ]
+ }
+}
+
+Sibling blocks in "zh" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "zh",
+  "title": "转写模型",
+  "words": [
+   "会议转写模型",
+   "会后转写引擎"
+  ],
+  "phrases": [
+   "更换会后转写模型",
+   "用哪个模型生成完整会议文字稿"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "zh",
+  "title": "会后转写语言",
+  "words": [
+   "会后转写",
+   "会后逐字稿"
+  ],
+  "phrases": [
+   "更改会后完整逐字稿的语言",
+   "自动识别会后转写文本的语言",
+   "会后转写时自动识别语言",
+   "关闭会后转写的语言自动识别"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "zh",
+  "title": "EnviousMeet 会议实时预览",
+  "words": [
+   "会议实时文字",
+   "会议实时转录"
+  ],
+  "phrases": [
+   "设置会议实时预览的引擎和语言",
+   "设置录制会议时显示的文字预览"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "zh",
+  "title": "更换 EnviousMeet 会议实时预览引擎",
+  "words": [],
+  "phrases": [
+   "打开会议实时预览的引擎选项",
+   "为会议实时预览选择 Apple 或 Universal 引擎"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "zh",
+  "title": "更换会议摘要引擎",
+  "words": [],
+  "phrases": [
+   "更换生成会议摘要的AI",
+   "打开会议摘要引擎选择列表"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "zh",
+  "title": "语音模型",
+  "words": [
+   "听写模型",
+   "语音识别模型",
+   "听写引擎"
+  ],
+  "phrases": [
+   "在哪里看有哪些听写模型可以用"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "zh",
+  "title": "更换听写模型",
+  "words": [
+   "切换听写引擎"
+  ],
+  "phrases": [
+   "把听写模型换成另一个"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "zh",
+  "title": "Parakeet Ultra",
+  "words": [
+   "Parakeet 听写",
+   "最快的听写模型",
+   "ANE 听写"
+  ],
+  "phrases": [
+   "用 Parakeet 来听写",
+   "听写时用苹果神经网络引擎"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "zh",
+  "title": "Cohere Large",
+  "words": [
+   "最高识别准确率"
+  ],
+  "phrases": [
+   "哪个听写模型识别最准确",
+   "把语音输入模型换成 Cohere Large"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "zh",
+  "title": "Cohere Small",
+  "words": [
+   "最小模型"
+  ],
+  "phrases": [
+   "怎么用 Cohere Small 听写",
+   "哪个听写模型下载最小"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "zh",
+  "title": "Whisper",
+  "words": [
+   "Whisper 听写",
+   "支持语言最多",
+   "Turbo听写",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "用 Whisper 来听写",
+   "哪个听写模型支持的语言最多"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "zh", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

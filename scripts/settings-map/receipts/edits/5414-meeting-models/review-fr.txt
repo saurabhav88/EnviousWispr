@@ -1,0 +1,41 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "utiliser Parakeet Ultra pour transcrire les réunions",
+      "quel modèle transcrit les réunions le plus vite"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "transcrire les réunions avec Cohere Large",
+      "modèle le plus précis pour transcrire les réunions"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "utiliser Cohere Small pour transcrire les réunions",
+      "quel modèle de transcription des réunions prend le moins de place"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "utiliser Whisper pour transcrire les réunions",
+      "quel modèle prend en charge le plus de langues pour transcrire les réunions"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+      "voir la liste des modèles pour transcrire toute la réunion après l’appel dans EnviousMeet"
+    ]
+  }
+}

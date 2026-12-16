@@ -93,16 +93,6 @@
       "reviewSHA256": "f4b97dc702c188f6aaaf6988501c95a5928356e23b7d0c570b1f999c5e76a051"
     },
     {
-      "id": "meetingTranscriptEngine.parakeet",
-      "review": "additions/meetingTranscriptEngine.parakeet.json",
-      "reviewSHA256": "2d34fbbcb75046a678c9f78a0c84e2dd1a2a2f5e405d2af52e288331c11ac54e"
-    },
-    {
-      "id": "meetingTranscriptEngine.whisper",
-      "review": "additions/meetingTranscriptEngine.whisper.json",
-      "reviewSHA256": "4759f4cac521d81f9fab22be80a17335761bbfd6fe3a2b331fec311736bf9e8c"
-    },
-    {
       "id": "meetingSummaryEngine",
       "review": "additions/meetingSummaryEngine.json",
       "reviewSHA256": "4527917bff6a1d8a9b52976442b42af5b6ab16a6e471cd6eda3ead200da57bcc"
@@ -151,16 +141,6 @@
       "id": "meetingLiveWords.change",
       "review": "additions/meetingLiveWords.change.json",
       "reviewSHA256": "817dd6dd3bf2535122a958ce6156e151a99aaa4716604f25cf8f7e6b314ae102"
-    },
-    {
-      "id": "meetingTranscriptEngine.change",
-      "review": "additions/meetingTranscriptEngine.change.json",
-      "reviewSHA256": "62b8780fe3bae7b28a65186e303df9116d857098027c751703c4b524c58b3fc9"
-    },
-    {
-      "id": "meetingTranscriptEngine.apple",
-      "review": "additions/meetingTranscriptEngine.apple.json",
-      "reviewSHA256": "940ce70c241c62ed0c3404f147b3ad76789151386de3b53fff3e2b70e4c3a50b"
     },
     {
       "id": "meetingFollowsCallMute",
@@ -361,6 +341,31 @@
       "id": "transcriptionEngine.removeModel",
       "review": "additions/transcriptionEngine.removeModel.json",
       "reviewSHA256": "cface4ff4e2032a14f5b44cd6e8d6d6d7aaefac22aca4081fb4f7955d825700d"
+    },
+    {
+      "id": "meetingTranscriptEngine.parakeet",
+      "review": "additions/meetingTranscriptEngine.parakeet.json",
+      "reviewSHA256": "4cdce2e6ee10499450429d703a9d456ce04ee745353a70405372dc3502cfcc7f"
+    },
+    {
+      "id": "meetingTranscriptEngine.cohereLarge",
+      "review": "additions/meetingTranscriptEngine.cohereLarge.json",
+      "reviewSHA256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+    },
+    {
+      "id": "meetingTranscriptEngine.cohereSmall",
+      "review": "additions/meetingTranscriptEngine.cohereSmall.json",
+      "reviewSHA256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+    },
+    {
+      "id": "meetingTranscriptEngine.whisper",
+      "review": "additions/meetingTranscriptEngine.whisper.json",
+      "reviewSHA256": "8adf6bfcbd6d8e43caa5558a1de4733b9ef7cd6ec482cd68a2b1bf6a94d31bc7"
+    },
+    {
+      "id": "meetingTranscriptEngine.change",
+      "review": "additions/meetingTranscriptEngine.change.json",
+      "reviewSHA256": "1dc3d5839d43ce93a1453fab0ecb7d7a57dfdf6289ab70eb319e9bbba2c2adca"
     }
   ],
   "retiredIDs": [
@@ -441,8 +446,8 @@
     }
   ],
   "resource": {
-    "sha256": "d2de545bd1fec70755b7cdffa4357af87b4ebf60376474368a8da803cd6a44cc",
-    "bytes": 1975940
+    "sha256": "fa8b4f0e03e6d99f84474a425c476a78af53b7143d0c6822bbca50c6891f90d8",
+    "bytes": 1986072
   },
   "sources": [
     {
@@ -726,7 +731,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "59526067c5f9d1a1212e0e8d29b27a50b0e18de41ec7ad8eb3c224d19000308e",
+      "contentSHA256": "18d21da30a63fbd8dc6d9aa6ed04731882910c390aa9eecc80b72f7130f1e84c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2422,13 +2427,109 @@
             "sha256": "c8e1016660deb588d0053549317d4206b1ca3ec90ed898b41101e446c6db72df"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ar.txt",
+            "sha256": "23a84e8481e8b962f2a272bedfc4d237e77e26e2c95934162fdf683eeb5bab23"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ar.txt",
+            "sha256": "1b003502550dbe7437349d2b5ec8cb2c8f6db8767ad5ce49478241902c3bcbef"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ar.txt",
+            "sha256": "23a84e8481e8b962f2a272bedfc4d237e77e26e2c95934162fdf683eeb5bab23"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ar.txt",
+            "sha256": "1b003502550dbe7437349d2b5ec8cb2c8f6db8767ad5ce49478241902c3bcbef"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ar.txt",
+            "sha256": "23a84e8481e8b962f2a272bedfc4d237e77e26e2c95934162fdf683eeb5bab23"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ar.txt",
+            "sha256": "1b003502550dbe7437349d2b5ec8cb2c8f6db8767ad5ce49478241902c3bcbef"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ar.txt",
+            "sha256": "23a84e8481e8b962f2a272bedfc4d237e77e26e2c95934162fdf683eeb5bab23"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ar.txt",
+            "sha256": "1b003502550dbe7437349d2b5ec8cb2c8f6db8767ad5ce49478241902c3bcbef"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ar.txt",
+            "sha256": "23a84e8481e8b962f2a272bedfc4d237e77e26e2c95934162fdf683eeb5bab23"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ar.txt",
+            "sha256": "1b003502550dbe7437349d2b5ec8cb2c8f6db8767ad5ce49478241902c3bcbef"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "99a124778f4fe03f3da33734589057cbfcfd4d633365fb184f6db88e6c7f6086",
+      "contentSHA256": "4060dfab1cea3222fe1c402f563b2d7205eccced546d9bb53672a4d527621c60",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4115,13 +4216,109 @@
             "sha256": "d1c5f02caead0dbb9c4d4cccd33e7bbbef1ad6bb0fca0154512f33139ed8d0cf"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-bg.txt",
+            "sha256": "d7d95707402a7d61ecdbf410fa9f5378ceeb7a95c92b4c199163c367c2a2ecfb"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-bg.txt",
+            "sha256": "14ca434b15f7fc3fc5098658352c694d7936aff6a6ca78a423bf349a3d2bdd39"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-bg.txt",
+            "sha256": "d7d95707402a7d61ecdbf410fa9f5378ceeb7a95c92b4c199163c367c2a2ecfb"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-bg.txt",
+            "sha256": "14ca434b15f7fc3fc5098658352c694d7936aff6a6ca78a423bf349a3d2bdd39"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-bg.txt",
+            "sha256": "d7d95707402a7d61ecdbf410fa9f5378ceeb7a95c92b4c199163c367c2a2ecfb"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-bg.txt",
+            "sha256": "14ca434b15f7fc3fc5098658352c694d7936aff6a6ca78a423bf349a3d2bdd39"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-bg.txt",
+            "sha256": "d7d95707402a7d61ecdbf410fa9f5378ceeb7a95c92b4c199163c367c2a2ecfb"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-bg.txt",
+            "sha256": "14ca434b15f7fc3fc5098658352c694d7936aff6a6ca78a423bf349a3d2bdd39"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-bg.txt",
+            "sha256": "d7d95707402a7d61ecdbf410fa9f5378ceeb7a95c92b4c199163c367c2a2ecfb"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-bg.txt",
+            "sha256": "14ca434b15f7fc3fc5098658352c694d7936aff6a6ca78a423bf349a3d2bdd39"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "87f96f149f54b1dd5a452568825cb6ea0f8c558359b4df9a2ff983626e32f30a",
+      "contentSHA256": "895fd1a4e9f2592c164e3f75d55569f2232a6632fea0158d6c5617d9c25ca672",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -5808,13 +6005,109 @@
             "sha256": "cc804d09d7f0fc6f9b83324d9371923835577bfcf87ad258a7dc079f6b330c9e"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-cs.txt",
+            "sha256": "fce4b54ba1b7b7cb931c1cb034986fc087bf7a55ab260de1424e1c57a1f427de"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-cs.txt",
+            "sha256": "1c80a309f254c6fd0f141bd8060040a02414688f8fd5c7b425b049ed4de462aa"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-cs.txt",
+            "sha256": "fce4b54ba1b7b7cb931c1cb034986fc087bf7a55ab260de1424e1c57a1f427de"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-cs.txt",
+            "sha256": "1c80a309f254c6fd0f141bd8060040a02414688f8fd5c7b425b049ed4de462aa"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-cs.txt",
+            "sha256": "fce4b54ba1b7b7cb931c1cb034986fc087bf7a55ab260de1424e1c57a1f427de"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-cs.txt",
+            "sha256": "1c80a309f254c6fd0f141bd8060040a02414688f8fd5c7b425b049ed4de462aa"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-cs.txt",
+            "sha256": "fce4b54ba1b7b7cb931c1cb034986fc087bf7a55ab260de1424e1c57a1f427de"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-cs.txt",
+            "sha256": "1c80a309f254c6fd0f141bd8060040a02414688f8fd5c7b425b049ed4de462aa"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-cs.txt",
+            "sha256": "fce4b54ba1b7b7cb931c1cb034986fc087bf7a55ab260de1424e1c57a1f427de"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-cs.txt",
+            "sha256": "1c80a309f254c6fd0f141bd8060040a02414688f8fd5c7b425b049ed4de462aa"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "8312b972d9074f81dbaf5fdd89a72748cda6a03ea6f4ef5d191898fffe1cd588",
+      "contentSHA256": "c95831b5ddb5c2f07ba00f64612e7e3775a1dde56fb2a4e1e9ba8e67e4ef0765",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7501,13 +7794,109 @@
             "sha256": "179c62f2b3b13b1c4fe9070d92ee0ebce75ff7c9882e1fcdead1af90f29ae3f3"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-da.txt",
+            "sha256": "997622d8fbe332b80e57511508f916adab81ed7d2c3890de7156543948edc6b8"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-da.txt",
+            "sha256": "3fec73516c2f09115ae86cedba67311fe4b16016568c375668bea1091ec132ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-da.txt",
+            "sha256": "997622d8fbe332b80e57511508f916adab81ed7d2c3890de7156543948edc6b8"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-da.txt",
+            "sha256": "3fec73516c2f09115ae86cedba67311fe4b16016568c375668bea1091ec132ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-da.txt",
+            "sha256": "997622d8fbe332b80e57511508f916adab81ed7d2c3890de7156543948edc6b8"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-da.txt",
+            "sha256": "3fec73516c2f09115ae86cedba67311fe4b16016568c375668bea1091ec132ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-da.txt",
+            "sha256": "997622d8fbe332b80e57511508f916adab81ed7d2c3890de7156543948edc6b8"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-da.txt",
+            "sha256": "3fec73516c2f09115ae86cedba67311fe4b16016568c375668bea1091ec132ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-da.txt",
+            "sha256": "997622d8fbe332b80e57511508f916adab81ed7d2c3890de7156543948edc6b8"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-da.txt",
+            "sha256": "3fec73516c2f09115ae86cedba67311fe4b16016568c375668bea1091ec132ec"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "7bbed4e2d8ae82623194e1c8081220cd1fb5d8f66064c8954e949a8c83c0c083",
+      "contentSHA256": "80751b6655a3e8599abd1e0b8f198868d3bc0fd694651522bbf023fbb081239b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -9627,13 +10016,169 @@
             "sha256": "348fb0b8af52b004a9e6ed1bccc12c3ec1717097056da330a67c6b9fc4f07073"
           },
           "disposition": "See the digest."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-de.txt",
+            "sha256": "4a476badc869ca47333792540d0567847d483323737f0aa59b94e6d47ba5fe9c"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-de.txt",
+            "sha256": "da115fe70c8e664f04bbb7fe427418c85ae35c302801dd04c73772eb3e1cc67c"
+          },
+          "disposition": "Adopted with the council's points (edits/5414-meeting-models/council-de-digest.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-de.txt",
+            "sha256": "4a476badc869ca47333792540d0567847d483323737f0aa59b94e6d47ba5fe9c"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-de.txt",
+            "sha256": "da115fe70c8e664f04bbb7fe427418c85ae35c302801dd04c73772eb3e1cc67c"
+          },
+          "disposition": "Adopted with the council's points (edits/5414-meeting-models/council-de-digest.md)."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-de.txt",
+            "sha256": "4a476badc869ca47333792540d0567847d483323737f0aa59b94e6d47ba5fe9c"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-de.txt",
+            "sha256": "da115fe70c8e664f04bbb7fe427418c85ae35c302801dd04c73772eb3e1cc67c"
+          },
+          "disposition": "Adopted with the council's points (edits/5414-meeting-models/council-de-digest.md)."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-de.txt",
+            "sha256": "4a476badc869ca47333792540d0567847d483323737f0aa59b94e6d47ba5fe9c"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-de.txt",
+            "sha256": "da115fe70c8e664f04bbb7fe427418c85ae35c302801dd04c73772eb3e1cc67c"
+          },
+          "disposition": "Adopted with the council's points (edits/5414-meeting-models/council-de-digest.md)."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-de.txt",
+            "sha256": "4a476badc869ca47333792540d0567847d483323737f0aa59b94e6d47ba5fe9c"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-de.txt",
+            "sha256": "da115fe70c8e664f04bbb7fe427418c85ae35c302801dd04c73772eb3e1cc67c"
+          },
+          "disposition": "Adopted with the council's points (edits/5414-meeting-models/council-de-digest.md)."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5414-p7-l10n",
+          "output": {
+            "path": "edits/5414-meeting-models/council-de-digest.md",
+            "sha256": "14a9cbfddf526c8138c047465a6b820fcc9518fcf0089d320b2197dcd59a9f10"
+          },
+          "disposition": "See the digest."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5414-p7-l10n",
+          "output": {
+            "path": "edits/5414-meeting-models/council-de-digest.md",
+            "sha256": "14a9cbfddf526c8138c047465a6b820fcc9518fcf0089d320b2197dcd59a9f10"
+          },
+          "disposition": "See the digest."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5414-p7-l10n",
+          "output": {
+            "path": "edits/5414-meeting-models/council-de-digest.md",
+            "sha256": "14a9cbfddf526c8138c047465a6b820fcc9518fcf0089d320b2197dcd59a9f10"
+          },
+          "disposition": "See the digest."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5414-p7-l10n",
+          "output": {
+            "path": "edits/5414-meeting-models/council-de-digest.md",
+            "sha256": "14a9cbfddf526c8138c047465a6b820fcc9518fcf0089d320b2197dcd59a9f10"
+          },
+          "disposition": "See the digest."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-hydrogen, session ew-5414-p7-l10n",
+          "output": {
+            "path": "edits/5414-meeting-models/council-de-digest.md",
+            "sha256": "14a9cbfddf526c8138c047465a6b820fcc9518fcf0089d320b2197dcd59a9f10"
+          },
+          "disposition": "See the digest."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "b587c875ea503f9547b9bd53c6f8c29d24d72a35bb2cd2809d35905c288aab4a",
+      "contentSHA256": "8f9fe35667e6d6846734ebf8895769a1a2a46212fa3a85652b87d5745dfdc33a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11329,13 +11874,109 @@
             "sha256": "e43615d41f82caf2a02d775a1c8a05a244ebb8c071a253bc894e466252e92c05"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-el.txt",
+            "sha256": "be523987e0d633b6e41f4b64b8b9ae658856fa514901e90231bff2b22c244d65"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-el.txt",
+            "sha256": "a40e2a16af4d5c10d145fbc5353b414db990fa94aebadbbb15d4bffc89656279"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-el.txt",
+            "sha256": "be523987e0d633b6e41f4b64b8b9ae658856fa514901e90231bff2b22c244d65"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-el.txt",
+            "sha256": "a40e2a16af4d5c10d145fbc5353b414db990fa94aebadbbb15d4bffc89656279"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-el.txt",
+            "sha256": "be523987e0d633b6e41f4b64b8b9ae658856fa514901e90231bff2b22c244d65"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-el.txt",
+            "sha256": "a40e2a16af4d5c10d145fbc5353b414db990fa94aebadbbb15d4bffc89656279"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-el.txt",
+            "sha256": "be523987e0d633b6e41f4b64b8b9ae658856fa514901e90231bff2b22c244d65"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-el.txt",
+            "sha256": "a40e2a16af4d5c10d145fbc5353b414db990fa94aebadbbb15d4bffc89656279"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-el.txt",
+            "sha256": "be523987e0d633b6e41f4b64b8b9ae658856fa514901e90231bff2b22c244d65"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-el.txt",
+            "sha256": "a40e2a16af4d5c10d145fbc5353b414db990fa94aebadbbb15d4bffc89656279"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "527bd314b6229dffae4c81ffda394fe65fbe62678ac90d46b17f9354a76345e9",
+      "contentSHA256": "e2c6edf446f84a4a4fecf4cb06a745e290d5ffe7420ca6a9bb4898b37859a5e4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13056,13 +13697,109 @@
             "sha256": "004962c358c30f261ea73fb3270451015327e9f7d8a312f76694937afdf59508"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-en.txt",
+            "sha256": "092567a8adfdb3af119f304c769d2e281698b2779f44bf8789c2f3428f330a1b"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-en.txt",
+            "sha256": "68cd7888fbb1dcbb94d03b637cc007e29544a5490256280b65a86058eddb1133"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-en.txt",
+            "sha256": "092567a8adfdb3af119f304c769d2e281698b2779f44bf8789c2f3428f330a1b"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-en.txt",
+            "sha256": "68cd7888fbb1dcbb94d03b637cc007e29544a5490256280b65a86058eddb1133"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-en.txt",
+            "sha256": "092567a8adfdb3af119f304c769d2e281698b2779f44bf8789c2f3428f330a1b"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-en.txt",
+            "sha256": "68cd7888fbb1dcbb94d03b637cc007e29544a5490256280b65a86058eddb1133"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-en.txt",
+            "sha256": "092567a8adfdb3af119f304c769d2e281698b2779f44bf8789c2f3428f330a1b"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-en.txt",
+            "sha256": "68cd7888fbb1dcbb94d03b637cc007e29544a5490256280b65a86058eddb1133"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-en.txt",
+            "sha256": "092567a8adfdb3af119f304c769d2e281698b2779f44bf8789c2f3428f330a1b"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-en.txt",
+            "sha256": "68cd7888fbb1dcbb94d03b637cc007e29544a5490256280b65a86058eddb1133"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "b71f5855ddc084c851a638facbf86ea35e575f06ff9f205674cbd48b137bca62",
+      "contentSHA256": "889e75cef21b6bdbca70da5a390d9dd155a3662cf620a5ab32d9511dd8a08a44",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14795,13 +15532,109 @@
             "sha256": "95c85bf5373d1a5a58f57fc30758461d7287d259fc5661d7f6bc1411bd950bad"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-es.txt",
+            "sha256": "fa63e60375eef18b16f6ecdd4cf68ec9a4fa59e13a5b961fac75372113604dfb"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-es.txt",
+            "sha256": "c29e3b6707b2426368a8f7c5461381644cfad92c14797bbdb324c467d2b43d91"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-es.txt",
+            "sha256": "fa63e60375eef18b16f6ecdd4cf68ec9a4fa59e13a5b961fac75372113604dfb"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-es.txt",
+            "sha256": "c29e3b6707b2426368a8f7c5461381644cfad92c14797bbdb324c467d2b43d91"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-es.txt",
+            "sha256": "fa63e60375eef18b16f6ecdd4cf68ec9a4fa59e13a5b961fac75372113604dfb"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-es.txt",
+            "sha256": "c29e3b6707b2426368a8f7c5461381644cfad92c14797bbdb324c467d2b43d91"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-es.txt",
+            "sha256": "fa63e60375eef18b16f6ecdd4cf68ec9a4fa59e13a5b961fac75372113604dfb"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-es.txt",
+            "sha256": "c29e3b6707b2426368a8f7c5461381644cfad92c14797bbdb324c467d2b43d91"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-es.txt",
+            "sha256": "fa63e60375eef18b16f6ecdd4cf68ec9a4fa59e13a5b961fac75372113604dfb"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-es.txt",
+            "sha256": "c29e3b6707b2426368a8f7c5461381644cfad92c14797bbdb324c467d2b43d91"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "ae31f7239dfa3aff45a9faed71321cb0d550e6dbec6b4dc1a59ae8a4f500d917",
+      "contentSHA256": "6e9052a851032b76f525fb9fdc326fb7b65cabd40bc6518fc700d46cb4c82dde",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16488,13 +17321,109 @@
             "sha256": "5cd458796611f8a878539337b1e9fe058ca2cbfad7a066e9d7dfda77f8e47474"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-et.txt",
+            "sha256": "b05c3eeb4c2c11b3cb444afcf5f72efabc4510ee54174cff32448eb01fd96485"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-et.txt",
+            "sha256": "8f232a789894e72c994572314719ff828978581ef8a4f6a25ce6656b7ff8e04b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-et.txt",
+            "sha256": "b05c3eeb4c2c11b3cb444afcf5f72efabc4510ee54174cff32448eb01fd96485"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-et.txt",
+            "sha256": "8f232a789894e72c994572314719ff828978581ef8a4f6a25ce6656b7ff8e04b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-et.txt",
+            "sha256": "b05c3eeb4c2c11b3cb444afcf5f72efabc4510ee54174cff32448eb01fd96485"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-et.txt",
+            "sha256": "8f232a789894e72c994572314719ff828978581ef8a4f6a25ce6656b7ff8e04b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-et.txt",
+            "sha256": "b05c3eeb4c2c11b3cb444afcf5f72efabc4510ee54174cff32448eb01fd96485"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-et.txt",
+            "sha256": "8f232a789894e72c994572314719ff828978581ef8a4f6a25ce6656b7ff8e04b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-et.txt",
+            "sha256": "b05c3eeb4c2c11b3cb444afcf5f72efabc4510ee54174cff32448eb01fd96485"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-et.txt",
+            "sha256": "8f232a789894e72c994572314719ff828978581ef8a4f6a25ce6656b7ff8e04b"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "a02e78f4aefd0cfab58e686c320d71af726eac785ed6fd953098d2b96970614c",
+      "contentSHA256": "5d262e8f43432b7f87e674d546b75d184e5e1ed5f7e55ea97208b265d1ddb0e1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18181,13 +19110,109 @@
             "sha256": "8bba7cb4ddb0e935531e02e1522e350311f9de47c37d202d0c2abae4a73fe0c7"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fi.txt",
+            "sha256": "1a670c23932c88083124cd3cada8912e87b7f46aa42809ba134bd3b669085657"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-fi.txt",
+            "sha256": "263f5ba4408188d844d6ac9b52df9e6939a97dc963e076b36d56c1c316020633"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fi.txt",
+            "sha256": "1a670c23932c88083124cd3cada8912e87b7f46aa42809ba134bd3b669085657"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-fi.txt",
+            "sha256": "263f5ba4408188d844d6ac9b52df9e6939a97dc963e076b36d56c1c316020633"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fi.txt",
+            "sha256": "1a670c23932c88083124cd3cada8912e87b7f46aa42809ba134bd3b669085657"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-fi.txt",
+            "sha256": "263f5ba4408188d844d6ac9b52df9e6939a97dc963e076b36d56c1c316020633"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fi.txt",
+            "sha256": "1a670c23932c88083124cd3cada8912e87b7f46aa42809ba134bd3b669085657"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-fi.txt",
+            "sha256": "263f5ba4408188d844d6ac9b52df9e6939a97dc963e076b36d56c1c316020633"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fi.txt",
+            "sha256": "1a670c23932c88083124cd3cada8912e87b7f46aa42809ba134bd3b669085657"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-fi.txt",
+            "sha256": "263f5ba4408188d844d6ac9b52df9e6939a97dc963e076b36d56c1c316020633"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "fbf0b54e0548be5479d5b30f46392e46c37605c8b2f5eb0449c6e1bc019eda14",
+      "contentSHA256": "540d28db75110fdf0938d057055b046f5e9d106650d744a1674f21ec02585967",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19911,13 +20936,109 @@
             "sha256": "6b5e9ba9199e32ea681bb034b8269aa7c0c5b4e8a3f5619f5f4d890e468abc44"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fr.txt",
+            "sha256": "96e313ff80f4cbbd7500cfdb028147936c7854313cda8afec3b760a160d7cccd"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-fr.txt",
+            "sha256": "cdf3c4ba7af6dbb37186173e88ed7c87e9ae38cfd0cae2a9614e032478eabe3f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fr.txt",
+            "sha256": "96e313ff80f4cbbd7500cfdb028147936c7854313cda8afec3b760a160d7cccd"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-fr.txt",
+            "sha256": "cdf3c4ba7af6dbb37186173e88ed7c87e9ae38cfd0cae2a9614e032478eabe3f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fr.txt",
+            "sha256": "96e313ff80f4cbbd7500cfdb028147936c7854313cda8afec3b760a160d7cccd"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-fr.txt",
+            "sha256": "cdf3c4ba7af6dbb37186173e88ed7c87e9ae38cfd0cae2a9614e032478eabe3f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fr.txt",
+            "sha256": "96e313ff80f4cbbd7500cfdb028147936c7854313cda8afec3b760a160d7cccd"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-fr.txt",
+            "sha256": "cdf3c4ba7af6dbb37186173e88ed7c87e9ae38cfd0cae2a9614e032478eabe3f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-fr.txt",
+            "sha256": "96e313ff80f4cbbd7500cfdb028147936c7854313cda8afec3b760a160d7cccd"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-fr.txt",
+            "sha256": "cdf3c4ba7af6dbb37186173e88ed7c87e9ae38cfd0cae2a9614e032478eabe3f"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "9378dd858a71eda100b6873376e9b0cf4a8327c0be678e54bf87fcd21177cc52",
+      "contentSHA256": "b6274db81d364338fcc5f21a30466bfe9179446f09ac31d25eb8e3e7f08ca3c2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21604,13 +22725,109 @@
             "sha256": "2cc9eedb5dd40172a3568546d9321d34f08d8338381aa83e7e999d71efba6621"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hi.txt",
+            "sha256": "d3e992f7cfd42fffe00e2c62766f649683e77e4d2cff2e820b5a86dba412b85d"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hi.txt",
+            "sha256": "248964cae73aa9c324caab0bb38d8a1d5a62c221d8ed4ee8c9b1f3b4cd06515b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hi.txt",
+            "sha256": "d3e992f7cfd42fffe00e2c62766f649683e77e4d2cff2e820b5a86dba412b85d"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-hi.txt",
+            "sha256": "248964cae73aa9c324caab0bb38d8a1d5a62c221d8ed4ee8c9b1f3b4cd06515b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hi.txt",
+            "sha256": "d3e992f7cfd42fffe00e2c62766f649683e77e4d2cff2e820b5a86dba412b85d"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-hi.txt",
+            "sha256": "248964cae73aa9c324caab0bb38d8a1d5a62c221d8ed4ee8c9b1f3b4cd06515b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hi.txt",
+            "sha256": "d3e992f7cfd42fffe00e2c62766f649683e77e4d2cff2e820b5a86dba412b85d"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hi.txt",
+            "sha256": "248964cae73aa9c324caab0bb38d8a1d5a62c221d8ed4ee8c9b1f3b4cd06515b"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hi.txt",
+            "sha256": "d3e992f7cfd42fffe00e2c62766f649683e77e4d2cff2e820b5a86dba412b85d"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hi.txt",
+            "sha256": "248964cae73aa9c324caab0bb38d8a1d5a62c221d8ed4ee8c9b1f3b4cd06515b"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "8399635be12d248645953bd29f5966c9d88c0c049a3e2b46847020acda3a1d2b",
+      "contentSHA256": "1499dbb221d1186de9b9fbcfb441869c02d643ce223408abdd15f510058c97ba",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23297,13 +24514,109 @@
             "sha256": "1c564b88dfebab698edad6be8a7df6ffa03bd0888f5247ee4571d4a29e326d62"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hr.txt",
+            "sha256": "8a02da08342ed8c8faeb2f9b76bc293b79cde4b1328aecbe9cf5dbe42fef1451"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hr.txt",
+            "sha256": "2aa516f932748b96c4dec40bac10b95ddc2d2cb4e8503f532f53e5a8087700a0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hr.txt",
+            "sha256": "8a02da08342ed8c8faeb2f9b76bc293b79cde4b1328aecbe9cf5dbe42fef1451"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-hr.txt",
+            "sha256": "2aa516f932748b96c4dec40bac10b95ddc2d2cb4e8503f532f53e5a8087700a0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hr.txt",
+            "sha256": "8a02da08342ed8c8faeb2f9b76bc293b79cde4b1328aecbe9cf5dbe42fef1451"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-hr.txt",
+            "sha256": "2aa516f932748b96c4dec40bac10b95ddc2d2cb4e8503f532f53e5a8087700a0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hr.txt",
+            "sha256": "8a02da08342ed8c8faeb2f9b76bc293b79cde4b1328aecbe9cf5dbe42fef1451"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hr.txt",
+            "sha256": "2aa516f932748b96c4dec40bac10b95ddc2d2cb4e8503f532f53e5a8087700a0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hr.txt",
+            "sha256": "8a02da08342ed8c8faeb2f9b76bc293b79cde4b1328aecbe9cf5dbe42fef1451"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hr.txt",
+            "sha256": "2aa516f932748b96c4dec40bac10b95ddc2d2cb4e8503f532f53e5a8087700a0"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "dbd964afde949f5e3255f10a7cb7e6b0dae4b7e2c4515528d921ee72c5b610c8",
+      "contentSHA256": "c91dc4d114ce8f9b5da8637951f6102bb325dab1921fdffa500a4c0907f891b3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24990,13 +26303,109 @@
             "sha256": "47a047ddc2c37e3ca7c1ed226d564aa18e540f5189fe877cbb82423ae447cb72"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hu.txt",
+            "sha256": "9b5623867973cd37e26d063a4c72125c2520cf94b3c14355cda508199f07af23"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hu.txt",
+            "sha256": "8bd371265bec45965d1be32a600c0c5cf50b0785938fffbd1be6c301dd7fc7b7"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hu.txt",
+            "sha256": "9b5623867973cd37e26d063a4c72125c2520cf94b3c14355cda508199f07af23"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-hu.txt",
+            "sha256": "8bd371265bec45965d1be32a600c0c5cf50b0785938fffbd1be6c301dd7fc7b7"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hu.txt",
+            "sha256": "9b5623867973cd37e26d063a4c72125c2520cf94b3c14355cda508199f07af23"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-hu.txt",
+            "sha256": "8bd371265bec45965d1be32a600c0c5cf50b0785938fffbd1be6c301dd7fc7b7"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hu.txt",
+            "sha256": "9b5623867973cd37e26d063a4c72125c2520cf94b3c14355cda508199f07af23"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hu.txt",
+            "sha256": "8bd371265bec45965d1be32a600c0c5cf50b0785938fffbd1be6c301dd7fc7b7"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-hu.txt",
+            "sha256": "9b5623867973cd37e26d063a4c72125c2520cf94b3c14355cda508199f07af23"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-hu.txt",
+            "sha256": "8bd371265bec45965d1be32a600c0c5cf50b0785938fffbd1be6c301dd7fc7b7"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "5db8e34b1b116deb19d3077874fc2b865a9cf642a5024d2d9912aac7de7b2880",
+      "contentSHA256": "41206bfe1f9193cee20f35119ffe8ddeacaace39361e1acbc607c89a855d850c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26692,13 +28101,109 @@
             "sha256": "8302cd96cb3ae01410c774c684a23183e250582d3d094b1cc0efd97d81a92249"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-it.txt",
+            "sha256": "d2001447ff59d8e592962b29a7b0a5fc67c1d4801d2e2fc2f4ee1a7ddd3dfdd6"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-it.txt",
+            "sha256": "76bd87f3b5d94c21c5267e9e151711cc7cfbf73ce2dae2ddaa12a5069a50a0e2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-it.txt",
+            "sha256": "d2001447ff59d8e592962b29a7b0a5fc67c1d4801d2e2fc2f4ee1a7ddd3dfdd6"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-it.txt",
+            "sha256": "76bd87f3b5d94c21c5267e9e151711cc7cfbf73ce2dae2ddaa12a5069a50a0e2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-it.txt",
+            "sha256": "d2001447ff59d8e592962b29a7b0a5fc67c1d4801d2e2fc2f4ee1a7ddd3dfdd6"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-it.txt",
+            "sha256": "76bd87f3b5d94c21c5267e9e151711cc7cfbf73ce2dae2ddaa12a5069a50a0e2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-it.txt",
+            "sha256": "d2001447ff59d8e592962b29a7b0a5fc67c1d4801d2e2fc2f4ee1a7ddd3dfdd6"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-it.txt",
+            "sha256": "76bd87f3b5d94c21c5267e9e151711cc7cfbf73ce2dae2ddaa12a5069a50a0e2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-it.txt",
+            "sha256": "d2001447ff59d8e592962b29a7b0a5fc67c1d4801d2e2fc2f4ee1a7ddd3dfdd6"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-it.txt",
+            "sha256": "76bd87f3b5d94c21c5267e9e151711cc7cfbf73ce2dae2ddaa12a5069a50a0e2"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "48a9230b8c2fc7c0209f3bcf96acb973f6dafbb8f538ce1656ab8c8b55616e0f",
+      "contentSHA256": "4854a875e9c3297c8bed49ccfa3caa203623c110bd797a3373c6f94640516bf1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28385,13 +29890,109 @@
             "sha256": "03b303947ca1eaf9f95029a793b782a89d0f82519d83a953429acf57e08069ee"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ja.txt",
+            "sha256": "cee80f104c511e5e91b4661c6f8a5e1656c8103cbf9026555e878ab9a9289f60"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ja.txt",
+            "sha256": "7b94ef2c56a7156b5580f697b89c1e43a25aaafd0d9d89eaf3bba9eb593b8edf"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ja.txt",
+            "sha256": "cee80f104c511e5e91b4661c6f8a5e1656c8103cbf9026555e878ab9a9289f60"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ja.txt",
+            "sha256": "7b94ef2c56a7156b5580f697b89c1e43a25aaafd0d9d89eaf3bba9eb593b8edf"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ja.txt",
+            "sha256": "cee80f104c511e5e91b4661c6f8a5e1656c8103cbf9026555e878ab9a9289f60"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ja.txt",
+            "sha256": "7b94ef2c56a7156b5580f697b89c1e43a25aaafd0d9d89eaf3bba9eb593b8edf"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ja.txt",
+            "sha256": "cee80f104c511e5e91b4661c6f8a5e1656c8103cbf9026555e878ab9a9289f60"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ja.txt",
+            "sha256": "7b94ef2c56a7156b5580f697b89c1e43a25aaafd0d9d89eaf3bba9eb593b8edf"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ja.txt",
+            "sha256": "cee80f104c511e5e91b4661c6f8a5e1656c8103cbf9026555e878ab9a9289f60"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ja.txt",
+            "sha256": "7b94ef2c56a7156b5580f697b89c1e43a25aaafd0d9d89eaf3bba9eb593b8edf"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "423a82597d812f5776221fc719969074ee45a5336e90680ec3576d5ebc485c4f",
+      "contentSHA256": "f125f2c9702ee62257602c36d2e41664bffef32d9f957d74489f82ce7f21767e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30078,13 +31679,109 @@
             "sha256": "1a15f888d13a38dcd26cd55e8884ffa48fa9b7b7c174ebba28a37c6ce3cfc5c5"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ko.txt",
+            "sha256": "18abca61412324deb44030b6c99c3d4cc046d89c931f3864912df60902bb8f24"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ko.txt",
+            "sha256": "fddc2d03fbccd13861daf45366ba62fb654f25698658a53e833347f6eb1f2341"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ko.txt",
+            "sha256": "18abca61412324deb44030b6c99c3d4cc046d89c931f3864912df60902bb8f24"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ko.txt",
+            "sha256": "fddc2d03fbccd13861daf45366ba62fb654f25698658a53e833347f6eb1f2341"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ko.txt",
+            "sha256": "18abca61412324deb44030b6c99c3d4cc046d89c931f3864912df60902bb8f24"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ko.txt",
+            "sha256": "fddc2d03fbccd13861daf45366ba62fb654f25698658a53e833347f6eb1f2341"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ko.txt",
+            "sha256": "18abca61412324deb44030b6c99c3d4cc046d89c931f3864912df60902bb8f24"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ko.txt",
+            "sha256": "fddc2d03fbccd13861daf45366ba62fb654f25698658a53e833347f6eb1f2341"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ko.txt",
+            "sha256": "18abca61412324deb44030b6c99c3d4cc046d89c931f3864912df60902bb8f24"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ko.txt",
+            "sha256": "fddc2d03fbccd13861daf45366ba62fb654f25698658a53e833347f6eb1f2341"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "9f417cbe28e85a2692e608d46b1b870eacb417d0c0c382cd1cd95524711bbaeb",
+      "contentSHA256": "d52a9e8e906b67f62877a61a32b784f634a8c3bf7dd429bae548417280ec5ac4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31780,13 +33477,109 @@
             "sha256": "ac3719937210785b0cab025acc0ff9c7c7082a7cfcc04fdfab1037706d44efdb"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lt.txt",
+            "sha256": "f3791839572a44c2949f6dd3cce2a4a3d7763bcba07a4511ec3640e24fe2b284"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-lt.txt",
+            "sha256": "edf0291ae618d4827bba0e788d56942d609e2ef5867a18e45f4461e4b9ac029a"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lt.txt",
+            "sha256": "f3791839572a44c2949f6dd3cce2a4a3d7763bcba07a4511ec3640e24fe2b284"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-lt.txt",
+            "sha256": "edf0291ae618d4827bba0e788d56942d609e2ef5867a18e45f4461e4b9ac029a"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lt.txt",
+            "sha256": "f3791839572a44c2949f6dd3cce2a4a3d7763bcba07a4511ec3640e24fe2b284"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-lt.txt",
+            "sha256": "edf0291ae618d4827bba0e788d56942d609e2ef5867a18e45f4461e4b9ac029a"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lt.txt",
+            "sha256": "f3791839572a44c2949f6dd3cce2a4a3d7763bcba07a4511ec3640e24fe2b284"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-lt.txt",
+            "sha256": "edf0291ae618d4827bba0e788d56942d609e2ef5867a18e45f4461e4b9ac029a"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lt.txt",
+            "sha256": "f3791839572a44c2949f6dd3cce2a4a3d7763bcba07a4511ec3640e24fe2b284"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-lt.txt",
+            "sha256": "edf0291ae618d4827bba0e788d56942d609e2ef5867a18e45f4461e4b9ac029a"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "5b0eff8f7e75d17d464f7159d5876a72c3c11b11cd61826e312632c2a1ed9600",
+      "contentSHA256": "99df145c231e140aa1dcd9600f49bd9ceafd7cdceaa2cde22d12265e68b69e66",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33473,13 +35266,109 @@
             "sha256": "9cbfc38ed1794e5a28595f499a46dcf3e529ebfa2ee1aa43deeb2f93b25e677e"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lv.txt",
+            "sha256": "df2e552ed0bb86d0090639f53eefef9cd8e2ada331c622b8dd6adb1e7f183e3f"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-lv.txt",
+            "sha256": "e7ed21548f628a134287a29c4c26377ccebd4be7bf173199220e5ffc9a890cbc"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lv.txt",
+            "sha256": "df2e552ed0bb86d0090639f53eefef9cd8e2ada331c622b8dd6adb1e7f183e3f"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-lv.txt",
+            "sha256": "e7ed21548f628a134287a29c4c26377ccebd4be7bf173199220e5ffc9a890cbc"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lv.txt",
+            "sha256": "df2e552ed0bb86d0090639f53eefef9cd8e2ada331c622b8dd6adb1e7f183e3f"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-lv.txt",
+            "sha256": "e7ed21548f628a134287a29c4c26377ccebd4be7bf173199220e5ffc9a890cbc"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lv.txt",
+            "sha256": "df2e552ed0bb86d0090639f53eefef9cd8e2ada331c622b8dd6adb1e7f183e3f"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-lv.txt",
+            "sha256": "e7ed21548f628a134287a29c4c26377ccebd4be7bf173199220e5ffc9a890cbc"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-lv.txt",
+            "sha256": "df2e552ed0bb86d0090639f53eefef9cd8e2ada331c622b8dd6adb1e7f183e3f"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-lv.txt",
+            "sha256": "e7ed21548f628a134287a29c4c26377ccebd4be7bf173199220e5ffc9a890cbc"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "6b4295e9bee9fd695cee71603706925e97d83d4d68642c5516b98bbf4744d7d6",
+      "contentSHA256": "1c6b2ca75a0c4d49a7a9c27bf60307dcbfa62808fb357cd612128cb695003936",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35175,13 +37064,109 @@
             "sha256": "a814cc652205cb67e1b7012c1615a43527862936fd91d7a7a8b73e1bd572f9b7"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-mt.txt",
+            "sha256": "54963cc8b0184e54ebca322b7ee7bbf58310a7f91b67b21616379b6f31e090cd"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-mt.txt",
+            "sha256": "aafff2dedc70b88899a3487dea1a6148b406a78830021d00a1685c7f4506e83f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-mt.txt",
+            "sha256": "54963cc8b0184e54ebca322b7ee7bbf58310a7f91b67b21616379b6f31e090cd"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-mt.txt",
+            "sha256": "aafff2dedc70b88899a3487dea1a6148b406a78830021d00a1685c7f4506e83f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-mt.txt",
+            "sha256": "54963cc8b0184e54ebca322b7ee7bbf58310a7f91b67b21616379b6f31e090cd"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-mt.txt",
+            "sha256": "aafff2dedc70b88899a3487dea1a6148b406a78830021d00a1685c7f4506e83f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-mt.txt",
+            "sha256": "54963cc8b0184e54ebca322b7ee7bbf58310a7f91b67b21616379b6f31e090cd"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-mt.txt",
+            "sha256": "aafff2dedc70b88899a3487dea1a6148b406a78830021d00a1685c7f4506e83f"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-mt.txt",
+            "sha256": "54963cc8b0184e54ebca322b7ee7bbf58310a7f91b67b21616379b6f31e090cd"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-mt.txt",
+            "sha256": "aafff2dedc70b88899a3487dea1a6148b406a78830021d00a1685c7f4506e83f"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "5eab39f424e4eb0f24b44ff1f2b5f03bdde27c1a9a7270a7afd6e88ad027b57e",
+      "contentSHA256": "fcd1ff8a4b962f430599dde0d4d9c15ea163b47ff7457bc9d87f18573216ed46",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36868,13 +38853,109 @@
             "sha256": "384c11991ff3022cfe8d5479fc683705abcce365e606dfc56642db9ce1dc7710"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-nl.txt",
+            "sha256": "90a1bb5b931a17ce1b1320b9e6cdda671a80762c5bb51931d0e745c8b12ab66d"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-nl.txt",
+            "sha256": "a76ec9fc209c144be3042c55314737ae0bd31c50df0ca99c61723801408b57b2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-nl.txt",
+            "sha256": "90a1bb5b931a17ce1b1320b9e6cdda671a80762c5bb51931d0e745c8b12ab66d"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-nl.txt",
+            "sha256": "a76ec9fc209c144be3042c55314737ae0bd31c50df0ca99c61723801408b57b2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-nl.txt",
+            "sha256": "90a1bb5b931a17ce1b1320b9e6cdda671a80762c5bb51931d0e745c8b12ab66d"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-nl.txt",
+            "sha256": "a76ec9fc209c144be3042c55314737ae0bd31c50df0ca99c61723801408b57b2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-nl.txt",
+            "sha256": "90a1bb5b931a17ce1b1320b9e6cdda671a80762c5bb51931d0e745c8b12ab66d"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-nl.txt",
+            "sha256": "a76ec9fc209c144be3042c55314737ae0bd31c50df0ca99c61723801408b57b2"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-nl.txt",
+            "sha256": "90a1bb5b931a17ce1b1320b9e6cdda671a80762c5bb51931d0e745c8b12ab66d"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-nl.txt",
+            "sha256": "a76ec9fc209c144be3042c55314737ae0bd31c50df0ca99c61723801408b57b2"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "e65e5125b3881854af1572327ff991a1fe196e778d6055a7f078b0aa3ac072e2",
+      "contentSHA256": "c030881b4cb28706cb63f9dc43fc3005f4321e1a8a36732759a896a922835c0b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38561,13 +40642,109 @@
             "sha256": "b081198830042e1f75b2a5158a76d563fd92847a9a2099aada1ed479174d52ec"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pl.txt",
+            "sha256": "16cdfcaa1aff4edaee72230434a9e2732c8e6d9b771e39536a1c98ea25d228a2"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-pl.txt",
+            "sha256": "ad6f4c5edcbbf5ba7bb54d10320064608b945c1801e0aabad66e7e7d56dbabec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pl.txt",
+            "sha256": "16cdfcaa1aff4edaee72230434a9e2732c8e6d9b771e39536a1c98ea25d228a2"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-pl.txt",
+            "sha256": "ad6f4c5edcbbf5ba7bb54d10320064608b945c1801e0aabad66e7e7d56dbabec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pl.txt",
+            "sha256": "16cdfcaa1aff4edaee72230434a9e2732c8e6d9b771e39536a1c98ea25d228a2"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-pl.txt",
+            "sha256": "ad6f4c5edcbbf5ba7bb54d10320064608b945c1801e0aabad66e7e7d56dbabec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pl.txt",
+            "sha256": "16cdfcaa1aff4edaee72230434a9e2732c8e6d9b771e39536a1c98ea25d228a2"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-pl.txt",
+            "sha256": "ad6f4c5edcbbf5ba7bb54d10320064608b945c1801e0aabad66e7e7d56dbabec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pl.txt",
+            "sha256": "16cdfcaa1aff4edaee72230434a9e2732c8e6d9b771e39536a1c98ea25d228a2"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-pl.txt",
+            "sha256": "ad6f4c5edcbbf5ba7bb54d10320064608b945c1801e0aabad66e7e7d56dbabec"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "e57b3a2849e5fc3309e15984329fb9e31fc188153a4921f37ff7ec655e3992d3",
+      "contentSHA256": "f7d0e8201e57b62e4facd9200d9cf820153eae0a981f7b7056c631f50b0d2f0f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40262,13 +42439,109 @@
             "sha256": "02c24f62bbd8d93b3abd1a826681fb9231287b0b8081b98b546d92e75562535d"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pt.txt",
+            "sha256": "f6012e65c4c14b7e43a2e1dfd2be95c86808e052608cc81bf9c9bb977645ef3c"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-pt.txt",
+            "sha256": "867af5efb44be2dfedd9d03e3883b5c82276ac21cc10b7dc32b550990f14884c"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pt.txt",
+            "sha256": "f6012e65c4c14b7e43a2e1dfd2be95c86808e052608cc81bf9c9bb977645ef3c"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-pt.txt",
+            "sha256": "867af5efb44be2dfedd9d03e3883b5c82276ac21cc10b7dc32b550990f14884c"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pt.txt",
+            "sha256": "f6012e65c4c14b7e43a2e1dfd2be95c86808e052608cc81bf9c9bb977645ef3c"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-pt.txt",
+            "sha256": "867af5efb44be2dfedd9d03e3883b5c82276ac21cc10b7dc32b550990f14884c"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pt.txt",
+            "sha256": "f6012e65c4c14b7e43a2e1dfd2be95c86808e052608cc81bf9c9bb977645ef3c"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-pt.txt",
+            "sha256": "867af5efb44be2dfedd9d03e3883b5c82276ac21cc10b7dc32b550990f14884c"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-pt.txt",
+            "sha256": "f6012e65c4c14b7e43a2e1dfd2be95c86808e052608cc81bf9c9bb977645ef3c"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-pt.txt",
+            "sha256": "867af5efb44be2dfedd9d03e3883b5c82276ac21cc10b7dc32b550990f14884c"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "cde11ec077079bdc0a23e658c8275770944eb2a76c94ff8a62c316191c7a68fe",
+      "contentSHA256": "29681b45c76a263bcfaa5feb2b7ce086123c537af855a40ed3c46e73947516d7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41955,13 +44228,109 @@
             "sha256": "05beaefeb54db0aaaee9438029873f16e7393fc8eb8b56f0a3f7f7441ba309f2"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ro.txt",
+            "sha256": "b7ab1c5b4b7c852d76abbdca9619d62dc528bc798c85a19c52a66954a2765931"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ro.txt",
+            "sha256": "a639521773115830cb46ed45cea828eeb9865455c9830f82f3a81d89b6f796ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ro.txt",
+            "sha256": "b7ab1c5b4b7c852d76abbdca9619d62dc528bc798c85a19c52a66954a2765931"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ro.txt",
+            "sha256": "a639521773115830cb46ed45cea828eeb9865455c9830f82f3a81d89b6f796ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ro.txt",
+            "sha256": "b7ab1c5b4b7c852d76abbdca9619d62dc528bc798c85a19c52a66954a2765931"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ro.txt",
+            "sha256": "a639521773115830cb46ed45cea828eeb9865455c9830f82f3a81d89b6f796ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ro.txt",
+            "sha256": "b7ab1c5b4b7c852d76abbdca9619d62dc528bc798c85a19c52a66954a2765931"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ro.txt",
+            "sha256": "a639521773115830cb46ed45cea828eeb9865455c9830f82f3a81d89b6f796ec"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ro.txt",
+            "sha256": "b7ab1c5b4b7c852d76abbdca9619d62dc528bc798c85a19c52a66954a2765931"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ro.txt",
+            "sha256": "a639521773115830cb46ed45cea828eeb9865455c9830f82f3a81d89b6f796ec"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "7099b31d686d29d128b1886e487c115eb452ca05bc818c724fac3ef8f9baf1b9",
+      "contentSHA256": "1feffeb950fe966ebeeb6824d4e084b42d026c503d74bfa8a3d3375b43c50aac",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43648,13 +46017,109 @@
             "sha256": "ca6fcbca2ceedb3e6f412a18894c74fc9442a60a74e786fc5db85ccb191802bc"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ru.txt",
+            "sha256": "be9cbf7a6bb551449ba99dcec3a5582d45323bc9a88a337ff001f8fc725a8100"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ru.txt",
+            "sha256": "4700264337dfa63e7b8303e1a65954d1f1a0b0cf1ba85290dd1cb3a2349cb044"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ru.txt",
+            "sha256": "be9cbf7a6bb551449ba99dcec3a5582d45323bc9a88a337ff001f8fc725a8100"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ru.txt",
+            "sha256": "4700264337dfa63e7b8303e1a65954d1f1a0b0cf1ba85290dd1cb3a2349cb044"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ru.txt",
+            "sha256": "be9cbf7a6bb551449ba99dcec3a5582d45323bc9a88a337ff001f8fc725a8100"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-ru.txt",
+            "sha256": "4700264337dfa63e7b8303e1a65954d1f1a0b0cf1ba85290dd1cb3a2349cb044"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ru.txt",
+            "sha256": "be9cbf7a6bb551449ba99dcec3a5582d45323bc9a88a337ff001f8fc725a8100"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ru.txt",
+            "sha256": "4700264337dfa63e7b8303e1a65954d1f1a0b0cf1ba85290dd1cb3a2349cb044"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-ru.txt",
+            "sha256": "be9cbf7a6bb551449ba99dcec3a5582d45323bc9a88a337ff001f8fc725a8100"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-ru.txt",
+            "sha256": "4700264337dfa63e7b8303e1a65954d1f1a0b0cf1ba85290dd1cb3a2349cb044"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "00a0155a9c2ad18597f90597ff3eda80925e7167e18c57b6d53665e79350236c",
+      "contentSHA256": "518f7ee190e45bb7e04b5be1bd5d542dfff8a4e33b911ff448d646881bc3a7ce",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45341,13 +47806,109 @@
             "sha256": "bab084adb94cecad0d7080733a5968107029ce0276b4c4528b87d20d3bb7eebe"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sk.txt",
+            "sha256": "1009de8256a8290e964043ca81d02e2fb1daadf1142743494ab4879f4ba945d2"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sk.txt",
+            "sha256": "1928e86be0c3f348977bc6fbdeb0f2dbb321efd669e11ae183573517e8a981e3"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sk.txt",
+            "sha256": "1009de8256a8290e964043ca81d02e2fb1daadf1142743494ab4879f4ba945d2"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-sk.txt",
+            "sha256": "1928e86be0c3f348977bc6fbdeb0f2dbb321efd669e11ae183573517e8a981e3"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sk.txt",
+            "sha256": "1009de8256a8290e964043ca81d02e2fb1daadf1142743494ab4879f4ba945d2"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-sk.txt",
+            "sha256": "1928e86be0c3f348977bc6fbdeb0f2dbb321efd669e11ae183573517e8a981e3"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sk.txt",
+            "sha256": "1009de8256a8290e964043ca81d02e2fb1daadf1142743494ab4879f4ba945d2"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sk.txt",
+            "sha256": "1928e86be0c3f348977bc6fbdeb0f2dbb321efd669e11ae183573517e8a981e3"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sk.txt",
+            "sha256": "1009de8256a8290e964043ca81d02e2fb1daadf1142743494ab4879f4ba945d2"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sk.txt",
+            "sha256": "1928e86be0c3f348977bc6fbdeb0f2dbb321efd669e11ae183573517e8a981e3"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "c95747d53ea9cbe74302efa09214e5dd62fe27ab0fbec7973c66cb25f5020e53",
+      "contentSHA256": "b2ab3cb30c6bad4993ac95ddd1a668c3b26e40607a9654f9a86ed377ef8a384b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47043,13 +49604,109 @@
             "sha256": "1d21dac5c8dd09065a8fecffb44103a006b011345df9aab5a3f4bbdcb994d132"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sl.txt",
+            "sha256": "b3e2afe14330e47709777cee9876c0ad0ccb0d00d0e2c9cf5678bb75dc26c36e"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sl.txt",
+            "sha256": "25eb1a1dcec16fa0c105c09e85fe9ce3c67bdb4e7836fa1fae6e15df7313a49e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sl.txt",
+            "sha256": "b3e2afe14330e47709777cee9876c0ad0ccb0d00d0e2c9cf5678bb75dc26c36e"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-sl.txt",
+            "sha256": "25eb1a1dcec16fa0c105c09e85fe9ce3c67bdb4e7836fa1fae6e15df7313a49e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sl.txt",
+            "sha256": "b3e2afe14330e47709777cee9876c0ad0ccb0d00d0e2c9cf5678bb75dc26c36e"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-sl.txt",
+            "sha256": "25eb1a1dcec16fa0c105c09e85fe9ce3c67bdb4e7836fa1fae6e15df7313a49e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sl.txt",
+            "sha256": "b3e2afe14330e47709777cee9876c0ad0ccb0d00d0e2c9cf5678bb75dc26c36e"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sl.txt",
+            "sha256": "25eb1a1dcec16fa0c105c09e85fe9ce3c67bdb4e7836fa1fae6e15df7313a49e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sl.txt",
+            "sha256": "b3e2afe14330e47709777cee9876c0ad0ccb0d00d0e2c9cf5678bb75dc26c36e"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sl.txt",
+            "sha256": "25eb1a1dcec16fa0c105c09e85fe9ce3c67bdb4e7836fa1fae6e15df7313a49e"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "6f14d67482c4e0f7b124afe44fd0a2f637490b09975a619dbb904e8412d36e2a",
+      "contentSHA256": "17b857cda8b3eab266ce9795c38d003ef0780bb229f9072d1f6d82fce18e0120",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -48736,13 +51393,109 @@
             "sha256": "5995f79ee73ef07bcd92279bac2177aad4343e4b9e491f7891a65b3aad2179ad"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sv.txt",
+            "sha256": "9a4ef454f05453ec8bb8a644308b5b825fa61aff85a3fbbf6116eb2aee3ed935"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sv.txt",
+            "sha256": "c63b70f9b36d02c3691cc1a3a2fa7efba9f4cdae0abf8cd891182d7372ddec16"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sv.txt",
+            "sha256": "9a4ef454f05453ec8bb8a644308b5b825fa61aff85a3fbbf6116eb2aee3ed935"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-sv.txt",
+            "sha256": "c63b70f9b36d02c3691cc1a3a2fa7efba9f4cdae0abf8cd891182d7372ddec16"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sv.txt",
+            "sha256": "9a4ef454f05453ec8bb8a644308b5b825fa61aff85a3fbbf6116eb2aee3ed935"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-sv.txt",
+            "sha256": "c63b70f9b36d02c3691cc1a3a2fa7efba9f4cdae0abf8cd891182d7372ddec16"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sv.txt",
+            "sha256": "9a4ef454f05453ec8bb8a644308b5b825fa61aff85a3fbbf6116eb2aee3ed935"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sv.txt",
+            "sha256": "c63b70f9b36d02c3691cc1a3a2fa7efba9f4cdae0abf8cd891182d7372ddec16"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-sv.txt",
+            "sha256": "9a4ef454f05453ec8bb8a644308b5b825fa61aff85a3fbbf6116eb2aee3ed935"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-sv.txt",
+            "sha256": "c63b70f9b36d02c3691cc1a3a2fa7efba9f4cdae0abf8cd891182d7372ddec16"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "5d514f0386c62f9ee1e4efbd45a3c2f93f043fb93f1a269b7e4cd2f68ca95916",
+      "contentSHA256": "17100eaafaaaa1a732ba49975ef1a07e46b6140a73cb3d54ff361fe10c6f8da7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -50429,13 +53182,109 @@
             "sha256": "506472ba6be0ea13624f382f9a8b26e210c716274e2a819c51a96f89c6917f4e"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-tr.txt",
+            "sha256": "fac17c283e85a478c4b460b7a1c01251a66cc712866cb149d2b29643814efa32"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-tr.txt",
+            "sha256": "4d665e168d66431186feef3348df4023d4c8173993af9050bf693cfb02617f7e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-tr.txt",
+            "sha256": "fac17c283e85a478c4b460b7a1c01251a66cc712866cb149d2b29643814efa32"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-tr.txt",
+            "sha256": "4d665e168d66431186feef3348df4023d4c8173993af9050bf693cfb02617f7e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-tr.txt",
+            "sha256": "fac17c283e85a478c4b460b7a1c01251a66cc712866cb149d2b29643814efa32"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-tr.txt",
+            "sha256": "4d665e168d66431186feef3348df4023d4c8173993af9050bf693cfb02617f7e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-tr.txt",
+            "sha256": "fac17c283e85a478c4b460b7a1c01251a66cc712866cb149d2b29643814efa32"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-tr.txt",
+            "sha256": "4d665e168d66431186feef3348df4023d4c8173993af9050bf693cfb02617f7e"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-tr.txt",
+            "sha256": "fac17c283e85a478c4b460b7a1c01251a66cc712866cb149d2b29643814efa32"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-tr.txt",
+            "sha256": "4d665e168d66431186feef3348df4023d4c8173993af9050bf693cfb02617f7e"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "3607851dd92e09e4466a745d36acdefae59aa8243dd0b04d1576654c03201fab",
+      "contentSHA256": "95f9c32cbfc644e2b49b1df2f83e0e793f41920b221228f45f47e031f17557e5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -52131,13 +54980,109 @@
             "sha256": "369289c0493c953f548b83f857f55f024d8149313d53389ab2d64ce9df85fc33"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-uk.txt",
+            "sha256": "79c2f8d19e1cb09df890080223380fb064d6db8927be0520e53f5b4d1a3ca67a"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-uk.txt",
+            "sha256": "e38615dd604fdc0bc78af2acf038f56d9954e0dd62505710bd5490bd8c47f2f0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-uk.txt",
+            "sha256": "79c2f8d19e1cb09df890080223380fb064d6db8927be0520e53f5b4d1a3ca67a"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-uk.txt",
+            "sha256": "e38615dd604fdc0bc78af2acf038f56d9954e0dd62505710bd5490bd8c47f2f0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-uk.txt",
+            "sha256": "79c2f8d19e1cb09df890080223380fb064d6db8927be0520e53f5b4d1a3ca67a"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-uk.txt",
+            "sha256": "e38615dd604fdc0bc78af2acf038f56d9954e0dd62505710bd5490bd8c47f2f0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-uk.txt",
+            "sha256": "79c2f8d19e1cb09df890080223380fb064d6db8927be0520e53f5b4d1a3ca67a"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-uk.txt",
+            "sha256": "e38615dd604fdc0bc78af2acf038f56d9954e0dd62505710bd5490bd8c47f2f0"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-uk.txt",
+            "sha256": "79c2f8d19e1cb09df890080223380fb064d6db8927be0520e53f5b4d1a3ca67a"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-uk.txt",
+            "sha256": "e38615dd604fdc0bc78af2acf038f56d9954e0dd62505710bd5490bd8c47f2f0"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "f6050bf93f0c9f65185fc9151eac870efb50206167748ad24dadb66f63e904f1",
+      "contentSHA256": "7032dfe326e87ffa3fbecd7a473594fae093bef00e05785e6dc17a8a04a75551",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -53824,13 +56769,109 @@
             "sha256": "8d15103a732edd178158abd5c3e0277fc06bc3f78a12502891b69a64bf94d701"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-vi.txt",
+            "sha256": "03214a444404832f7576d2a82aca4910fefa67bca8e3b36d3811a1fd73a52d20"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-vi.txt",
+            "sha256": "f5c0c675865edbc77f7fcc27b1d178c7800bea58e01bd674a3d0924ae0b382db"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-vi.txt",
+            "sha256": "03214a444404832f7576d2a82aca4910fefa67bca8e3b36d3811a1fd73a52d20"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-vi.txt",
+            "sha256": "f5c0c675865edbc77f7fcc27b1d178c7800bea58e01bd674a3d0924ae0b382db"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-vi.txt",
+            "sha256": "03214a444404832f7576d2a82aca4910fefa67bca8e3b36d3811a1fd73a52d20"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-vi.txt",
+            "sha256": "f5c0c675865edbc77f7fcc27b1d178c7800bea58e01bd674a3d0924ae0b382db"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-vi.txt",
+            "sha256": "03214a444404832f7576d2a82aca4910fefa67bca8e3b36d3811a1fd73a52d20"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-vi.txt",
+            "sha256": "f5c0c675865edbc77f7fcc27b1d178c7800bea58e01bd674a3d0924ae0b382db"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-vi.txt",
+            "sha256": "03214a444404832f7576d2a82aca4910fefa67bca8e3b36d3811a1fd73a52d20"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-vi.txt",
+            "sha256": "f5c0c675865edbc77f7fcc27b1d178c7800bea58e01bd674a3d0924ae0b382db"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "2b70357a78be10be4be6c001689623fc53a0468055e9558d7ca6cbdf1dfdbbc8",
+      "contentSHA256": "bc7337c8a7702c1c27c0eadd5214820d28910e988bca58328b95ed8bbdc38814",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -55517,6 +58558,102 @@
             "sha256": "90eac896b493a37f94ea34c5d3e7ead084fc41df49f6c04d58e34b07fd78cd2f"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.parakeet",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-zh.txt",
+            "sha256": "17e3e6e2a2c82fe18d8098f8dd2021e442062633130e5d9cb358633b389045fc"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-zh.txt",
+            "sha256": "65eab3e721e2ba7db2f2e5912468d01f19f62351f38e2902633c9b6d7d989731"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereLarge",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge/draft.json",
+            "sha256": "2b53934e56ce1ca902da386787a095e7476d7a9af37fe2709b7cddf14a3c856d"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-zh.txt",
+            "sha256": "17e3e6e2a2c82fe18d8098f8dd2021e442062633130e5d9cb358633b389045fc"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereLarge.json",
+            "sha256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-zh.txt",
+            "sha256": "65eab3e721e2ba7db2f2e5912468d01f19f62351f38e2902633c9b6d7d989731"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingTranscriptEngine.cohereSmall",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt). First draft by scripts/settings-map/draft-vocabulary.sh.",
+          "draft": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall/draft.json",
+            "sha256": "8cfbaa9aa14725eb14319bb72598b5d71b0a3f294c679f316d1b268c9c6f75a1"
+          },
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-zh.txt",
+            "sha256": "17e3e6e2a2c82fe18d8098f8dd2021e442062633130e5d9cb358633b389045fc"
+          },
+          "output": {
+            "path": "additions/meetingTranscriptEngine.cohereSmall.json",
+            "sha256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9"
+          },
+          "review": {
+            "path": "edits/5414-meeting-models/review-zh.txt",
+            "sha256": "65eab3e721e2ba7db2f2e5912468d01f19f62351f38e2902633c9b6d7d989731"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.whisper",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-zh.txt",
+            "sha256": "17e3e6e2a2c82fe18d8098f8dd2021e442062633130e5d9cb358633b389045fc"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-zh.txt",
+            "sha256": "65eab3e721e2ba7db2f2e5912468d01f19f62351f38e2902633c9b6d7d989731"
+          },
+          "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "meetingTranscriptEngine.change",
+          "issue": 5414,
+          "date": "2026-12-16",
+          "method": "One fresh isolated Codex session per language reviewed the five EnviousMeet model places together (driver: edits/5414-meeting-models/review-driver.py.txt).",
+          "prompt": {
+            "path": "edits/5414-meeting-models/prompt-zh.txt",
+            "sha256": "17e3e6e2a2c82fe18d8098f8dd2021e442062633130e5d9cb358633b389045fc"
+          },
+          "output": {
+            "path": "edits/5414-meeting-models/review-zh.txt",
+            "sha256": "65eab3e721e2ba7db2f2e5912468d01f19f62351f38e2902633c9b6d7d989731"
+          },
+          "disposition": "Adopted as returned."
         }
       ],
       "phraseExemptions": []
@@ -55643,10 +58780,11 @@
     "meetingSummaryEngine.ollama": "c90bf53e67a856572f80cfe51b2944ae8af037e922191d4e3b72e149064ee9e8",
     "meetingSummaryEngine.openAI": "97d5ec2f6af3da423c995619307d0fcc81bbeafc8f214153c2c0f8d24b2a95b0",
     "meetingTranscriptEngine": "83b4d64aded012e3c358bca4cb373e8df5219bd45454d05a7ba35cadb786cb44",
-    "meetingTranscriptEngine.apple": "f0c4896f86584c8eb2002ee647d666324d0cfce50440b66b2fc92e317bd713a8",
     "meetingTranscriptEngine.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
-    "meetingTranscriptEngine.parakeet": "33a15c8e5584d12e1ecbf8cb4862acd6ff323f53c8726a9a7693914f7897b81c",
-    "meetingTranscriptEngine.whisper": "e916c3305fb21c5c8900613f07b48d8d6a95f18c7cb3185e8db029ad4bd0cc67",
+    "meetingTranscriptEngine.cohereLarge": "b92f0bd618d8d565b47491ed17703bac01cbbd02a3d9fb59cc26e059d47cfb2c",
+    "meetingTranscriptEngine.cohereSmall": "aa980e0a03ce83e9b221575da73d09a7b5563d7bea2882639d14179d42a94cf7",
+    "meetingTranscriptEngine.parakeet": "5201f9836d0e03163b76e80b0c3f1a06e2cd123b5b328e6a0f02ff85cb65a179",
+    "meetingTranscriptEngine.whisper": "8a1ac280e36204e6120ca9be9f6478a3ac4808a0173b83000fb9cfa50c62ab6d",
     "meetingTranscriptLanguage": "8f1068d3be1a5a74a76c5fc44f4de759b203370dc7e2d8347da334451717ee6d",
     "meetingTurnsOffDictation": "9ce3308699af05c81b68e00dbdfd7c2b09a97c2749d9c32caf36c4135b589eb2",
     "meetingUseCalendarForNames": "5ebf312c9a264cc605d3532f704a1fec134805ccd695a432174b05d2c51c6dd3",

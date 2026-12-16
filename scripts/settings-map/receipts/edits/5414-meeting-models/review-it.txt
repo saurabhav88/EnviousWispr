@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "it",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "usare Parakeet per trascrivere le riunioni",
+      "modello più veloce per trascrivere le riunioni"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "it",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "trascrivere le riunioni con Cohere Large",
+      "modello più preciso per trascrivere le riunioni"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "it",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "usa Cohere Small per trascrivere le riunioni",
+      "modello con il download più leggero per trascrivere le riunioni"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "it",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "usare Whisper per trascrivere le riunioni",
+      "quale modello supporta più lingue per trascrivere le riunioni"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "it",
+    "title": "cambia",
+    "words": [],
+    "phrases": [
+      "aprire l’elenco dei modelli per la trascrizione dopo la riunione in EnviousMeet"
+    ]
+  }
+}

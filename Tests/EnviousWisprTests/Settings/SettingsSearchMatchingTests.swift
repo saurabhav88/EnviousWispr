@@ -103,6 +103,10 @@ struct SettingsSearchMatchingTests {
     // #3973 C3: a bare engine name is dictation's; naming the meeting setting finds its choice.
     Row(language: "en", query: "meeting parakeet", first: "meetingTranscriptEngine.parakeet"),
     Row(language: "en", query: "meeting whisper", first: "meetingTranscriptEngine.whisper"),
+    Row(
+      language: "en", query: "meeting cohere large", first: "meetingTranscriptEngine.cohereLarge"),
+    Row(
+      language: "en", query: "meeting cohere small", first: "meetingTranscriptEngine.cohereSmall"),
     Row(language: "de", query: "selbstlernend", first: "selfLearningDictionary"),
   ]
 

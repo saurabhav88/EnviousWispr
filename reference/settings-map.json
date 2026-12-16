@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 331,
-    "searchable" : 303,
-    "vocabularyBlocks" : 9696
+    "nodes" : 332,
+    "searchable" : 304,
+    "vocabularyBlocks" : 9728
   },
   "fingerprints" : {
-    "mapSHA256" : "992bf7243d8a287e9fbab58fb7977b9d8a32c51e148647d2410c6b3b98ded20b",
+    "mapSHA256" : "409f557cdbaf89fae2a6ff4b0f15b5e20c55a720805f887e07c926b1a675b911",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "d2de545bd1fec70755b7cdffa4357af87b4ebf60376474368a8da803cd6a44cc"
+    "vocabularySHA256" : "fa8b4f0e03e6d99f84474a425c476a78af53b7143d0c6822bbca50c6891f90d8"
   },
   "interfaceLanguages" : [
     "en",
@@ -39804,25 +39804,26 @@
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "فتح خيارات محرك كتابة نص الاجتماع بعد انتهائه في EnviousMeet"
+            "فتح قائمة نماذج تفريغ الاجتماع بعد انتهائه في EnviousMeet",
+            "عرض خيارات محرك تفريغ الاجتماعات"
           ],
-          "title" : "تغيير محرك تفريغ الاجتماعات",
+          "title" : "تغيير",
           "words" : [
 
           ]
         },
         "bg" : {
           "phrases" : [
-            "отвори моделите за пълната транскрипция след срещата в EnviousMeet"
+            "отвори списъка с модели за пълната транскрипция след срещата в EnviousMeet"
           ],
-          "title" : "смяна на модела за пълната транскрипция след срещата",
+          "title" : "смени",
           "words" : [
 
           ]
         },
         "cs" : {
           "phrases" : [
-            "otevřít výběr modulu pro přepis po skončení schůzky v EnviousMeet"
+            "otevřít výběr modelu pro přepis po skončení schůzky v EnviousMeet"
           ],
           "title" : "změnit",
           "words" : [
@@ -39831,16 +39832,17 @@
         },
         "da" : {
           "phrases" : [
-            "vis valgmulighederne for motor til den fulde transskription efter mødet i EnviousMeet"
+            "vis alle modeller til transskription efter mødet i EnviousMeet"
           ],
-          "title" : "skift motor til mødets fulde transskription",
+          "title" : "skift",
           "words" : [
 
           ]
         },
         "de" : {
           "phrases" : [
-            "Engine für das Transkript nach dem Meeting ändern"
+            "Modellauswahl für Meeting-Transkripte öffnen",
+            "Liste der Engines für Meeting-Transkripte öffnen"
           ],
           "words" : [
 
@@ -39848,7 +39850,7 @@
         },
         "el" : {
           "phrases" : [
-            "άνοιξε τις επιλογές μηχανής για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
+            "πού βλέπω όλα τα μοντέλα για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
           ],
           "title" : "αλλαγή",
           "words" : [
@@ -39857,7 +39859,8 @@
         },
         "en" : {
           "phrases" : [
-            "open the full meeting transcript engine choices in EnviousMeet"
+            "show all model options for full meeting transcripts",
+            "show all engine options for full meeting transcripts"
           ],
           "words" : [
 
@@ -39865,7 +39868,7 @@
         },
         "es" : {
           "phrases" : [
-            "abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet"
+            "abrir la lista de modelos para transcribir reuniones después de la llamada"
           ],
           "words" : [
 
@@ -39873,7 +39876,7 @@
         },
         "et" : {
           "phrases" : [
-            "ava koosoleku lõpliku transkriptsiooni mootorite valik"
+            "ava koosoleku lõpliku transkriptsiooni mudelite valik"
           ],
           "title" : "muuda",
           "words" : [
@@ -39882,7 +39885,7 @@
         },
         "fi" : {
           "phrases" : [
-            "avaa kokouksen lopullisen litteroinnin moottorivaihtoehdot"
+            "näytä kaikki kokouksen jälkeen käytettävät litterointimallit"
           ],
           "title" : "vaihda",
           "words" : [
@@ -39891,7 +39894,7 @@
         },
         "fr" : {
           "phrases" : [
-            "afficher les moteurs disponibles pour transcrire toute la réunion après l’enregistrement dans EnviousMeet"
+            "voir la liste des modèles pour transcrire toute la réunion après l’appel dans EnviousMeet"
           ],
           "words" : [
 
@@ -39899,7 +39902,7 @@
         },
         "hi" : {
           "phrases" : [
-            "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला इंजन बदलने का बटन दिखाएँ"
+            "EnviousMeet में मीटिंग के बाद की ट्रांसक्रिप्ट का मॉडल बदलने का बटन कहाँ है"
           ],
           "title" : "बदलें",
           "words" : [
@@ -39917,7 +39920,7 @@
         },
         "hu" : {
           "phrases" : [
-            "motorválasztó megnyitása a megbeszélés utáni átíráshoz az EnviousMeetben"
+            "másik modellt választanék a megbeszélés utáni teljes átirathoz"
           ],
           "title" : "módosítás",
           "words" : [
@@ -39926,16 +39929,16 @@
         },
         "it" : {
           "phrases" : [
-            "aprire le schede dei motori per la trascrizione completa delle riunioni dopo la registrazione in EnviousMeet"
+            "aprire l’elenco dei modelli per la trascrizione dopo la riunione in EnviousMeet"
           ],
-          "title" : "cambia motore di trascrizione delle riunioni",
+          "title" : "cambia",
           "words" : [
 
           ]
         },
         "ja" : {
           "phrases" : [
-            "会議の全文文字起こしエンジンの選択肢を開く"
+            "会議後の文字起こしモデルの一覧を開く"
           ],
           "title" : "変更",
           "words" : [
@@ -39944,16 +39947,16 @@
         },
         "ko" : {
           "phrases" : [
-            "회의 후 전체 녹취록을 작성할 엔진 선택 카드 열기"
+            "회의 후 녹취록 모델 목록 열기"
           ],
-          "title" : "회의 녹취록 엔진 변경",
+          "title" : "변경",
           "words" : [
 
           ]
         },
         "lt" : {
           "phrases" : [
-            "atidaryti variklio pasirinkimą susitikimui transkribuoti po įrašymo"
+            "atidaryti modelių sąrašą visam susitikimo įrašui transkribuoti"
           ],
           "title" : "keisti",
           "words" : [
@@ -39962,7 +39965,7 @@
         },
         "lv" : {
           "phrases" : [
-            "atvērt pilna sapulces atšifrējuma dziņu izvēli"
+            "atvērt modeļu sarakstu pilnam sapulces atšifrējumam"
           ],
           "title" : "mainīt",
           "words" : [
@@ -39971,6 +39974,7 @@
         },
         "mt" : {
           "phrases" : [
+            "iftaħ il-lista tal-mudelli għat-traskrizzjoni wara l-laqgħa",
             "iftaħ l-għażliet tal-magna għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet"
           ],
           "title" : "ibdel",
@@ -39980,7 +39984,8 @@
         },
         "nl" : {
           "phrases" : [
-            "enginekeuze voor volledige vergadertranscripten in EnviousMeet openen"
+            "lijst met modellen voor volledige vergadertranscripten openen",
+            "lijst met engines voor volledige vergadertranscripten openen"
           ],
           "title" : "wijzigen",
           "words" : [
@@ -39989,7 +39994,7 @@
         },
         "pl" : {
           "phrases" : [
-            "otwórz wybór silnika pełnej transkrypcji po spotkaniu w EnviousMeet"
+            "pokaż listę modeli do pełnej transkrypcji po spotkaniu w EnviousMeet"
           ],
           "title" : "zmień",
           "words" : [
@@ -39998,7 +40003,8 @@
         },
         "pt" : {
           "phrases" : [
-            "abrir as opções para trocar o motor da transcrição completa de reuniões no EnviousMeet"
+            "abrir a lista de modelos para transcrever reuniões depois da chamada",
+            "ver as opções de motor para a transcrição completa de reuniões no EnviousMeet"
           ],
           "title" : "alterar",
           "words" : [
@@ -40007,7 +40013,7 @@
         },
         "ro" : {
           "phrases" : [
-            "arată opțiunile de motor pentru transcrierea completă după încheierea întâlnirii în EnviousMeet"
+            "arată lista de modele pentru transcrierea completă de după întâlnire în EnviousMeet"
           ],
           "title" : "schimbă",
           "words" : [
@@ -40016,7 +40022,7 @@
         },
         "ru" : {
           "phrases" : [
-            "открыть выбор движка для полной расшифровки встречи после её завершения в EnviousMeet"
+            "открыть список моделей для полной расшифровки после встречи"
           ],
           "title" : "изменить",
           "words" : [
@@ -40034,7 +40040,7 @@
         },
         "sl" : {
           "phrases" : [
-            "odpri izbiro pogona za celotni prepis po sestanku"
+            "odpri seznam modelov za celoten prepis po sestanku"
           ],
           "title" : "spremeni",
           "words" : [
@@ -40043,7 +40049,7 @@
         },
         "sv" : {
           "phrases" : [
-            "öppna motorvalen för transkribering efter mötet i EnviousMeet"
+            "öppna listan över modeller för transkribering efter mötet i EnviousMeet"
           ],
           "title" : "ändra",
           "words" : [
@@ -40052,7 +40058,7 @@
         },
         "tr" : {
           "phrases" : [
-            "EnviousMeet'te toplantı sonrası döküm motorunu değiştirmek için seçenekleri aç"
+            "EnviousMeet'te toplantı sonrası döküm modellerinin listesini aç"
           ],
           "title" : "değiştir",
           "words" : [
@@ -40061,7 +40067,8 @@
         },
         "uk" : {
           "phrases" : [
-            "відкрити вибір рушія для повної стенограми зустрічі в EnviousMeet"
+            "відкрити список моделей для повної стенограми після зустрічі",
+            "показати список рушіїв для повної стенограми зустрічі в EnviousMeet"
           ],
           "title" : "змінити",
           "words" : [
@@ -40070,18 +40077,18 @@
         },
         "vi" : {
           "phrases" : [
-            "mở danh sách công cụ tạo bản chép lời sau cuộc họp trong EnviousMeet"
+            "mở danh sách mô hình tạo bản chép lời sau cuộc họp trong EnviousMeet"
           ],
-          "title" : "đổi công cụ tạo bản chép lời sau cuộc họp",
+          "title" : "đổi",
           "words" : [
 
           ]
         },
         "zh" : {
           "phrases" : [
-            "打开会后完整会议转写的引擎选择列表"
+            "打开会后转写的模型选择列表"
           ],
-          "title" : "更换会后转写引擎",
+          "title" : "更换",
           "words" : [
 
           ]
@@ -90951,56 +90958,56 @@
       "structure" : "item",
       "target" : "meetingTranscriptEngine",
       "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Parakeet",
-        "en" : "Parakeet",
-        "es" : "Parakeet",
-        "fr" : "Parakeet",
-        "key" : "Parakeet",
-        "source" : "resource",
-        "table" : "Localizable"
+        "note" : "a shared product name, the same in every language",
+        "source" : "verbatim",
+        "text" : "Parakeet Ultra"
       },
       "visibility" : "always",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "استخدام Parakeet لتفريغ الاجتماعات"
+            "استخدام Parakeet لتفريغ الاجتماعات",
+            "أسرع نموذج لتفريغ الاجتماعات بعد انتهائها"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "bg" : {
           "phrases" : [
-            "използване на Parakeet за транскрипция на срещи"
+            "използване на Parakeet за транскрипция на срещи",
+            "Parakeet Ultra за най-бърза транскрипция след среща"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "cs" : {
           "phrases" : [
-            "přepis schůzek pomocí modelu Parakeet"
+            "přepis schůzek pomocí modelu Parakeet Ultra",
+            "nejrychlejší model pro přepis schůzek"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "da" : {
           "phrases" : [
-            "brug Parakeet til at transskribere møder"
+            "brug Parakeet til at transskribere møder",
+            "hurtigste model til transskription efter mødet"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "de" : {
           "phrases" : [
-            "Parakeet für das Transkript nach dem Meeting nutzen"
+            "Parakeet für das Transkript nach dem Meeting nutzen",
+            "schnellstes Modell für Meeting-Transkripte"
           ],
           "words" : [
 
@@ -91008,16 +91015,18 @@
         },
         "el" : {
           "phrases" : [
-            "χρήση Parakeet για απομαγνητοφώνηση συναντήσεων"
+            "χρήση Parakeet για απομαγνητοφώνηση συναντήσεων",
+            "το πιο γρήγορο μοντέλο για απομαγνητοφώνηση συναντήσεων"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "en" : {
           "phrases" : [
-            "use Parakeet for meeting transcripts"
+            "use Parakeet for meeting transcripts",
+            "is Parakeet Ultra the fastest model for meeting transcripts"
           ],
           "words" : [
 
@@ -91025,7 +91034,8 @@
         },
         "es" : {
           "phrases" : [
-            "usar Parakeet para transcribir reuniones"
+            "usar Parakeet Ultra para transcribir reuniones",
+            "modelo más rápido para transcribir reuniones"
           ],
           "words" : [
 
@@ -91033,25 +91043,28 @@
         },
         "et" : {
           "phrases" : [
-            "koosolekute transkribeerimine Parakeetiga"
+            "koosolekute transkribeerimine Parakeet Ultraga",
+            "kõige kiirem mudel koosolekute transkribeerimiseks"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "fi" : {
           "phrases" : [
-            "käytä Parakeetia kokouksen lopulliseen litterointiin"
+            "käytä Parakeet Ultraa kokouksen litterointiin",
+            "nopein malli kokousten litterointiin"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "fr" : {
           "phrases" : [
-            "utiliser Parakeet pour transcrire les réunions"
+            "utiliser Parakeet Ultra pour transcrire les réunions",
+            "quel modèle transcrit les réunions le plus vite"
           ],
           "words" : [
 
@@ -91059,189 +91072,905 @@
         },
         "hi" : {
           "phrases" : [
-            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Parakeet चुनें"
+            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Parakeet Ultra चुनें",
+            "मीटिंग की ट्रांसक्रिप्ट बनाने का सबसे तेज़ मॉडल"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "hr" : {
           "phrases" : [
-            "koristi Parakeet za transkripciju sastanaka"
+            "koristi Parakeet Ultra za transkripciju sastanaka",
+            "najbrži model za prijepis sastanaka"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "hu" : {
           "phrases" : [
-            "megbeszélések leirata Parakeettel"
+            "megbeszélések leirata Parakeettel",
+            "leggyorsabb modell a megbeszélések átírásához"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "it" : {
           "phrases" : [
-            "usare Parakeet per trascrivere le riunioni"
+            "usare Parakeet per trascrivere le riunioni",
+            "modello più veloce per trascrivere le riunioni"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "ja" : {
           "phrases" : [
-            "会議の文字起こしにParakeetを使う"
+            "会議の文字起こしにParakeetを使う",
+            "会議後の文字起こしが一番速いモデル"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "ko" : {
           "phrases" : [
-            "회의 후 녹취록 작성에 Parakeet 사용"
+            "Parakeet Ultra로 회의 녹취록 만들기",
+            "회의 녹취록을 가장 빨리 만드는 모델"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "lt" : {
           "phrases" : [
-            "naudoti Parakeet susitikimų transkripcijai"
+            "naudoti Parakeet susitikimų transkripcijai",
+            "greičiausias modelis susitikimams transkribuoti"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "lv" : {
           "phrases" : [
-            "izmantot Parakeet sapulču transkripcijai"
+            "izmantot Parakeet sapulču transkripcijai",
+            "ātrākais modelis sapulču transkripcijai"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "mt" : {
           "phrases" : [
-            "uża Parakeet biex tittraskrivi l-laqgħat"
+            "uża Parakeet Ultra biex tittraskrivi l-laqgħat",
+            "l-aktar mudell mgħaġġel għat-traskrizzjoni wara l-laqgħa"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "nl" : {
           "phrases" : [
-            "Parakeet gebruiken om vergaderingen uit te schrijven"
+            "Parakeet gebruiken om vergaderingen uit te schrijven",
+            "snelste model om vergaderingen uit te schrijven"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "pl" : {
           "phrases" : [
-            "użyj Parakeet do transkrypcji spotkań"
+            "użyj Parakeet do transkrypcji spotkań",
+            "najszybszy model do transkrypcji spotkań"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "pt" : {
           "phrases" : [
-            "usar Parakeet para transcrever reuniões"
+            "usar Parakeet para transcrever reuniões",
+            "modelo mais rápido para transcrever reuniões"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "ro" : {
           "phrases" : [
-            "folosește Parakeet pentru transcrierea ședințelor"
+            "folosește Parakeet Ultra pentru transcrierea ședințelor",
+            "care e cel mai rapid model pentru transcrierea ședințelor"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "ru" : {
           "phrases" : [
-            "использовать Parakeet для полной расшифровки встреч после их завершения"
+            "расшифровка встреч с Parakeet Ultra",
+            "самая быстрая модель для расшифровки встреч"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "sk" : {
           "phrases" : [
-            "prepis stretnutí pomocou modelu Parakeet"
+            "prepis stretnutí pomocou modelu Parakeet Ultra",
+            "najrýchlejší model na prepis stretnutí"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "sl" : {
           "phrases" : [
-            "uporabi Parakeet za prepis sestankov"
+            "uporabi Parakeet Ultra za prepis sestankov",
+            "najhitrejši model za prepis sestankov"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "sv" : {
           "phrases" : [
-            "använd Parakeet för att transkribera möten i efterhand"
+            "använd Parakeet Ultra för att transkribera möten i efterhand",
+            "snabbaste modellen för att transkribera möten"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "tr" : {
           "phrases" : [
-            "toplantı bittikten sonra dökümü oluşturmak için Parakeet kullan"
+            "Parakeet Ultra ile toplantıyı sonradan yazıya dökme",
+            "toplantı dökümü için en hızlı model hangisi"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "uk" : {
           "phrases" : [
-            "використовувати Parakeet для розшифрування зустрічей"
+            "використовувати Parakeet Ultra для розшифрування зустрічей",
+            "яка модель найшвидше розшифровує зустрічі"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "vi" : {
           "phrases" : [
-            "dùng Parakeet để tạo bản chép lời sau khi cuộc họp kết thúc"
+            "dùng Parakeet để tạo bản chép lời sau khi cuộc họp kết thúc",
+            "mô hình chép lời sau cuộc họp nhanh nhất"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
           "words" : [
 
           ]
         },
         "zh" : {
           "phrases" : [
-            "用Parakeet把会议语音转成文字"
+            "用Parakeet把会议语音转成文字",
+            "哪个模型转写会议录音最快"
           ],
-          "title" : "Parakeet",
+          "title" : "Parakeet Ultra",
+          "words" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings",
+        "meetings.tab.models",
+        "meetingTranscriptEngine"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : null,
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "models"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingTranscriptEngine.cohereLarge",
+      "kind" : "choice",
+      "parent" : "meetingTranscriptEngine",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingTranscriptEngine",
+      "title" : {
+        "note" : "a shared product name, the same in every language",
+        "source" : "verbatim",
+        "text" : "Cohere Large"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "تحويل تسجيل الاجتماع إلى نص باستخدام Cohere Large",
+            "أدق نموذج لتفريغ الاجتماعات"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "транскрибиране на срещи с Cohere Large",
+            "Cohere Large за най-точна транскрипция на срещи"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "přepis schůzek pomocí Cohere Large",
+            "nejpřesnější model pro přepis schůzek"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "brug Cohere Large til mødetransskription",
+            "mest præcise model til mødetransskription"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Meetings mit Cohere Large transkribieren",
+            "genauestes Modell für Meeting-Transkripte"
+          ],
+          "words" : [
+
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "απομαγνητοφώνηση συναντήσεων με Cohere Large",
+            "το πιο ακριβές μοντέλο για απομαγνητοφώνηση συναντήσεων"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "use Cohere Large for meeting transcripts",
+            "most accurate model for meeting transcripts"
+          ],
+          "words" : [
+
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "transcribe tus reuniones con Cohere Large",
+            "modelo más preciso para transcribir reuniones"
+          ],
+          "words" : [
+
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "koosolekute transkribeerimine Cohere Large’iga",
+            "kõige täpsem mudel koosolekute transkribeerimiseks"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "kokousten litterointi Cohere Large -mallilla",
+            "tarkin malli kokousten litterointiin"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "transcrire les réunions avec Cohere Large",
+            "modèle le plus précis pour transcrire les réunions"
+          ],
+          "words" : [
+
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "Cohere Large से मीटिंग को टेक्स्ट में बदलें",
+            "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे सटीक मॉडल"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "prijepis sastanaka uz Cohere Large",
+            "najtočniji model za prijepis sastanaka"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "megbeszélések átírása a Cohere Large modellel",
+            "legpontosabb modell a megbeszélések átírásához"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "trascrivere le riunioni con Cohere Large",
+            "modello più preciso per trascrivere le riunioni"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "会議の文字起こしにCohere Largeを使う",
+            "会議後の文字起こしで一番精度が高いモデル"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "Cohere Large로 회의 녹음을 텍스트로 변환",
+            "정확도가 가장 높은 회의 녹취록 모델"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "susitikimų transkribavimas su Cohere Large",
+            "tiksliausias modelis susitikimams transkribuoti"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "sapulču transkribēšana ar Cohere Large",
+            "precīzākais modelis sapulču transkripcijai"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "uża Cohere Large biex tittraskrivi l-laqgħat",
+            "l-aktar mudell preċiż għat-traskrizzjoni wara l-laqgħa"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "vergaderingen uitschrijven met Cohere Large",
+            "nauwkeurigste model om vergaderingen uit te schrijven"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "transkrypcja spotkań za pomocą Cohere Large",
+            "najdokładniejszy model do transkrypcji spotkań"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "transcrever reuniões com Cohere Large",
+            "modelo mais preciso para transcrever reuniões"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "transcrierea ședințelor cu Cohere Large",
+            "care e cel mai precis model pentru transcrierea ședințelor"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "расшифровка встреч с помощью Cohere Large",
+            "самая точная модель для расшифровки встреч"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "prepis stretnutí pomocou Cohere Large",
+            "najpresnejší model na prepis stretnutí"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "prepis sestankov z modelom Cohere Large",
+            "najbolj natančen model za prepis sestankov"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "använd Cohere Large för att transkribera möten",
+            "mest träffsäkra modellen för att transkribera möten"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Cohere Large ile toplantıları yazıya dökme",
+            "toplantı dökümü için en doğru model hangisi"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "розшифрування зустрічей за допомогою Cohere Large",
+            "найточніша модель для розшифрування зустрічей"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "dùng Cohere Large để chuyển ghi âm cuộc họp thành văn bản",
+            "mô hình chép lời sau cuộc họp chính xác nhất"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "用 Cohere Large 把会议录音转成文字",
+            "哪个模型转写会议录音最准确"
+          ],
+          "title" : "Cohere Large",
+          "words" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings",
+        "meetings.tab.models",
+        "meetingTranscriptEngine"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : null,
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "models"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingTranscriptEngine.cohereSmall",
+      "kind" : "choice",
+      "parent" : "meetingTranscriptEngine",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingTranscriptEngine",
+      "title" : {
+        "note" : "a shared product name, the same in every language",
+        "source" : "verbatim",
+        "text" : "Cohere Small"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "اختيار Cohere Small لتفريغ الاجتماع بعد انتهائه",
+            "نموذج تفريغ الاجتماعات بأصغر حجم تنزيل"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "Cohere Small, най-малкият модел за транскрипция на срещи"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "jak nastavit Cohere Small pro přepis schůzek",
+            "nejmenší model pro přepis schůzek"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "vælg Cohere Small til at transskribere møder",
+            "model til mødetransskription med den mindste download"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Cohere Small für Meeting-Transkripte wählen",
+            "Meeting-Modell mit dem kleinsten Download"
+          ],
+          "words" : [
+
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "πώς βάζω το Cohere Small για απομαγνητοφώνηση συσκέψεων",
+            "ποιο μοντέλο για απομαγνητοφώνηση συσκέψεων έχει το μικρότερο αρχείο για λήψη"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "use Cohere Small to transcribe meetings",
+            "smallest model download for meeting transcripts"
+          ],
+          "words" : [
+
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "usa Cohere Small para transcribir tus reuniones",
+            "modelo con la descarga más pequeña para transcribir reuniones"
+          ],
+          "words" : [
+
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "koosolekute transkribeerimine Cohere Smalliga",
+            "väikseima allalaadimismahuga mudel koosolekute transkribeerimiseks"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "valitse Cohere Small kokousten litterointiin",
+            "minkä kokousten litterointimallin lataus on pienin"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "utiliser Cohere Small pour transcrire les réunions",
+            "quel modèle de transcription des réunions prend le moins de place"
+          ],
+          "words" : [
+
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "मीटिंग की ट्रांसक्रिप्ट के लिए Cohere Small कैसे चुनें",
+            "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे छोटा डाउनलोड किस मॉडल का है"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "kako odabrati Cohere Small za prijepis sastanaka",
+            "najmanji model za prijepis sastanaka"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "Cohere Small kiválasztása a megbeszélések átírásához",
+            "a legkisebb letöltésű modell a megbeszélések átírásához"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "usa Cohere Small per trascrivere le riunioni",
+            "modello con il download più leggero per trascrivere le riunioni"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "会議の文字起こしにCohere Smallを使う",
+            "会議後の文字起こし用でダウンロードサイズが一番小さいモデル"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "회의가 끝난 뒤 Cohere Small로 텍스트 변환",
+            "다운로드 용량이 가장 작은 회의 녹취록 모델"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "kaip pasirinkti Cohere Small susitikimams transkribuoti",
+            "mažiausias atsisiunčiamas modelis susitikimams transkribuoti"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "izmantot Cohere Small sapulču atšifrēšanai",
+            "sapulču transkripcijas modelis ar mazāko lejupielādes apjomu"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "uża Cohere Small biex tittraskrivi l-laqgħat",
+            "liema mudell għat-traskrizzjoni tal-laqgħat għandu l-iżgħar fajl biex jitniżżel"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "gebruik Cohere Small om vergaderingen uit te schrijven",
+            "welk model voor vergadertranscriptie heeft de kleinste download"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jak ustawić Cohere Small do transkrypcji spotkań",
+            "najmniejszy model do transkrypcji spotkań"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "como usar o Cohere Small para transcrever reuniões",
+            "modelo de transcrição de reuniões com o menor download"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "cum aleg Cohere Small pentru transcrierea ședințelor",
+            "ce model pentru transcrierea ședințelor consumă cele mai puține date la descărcare"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "как выбрать Cohere Small для расшифровки встреч",
+            "какая модель для расшифровки встреч весит меньше всего"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "ako nastaviť Cohere Small na prepis stretnutí",
+            "ktorý model na prepis stretnutí zaberá najmenej miesta"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "kako izberem Cohere Small za prepis sestankov",
+            "najmanjši model za prepis sestankov"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "använd Cohere Small för att transkribera möten",
+            "minsta modellen att ladda ner för att transkribera möten"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Cohere Small ile toplantıları yazıya dökme",
+            "toplantı dökümü için indirme boyutu en küçük model hangisi"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як вибрати Cohere Small для розшифрування зустрічей",
+            "найменша модель для розшифрування зустрічей"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "dùng Cohere Small để chuyển ghi âm cuộc họp thành văn bản",
+            "mô hình chép lời sau cuộc họp nào tải về nhẹ nhất"
+          ],
+          "title" : "Cohere Small",
+          "words" : [
+
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "用 Cohere Small 把会议录音转成文字",
+            "哪个会议转写模型的下载包最小"
+          ],
+          "title" : "Cohere Small",
           "words" : [
 
           ]
@@ -91272,375 +92001,57 @@
       "structure" : "item",
       "target" : "meetingTranscriptEngine",
       "title" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Whisper Large v3 Turbo",
-        "en" : "Whisper Large v3 Turbo",
-        "es" : "Whisper Large v3 Turbo",
-        "fr" : "Whisper Large v3 Turbo",
-        "key" : "Whisper Large v3 Turbo",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
-      "visibility" : "always",
-      "vocabulary" : {
-        "ar" : {
-          "phrases" : [
-            "استخدام Whisper لتفريغ الاجتماعات"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "bg" : {
-          "phrases" : [
-            "използвай Whisper за транскрипция на срещи"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "cs" : {
-          "phrases" : [
-            "použít Whisper pro přepis schůzek"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "da" : {
-          "phrases" : [
-            "brug Whisper til at transskribere møder"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "de" : {
-          "phrases" : [
-            "Whisper für das Transkript nach dem Meeting nutzen"
-          ],
-          "words" : [
-
-          ]
-        },
-        "el" : {
-          "phrases" : [
-            "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "en" : {
-          "phrases" : [
-            "use Whisper for meeting transcripts"
-          ],
-          "words" : [
-
-          ]
-        },
-        "es" : {
-          "phrases" : [
-            "usar Whisper para transcribir reuniones"
-          ],
-          "words" : [
-
-          ]
-        },
-        "et" : {
-          "phrases" : [
-            "kasuta koosolekute transkribeerimiseks Whisperit"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "fi" : {
-          "phrases" : [
-            "käytä Whisperiä kokouksen lopulliseen litterointiin"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "fr" : {
-          "phrases" : [
-            "utiliser Whisper pour transcrire les réunions"
-          ],
-          "words" : [
-
-          ]
-        },
-        "hi" : {
-          "phrases" : [
-            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "hr" : {
-          "phrases" : [
-            "koristi Whisper za transkripciju sastanaka"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "hu" : {
-          "phrases" : [
-            "Whisper használata megbeszélések átírásához"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "it" : {
-          "phrases" : [
-            "usare Whisper per trascrivere le riunioni"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "ja" : {
-          "phrases" : [
-            "会議の文字起こしにWhisperを使う"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "ko" : {
-          "phrases" : [
-            "회의 전사에 Whisper 사용"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "lt" : {
-          "phrases" : [
-            "naudoti Whisper susitikimams transkribuoti"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "lv" : {
-          "phrases" : [
-            "izmantot Whisper sapulču transkripcijai"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "mt" : {
-          "phrases" : [
-            "uża Whisper biex tittraskrivi l-laqgħat"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "nl" : {
-          "phrases" : [
-            "Whisper gebruiken om vergaderingen uit te schrijven"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "pl" : {
-          "phrases" : [
-            "użyj Whisper do transkrypcji spotkań"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "pt" : {
-          "phrases" : [
-            "usar Whisper para transcrever reuniões"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "ro" : {
-          "phrases" : [
-            "folosește Whisper pentru transcrierea ședințelor"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "ru" : {
-          "phrases" : [
-            "использовать Whisper для полной расшифровки встреч после их завершения"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "sk" : {
-          "phrases" : [
-            "použiť Whisper na prepis stretnutí"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "sl" : {
-          "phrases" : [
-            "uporabi Whisper za prepis sestankov"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "sv" : {
-          "phrases" : [
-            "använd Whisper för att transkribera möten i efterhand"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "tr" : {
-          "phrases" : [
-            "toplantı bittikten sonra dökümü oluşturmak için Whisper kullan"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "uk" : {
-          "phrases" : [
-            "використовувати Whisper для розшифрування зустрічей"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "vi" : {
-          "phrases" : [
-            "dùng Whisper để chép lời cuộc họp"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        },
-        "zh" : {
-          "phrases" : [
-            "用Whisper转写会议"
-          ],
-          "title" : "Whisper Large v3 Turbo",
-          "words" : [
-
-          ]
-        }
-      }
-    },
-    {
-      "context" : [
-        "window.settings",
-        "page.meetings",
-        "meetings.tab.models",
-        "meetingTranscriptEngine"
-      ],
-      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : null,
-      "destination" : {
-        "page" : "meetings",
-        "tab" : "models"
-      },
-      "dictionaryTab" : null,
-      "fallbacks" : [
-
-      ],
-      "id" : "meetingTranscriptEngine.apple",
-      "kind" : "choice",
-      "parent" : "meetingTranscriptEngine",
-      "searchable" : true,
-      "structure" : "item",
-      "target" : "meetingTranscriptEngine",
-      "title" : {
         "note" : "a shared product name, the same in every language",
         "source" : "verbatim",
-        "text" : "Apple"
+        "text" : "Whisper"
       },
       "visibility" : "always",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
-            "محرك Apple لكتابة نص الاجتماع بعد انتهائه قريبًا في EnviousMeet",
-            "لماذا لا يمكن اختيار Apple لتفريغ الاجتماعات"
+            "استخدام Whisper لتفريغ الاجتماعات",
+            "نموذج تفريغ الاجتماعات الذي يدعم أكبر عدد من اللغات"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "bg" : {
           "phrases" : [
-            "Apple за пълната транскрипция след срещата в EnviousMeet — очаквайте скоро"
+            "използвай Whisper за транскрипция на срещи",
+            "Whisper за транскрипция на срещи на 99 езика"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "cs" : {
           "phrases" : [
-            "připravovaný modul Apple pro úplný přepis schůzek v EnviousMeet",
-            "Apple pro přepis po skončení schůzky zatím není dostupný"
+            "použít Whisper pro přepis schůzek",
+            "který model umí přepisovat schůzky v nejvíc jazycích"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "da" : {
           "phrases" : [
-            "Apple til mødets fulde transskription i EnviousMeet kommer snart"
+            "brug Whisper til at transskribere møder",
+            "model til mødetransskription med flest sprog"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "de" : {
           "phrases" : [
-            "wann kann ich Apple für das Transkript nutzen",
-            "Apple Spracherkennung für Meeting-Transkripte"
+            "Whisper für das Transkript nach dem Meeting nutzen",
+            "Modell mit den meisten Sprachen für Meeting-Transkripte",
+            "Whisper Large v3 Turbo für Meeting-Transkripte"
           ],
           "words" : [
 
@@ -91648,17 +92059,18 @@
         },
         "el" : {
           "phrases" : [
-            "Apple για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet",
-            "πότε θα είναι διαθέσιμη η μηχανή Apple για την πλήρη απομαγνητοφώνηση συναντήσεων"
+            "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων",
+            "ποιο μοντέλο για απομαγνητοφώνηση συναντήσεων υποστηρίζει τις περισσότερες γλώσσες"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "en" : {
           "phrases" : [
-            "Apple engine for full meeting transcripts coming soon"
+            "use Whisper for meeting transcripts",
+            "which meeting transcription model supports the most languages"
           ],
           "words" : [
 
@@ -91666,7 +92078,8 @@
         },
         "es" : {
           "phrases" : [
-            "Apple para la transcripción completa de reuniones en EnviousMeet (próximamente)"
+            "usar Whisper para transcribir reuniones",
+            "modelo que admite más idiomas para transcribir reuniones"
           ],
           "words" : [
 
@@ -91674,25 +92087,28 @@
         },
         "et" : {
           "phrases" : [
-            "peagi tulev Apple'i mootor koosoleku lõpliku transkriptsiooni jaoks"
+            "kasuta koosolekute transkribeerimiseks Whisperit",
+            "milline koosolekute transkriptsioonimudel toetab kõige rohkem keeli"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "fi" : {
           "phrases" : [
-            "Apple-moottori kokouksen lopulliseen litterointiin ei ole vielä saatavilla"
+            "käytä Whisperiä kokouksen lopulliseen litterointiin",
+            "mikä kokousten litterointimalli tukee eniten kieliä"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "fr" : {
           "phrases" : [
-            "moteur Apple bientôt disponible pour la transcription complète des réunions dans EnviousMeet"
+            "utiliser Whisper pour transcrire les réunions",
+            "quel modèle prend en charge le plus de langues pour transcrire les réunions"
           ],
           "words" : [
 
@@ -91700,197 +92116,210 @@
         },
         "hi" : {
           "phrases" : [
-            "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला Apple इंजन जो जल्द आ रहा है"
+            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें",
+            "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे ज़्यादा भाषाओं वाला मॉडल"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "hr" : {
           "phrases" : [
-            "Apple za potpuni prijepis sastanka uskoro dolazi",
-            "zašto još ne mogu odabrati Apple za prijepis nakon sastanka"
+            "koristi Whisper za transkripciju sastanaka",
+            "koji model za prijepis sastanaka podržava najviše jezika"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "hu" : {
           "phrases" : [
-            "Apple motor az EnviousMeetben a megbeszélés utáni átíráshoz",
-            "hamarosan elérhető Apple motor a megbeszélések teljes átiratához"
+            "Whisper használata megbeszélések átírásához",
+            "melyik modell tud a legtöbb nyelven átiratot készíteni a megbeszélésekről"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "it" : {
           "phrases" : [
-            "motore Apple in arrivo per la trascrizione completa delle riunioni in EnviousMeet",
-            "perché Apple non è ancora selezionabile per trascrivere le riunioni dopo la registrazione in EnviousMeet"
+            "usare Whisper per trascrivere le riunioni",
+            "quale modello supporta più lingue per trascrivere le riunioni"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "ja" : {
           "phrases" : [
-            "会議の全文文字起こし用Appleエンジン（近日公開）"
+            "会議の文字起こしにWhisperを使う",
+            "会議後の文字起こしで対応言語が一番多いモデル"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "ko" : {
           "phrases" : [
-            "회의 녹취록용 Apple 음성 인식 엔진 출시 예정"
+            "Whisper로 회의 녹취록 만들기",
+            "지원 언어가 가장 많은 회의 녹취록 모델"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "lt" : {
           "phrases" : [
-            "Apple variklis susitikimų transkripcijai po įrašymo",
-            "dar nepasiekiamas Apple variklis susitikimų transkripcijai"
+            "naudoti Whisper susitikimams transkribuoti",
+            "kuris susitikimų transkripcijos modelis palaiko daugiausia kalbų"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "lv" : {
           "phrases" : [
-            "Apple dzinis pilnam sapulces atšifrējumam",
-            "kad būs pieejams Apple dzinis sapulču atšifrēšanai"
+            "izmantot Whisper sapulču transkripcijai",
+            "kurš sapulču transkripcijas modelis atbalsta visvairāk valodu"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "mt" : {
           "phrases" : [
-            "Apple għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet għadha mhix disponibbli"
+            "uża Whisper biex tittraskrivi l-laqgħat",
+            "liema mudell jista’ jittraskrivi l-laqgħat bl-aktar lingwi"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "nl" : {
           "phrases" : [
-            "Apple voor volledige vergadertranscripten in EnviousMeet binnenkort beschikbaar"
+            "Whisper gebruiken om vergaderingen uit te schrijven",
+            "welk model ondersteunt de meeste talen voor vergadertranscriptie"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "pl" : {
           "phrases" : [
-            "silnik Apple do pełnej transkrypcji po spotkaniu — wkrótce"
+            "użyj Whisper do transkrypcji spotkań",
+            "który model do transkrypcji spotkań obsługuje najwięcej języków"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "pt" : {
           "phrases" : [
-            "ver a opção Apple para a transcrição completa de reuniões no EnviousMeet",
-            "quando o motor Apple estará disponível para transcrever reuniões no EnviousMeet"
+            "usar Whisper para transcrever reuniões",
+            "modelo que transcreve reuniões em mais idiomas"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "ro" : {
           "phrases" : [
-            "motorul Apple pentru transcrierea completă a întâlnirilor în EnviousMeet, disponibil în curând"
+            "folosește Whisper pentru transcrierea ședințelor",
+            "ce model poate transcrie ședințe în cele mai multe limbi"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "ru" : {
           "phrases" : [
-            "Apple для полной расшифровки встречи после её завершения в EnviousMeet — скоро"
+            "расшифровка встреч с Whisper",
+            "какая модель для расшифровки встреч поддерживает больше всего языков"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "sk" : {
           "phrases" : [
-            "pripravovaný model Apple na úplný prepis stretnutí v EnviousMeet"
+            "použiť Whisper na prepis stretnutí",
+            "ktorý model na prepis stretnutí podporuje najviac jazykov"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "sl" : {
           "phrases" : [
-            "Apple za celotni prepis sestanka še ni na voljo"
+            "uporabi Whisper za prepis sestankov",
+            "kateri model za prepis sestankov podpira največ jezikov"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "sv" : {
           "phrases" : [
-            "Apple för mötestranskript i EnviousMeet kommer snart"
+            "använd Whisper för att transkribera möten i efterhand",
+            "modell som kan transkribera möten på flest språk"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "tr" : {
           "phrases" : [
-            "EnviousMeet'te toplantı sonrası döküm için yakında gelecek Apple motoru"
+            "Whisper ile toplantıyı sonradan yazıya dökme",
+            "toplantı dökümü için en çok dili destekleyen model hangisi"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "uk" : {
           "phrases" : [
-            "Apple для повної стенограми зустрічі в EnviousMeet",
-            "Apple для транскрибування зустрічей ще недоступний"
+            "використовувати Whisper для розшифрування зустрічей",
+            "яка модель для розшифрування зустрічей підтримує найбільше мов"
           ],
-          "title" : "Apple",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "vi" : {
           "phrases" : [
-            "Apple để tạo bản chép lời sau cuộc họp trong EnviousMeet sắp ra mắt",
-            "công cụ Apple cho bản chép lời sau cuộc họp chưa chọn được"
+            "dùng Whisper để chép lời cuộc họp",
+            "mô hình chép lời sau cuộc họp hỗ trợ nhiều ngôn ngữ nhất"
           ],
-          "title" : "Apple cho bản chép lời sau cuộc họp",
+          "title" : "Whisper",
           "words" : [
 
           ]
         },
         "zh" : {
           "phrases" : [
-            "即将推出的Apple会议转写引擎"
+            "用Whisper转写会议",
+            "哪个会议转写模型支持的语言最多"
           ],
-          "title" : "Apple会后转写引擎（即将推出）",
+          "title" : "Whisper",
           "words" : [
 
           ]

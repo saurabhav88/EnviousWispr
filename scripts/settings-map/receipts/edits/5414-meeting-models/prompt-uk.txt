@@ -1,0 +1,194 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "uk".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "uk":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "uk" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "uk" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "uk",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "використовувати Parakeet для розшифрування зустрічей"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "uk",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "розшифрування зустрічей за допомогою Cohere Large"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "uk",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "як вибрати Cohere Small для розшифрування зустрічей"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "uk",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "використовувати Whisper для розшифрування зустрічей"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "uk",
+  "title": "змінити",
+  "words": [],
+  "phrases": [
+   "відкрити вибір рушія для повної стенограми зустрічі в EnviousMeet"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "uk", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "uk",
+  "title": "Apple",
+  "words": [],
+  "phrases": [
+   "Apple для повної стенограми зустрічі в EnviousMeet",
+   "Apple для транскрибування зустрічей ще недоступний"
+  ]
+ }
+}
+
+Sibling blocks in "uk" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "uk",
+  "title": "модель транскрибування",
+  "words": [],
+  "phrases": [
+   "змінити модель для повної стенограми після зустрічі"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "uk",
+  "title": "мова стенограми",
+  "words": [],
+  "phrases": [
+   "змінити мову повної стенограми після завершення зустрічі",
+   "автоматично визначати мову стенограми зустрічі",
+   "увімкнути автоматичне визначення мови повної стенограми зустрічі",
+   "вимкнути автовизначення мови стенограми в EnviousMeet"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "uk",
+  "title": "показувати слова, поки ви говорите в EnviousMeet",
+  "words": [],
+  "phrases": [
+   "вибрати рушій для показу тексту під час запису зустрічі",
+   "вибрати Apple або Universal для попереднього перегляду тексту зустрічі в EnviousMeet"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "uk",
+  "title": "змінити",
+  "words": [],
+  "phrases": [
+   "відкрити вибір рушія для тексту зустрічі наживо в EnviousMeet"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "uk",
+  "title": "змінити",
+  "words": [],
+  "phrases": [
+   "вибрати інший рушій для підсумків зустрічей",
+   "відкрити вибір рушія підсумовування зустрічей"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "uk",
+  "title": "Модель розпізнавання мовлення",
+  "words": [
+   "модель диктування",
+   "рушій розпізнавання"
+  ],
+  "phrases": [
+   "де подивитися список моделей для диктування"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "uk",
+  "title": "Змінити модель диктування",
+  "words": [],
+  "phrases": [
+   "перемкнути диктування на іншу модель розпізнавання"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "uk",
+  "title": "Parakeet Ultra",
+  "words": [
+   "найшвидша модель",
+   "ANE диктування"
+  ],
+  "phrases": [
+   "вибрати Parakeet для диктування",
+   "диктувати через Apple Neural Engine",
+   "яка модель найшвидше розпізнає мовлення"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "uk",
+  "title": "Cohere Large",
+  "words": [
+   "точність розпізнавання"
+  ],
+  "phrases": [
+   "найточніша модель для диктування",
+   "вибрати Cohere Large для диктування"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "uk",
+  "title": "Cohere Small",
+  "words": [
+   "найменша модель"
+  ],
+  "phrases": [
+   "як вибрати Cohere Small для диктування",
+   "яка модель для диктування займає найменше місця"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "uk",
+  "title": "Whisper",
+  "words": [
+   "99 мов",
+   "найбільше мов",
+   "Turbo диктування",
+   "GPU диктування",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "вибрати Whisper для диктування",
+   "яка модель підтримує найбільше мов"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "uk", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "sk",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "prepis stretnutí pomocou modelu Parakeet Ultra",
+      "najrýchlejší model na prepis stretnutí"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "sk",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "prepis stretnutí pomocou Cohere Large",
+      "najpresnejší model na prepis stretnutí"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "sk",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "ako nastaviť Cohere Small na prepis stretnutí",
+      "ktorý model na prepis stretnutí zaberá najmenej miesta"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "sk",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "použiť Whisper na prepis stretnutí",
+      "ktorý model na prepis stretnutí podporuje najviac jazykov"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "sk",
+    "title": "zmeniť",
+    "words": [],
+    "phrases": [
+      "otvoriť výber modelu na úplný prepis stretnutia v EnviousMeet"
+    ]
+  }
+}

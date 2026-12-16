@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "da",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "brug Parakeet til at transskribere møder",
+      "hurtigste model til transskription efter mødet"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "da",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "brug Cohere Large til mødetransskription",
+      "mest præcise model til mødetransskription"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "da",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "vælg Cohere Small til at transskribere møder",
+      "model til mødetransskription med den mindste download"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "da",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "brug Whisper til at transskribere møder",
+      "model til mødetransskription med flest sprog"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "da",
+    "title": "skift",
+    "words": [],
+    "phrases": [
+      "vis alle modeller til transskription efter mødet i EnviousMeet"
+    ]
+  }
+}

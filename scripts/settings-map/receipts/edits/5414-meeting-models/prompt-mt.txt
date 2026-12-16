@@ -1,0 +1,196 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "mt".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "mt":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "mt" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "mt" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "mt",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "uża Parakeet biex tittraskrivi l-laqgħat"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "mt",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "uża Cohere Large biex tittraskrivi l-laqgħat"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "mt",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "uża Cohere Small biex tittraskrivi l-laqgħat"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "mt",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "uża Whisper biex tittraskrivi l-laqgħat"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "mt",
+  "title": "ibdel",
+  "words": [],
+  "phrases": [
+   "iftaħ l-għażliet tal-magna għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "mt", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "mt",
+  "title": "Apple",
+  "words": [],
+  "phrases": [
+   "Apple għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet għadha mhix disponibbli"
+  ]
+ }
+}
+
+Sibling blocks in "mt" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "mt",
+  "title": "mudell ta’ traskrizzjoni",
+  "words": [],
+  "phrases": [
+   "mudell għal traskrizzjoni sħiħa wara laqgħa"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "mt",
+  "title": "lingwa tat-traskrizzjoni",
+  "words": [],
+  "phrases": [
+   "ibdel il-lingwa tat-traskrizzjoni sħiħa wara l-laqgħa",
+   "lingwa tat-test sħiħ wara l-laqgħa",
+   "agħraf il-lingwa awtomatikament għat-traskrizzjoni sħiħa wara l-laqgħa",
+   "itfi l-għarfien awtomatiku tal-lingwa għat-traskrizzjoni tal-laqgħa"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "mt",
+  "title": "“uri l-kliem waqt li titkellem” għal-laqgħat f'EnviousMeet",
+  "words": [
+   "traskrizzjoni diretta tal-laqgħa"
+  ],
+  "phrases": [
+   "agħżel il-magna li turi l-kliem waqt laqgħa f'EnviousMeet",
+   "agħżel Apple jew Universal għall-preview dirett tal-laqgħa"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "mt",
+  "title": "ibdel",
+  "words": [],
+  "phrases": [
+   "iftaħ l-għażliet tal-magna għat-traskrizzjoni diretta tal-laqgħa f'EnviousMeet"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "mt",
+  "title": "ibdel",
+  "words": [],
+  "phrases": [
+   "ibdel l-AI għas-sommarji tal-laqgħat"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "mt",
+  "title": "mudell tad-diskors",
+  "words": [
+   "mudell tad-dettatura",
+   "magna tat-traskrizzjoni",
+   "lista tal-mudelli"
+  ],
+  "phrases": [
+   "fejn nara l-mudelli kollha tad-dettatura"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "mt",
+  "title": "Ibdel il-magna tad-dettatura",
+  "words": [
+   "ibdel magna tad-dettatura"
+  ],
+  "phrases": [
+   "aqleb għal mudell ieħor tad-dettatura"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "mt",
+  "title": "Parakeet Ultra",
+  "words": [
+   "l-aktar mudell mgħaġġel",
+   "ANE"
+  ],
+  "phrases": [
+   "uża Parakeet għad-dettatura",
+   "agħżel il-mudell tad-dettatura li juża l-Apple Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "mt",
+  "title": "Cohere Large",
+  "words": [
+   "preċiżjoni"
+  ],
+  "phrases": [
+   "l-aktar mudell preċiż għad-dettatura",
+   "agħżel Cohere Large għad-dettatura"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "mt",
+  "title": "Cohere Small",
+  "words": [
+   "l-iżgħar mudell"
+  ],
+  "phrases": [
+   "kif nagħżel Cohere Small għad-dettatura",
+   "liema hu l-iżgħar mudell għad-dettatura"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "mt",
+  "title": "Whisper",
+  "words": [
+   "l-aktar lingwi",
+   "99 lingwa",
+   "Turbo dettatura",
+   "GPU dettatura",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "uża Whisper għad-dettatura",
+   "liema mudell tad-dettatura jaħdem bl-aktar lingwi"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "mt", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

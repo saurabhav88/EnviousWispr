@@ -1,0 +1,43 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "Parakeet für das Transkript nach dem Meeting nutzen",
+      "schnellstes Modell für Meeting-Transkripte"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "Meetings mit Cohere Large transkribieren",
+      "genauestes Modell für Meeting-Transkripte"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "Cohere Small für Meeting-Transkripte wählen",
+      "Modell mit dem kleinsten Download für Meeting-Transkripte"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "Whisper für das Transkript nach dem Meeting nutzen",
+      "Modell mit den meisten Sprachen für Meeting-Transkripte",
+      "Whisper Large v3 Turbo für Meeting-Transkripte"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "de",
+    "words": [],
+    "phrases": [
+      "Modellauswahl für Meeting-Transkripte öffnen",
+      "Liste der Engines für Meeting-Transkripte öffnen"
+    ]
+  }
+}

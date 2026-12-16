@@ -1,0 +1,47 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "nl",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "Parakeet gebruiken om vergaderingen uit te schrijven",
+      "snelste model om vergaderingen uit te schrijven"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "nl",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "vergaderingen uitschrijven met Cohere Large",
+      "nauwkeurigste model om vergaderingen uit te schrijven"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "nl",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "gebruik Cohere Small om vergaderingen uit te schrijven",
+      "welk model voor vergadertranscriptie heeft de kleinste download"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "nl",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "Whisper gebruiken om vergaderingen uit te schrijven",
+      "welk model ondersteunt de meeste talen voor vergadertranscriptie"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "nl",
+    "title": "wijzigen",
+    "words": [],
+    "phrases": [
+      "lijst met modellen voor volledige vergadertranscripten openen",
+      "lijst met engines voor volledige vergadertranscripten openen"
+    ]
+  }
+}

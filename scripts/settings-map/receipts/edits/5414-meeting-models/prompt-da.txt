@@ -1,0 +1,198 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "da".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "da":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "da" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "da" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "da",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "brug Parakeet til at transskribere møder"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "da",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "brug Cohere Large til mødetransskription"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "da",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "vælg Cohere Small til at transskribere møder"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "da",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "brug Whisper til at transskribere møder"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "da",
+  "title": "skift motor til mødets fulde transskription",
+  "words": [],
+  "phrases": [
+   "vis valgmulighederne for motor til den fulde transskription efter mødet i EnviousMeet"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "da", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "da",
+  "title": "Apple",
+  "words": [],
+  "phrases": [
+   "Apple til mødets fulde transskription i EnviousMeet kommer snart"
+  ]
+ }
+}
+
+Sibling blocks in "da" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "da",
+  "title": "transskriptionsmodel",
+  "words": [],
+  "phrases": [
+   "vælg model til transskription efter mødet"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "da",
+  "title": "sprog for transskription",
+  "words": [],
+  "phrases": [
+   "vælg sprog for den fulde transskription efter mødet",
+   "registrér automatisk sproget til mødets fulde transskription",
+   "slå automatisk sproggenkendelse til for transskriptionen efter mødet",
+   "lad EnviousMeet genkende sproget automatisk i den fulde transskription"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "da",
+  "title": "vis ord mens du taler i EnviousMeet",
+  "words": [
+   "livetekst til møder",
+   "livetransskription af møder"
+  ],
+  "phrases": [
+   "indstillinger for livevisning i EnviousMeet",
+   "motor og sprog til mødets livevisning"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "da",
+  "title": "skift motor til “vis ord mens du taler” i EnviousMeet",
+  "words": [],
+  "phrases": [
+   "åbn motorvalget til livevisning i EnviousMeet"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "da",
+  "title": "skift opsummeringsmotor",
+  "words": [],
+  "phrases": [
+   "skift AI til mødereferater",
+   "vis valgmulighederne for motor til mødeopsummeringer"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "da",
+  "title": "Model til diktering",
+  "words": [
+   "dikteringsmodel",
+   "talemodel",
+   "transskriptionsmotor"
+  ],
+  "phrases": [
+   "hvilken model bruger appen til min diktering",
+   "vis alle modeller til diktering"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "da",
+  "title": "Skift dikteringsmodel",
+  "words": [],
+  "phrases": [
+   "skift til en anden model til diktering"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "da",
+  "title": "Parakeet Ultra",
+  "words": [
+   "hurtigste dikteringsmodel",
+   "Apple Neural Engine"
+  ],
+  "phrases": [
+   "brug Parakeet til min diktering",
+   "vælg dikteringsmodellen der bruger Apple Neural Engine",
+   "hvilken dikteringsmodel er hurtigst"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "da",
+  "title": "Cohere Large",
+  "words": [
+   "præcision"
+  ],
+  "phrases": [
+   "mest præcise model til diktering",
+   "brug Cohere Large til diktering"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "da",
+  "title": "Cohere Small",
+  "words": [
+   "mindste model"
+  ],
+  "phrases": [
+   "vælg Cohere Small til diktering",
+   "hvilken dikteringsmodel fylder mindst"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "da",
+  "title": "Whisper",
+  "words": [
+   "flest sprog",
+   "99 sprog",
+   "Turbo diktering",
+   "GPU diktering",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "brug Whisper til min diktering",
+   "hvilken dikteringsmodel understøtter flest sprog"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "da", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

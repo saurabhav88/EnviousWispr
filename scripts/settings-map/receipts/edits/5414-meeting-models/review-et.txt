@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "et",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "koosolekute transkribeerimine Parakeet Ultraga",
+      "kõige kiirem mudel koosolekute transkribeerimiseks"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "et",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "koosolekute transkribeerimine Cohere Large’iga",
+      "kõige täpsem mudel koosolekute transkribeerimiseks"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "et",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "koosolekute transkribeerimine Cohere Smalliga",
+      "väikseima allalaadimismahuga mudel koosolekute transkribeerimiseks"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "et",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "kasuta koosolekute transkribeerimiseks Whisperit",
+      "milline koosolekute transkriptsioonimudel toetab kõige rohkem keeli"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "et",
+    "title": "muuda",
+    "words": [],
+    "phrases": [
+      "ava koosoleku lõpliku transkriptsiooni mudelite valik"
+    ]
+  }
+}

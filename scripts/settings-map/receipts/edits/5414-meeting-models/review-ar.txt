@@ -1,0 +1,47 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "ar",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "استخدام Parakeet لتفريغ الاجتماعات",
+      "أسرع نموذج لتفريغ الاجتماعات بعد انتهائها"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "ar",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "تحويل تسجيل الاجتماع إلى نص باستخدام Cohere Large",
+      "أدق نموذج لتفريغ الاجتماعات"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "ar",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "اختيار Cohere Small لتفريغ الاجتماع بعد انتهائه",
+      "نموذج تفريغ الاجتماعات بأصغر حجم تنزيل"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "ar",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "استخدام Whisper لتفريغ الاجتماعات",
+      "نموذج تفريغ الاجتماعات الذي يدعم أكبر عدد من اللغات"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "ar",
+    "title": "تغيير",
+    "words": [],
+    "phrases": [
+      "فتح قائمة نماذج تفريغ الاجتماع بعد انتهائه في EnviousMeet",
+      "عرض خيارات محرك تفريغ الاجتماعات"
+    ]
+  }
+}

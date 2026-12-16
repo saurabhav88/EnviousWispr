@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "ro",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "folosește Parakeet Ultra pentru transcrierea ședințelor",
+      "care e cel mai rapid model pentru transcrierea ședințelor"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "ro",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "transcrierea ședințelor cu Cohere Large",
+      "care e cel mai precis model pentru transcrierea ședințelor"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "ro",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "cum aleg Cohere Small pentru transcrierea ședințelor",
+      "ce model pentru transcrierea ședințelor consumă cele mai puține date la descărcare"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "ro",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "folosește Whisper pentru transcrierea ședințelor",
+      "ce model poate transcrie ședințe în cele mai multe limbi"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "ro",
+    "title": "schimbă",
+    "words": [],
+    "phrases": [
+      "arată lista de modele pentru transcrierea completă de după întâlnire în EnviousMeet"
+    ]
+  }
+}

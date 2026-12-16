@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "sv",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "använd Parakeet Ultra för att transkribera möten i efterhand",
+      "snabbaste modellen för att transkribera möten"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "sv",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "använd Cohere Large för att transkribera möten",
+      "mest träffsäkra modellen för att transkribera möten"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "sv",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "använd Cohere Small för att transkribera möten",
+      "minsta modellen att ladda ner för att transkribera möten"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "sv",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "använd Whisper för att transkribera möten i efterhand",
+      "modell som kan transkribera möten på flest språk"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "sv",
+    "title": "ändra",
+    "words": [],
+    "phrases": [
+      "öppna listan över modeller för transkribering efter mötet i EnviousMeet"
+    ]
+  }
+}

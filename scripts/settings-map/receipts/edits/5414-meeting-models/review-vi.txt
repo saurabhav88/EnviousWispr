@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "vi",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "dùng Parakeet để tạo bản chép lời sau khi cuộc họp kết thúc",
+      "mô hình chép lời sau cuộc họp nhanh nhất"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "vi",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "dùng Cohere Large để chuyển ghi âm cuộc họp thành văn bản",
+      "mô hình chép lời sau cuộc họp chính xác nhất"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "vi",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "dùng Cohere Small để chuyển ghi âm cuộc họp thành văn bản",
+      "mô hình chép lời sau cuộc họp nào tải về nhẹ nhất"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "vi",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "dùng Whisper để chép lời cuộc họp",
+      "mô hình chép lời sau cuộc họp hỗ trợ nhiều ngôn ngữ nhất"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "vi",
+    "title": "đổi",
+    "words": [],
+    "phrases": [
+      "mở danh sách mô hình tạo bản chép lời sau cuộc họp trong EnviousMeet"
+    ]
+  }
+}

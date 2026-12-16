@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "pl",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "użyj Parakeet do transkrypcji spotkań",
+      "najszybszy model do transkrypcji spotkań"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "pl",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "transkrypcja spotkań za pomocą Cohere Large",
+      "najdokładniejszy model do transkrypcji spotkań"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "pl",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "jak ustawić Cohere Small do transkrypcji spotkań",
+      "najmniejszy model do transkrypcji spotkań"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "pl",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "użyj Whisper do transkrypcji spotkań",
+      "który model do transkrypcji spotkań obsługuje najwięcej języków"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "pl",
+    "title": "zmień",
+    "words": [],
+    "phrases": [
+      "pokaż listę modeli do pełnej transkrypcji po spotkaniu w EnviousMeet"
+    ]
+  }
+}

@@ -1,0 +1,200 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "vi".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "vi":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "vi" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "vi" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "vi",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "dùng Parakeet để tạo bản chép lời sau khi cuộc họp kết thúc"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "vi",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "dùng Cohere Large để chuyển ghi âm cuộc họp thành văn bản"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "vi",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "dùng Cohere Small để chuyển cuộc họp thành văn bản"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "vi",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "dùng Whisper để chép lời cuộc họp"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "vi",
+  "title": "đổi công cụ tạo bản chép lời sau cuộc họp",
+  "words": [],
+  "phrases": [
+   "mở danh sách công cụ tạo bản chép lời sau cuộc họp trong EnviousMeet"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "vi", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "vi",
+  "title": "Apple cho bản chép lời sau cuộc họp",
+  "words": [],
+  "phrases": [
+   "Apple để tạo bản chép lời sau cuộc họp trong EnviousMeet sắp ra mắt",
+   "công cụ Apple cho bản chép lời sau cuộc họp chưa chọn được"
+  ]
+ }
+}
+
+Sibling blocks in "vi" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "vi",
+  "title": "mô hình chép lời cuộc họp",
+  "words": [],
+  "phrases": [
+   "đổi mô hình chép lời cuộc họp"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "vi",
+  "title": "ngôn ngữ bản chép lời",
+  "words": [],
+  "phrases": [
+   "đổi ngôn ngữ bản chép lời cuộc họp",
+   "ngôn ngữ bản chép lời đầy đủ sau cuộc họp",
+   "tự động nhận diện ngôn ngữ cho bản chép lời cuộc họp",
+   "chép lời sau cuộc họp mà không cần chọn ngôn ngữ"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "vi",
+  "title": "hiện chữ khi đang nói trong EnviousMeet",
+  "words": [
+   "chép lời trực tiếp cuộc họp"
+  ],
+  "phrases": [
+   "cài đặt hiện chữ khi đang ghi âm cuộc họp",
+   "công cụ và ngôn ngữ hiện chữ khi đang nói trong EnviousMeet"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "vi",
+  "title": "đổi công cụ cho “hiện chữ khi đang nói” trong EnviousMeet",
+  "words": [],
+  "phrases": [
+   "chọn Apple hoặc Universal để hiện chữ khi đang ghi âm cuộc họp",
+   "mở danh sách công cụ hiện chữ khi đang nói trong EnviousMeet"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "vi",
+  "title": "đổi công cụ tóm tắt cuộc họp",
+  "words": [],
+  "phrases": [
+   "chọn công cụ khác để tóm tắt cuộc họp",
+   "mở danh sách công cụ tóm tắt cuộc họp"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "vi",
+  "title": "Mô hình nhận dạng giọng nói",
+  "words": [
+   "model nhận dạng",
+   "engine nhận dạng"
+  ],
+  "phrases": [
+   "xem danh sách các mô hình nhận dạng giọng nói",
+   "xem đang dùng mô hình nào để nhập bằng giọng nói"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "vi",
+  "title": "Đổi mô hình nhận dạng",
+  "words": [
+   "đổi model nhận dạng"
+  ],
+  "phrases": [
+   "đổi mô hình nhận dạng cho lần ghi âm tiếp theo"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "vi",
+  "title": "Parakeet Ultra",
+  "words": [
+   "nhanh nhất",
+   "ANE"
+  ],
+  "phrases": [
+   "dùng Parakeet để nhập văn bản bằng giọng nói",
+   "chọn mô hình nhập giọng nói nhanh nhất",
+   "chọn mô hình nhập giọng nói dùng Apple Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "vi",
+  "title": "Cohere Large",
+  "words": [
+   "chính xác nhất"
+  ],
+  "phrases": [
+   "mô hình nhập liệu bằng giọng nói chính xác nhất",
+   "chọn Cohere Large để nhập bằng giọng nói"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "vi",
+  "title": "Cohere Small",
+  "words": [
+   "mô hình nhỏ nhất"
+  ],
+  "phrases": [
+   "chọn Cohere Small để nhập văn bản bằng giọng nói",
+   "mô hình nhập giọng nói nào tải về nhẹ nhất"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "vi",
+  "title": "Whisper",
+  "words": [
+   "nhiều ngôn ngữ nhất",
+   "99 ngôn ngữ",
+   "Turbo nhập giọng nói",
+   "GPU nhập giọng nói",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "dùng Whisper để nhập văn bản bằng giọng nói",
+   "mô hình nhập giọng nói nào hỗ trợ nhiều ngôn ngữ nhất"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "vi", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

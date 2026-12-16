@@ -1,225 +1,258 @@
 {
-  "id": "meetingTranscriptEngine.whisper",
-  "blocks": {
-    "ar": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "استخدام Whisper لتفريغ الاجتماعات"
-      ]
-    },
-    "bg": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "използвай Whisper за транскрипция на срещи"
-      ]
-    },
-    "cs": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "použít Whisper pro přepis schůzek"
-      ]
-    },
-    "da": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "brug Whisper til at transskribere møder"
-      ]
-    },
-    "de": {
-      "words": [],
-      "phrases": [
-        "Whisper für das Transkript nach dem Meeting nutzen"
-      ]
-    },
-    "el": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων"
-      ]
-    },
-    "en": {
-      "words": [],
-      "phrases": [
-        "use Whisper for meeting transcripts"
-      ]
-    },
-    "es": {
-      "words": [],
-      "phrases": [
-        "usar Whisper para transcribir reuniones"
-      ]
-    },
-    "et": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "kasuta koosolekute transkribeerimiseks Whisperit"
-      ]
-    },
-    "fi": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "käytä Whisperiä kokouksen lopulliseen litterointiin"
-      ]
-    },
-    "fr": {
-      "words": [],
-      "phrases": [
-        "utiliser Whisper pour transcrire les réunions"
-      ]
-    },
-    "hi": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें"
-      ]
-    },
-    "hr": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "koristi Whisper za transkripciju sastanaka"
-      ]
-    },
-    "hu": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "Whisper használata megbeszélések átírásához"
-      ]
-    },
-    "it": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "usare Whisper per trascrivere le riunioni"
-      ]
-    },
-    "ja": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "会議の文字起こしにWhisperを使う"
-      ]
-    },
-    "ko": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "회의 전사에 Whisper 사용"
-      ]
-    },
-    "lt": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "naudoti Whisper susitikimams transkribuoti"
-      ]
-    },
-    "lv": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "izmantot Whisper sapulču transkripcijai"
-      ]
-    },
-    "mt": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "uża Whisper biex tittraskrivi l-laqgħat"
-      ]
-    },
-    "nl": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "Whisper gebruiken om vergaderingen uit te schrijven"
-      ]
-    },
-    "pl": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "użyj Whisper do transkrypcji spotkań"
-      ]
-    },
-    "pt": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "usar Whisper para transcrever reuniões"
-      ]
-    },
-    "ro": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "folosește Whisper pentru transcrierea ședințelor"
-      ]
-    },
-    "ru": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "использовать Whisper для полной расшифровки встреч после их завершения"
-      ]
-    },
-    "sk": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "použiť Whisper na prepis stretnutí"
-      ]
-    },
-    "sl": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "uporabi Whisper za prepis sestankov"
-      ]
-    },
-    "sv": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "använd Whisper för att transkribera möten i efterhand"
-      ]
-    },
-    "tr": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "toplantı bittikten sonra dökümü oluşturmak için Whisper kullan"
-      ]
-    },
-    "uk": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "використовувати Whisper для розшифрування зустрічей"
-      ]
-    },
-    "vi": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "dùng Whisper để chép lời cuộc họp"
-      ]
-    },
-    "zh": {
-      "title": "Whisper Large v3 Turbo",
-      "words": [],
-      "phrases": [
-        "用Whisper转写会议"
-      ]
-    }
+ "id": "meetingTranscriptEngine.whisper",
+ "blocks": {
+  "ar": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "استخدام Whisper لتفريغ الاجتماعات",
+    "نموذج تفريغ الاجتماعات الذي يدعم أكبر عدد من اللغات"
+   ]
+  },
+  "bg": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "използвай Whisper за транскрипция на срещи",
+    "Whisper за транскрипция на срещи на 99 езика"
+   ]
+  },
+  "cs": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "použít Whisper pro přepis schůzek",
+    "který model umí přepisovat schůzky v nejvíc jazycích"
+   ]
+  },
+  "da": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "brug Whisper til at transskribere møder",
+    "model til mødetransskription med flest sprog"
+   ]
+  },
+  "de": {
+   "words": [],
+   "phrases": [
+    "Whisper für das Transkript nach dem Meeting nutzen",
+    "Modell mit den meisten Sprachen für Meeting-Transkripte",
+    "Whisper Large v3 Turbo für Meeting-Transkripte"
+   ]
+  },
+  "el": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων",
+    "ποιο μοντέλο για απομαγνητοφώνηση συναντήσεων υποστηρίζει τις περισσότερες γλώσσες"
+   ]
+  },
+  "en": {
+   "words": [],
+   "phrases": [
+    "use Whisper for meeting transcripts",
+    "which meeting transcription model supports the most languages"
+   ]
+  },
+  "es": {
+   "words": [],
+   "phrases": [
+    "usar Whisper para transcribir reuniones",
+    "modelo que admite más idiomas para transcribir reuniones"
+   ]
+  },
+  "et": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "kasuta koosolekute transkribeerimiseks Whisperit",
+    "milline koosolekute transkriptsioonimudel toetab kõige rohkem keeli"
+   ]
+  },
+  "fi": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "käytä Whisperiä kokouksen lopulliseen litterointiin",
+    "mikä kokousten litterointimalli tukee eniten kieliä"
+   ]
+  },
+  "fr": {
+   "words": [],
+   "phrases": [
+    "utiliser Whisper pour transcrire les réunions",
+    "quel modèle prend en charge le plus de langues pour transcrire les réunions"
+   ]
+  },
+  "hi": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें",
+    "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे ज़्यादा भाषाओं वाला मॉडल"
+   ]
+  },
+  "hr": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "koristi Whisper za transkripciju sastanaka",
+    "koji model za prijepis sastanaka podržava najviše jezika"
+   ]
+  },
+  "hu": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "Whisper használata megbeszélések átírásához",
+    "melyik modell tud a legtöbb nyelven átiratot készíteni a megbeszélésekről"
+   ]
+  },
+  "it": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "usare Whisper per trascrivere le riunioni",
+    "quale modello supporta più lingue per trascrivere le riunioni"
+   ]
+  },
+  "ja": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "会議の文字起こしにWhisperを使う",
+    "会議後の文字起こしで対応言語が一番多いモデル"
+   ]
+  },
+  "ko": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "Whisper로 회의 녹취록 만들기",
+    "지원 언어가 가장 많은 회의 녹취록 모델"
+   ]
+  },
+  "lt": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "naudoti Whisper susitikimams transkribuoti",
+    "kuris susitikimų transkripcijos modelis palaiko daugiausia kalbų"
+   ]
+  },
+  "lv": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "izmantot Whisper sapulču transkripcijai",
+    "kurš sapulču transkripcijas modelis atbalsta visvairāk valodu"
+   ]
+  },
+  "mt": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "uża Whisper biex tittraskrivi l-laqgħat",
+    "liema mudell jista’ jittraskrivi l-laqgħat bl-aktar lingwi"
+   ]
+  },
+  "nl": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "Whisper gebruiken om vergaderingen uit te schrijven",
+    "welk model ondersteunt de meeste talen voor vergadertranscriptie"
+   ]
+  },
+  "pl": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "użyj Whisper do transkrypcji spotkań",
+    "który model do transkrypcji spotkań obsługuje najwięcej języków"
+   ]
+  },
+  "pt": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "usar Whisper para transcrever reuniões",
+    "modelo que transcreve reuniões em mais idiomas"
+   ]
+  },
+  "ro": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "folosește Whisper pentru transcrierea ședințelor",
+    "ce model poate transcrie ședințe în cele mai multe limbi"
+   ]
+  },
+  "ru": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "расшифровка встреч с Whisper",
+    "какая модель для расшифровки встреч поддерживает больше всего языков"
+   ]
+  },
+  "sk": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "použiť Whisper na prepis stretnutí",
+    "ktorý model na prepis stretnutí podporuje najviac jazykov"
+   ]
+  },
+  "sl": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "uporabi Whisper za prepis sestankov",
+    "kateri model za prepis sestankov podpira največ jezikov"
+   ]
+  },
+  "sv": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "använd Whisper för att transkribera möten i efterhand",
+    "modell som kan transkribera möten på flest språk"
+   ]
+  },
+  "tr": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "Whisper ile toplantıyı sonradan yazıya dökme",
+    "toplantı dökümü için en çok dili destekleyen model hangisi"
+   ]
+  },
+  "uk": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "використовувати Whisper для розшифрування зустрічей",
+    "яка модель для розшифрування зустрічей підтримує найбільше мов"
+   ]
+  },
+  "vi": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "dùng Whisper để chép lời cuộc họp",
+    "mô hình chép lời sau cuộc họp hỗ trợ nhiều ngôn ngữ nhất"
+   ]
+  },
+  "zh": {
+   "title": "Whisper",
+   "words": [],
+   "phrases": [
+    "用Whisper转写会议",
+    "哪个会议转写模型支持的语言最多"
+   ]
   }
+ }
 }

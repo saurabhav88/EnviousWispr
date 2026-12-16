@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "ru",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "расшифровка встреч с Parakeet Ultra",
+      "самая быстрая модель для расшифровки встреч"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "ru",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "расшифровка встреч с помощью Cohere Large",
+      "самая точная модель для расшифровки встреч"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "ru",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "как выбрать Cohere Small для расшифровки встреч",
+      "какая модель для расшифровки встреч весит меньше всего"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "ru",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "расшифровка встреч с Whisper",
+      "какая модель для расшифровки встреч поддерживает больше всего языков"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "ru",
+    "title": "изменить",
+    "words": [],
+    "phrases": [
+      "открыть список моделей для полной расшифровки после встречи"
+    ]
+  }
+}

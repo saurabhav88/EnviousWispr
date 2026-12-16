@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "lt",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "naudoti Parakeet susitikimų transkripcijai",
+      "greičiausias modelis susitikimams transkribuoti"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "lt",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "susitikimų transkribavimas su Cohere Large",
+      "tiksliausias modelis susitikimams transkribuoti"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "lt",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "kaip pasirinkti Cohere Small susitikimams transkribuoti",
+      "mažiausias atsisiunčiamas modelis susitikimams transkribuoti"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "lt",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "naudoti Whisper susitikimams transkribuoti",
+      "kuris susitikimų transkripcijos modelis palaiko daugiausia kalbų"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "lt",
+    "title": "keisti",
+    "words": [],
+    "phrases": [
+      "atidaryti modelių sąrašą visam susitikimo įrašui transkribuoti"
+    ]
+  }
+}

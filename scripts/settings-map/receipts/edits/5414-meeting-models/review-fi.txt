@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "fi",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "käytä Parakeet Ultraa kokouksen litterointiin",
+      "nopein malli kokousten litterointiin"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "fi",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "kokousten litterointi Cohere Large -mallilla",
+      "tarkin malli kokousten litterointiin"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "fi",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "valitse Cohere Small kokousten litterointiin",
+      "minkä kokousten litterointimallin lataus on pienin"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "fi",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "käytä Whisperiä kokouksen lopulliseen litterointiin",
+      "mikä kokousten litterointimalli tukee eniten kieliä"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "fi",
+    "title": "vaihda",
+    "words": [],
+    "phrases": [
+      "näytä kaikki kokouksen jälkeen käytettävät litterointimallit"
+    ]
+  }
+}
