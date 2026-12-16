@@ -184,7 +184,7 @@ final class SpeechModelLibrary {
   /// The set of engines installed now, each read fresh when unknown.
   func freshInstalledEngines() async -> Set<ASRBackendType> {
     var installed: Set<ASRBackendType> = []
-    for engine in [ASRBackendType.parakeet, .whisper] where await freshInstalled(engine) {
+    for engine in SpeechModelID.families where await freshInstalled(engine) {
       installed.insert(engine)
     }
     return installed

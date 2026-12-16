@@ -16,13 +16,6 @@ import Foundation
 // R1-R6); the enum cases here ARE that vocabulary. No sentence in this file
 // invents a disposition outside it.
 
-/// What the coordinator hands over per transition. Kept minimal so the
-/// coordinator's own file gains no import and no collaborator.
-enum OtherAudioBackend: Hashable, Sendable {
-  case parakeet
-  case whisper
-}
-
 /// The take-level facts the telemetry sink receives once, when the hold's
 /// restore has run. Every field is shape, never content; a timing whose
 /// operation did not execute is nil and stays absent on the wire.
@@ -108,7 +101,7 @@ final class OtherAudioHold {
 
   private struct Live {
     var record: OtherAudioHoldRecord
-    var backend: OtherAudioBackend
+    var backend: ASRBackendType
     var transport: String
     var takeID: String?
     var applyTask: Task<Void, Never>?
@@ -137,7 +130,7 @@ final class OtherAudioHold {
   }
 
   private struct DeferredBegin {
-    let backend: OtherAudioBackend
+    let backend: ASRBackendType
     let mode: OtherAudioWhileDictating
     let startDelay: TimeInterval
     let startCueSettled: (@Sendable () async -> Void)?
@@ -270,7 +263,7 @@ final class OtherAudioHold {
   /// Call on every `PipelineState` transition for one backend, BEFORE the sound
   /// cue's own `handle`.
   func handle(
-    _ state: PipelineState, backend: OtherAudioBackend,
+    _ state: PipelineState, backend: ASRBackendType,
     mode: OtherAudioWhileDictating, startDelay: TimeInterval,
     startCueSettled: (@Sendable () async -> Void)? = nil,
     takeID: String? = nil
@@ -312,7 +305,7 @@ final class OtherAudioHold {
   // MARK: - Begin (P1, P2 at selection time)
 
   private func begin(
-    mode: OtherAudioWhileDictating, backend: OtherAudioBackend, startDelay: TimeInterval,
+    mode: OtherAudioWhileDictating, backend: ASRBackendType, startDelay: TimeInterval,
     startCueSettled: (@Sendable () async -> Void)?,
     takeID: String?
   ) {
@@ -489,7 +482,7 @@ final class OtherAudioHold {
   /// `Pause music` with no readable output device: the same record-first
   /// shape with an empty device snapshot (no property will ever be applied, so
   /// nothing is restored against it) and transport `none`.
-  private func beginMediaOnly(backend: OtherAudioBackend, takeID: String?) {
+  private func beginMediaOnly(backend: ASRBackendType, takeID: String?) {
     let mode = OtherAudioWhileDictating.pauseMusic
     let record = OtherAudioHoldRecord(
       id: UUID(), pid: deps.pid, mode: mode.rawValue, createdAt: Date(),

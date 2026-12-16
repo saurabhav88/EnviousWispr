@@ -169,18 +169,21 @@ public struct DefaultPromptPlanner: PromptPlanning {
     // Parakeet: force legacy (English-centric) behavior regardless of any
     // language detection that may have leaked into the input. Parakeet
     // never runs the LID stack, but a caller bug could still populate it.
-    if input.backend == .parakeet {
+    switch input.backend {
+    case .parakeet:
       return input
-    }
-
-    // Whisper without detection: treat as low confidence. No lexical
-    // injection. Defensive: a future Whisper codepath that forgets the
-    // detector must not silently fall through to the English-centric
-    // legacy prompt and corrupt non-English output.
-    if input.backend == .whisper, input.languageDetection == nil {
-      return input.withPolishVocabulary(
-        PolishVocabulary(terms: [], generation: input.polishVocabulary.generation)
-      )
+    case .whisper:
+      // Whisper without detection: treat as low confidence. No lexical
+      // injection. Defensive: a future Whisper codepath that forgets the
+      // detector must not silently fall through to the English-centric
+      // legacy prompt and corrupt non-English output.
+      if input.languageDetection == nil {
+        return input.withPolishVocabulary(
+          PolishVocabulary(terms: [], generation: input.polishVocabulary.generation)
+        )
+      }
+    case nil:
+      break
     }
 
     guard let detection = input.languageDetection else {

@@ -72,8 +72,7 @@
     // MARK: - Dependencies (concrete manager/pipeline types — DEBUG seams live here)
 
     private let audioCapture: AudioCaptureManager?
-    private let kernelDriver: KernelDictationDriver
-    private let whisperKernelDriver: KernelDictationDriver
+    private let drivers: DictationDriverRoster
     private let activeBackend: () -> ASRBackendType
     /// #1707 Phase 2: DEBUG fault-injection oracle (§11.1/§3.2a-i) — the SOLE
     /// dispatch target for every `*_batch_decode*` command below.
@@ -112,8 +111,7 @@
     /// dependencies reply `ERR no_dependency`.
     init(
       audioCapture: AudioCaptureManager?,
-      kernelDriver: KernelDictationDriver,
-      whisperKernelDriver: KernelDictationDriver,
+      drivers: DictationDriverRoster,
       activeBackend: @escaping () -> ASRBackendType,
       port: UInt16 = 8765,
       batchDecodeFaultController: BatchDecodeFaultController? = nil,
@@ -129,8 +127,7 @@
       self.qualificationChildTrap = qualificationChildTrap
       self.qualificationAction = qualificationAction
       self.audioCapture = audioCapture
-      self.kernelDriver = kernelDriver
-      self.whisperKernelDriver = whisperKernelDriver
+      self.drivers = drivers
       self.activeBackend = activeBackend
       self.port = port
       self.batchDecodeFaultController = batchDecodeFaultController
@@ -343,10 +340,7 @@
         return "OK qualification_armed"
 
       case "force_cancel":
-        switch activeBackend() {
-        case .parakeet: await kernelDriver.forceCancelNow()
-        case .whisper: await whisperKernelDriver.forceCancelNow()
-        }
+        await drivers.driver(for: activeBackend()).forceCancelNow()
         return "OK"
 
       // #2207 Live UAT. Arms a ONE-SHOT readiness-postcondition failure: the
@@ -487,9 +481,11 @@
         return "OK whisper_ready=\(ready)"
 
       case "query_state":
-        let p = kernelDriver.state
-        let w = whisperKernelDriver.state
-        return "OK parakeet=\(p) whisper=\(w) backend=\(activeBackend())"
+        // One `family=state` pair per family in roster order: `parakeet=… whisper=…` as before.
+        let states = drivers.families
+          .map { "\($0.rawValue)=\(drivers.driver(for: $0).state)" }
+          .joined(separator: " ")
+        return "OK \(states) backend=\(activeBackend())"
 
       default:
         // #5354: block_main_ms(N) holds the main thread for N ms (1 to 5000). The

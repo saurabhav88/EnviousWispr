@@ -11,7 +11,12 @@ import EnviousWisprCore
 /// rule the EG-1 upgrade, the word check and the Learn-from-edits judge already follow.
 enum LaunchEngineWarm {
   static func allowed(selectedBackend: ASRBackendType, onboardingState: OnboardingState) -> Bool {
-    selectedBackend == .parakeet && onboardingState == .completed
+    guard onboardingState == .completed else { return false }
+    switch selectedBackend {
+    case .parakeet: return true
+    // Whisper warms through its own setup path, not this one.
+    case .whisper: return false
+    }
   }
 
   /// #4837: whether an admitted Parakeet download loads the engine now. Only for a Mac whose

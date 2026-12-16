@@ -301,7 +301,10 @@ extension OnboardingDownloadOwners {
       },
       cancelSpeech: { engine in speechModels.cancelDownload(engine) },
       clearSpeechBlock: { engine in
-        engine == .parakeet ? modelDelivery.retryParakeetUpgradeIfBlocked() : true
+        switch engine {
+        case .parakeet: modelDelivery.retryParakeetUpgradeIfBlocked()
+        case .whisper: true
+        }
       },
       speechPhase: { engine in
         switch engine {
@@ -344,6 +347,11 @@ extension OnboardingDownloadOwners {
         return false
       },
       // Parakeet's request answers with the attempt's `DeliveryOutcome`; Whisper's only accepts.
-      speechReportsEnd: { $0 == .parakeet })
+      speechReportsEnd: { engine in
+        switch engine {
+        case .parakeet: true
+        case .whisper: false
+        }
+      })
   }
 }

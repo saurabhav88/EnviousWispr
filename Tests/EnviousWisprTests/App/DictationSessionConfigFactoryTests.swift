@@ -35,8 +35,7 @@ struct DictationSessionConfigFactoryTests {
     for source in TriggerSource.allCases {
       let config = DictationSessionConfigFactory.make(
         asrManager: harness.asrManager,
-        kernelDriver: harness.kernelDriver,
-        whisperKernelDriver: harness.whisperKernelDriver,
+        drivers: harness.drivers,
         settings: harness.settings,
         polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
         polishWireModel: harness.settings.effectiveLLMModel,
@@ -57,8 +56,7 @@ struct DictationSessionConfigFactoryTests {
 
     let captured = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -70,8 +68,7 @@ struct DictationSessionConfigFactoryTests {
     harness.settings.smartInsertion = false
     let next = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -95,8 +92,7 @@ struct DictationSessionConfigFactoryTests {
 
     let captured = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -108,8 +104,7 @@ struct DictationSessionConfigFactoryTests {
     harness.settings.silentMicWarnings = false
     let next = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -132,8 +127,7 @@ struct DictationSessionConfigFactoryTests {
     let make = {
       DictationSessionConfigFactory.make(
         asrManager: harness.asrManager,
-        kernelDriver: harness.kernelDriver,
-        whisperKernelDriver: harness.whisperKernelDriver,
+        drivers: harness.drivers,
         settings: harness.settings,
         polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
         polishWireModel: harness.settings.effectiveLLMModel,
@@ -163,8 +157,7 @@ struct DictationSessionConfigFactoryTests {
     harness.settings.translateKeyTarget = .hindi
 
     let config = DictationSessionConfigFactory.make(
-      asrManager: harness.asrManager, kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver, settings: harness.settings,
+      asrManager: harness.asrManager, drivers: harness.drivers, settings: harness.settings,
       polishModel: .singleModel(for: .claude), polishWireModel: "claude-haiku-4-5",
       translationTarget: captured, fixLearnedWords: true, triggerSource: .pttHotkey)
 
@@ -181,8 +174,7 @@ struct DictationSessionConfigFactoryTests {
     harness.settings.englishSpelling = .british
     let config = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -226,8 +218,7 @@ struct DictationSessionConfigFactoryTests {
 
     let captured = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -239,8 +230,7 @@ struct DictationSessionConfigFactoryTests {
     harness.settings.escapeRecoveryEnabled = false
     let next = DictationSessionConfigFactory.make(
       asrManager: harness.asrManager,
-      kernelDriver: harness.kernelDriver,
-      whisperKernelDriver: harness.whisperKernelDriver,
+      drivers: harness.drivers,
       settings: harness.settings,
       polishModel: harness.settings.polishModelID(for: harness.settings.llmProvider),
       polishWireModel: harness.settings.effectiveLLMModel,
@@ -369,8 +359,7 @@ struct DictationSessionConfigFactoryTests {
 @MainActor
 private struct Harness {
   let asrManager: FactoryFakeASRManager
-  let kernelDriver: KernelDictationDriver
-  let whisperKernelDriver: KernelDictationDriver
+  let drivers: DictationDriverRoster
   let settings: SettingsManager
 
   static func make(backend: ASRBackendType) throws -> Harness {
@@ -392,8 +381,7 @@ private struct Harness {
     let settings = SettingsManager()
     return Harness(
       asrManager: asr,
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       settings: settings
     )
   }
@@ -401,8 +389,7 @@ private struct Harness {
   func makeConfig(triggerSource: TriggerSource = .programmatic) -> DictationSessionConfig {
     DictationSessionConfigFactory.make(
       asrManager: asrManager,
-      kernelDriver: kernelDriver,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: drivers,
       settings: settings,
       polishModel: settings.polishModelID(for: settings.llmProvider),
       polishWireModel: settings.effectiveLLMModel,

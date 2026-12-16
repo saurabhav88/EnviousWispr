@@ -42,8 +42,7 @@ struct AudioEventRouterTests {
 
     let router = AudioEventRouter(
       audioCapture: audio,
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisperDriver),
       resolveActiveCaptureBackend: { nil }
     )
 
@@ -66,8 +65,7 @@ struct AudioEventRouterTests {
 
     let router = AudioEventRouter(
       audioCapture: audio,
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisperDriver),
       resolveActiveCaptureBackend: { nil }
     )
 
@@ -125,8 +123,7 @@ struct AudioEventRouterTests {
     // path uses; there is no separate "legacy Parakeet" pipeline to satisfy.
     let router = AudioEventRouter(
       audioCapture: audio,
-      kernelDriver: driver,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: driver, whisper: whisperDriver),
       resolveActiveCaptureBackend: { .parakeet }
     )
 
@@ -187,8 +184,7 @@ struct AudioEventRouterTests {
     var resolverCallCount = 0
     let router = AudioEventRouter(
       audioCapture: audio,
-      kernelDriver: parakeet,
-      whisperKernelDriver: whisperDriver,
+      drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisperDriver),
       resolveActiveCaptureBackend: {
         resolverCallCount += 1
         return nil

@@ -206,10 +206,11 @@ enum DesignPageCaptures {
     let store = TranscriptStore(
       directory: TestTemporaryDirectory.url.appending(path: "ew-design-diagnostics-\(UUID())"))
     let recording = LiveRecordingState(
-      kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(
-        audioCapture: audio, asrManager: asr, store: store),
-      whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(
-        audioCapture: audio, store: store), audioCapture: audio, asrManager: asr)
+      drivers: DictationDriverRoster(
+        parakeet: DictationRuntimeFixtures.makeParakeetDriver(
+          audioCapture: audio, asrManager: asr, store: store),
+        whisper: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)),
+      audioCapture: audio, asrManager: asr)
     let engine = ActiveEngineOperation(
       isLoaded: { false }, load: {}, transcribe: { _, _, _ in throw CancellationError() },
       hardCancel: {})

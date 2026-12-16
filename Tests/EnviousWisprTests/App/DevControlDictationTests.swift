@@ -746,14 +746,14 @@
         telemetry: Harness.NoTelemetry(), log: { _ in }, nowMicros: { 0 }, sleep: { _ in },
         pid: 0, isProcessAlive: { _ in false }))
       let sync = PipelineSettingsSync(
-        kernelDriver: parakeet, whisperKernelDriver: whisper, audioCapture: audio,
+        drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisper), audioCapture: audio,
         asrManager: asr, hotkeyService: hotkey, cloudModelList: { nil }, ollamaRemotenessLookup: { _ in nil })
       let last = LastRecordingResult()
       let lockAccess = DictationLifecycleCoordinator.RecordingLockedAccess(
         get: { locked.isLocked }, set: { locked.isLocked = $0 })
       let lease = EngineLease()
       let lifecycle = DictationLifecycleCoordinator(
-        kernelDriver: parakeet, whisperKernelDriver: whisper,
+        drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisper),
         recordingOverlay: overlay, hotkeyService: hotkey, settingsSync: sync,
         audioCapture: audio,
         transcriptCoordinator: TranscriptCoordinator(store: DictationRuntimeFixtures.tempStore()),
@@ -768,7 +768,7 @@
         engineAdmission: .live(lease: lease, as: .crashRecovery))
       return DictationRuntime(
         audioCapture: audio, asrManager: asr,
-        kernelDriver: parakeet, whisperKernelDriver: whisper,
+        drivers: DictationDriverRoster(parakeet: parakeet, whisper: whisper),
         settings: settings,
         permissions: PermissionsService(
           accessibilityReader: { true }, microphoneReader: { .authorized },

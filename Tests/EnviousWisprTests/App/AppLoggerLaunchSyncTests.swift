@@ -69,8 +69,7 @@ struct AppLoggerLaunchSyncTests {
     let hotkeyService = HotkeyService(effects: RecordingDesktopHotkeyEffects())
 
     let sync = PipelineSettingsSync(
-      kernelDriver: pipeline,
-      whisperKernelDriver: whisperKernelDriver,
+      drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperKernelDriver),
       audioCapture: audioCapture,
       asrManager: asrManager,
       hotkeyService: hotkeyService, cloudModelList: { nil },

@@ -28,10 +28,11 @@ struct KeybindsSettingsRenderHarness {
     let asr = RouterTestASRManager()
     let store = TranscriptStore(directory: Self.directory.appending(path: "fixture-history"))
     let recording = LiveRecordingState(
-      kernelDriver: DictationRuntimeFixtures.makeParakeetDriver(
-        audioCapture: audio, asrManager: asr, store: store),
-      whisperKernelDriver: DictationRuntimeFixtures.makeWhisperPipeline(
-        audioCapture: audio, store: store), audioCapture: audio, asrManager: asr)
+      drivers: DictationDriverRoster(
+        parakeet: DictationRuntimeFixtures.makeParakeetDriver(
+          audioCapture: audio, asrManager: asr, store: store),
+        whisper: DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)),
+      audioCapture: audio, asrManager: asr)
     let runtime = DictationSettingsRenderHarness.idleRuntime(
       settings: settings, audio: audio, asr: asr, recording: recording, store: store)
     try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
