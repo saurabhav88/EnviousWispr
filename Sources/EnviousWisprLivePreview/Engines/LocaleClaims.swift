@@ -52,7 +52,7 @@ package struct LocaleInventory: Sendable {
 package struct AppCopies: Sendable {
   /// True while another process with this bundle ID runs.
   package var otherCopyRunning: @Sendable () async -> Bool
-  /// Signals observed exits for this bundle ID. Multiple exits may share one signal.
+  /// Signals the exit of each copy `otherCopyRunning` has found.
   package var observeExits: @Sendable (@escaping @Sendable () -> Void) async -> Void
 
   package init(

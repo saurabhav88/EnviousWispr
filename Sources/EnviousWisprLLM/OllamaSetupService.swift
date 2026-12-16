@@ -281,7 +281,8 @@ public final class OllamaSetupService {
 
   /// #1918: generation counter bumped by every direct writer of `setupState`/
   /// `downloadedModels`/`lastKnownStateKey` OUTSIDE `detectState`'s own commit
-  /// (`deleteModel`, `isServerRunning`, `refreshDownloadedModels`, `startServer`),
+  /// (`deleteModel`, `isServerRunning`, `refreshDownloadedModels`, `adoptServerAnswer`,
+  /// `startServer`),
   /// PLUS by `detectState`'s own valid commit, so a background probe suspended
   /// during any of them backs off instead of overwriting fresher data. Pull
   /// writes are already covered by `pullEpoch`/`currentPullingModel` and are the
@@ -1440,6 +1441,29 @@ public final class OllamaSetupService {
     } catch {
       // Silently ignore -- server may not be running
     }
+  }
+
+  /// Asks Ollama's server for the model list, and commits the list and the state it proves in one
+  /// step: a check in flight discards its own result after this commit, so a list alone would leave
+  /// its `.detecting` on screen. Returns whether it committed; false also when the server did not
+  /// answer, or a pull, startup or fresher check owns the state.
+  ///
+  /// Never looks for the Ollama program: that can run `/usr/bin/which` on the main thread, and a
+  /// server can answer without a CLI link.
+  package func adoptServerAnswer() async -> Bool {
+    guard currentPullingModel == nil, !isStartingServer else { return false }
+    let startingPullEpoch = pullEpoch
+    let startingStatusMutationEpoch = statusMutationEpoch
+    guard let models = await fetchDownloadedModels() else { return false }
+    guard !Task.isCancelled, pullEpoch == startingPullEpoch, currentPullingModel == nil,
+      statusMutationEpoch == startingStatusMutationEpoch
+    else { return false }
+    statusMutationEpoch &+= 1
+    downloadedModels = models
+    if !models.isEmpty { UserDefaults.standard.set(true, forKey: Self.lastKnownStateKey) }
+    let state: OllamaSetupState = models.isEmpty ? .runningNoModels : .ready
+    if setupState != state { setupState = state }
+    return true
   }
 
   /// #1914: whether a warm-up may run at all, and with which facts.

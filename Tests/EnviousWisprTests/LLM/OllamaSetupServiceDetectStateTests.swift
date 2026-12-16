@@ -108,6 +108,36 @@ struct OllamaSetupServiceDetectStateTests {
     try await body()
   }
 
+  // MARK: - A server answer during a check (#5419)
+
+  @Test("a server answer that lands during a visible check ends the check's spinner")
+  func serverAnswerEndsVisibleCheck() async {
+    await withRestoredLastKnownReady {
+      setLastKnownReady(false)
+      let service = OllamaSetupService(
+        cloudCatalogClient: OllamaCloudCatalogClient(),
+        findOllamaBinaryOverride: { "/test/ollama" },
+        localDaemonTransport: { _ in Self.tagsResponse(modelNames: ["llama3.2"]) })
+      let gate = ReleaseGate()
+      let started = AsyncStream.makeStream(of: Void.self)
+      let check = Task {
+        await service.detectState(transport: { _ in
+          started.continuation.yield()
+          await gate.wait()
+          throw URLError(.cannotConnectToHost)
+        })
+      }
+      for await _ in started.stream { break }
+      #expect(service.setupState == .detecting)
+
+      #expect(await service.adoptServerAnswer())
+      await gate.release()
+      await check.value
+      #expect(service.setupState == .ready)
+      #expect(service.downloadedModels.count == 1)
+    }
+  }
+
   // MARK: - Silent vs non-silent triggers
 
   @Test("a background trigger never shows .detecting")
