@@ -145,4 +145,63 @@ struct ASRModelAttributionPropertiesTests {
       }
     }
   }
+
+  /// #5414: the speech model and the incomplete reason ride the two dictation rows, and the engine
+  /// switch failure row says whether the old model came back. When this fails, a reader grouping by
+  /// `speech_model` loses rows, or every older row gains a key it never had.
+  @MainActor
+  @Suite("Cohere keys on the dictation rows (#5414)", .serialized, .tags(.observabilityContract))
+  struct CohereDictationRowKeysTests {
+    final class Box: @unchecked Sendable {
+      var events: [CapturedTelemetryEvent] = []
+    }
+
+    static let take = "D3B6682C-A4F7-47DB-A6D9-F6B0283DD651"
+
+    func capture(speechModel: String?, asrIncomplete: String?, switchedBack: Bool?)
+      -> [String: CapturedTelemetryEvent]
+    {
+      let box = Box()
+      let service = TelemetryService.shared
+      let previous = service.testEventHook
+      service.testEventHook = { box.events.append($0) }
+      defer { service.testEventHook = previous }
+      service.dictationTerminal(
+        takeID: Self.take, backend: "cohere", result: "completed", reason: nil, model: nil,
+        speechModel: speechModel, asrIncomplete: asrIncomplete)
+      service.dictationCompleted(
+        result: "success", inputMode: "ptt", asrBackend: "cohere", model: nil,
+        llmProvider: nil, fillerRemoval: false, targetApp: nil, pasteResult: nil,
+        e2eSeconds: 1, asrSeconds: nil, llmSeconds: nil, takeID: Self.take,
+        speechModel: speechModel, asrIncomplete: asrIncomplete)
+      service.engineSwitchFailed(engine: "cohere", reason: "load_failed", switchedBack: switchedBack)
+      return Dictionary(
+        box.events.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    @Test("both dictation rows carry the model and the incomplete reason when given")
+    func rowsCarryTheValues() {
+      let events = capture(
+        speechModel: "cohere-small", asrIncomplete: "repeated", switchedBack: true)
+      for name in ["dictation.terminal", "dictation.completed"] {
+        #expect(events[name]?.stringProps["speech_model"] == "cohere-small", "\(name)")
+        #expect(events[name]?.stringProps["asr_incomplete"] == "repeated", "\(name)")
+      }
+      #expect(events["engine.switch_failed"]?.boolProps["switched_back"] == true)
+    }
+
+    @Test("a nil value sends no new key, so older rows are unchanged")
+    func nilSendsNothing() {
+      let events = capture(speechModel: nil, asrIncomplete: nil, switchedBack: nil)
+      for name in ["dictation.terminal", "dictation.completed"] {
+        let event = events[name]
+        #expect(event != nil, "\(name)")
+        let keys = Set((event?.stringProps ?? [:]).keys).union((event?.boolProps ?? [:]).keys)
+        #expect(!keys.contains("speech_model") && !keys.contains("asr_incomplete"), "\(name)")
+      }
+      #expect(events["engine.switch_failed"]?.boolProps.isEmpty == true)
+      #expect(
+        events["engine.switch_failed"]?.stringProps == ["engine": "cohere", "reason": "load_failed"])
+    }
+  }
 #endif

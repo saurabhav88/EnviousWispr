@@ -194,6 +194,23 @@ test("resolveBuckets: old whisperKit and new whisper spellings share one bucket 
   assert.deepEqual(engineBuckets, { parakeet: 1, whisper: 3 });
 });
 
+test("a Cohere user gets their own engine bucket and the label Cohere (#5414)", () => {
+  const { engineBuckets } = resolveBuckets(makeData({
+    totalUsers: 2,
+    engineAndTierB: [
+      { distinct_id: "u1", engine: "parakeet", tier_b_provider: null },
+      { distinct_id: "u2", engine: "cohere", tier_b_provider: null },
+    ],
+    tierA: [],
+  }));
+  assert.deepEqual(engineBuckets, { parakeet: 1, cohere: 1 });
+  const msg = formatAdoption(
+    { ...GOLDEN_DATA, totalUsers: 2 },
+    { engineBuckets, polishBuckets: { none: 2 } },
+  ).join("\n");
+  assert.match(msg, /Cohere 1 \(50%\)/);
+});
+
 test("resolveBuckets: throws on completeness mismatch (the 100-row-truncation class of bug)", () => {
   const data = makeData({ totalUsers: 999 }); // independently-queried total disagrees with the per-user rows
   assert.throws(() => resolveBuckets(data), /completeness check failed/);

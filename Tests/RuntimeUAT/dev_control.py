@@ -308,6 +308,8 @@ models download/cancel press the Settings row's own button and return that engin
 state the instant after; poll status for progress. A reply is never a finished download.
 models download|cancel egone --size full|mini|micro does the same for one size of the EG-1
 polish model; the size is required and the reply carries that size's install state.
+models download|cancel|remove|status cohere-large|cohere-small does the same for one Cohere
+speech model (remove and status are Cohere only); the reply carries that model's state.
 dictation start records on the ACTIVE engine and prints a receipt; --receipt takes that
 receipt object or the whole document start printed. --front-app brings that app forward
 first (best effort: leave the field you want the text in focused); if the app loses the
@@ -347,6 +349,9 @@ Changes need the shared dev-app lock (dev-app-lock.py claim) unless run by hand.
 
 # The CLI's model names are the door's command segments (models.<backend>.<action>).
 MODEL_BACKENDS = ("parakeet", "whisper")
+# #5414: the Cohere models, one door segment each (models.cohere-large.<action>). They add Remove
+# and a read-only Status.
+COHERE_MODELS = ("cohere-large", "cohere-small")
 # The EG-1 polish model's sizes (EGOneSize raw values). `models download|cancel egone` needs
 # --size; the door refuses a missing or unknown one and never falls back to the full size.
 EGONE_MODEL = "egone"
@@ -434,13 +439,17 @@ def build_parser():
         dest="action", required=True, metavar="ACTION")
     for verb in MODEL_ACTIONS:
         model = models.add_parser(verb)
-        model.add_argument("backend", choices=MODEL_BACKENDS + (EGONE_MODEL, S1MINI_MODEL))
+        model.add_argument("backend",
+                           choices=MODEL_BACKENDS + (EGONE_MODEL, S1MINI_MODEL) + COHERE_MODELS)
         model.add_argument("--size", choices=EGONE_SIZES,
                            help="required for egone: which EG-1 size")
     # Remove exists for the EG-1 sizes only (the size card's Remove, with its preference rule).
     remove = models.add_parser("remove")
-    remove.add_argument("backend", choices=(EGONE_MODEL,))
-    remove.add_argument("--size", choices=EGONE_SIZES, required=True)
+    remove.add_argument("backend", choices=(EGONE_MODEL,) + COHERE_MODELS)
+    remove.add_argument("--size", choices=EGONE_SIZES,
+                        help="required for egone: which EG-1 size")
+    cohere_status = models.add_parser("status", help="read one Cohere model's state")
+    cohere_status.add_argument("backend", choices=COHERE_MODELS)
 
     onboarding = sub.add_parser(
         "onboarding", help="drive the new Setup's DEBUG session (status reads only)"
@@ -620,7 +629,15 @@ def route(args):
         return "words.update", wire, True
     if key == ("words", "remove"):
         return "words.remove", {"id": args.id}, True
+    if key == ("models", "status"):
+        return f"models.{args.backend}.status", None, False
     if key == ("models", "remove"):
+        if args.backend in COHERE_MODELS:
+            if args.size is not None:
+                raise CliError("usage", "--size applies to models egone only", EXIT_USAGE)
+            return f"models.{args.backend}.remove", None, True
+        if args.size is None:
+            raise CliError("usage", "models remove egone needs --size full|mini|micro", EXIT_USAGE)
         return f"models.{EGONE_MODEL}.remove", {"size": args.size}, True
     if args.group == "models" and args.action in MODEL_ACTIONS:
         if args.backend == S1MINI_MODEL:
@@ -631,7 +648,7 @@ def route(args):
             if args.size is None:
                 raise CliError("usage", "models egone needs --size full|mini|micro", EXIT_USAGE)
             return f"models.{EGONE_MODEL}.{args.action}", {"size": args.size}, True
-        if args.backend not in MODEL_BACKENDS:
+        if args.backend not in MODEL_BACKENDS + COHERE_MODELS:
             raise CliError("usage", f"unknown model {args.backend!r}", EXIT_USAGE)
         if args.size is not None:
             raise CliError("usage", "--size applies to models egone only", EXIT_USAGE)

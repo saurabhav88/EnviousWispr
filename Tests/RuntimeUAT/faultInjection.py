@@ -294,6 +294,16 @@ def force_core_audio_stall(seconds: float, unit: Optional[str] = None) -> str:
     return send(f"force_core_audio_stall({seconds:g},unit:{unit})")
 
 
+def force_cohere_load_failure() -> str:
+    """#5414: the NEXT Cohere model load fails once (one-shot). Reply `OK`."""
+    return send("force_cohere_load_failure")
+
+
+def force_cohere_repeated_result() -> str:
+    """#5414: the NEXT Cohere decode reports a repeated result once (one-shot). Reply `OK`."""
+    return send("force_cohere_repeated_result")
+
+
 def whisper_memory_pressure() -> str:
     """#3735: one memory-pressure event on the Whisper backend's real handler.
     Reply `OK whisper_ready=<true|false>`; false means the idle model was unloaded."""

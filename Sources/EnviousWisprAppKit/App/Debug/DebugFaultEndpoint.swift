@@ -49,6 +49,8 @@
   ///   tear down any idle warm source first); `force_reuse_imported_only`,
   ///   `force_reuse_drop_next_sampled_row`, `clear_reuse_fault` (#3106 — the
   ///   imported-only History and deleted-after-render reuse cases);
+  ///   `force_cohere_load_failure`, `force_cohere_repeated_result` (#5414 one-shot forced Cohere
+  ///   faults held by `BatchDecodeFaultController.cohereFaults`);
   ///   `whisper_memory_pressure` (#3735 — delivers ONE memory-pressure event to the
   ///   composed Whisper backend through its real handler, so the authorized idle unload
   ///   is Live-UAT testable without allocating memory across the whole Mac);
@@ -479,6 +481,17 @@
         guard let whisperMemoryPressure else { return "ERR no_dependency" }
         let ready = await whisperMemoryPressure()
         return "OK whisper_ready=\(ready)"
+
+      // #5414: one-shot forced Cohere faults, consumed by the Cohere adapter's next load or decode.
+      case "force_cohere_load_failure":
+        guard let batchDecodeFaultController else { return "ERR no_dependency" }
+        batchDecodeFaultController.cohereFaults.armLoadFailure()
+        return "OK"
+
+      case "force_cohere_repeated_result":
+        guard let batchDecodeFaultController else { return "ERR no_dependency" }
+        batchDecodeFaultController.cohereFaults.armRepeatedResult()
+        return "OK"
 
       case "query_state":
         // One `family=state` pair per family in roster order: `parakeet=… whisper=…` as before.
