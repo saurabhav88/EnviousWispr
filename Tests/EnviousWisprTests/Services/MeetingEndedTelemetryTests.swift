@@ -42,7 +42,8 @@ import Testing
       echo: Int = 7, disk: Bool? = false, callSound: CallSoundSummary? = nil,
       engine: MeetingEngineChoice? = .parakeet, speakerNaming: SpeakerNamingSummary? = nil,
       muteFollow: MuteFollowSummary? = nil, provenance: MeetingEndedTelemetry.Provenance? = nil,
-      echoSummary: MeetingEchoSummary? = nil, liveSpeakers: MeetingLiveSpeakerSummary? = nil
+      echoSummary: MeetingEchoSummary? = nil, liveSpeakers: MeetingLiveSpeakerSummary? = nil,
+      stoppedEarlyPieces: Int? = nil
     ) -> MeetingEndedTelemetry {
       MeetingEndedTelemetry(
         outcome: outcome, entryPoint: entry, durationSeconds: duration, microphoneTrack: .captured,
@@ -51,7 +52,19 @@ import Testing
         audioSeconds: audio, yieldCount: 4, gapCount: 2, echoHiddenCount: echo, diskStopped: disk,
         summaryPlan: .scheduled, hasNotes: true, callSound: callSound,
         speakerNaming: speakerNaming, muteFollow: muteFollow, provenance: provenance,
-        echo: echoSummary, liveSpeakers: liveSpeakers)
+        echo: echoSummary, liveSpeakers: liveSpeakers, stoppedEarlyPieces: stoppedEarlyPieces)
+    }
+
+    @Test("#5414: pieces that stopped early are a whole count, 0 included, and the size is named")
+    func stoppedEarlyField() throws {
+      for count in [0, 2] {
+        let row = try #require(capture(event(engine: .cohereSmall, stoppedEarlyPieces: count)))
+        #expect(row.intProps["stopped_early_pieces"] == count)
+        #expect(row.stringProps["engine"] == "cohere-small")
+        let keys = Set(row.stringProps.keys).union(row.intProps.keys).union(row.doubleProps.keys)
+          .union(row.boolProps.keys)
+        #expect(keys == Self.approvedKeys.union(["stopped_early_pieces"]))
+      }
     }
 
     private static let echoKeys: Set<String> = [

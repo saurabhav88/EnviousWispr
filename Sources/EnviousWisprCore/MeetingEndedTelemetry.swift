@@ -77,6 +77,9 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
   public let yieldCount: Int
   /// Failed pieces plus damaged-audio markers in the transcript.
   public let gapCount: Int
+  /// #5414: pieces whose decode the engine cut short or stopped for repetition (their kept text is
+  /// in the transcript). Nil when no pass finished.
+  public let stoppedEarlyPieces: Int?
   public let echoHiddenCount: Int
   /// The recording was ended by the low-disk floor. Nil when not known.
   public let diskStopped: Bool?
@@ -203,7 +206,7 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
     summaryPlan: SummaryPlan, hasNotes: Bool, callSound: CallSoundSummary? = nil,
     speakerNaming: SpeakerNamingSummary? = nil, muteFollow: MuteFollowSummary? = nil,
     provenance: Provenance? = nil, echo: MeetingEchoSummary? = nil,
-    liveSpeakers: MeetingLiveSpeakerSummary? = nil
+    liveSpeakers: MeetingLiveSpeakerSummary? = nil, stoppedEarlyPieces: Int? = nil
   ) {
     self.outcome = outcome
     self.entryPoint = entryPoint
@@ -216,6 +219,7 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
     self.audioSeconds = audioSeconds
     self.yieldCount = yieldCount
     self.gapCount = gapCount
+    self.stoppedEarlyPieces = stoppedEarlyPieces
     self.echoHiddenCount = echoHiddenCount
     self.diskStopped = diskStopped
     self.summaryPlan = summaryPlan

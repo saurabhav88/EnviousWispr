@@ -954,6 +954,7 @@ struct MeetingCoordinatorTests {
       FileManager.default.fileExists(atPath: harness.checkpointURL(meetingID).path),
       "the attempt's progress stays, as after any failed pass")
     #expect(harness.ended.count == 2)
+    #expect(harness.ended.last?.stoppedEarlyPieces == 2)
 
     harness.jobBehavior = { _ in Self.stoppedResult(text: "the whole one", stopped: 0) }
     await Self.transcribeAgainOnceOffered(coordinator, meetingID: meetingID, engine: .cohereLarge)

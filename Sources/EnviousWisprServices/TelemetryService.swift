@@ -4587,7 +4587,7 @@ public final class TelemetryService {
   /// The `meeting.ended` payload. Numbers stay numbers (`processing_seconds` and `rtf` are
   /// `Double` seconds and a ratio, the counts `Int`), `disk_stopped` a `Bool`; `entry_point`
   /// and `disk_stopped` are omitted when not known (an attempt recovered after a relaunch), and
-  /// `engine` (`parakeet` or `whisper`, the engine the attempt resolved to) when the attempt
+  /// `engine` (a `MeetingEngineChoice` raw value, the model the attempt resolved to) when the attempt
   /// never resolved one (#3973 C3).
   /// #4121: `call_output_transport` (string), `call_capture_rate_hz`, `call_rebuilds` and
   /// `call_reports_omitted` (`Int`) are omitted when the attempt has no call-sound summary.
@@ -4626,6 +4626,8 @@ public final class TelemetryService {
     if let entryPoint = event.entryPoint { props["entry_point"] = entryPoint.rawValue }
     // #3973 C3: omitted when the attempt never resolved an engine.
     if let engine = event.engine { props["engine"] = engine.rawValue }
+    // #5414: omitted when no pass finished; a known 0 is sent as 0.
+    if let stopped = event.stoppedEarlyPieces { props["stopped_early_pieces"] = stopped }
     if let diskStopped = event.diskStopped { props["disk_stopped"] = diskStopped }
     if let transport = event.callOutputTransport { props["call_output_transport"] = transport }
     if let rate = event.callCaptureRateHz { props["call_capture_rate_hz"] = rate }

@@ -763,6 +763,7 @@ final class MeetingCoordinator {
     let audioSeconds: Double
     let yieldCount: Int
     let gapCount: Int
+    let stoppedEarlyPieces: Int?
     let echoHiddenCount: Int
     let summaryPlan: MeetingEndedTelemetry.SummaryPlan
     let hasNotes: Bool
@@ -776,7 +777,8 @@ final class MeetingCoordinator {
         echoHiddenCount: echoHiddenCount, diskStopped: facts.diskStopped,
         summaryPlan: summaryPlan, hasNotes: hasNotes, callSound: facts.callSound,
         speakerNaming: speakerNaming, muteFollow: facts.muteFollow, provenance: facts.provenance,
-        echo: facts.echo, liveSpeakers: facts.liveSpeakers)
+        echo: facts.echo, liveSpeakers: facts.liveSpeakers,
+        stoppedEarlyPieces: stoppedEarlyPieces)
     }
   }
 
@@ -4805,6 +4807,7 @@ final class MeetingCoordinator {
       audioSeconds: result?.audioSeconds ?? 0,
       yieldCount: result?.yieldCount ?? 0,
       gapCount: gapCount,
+      stoppedEarlyPieces: result?.stoppedEarlyPieces,
       echoHiddenCount: result?.composition.echoTurnIDs.count ?? 0,
       summaryPlan: summaryPlan,
       // The notes this session knows (typed, or read at launch); a meeting without a folder
