@@ -27,7 +27,7 @@ enum SpeechJobAdmission {
 
   enum Decision: Equatable, Sendable {
     case use(ASRBackendType)
-    /// Meetings only: the requested engine is missing, so the other installed one writes it.
+    /// Meetings only: the requested engine is missing, so another installed one writes it.
     case useOther(ASRBackendType, insteadOf: ASRBackendType)
     case stop(StopReason)
 
@@ -43,7 +43,8 @@ enum SpeechJobAdmission {
     _ job: Job, requested: ASRBackendType, installed: Set<ASRBackendType>
   ) -> Decision {
     if installed.contains(requested) { return .use(requested) }
-    let other: ASRBackendType = requested == .parakeet ? .whisper : .parakeet
+    // #5414: the first other installed engine, in the order `SpeechModelID` lists the models.
+    let other = SpeechModelID.families.first { $0 != requested && installed.contains($0) }
     let anyInstalled = !installed.isEmpty
     switch job {
     case .dictation, .fileImport, .benchmark, .recoveryReplay:
@@ -56,8 +57,7 @@ enum SpeechJobAdmission {
       // Recording proceeds when any engine can write the transcript later.
       return anyInstalled ? .use(requested) : .stop(.noEngineDownloaded)
     case .meetingTranscript, .meetingRetranscribe:
-      return installed.contains(other)
-        ? .useOther(other, insteadOf: requested) : .stop(.noEngineDownloaded)
+      return other.map { .useOther($0, insteadOf: requested) } ?? .stop(.noEngineDownloaded)
     }
   }
 }

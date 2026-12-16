@@ -4748,7 +4748,9 @@ extension WisprBootstrapper {
     unparkWhisper: () async -> Void,
     log: (String) async -> Void
   ) async {
-    if activeBackend() == .whisper, backend != .whisper {
+    // Exhaustive (#5414): a new engine must say here whether it parks before it is replaced.
+    switch activeBackend() {
+    case .whisper where backend != .whisper:
       if let receipt = await parkWhisper() {
         await log(
           "Whisper model released for engine switch freed=\(receipt.freed) "
@@ -4756,6 +4758,8 @@ extension WisprBootstrapper {
       } else {
         await log("Whisper model release for engine switch: no Whisper engine to park")
       }
+    case .whisper, .parakeet:
+      break
     }
     await switchManager(backend)
     if backend == .whisper, activeBackend() == .whisper {
