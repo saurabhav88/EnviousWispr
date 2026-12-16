@@ -39,16 +39,21 @@ public struct DeliveryFailure: Error, Sendable, Equatable {
   /// Phase 2 (#1405): server-directed wait in seconds parsed from a 429/503
   /// `Retry-After` header, when present; nil otherwise.
   public let retryAfter: TimeInterval?
+  /// #5414: for a preflight `insufficientDisk`, the free bytes the attempt asked for; nil
+  /// otherwise. Screens subtract the live free space to say how much is still missing.
+  public let requiredBytes: Int64?
 
   public init(
     reason: DeliveryFailureClass, detail: String? = nil, failingSourceID: String? = nil,
-    retryableTransient: Bool = false, retryAfter: TimeInterval? = nil
+    retryableTransient: Bool = false, retryAfter: TimeInterval? = nil,
+    requiredBytes: Int64? = nil
   ) {
     self.reason = reason
     self.detail = detail
     self.failingSourceID = failingSourceID
     self.retryableTransient = retryableTransient
     self.retryAfter = retryAfter
+    self.requiredBytes = requiredBytes
   }
 }
 

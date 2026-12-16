@@ -138,6 +138,16 @@ public struct DeliveryManifest: Codable, Sendable, Equatable {
     return try load(from: data)
   }
 
+  /// The free bytes a first download asks for, the controller's preflight with nothing staged: a
+  /// file delivered in parts holds its parts and the joined file at once (`stagedAccounting`).
+  public var freshDownloadRequiredBytes: Int64 {
+    let peak = files.reduce(Int64(0)) { sum, file in
+      let inParts = file.parts != nil && sources.contains { $0.deliversParts(of: file) }
+      return sum + (inParts ? file.sizeBytes * 2 : file.sizeBytes)
+    }
+    return Int64(Double(peak) * admission.headroomFactor)
+  }
+
   public static func load(from data: Data) throws -> DeliveryManifest {
     let manifest = try JSONDecoder().decode(DeliveryManifest.self, from: data)
     guard manifest.schemaVersion == supportedSchemaVersion else {

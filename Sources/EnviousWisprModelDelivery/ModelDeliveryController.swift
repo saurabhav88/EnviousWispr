@@ -1171,7 +1171,8 @@ public actor ModelDeliveryController {
     // applied to a REQUIRED computed from the full artifact size; ours nets
     // staged bytes out of required instead.
     if available - otherReservations < required {
-      let failure = DeliveryFailure(reason: .insufficientDisk, detail: "preflight:\(required)")
+      let failure = DeliveryFailure(
+        reason: .insufficientDisk, detail: "preflight:\(required)", requiredBytes: required)
       return await finishFailed(identity, failure, generation: generation)
     }
     if var entry = entries[identity] {

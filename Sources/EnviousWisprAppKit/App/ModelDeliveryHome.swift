@@ -167,6 +167,18 @@ final class ModelDeliveryHome {
     return coordinator
   }
 
+  /// #5414: the free bytes a first download of `model` asks for, nil without its manifest.
+  func downloadRequiredBytes(_ model: SpeechModelID) -> Int64? {
+    let registration =
+      switch model {
+      case .parakeet: parakeetRegistration
+      case .whisper: whisperRegistration
+      case .cohereLarge: cohereLargeRegistration
+      case .cohereSmall: cohereSmallRegistration
+      }
+    return registration?.manifest.freshDownloadRequiredBytes
+  }
+
   /// #1386 PR-2; #3735: the transcribe.cpp Whisper turbo GGUF. Nil when the bundled
   /// manifest failed to load — unlike Parakeet there is NO legacy fallback behind
   /// it, so a nil handle means the multilingual engine honestly reports "not
@@ -174,6 +186,9 @@ final class ModelDeliveryHome {
   /// the bundled resource.
   private(set) var whisperHandle: DeliveredModelHandle?
   private(set) var whisperRegistration: DeliveryRegistration?
+  /// #5414: why the last Whisper download failed. `WhisperSetupState.error` carries words only;
+  /// the Speech model page needs the reason. Written by the one Whisper state observer.
+  var whisperFailure: DeliveryFailure?
 
   /// #2108 (epic #2077 chunk 4); #3735: the whisper-small GGUF. The SECOND artifact in
   /// the `whisper` family: the small multilingual model Live Preview offers as the universal

@@ -50,9 +50,9 @@
  "admission": {
   "layout": "componentSet",
   "installLocation": "cohereSmallGGUFModelsCache",
-  "diskHeadroomFactor": "2.2",
+  "diskHeadroomFactor": "1.1",
   "evictPreviousRevisions": false,
   "entrypointFile": "cohere-transcribe-2.0-nano-Q5_K_M.gguf"
  },
- "manifestDigest": "c6dda0c08af168876a0a884064a8359cdb0c2a9c18daf62b71826faf449d9166"
+ "manifestDigest": "aa65420ece1d3fe106a558b144efdd85cc5d44bee6639ca967f13fafe2934d19"
 }

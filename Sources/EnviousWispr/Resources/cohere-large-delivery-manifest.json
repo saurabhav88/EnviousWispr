@@ -65,9 +65,9 @@
  "admission": {
   "layout": "componentSet",
   "installLocation": "cohereLargeGGUFModelsCache",
-  "diskHeadroomFactor": "2.2",
+  "diskHeadroomFactor": "1.1",
   "evictPreviousRevisions": false,
   "entrypointFile": "cohere-transcribe-2.0-Q4_K_M.gguf"
  },
- "manifestDigest": "a897a94d86aa19e6222be88e503499cd91f7b94a365e9aace4a2d5b84237efe3"
+ "manifestDigest": "42c18aa4376e8ac303b64686e30450de6c5a92d4fe1c0199aa5c46a8c2ffe892"
 }

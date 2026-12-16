@@ -469,7 +469,7 @@ enum SpeechModelPage {
   /// (`DeliveryState` carries none once a download stops).
   static func install(
     installed: Bool?, removing: Bool, delivery: DeliveryState, lastPercent: Int?,
-    shortBytes: Int64
+    freeBytes: Int64?
   ) -> Install {
     if removing { return .notDownloaded }
     if installed == true { return .ready }
@@ -483,34 +483,43 @@ enum SpeechModelPage {
     case .cancelled(let resumable):
       return .paused(percent: resumable ? lastPercent ?? 0 : 0)
     case .failed(let failure):
-      return .failed(self.failure(failure.reason, shortBytes: shortBytes), saved: lastPercent)
+      return .failed(self.failure(failure, freeBytes: freeBytes), saved: lastPercent)
     case .notReady, .admitted:
       return .notDownloaded
     }
   }
 
   /// Whisper's setup state as a list row's install.
-  static func install(whisper state: WhisperSetupState, removing: Bool, lastPercent: Int?)
-    -> Install
-  {
+  static func install(
+    whisper state: WhisperSetupState, failure: DeliveryFailure?, removing: Bool,
+    lastPercent: Int?, freeBytes: Int64?
+  ) -> Install {
     if removing { return .notDownloaded }
     switch state {
     case .ready: return .ready
     case .checking, .notDownloaded: return .notDownloaded
     case .downloading(let progress, _): return .downloading(percent: percent(progress))
     case .paused: return .paused(percent: lastPercent ?? 0)
-    case .error: return .failed(.connectionLost, saved: lastPercent)
+    case .error:
+      return .failed(
+        failure.map { self.failure($0, freeBytes: freeBytes) } ?? .connectionLost,
+        saved: lastPercent)
     }
   }
 
   /// A delivery failure as the reason the list states. A full disk says how much more space;
   /// a network that never answered is "No internet connection"; anything else is a lost
   /// connection.
-  static func failure(_ reason: DeliveryFailureClass, shortBytes: Int64)
-    -> SpeechModelChoice.Failure
-  {
-    switch reason {
-    case .insufficientDisk: shortBytes > 0 ? .needsSpace(bytes: shortBytes) : .enoughSpaceNow
+  static func failure(_ failure: DeliveryFailure, freeBytes: Int64?) -> SpeechModelChoice.Failure {
+    switch failure.reason {
+    case .insufficientDisk:
+      // A disk that filled while writing carries no requirement: ask to try again, which
+      // measures it.
+      if let required = failure.requiredBytes, let freeBytes, required > freeBytes {
+        .needsSpace(bytes: required - freeBytes)
+      } else {
+        .enoughSpaceNow
+      }
     case .sourceUnreachable, .sourceTimeout: .noInternet
     case .source5xx, .source4xx, .integrityMismatch, .permissionDenied, .cacheRepairFailed,
       .cancelled, .unknown:
@@ -765,33 +774,28 @@ extension SpeechModelPage {
     for model in SpeechModelID.allCases {
       let installed = library?.installedSnapshot(model: model)
       if installed == nil { unknown.insert(model) }
-      let short = shortBytes(SpeechModelTable.row(for: model).downloadBytes, free: freeBytes)
       switch model {
       case .parakeet:
         installs[model] = install(
           installed: installed, removing: library?.isRemovingParakeet ?? false,
           delivery: delivery?.parakeetState ?? .notReady, lastPercent: lastPercent[model],
-          shortBytes: short)
+          freeBytes: freeBytes)
       case .whisper:
         installs[model] =
           whisper.map {
-            install(whisper: $0.setupState, removing: $0.isRemoving, lastPercent: lastPercent[model])
+            install(
+              whisper: $0.setupState, failure: delivery?.whisperFailure, removing: $0.isRemoving,
+              lastPercent: lastPercent[model], freeBytes: freeBytes)
           } ?? (installed == true ? .ready : .notDownloaded)
       case .cohereLarge, .cohereSmall:
         let facts = library?.cohere.facts[model]
         installs[model] = install(
           installed: installed, removing: facts?.isRemoving ?? false,
           delivery: facts?.delivery ?? .notReady, lastPercent: lastPercent[model],
-          shortBytes: short)
+          freeBytes: freeBytes)
       }
     }
     return (installs, unknown)
-  }
-
-  /// How much more space a model's download needs, 0 when it fits or the free space is unknown.
-  static func shortBytes(_ download: Int64, free: Int64?) -> Int64 {
-    guard let free else { return 0 }
-    return max(0, download - free)
   }
 
   /// Free space on the volume that holds the models, nil when unreadable.

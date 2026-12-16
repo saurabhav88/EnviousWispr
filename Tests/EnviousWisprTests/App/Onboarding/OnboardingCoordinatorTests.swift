@@ -73,6 +73,7 @@ struct OnboardingCoordinatorTests {
     var admissionGate: Gate?
     var parallel = true
     var free: Int64? = 100_000
+    var speechRequired: [SpeechModelID: Int64] = [:]
     var bytes: [OnboardingModel: Int64] = [:]
     var saved = OnboardingChoices()
     /// The recommendation now (a rules refresh replaces it; a visit keeps the one it captured).
@@ -221,7 +222,8 @@ struct OnboardingCoordinatorTests {
             return self.advice(language) ?? self.recommended
           },
           downloadsInParallel: { self.parallel },
-          downloadBytes: { self.bytes[$0] }, freeDiskBytes: diskCache == nil ? { self.free } : { nil },
+          downloadBytes: { self.bytes[$0] }, speechRequiredBytes: { self.speechRequired[$0] },
+          freeDiskBytes: diskCache == nil ? { self.free } : { nil },
           availableDiskBytes: diskCache.map { cache in
             { needed, minGen in
               cache.availableBytes(at: "/setup-home", neededBytes: needed, minGeneration: minGen)

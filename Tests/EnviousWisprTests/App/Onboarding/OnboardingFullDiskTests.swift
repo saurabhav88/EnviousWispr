@@ -36,6 +36,14 @@ struct OnboardingFullDiskTests {
     #expect(!coordinator.fitsOnDisk(.whisper) && !coordinator.fitsOnDisk(.parakeet))
   }
 
+  @Test("Setup asks for the space the speech download itself asks for, not only its size")
+  func usesTheDownloadsOwnRequirement() {
+    let (world, coordinator) = Self.fullDisk()
+    world.speechRequired = [.cohereSmall: 1001, .whisper: 1000]
+    #expect(!coordinator.fitsOnDisk(.cohereSmall), "Setup offered a download that is refused")
+    #expect(coordinator.fitsOnDisk(.whisper))
+  }
+
   @Test("choosing a smaller model from the full-disk screen starts it and keeps the polish pick")
   func pickThatFitsStartsItsDownload() async {
     let (world, coordinator) = Self.fullDisk()

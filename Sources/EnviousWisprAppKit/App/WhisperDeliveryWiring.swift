@@ -188,9 +188,14 @@ enum WhisperDeliveryWiring {
     // on top of it: `applyGate` bumps on every event and the pending read only applies if it
     // is still the most recent one when it resolves.
     let applyGate = NotReadyStaleReadGate()
-    handle?.observeState { [weak setupService] state in
+    handle?.observeState { [weak setupService, weak modelDelivery] state in
       guard let setupService else { return }
       let generation = applyGate.bump()
+      if case .failed(let failure) = state {
+        modelDelivery?.whisperFailure = failure
+      } else {
+        modelDelivery?.whisperFailure = nil
+      }
       switch state {
       case .preparing:
         setupService.applyDeliveryState(

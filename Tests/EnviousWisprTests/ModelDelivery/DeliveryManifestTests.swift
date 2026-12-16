@@ -331,9 +331,9 @@ enum ManifestFixture {
 /// `canonical_digest` and are reproduced by the Swift loader below.
 @Suite(.tags(.driftGuard)) struct CohereGGUFManifestTests {
   static let largeGoldenDigest =
-    "a897a94d86aa19e6222be88e503499cd91f7b94a365e9aace4a2d5b84237efe3"
+    "42c18aa4376e8ac303b64686e30450de6c5a92d4fe1c0199aa5c46a8c2ffe892"
   static let smallGoldenDigest =
-    "c6dda0c08af168876a0a884064a8359cdb0c2a9c18daf62b71826faf449d9166"
+    "aa65420ece1d3fe106a558b144efdd85cc5d44bee6639ca967f13fafe2934d19"
 
   static func load(_ name: String) throws -> (manifest: DeliveryManifest, data: Data) {
     let data = try Data(
@@ -348,6 +348,8 @@ enum ManifestFixture {
     #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.largeGoldenDigest)
     #expect(manifest.identity.family == .cohere)
     #expect(manifest.identity.name == "cohere-large-gguf")
+    // The parts and the joined file at once, plus a tenth. Literal, not derived.
+    #expect(manifest.freshDownloadRequiredBytes == 3_090_364_851)
     #expect(manifest.identity.revision == "c5ee570b152bafdede71a08da15a10526d889209")
     #expect(manifest.identity.variant == "q4_k_m")
     #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
@@ -387,6 +389,8 @@ enum ManifestFixture {
     #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.smallGoldenDigest)
     #expect(manifest.identity.family == .cohere)
     #expect(manifest.identity.name == "cohere-small-gguf")
+    // The parts and the joined file at once, plus a tenth. Literal, not derived.
+    #expect(manifest.freshDownloadRequiredBytes == 848_735_712)
     #expect(manifest.identity.revision == "e964315c3683c5c767418452ccce0819f455ac11")
     #expect(manifest.identity.variant == "q5_k_m")
     #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")

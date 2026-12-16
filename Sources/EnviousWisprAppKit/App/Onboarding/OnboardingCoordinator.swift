@@ -116,6 +116,8 @@ final class OnboardingCoordinator {
     var downloadsInParallel: () -> Bool
     /// Manifest `totalBytes` for a model; nil when unknown (delivery's own checks still run).
     var downloadBytes: (OnboardingModel) -> Int64?
+    /// #5414: the free bytes a speech download itself asks for. nil: its size × 1.2.
+    var speechRequiredBytes: (SpeechModelID) -> Int64? = { _ in nil }
     var freeDiskBytes: () -> Int64?
     var availableDiskBytes: ((_ neededBytes: Int64, _ minGeneration: UInt64) -> Int64?)? = nil
     var refreshDiskSpace: () -> UInt64 = { 0 }
@@ -1029,7 +1031,8 @@ final class OnboardingCoordinator {
     return c
   }
 
-  /// The selected pair still to download, × 1.2, against free space (plan M8). Installed
+  /// The selected pair still to download against free space (plan M8): the speech download's own
+  /// requirement (#5414: below it the download is refused), the polish model × 1.2. Installed
   /// models add nothing; unknown sizes or free space skip the check (delivery checks again).
   private func preflightBlock() -> OnboardingDownloadBlock? {
     preflightBlock(speech: state.choices.speech)
@@ -1047,19 +1050,21 @@ final class OnboardingCoordinator {
     // Only a model KNOWN to be missing counts; `unknown` is never missing (P1).
     let missing: (OnboardingDownloadPhase?) -> Bool = { $0 != .installed && $0 != .unknown }
     if let speech, missing(deps.downloads.speechPhase(speech)) {
-      needed += deps.downloadBytes(.speech(speech)) ?? 0
+      needed +=
+        deps.speechRequiredBytes(speech)
+        ?? deps.downloadBytes(.speech(speech)).map { $0 + $0 / 5 } ?? 0
     }
     if let polish = state.choices.polish,
       let model = OnboardingDownloads.localModel(forPolish: polish),
       missing(deps.downloads.polishPhase(polish))
     {
-      needed += deps.downloadBytes(.polish(model)) ?? 0
+      let bytes = deps.downloadBytes(.polish(model)) ?? 0
+      needed += bytes + bytes / 5
     }
-    let withMargin = needed + needed / 5
-    guard withMargin > 0 else { return nil }
-    guard let free = deps.availableDiskBytes?(withMargin, minDiskGeneration) ?? deps.freeDiskBytes()
+    guard needed > 0 else { return nil }
+    guard let free = deps.availableDiskBytes?(needed, minDiskGeneration) ?? deps.freeDiskBytes()
     else { return nil }
-    return free < withMargin ? .insufficientDisk(neededBytes: withMargin, freeBytes: free) : nil
+    return free < needed ? .insufficientDisk(neededBytes: needed, freeBytes: free) : nil
   }
 
   private func startSpeech(_ engine: SpeechModelID, retry: Bool) {

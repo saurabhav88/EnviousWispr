@@ -111,6 +111,7 @@ extension OnboardingCoordinator.Dependencies {
         assert(bytes != nil, "no manifest size for \(model)")
         return bytes
       },
+      speechRequiredBytes: { owners.modelDelivery.downloadRequiredBytes($0) },
       freeDiskBytes: { nil },
       availableDiskBytes: { neededBytes, minGeneration in
         #if DEBUG

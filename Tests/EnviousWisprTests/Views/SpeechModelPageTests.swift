@@ -321,27 +321,30 @@ struct SpeechModelPageTests {
   func deliveryInstalls() {
     #expect(
       P.install(
-        installed: true, removing: false, delivery: .notReady, lastPercent: nil, shortBytes: 0)
+        installed: true, removing: false, delivery: .notReady, lastPercent: nil, freeBytes: nil)
         == .ready)
     #expect(
       P.install(
-        installed: true, removing: true, delivery: .notReady, lastPercent: nil, shortBytes: 0)
+        installed: true, removing: true, delivery: .notReady, lastPercent: nil, freeBytes: nil)
         == .notDownloaded, "a model being removed is never shown as on this Mac")
     #expect(
       P.install(
         installed: false, removing: false,
         delivery: .downloading(fractionCompleted: 0.426, bytesWritten: 1, totalBytes: 2),
-        lastPercent: nil, shortBytes: 0) == .downloading(percent: 42))
+        lastPercent: nil, freeBytes: nil) == .downloading(percent: 42))
     #expect(
       P.install(
         installed: false, removing: false, delivery: .cancelled(resumable: true), lastPercent: 37,
-        shortBytes: 0) == .paused(percent: 37))
-    #expect(P.failure(.insufficientDisk, shortBytes: 5) == .needsSpace(bytes: 5))
-    #expect(P.failure(.insufficientDisk, shortBytes: 0) == .enoughSpaceNow)
-    #expect(P.failure(.sourceUnreachable, shortBytes: 0) == .noInternet)
-    #expect(P.failure(.integrityMismatch, shortBytes: 0) == .connectionLost)
+        freeBytes: nil) == .paused(percent: 37))
+    let disk = DeliveryFailure(reason: .insufficientDisk, requiredBytes: 1000)
+    #expect(P.failure(disk, freeBytes: 400) == .needsSpace(bytes: 600))
+    #expect(P.failure(disk, freeBytes: 1000) == .enoughSpaceNow)
+    #expect(P.failure(DeliveryFailure(reason: .sourceUnreachable), freeBytes: 0) == .noInternet)
     #expect(
-      P.shortBytes(10, free: 4) == 6 && P.shortBytes(10, free: 40) == 0
-        && P.shortBytes(10, free: nil) == 0)
+      P.failure(DeliveryFailure(reason: .integrityMismatch), freeBytes: 0) == .connectionLost)
+    #expect(
+      P.install(
+        whisper: .error("x"), failure: disk, removing: false, lastPercent: 10, freeBytes: 400)
+        == .failed(.needsSpace(bytes: 600), saved: 10), "Whisper hid a full disk")
   }
 }
