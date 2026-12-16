@@ -15,10 +15,11 @@ package protocol CohereExecutorDriving: Sendable {
   func load(modelPath: String, lane: TranscribeCppExecutor.Lane) async throws -> Handle
   /// `onInferenceEntered` is called synchronously immediately before the native run starts;
   /// never while the request only waits for the executor. A run with completion `.truncated`
-  /// or `.repetition` returns its kept text; every other failure throws.
+  /// or `.repetition` returns its kept text; every other failure throws. With `wordTimes` the
+  /// result's segments carry their words.
   func transcribe(
     _ handle: Handle, samples: [Float], language: String?,
-    lane: TranscribeCppExecutor.Lane,
+    lane: TranscribeCppExecutor.Lane, wordTimes: Bool,
     onInferenceEntered: (@Sendable () -> Void)?
   ) async throws -> TranscribeCppRunResult
   /// Returns once no native work for `handle` is running. Never frees anything.
@@ -51,11 +52,12 @@ package struct LiveCohereExecutorDriver: CohereExecutorDriving {
 
   package func transcribe(
     _ handle: Handle, samples: [Float], language: String?,
-    lane: TranscribeCppExecutor.Lane,
+    lane: TranscribeCppExecutor.Lane, wordTimes: Bool,
     onInferenceEntered: (@Sendable () -> Void)?
   ) async throws -> TranscribeCppRunResult {
     try await executor.transcribe(
-      handle, samples: samples, language: language, lane: lane, onProgress: nil,
+      handle, samples: samples, language: language, lane: lane, wordTimes: wordTimes,
+      onProgress: nil,
       onInferenceEntered: onInferenceEntered)
   }
 
@@ -376,7 +378,8 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
     let start = ContinuousClock.now
     do {
       _ = try await driver.transcribe(
-        model.handle, samples: silence, language: nil, lane: .heart, onInferenceEntered: nil)
+        model.handle, samples: silence, language: nil, lane: .heart, wordTimes: false,
+        onInferenceEntered: nil)
       let elapsed = ContinuousClock.now - start
       return .completed(ms: Int(elapsed / .milliseconds(1)))
     } catch {
@@ -544,7 +547,7 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
     let run: TranscribeCppRunResult
     do {
       run = try await driver.transcribe(
-        model.handle, samples: audioSamples, language: language, lane: .heart,
+        model.handle, samples: audioSamples, language: language, lane: .heart, wordTimes: false,
         onInferenceEntered: inferenceObserver)
     } catch {
       let mapped = Self.mapRunError(error)
@@ -780,4 +783,13 @@ package actor TranscribeCppCohereBackend<Driver: CohereExecutorDriving>: CohereB
   func setTestEventObserver(_ observer: (@Sendable (TestEvent) -> Void)?) {
     testEventObserver = observer
   }
+}
+
+// MARK: - Word times (#5414)
+
+/// The word times of a Cohere file or meeting. Dictation never asks for them.
+enum CohereWordTimes {
+  /// The one switch: false makes every file and meeting run ask for no word times, and their
+  /// results are then timed by the engine's segments (pieces of up to 35 s).
+  static let isEnabled = true
 }

@@ -244,6 +244,8 @@ struct TranscribeCppCohereBackendTests {
     #expect(driver.lastSampleCount == Self.speech.count, "no speech cut and no padding")
     #expect(result.duration == 2)
     #expect(result.segmentTimings == nil)
+    #expect(result.wordTimings == nil)
+    #expect(driver.wordTimes == [false, false], "dictation asks for no word times")
   }
 
   @Test("an unsupported language reaches the engine as nil; a supported one is the hint")
@@ -344,6 +346,9 @@ struct TranscribeCppCohereBackendTests {
     #expect(result.modelID == .cohereLarge)
     #expect(result.meetingSpeechPreparation == .protectedSpeech)
     #expect(driver.lanes == [.heart, .preview, .preview], "the warm-up, then the two groups")
+    #expect(
+      driver.wordTimes == [false, true, true],
+      "the silent warm-up asks for no word times; both meeting groups do")
     #expect(await backend.operationCountsForTesting.inFlight == 0)
   }
 
@@ -533,6 +538,7 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
   private var _lastLanguage: String??
   private var _lastSampleCount = 0
   private var _lanes: [TranscribeCppExecutor.Lane] = []
+  private var _wordTimes: [Bool] = []
 
   var failLoad: (any Error)? {
     get { lock.withLock { _failLoad } }
@@ -551,6 +557,8 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
   var log: [String] { lock.withLock { _log } }
   var lastLanguage: String? { lock.withLock { _lastLanguage ?? nil } }
   var lastSampleCount: Int { lock.withLock { _lastSampleCount } }
+  /// Whether every native run was asked for word times, in order.
+  var wordTimes: [Bool] { lock.withLock { _wordTimes } }
   /// The lane of every native run, in order.
   var lanes: [TranscribeCppExecutor.Lane] { lock.withLock { _lanes } }
   var liveCount: Int { lock.withLock { live.count } }
@@ -629,7 +637,7 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
 
   func transcribe(
     _ handle: Int, samples: [Float], language: String?, lane: TranscribeCppExecutor.Lane,
-    onInferenceEntered: (@Sendable () -> Void)?
+    wordTimes: Bool, onInferenceEntered: (@Sendable () -> Void)?
   ) async throws -> TranscribeCppRunResult {
     if Task.isCancelled { throw TranscribeCppExecutor.ExecutorError.cancelled }
     onInferenceEntered?()
@@ -637,6 +645,7 @@ final class FakeCohereDriver: CohereExecutorDriving, @unchecked Sendable {
       _lastLanguage = .some(language)
       _lastSampleCount = samples.count
       _lanes.append(lane)
+      _wordTimes.append(wordTimes)
       nativeRunning[handle, default: 0] += 1
       return (runGate, _runOutcome)
     }

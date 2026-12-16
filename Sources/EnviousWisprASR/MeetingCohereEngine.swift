@@ -30,7 +30,7 @@ extension TranscribeCppCohereBackend {
       do {
         run = try await driver.transcribe(
           handle, samples: Array(samples[group]), language: hint, lane: .preview,
-          onInferenceEntered: nil)
+          wordTimes: CohereWordTimes.isEnabled, onInferenceEntered: nil)
       } catch {
         await driver.waitForDrain(handle)
         if Task.isCancelled { throw CancellationError() }
@@ -192,6 +192,7 @@ package actor MeetingCohereEngine<Driver: CohereExecutorDriving> {
     do {
       run = try await driver.transcribe(
         loaded.handle, samples: samples, language: hint, lane: .preview,
+        wordTimes: CohereWordTimes.isEnabled,
         onInferenceEntered: onInferenceEntered)
     } catch {
       await driver.waitForDrain(loaded.handle)

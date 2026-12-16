@@ -216,11 +216,11 @@ private final class RecordingSession: TranscribeCppEngineSession, @unchecked Sen
     try base.detectLanguage(samples: samples)
   }
   func run(
-    samples: [Float], language: String?, onProgress: ((Int64, Int64) -> Void)?,
+    samples: [Float], language: String?, wordTimes: Bool, onProgress: ((Int64, Int64) -> Void)?,
     onInferenceEntered: (() -> Void)?, shouldStop: (() -> Bool)?
   ) throws -> TranscribeCppRunResult {
     try base.run(
-      samples: samples, language: language, onProgress: onProgress,
+      samples: samples, language: language, wordTimes: wordTimes, onProgress: onProgress,
       onInferenceEntered: onInferenceEntered, shouldStop: shouldStop)
   }
   func close() {

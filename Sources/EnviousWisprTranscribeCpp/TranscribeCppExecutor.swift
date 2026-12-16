@@ -106,7 +106,7 @@ public actor TranscribeCppExecutor {
     case load(path: String)
     case detect(ModelHandle, samples: [Float])
     case transcribe(
-      ModelHandle, samples: [Float], language: String?,
+      ModelHandle, samples: [Float], language: String?, wordTimes: Bool,
       onProgress: (@Sendable (Int64, Int64) -> Void)?,
       onInferenceEntered: (@Sendable () -> Void)?)
     case free(ModelHandle)
@@ -120,7 +120,7 @@ public actor TranscribeCppExecutor {
   private static func handleID(of work: Work) -> UUID? {
     switch work {
     case .load: nil
-    case .detect(let handle, _), .transcribe(let handle, _, _, _, _), .free(let handle): handle.id
+    case .detect(let handle, _), .transcribe(let handle, _, _, _, _, _), .free(let handle): handle.id
     }
   }
 
@@ -255,13 +255,17 @@ public actor TranscribeCppExecutor {
     return observation
   }
 
-  /// - Parameter onInferenceEntered: called synchronously on the native thread immediately
-  ///   before `transcribe_run`. Never called while the request only waits in a queue, nor
-  ///   for a request cancelled before its native work starts.
+  /// - Parameters:
+  ///   - wordTimes: #5414: whether the result's segments carry their words. Cohere only; a
+  ///     Whisper run is the same either way.
+  ///   - onInferenceEntered: called synchronously on the native thread immediately before
+  ///     `transcribe_run`. Never called while the request only waits in a queue, nor for a
+  ///     request cancelled before its native work starts.
   /// - Returns: #5414: the run's result with its completion state. A truncated or repeated run
   ///   returns its partial text here; a caller that cannot use it calls `requireComplete()`.
   public func transcribe(
     _ handle: ModelHandle, samples: [Float], language: String?, lane: Lane,
+    wordTimes: Bool = false,
     onProgress: (@Sendable (Int64, Int64) -> Void)? = nil,
     onInferenceEntered: (@Sendable () -> Void)? = nil
   ) async throws -> TranscribeCppRunResult {
@@ -270,7 +274,8 @@ public actor TranscribeCppExecutor {
         Request(
           lane: lane,
           work: .transcribe(
-            handle, samples: samples, language: language, onProgress: onProgress,
+            handle, samples: samples, language: language, wordTimes: wordTimes,
+            onProgress: onProgress,
             onInferenceEntered: onInferenceEntered)))
     else { throw ExecutorError.modelUnavailable }
     return result
@@ -620,11 +625,12 @@ public actor TranscribeCppExecutor {
       case .detect(_, let samples):
         guard let session else { return .failed(ExecutorError.modelUnavailable) }
         return .detected(try session.detectLanguage(samples: samples))
-      case .transcribe(_, let samples, let language, let onProgress, let onInferenceEntered):
+      case .transcribe(
+        _, let samples, let language, let wordTimes, let onProgress, let onInferenceEntered):
         guard let session else { return .failed(ExecutorError.modelUnavailable) }
         return .transcribed(
           try session.run(
-            samples: samples, language: language, onProgress: onProgress,
+            samples: samples, language: language, wordTimes: wordTimes, onProgress: onProgress,
             onInferenceEntered: onInferenceEntered, shouldStop: shouldStop))
       case .free:
         if let session { closeAndUnregister(session, native: native) }
@@ -646,7 +652,7 @@ protocol TranscribeCppEngineSession: AnyObject, Sendable {
   func clearAbort()
   func detectLanguage(samples: [Float]) throws -> TranscribeCppLanguageObservation
   func run(
-    samples: [Float], language: String?, onProgress: ((Int64, Int64) -> Void)?,
+    samples: [Float], language: String?, wordTimes: Bool, onProgress: ((Int64, Int64) -> Void)?,
     onInferenceEntered: (() -> Void)?, shouldStop: (() -> Bool)?
   ) throws -> TranscribeCppRunResult
   func close()

@@ -107,6 +107,8 @@ final class TranscribeCppSession: @unchecked Sendable {
   /// text and its segments; an abort and every other status still throw `TranscribeCppError`.
   /// - Parameters:
   ///   - language: ISO code to force, or nil for the model's own detection.
+  ///   - wordTimes: #5414: whether the result's segments carry their words
+  ///     (`TranscribeCppModelCapabilities.timestampRequest(wordTimes:)`). No effect on Whisper.
   ///   - onProgress: optional progress observer, called on the running thread with
   ///     (done, total); installed only for this run, through the hook of the model's family
   ///     (Whisper: mel frames; Cohere Transcribe 2: audio samples, per finished piece). A model
@@ -119,12 +121,14 @@ final class TranscribeCppSession: @unchecked Sendable {
   package func run(
     samples: [Float],
     language: String?,
+    wordTimes: Bool = false,
     onProgress: ((Int64, Int64) -> Void)? = nil,
     onInferenceEntered: (() -> Void)? = nil,
     shouldStop: (() -> Bool)? = nil
   ) throws -> TranscribeCppRunResult {
     let session = try liveHandle()
     guard !samples.isEmpty else { throw TranscribeCppError(status: TRANSCRIBE_ERR_INVALID_ARG) }
+    let timestamps = capabilities.timestampRequest(wordTimes: wordTimes)
     return try Self.performRun(
       capabilities: capabilities, onProgress: onProgress,
       installProgress: { hook, userData in
@@ -133,6 +137,11 @@ final class TranscribeCppSession: @unchecked Sendable {
       decode: {
         var params = transcribe_run_params()
         transcribe_run_params_init(&params)
+        switch timestamps {
+        case .segments: params.timestamps = TRANSCRIBE_TIMESTAMPS_SEGMENT
+        case .words: params.timestamps = TRANSCRIBE_TIMESTAMPS_WORD
+        case nil: break
+        }
         let count = Int32(clamping: samples.count)
         let status: transcribe_status = samples.withUnsafeBufferPointer { pcm in
           if let language {
@@ -154,7 +163,9 @@ final class TranscribeCppSession: @unchecked Sendable {
         }
         return Int32(status.rawValue)
       },
-      copyResult: { completion in self.copyResult(session, completion: completion) })
+      copyResult: { completion in
+        self.copyResult(session, completion: completion, withWords: timestamps == .words)
+      })
   }
 
   /// #5414: `run`'s control flow around its three native steps, which are injected so the
@@ -235,7 +246,7 @@ final class TranscribeCppSession: @unchecked Sendable {
   /// Copies every borrowed native string before returning: they are valid only until
   /// the next run or `transcribe_session_free` on this session.
   private func copyResult(
-    _ session: OpaquePointer, completion: TranscribeCppCompletion
+    _ session: OpaquePointer, completion: TranscribeCppCompletion, withWords: Bool
   ) -> TranscribeCppRunResult {
     let text = Self.repairedString(transcribe_full_text(session))
     let detected = Self.repairedString(transcribe_detected_language(session))
@@ -250,12 +261,31 @@ final class TranscribeCppSession: @unchecked Sendable {
         segments.append(
           TranscribeCppSegment(
             startMs: segment.t0_ms, endMs: segment.t1_ms,
-            text: Self.repairedString(segment.text)))
+            text: Self.repairedString(segment.text),
+            words: withWords ? copyWords(session, of: segment) : []))
       }
     }
     return TranscribeCppRunResult(
       text: text, detectedLanguage: detected.isEmpty ? nil : detected, segments: segments,
       completion: completion)
+  }
+
+  /// #5414: the words the library timed inside `segment`, copied like the segments.
+  private func copyWords(
+    _ session: OpaquePointer, of segment: transcribe_segment
+  ) -> [TranscribeCppWord] {
+    guard segment.n_words > 0 else { return [] }
+    var words: [TranscribeCppWord] = []
+    words.reserveCapacity(Int(segment.n_words))
+    for index in segment.first_word..<(segment.first_word + segment.n_words) {
+      var word = transcribe_word()
+      transcribe_word_init(&word)
+      guard transcribe_get_word(session, index, &word) == TRANSCRIBE_OK else { continue }
+      words.append(
+        TranscribeCppWord(
+          startMs: word.t0_ms, endMs: word.t1_ms, text: Self.repairedString(word.text)))
+    }
+    return words
   }
 
   /// transcribe.cpp can emit invalid UTF-8 mid-string (#3705: 58 of 1,836 rows, mostly
@@ -295,6 +325,17 @@ public struct TranscribeCppError: Error, Equatable, Sendable, CustomStringConver
 
 /// One timed segment from the model's timestamp tokens, in run-relative milliseconds.
 public struct TranscribeCppSegment: Sendable, Equatable {
+  public let startMs: Int64
+  public let endMs: Int64
+  public let text: String
+  /// #5414: the words the library timed in this segment, in order; empty unless the run asked
+  /// for them, and when the library could not align the segment.
+  public internal(set) var words: [TranscribeCppWord] = []
+}
+
+/// #5414: one timed word of a Cohere Transcribe 2 run, in run-relative milliseconds. In Japanese
+/// and Chinese runs a word is one token. The library leaves out words that are only punctuation.
+public struct TranscribeCppWord: Sendable, Equatable {
   public let startMs: Int64
   public let endMs: Int64
   public let text: String
@@ -399,6 +440,20 @@ public struct TranscribeCppModelCapabilities: Sendable, Hashable {
   public var detectsLanguage: Bool { family == .whisper }
   /// A run can report progress (Whisper seek frames, Cohere Transcribe 2 audio samples).
   public var reportsProgress: Bool { progressHook != nil }
+
+  /// What a run asks the library to time, where it differs from the library's default.
+  enum TimestampRequest: Sendable { case segments, words }
+
+  /// Nil leaves the request as `transcribe_run_params_init` made it (every Whisper run). The
+  /// default makes Cohere Transcribe 2 align every word (`TRANSCRIBE_TIMESTAMPS_AUTO` resolves to
+  /// `WORD`), so a run that wants no word times asks for segments: the alignment reads the
+  /// finished text and encoder output and never changes them.
+  func timestampRequest(wordTimes: Bool) -> TimestampRequest? {
+    switch family {
+    case .cohereV2: wordTimes ? .words : .segments
+    case .whisper, .other: nil
+    }
+  }
 
   var progressHook: ProgressHook? {
     switch family {

@@ -501,6 +501,40 @@ struct TranscribeCppExecutorTests {
     #expect(TranscribeCppModelFamily(architecture: "") == .other(""))
   }
 
+  @Test("#5414: only a Cohere run names the times it wants; a Whisper run keeps the library default")
+  func timestampRequestFollowsTheFamily() {
+    let cohere = TranscribeCppModelCapabilities(family: .cohereV2)
+    #expect(cohere.timestampRequest(wordTimes: true) == .words)
+    #expect(cohere.timestampRequest(wordTimes: false) == .segments)
+    for family in [TranscribeCppModelFamily.whisper, .other("cohere_asr")] {
+      let model = TranscribeCppModelCapabilities(family: family)
+      #expect(model.timestampRequest(wordTimes: true) == nil)
+      #expect(model.timestampRequest(wordTimes: false) == nil)
+    }
+  }
+
+  @Test("#5414: the word-time request reaches the session, and is off unless asked")
+  func wordTimeRequestReachesTheSession() async throws {
+    let native = FakeNative(families: ["cohere": .cohereV2])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    let model = try await executor.load(modelPath: "cohere", lane: .preview)
+    let asked = Task {
+      try await executor.transcribe(
+        model, samples: [1], language: nil, lane: .preview, wordTimes: true)
+    }
+    await native.waitForArrivals(1)
+    native.release("cohere")
+    _ = try await native.bounded(asked)
+    let plain = Task {
+      try await executor.transcribe(model, samples: [1], language: nil, lane: .preview)
+    }
+    await native.waitForArrivals(2)
+    native.release("cohere")
+    _ = try await native.bounded(plain)
+    #expect(
+      native.log.filter { $0.hasPrefix("word times ") } == ["word times true", "word times false"])
+  }
+
   @Test("#5414: the load handle carries the loaded session's capabilities")
   func handleCarriesCapabilities() async throws {
     let native = FakeNative(families: ["cohere": .cohereV2])
@@ -1457,11 +1491,12 @@ private final class FakeSession: TranscribeCppEngineSession, @unchecked Sendable
   }
 
   func run(
-    samples: [Float], language: String?, onProgress: ((Int64, Int64) -> Void)?,
+    samples: [Float], language: String?, wordTimes: Bool, onProgress: ((Int64, Int64) -> Void)?,
     onInferenceEntered: (() -> Void)?, shouldStop: (() -> Bool)?
   ) throws -> TranscribeCppRunResult {
     checkOpen()
     if shouldStop?() == true { throw FakeAbort() }
+    if capabilities.family == .cohereV2 { native.record("word times \(wordTimes)") }
     onInferenceEntered?()
     native.enter(self, samples: samples)
     if !native.releasedAll { gate.wait() }
