@@ -416,6 +416,127 @@ struct TranscribeCppExecutorTests {
       }
     }
   }
+
+  // MARK: - #5414: completion state and model capabilities
+
+  @Test(
+    "#5414: a truncated or repeated run returns its partial text and segments with its state",
+    arguments: [TranscribeCppCompletion.truncated, .repetition])
+  func incompleteRunCarriesItsState(_ completion: TranscribeCppCompletion) async throws {
+    let partial = TranscribeCppRunResult(
+      text: " co-", detectedLanguage: "en",
+      segments: [TranscribeCppSegment(startMs: 0, endMs: 900, text: " co-")],
+      completion: completion)
+    let native = FakeNative(results: ["cohere": partial])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    let model = try await executor.load(modelPath: "cohere", lane: .heart)
+    let run = Task { try await executor.transcribe(model, samples: [1], language: nil, lane: .heart) }
+    await native.waitForArrivals(1)
+    native.release("cohere")
+    let result = try await native.bounded(run)
+    #expect(result == partial, "text, segments and state pass through the executor unchanged")
+    #expect(result.completion == completion)
+    // The executor treats it as a finished run: nothing discarded, occupancy released.
+    let counters = await executor.counters
+    #expect(counters.completed >= 2)
+    #expect(counters.discardedResults == 0)
+    #expect(native.violations.isEmpty)
+  }
+
+  @Test("#5414: a complete run reports .complete, and requireComplete passes it through")
+  func completeRunIsComplete() async throws {
+    let native = FakeNative()
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    let model = try await executor.load(modelPath: "turbo", lane: .heart)
+    let run = Task { try await executor.transcribe(model, samples: [1], language: "en", lane: .heart) }
+    await native.waitForArrivals(1)
+    native.release("turbo")
+    let result = try await native.bounded(run)
+    #expect(result.completion == .complete)
+    #expect(try result.requireComplete() == result)
+  }
+
+  @Test(
+    "#5414: requireComplete throws exactly the error a run with that status threw before",
+    arguments: [(TranscribeCppCompletion.truncated, Int32(18)), (.repetition, Int32(19))])
+  func requireCompleteRestoresTheOldError(_ completion: TranscribeCppCompletion, status: Int32) {
+    let partial = TranscribeCppRunResult(
+      text: " words", detectedLanguage: nil, segments: [], completion: completion)
+    #expect(throws: TranscribeCppError(rawStatus: status)) { try partial.requireComplete() }
+    #expect(TranscribeCppError(rawStatus: status).isAborted == false)
+  }
+
+  @Test("#5414: only statuses 0, 18 and 19 bear a result; every other status still throws")
+  func completionStatusMapping() {
+    // Literal native values from transcribe.h (0 OK, 18 OUTPUT_TRUNCATED, 19 OUTPUT_REPETITION).
+    #expect(TranscribeCppCompletion(rawStatus: 0) == .complete)
+    #expect(TranscribeCppCompletion(rawStatus: 18) == .truncated)
+    #expect(TranscribeCppCompletion(rawStatus: 19) == .repetition)
+    let throwing = (Int32(-1)...Int32(25)).filter { ![0, 18, 19].contains($0) }
+    #expect(throwing.allSatisfy { TranscribeCppCompletion(rawStatus: $0) == nil })
+    #expect(TranscribeCppCompletion(rawStatus: TranscribeCppError.abortedStatus) == nil)
+    #expect(TranscribeCppCompletion.complete.incompleteStatus == nil)
+    #expect(TranscribeCppCompletion.truncated.incompleteStatus == 18)
+    #expect(TranscribeCppCompletion.repetition.incompleteStatus == 19)
+  }
+
+  @Test("#5414: capabilities follow the family the library reports, never the file name")
+  func capabilitiesFollowTheFamily() {
+    let whisper = TranscribeCppModelCapabilities(
+      family: TranscribeCppModelFamily(architecture: "whisper"))
+    let cohere = TranscribeCppModelCapabilities(
+      family: TranscribeCppModelFamily(architecture: "cohere_v2"))
+    let older = TranscribeCppModelCapabilities(
+      family: TranscribeCppModelFamily(architecture: "cohere_asr"))
+    #expect(whisper.family == .whisper)
+    #expect(whisper.detectsLanguage && whisper.reportsProgress)
+    #expect(cohere.family == .cohereV2)
+    #expect(!cohere.detectsLanguage && cohere.reportsProgress)
+    #expect(older.family == .other("cohere_asr"))
+    #expect(!older.detectsLanguage && !older.reportsProgress)
+    #expect(TranscribeCppModelFamily(architecture: "") == .other(""))
+  }
+
+  @Test("#5414: the load handle carries the loaded session's capabilities")
+  func handleCarriesCapabilities() async throws {
+    let native = FakeNative(families: ["cohere": .cohereV2])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    let cohere = try await executor.load(modelPath: "cohere", lane: .heart)
+    let turbo = try await executor.load(modelPath: "turbo", lane: .heart)
+    #expect(cohere.capabilities == TranscribeCppModelCapabilities(family: .cohereV2))
+    #expect(turbo.capabilities == TranscribeCppModelCapabilities(family: .whisper))
+  }
+
+  @Test(
+    "#5414: detection on a model without it is a typed error, with no native call and no preemption")
+  func detectionWithoutCapabilityIsTyped() async throws {
+    let native = FakeNative(families: ["cohere": .cohereV2])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    await native.observe(executor)
+    let cohere = try await executor.load(modelPath: "cohere", lane: .heart)
+    let preview = try await executor.load(modelPath: "small", lane: .preview)
+    let p = Task {
+      try await executor.transcribe(preview, samples: [1], language: nil, lane: .preview)
+    }
+    await native.waitForArrivals(1)
+    let admittedBefore = await executor.counters.admitted
+    await #expect(throws: TranscribeCppCapabilityError.languageDetectionUnsupported) {
+      _ = try await native.bounded(Task {
+        try await executor.detectLanguage(cohere, samples: [1], lane: .heart)
+      })
+    }
+    #expect(await executor.counters.admitted == admittedBefore, "never admitted")
+    #expect(native.abortCount("small") == 0, "a refused detection preempts nothing")
+    native.release("small")
+    #expect(try await native.bounded(p).text == "small")
+    #expect(!native.log.contains("enter cohere"), "no native call on the Cohere model")
+    // Control: the same call on a Whisper model reaches native detection.
+    let turbo = try await executor.load(modelPath: "turbo", lane: .heart)
+    let detect = Task { try await executor.detectLanguage(turbo, samples: [1], lane: .heart) }
+    await native.waitForArrivals(2)
+    native.release("turbo")
+    #expect(try await native.bounded(detect).code == "en")
+  }
 }
 
 // MARK: - #3849: quit release and physical lifetime
@@ -918,13 +1039,17 @@ private final class FakeNative: @unchecked Sendable {
   let results: [String: TranscribeCppRunResult]
   /// #3849: frees that block inside native code until `releaseClose` (or a deadline).
   private let closeGates: [String: DispatchSemaphore]
+  /// #5414: the family a model's session reports; Whisper unless named.
+  let families: [String: TranscribeCppModelFamily]
 
   init(
     ignoresAbort: Set<String> = [], blocksLoad: Set<String> = [],
-    blocksClose: Set<String> = [], results: [String: TranscribeCppRunResult] = [:]
+    blocksClose: Set<String> = [], results: [String: TranscribeCppRunResult] = [:],
+    families: [String: TranscribeCppModelFamily] = [:]
   ) {
     self.ignoresAbort = ignoresAbort
     self.results = results
+    self.families = families
     self.loadGates = Dictionary(
       uniqueKeysWithValues: blocksLoad.map { ($0, DispatchSemaphore(value: 0)) })
     self.closeGates = Dictionary(
@@ -1144,6 +1269,7 @@ private final class FakeNative: @unchecked Sendable {
 private final class FakeSession: TranscribeCppEngineSession, @unchecked Sendable {
   let name: String
   unowned let native: FakeNative
+  let capabilities: TranscribeCppModelCapabilities
   let gate = DispatchSemaphore(value: 0)
   private let lock = NSLock()
   private var _abort = false
@@ -1156,6 +1282,7 @@ private final class FakeSession: TranscribeCppEngineSession, @unchecked Sendable
   init(name: String, native: FakeNative) {
     self.name = name
     self.native = native
+    self.capabilities = TranscribeCppModelCapabilities(family: native.families[name] ?? .whisper)
   }
 
   func requestAbort() {

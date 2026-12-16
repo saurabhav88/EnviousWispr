@@ -264,16 +264,18 @@ let package = Package(
       ],
       path: "Sources/EnviousWisprFluidAudioBridge"
     ),
-    // #3735: transcribe.cpp (our fork with two additive Whisper APIs: language
-    // log-probability and seek progress). Dynamic framework built with the unmodified
+    // #3735, #5414: transcribe.cpp (our fork of upstream v0.6.0 with two additive Whisper
+    // APIs, language log-probability and seek progress, plus a Cohere Transcribe 2 repeat
+    // guard and per-piece progress). Dynamic framework built with the unmodified
     // upstream `scripts/ci/build_xcframework.sh` (macOS slice, minimum macOS 14.0,
     // Metal library embedded); module name `CTranscribe`. A static ggml-metal link
     // without -force_load crashes at launch, which is why this is the dynamic build.
+    // Provenance: Sources/EnviousWispr/Resources/transcribe-cpp-PROVENANCE.md.
     .binaryTarget(
       name: "CTranscribe",
       url:
-        "https://github.com/saurabhav88/transcribe.cpp/releases/download/ew-3735-v0.4.0.5/TranscribeCpp.xcframework.zip",
-      checksum: "62e13128aed0df806e9b3bd0c33116a32980f703ff9f5658870c6d0dd437d640"
+        "https://github.com/saurabhav88/transcribe.cpp/releases/download/ew-5414-v0.6.0.1/TranscribeCpp.xcframework.zip",
+      checksum: "0f7b5e562ae8612096d178a7357b5063ce4967a86d1605fac73ff7b28e6cbda2"
     ),
     // #4355: WebRTC AEC3 (webrtc-audio-processing v2.1) behind a narrow C boundary, the
     // meeting echo cleaner. Dynamic macOS arm64 framework, minimum macOS 14.0, built by

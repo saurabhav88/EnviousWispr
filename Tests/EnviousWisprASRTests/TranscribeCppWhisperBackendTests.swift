@@ -1173,6 +1173,100 @@ struct TranscribeCppWhisperBackendTests {
     }
     #expect(driver.log.filter { $0.hasPrefix("enter ") }.isEmpty)
   }
+
+  // MARK: - #5414: an incomplete native run keeps today's Whisper failure
+
+  /// Through the PRODUCTION driver (`LiveWhisperExecutorDriver`) over a real executor whose
+  /// native session returns a partial result with the given state, as v0.6.0 does for status
+  /// 18 or 19. Before #5414 the session threw `TranscribeCppError(rawStatus: 18 or 19)`; the
+  /// backend and the meeting engine must still surface exactly that failure.
+  @Test(
+    "#5414: a truncated or repeated decode fails as before, for dictation and for meetings",
+    arguments: [(TranscribeCppCompletion.truncated, Int32(18)), (.repetition, Int32(19))])
+  func incompleteDecodeKeepsTodaysFailure(
+    _ completion: TranscribeCppCompletion, status: Int32
+  ) async throws {
+    let native = ScriptedCompletionNative()
+    let driver = LiveWhisperExecutorDriver(
+      executor: TranscribeCppExecutor(makeSession: native.makeSession))
+    let backend = TranscribeCppWhisperBackend(
+      driver: driver, modelVariant: "whisper-large-v3-turbo-Q8_0",
+      admittedModelPath: { "turbo.gguf" }, modelIdentity: nil, scopeDelivery: nil,
+      authorizeUnload: nil, warmupDeadlineSeconds: 5)
+    try await backend.prepare()
+    #expect(await backend.isReady)
+    let audio = [Float](repeating: 0.1, count: 16_000)
+
+    // Control: the same production path delivers a complete run's text.
+    native.next = .complete
+    let complete = try await backend.transcribe(
+      audioSamples: audio, options: .default, onInferenceEntered: nil)
+    #expect(complete.text.contains("partial words"))
+
+    native.next = completion
+    await #expect(throws: TranscribeCppWhisperError.runFailed(status: status)) {
+      _ = try await backend.transcribe(
+        audioSamples: audio, options: .default, onInferenceEntered: nil)
+    }
+    #expect(await backend.isReady, "the model stays loaded, as after any run failure")
+
+    let meeting = MeetingWhisperEngine(driver: driver) { _ in Self.meetingSpans }
+    try await meeting.load(modelPath: "meeting.gguf")
+    native.next = completion
+    await #expect(throws: TranscribeCppWhisperError.runFailed(status: status)) {
+      _ = try await meeting.transcribe(samples: Self.meetingRun, language: "en")
+    }
+    #expect(native.incompleteRuns == 2, "both failures came from a partial native result")
+    await meeting.unload()
+    await backend.unload()
+  }
+}
+
+/// #5414: a native session that answers at once, every run with `next` except the backend's
+/// warm-up (all-silent input), which completes. Whisper capabilities.
+private final class ScriptedCompletionNative: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _next = TranscribeCppCompletion.complete
+  private var _incompleteRuns = 0
+
+  var next: TranscribeCppCompletion {
+    get { lock.withLock { _next } }
+    set { lock.withLock { _next = newValue } }
+  }
+  var incompleteRuns: Int { lock.withLock { _incompleteRuns } }
+
+  var makeSession: @Sendable (String) throws -> any TranscribeCppEngineSession {
+    { [self] _ in Session(native: self) }
+  }
+
+  fileprivate func completion(silent: Bool) -> TranscribeCppCompletion {
+    lock.withLock {
+      let completion = silent ? TranscribeCppCompletion.complete : _next
+      if completion != .complete { _incompleteRuns += 1 }
+      return completion
+    }
+  }
+
+  private final class Session: TranscribeCppEngineSession, @unchecked Sendable {
+    let capabilities = TranscribeCppModelCapabilities(family: .whisper)
+    private let native: ScriptedCompletionNative
+    init(native: ScriptedCompletionNative) { self.native = native }
+    func requestAbort() {}
+    func clearAbort() {}
+    func detectLanguage(samples: [Float]) throws -> TranscribeCppLanguageObservation {
+      TranscribeCppLanguageObservation(code: "en", logProb: -0.01)
+    }
+    func run(
+      samples: [Float], language: String?, onProgress: ((Int64, Int64) -> Void)?,
+      onInferenceEntered: (() -> Void)?, shouldStop: (() -> Bool)?
+    ) throws -> TranscribeCppRunResult {
+      onInferenceEntered?()
+      return TranscribeCppRunResult(
+        text: " partial words", detectedLanguage: language == nil ? "en" : nil, segments: [],
+        completion: native.completion(silent: samples.allSatisfy { $0 == 0 }))
+    }
+    func close() {}
+  }
 }
 
 /// A value shared with a `@Sendable` closure.
