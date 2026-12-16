@@ -1286,6 +1286,93 @@
         }
       }
     },
+    "Used %@ because %@ does not know %@." : {
+      "comment" : "History meeting: note under the facts. 1: model used, 2: model chosen for meetings, 3: language name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Used %1$@ because %2$@ does not know %3$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ verwendet, weil %2$@ kein %3$@ versteht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usó %1$@ porque %2$@ no reconoce el %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a été utilisé, car %2$@ ne reconnaît pas la langue « %3$@ »."
+          }
+        }
+      }
+    },
+    "Used %@ because %@ was not on this Mac." : {
+      "comment" : "History meeting: note under the facts. 1: model used, 2: model chosen for meetings.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Used %1$@ because %2$@ was not on this Mac."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ verwendet, weil %2$@ nicht auf diesem Mac war."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usó %1$@ porque %2$@ no estaba en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a été utilisé, car %2$@ n’était pas sur ce Mac."
+          }
+        }
+      }
+    },
+    "Used %@ because %@ was unavailable." : {
+      "comment" : "History meeting: note under the facts; the chosen model was turned off or could not run. 1: model used, 2: model chosen for meetings.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Used %1$@ because %2$@ was unavailable."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ verwendet, weil %2$@ nicht verfügbar war."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usó %1$@ porque %2$@ no estaba disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a été utilisé, car %2$@ n’était pas disponible."
+          }
+        }
+      }
+    },
     "Use your Plus or Pro plan." : {
       "comment" : "AI Polish, OpenAI: under the ChatGPT plan choice card. Plus and Pro are ChatGPT plan names.",
       "localizations" : {
@@ -1558,35 +1645,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ GB"
-          }
-        }
-      }
-    },
-    "%@ MB of %@ MB" : {
-      "comment" : "Speech engine settings, speech model download: progress. The first number is megabytes done, the second the total.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ MB of %2$@ MB"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ MB von %2$@ MB"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ Mo sur %2$@ Mo"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ MB de %2$@ MB"
           }
         }
       }
@@ -2681,35 +2739,6 @@
         }
       }
     },
-    "%@ is not supported by %@. The transcript uses Auto." : {
-      "comment" : "EnviousMeet page, Transcript language row: the chosen language (first value) is not one the chosen transcript engine (second value, Parakeet or Whisper) can transcribe, so meetings are transcribed with Auto (no language set).",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is not supported by %2$@. The transcript uses Auto."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird von %@ nicht unterstützt. Das Transkript verwendet „Auto“."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La langue %1$@ n’est pas prise en charge par %2$@. La transcription utilise Auto."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ no es compatible con %2$@. La transcripción usa Automático."
-          }
-        }
-      }
-    },
     "%@ is on for your next dictation." : {
       "comment" : "Pill line under AI polish download complete. %@ is the AI polish model's name, such as EG-1 Mini.",
       "localizations" : {
@@ -3715,6 +3744,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ reste utilisé jusqu’à ce que le nouveau modèle soit prêt."
+          }
+        }
+      }
+    },
+    "%@ stays in use until then." : {
+      "comment" : "EnviousMeet page, Transcription, After the call: after a download line. %@ is the meeting model in use.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bleibt bis dahin in Verwendung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sigue en uso hasta entonces."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reste utilisé d’ici là."
           }
         }
       }
@@ -5860,29 +5912,6 @@
         }
       }
     },
-    "25 European languages" : {
-      "comment" : "Speech engine settings, engine card: how many languages it covers.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "25 europäische Sprachen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "25 langues européennes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "25 idiomas europeos"
-          }
-        }
-      }
-    },
     "3. Click **+** and add EnviousWispr again." : {
       "localizations" : {
         "de" : {
@@ -6089,7 +6118,7 @@
       }
     },
     "99+ languages" : {
-      "comment" : "Speech engine settings, engine card: how many languages it covers.\nSpeech model list: Whisper's language count.",
+      "comment" : "Speech model list: Whisper's language count.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11914,29 +11943,6 @@
         }
       }
     },
-    "Apple Neural Engine" : {
-      "comment" : "Speech engine settings, engine card: the chip it runs on. Use Apple's own name for the Neural Engine in your language.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Neural Engine"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neural Engine d’Apple"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neural Engine de Apple"
-          }
-        }
-      }
-    },
     "Apple can't preview this language" : {
       "comment" : "Live Preview settings: status unsupported language label.",
       "localizations" : {
@@ -12742,7 +12748,7 @@
       }
     },
     "Auto" : {
-      "comment" : "EnviousMeet Transcript language window: the first row, which sets no language.\nEnviousMeet page, Transcript language: the menu item that sets no language.\nSettings: prefix identifying automatic language mode.",
+      "comment" : "Settings: prefix identifying automatic language mode.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12971,7 +12977,7 @@
       }
     },
     "Automatic" : {
-      "comment" : "Dictation Settings, Engine: language menu when no language is set.\nLive Preview settings: language any language. Shown as the language when the preview follows automatic detection.\nTranscribe a File: the file's language when none is set; the in-app label.",
+      "comment" : "Dictation Settings, Engine: language menu when no language is set.\nEnviousMeet page, Transcript language: no language is set; the in-app label.\nLive Preview settings: language any language. Shown as the language when the preview follows automatic detection.\nTranscribe a File: the file's language when none is set; the in-app label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13058,29 +13064,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible después de la reunión."
-          }
-        }
-      }
-    },
-    "Available for %@" : {
-      "comment" : "EnviousMeet Models tab, Transcript language window: heading over the languages the transcript engine can write. The placeholder is the engine's name, such as Parakeet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verfügbar für %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponible pour %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Idiomas disponibles para %@"
           }
         }
       }
@@ -14595,7 +14578,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech engine settings, remove confirm box: keeps the speech model.\nSpeech model list: closes a box without changes.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15174,29 +15157,6 @@
         }
       }
     },
-    "Change transcription model" : {
-      "comment" : "EnviousMeet Transcription tab: VoiceOver name of the Change button for the transcription model.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transkriptionsmodell ändern"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le modèle de transcription"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar el modelo de transcripción"
-          }
-        }
-      }
-    },
     "Changed: %@." : {
       "comment" : "VoiceOver, marked-up transcript: a word the cleanup changed. %@ is the word.",
       "localizations" : {
@@ -15220,25 +15180,25 @@
         }
       }
     },
-    "Changes apply to new meetings. Use Transcribe again to replace a saved transcript." : {
-      "comment" : "EnviousMeet page: help for Transcript engine. Transcribe again is the button on a meeting's page that writes its transcript again.",
+    "Changes apply to new meetings" : {
+      "comment" : "EnviousMeet page, Transcription, After the call: note beside the heading.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Änderungen gelten für neue Meetings. Mit „Erneut transkribieren“ ersetzt du ein gespeichertes Transkript."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les modifications s’appliquent aux nouvelles réunions. Utilisez « Retranscrire » pour remplacer une transcription enregistrée."
+            "value" : "Änderungen gelten für neue Meetings"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los cambios se aplican a las reuniones nuevas. Usa “Volver a transcribir” para reemplazar una transcripción guardada."
+            "value" : "Los cambios se aplican a las reuniones nuevas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modifications s’appliquent aux nouvelles réunions"
           }
         }
       }
@@ -15716,29 +15676,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprobando el estado del modelo…"
-          }
-        }
-      }
-    },
-    "Checking speech model files..." : {
-      "comment" : "Speech engine settings, speech model download: checking files already on disk.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dateien des Sprachmodells werden geprüft..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification des fichiers du modèle vocal…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobando los archivos del modelo de voz…"
           }
         }
       }
@@ -16361,6 +16298,29 @@
         }
       }
     },
+    "Choose a language when your meetings are always in it. Transcribe again also uses this language." : {
+      "comment" : "EnviousMeet page: help for Transcript language. Transcribe again is the menu item on a meeting's page that writes its transcript again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Sprache, wenn deine Meetings immer in derselben Sprache stattfinden. „Erneut transkribieren“ verwendet diese Sprache auch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un idioma si tus reuniones son siempre en ese idioma. “Volver a transcribir” también lo usa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vos réunions se déroulent toujours dans la même langue, choisissez-la. « Retranscrire » l’utilise aussi."
+          }
+        }
+      }
+    },
     "Choose a microphone" : {
       "comment" : "Microphone settings: shown when the current inputs provide no matching microphone name.",
       "localizations" : {
@@ -16449,6 +16409,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez un modèle pour continuer."
+          }
+        }
+      }
+    },
+    "Choose a model to get transcripts." : {
+      "comment" : "EnviousMeet page, Transcription, After the call: model card when no model is usable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle ein Modell, um Transkripte zu erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo para obtener transcripciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un modèle pour obtenir des transcriptions."
           }
         }
       }
@@ -17385,75 +17368,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al elegirlo, también se descarga el modelo Universal."
-          }
-        }
-      }
-    },
-    "Choosing it switches the transcription model to Whisper." : {
-      "comment" : "EnviousMeet Transcript language window: the line under a language that needs Whisper.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei Auswahl wechselt das Transkriptionsmodell zu Whisper."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La choisir fait passer le modèle de transcription à Whisper."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al elegirlo, el modelo de transcripción cambia a Whisper."
-          }
-        }
-      }
-    },
-    "Choosing it switches the transcription model to Whisper and starts its download." : {
-      "comment" : "EnviousMeet Transcript language window, Whisper not downloaded: the line under a language that needs Whisper; choosing it also starts Whisper's download.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei Auswahl wechselt das Transkriptionsmodell zu Whisper und der Download startet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La choisir fait passer le modèle de transcription à Whisper et lance son téléchargement."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al elegirlo, el modelo de transcripción cambia a Whisper y se inicia su descarga."
-          }
-        }
-      }
-    },
-    "Choosing it switches to Whisper; download Whisper after the meeting." : {
-      "comment" : "EnviousMeet Transcript language window, during a meeting with Whisper not downloaded: the line under a language that needs Whisper.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei Auswahl wechselt das Modell zu Whisper. Lade Whisper nach dem Meeting."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La choisir fait passer à Whisper ; téléchargez Whisper après la réunion."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al elegirlo, se cambia a Whisper; descarga Whisper después de la reunión."
           }
         }
       }
@@ -22417,7 +22331,7 @@
       }
     },
     "Dictation" : {
-      "comment" : "History detail title for a row made by dictating. Also starts the default file name when saving it and the app is unknown.",
+      "comment" : "History detail title for a row made by dictating. Also starts the default file name when saving it and the app is unknown.\nSpeech model list, Remove a model: who uses a model (with EnviousMeet, joined by ListFormatter).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23053,6 +22967,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado sigue funcionando. Sin una clave, el texto se pega sin Pulido con IA."
+          }
+        }
+      }
+    },
+    "Dictation uses %@. If you dictate during a meeting, both models load and your Mac can slow down." : {
+      "comment" : "EnviousMeet page, Transcription, After the call: note under the card when dictation uses another model. %@ is the dictation model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Diktieren wird %@ verwendet. Wenn du während eines Meetings diktierst, werden beide Modelle geladen und dein Mac kann langsamer werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado usa %@. Si dictas durante una reunión, se cargan los dos modelos y tu Mac puede ir más lento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée utilise %@. Si vous dictez pendant une réunion, les deux modèles sont chargés et votre Mac peut ralentir."
+          }
+        }
+      }
+    },
+    "Dictation uses it. Dictation won't work until you choose another model." : {
+      "comment" : "Speech model list: Remove confirm box, after This frees %@. The model is dictation's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird beim Diktieren verwendet. Diktieren funktioniert erst wieder, wenn du ein anderes Modell wählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado lo usa. El dictado no funcionará hasta que elijas otro modelo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée l’utilise. La dictée ne fonctionnera pas tant que vous n’aurez pas choisi un autre modèle."
           }
         }
       }
@@ -23881,29 +23841,6 @@
         }
       }
     },
-    "Download a speech engine in Settings to transcribe again." : {
-      "comment" : "History, Transcribe again with menu: tooltip while no speech engine is downloaded.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lade in den Einstellungen eine Transkriptions-Engine herunter, um erneut zu transkribieren."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargez un moteur de transcription dans les Réglages pour transcrire à nouveau."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descarga un motor de voz en Ajustes para volver a transcribir."
-          }
-        }
-      }
-    },
     "Download anyway" : {
       "localizations" : {
         "de" : {
@@ -24134,7 +24071,7 @@
       }
     },
     "Download paused. Resume anytime." : {
-      "comment" : "AI Polish, local model card: the reason under the health status.\nEnviousMeet Summaries, EG-M: download was paused with resumable progress.\nSettings > AI Polish, local model row: the user paused the model download.\nSpeech engine settings, speech model download: the user paused it.\nSpeech engine settings: a model download is paused and can be resumed.\nSpeech model download: why it failed. Shown in setup and in Settings.",
+      "comment" : "AI Polish, local model card: the reason under the health status.\nEnviousMeet Summaries, EG-M: download was paused with resumable progress.\nSettings > AI Polish, local model row: the user paused the model download.\nSpeech model download: why it failed. Shown in setup and in Settings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24689,29 +24626,6 @@
         }
       }
     },
-    "Downloading speech model..." : {
-      "comment" : "Speech engine settings, speech model download: in progress.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sprachmodell wird heruntergeladen..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargement du modèle vocal…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descargando el modelo de voz..."
-          }
-        }
-      }
-    },
     "Downloading the correction model" : {
       "comment" : "Your Words, Learn from: the self-learning dictionary row: the download has no size yet.",
       "localizations" : {
@@ -24863,7 +24777,7 @@
       }
     },
     "Downloading..." : {
-      "comment" : "AI Polish, Ollama setup: step label while a model downloads.\nSpeech engine settings, Whisper model: the current setup step.",
+      "comment" : "AI Polish, Ollama setup: step label while a model downloads.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25576,7 +25490,7 @@
       }
     },
     "EnviousMeet" : {
-      "comment" : "Menu bar menu, VoiceOver: the icon beside the meeting recording item.",
+      "comment" : "Menu bar menu, VoiceOver: the icon beside the meeting recording item.\nSpeech model list, Remove a model: who uses a model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25851,48 +25765,48 @@
         }
       }
     },
-    "EnviousMeet uses Parakeet and dictation uses Whisper. Dictating during a meeting can load both engines and slow down your Mac." : {
-      "comment" : "EnviousMeet page, Transcript engine row: warning when meetings and dictation use different speech engines.",
+    "EnviousMeet uses it. New meetings then get no transcript." : {
+      "comment" : "Speech model list: Remove confirm box. The model is EnviousMeet's and no other is on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet verwendet Parakeet, beim Diktieren wird Whisper verwendet. Wenn du während eines Meetings diktierst, können beide Engines geladen werden und deinen Mac verlangsamen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet utilise Parakeet et la dictée utilise Whisper. Dicter pendant une réunion peut charger les deux moteurs et ralentir votre Mac."
+            "value" : "EnviousMeet verwendet es. Neue Meetings erhalten dann kein Transkript."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet usa Parakeet y el dictado usa Whisper. Dictar durante una reunión puede cargar ambos motores y ralentizar tu Mac."
+            "value" : "EnviousMeet lo usa. Las reuniones nuevas no tendrán transcripción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet l’utilise. Les nouvelles réunions n’auront alors pas de transcription."
           }
         }
       }
     },
-    "EnviousMeet uses Whisper and dictation uses Parakeet. Dictating during a meeting can load both engines and slow down your Mac." : {
-      "comment" : "EnviousMeet page, Transcript engine row: warning when meetings and dictation use different speech engines.",
+    "EnviousMeet uses it. New meetings then use another model on this Mac." : {
+      "comment" : "Speech model list: Remove confirm box. The model is EnviousMeet's and another is on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet verwendet Whisper, beim Diktieren wird Parakeet verwendet. Wenn du während eines Meetings diktierst, können beide Engines geladen werden und deinen Mac verlangsamen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet utilise Whisper et la dictée utilise Parakeet. Dicter pendant une réunion peut charger les deux moteurs et ralentir votre Mac."
+            "value" : "EnviousMeet verwendet es. Für neue Meetings wird dann ein anderes Modell auf diesem Mac verwendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet usa Whisper y el dictado usa Parakeet. Dictar durante una reunión puede cargar ambos motores y ralentizar tu Mac."
+            "value" : "EnviousMeet lo usa. Las reuniones nuevas se transcribirán con otro modelo de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet l’utilise. Les nouvelles réunions seront alors transcrites avec un autre modèle présent sur ce Mac."
           }
         }
       }
@@ -30119,29 +30033,6 @@
         }
       }
     },
-    "Getting the model ready. This usually takes about 30 seconds." : {
-      "comment" : "Speech engine settings: the speech model is warming up.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell wird vorbereitet. Das dauert meist etwa 30 Sekunden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préparation du modèle. Cela prend généralement environ 30 secondes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando el modelo. Normalmente tarda unos 30 segundos."
-          }
-        }
-      }
-    },
     "Give the snippet something to say. A trigger of only punctuation can never match." : {
       "comment" : "Snippets, edit: error when the trigger is empty.",
       "localizations" : {
@@ -31826,6 +31717,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si vous changez, « Langue » passe à « Automatique » et vous ne pourrez pas dicter en %@."
+          }
+        }
+      }
+    },
+    "If your meetings are in %@, the transcripts will be wrong. Transcript language changes to Automatic." : {
+      "comment" : "EnviousMeet, language warning box. %@ is a language name; Transcript language and Automatic are in-app labels.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn in deinen Meetings %@ gesprochen wird, sind die Transkripte falsch. „Transkriptsprache“ wird auf „Automatisch“ gestellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tus reuniones son en %@, las transcripciones serán incorrectas. “Idioma de la transcripción” pasa a “Automático”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la langue de vos réunions est « %@ », les transcriptions seront incorrectes. « Langue de transcription » passe à « Automatique »."
           }
         }
       }
@@ -38744,29 +38658,6 @@
         }
       }
     },
-    "Model Ready" : {
-      "comment" : "Speech engine settings: the speech model is ready to use.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell bereit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle prêt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo listo"
-          }
-        }
-      }
-    },
     "Model downloads are paused by Envious Labs" : {
       "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
       "localizations" : {
@@ -38876,52 +38767,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Falta el modelo?"
-          }
-        }
-      }
-    },
-    "Model not set up" : {
-      "comment" : "Settings: model files are not currently admitted.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell nicht eingerichtet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle non configuré"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo no configurado"
-          }
-        }
-      }
-    },
-    "Model ready" : {
-      "comment" : "Settings: model files are currently admitted on this Mac.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell bereit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle prêt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo listo"
           }
         }
       }
@@ -39545,29 +39390,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita %@ más de espacio."
-          }
-        }
-      }
-    },
-    "Needs Whisper" : {
-      "comment" : "EnviousMeet Transcript language window: heading over languages Parakeet cannot write.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper erforderlich"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessite Whisper"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere Whisper"
           }
         }
       }
@@ -41032,6 +40854,29 @@
         }
       }
     },
+    "No model in use. Choose one." : {
+      "comment" : "EnviousMeet page, Transcription, After the call: open model list, line under the title when no model is usable.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Modell in Verwendung. Wähle eins."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún modelo en uso. Elige uno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun modèle utilisé. Choisissez-en un."
+          }
+        }
+      }
+    },
     "No model named %@ was found on ollama.com. Check the spelling, including the part after the colon." : {
       "comment" : "AI Polish, Ollama Models sheet: shown under a typed or listed model whose download failed because ollama.com has no model by that name. The placeholder is the model name exactly as typed, for example smollm2:135m.",
       "localizations" : {
@@ -41415,29 +41260,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha descargado ningún motor de transcripción. Descarga uno en Ajustes y usa “Volver a transcribir”."
-          }
-        }
-      }
-    },
-    "No speech models are ready" : {
-      "comment" : "History transcript, Transcribe again with menu: no installed speech model can be used.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Sprachmodelle bereit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun modèle vocal n’est prêt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay modelos de voz listos"
           }
         }
       }
@@ -42403,7 +42225,7 @@
       }
     },
     "Not downloaded" : {
-      "comment" : "AI Polish, EG-1 size card: status line.\nSpeech engine settings, engine card: this speech engine's model is not on this Mac.\nSpeech model list: status of a model that is not on this Mac.",
+      "comment" : "AI Polish, EG-1 size card: status line.\nSpeech model list: status of a model that is not on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46108,29 +45930,6 @@
         }
       }
     },
-    "Parakeet" : {
-      "comment" : "EnviousMeet page, Transcript engine menu: the Parakeet speech engine. A product name; keep it.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parakeet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parakeet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parakeet"
-          }
-        }
-      }
-    },
     "Parakeet Ultra is ready" : {
       "comment" : "Pill title once Parakeet Ultra has loaded and dictation uses it.",
       "localizations" : {
@@ -47112,52 +46911,6 @@
         }
       }
     },
-    "Pick this for meetings in English and European languages." : {
-      "comment" : "EnviousMeet Models tab, Transcript engine: when to pick Parakeet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle dies für Meetings auf Englisch und in europäischen Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez cette option pour les réunions en anglais et dans les langues européennes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige este para reuniones en inglés y en idiomas europeos."
-          }
-        }
-      }
-    },
-    "Pick this for meetings in other languages or with tough audio." : {
-      "comment" : "EnviousMeet Models tab, Transcript engine: when to pick Whisper Large v3 Turbo.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle dies für Meetings in anderen Sprachen oder mit schwieriger Audioqualität."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez celui-ci pour les réunions dans d’autres langues ou avec un son difficile."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige este para reuniones en otros idiomas o con audio difícil de entender."
-          }
-        }
-      }
-    },
     "Picked for this Mac’s memory." : {
       "comment" : "Setup AI polish card: after the recommended EG-1 size's line.",
       "localizations" : {
@@ -48070,29 +47823,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparando el pulido"
-          }
-        }
-      }
-    },
-    "Preparing download..." : {
-      "comment" : "Speech engine settings, speech model download: about to start.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download wird vorbereitet..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préparation du téléchargement..."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando la descarga..."
           }
         }
       }
@@ -51549,29 +51279,6 @@
         }
       }
     },
-    "Remove leftover files" : {
-      "comment" : "Speech engine settings, engine card: a removal stopped part-way and left model files on this Mac; this deletes them.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übrige Dateien entfernen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer les fichiers restants"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar archivos restantes"
-          }
-        }
-      }
-    },
     "Remove mishearing %@" : {
       "localizations" : {
         "de" : {
@@ -51749,29 +51456,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al eliminar el modelo se liberan %@. Si el dictado, la función “Transcribir un archivo” o los resúmenes de reuniones usan este modelo, pasarán a usar Apple Intelligence."
-          }
-        }
-      }
-    },
-    "Removing model..." : {
-      "comment" : "Speech engine settings: the speech model is being deleted from this Mac.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell wird entfernt..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suppression du modèle…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminando el modelo…"
           }
         }
       }
@@ -52141,7 +51825,7 @@
       }
     },
     "Resume" : {
-      "comment" : "EnviousMeet Summaries, EG-M: resume paused download.\nLive Preview settings, Universal engine card: button. It resumes the download.\nSettings > AI Polish, local model row: button that resumes the download.\nSpeech engine settings, speech model download: button that resumes it.\nSpeech model list: resumes a paused model download.",
+      "comment" : "EnviousMeet Summaries, EG-M: resume paused download.\nLive Preview settings, Universal engine card: button. It resumes the download.\nSettings > AI Polish, local model row: button that resumes the download.\nSpeech model list: resumes a paused model download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54969,7 +54653,7 @@
       }
     },
     "Set up model" : {
-      "comment" : "Speech engine settings, leave pop-up button: stay and download the picked speech engine.\nSpeech engine settings: button that downloads the multilingual engine's model.",
+      "comment" : "Speech engine settings, leave pop-up button: stay and download the picked speech engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -57194,7 +56878,7 @@
       }
     },
     "Something went wrong" : {
-      "comment" : "AI Polish, Ollama: an unexpected error.\nSpeech engine settings, Whisper model: checking or setting up the model failed.",
+      "comment" : "AI Polish, Ollama: an unexpected error.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -57623,52 +57307,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelo de voz"
-          }
-        }
-      }
-    },
-    "Speech model couldn't load." : {
-      "comment" : "Speech engine settings, speech model: the downloaded model could not be loaded after several tries; Try again starts another attempt.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Sprachmodell konnte nicht geladen werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle vocal n’a pas pu être chargé."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido cargar el modelo de voz."
-          }
-        }
-      }
-    },
-    "Speech model download failed." : {
-      "comment" : "Speech engine settings, speech model download: failed.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download des Sprachmodells fehlgeschlagen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec du téléchargement du modèle vocal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido descargar el modelo de voz."
           }
         }
       }
@@ -59509,52 +59147,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actívalo y esta barra mostrará si hace falta algo más."
-          }
-        }
-      }
-    },
-    "Switch to Whisper" : {
-      "comment" : "EnviousMeet Transcript language note: makes Whisper the transcription model.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu Whisper wechseln"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passer à Whisper"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar a Whisper"
-          }
-        }
-      }
-    },
-    "Switch to Whisper and download" : {
-      "comment" : "EnviousMeet Transcript language note: makes Whisper the transcription model and starts its download.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu Whisper wechseln und laden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passer à Whisper et télécharger"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar a Whisper y descargar"
           }
         }
       }
@@ -64807,6 +64399,29 @@
         }
       }
     },
+    "This meeting is in %@. The new text would be wrong, so nothing was changed." : {
+      "comment" : "History, Transcribe again with: box when the model cannot transcribe the meeting's language. %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Meeting wird %@ gesprochen. Der neue Text wäre falsch, daher wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta reunión está en %@. El texto nuevo sería incorrecto, así que no se ha cambiado nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette réunion est en %@. Le nouveau texte serait incorrect, rien n’a donc été modifié."
+          }
+        }
+      }
+    },
     "This meeting isn't available right now." : {
       "comment" : "History: a meeting row whose meeting details have not loaded or were removed.",
       "localizations" : {
@@ -65785,6 +65400,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hora actual"
+          }
+        }
+      }
+    },
+    "Time: a 1-hour meeting on an M1 Mac, speech to text only." : {
+      "comment" : "Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauer: ein einstündiges Meeting auf einem Mac mit M1, nur Spracherkennung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo: una reunión de 1 hora en un Mac con M1, solo la transcripción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps : une réunion d’une heure sur un Mac M1, transcription seule."
           }
         }
       }
@@ -66907,7 +66545,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "AI Polish, Ollama: checks the Ollama setup again.\nLive Preview settings, Universal engine card: button. It retries a failed download.\nSettings > AI Polish, local model row: button after a failed download.\nSpeech engine settings, speech model download: button after a failure.\nSpeech model list: retries a failed model download.",
+      "comment" : "AI Polish, Ollama: checks the Ollama setup again.\nLive Preview settings, Universal engine card: button. It retries a failed download.\nSettings > AI Polish, local model row: button after a failed download.\nSpeech model list: retries a failed model download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -68834,29 +68472,6 @@
         }
       }
     },
-    "Use Auto" : {
-      "comment" : "EnviousMeet Transcript language note: sets the transcript language back to Auto.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auto verwenden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utiliser Auto"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar Automático"
-          }
-        }
-      }
-    },
     "Use Browse downloads below to get it and start the preview." : {
       "comment" : "Live Preview settings: status needs language detail.",
       "localizations" : {
@@ -69338,75 +68953,6 @@
         }
       }
     },
-    "Used Parakeet because Whisper was unavailable." : {
-      "comment" : "EnviousMeet meeting page: the transcript was written by Parakeet because the chosen Whisper model was missing or turned off.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parakeet wurde verwendet, weil Whisper nicht verfügbar war."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parakeet a été utilisé, car Whisper n’était pas disponible."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se usó Parakeet porque Whisper no estaba disponible."
-          }
-        }
-      }
-    },
-    "Used Whisper because Parakeet was unavailable." : {
-      "comment" : "EnviousMeet meeting page: the transcript was written by Whisper because the chosen Parakeet model was removed.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper wurde verwendet, weil Parakeet nicht verfügbar war."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper a été utilisé, car Parakeet n’était pas disponible."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se usó Whisper porque Parakeet no estaba disponible."
-          }
-        }
-      }
-    },
-    "Uses Apple's speech recognition on this Mac." : {
-      "comment" : "EnviousMeet Models tab, Transcript engine: the Apple engine card's line. Apple is a product name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verwendet Apples Spracherkennung auf diesem Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilise la reconnaissance vocale d’Apple sur ce Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa el reconocimiento de voz de Apple en este Mac."
-          }
-        }
-      }
-    },
     "Uses Apple's speech recognition. No separate preview-model download; some languages may need an Apple language download. Needs macOS 26." : {
       "comment" : "Live Preview settings, preview engine: apple description.",
       "localizations" : {
@@ -69770,29 +69316,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verificando la integridad de la descarga"
-          }
-        }
-      }
-    },
-    "Verifying download..." : {
-      "comment" : "Speech engine settings, speech model download: checking the downloaded files.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download wird geprüft..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification du téléchargement…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verificando la descarga…"
           }
         }
       }
@@ -71205,29 +70728,6 @@
         }
       }
     },
-    "Whisper Large v3 Turbo" : {
-      "comment" : "EnviousMeet page, Transcript engine menu: the Whisper speech model. A product name; keep it.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper Large v3 Turbo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper Large v3 Turbo"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper Large v3 Turbo"
-          }
-        }
-      }
-    },
     "Whisper Tick" : {
       "comment" : "Chimes settings: a very quiet tick for starting and stopping recording.",
       "localizations" : {
@@ -71522,29 +71022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wi-Fi"
-          }
-        }
-      }
-    },
-    "With Auto, no language is set and the engine transcribes as it does by default. Choose a language when your meetings are always in it. A change applies to the next meeting; a meeting already recorded keeps its language. Transcribe again uses the language chosen here at that moment." : {
-      "comment" : "EnviousMeet page: help for Transcript language. Auto sets no language; it does not detect one. Transcribe again is the button on a meeting's page that writes its transcript again.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei „Auto“ wird keine Sprache festgelegt; die Engine transkribiert mit ihren Standardeinstellungen. Wähle eine Sprache, wenn deine Meetings immer in dieser Sprache stattfinden. Eine Änderung gilt ab dem nächsten Meeting; ein bereits aufgenommenes Meeting behält seine Sprache. „Erneut transkribieren“ verwendet die Sprache, die hier zu diesem Zeitpunkt gewählt ist."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avec « Auto », aucune langue n’est définie et le moteur transcrit comme il le fait par défaut. Choisissez une langue lorsque vos réunions se déroulent toujours dans cette langue. Toute modification s’applique à la prochaine réunion ; une réunion déjà enregistrée conserve sa langue. « Retranscrire » utilise la langue choisie ici à ce moment-là."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con “Automático” no se establece ningún idioma y el motor transcribe con su configuración predeterminada. Elige un idioma si siempre celebras tus reuniones en ese idioma. El cambio se aplica a la próxima reunión. Las reuniones ya grabadas conservan su idioma. Si eliges “Volver a transcribir”, se usará el idioma que esté seleccionado aquí en ese momento."
           }
         }
       }
@@ -97418,75 +96895,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabra"
-          }
-        }
-      }
-    },
-    "No language is set. The transcription model uses its default." : {
-      "comment" : "EnviousMeet Transcript language window: the line under Auto.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Sprache festgelegt. Das Transkriptionsmodell nutzt seine Standardeinstellung."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune langue n’est définie. Le modèle de transcription utilise son réglage par défaut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay ningún idioma configurado. El modelo de transcripción usa su ajuste predeterminado."
-          }
-        }
-      }
-    },
-    "Set up and use for meetings" : {
-      "comment" : "EnviousMeet Transcription model window: on a card that is not the meetings' model, downloads it and makes it the model future meeting transcripts use.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einrichten und für Meetings verwenden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurer et utiliser pour les réunions"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurar y usar para reuniones"
-          }
-        }
-      }
-    },
-    "Resume and use for meetings" : {
-      "comment" : "EnviousMeet Transcription model window: on a card that is not the meetings' model, resumes its paused download and makes it the model future meeting transcripts use.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fortsetzen und für Meetings verwenden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reprendre et utiliser pour les réunions"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reanudar y usar para reuniones"
           }
         }
       }

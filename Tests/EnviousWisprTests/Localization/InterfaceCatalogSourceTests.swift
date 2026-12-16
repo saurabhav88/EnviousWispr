@@ -56,9 +56,7 @@ struct InterfaceCatalogSourceTests {
     "Runs on": "Läuft auf",
     "Wait time": "Wartezeit",
     "Accuracy": "Genauigkeit",
-    "25 European languages": "25 europäische Sprachen",
     "99+ languages": "Über 99 Sprachen",
-    "Apple Neural Engine": "Apple Neural Engine",
     "Apple GPU": "Apple GPU",
     // #3792: the two timing sentences gave way to a size row and three captioned times.
     "Download size": "Downloadgröße",
