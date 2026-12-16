@@ -164,9 +164,31 @@ runs:
         TUIST_VERSION: ${{ inputs.tuist-version }}
       run: |
         set -euo pipefail
-        curl https://mise.run | sh
+        # #4986: two PR builds died here on one failed lookup of mise.run, before
+        # any compile. The installer, the mise binary it fetches and the Tuist
+        # download each use the network, so one retry wraps all three; curl's own
+        # --retry would cover only the first. The installer goes to a file, not a
+        # pipe, so `sh` never runs a partial download or an HTTP error page.
+        # mise stays unpinned here by decision (#1137); release.yml pins its own.
+        installer="$RUNNER_TEMP/mise-install.sh"
+        install_tuist() {
+          curl --proto '=https' --fail --silent --show-error \
+            --connect-timeout 15 --max-time 60 -o "$installer" https://mise.run &&
+            sh "$installer" &&
+            "$HOME/.local/bin/mise" install "tuist@${TUIST_VERSION}"
+        }
+        attempts=5 pause=5
+        for ((i = 1; i <= attempts; i++)); do
+          if install_tuist; then break; fi
+          if [ "$i" -eq "$attempts" ]; then
+            echo "::error::mise + Tuist install failed after $attempts attempts (#4986)"
+            exit 1
+          fi
+          echo "::warning::mise + Tuist install attempt $i of $attempts failed; next try in ${pause}s (#4986)"
+          sleep "$pause"
+          pause=$((pause * 2))
+        done
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-        "$HOME/.local/bin/mise" install "tuist@${TUIST_VERSION}"
         "$HOME/.local/bin/mise" x "tuist@${TUIST_VERSION}" -- tuist version
 
     # #2580: Xcode 26 compilation caching. Content-addressed, so what gets
