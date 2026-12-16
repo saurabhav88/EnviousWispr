@@ -232,6 +232,13 @@ enum SettingsMap {
       parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
       visibility: .engineChoicesExpanded, target: .transcriptionEngine, fallbacks: [.transcriptionEngine]),
     SettingsMapNode(
+      id: .transcriptionEngineRemoveModel, structure: .item, item: .action,
+      title: .resource(SpeechModelChoice.removeAModelText),
+      description: nil,
+      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
+      visibility: .engineChoicesExpanded, target: .transcriptionEngineRemoveModel,
+      fallbacks: [.transcriptionEngine]),
+    SettingsMapNode(
       id: .transcriptionEngineRecheckFast, structure: .item, item: .action,
       title: .resource(EngineSummaryCopy.recheckFast),
       description: nil,
@@ -311,10 +318,11 @@ enum SettingsMap {
       visibility: .languageSectionAvailable, target: .autoDetectLanguageResetSuggestions, fallbacks: [.autoDetectLanguage, .transcriptionEngine]),
     SettingsMapNode(
       id: .lockedLanguage, structure: .item, item: .setting,
-      title: .dynamic(.lockedLanguage),
-      description: .resource(DictationSettingsCopy.Engine.lockedLanguageShort),
+      // #5414: the one Language row (decision 3); its short line follows Automatic or a lock.
+      title: .resource(SpeechModelPage.Copy.languageTitle),
+      description: .runtime,
       parent: .currentEngineSection, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .languageLocked, target: .lockedLanguage, fallbacks: [.transcriptionEngine]),
+      visibility: .always, target: .lockedLanguage, fallbacks: [.transcriptionEngine]),
     SettingsMapNode(
       id: .lockedLanguageChange, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.Engine.lockedLanguageChange),

@@ -1,0 +1,347 @@
+import EnviousWisprCore
+import EnviousWisprModelDelivery
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+
+/// #5414: every decision the Speech model page draws: the closed card, the "next" line, the open
+/// list's top, row warnings, the footer, both dialogs, what each press does and Faster
+/// Transcription. When this fails, the page says the wrong thing about a model or a press does
+/// something the approved design (`final-settings/lab3.js`) does not.
+@Suite(.tags(.productOutcome))
+@MainActor
+struct SpeechModelPageTests {
+  typealias P = SpeechModelPage
+
+  private static let rows = SpeechModelTable.rows(cohereOffered: true)
+
+  private func facts(
+    selected: SpeechModelID = .parakeet,
+    _ installs: [SpeechModelID: SpeechModelChoice.Install] = [
+      .parakeet: .ready
+    ], language: String? = nil, languageName: String = "", held: SpeechModelID? = nil,
+    anyway: String? = nil, last: SpeechModelID? = nil, note: SpeechModelID? = nil,
+    memory: Double = 16
+  ) -> P.Facts {
+    P.Facts(
+      rows: Self.rows, selected: selected, installs: installs, language: language,
+      languageName: languageName, heldPick: held, anywayLanguage: anyway, lastDownloadPick: last,
+      languageNote: note, memoryGiB: memory)
+  }
+
+  private func name(_ model: SpeechModelID) -> String { SpeechModelTable.row(for: model).name }
+
+  // MARK: - Closed card
+
+  @Test("the closed card names the model in use with Change, and no model with Choose")
+  func closedCard() {
+    let live = P.card(facts())
+    #expect(live.model == .parakeet && live.button == "Change" && live.warning == nil)
+    #expect(live.title == name(.parakeet))
+
+    let gone = P.card(facts(selected: .whisper, [.parakeet: .ready]))
+    #expect(gone.model == nil, "a saved model whose files are gone is never shown as in use")
+    #expect(gone.title == "No model in use" && gone.button == "Choose")
+    #expect(gone.line == "Dictation is off until you choose a model." && gone.lineTone == .warning)
+
+    let firstDownload = P.card(
+      facts(selected: .cohereSmall, [.cohereSmall: .downloading(percent: 40)], held: .cohereSmall))
+    #expect(firstDownload.line == "Dictation is off for now.")
+  }
+
+  @Test("an unsettled install fact keeps the saved model in use, so the card does not flash")
+  func unknownCountsAsInUse() {
+    var f = facts(selected: .whisper, [:])
+    f.unknown = [.whisper]
+    #expect(P.card(f).model == .whisper)
+  }
+
+  @Test("the model in use that does not know the set language says so on the card")
+  func cardLanguageWarning() {
+    let f = facts(selected: .parakeet, language: "hi", languageName: "Hindi")
+    #expect(P.card(f).warning == "Does not know Hindi")
+  }
+
+  // MARK: - Next line
+
+  @Test("the next line: downloading, paused and failed, with and without a model in use")
+  func nextLines() {
+    let downloading = P.nextLine(
+      facts([.parakeet: .ready, .cohereLarge: .downloading(percent: 42)], held: .cohereLarge))
+    #expect(
+      downloading?.text
+        == "\(name(.cohereLarge)) is downloading, 42%. \(name(.parakeet)) stays in use until it is ready."
+    )
+    #expect(downloading?.progress == 42)
+
+    let offDownloading = P.nextLine(
+      facts(selected: .cohereLarge, [.cohereLarge: .downloading(percent: 5)], held: .cohereLarge))
+    #expect(
+      offDownloading?.text
+        == "\(name(.cohereLarge)) is downloading, 5%. Dictation starts when it is ready.")
+
+    let paused = P.nextLine(
+      facts([.parakeet: .ready, .whisper: .paused(percent: 30)], last: .whisper))
+    #expect(
+      paused?.text == "\(name(.whisper)) is paused at 30%.", "a paused pick that will be used needs no tail")
+
+    let failed = P.nextLine(
+      facts(
+        [.parakeet: .ready, .cohereSmall: .failed(.noInternet, saved: nil)], last: .cohereSmall))
+    #expect(failed?.text == "\(name(.cohereSmall)) did not download. No internet connection.")
+    #expect(failed?.warning == "No internet connection.")
+
+    #expect(P.nextLine(facts()) == nil, "nothing pending: no line")
+  }
+
+  @Test("a pending pick that does not know the language says who stays in use")
+  func nextLineLanguage() {
+    let f = facts(
+      [.parakeet: .ready, .cohereLarge: .paused(percent: 10)], language: "hi",
+      languageName: "Hindi", last: .cohereLarge)
+    #expect(
+      P.nextLine(f)?.text
+        == "\(name(.cohereLarge)) is paused at 10%. It does not know Hindi, so \(name(.parakeet)) stays in use."
+    )
+    let off = facts(
+      selected: .cohereLarge, [.cohereLarge: .paused(percent: 10)], language: "hi",
+      languageName: "Hindi", last: .cohereLarge)
+    #expect(
+      P.nextLine(off)?.text
+        == "\(name(.cohereLarge)) is paused at 10%. It does not know Hindi, so dictation stays off."
+    )
+  }
+
+  @Test("an accepted anyway for this language keeps the ordinary download tail")
+  func anywayTail() {
+    let f = facts(
+      [.parakeet: .ready, .cohereLarge: .downloading(percent: 9)], language: "hi",
+      languageName: "Hindi", held: .cohereLarge, anyway: "hi")
+    #expect(
+      P.nextLine(f)?.text.hasSuffix("\(name(.parakeet)) stays in use until it is ready.") == true)
+    let changed = facts(
+      [.parakeet: .ready, .cohereLarge: .downloading(percent: 9)], language: "th",
+      languageName: "Thai", held: .cohereLarge, anyway: "hi")
+    #expect(P.nextLine(changed)?.text.contains("It does not know Thai") == true)
+  }
+
+  @Test("a finished pick that does not know the language: the note, until it is no longer true")
+  func languageNote() {
+    let f = facts(
+      [.parakeet: .ready, .cohereSmall: .ready], language: "hi", languageName: "Hindi",
+      note: .cohereSmall)
+    #expect(
+      P.nextLine(f)?.text
+        == "\(name(.cohereSmall)) is ready, but it does not know Hindi. \(name(.parakeet)) stays in use."
+    )
+    let off = facts(
+      selected: .whisper, [.cohereSmall: .ready], language: "hi", languageName: "Hindi",
+      note: .cohereSmall)
+    #expect(P.nextLine(off)?.text.hasSuffix("Dictation is off.") == true)
+    #expect(
+      P.nextLine(facts([.parakeet: .ready, .cohereSmall: .ready], note: .cohereSmall)) == nil)
+  }
+
+  // MARK: - Open list
+
+  @Test("the open list's top: title, line and Close; Remove a model with Back")
+  func listTop() {
+    let open = P.listTop(facts(), mode: .choose)
+    #expect(
+      open
+        == P.ListTop(
+          title: "Choose a model", subtitle: "All models run on your Mac.", subtitleTone: .plain,
+          button: "Close"))
+    let off = P.listTop(facts(selected: .whisper, [:]), mode: .choose)
+    #expect(off.subtitle == "No model in use. Dictation is off until you choose a model.")
+    #expect(off.subtitleTone == .warning)
+    let loading = P.listTop(
+      facts([.parakeet: .ready, .whisper: .downloading(percent: 3)], held: .whisper), mode: .choose)
+    #expect(
+      loading.subtitle
+        == "\(name(.whisper)) is downloading. \(name(.parakeet)) stays in use until it is ready.")
+    let remove = P.listTop(facts(), mode: .remove)
+    #expect(
+      remove
+        == P.ListTop(
+          title: "Remove a model", subtitle: "You can download it again later.",
+          subtitleTone: .plain, button: "Back"))
+    let full = P.listTop(
+      facts([.parakeet: .ready, .cohereLarge: .failed(.needsSpace(bytes: 400_000_000), saved: nil)]
+      ),
+      mode: .remove)
+    #expect(
+      full.subtitle
+        == "\(name(.cohereLarge)) needs \(SpeechModelTable.sizeText(bytes: 400_000_000)) more space."
+    )
+  }
+
+  @Test("rows: the model in use shows In use; warnings follow the language and this Mac's memory")
+  func items() {
+    let f = facts(
+      [.parakeet: .ready, .cohereLarge: .notDownloaded], language: "hi", languageName: "Hindi",
+      memory: 8)
+    let items = Dictionary(uniqueKeysWithValues: P.items(f, mode: .choose).map { ($0.id, $0) })
+    #expect(items[.parakeet]?.install == .inUse)
+    #expect(items[.parakeet]?.warning == .doesNotKnow(languageName: "Hindi"))
+    #expect(items[.whisper]?.warning == nil)
+    #expect(items[.cohereLarge]?.warning == .doesNotKnow(languageName: "Hindi"))
+    let auto = Dictionary(
+      uniqueKeysWithValues: P.items(facts(memory: 8), mode: .choose).map { ($0.id, $0) })
+    #expect(auto[.cohereLarge]?.warning == .slowOnThisMac)
+    #expect(auto[.cohereSmall]?.warning == nil)
+    let big = Dictionary(
+      uniqueKeysWithValues: P.items(facts(memory: 16), mode: .choose).map { ($0.id, $0) })
+    #expect(big[.cohereLarge]?.warning == nil)
+  }
+
+  @Test("the footer adds every model on this Mac, or says none")
+  func footer() {
+    #expect(
+      P.footer(facts(selected: .whisper, [:]))
+        == P.Footer(text: "No models on this Mac", offersRemove: false))
+    let both = P.footer(facts([.parakeet: .ready, .whisper: .ready]))
+    let bytes =
+      SpeechModelTable.row(for: .parakeet).downloadBytes
+      + SpeechModelTable.row(for: .whisper).downloadBytes
+    #expect(
+      both
+        == P.Footer(
+          text: "\(SpeechModelTable.sizeText(bytes: bytes)) used on this Mac", offersRemove: true))
+  }
+
+  // MARK: - Presses
+
+  @Test("Use on a model that knows the language switches; one that does not asks first")
+  func usePress() {
+    #expect(
+      P.press(.use, on: .whisper, facts([.parakeet: .ready, .whisper: .ready])) == .use(.whisper))
+    let f = facts([.whisper: .ready, .parakeet: .ready], language: "hi", languageName: "Hindi")
+    guard case .ask(.language(let d)) = P.press(.use, on: .parakeet, f) else {
+      Issue.record("expected the language dialog")
+      return
+    }
+    #expect(d.title == "\(name(.parakeet)) does not know Hindi")
+    #expect(
+      d.message == "If you switch, Language changes to Automatic and you can't dictate in Hindi.")
+    #expect(d.accept == "Switch anyway" && d.keep == "Keep \(name(.parakeet))")
+    #expect(P.acceptAnyway(.parakeet, f) == .useWithAutomatic(.parakeet))
+  }
+
+  @Test("Download & use asks first about the language, before any disk or network error")
+  func downloadPress() {
+    let f = facts(language: "hi", languageName: "Hindi")
+    guard case .ask(.language(let d)) = P.press(.download, on: .cohereLarge, f) else {
+      Issue.record("expected the language dialog")
+      return
+    }
+    #expect(
+      d.message
+        == "When the download is ready, \(name(.cohereLarge)) replaces \(name(.parakeet)) and Language changes to Automatic. Then you can't dictate in Hindi."
+    )
+    #expect(d.accept == "Download & use anyway")
+    #expect(P.acceptAnyway(.cohereLarge, f) == .download(.cohereLarge, anyway: "hi"))
+    let off = facts(selected: .cohereLarge, [:], language: "hi", languageName: "Hindi")
+    guard case .ask(.language(let o)) = P.press(.download, on: .cohereLarge, off) else {
+      Issue.record("expected the language dialog")
+      return
+    }
+    #expect(o.message.hasPrefix("When the download is ready, dictation starts with"))
+    #expect(o.keep == "Cancel")
+    let fullDisk = facts(
+      [.parakeet: .ready, .cohereLarge: .failed(.needsSpace(bytes: 1), saved: nil)],
+      language: "hi", languageName: "Hindi")
+    if case .ask(.language) = P.press(.tryAgain, on: .cohereLarge, fullDisk) {
+    } else {
+      Issue.record("Try Again with nothing saved asks about the language first")
+    }
+    #expect(P.press(.download, on: .whisper, facts()) == .download(.whisper, anyway: nil))
+  }
+
+  @Test("Resume, and Try Again with part saved, never ask")
+  func resumeNeverAsks() {
+    let f = facts(
+      [
+        .parakeet: .ready, .cohereLarge: .paused(percent: 20),
+        .cohereSmall: .failed(.connectionLost, saved: 30),
+      ],
+      language: "hi", languageName: "Hindi")
+    #expect(P.press(.resume, on: .cohereLarge, f) == .download(.cohereLarge, anyway: nil))
+    #expect(P.press(.resume, on: .cohereSmall, f) == .download(.cohereSmall, anyway: nil))
+    let accepted = facts(
+      [.parakeet: .ready, .cohereLarge: .paused(percent: 20)], language: "hi",
+      languageName: "Hindi",
+      held: .cohereLarge, anyway: "hi")
+    #expect(P.press(.resume, on: .cohereLarge, accepted) == .download(.cohereLarge, anyway: "hi"))
+  }
+
+  @Test("Remove asks with what it frees, or what stops working")
+  func removeDialog() {
+    let other = P.removeDialog(.whisper, facts([.parakeet: .ready, .whisper: .ready]))
+    #expect(other.title == "Remove \(name(.whisper))?")
+    #expect(
+      other.message
+        == "This frees \(SpeechModelTable.sizeText(bytes: SpeechModelTable.row(for: .whisper).downloadBytes))."
+    )
+    let partial = P.removeDialog(
+      .cohereLarge, facts([.parakeet: .ready, .cohereLarge: .paused(percent: 50)]))
+    #expect(
+      partial.message
+        == "This frees \(SpeechModelTable.sizeText(bytes: SpeechModelTable.row(for: .cohereLarge).downloadBytes / 2))."
+    )
+    #expect(
+      P.removeDialog(.parakeet, facts([.parakeet: .ready, .whisper: .ready])).message
+        == "Dictation won't work until you choose or download a model.")
+    #expect(
+      P.removeDialog(.parakeet, facts()).message
+        == "Dictation won't work until you download a model.")
+    if case .ask(.remove) = P.press(
+      .remove, on: .whisper, facts([.parakeet: .ready, .whisper: .ready]))
+    {
+    } else {
+      Issue.record("Remove always asks")
+    }
+  }
+
+  // MARK: - Faster Transcription and delivery facts
+
+  @Test("Faster Transcription: off with Cohere, today's lines for Parakeet and Whisper")
+  func fasterTranscription() {
+    let cohere = P.fasterTranscription(model: .cohereSmall, name: "Cohere Small", languageSet: true)
+    #expect(
+      cohere == P.FasterTranscription(short: "Not available with Cohere Small.", isEnabled: false))
+    #expect(
+      P.fasterTranscription(model: .parakeet, name: "", languageSet: false).short
+        == "Works during recording; may miss the last words.")
+    #expect(P.fasterTranscription(model: .whisper, name: "", languageSet: false).isEnabled == false)
+  }
+
+  @Test("delivery states become list installs; a full disk says how much more space")
+  func deliveryInstalls() {
+    #expect(
+      P.install(
+        installed: true, removing: false, delivery: .notReady, lastPercent: nil, shortBytes: 0)
+        == .ready)
+    #expect(
+      P.install(
+        installed: true, removing: true, delivery: .notReady, lastPercent: nil, shortBytes: 0)
+        == .notDownloaded, "a model being removed is never shown as on this Mac")
+    #expect(
+      P.install(
+        installed: false, removing: false,
+        delivery: .downloading(fractionCompleted: 0.426, bytesWritten: 1, totalBytes: 2),
+        lastPercent: nil, shortBytes: 0) == .downloading(percent: 42))
+    #expect(
+      P.install(
+        installed: false, removing: false, delivery: .cancelled(resumable: true), lastPercent: 37,
+        shortBytes: 0) == .paused(percent: 37))
+    #expect(P.failure(.insufficientDisk, shortBytes: 5) == .needsSpace(bytes: 5))
+    #expect(P.failure(.insufficientDisk, shortBytes: 0) == .enoughSpaceNow)
+    #expect(P.failure(.sourceUnreachable, shortBytes: 0) == .noInternet)
+    #expect(P.failure(.integrityMismatch, shortBytes: 0) == .connectionLost)
+    #expect(
+      P.shortBytes(10, free: 4) == 6 && P.shortBytes(10, free: 40) == 0
+        && P.shortBytes(10, free: nil) == 0)
+  }
+}

@@ -1,0 +1,803 @@
+import EnviousWisprASR
+import EnviousWisprCore
+import EnviousWisprModelDelivery
+import EnviousWisprPipeline
+import Foundation
+
+/// #5414: every decision on Dictation Settings > Speech model, as plain values. The view
+/// (`SpeechModelCard`, `SpeechEngineSettingsView`) only draws them and runs the step a press
+/// returns. Approved design: `final-settings/lab3.js` (`picker`, `nextMsg`, `noteMsg`, `stat`,
+/// `act`, `dlg`, `get`).
+///
+/// Never shows anything about repeated words.
+enum SpeechModelPage {
+  typealias Install = SpeechModelChoice.Install
+
+  /// What the page knows about the models at one moment.
+  struct Facts {
+    /// The models this Mac offers, in list order (`SpeechModelTable.offeredRows`).
+    var rows: [SpeechModelTable.Row]
+    /// The saved pick (`settings.selectedSpeechModel`).
+    var selected: SpeechModelID
+    /// Where each model stands on this Mac. A missing entry is "not downloaded".
+    var installs: [SpeechModelID: Install] = [:]
+    /// Models whose install fact has not settled yet. The selected one counts as in use while
+    /// it is unknown, so the card does not flash "No model in use" at launch.
+    var unknown: Set<SpeechModelID> = []
+    /// The locked dictation language (base code), nil on Automatic.
+    var language: String? = nil
+    /// The locked language's name, already translated.
+    var languageName: String = ""
+    /// The model a "Download & use" holds until it loads (`EngineCoordinator.heldPick`).
+    var heldPick: SpeechModelID? = nil
+    /// The language a "Download & use anyway" accepted for the held pick.
+    var anywayLanguage: String? = nil
+    /// The model last pressed with Download & use, Resume or Try Again on this page. Only for
+    /// the "next" line of a pick whose download paused or failed (the coordinator drops those).
+    var lastDownloadPick: SpeechModelID? = nil
+    /// A held pick that finished but does not know the language chosen since.
+    var languageNote: SpeechModelID? = nil
+    /// This Mac's memory, for "May slow down this Mac" under Cohere Large.
+    var memoryGiB: Double = 16
+    /// The model EnviousMeet transcribes with.
+    var meetingModel: SpeechModelID? = nil
+
+    func row(_ model: SpeechModelID) -> SpeechModelTable.Row {
+      rows.first { $0.model == model } ?? SpeechModelTable.row(for: model)
+    }
+
+    func name(_ model: SpeechModelID) -> String { row(model).name }
+
+    func install(_ model: SpeechModelID) -> Install { installs[model] ?? .notDownloaded }
+
+    /// The model dictation uses now, or nil when the saved pick's files are gone.
+    var inUse: SpeechModelID? {
+      install(selected) == .ready || unknown.contains(selected) ? selected : nil
+    }
+
+    var isLive: Bool { inUse != nil }
+
+    /// Whether `model` can write the chosen language. Automatic is always yes.
+    func knows(_ model: SpeechModelID) -> Bool {
+      guard let language else { return true }
+      return LanguageLockOptions.knows(model, language)
+    }
+
+    /// Whether `model` will be used once ready: it knows the language, or the person accepted
+    /// "Download & use anyway" for this exact language.
+    func will(_ model: SpeechModelID) -> Bool {
+      if knows(model) { return true }
+      return model == heldPick && anywayLanguage != nil && anywayLanguage == language
+    }
+
+    /// The pick the "next" line is about: a held pick that is not ready yet, or this page's
+    /// last download pick whose download paused or failed.
+    var pending: SpeechModelID? {
+      if let held = heldPick, held != inUse, install(held) != .ready {
+        return held
+      }
+      if let last = lastDownloadPick, last != inUse {
+        switch install(last) {
+        case .paused, .failed: return last
+        default: break
+        }
+      }
+      return nil
+    }
+  }
+
+  enum Tone: Sendable, Equatable { case plain, warning }
+
+  // MARK: - Closed card
+
+  struct Card: Equatable {
+    /// nil: no model in use.
+    let model: SpeechModelID?
+    let icon: String
+    let title: String
+    let line: String
+    let lineTone: Tone
+    /// A second line under the strength, such as "Does not know Hindi".
+    let warning: String?
+    /// "Change", or "Choose" with no model in use.
+    let button: String
+  }
+
+  static func card(_ facts: Facts) -> Card {
+    guard let model = facts.inUse else {
+      let downloading: Bool = {
+        guard let pending = facts.pending, case .downloading = facts.install(pending) else {
+          return false
+        }
+        return true
+      }()
+      return Card(
+        model: nil, icon: "waveform", title: Copy.noModelInUse,
+        line: downloading ? Copy.offForNow : Copy.offUntilChoose, lineTone: .warning,
+        warning: nil, button: Copy.choose)
+    }
+    let row = facts.row(model)
+    return Card(
+      model: model, icon: row.icon, title: row.name, line: String(localized: row.strength),
+      lineTone: .plain,
+      warning: facts.knows(model) ? nil : SpeechModelChoice.doesNotKnow(facts.languageName),
+      button: Copy.change)
+  }
+
+  // MARK: - The "next" line under the closed card
+
+  struct NextLine: Equatable {
+    let text: String
+    /// The part of the text in the warning colour (a download's failure reason), or nil.
+    let warning: String?
+    /// A download's percent, for the bar under the line.
+    let progress: Int?
+  }
+
+  /// The tail after a pick's status (`nextMsg`). Empty when nothing more needs saying.
+  static func nextMessage(_ pick: SpeechModelID, _ facts: Facts) -> String {
+    let use = facts.inUse.map(facts.name)
+    guard facts.will(pick) else {
+      if let use { return Copy.doesNotKnowStaysInUse(facts.languageName, use) }
+      return Copy.doesNotKnowStaysOff(facts.languageName)
+    }
+    guard case .downloading = facts.install(pick) else { return "" }
+    if let use { return Copy.staysInUseUntilReady(use) }
+    return Copy.startsWhenReady
+  }
+
+  static func nextLine(_ facts: Facts) -> NextLine? {
+    if let pick = facts.pending {
+      let name = facts.name(pick)
+      let tail = nextMessage(pick, facts)
+      switch facts.install(pick) {
+      case .downloading(let percent):
+        return NextLine(
+          text: join(Copy.isDownloading(name, percent), tail), warning: nil, progress: percent)
+      case .paused(let percent):
+        return NextLine(
+          text: join(Copy.isPausedAt(name, percent), tail), warning: nil, progress: nil)
+      case .failed(let failure, let saved):
+        let reason = failureText(pick, failure, saved: saved, facts)
+        return NextLine(
+          text: join(Copy.didNotDownload(name), reason, tail), warning: reason, progress: nil)
+      case .ready, .inUse, .notDownloaded:
+        break
+      }
+    }
+    return languageNote(facts).map { NextLine(text: $0, warning: nil, progress: nil) }
+  }
+
+  /// "{M} is ready, but it does not know {lang}. …" (`noteMsg`), while that is still true.
+  static func languageNote(_ facts: Facts) -> String? {
+    guard let model = facts.languageNote, model != facts.inUse, facts.install(model) == .ready,
+      !facts.knows(model)
+    else { return nil }
+    let tail = facts.inUse.map { Copy.staysInUse(facts.name($0)) } ?? Copy.dictationIsOff
+    return join(Copy.readyButDoesNotKnow(facts.name(model), facts.languageName), tail)
+  }
+
+  private static func failureText(
+    _ model: SpeechModelID, _ failure: SpeechModelChoice.Failure, saved: Int?, _ facts: Facts
+  ) -> String {
+    let item = SpeechModelChoice.Item(
+      row: facts.row(model), install: .failed(failure, saved: saved))
+    return SpeechModelChoice.status(for: item, mode: .choose)?.text ?? ""
+  }
+
+  private static func join(_ parts: String...) -> String {
+    parts.filter { !$0.isEmpty }.joined(separator: " ")
+  }
+
+  // MARK: - The open list
+
+  struct ListTop: Equatable {
+    let title: String
+    let subtitle: String
+    let subtitleTone: Tone
+    /// "Close", or "Back" in remove mode.
+    let button: String
+  }
+
+  static func listTop(_ facts: Facts, mode: SpeechModelChoice.Mode) -> ListTop {
+    if mode == .remove {
+      return ListTop(
+        title: String(localized: SpeechModelChoice.removeAModelText),
+        subtitle: spaceNeeded(facts) ?? Copy.downloadAgainLater, subtitleTone: .plain,
+        button: Copy.back)
+    }
+    let close = Copy.close
+    if let pick = facts.pending {
+      let name = facts.name(pick)
+      let tail = nextMessage(pick, facts)
+      switch facts.install(pick) {
+      case .downloading:
+        return ListTop(
+          title: Copy.chooseAModel, subtitle: join(Copy.isDownloadingShort(name), tail),
+          subtitleTone: .plain, button: close)
+      case .paused where !tail.isEmpty:
+        return ListTop(
+          title: Copy.chooseAModel, subtitle: join(Copy.isPausedShort(name), tail),
+          subtitleTone: .plain, button: close)
+      case .failed where !tail.isEmpty:
+        return ListTop(
+          title: Copy.chooseAModel, subtitle: join(Copy.didNotDownload(name), tail),
+          subtitleTone: .plain, button: close)
+      default: break
+      }
+    }
+    if let note = languageNote(facts) {
+      return ListTop(title: Copy.chooseAModel, subtitle: note, subtitleTone: .plain, button: close)
+    }
+    if facts.isLive {
+      return ListTop(
+        title: Copy.chooseAModel, subtitle: Copy.allRunOnYourMac, subtitleTone: .plain,
+        button: close)
+    }
+    return ListTop(
+      title: Copy.chooseAModel, subtitle: join(Copy.noModelInUseSentence, Copy.offUntilChoose),
+      subtitleTone: .warning, button: close)
+  }
+
+  /// "{M} needs {X} more space." in remove mode, after a full-disk stop of a model that will be
+  /// used.
+  static func spaceNeeded(_ facts: Facts) -> String? {
+    for row in facts.rows {
+      if case .failed(.needsSpace(let bytes), _) = facts.install(row.model), facts.will(row.model),
+        bytes > 0
+      {
+        return Copy.needsMoreSpace(row.name, SpeechModelTable.sizeText(bytes: bytes))
+      }
+    }
+    return nil
+  }
+
+  /// The list rows. The model in use shows "✓ In use"; a warning replaces the strength.
+  static func items(_ facts: Facts, mode: SpeechModelChoice.Mode) -> [SpeechModelChoice.Item] {
+    let numbers =
+      mode == .choose
+      ? SpeechModelTable.numbers(
+        language: numbersLanguage(facts), rows: facts.rows.filter { facts.knows($0.model) })
+      : [:]
+    return facts.rows.map { row in
+      var install = facts.install(row.model)
+      if row.model == facts.inUse, install == .ready || facts.unknown.contains(row.model) {
+        install = .inUse
+      }
+      return SpeechModelChoice.Item(
+        row: row, install: install, warning: warning(row.model, install, facts),
+        numbers: facts.knows(row.model) ? numbers[row.model] : nil)
+    }
+  }
+
+  /// The language the numbers are for: the locked one, or on Automatic the Mac's language.
+  static func numbersLanguage(_ facts: Facts) -> String {
+    SpeechModelTable.numbersLanguage(
+      locked: facts.language, macLanguage: SpeechModelTable.macLanguage)
+  }
+
+  /// "Does not know {lang}" for a model that cannot write the language (a paused or failed
+  /// download that will be used anyway keeps its own status), else "May slow down this Mac" for
+  /// Cohere Large at 8 GB or less.
+  static func warning(
+    _ model: SpeechModelID, _ install: Install, _ facts: Facts
+  ) -> SpeechModelChoice.Warning? {
+    let stopped: Bool =
+      switch install {
+      case .paused, .failed: true
+      default: false
+      }
+    if !facts.knows(model), !(stopped && facts.will(model)) {
+      return .doesNotKnow(languageName: facts.languageName)
+    }
+    if model == .cohereLarge, facts.memoryGiB <= 8 { return .slowOnThisMac }
+    return nil
+  }
+
+  struct Footer: Equatable {
+    let text: String
+    let offersRemove: Bool
+  }
+
+  /// "{X} used on this Mac" (every model on this Mac) with "Remove a model", or
+  /// "No models on this Mac".
+  static func footer(_ facts: Facts) -> Footer {
+    let ready = facts.rows.filter { facts.install($0.model) == .ready }
+    let bytes = ready.reduce(Int64(0)) { $0 + $1.downloadBytes }
+    guard bytes > 0 else { return Footer(text: Copy.noModelsOnMac, offersRemove: false) }
+    return Footer(
+      text: Copy.usedOnThisMac(SpeechModelTable.sizeText(bytes: bytes)), offersRemove: true)
+  }
+
+  // MARK: - Presses
+
+  /// What a press does.
+  enum Step: Equatable {
+    /// Ask first.
+    case ask(Dialog)
+    /// Save `model` as the pick now (it is on this Mac).
+    case use(SpeechModelID)
+    /// Save `model` and set the language to Automatic in the same step ("Switch anyway").
+    case useWithAutomatic(SpeechModelID)
+    /// Hold `model` until its download lands; `anyway` is the language it may drop.
+    case download(SpeechModelID, anyway: String?)
+    case pause(SpeechModelID)
+    case remove(SpeechModelID)
+    /// The press on the model in use: the list closes.
+    case close
+  }
+
+  /// A row's button (or a press on the row).
+  static func press(_ action: SpeechModelChoice.Action, on model: SpeechModelID, _ facts: Facts)
+    -> Step
+  {
+    switch action {
+    case .use:
+      return facts.knows(model) ? .use(model) : .ask(.language(languageDialog(model, facts)))
+    case .download, .resume, .tryAgain:
+      return downloadPress(model, facts)
+    case .pause:
+      return .pause(model)
+    case .remove:
+      return .ask(.remove(removeDialog(model, facts)))
+    }
+  }
+
+  /// Download & use, Resume and Try Again (`get`). The language check comes before any disk or
+  /// network error; Resume, and Try Again with part saved, never ask.
+  static func downloadPress(_ model: SpeechModelID, _ facts: Facts) -> Step {
+    let freshStart: Bool =
+      switch facts.install(model) {
+      case .notDownloaded: true
+      case .failed(_, let saved): (saved ?? 0) == 0
+      default: false
+      }
+    if freshStart, !facts.will(model) {
+      return .ask(.language(languageDialog(model, facts)))
+    }
+    return .download(model, anyway: facts.will(model) && !facts.knows(model) ? facts.language : nil)
+  }
+
+  /// The language dialog's first button.
+  static func acceptAnyway(_ model: SpeechModelID, _ facts: Facts) -> Step {
+    facts.install(model) == .ready
+      ? .useWithAutomatic(model) : .download(model, anyway: facts.language)
+  }
+
+  // MARK: - Dialogs
+
+  enum Dialog: Equatable, Identifiable {
+    case language(LanguageDialog)
+    case remove(RemoveDialog)
+
+    var id: String {
+      switch self {
+      case .language(let d): "lk:\(d.model.rawValue)"
+      case .remove(let d): "rm:\(d.model.rawValue)"
+      }
+    }
+  }
+
+  /// "{M} does not know {Lang}": before Use or Download & use on a model that cannot write the
+  /// chosen language.
+  struct LanguageDialog: Equatable {
+    let model: SpeechModelID
+    let title: String
+    let message: String
+    let accept: String
+    /// "Keep {use}", or "Cancel" with no model in use.
+    let keep: String
+  }
+
+  static func languageDialog(_ model: SpeechModelID, _ facts: Facts) -> LanguageDialog {
+    let name = facts.name(model)
+    let lang = facts.languageName
+    let installed = facts.install(model) == .ready
+    let message: String
+    if installed {
+      message = Copy.ifYouSwitch(lang)
+    } else if let use = facts.inUse {
+      message = Copy.whenReadyReplaces(name, facts.name(use), lang)
+    } else {
+      message = Copy.whenReadyStarts(name, lang)
+    }
+    return LanguageDialog(
+      model: model, title: Copy.doesNotKnowTitle(name, lang), message: message,
+      accept: installed ? Copy.switchAnyway : Copy.downloadAnyway,
+      keep: facts.inUse.map { Copy.keep(facts.name($0)) } ?? Copy.cancel)
+  }
+
+  /// "Remove {M}?".
+  struct RemoveDialog: Equatable {
+    let model: SpeechModelID
+    let title: String
+    let message: String
+  }
+
+  static func removeDialog(_ model: SpeechModelID, _ facts: Facts) -> RemoveDialog {
+    let row = facts.row(model)
+    let others = facts.rows.contains { $0.model != model && facts.install($0.model) == .ready }
+    var lines: [String] = []
+    if model == facts.inUse {
+      lines.append(others ? Copy.untilChooseOrDownload : Copy.untilDownload)
+    } else {
+      let bytes: Int64 =
+        switch facts.install(model) {
+        case .ready: row.downloadBytes
+        case .paused(let percent): row.downloadBytes * Int64(percent) / 100
+        case .failed(_, let saved): row.downloadBytes * Int64(saved ?? 0) / 100
+        default: 0
+        }
+      lines.append(Copy.frees(SpeechModelTable.sizeText(bytes: bytes)))
+    }
+    if model == facts.meetingModel, !others {
+      lines.append(SpeechEngineStatusCopy.meetingsUntilDownload)
+    }
+    return RemoveDialog(
+      model: model, title: SpeechEngineStatusCopy.removeTitle(row.name),
+      message: lines.joined(separator: " "))
+  }
+
+  // MARK: - Faster Transcription
+
+  struct FasterTranscription: Equatable {
+    let short: String
+    let isEnabled: Bool
+  }
+
+  /// The row's short line and whether its switch works. Cohere transcribes after the recording
+  /// only; Whisper needs a set language; Parakeet and Whisper keep today's lines.
+  static func fasterTranscription(model: SpeechModelID, name: String, languageSet: Bool)
+    -> FasterTranscription
+  {
+    switch model {
+    case .cohereLarge, .cohereSmall:
+      FasterTranscription(short: Copy.notAvailableWith(name), isEnabled: false)
+    case .parakeet:
+      FasterTranscription(
+        short: String(localized: DictationSettingsCopy.Engine.fasterFastShort), isEnabled: true)
+    case .whisper:
+      FasterTranscription(
+        short: String(localized: DictationSettingsCopy.Engine.fasterMultilingualShort),
+        isEnabled: languageSet)
+    }
+  }
+
+  // MARK: - Facts from the delivery states
+
+  /// A delivery state as a list row's install, with the last percent seen for this model
+  /// (`DeliveryState` carries none once a download stops).
+  static func install(
+    installed: Bool?, removing: Bool, delivery: DeliveryState, lastPercent: Int?,
+    shortBytes: Int64
+  ) -> Install {
+    if removing { return .notDownloaded }
+    if installed == true { return .ready }
+    switch delivery {
+    case .downloading(let fraction, _, _):
+      return .downloading(percent: percent(fraction))
+    case .preparing:
+      return .downloading(percent: lastPercent ?? 0)
+    case .verifying:
+      return .downloading(percent: 100)
+    case .cancelled(let resumable):
+      return .paused(percent: resumable ? lastPercent ?? 0 : 0)
+    case .failed(let failure):
+      return .failed(self.failure(failure.reason, shortBytes: shortBytes), saved: lastPercent)
+    case .notReady, .admitted:
+      return .notDownloaded
+    }
+  }
+
+  /// Whisper's setup state as a list row's install.
+  static func install(whisper state: WhisperSetupState, removing: Bool, lastPercent: Int?)
+    -> Install
+  {
+    if removing { return .notDownloaded }
+    switch state {
+    case .ready: return .ready
+    case .checking, .notDownloaded: return .notDownloaded
+    case .downloading(let progress, _): return .downloading(percent: percent(progress))
+    case .paused: return .paused(percent: lastPercent ?? 0)
+    case .error: return .failed(.connectionLost, saved: lastPercent)
+    }
+  }
+
+  /// A delivery failure as the reason the list states. A full disk says how much more space;
+  /// a network that never answered is "No internet connection"; anything else is a lost
+  /// connection.
+  static func failure(_ reason: DeliveryFailureClass, shortBytes: Int64)
+    -> SpeechModelChoice.Failure
+  {
+    switch reason {
+    case .insufficientDisk: shortBytes > 0 ? .needsSpace(bytes: shortBytes) : .enoughSpaceNow
+    case .sourceUnreachable, .sourceTimeout: .noInternet
+    case .source5xx, .source4xx, .integrityMismatch, .permissionDenied, .cacheRepairFailed,
+      .cancelled, .unknown:
+      .connectionLost
+    }
+  }
+
+  static func percent(_ fraction: Double) -> Int {
+    Int((min(max(fraction, 0), 1) * 100).rounded(.down))
+  }
+}
+
+// MARK: - Words
+
+extension SpeechModelPage {
+  enum Copy {
+    static let noModelInUse = String(
+      localized: "No model in use",
+      comment: "Dictation Settings, Engine: model card title when dictation has no usable model.")
+    static let noModelInUseSentence = String(
+      localized: "No model in use.",
+      comment:
+        "Dictation Settings, Engine: open model list, first sentence of the line under the title when no model is usable."
+    )
+    static let offUntilChoose = String(
+      localized: "Dictation is off until you choose a model.",
+      comment: "Dictation Settings, Engine: model card when no model is usable.")
+    static let offForNow = String(
+      localized: "Dictation is off for now.",
+      comment: "Dictation Settings, Engine: model card while the first model downloads.")
+    static let dictationIsOff = String(
+      localized: "Dictation is off.",
+      comment:
+        "Dictation Settings, Engine: model card note: a finished model cannot transcribe the language and no other model is in use."
+    )
+    static let choose = String(
+      localized: "Choose",
+      comment:
+        "Dictation Settings, Engine: button on the model card when no model is in use; opens the model list."
+    )
+    static let change = String(
+      localized: "Change",
+      comment: "Dictation Settings, Engine: button on the model card that opens the model list.")
+    static let chooseAModel = String(
+      localized: "Choose a model", comment: "Speech model list: the open list's title.")
+    static let allRunOnYourMac = String(
+      localized: "All models run on your Mac.",
+      comment: "Speech model list: line under the open list's title.")
+    static let downloadAgainLater = String(
+      localized: "You can download it again later.",
+      comment: "Speech model list, Remove a model: the line under the title.")
+    static let close = String(
+      localized: "Close", comment: "Speech model list: closes the open list.")
+    static let back = String(
+      localized: "Back", comment: "Speech model list, Remove a model: returns to the list.")
+    static let cancel = String(
+      localized: "Cancel", comment: "Speech model list: closes a box without changes.")
+    static let startsWhenReady = String(
+      localized: "Dictation starts when it is ready.",
+      comment: "Dictation Settings, Engine: after a download line, when no model is in use.")
+    static let noModelsOnMac = String(
+      localized: "No models on this Mac",
+      comment: "Speech model list: footer when no model is downloaded.")
+    static let untilChooseOrDownload = String(
+      localized: "Dictation won't work until you choose or download a model.",
+      comment:
+        "Speech model list: Remove confirm box, removing the model dictation uses while another model is on this Mac."
+    )
+    static let untilDownload = String(
+      localized: "Dictation won't work until you download a model.",
+      comment: "Speech model list: Remove confirm box, removing the last model on this Mac.")
+    static let switchAnyway = String(
+      localized: "Switch anyway",
+      comment:
+        "Dictation Settings, language warning box: switches although the model cannot transcribe the language."
+    )
+    static let downloadAnyway = String(
+      localized: "Download & use anyway",
+      comment:
+        "Speech model list, language warning box: downloads and switches although the model cannot transcribe the language."
+    )
+
+    static func isDownloading(_ name: String, _ percent: Int) -> String {
+      String(
+        localized: "\(name) is downloading, \(percent)%.",
+        comment:
+          "Dictation Settings, Engine: line under the card while the picked model downloads. 1: model name, 2: percentage."
+      )
+    }
+
+    static func isPausedAt(_ name: String, _ percent: Int) -> String {
+      String(
+        localized: "\(name) is paused at \(percent)%.",
+        comment:
+          "Dictation Settings, Engine: line under the card while the picked model's download is paused. 1: model name, 2: percentage."
+      )
+    }
+
+    static func didNotDownload(_ name: String) -> String {
+      String(
+        localized: "\(name) did not download.",
+        comment:
+          "Dictation Settings, Engine: line under the card after the picked model's download failed. %@ is a model name."
+      )
+    }
+
+    static func isDownloadingShort(_ name: String) -> String {
+      String(
+        localized: "\(name) is downloading.",
+        comment:
+          "Dictation Settings, Engine: open model list, line under the title while the picked model downloads. %@ is a model name."
+      )
+    }
+
+    static func isPausedShort(_ name: String) -> String {
+      String(
+        localized: "\(name) is paused.",
+        comment:
+          "Dictation Settings, Engine: open model list, line under the title while the picked model's download is paused."
+      )
+    }
+
+    static func staysInUseUntilReady(_ use: String) -> String {
+      String(
+        localized: "\(use) stays in use until it is ready.",
+        comment: "Dictation Settings, Engine: after a download line. %@ is the model in use now.")
+    }
+
+    static func doesNotKnowStaysInUse(_ language: String, _ use: String) -> String {
+      String(
+        localized: "It does not know \(language), so \(use) stays in use.",
+        comment:
+          "Dictation Settings, Engine: after a download line, the new model cannot transcribe the language. 1: language name, 2: model in use."
+      )
+    }
+
+    static func doesNotKnowStaysOff(_ language: String) -> String {
+      String(
+        localized: "It does not know \(language), so dictation stays off.",
+        comment: "Dictation Settings, Engine: as above, no model in use. %@ is a language name.")
+    }
+
+    static func readyButDoesNotKnow(_ name: String, _ language: String) -> String {
+      String(
+        localized: "\(name) is ready, but it does not know \(language).",
+        comment:
+          "Dictation Settings, Engine: note when a finished download cannot transcribe the language set since. 1: model name, 2: language name."
+      )
+    }
+
+    static func staysInUse(_ use: String) -> String {
+      String(
+        localized: "\(use) stays in use.",
+        comment:
+          "Dictation Settings, Engine: follows the note above or a failed download line. %@ is the model in use."
+      )
+    }
+
+    static func needsMoreSpace(_ name: String, _ size: String) -> String {
+      String(
+        localized: "\(name) needs \(size) more space.",
+        comment:
+          "Dictation Settings, Engine: Remove a model, line under the title after a full-disk stop. 1: model name, 2: size."
+      )
+    }
+
+    static func usedOnThisMac(_ size: String) -> String {
+      String(
+        localized: "\(size) used on this Mac",
+        comment:
+          "Speech model list: footer, the space all downloaded models take. %@ is a size, such as 2.3 GB."
+      )
+    }
+
+    static func frees(_ size: String) -> String {
+      String(
+        localized: "This frees \(size).",
+        comment: "Speech model list: Remove confirm box. %@ is a size, such as 886 MB.")
+    }
+
+    static func doesNotKnowTitle(_ name: String, _ language: String) -> String {
+      String(
+        localized: "\(name) does not know \(language)",
+        comment:
+          "Speech model list: title of the box before switching to a model that cannot transcribe the chosen language. The first %@ is a model name, the second a language name."
+      )
+    }
+
+    static func ifYouSwitch(_ language: String) -> String {
+      String(
+        localized:
+          "If you switch, Language changes to Automatic and you can't dictate in \(language).",
+        comment:
+          "Dictation Settings, language warning box: the model is on this Mac. Language and Automatic are in-app labels. %@ is a language name."
+      )
+    }
+
+    static func whenReadyReplaces(_ name: String, _ use: String, _ language: String) -> String {
+      String(
+        localized:
+          "When the download is ready, \(name) replaces \(use) and Language changes to Automatic. Then you can't dictate in \(language).",
+        comment:
+          "Dictation Settings, language warning box before a download. 1: new model, 2: model in use, 3: language name."
+      )
+    }
+
+    static func whenReadyStarts(_ name: String, _ language: String) -> String {
+      String(
+        localized:
+          "When the download is ready, dictation starts with \(name) and Language changes to Automatic. Then you can't dictate in \(language).",
+        comment:
+          "Dictation Settings, language warning box before a download, no model in use. 1: new model, 2: language name."
+      )
+    }
+
+    static func keep(_ use: String) -> String {
+      String(
+        localized: "Keep \(use)",
+        comment:
+          "Speech model list, language warning box: closes it and keeps the model in use. %@ is a model name."
+      )
+    }
+
+    static func notAvailableWith(_ name: String) -> String {
+      String(
+        localized: "Not available with \(name).",
+        comment:
+          "Dictation Settings, Engine: short line under Faster Transcription when the model cannot transcribe while you speak. %@ is a model name."
+      )
+    }
+
+    /// The Language row's title in the Settings Map (the row draws `DictationLanguageRow.title`,
+    /// the same key).
+    static let languageTitle = LocalizedStringResource(
+      "Language", comment: "Dictation Settings, Engine: the language row's name.")
+  }
+}
+
+// MARK: - Live facts
+
+extension SpeechModelPage {
+  /// Each model's install as the live owners report it: the library (Parakeet and Cohere), the
+  /// Whisper setup service and Parakeet's delivery state. `lastPercent` is the last percent seen
+  /// per model, for a download that stopped.
+  @MainActor
+  static func liveInstalls(
+    library: SpeechModelLibrary?, whisper: WhisperSetupService?, delivery: ModelDeliveryHome?,
+    lastPercent: [SpeechModelID: Int] = [:], freeBytes: Int64? = nil
+  ) -> (installs: [SpeechModelID: Install], unknown: Set<SpeechModelID>) {
+    var installs: [SpeechModelID: Install] = [:]
+    var unknown: Set<SpeechModelID> = []
+    for model in SpeechModelID.allCases {
+      let installed = library?.installedSnapshot(model: model)
+      if installed == nil { unknown.insert(model) }
+      let short = shortBytes(SpeechModelTable.row(for: model).downloadBytes, free: freeBytes)
+      switch model {
+      case .parakeet:
+        installs[model] = install(
+          installed: installed, removing: library?.isRemovingParakeet ?? false,
+          delivery: delivery?.parakeetState ?? .notReady, lastPercent: lastPercent[model],
+          shortBytes: short)
+      case .whisper:
+        installs[model] =
+          whisper.map {
+            install(whisper: $0.setupState, removing: $0.isRemoving, lastPercent: lastPercent[model])
+          } ?? (installed == true ? .ready : .notDownloaded)
+      case .cohereLarge, .cohereSmall:
+        let facts = library?.cohere.facts[model]
+        installs[model] = install(
+          installed: installed, removing: facts?.isRemoving ?? false,
+          delivery: facts?.delivery ?? .notReady, lastPercent: lastPercent[model],
+          shortBytes: short)
+      }
+    }
+    return (installs, unknown)
+  }
+
+  /// How much more space a model's download needs, 0 when it fits or the free space is unknown.
+  static func shortBytes(_ download: Int64, free: Int64?) -> Int64 {
+    guard let free else { return 0 }
+    return max(0, download - free)
+  }
+
+  /// Free space on the volume that holds the models, nil when unreadable.
+  static func freeBytes() -> Int64? {
+    let url = FileManager.default.homeDirectoryForCurrentUser
+    let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+    return values?.volumeAvailableCapacityForImportantUsage
+  }
+}

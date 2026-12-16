@@ -1198,6 +1198,69 @@ extension EngineCoordinatorTests {
     #expect(c.heldPick == nil)
   }
 
+  @Test("Download & use anyway: saving the pick sets Automatic in the same step, after the load")
+  func anywayPickSetsAutomaticWhenSaved() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.chosenLanguage = "hi"
+    fake.knowsChosenLanguage = { $0.family != .cohere || fake.chosenLanguage == nil }
+    let loading = AsyncLatch()
+    let c = fake.makeStartedCoordinator()
+    _ = await enginePoll { c.status.active == .parakeet && !c.isSwitching }
+    fake.onWarmAwait = { await loading.wait() }
+    await c.useAfterDownload(.cohereLarge, anywayLanguage: "hi") {
+      fake.cohereInstalled.insert(.cohereLarge)
+      return .ended(.admitted)
+    }
+    #expect(await enginePoll { fake.active == .cohereLarge && fake.warmCount == 1 })
+    #expect(fake.automaticSwitches.isEmpty, "nothing changes before the model loads")
+    #expect(fake.chosenLanguage == "hi")
+
+    loading.release()
+    #expect(await enginePoll { fake.savedSelections == [.cohereLarge] })
+    #expect(fake.automaticSwitches == [.parakeet], "Automatic is set just before the save")
+    #expect(fake.chosenLanguage == nil)
+    #expect(c.heldPick == nil && c.heldPickAnywayLanguage == nil)
+  }
+
+  @Test("Download & use anyway: a newer language choice cancels it and keeps the old model")
+  func newerLanguageCancelsAnyway() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.chosenLanguage = "hi"
+    fake.knowsChosenLanguage = { $0.family != .cohere }
+    let c = fake.makeStartedCoordinator()
+    await c.useAfterDownload(.cohereLarge, anywayLanguage: "hi") {
+      fake.chosenLanguage = "th"
+      fake.cohereInstalled.insert(.cohereLarge)
+      return .ended(.admitted)
+    }
+    #expect(await enginePoll { c.heldPick == nil })
+    #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)
+    #expect(fake.automaticSwitches.isEmpty && fake.savedSelections.isEmpty)
+    #expect(c.pickDroppedForLanguage == .cohereLarge, "the page says it is ready but does not know Thai")
+    c.personPickedModel()
+    #expect(c.pickDroppedForLanguage == nil)
+  }
+
+  @Test("Download & use anyway changes nothing when the download or the load fails")
+  func anywayFailureChangesNothing() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.chosenLanguage = "hi"
+    fake.knowsChosenLanguage = { $0.family != .cohere }
+    let c = fake.makeStartedCoordinator()
+    await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") { .ended(.cancelled(resumable: true)) }
+    #expect(c.heldPick == nil && c.heldPickAnywayLanguage == nil)
+
+    fake.warmOutcome[.cohere] = .failed(FakeWarmError.failed)
+    await c.useAfterDownload(.cohereSmall, anywayLanguage: "hi") {
+      fake.cohereInstalled.insert(.cohereSmall)
+      return .ended(.admitted)
+    }
+    #expect(await enginePoll { fake.switchHistory == [.cohereSmall, .parakeet] })
+    #expect(fake.automaticSwitches.isEmpty && fake.savedSelections.isEmpty)
+    #expect(fake.chosenLanguage == "hi")
+    #expect(fake.failedPicks == [.cohereSmall])
+  }
+
   @Test("Cohere Large to Cohere Small is a real switch, through park, size and unpark")
   func cohereSizeChangeSwitches() async {
     let fake = FakeEngineDeps(selected: .cohereLarge, active: .cohereLarge)

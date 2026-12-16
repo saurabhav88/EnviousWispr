@@ -3,8 +3,8 @@ import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
-/// #4578: one speech engine's install state and the operation running on it, as both Settings
-/// tabs show it (Dictation > Engine and EnviousMeet > Models). Pure: built from the installation
+/// #4578: one speech engine's install state and the operation running on it, as EnviousMeet >
+/// Models shows it (#5414: Dictation > Speech model draws its own model list). Pure: built from the installation
 /// owner's facts (`SpeechModelLibrary`, Whisper's setup service) and the existing Parakeet
 /// delivery row; never a second readiness read.
 struct SpeechEngineStatus: Equatable {
@@ -127,11 +127,12 @@ struct SpeechEngineStatus: Equatable {
 
   /// The confirm box before Remove, or nil when the engine is neither the dictation nor the
   /// meeting engine (it is removed at once). An engine in use always asks; its sentences depend
-  /// on what stays downloaded: meetings use another downloaded engine on their own, so they get
-  /// a sentence only when none is left, and the box may then carry only its title.
+  /// on whether any other model stays on this Mac (#5414: any of the four, not one named other):
+  /// meetings use another downloaded model on their own, so they get a sentence only when none
+  /// is left, and the box may then carry only its title.
   static func removalConfirmation(
     engine: ASRBackendType, dictationEngine: ASRBackendType, meetingEngine: ASRBackendType,
-    otherInstalled other: ASRBackendType?
+    anyOtherInstalled: Bool
   ) -> (title: String, message: String)? {
     let forDictation = dictationEngine == engine
     let forMeetings = meetingEngine == engine
@@ -139,22 +140,22 @@ struct SpeechEngineStatus: Equatable {
     var lines: [String] = []
     if forDictation {
       lines.append(
-        other.map {
-          SpeechEngineStatusCopy.dictationUntilChoose(
-            other: $0.displayName, engine: engine.displayName)
-        } ?? SpeechEngineStatusCopy.dictationUntilDownload)
+        anyOtherInstalled
+          ? SpeechModelPage.Copy.untilChooseOrDownload : SpeechModelPage.Copy.untilDownload)
     }
-    if forMeetings, other == nil { lines.append(SpeechEngineStatusCopy.meetingsUntilDownload) }
+    if forMeetings, !anyOtherInstalled {
+      lines.append(SpeechEngineStatusCopy.meetingsUntilDownload)
+    }
     return (SpeechEngineStatusCopy.removeTitle(engine.displayName), lines.joined(separator: " "))
   }
 }
 
-/// #4578: the status line on each engine card and under the selected engine's summary, the
-/// same on both Settings tabs. Remove asks first only when the engine is in use.
+/// #4578: the status line on each engine card of EnviousMeet > Models. Remove asks first only
+/// when the engine is in use. It registers no Settings Map place.
 struct SpeechEngineStatusRow: View {
-  /// Where the row sits. Only the Dictation summary registers Settings Map places (one place
-  /// per id) and reports the preparing impression; the cards and EnviousMeet's tab do not.
-  enum Place { case dictationSummary, dictationCard, meetings }
+  /// Where the row sits. #5414: only EnviousMeet's tab is left (Dictation > Speech model draws
+  /// `SpeechModelCard`); EnviousMeet moves to the model list in a later phase.
+  enum Place { case meetings }
 
   let engine: ASRBackendType
   let place: Place
@@ -169,8 +170,6 @@ struct SpeechEngineStatusRow: View {
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(EngineCoordinator.self) private var engineCoordinator: EngineCoordinator?
   @State private var pendingConfirmation: (title: String, message: String)?
-
-  private var registers: Bool { place == .dictationSummary }
 
   private var status: SpeechEngineStatus {
     switch engine {
@@ -202,18 +201,14 @@ struct SpeechEngineStatusRow: View {
 
   var body: some View {
     let status = status
-    // Keep the existing re-check destinations even when an operation replaces the install line.
-    let showsRecheck = registers && status.install != .removing
-      && (recheckAlwaysShown || status.operation == nil || status.isPaused)
     VStack(alignment: .leading, spacing: 6) {
-      if status.showsInstallLine || showsRecheck {
+      if status.showsInstallLine {
         HStack(spacing: 8) {
-          if status.showsInstallLine { installLine(status.install) }
+          installLine(status.install)
           Spacer(minLength: 8)
           if status.offersRemove { removeButton }
           if status.offersSetUp { setUpButton }
           if status.offersLeftoverRemoval { leftoverButton }
-          if showsRecheck { recheckButton }
         }
       }
       if let operation = status.operation { operationView(operation) }
@@ -274,22 +269,14 @@ struct SpeechEngineStatusRow: View {
             .font(.stHelper).foregroundStyle(.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .onAppear {
-          // #1635: reported where the words entered the visible hierarchy, once per showing.
-          if place == .dictationSummary {
-            TelemetryService.shared.settingsModelPreparingImpression(
-              engine: "whisper", reason: "engine_swap")
-          }
-        }
       } else {
         ProviderStatusChip(
-          status: EngineSummaryPresentation.fastModelStatus(admitted: true),
-          isHeadline: place == .dictationSummary)
+          status: EngineSummaryPresentation.fastModelStatus(admitted: true), isHeadline: false)
       }
     case .notInstalled:
       ProviderStatusChip(
         status: ProviderStatus(label: SpeechEngineStatusCopy.notDownloaded, tone: .needsSetup),
-        isHeadline: place == .dictationSummary)
+        isHeadline: false)
     case .removing:
       HStack(spacing: 6) {
         ProgressView().controlSize(.small)
@@ -303,37 +290,6 @@ struct SpeechEngineStatusRow: View {
     switch engine {
     case .whisper: engineCoordinator?.status.warmInFlight?.family
     case .parakeet, .cohere: nil
-    }
-  }
-
-  /// Parakeet's re-check stays beside a running operation; Whisper's waits for it to settle.
-  private var recheckAlwaysShown: Bool { Self.recheckAlwaysShown(for: engine) }
-
-  static func recheckAlwaysShown(for engine: ASRBackendType) -> Bool {
-    switch engine {
-    case .parakeet: true
-    case .whisper, .cohere: false
-    }
-  }
-
-  private var removeMapID: SettingsMapID? {
-    switch engine {
-    case .whisper: .whisperModelRemove
-    case .parakeet, .cohere: nil
-    }
-  }
-
-  private var setUpMapID: SettingsMapID? {
-    switch engine {
-    case .whisper: .whisperModelSetUp
-    case .parakeet, .cohere: nil
-    }
-  }
-
-  private var recheckMapID: SettingsMapID {
-    switch engine {
-    case .whisper, .cohere: .whisperModelRecheck
-    case .parakeet: .transcriptionEngineRecheckFast
     }
   }
 
@@ -396,7 +352,7 @@ struct SpeechEngineStatusRow: View {
     .buttonStyle(.borderless)
     .foregroundStyle(.stError)
     .disabled(meetingActive)
-    .mapRegistration(registers ? removeMapID : nil)
+    .settingsArrivalWithoutInheritedPlace()
   }
 
   private var setUpButton: some View {
@@ -407,7 +363,7 @@ struct SpeechEngineStatusRow: View {
         size: .medium)
     }
     .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: !meetingActive)
-    .mapRegistration(registers ? setUpMapID : nil)
+    .settingsArrivalWithoutInheritedPlace()
   }
 
   private var leftoverButton: some View {
@@ -419,24 +375,7 @@ struct SpeechEngineStatusRow: View {
     .buttonStyle(.borderless)
     .foregroundStyle(.stError)
     .disabled(meetingActive)
-    .mapRegistration(nil)
-  }
-
-  private var recheckButton: some View {
-    Button(action: recheck) {
-      Image(systemName: "arrow.clockwise").settingsHoverQuiet().minimumHitRegion()
-    }
-    .buttonStyle(.borderless)
-    .help(Text(recheckLabel))
-    .accessibilityLabel(Text(recheckLabel))
-    .mapRegistration(recheckMapID)
-  }
-
-  private var recheckLabel: LocalizedStringResource {
-    switch engine {
-    case .whisper, .cohere: SettingsItemCopy.Engine.whisperRecheck
-    case .parakeet: EngineSummaryCopy.recheckFast
-    }
+    .settingsArrivalWithoutInheritedPlace()
   }
 
   private func actionButton(
@@ -448,31 +387,19 @@ struct SpeechEngineStatusRow: View {
       EnviousButtonLabel(title, size: .medium)
     }
     .settingsButton(primary ? .filled : .quiet, shape: .roundedRect, size: .medium, isEnabled: true)
-    .mapRegistration(registers ? Self.mapID(owner, cancel: !primary) : nil)
-  }
-
-  /// The Settings Map place each existing action already had on the Engine tab.
-  private static func mapID(_ owner: SpeechEngineStatus.Owner, cancel: Bool) -> SettingsMapID? {
-    switch owner {
-    case .parakeetForeground, .parakeetUpgrade:
-      cancel ? .fastModelCancelDownload : .fastModelResume
-    case .parakeetRetry: cancel ? .fastModelCancelDownload : .fastModelTryAgain
-    case .whisper: cancel ? .whisperModelCancelDownload : .whisperModelResume
-    case .whisperDetect: .whisperModelTryAgain
-    }
+    .settingsArrivalWithoutInheritedPlace()
   }
 
   // MARK: - Commands
 
   private func requestRemove() {
-    // The first other engine on this Mac, in the order the model list shows them.
-    let otherInstalled = SpeechModelID.families.first {
-      $0 != engine && library?.installedSnapshot($0) == true
+    let anyOtherInstalled = SpeechModelID.allCases.contains {
+      $0.family != engine && library?.installedSnapshot(model: $0) == true
     }
     if let confirmation = SpeechEngineStatus.removalConfirmation(
       engine: engine, dictationEngine: settings.selectedBackend,
       meetingEngine: settings.meetingTranscriptEngine.backendType,
-      otherInstalled: otherInstalled)
+      anyOtherInstalled: anyOtherInstalled)
     {
       pendingConfirmation = confirmation
     } else {
@@ -511,14 +438,6 @@ struct SpeechEngineStatusRow: View {
   private func undoIfRefused(_ request: Task<Bool, Never>, _ undo: (@MainActor () -> Void)?) {
     guard let undo else { return }
     Task { if await request.value == false { undo() } }
-  }
-
-  private func recheck() {
-    switch engine {
-    case .parakeet: library?.invalidateParakeet()
-    case .whisper: Task { await setup.whisperSetup.forceDetectState() }
-    case .cohere: break
-    }
   }
 
   private func run(_ owner: SpeechEngineStatus.Owner, cancel: Bool) {
@@ -560,18 +479,6 @@ struct SpeechEngineStatusRow: View {
   }
 }
 
-extension View {
-  /// Registers the control's Settings Map place when it has one here; otherwise it takes none
-  /// (the same control on a card or on EnviousMeet's tab).
-  @ViewBuilder fileprivate func mapRegistration(_ id: SettingsMapID?) -> some View {
-    if let id {
-      self.settingsArrivalFocusControl().settingsMapRegistration(id)
-    } else {
-      self.settingsArrivalWithoutInheritedPlace()
-    }
-  }
-}
-
 /// #4578: the words of the shared engine status line and its confirm box.
 enum SpeechEngineStatusCopy {
   static let notDownloaded = String(
@@ -602,22 +509,8 @@ enum SpeechEngineStatusCopy {
   static func removeTitle(_ engine: String) -> String {
     String(
       localized: "Remove \(engine)?",
-      comment: "Speech engine settings, remove confirm box title; the speech engine's name.")
+      comment: "Speech model list: Remove confirm box title. %@ is a model name.")
   }
-
-  static func dictationUntilChoose(other: String, engine: String) -> String {
-    String(
-      localized: "Dictation won't work until you choose \(other) or download \(engine) again.",
-      comment:
-        "Speech engine settings, remove confirm box: the removed engine is the dictation engine and the other engine is downloaded. First the other engine's name, then the removed one's."
-    )
-  }
-
-  static let dictationUntilDownload = String(
-    localized: "Dictation won't work until you download a speech engine again.",
-    comment:
-      "Speech engine settings, remove confirm box: the removed engine is the dictation engine and no other speech engine is downloaded."
-  )
 
   static let meetingsUntilDownload = String(
     localized: "Meetings won't get a transcript until you download a speech engine again.",

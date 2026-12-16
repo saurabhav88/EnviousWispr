@@ -10,10 +10,10 @@ import Testing
 @Suite(.tags(.productOutcome))
 struct SpeechSetupLeaveTests {
   final class Facts {
-    var dictation: ASRBackendType = .parakeet
-    var meeting: ASRBackendType = .parakeet
-    var installed: [ASRBackendType: Bool?] = [.parakeet: false, .whisper: true]
-    var downloading: Set<ASRBackendType> = []
+    var dictation: SpeechModelID = .parakeet
+    var meeting: SpeechModelID = .parakeet
+    var installed: [SpeechModelID: Bool?] = [.parakeet: false, .whisper: true]
+    var downloading: Set<SpeechModelID> = []
     var value: SpeechSetupFacts {
       SpeechSetupFacts(
         picked: { $0 == .dictation ? self.dictation : self.meeting },
@@ -91,6 +91,25 @@ struct SpeechSetupLeaveTests {
     facts.installed[.parakeet] = true
     #expect(SpeechSetupLeaveGuard.resolve(.finishSetup, request: request, facts: facts.value, previous: .whisper) == .stay)
     #expect(SpeechSetupLeaveGuard.resolve(.leaveAnyway, request: request, facts: facts.value, previous: .whisper) == .navigate(.sidebar(.history)))
+  }
+
+  @Test("#5414: the four models are told apart: Large to Small is its own question and Go back")
+  func cohereSizes() throws {
+    let facts = Facts()
+    facts.dictation = .cohereLarge
+    facts.installed = [.cohereLarge: false, .cohereSmall: true, .parakeet: false, .whisper: false]
+    let request = try #require(
+      SpeechSetupLeaveGuard.request(
+        for: .sidebar(.history), from: onEngine, scope: .dictation, facts: facts.value,
+        previous: .cohereSmall))
+    #expect(request.engine == .cohereLarge && request.goBack == .cohereSmall)
+    let content = SpeechSetupLeaveGuard.content(for: request)
+    #expect(content.message == "Cohere Large is not downloaded yet. Until then, dictation won't work.")
+    #expect(content.buttons.map(\.title) == ["Set up model", "Go back to Cohere Small", "Leave anyway"])
+    #expect(SpeechSetupLeaveGuard.resolve(.goBackToEngine(.cohere), request: request, facts: facts.value, previous: .cohereSmall) == .restore(.cohereSmall, then: .sidebar(.history)))
+    #expect(SpeechSetupLeaveGuard.resolve(.finishSetup, request: request, facts: facts.value, previous: .cohereSmall) == .setUp(.cohereLarge))
+    facts.installed[.cohereLarge] = true
+    #expect(SpeechSetupLeaveGuard.request(for: .sidebar(.history), from: onEngine, scope: .dictation, facts: facts.value, previous: .cohereSmall) == nil, "Small installed does not cover a Large pick, and Large installed asks nothing")
   }
 
   @Test("Escape only closes the question: it never starts the Set up model download")

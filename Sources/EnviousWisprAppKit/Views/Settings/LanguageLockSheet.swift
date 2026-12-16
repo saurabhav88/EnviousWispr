@@ -65,12 +65,8 @@ struct LanguageLockSheet: View {
 
   /// The dictation window over a set of lockable codes (Live Preview's picker). A choice writes
   /// the dictation language (`LanguagePickerContent.commitDictation`).
-  ///
-  /// `offerHindiOnWhisper` is a LEFTOVER (#5414): it is ignored, and kept only so
-  /// `SpeechEngineSettingsView` compiles until it opens `init(models:...)`. Delete it then.
   init(
-    lockableCodes: Set<String>? = nil, contextSubtitle: String? = nil, offersEnglishUK: Bool = true,
-    offerHindiOnWhisper: (@MainActor () -> Void)? = nil
+    lockableCodes: Set<String>? = nil, contextSubtitle: String? = nil, offersEnglishUK: Bool = true
   ) {
     self.lockableCodes = lockableCodes
     self.contextSubtitle = contextSubtitle
