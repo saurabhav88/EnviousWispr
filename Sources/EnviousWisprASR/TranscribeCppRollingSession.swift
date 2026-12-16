@@ -22,7 +22,8 @@ import Foundation
 //   - Retention (§3.5), checked on the captured audio before every window is cut (so empty
 //     and failed decodes cannot grow the window) and after every applied decode: past
 //     `bufferTrimSec` the origin moves to the end of a committed
-//     segment that leaves at least `minRetainedBufferSec` of real audio in the window; the
+//     segment that leaves at least `minRetainedBufferSec` of real audio in the window (live
+//     words also keep a committed segment after it: `trimBoundary`); the
 //     text before it scrolls out. With no such boundary and the buffer past
 //     `maxUnconfirmedWindowSec + 5`, the origin advances to the captured-audio retention line,
 //     ALL held-back and agreement state is cleared (a crossing segment has no word times to
@@ -632,7 +633,7 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
       ?? units.count
     let cut = Self.cutIndex(
       committed: committedInBuffer.map(\.unit.key), units: units.map(\.key), limit: firstNew)
-    let fresh = Array(units[cut...])
+    let fresh = withoutRepeatedPunctuation(Array(units[cut...]), afterCut: cut > 0)
 
     // 2. AGREE: the longest common unit prefix with the previous cycle, whatever the segment
     //    boundaries; then commit only the complete segments that prefix covers.
@@ -696,10 +697,47 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
     releaseAudio()
   }
 
+  /// A unit carries the punctuation that closes the word before it. After a cut that word is a
+  /// committed one, so a mark it already has would show twice ("in., I looked"). Live words
+  /// only: dictation's text is unchanged.
+  private func withoutRepeatedPunctuation(_ fresh: [RollingUnit], afterCut: Bool) -> [RollingUnit] {
+    let marks: Set<Character> = [".", ",", "?", "!", "。", "、", "，", "？", "！"]
+    guard publication != nil, afterCut, let first = fresh.first,
+      let last = committedInBuffer.last?.unit.text.last(where: { !$0.isWhitespace }),
+      marks.contains(last)
+    else { return fresh }
+    let text = String(first.text.drop { marks.contains($0) })
+    guard text.count < first.text.count else { return fresh }
+    return [RollingUnit(text: text, key: first.key, segment: first.segment)] + fresh.dropFirst()
+  }
+
+  /// The committed end the origin may move to, at or before `retentionLine`.
+  ///
+  /// Whisper's segment end can fall inside the last word ("Exactly" ended 0.26 s early), so the
+  /// new window can open on the rest of a word that already committed. With no committed words
+  /// left in the window that rest commits as a new word ("Exactly. Lastly, the West Coast").
+  /// Preview mode therefore takes the latest end that still leaves committed words after it, so
+  /// `cutIndex` can drop the rest. While words are held back it waits for such an end, up to
+  /// `defaultMaxUnconfirmedWindowSec`; then it takes the latest end, as heart mode always does.
+  ///
+  /// Heart mode keeps the latest end: on 33 recordings with known text the change left dictation as
+  /// wrong as before (896 wrong words, then 898) and dropped spoken words in some of them.
+  private func trimBoundary(_ retentionLine: Float, realAudioEnd: Float) -> Float? {
+    let reachable = committedInBuffer.map(\.end).filter { $0 <= retentionLine }
+    guard publication != nil, let lastEnd = committedInBuffer.last?.end else {
+      return reachable.last
+    }
+    if let kept = reachable.last(where: { $0 < lastEnd && $0 > bufferStart }) { return kept }
+    let waiting =
+      !previousHypothesis.isEmpty
+      && realAudioEnd - bufferStart <= Self.defaultMaxUnconfirmedWindowSec
+    return waiting ? nil : reachable.last
+  }
+
   private func retain(realAudioEnd: Float) {
     guard realAudioEnd - bufferStart > Self.bufferTrimSec else { return }
     let retentionLine = realAudioEnd - Self.minRetainedBufferSec
-    if let boundary = committedInBuffer.last(where: { $0.end <= retentionLine })?.end,
+    if let boundary = trimBoundary(retentionLine, realAudioEnd: realAudioEnd),
       boundary > bufferStart
     {
       for entry in committedInBuffer where entry.end <= boundary {

@@ -1429,9 +1429,11 @@ struct TranscribeCppRollingSessionTests {
         await s.apply(segments, realAudioEnd: Float(i + 1))
         await s.apply(segments, realAudioEnd: Float(i + 1) + 0.5)
       }
-      // The first trims at the last committed end; the second finds no boundary left and forces.
-      await s.apply([Self.seg(17, 50, " unstable")], realAudioEnd: 50)
-      await s.apply([Self.seg(17, 50, " unstable")], realAudioEnd: 50)
+      // The first trims at 17 and keeps the last committed sentence; the second trims at that
+      // sentence's end; the third finds no boundary left and forces.
+      for _ in 0..<3 {
+        await s.apply([Self.seg(17, 50, " unstable")], realAudioEnd: 50)
+      }
       states.append([
         await s.committedTextForTests, "\(await s.bufferStartForTests)",
         await s.heldBackTextForTests, "\(await s.discardedUnstableAudioForTests)",
@@ -1439,6 +1441,76 @@ struct TranscribeCppRollingSessionTests {
     }
     #expect(states[0][3] == "true", "control: the sequence forced an advance")
     #expect(states[0] == states[1])
+  }
+
+  /// Whisper ended "Exactly." before its "-ly" did: a window that opens at that end hears
+  /// "Lastly," first. The fake decoder answers by origin, as the real one did in 4 of 16 replays.
+  @Test("live words keep a committed sentence in the window, so a word's rest is not a new word")
+  func trimKeepsACommittedSentence() async {
+    for preview in [true, false] {
+      let s =
+        preview
+        ? Self.transcriptSession(Self.noDecode, events: Events()) : Self.session(Self.noDecode)
+      let opening = [Self.seg(0, 6, " We forecasted."), Self.seg(6, 12, " Exactly.")]
+      await s.apply(opening, realAudioEnd: 14)
+      await s.apply(opening, realAudioEnd: 14.4)
+      await s.apply(opening + [Self.seg(12.3, 20, " The west")], realAudioEnd: 20)
+      let origin = await s.bufferStartForTests
+      #expect(origin == (preview ? 6 : 12), "dictation keeps the latest committed end")
+      for end: Float in [20.6, 21.2] {
+        await s.apply(
+          origin == 12
+            ? [Self.seg(12, 20.5, " Lastly, the west coast.")]
+            : [Self.seg(6, 12, " Exactly."), Self.seg(12.3, 20.5, " The west coast.")],
+          realAudioEnd: end)
+      }
+      if preview {
+        #expect(await s.committedTextForTests == " We forecasted. Exactly. The west coast.")
+      }
+    }
+  }
+
+  @Test("with one committed sentence live words wait to trim while words are in dispute, to 25 s")
+  func trimWaitsForASecondCommit() async {
+    let s = Self.transcriptSession(Self.noDecode, events: Events())
+    let only = Self.seg(0, 11, " Only sentence.")
+    await s.apply([only], realAudioEnd: 12)
+    await s.apply([only], realAudioEnd: 12.4)
+    await s.apply([only, Self.seg(11, 20, " disputed")], realAudioEnd: 20)
+    #expect(await s.bufferStartForTests == 0)
+    await s.apply([only, Self.seg(11, 25, " changing")], realAudioEnd: 25)
+    #expect(await s.bufferStartForTests == 0)
+    await s.apply([only, Self.seg(11, 25.1, " words")], realAudioEnd: 25.1)
+    #expect(await s.bufferStartForTests == 11)
+    #expect(await s.discardedUnstableAudioForTests == false)
+  }
+
+  @Test("with one committed sentence and nothing in dispute live words trim at once")
+  func trimDoesNotWaitWithoutADispute() async {
+    let s = Self.transcriptSession(Self.noDecode, events: Events())
+    let only = [Self.seg(0, 11, " Only sentence.")]
+    await s.apply(only, realAudioEnd: 12)
+    await s.apply(only, realAudioEnd: 12.4)
+    await s.apply(only, realAudioEnd: 19.5)
+    #expect(await s.bufferStartForTests == 11)
+  }
+
+  @Test(
+    "a re-heard committed word brings no second punctuation mark into live words",
+    arguments: [
+      (" Dive in.", " Dive in, I looked.", " Dive in. I looked."),
+      (" Dive in", " Dive in, I looked.", " Dive in, I looked."),
+      (" Dive in.", " Dive in. \"I looked.", " Dive in. \"I looked."),
+      ("時間がなくなり、", "時間がなくなり、費用も。", "時間がなくなり、費用も。"),
+    ])
+  func noDoubledPunctuation(first: String, second: String, expected: String) async {
+    let events = Events()
+    let s = Self.transcriptSession(Self.noDecode, events: events)
+    for (text, end) in [(first, Float(2)), (first, 2.5), (second, 4), (second, 4.5)] {
+      await s.apply([Self.seg(0, end.rounded(.down), text)], realAudioEnd: end)
+    }
+    #expect(await s.committedTextForTests == expected)
+    #expect(events.finalized == expected)
   }
 
   @Test("Japanese finalized deltas keep the decoder's spacing (none)")
