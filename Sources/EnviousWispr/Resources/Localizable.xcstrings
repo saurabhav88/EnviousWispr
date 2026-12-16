@@ -1517,7 +1517,7 @@
       }
     },
     "%@ GB" : {
-      "comment" : "A file size in gigabytes. %@ is a number such as 4.7.",
+      "comment" : "A file size in gigabytes. %@ is a number such as 4.7.\nSpeech model list: a download of 1,000 MB or more, as in 1.4 GB.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3550,7 +3550,7 @@
       }
     },
     "%@ · %@" : {
-      "comment" : "Microphone settings: Auto, then how the chosen microphone is connected.\nMicrophone settings: a microphone's name, then how it is connected.\nSetup language match: the language's own name, then its name in the interface language, as in Deutsch · German.\nSpeech engine settings: heading naming the current engine, then its model. Shown in capitals.",
+      "comment" : "Microphone settings: Auto, then how the chosen microphone is connected.\nMicrophone settings: a microphone's name, then how it is connected.\nSetup language match: the language's own name, then its name in the interface language, as in Deutsch · German.\nSpeech engine settings: heading naming the current engine, then its model. Shown in capitals.\nSpeech model list: language count, then download size, as in 14 languages · 1.4 GB.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4204,7 +4204,7 @@
       }
     },
     "%lld languages" : {
-      "comment" : "EnviousMeet Models tab, live engine card, Languages row: how many languages the engine can show. The placeholder is a number.",
+      "comment" : "EnviousMeet Models tab, live engine card, Languages row: how many languages the engine can show. The placeholder is a number.\nSpeech model list: how many languages a model knows, as in 25 languages or 14 languages.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4595,6 +4595,7 @@
       }
     },
     "%lld%%" : {
+      "comment" : "Speech model list: an accuracy figure, as in 97%.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5624,7 +5625,7 @@
       }
     },
     "99+ languages" : {
-      "comment" : "Speech engine settings, engine card: how many languages it covers.",
+      "comment" : "Speech engine settings, engine card: how many languages it covers.\nSpeech model list: Whisper's language count.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8062,7 +8063,7 @@
       }
     },
     "Accuracy" : {
-      "comment" : "Speech engine settings, Faster Transcription: help panel heading.",
+      "comment" : "Speech engine settings, Faster Transcription: help panel heading.\nSpeech model list: column heading over the accuracy figures.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8103,6 +8104,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Precisión medida"
+          }
+        }
+      }
+    },
+    "Accuracy: characters right in our %@ test." : {
+      "comment" : "Speech model list and Setup compare: note under the list, for Japanese and Chinese. %@ is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Genauigkeit: richtig erkannte Zeichen in unserem %@-Test."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Précision : caractères corrects dans notre test en %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Precisión: caracteres correctos en nuestra prueba en %@."
+          }
+        }
+      }
+    },
+    "Accuracy: we have not tested %@ yet." : {
+      "comment" : "Speech model list and Setup compare: note under the list when the language has no test. %@ is the language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Genauigkeit: %@ haben wir noch nicht getestet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Précision : nous n’avons pas encore testé la langue « %@ »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Precisión: aún no hemos probado el %@."
+          }
+        }
+      }
+    },
+    "Accuracy: words right in our %@ test." : {
+      "comment" : "Speech model list and Setup compare: note under the list. %@ is a language name, such as English.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Genauigkeit: richtig erkannte Wörter in unserem %@-Test."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Précision : mots corrects dans notre test en %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Precisión: palabras correctas en nuestra prueba en %@."
           }
         }
       }
@@ -18533,6 +18603,29 @@
         }
       }
     },
+    "Connection lost. %lld%% is saved." : {
+      "comment" : "Speech model list: a download broke off; part is kept. %lld is a percentage.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verbindung unterbrochen. %lld%% sind gespeichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Connexion perdue. %lld%% déjà enregistrés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se perdió la conexión. Se ha guardado el %lld%%."
+          }
+        }
+      }
+    },
     "Contacts" : {
       "comment" : "Dictionary: a tab at the top of the page, for importing names from the Contacts app.",
       "localizations" : {
@@ -22988,6 +23081,29 @@
         }
       }
     },
+    "Does not know %@" : {
+      "comment" : "Speech model list: warning under a model that cannot transcribe the chosen language. %@ is a language name, such as Greek.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Versteht kein %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ne reconnaît pas la langue « %@ »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No reconoce el %@"
+          }
+        }
+      }
+    },
     "Domain" : {
       "comment" : "Your Words: a word category, a subject area's jargon.",
       "localizations" : {
@@ -23166,6 +23282,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargar %@"
+          }
+        }
+      }
+    },
+    "Download & use" : {
+      "comment" : "Speech model list: button that downloads a model and switches to it when ready.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Laden und verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Télécharger et utiliser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Descargar y usar"
           }
         }
       }
@@ -23998,6 +24137,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargement de %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Downloading %lld%%" : {
+      "comment" : "Speech model list: status while a model downloads. %lld is a percentage.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wird heruntergeladen: %lld%%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Téléchargement : %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Descargando: %lld%%"
           }
         }
       }
@@ -27020,7 +27182,7 @@
       }
     },
     "Fastest" : {
-      "comment" : "Setup speech compare: Parakeet's tag.",
+      "comment" : "Setup speech compare: Parakeet's tag.\nSpeech model list: Parakeet Ultra's strength, the short line under its name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31643,7 +31805,7 @@
       }
     },
     "In use" : {
-      "comment" : "AI Polish, EG-1 size card: this size polishes now.\nMicrophone settings: capture is active on the displayed microphone, not merely selected or kept warm.",
+      "comment" : "AI Polish, EG-1 size card: this size polishes now.\nMicrophone settings: capture is active on the displayed microphone, not merely selected or kept warm.\nSpeech model list: beside the model dictation uses now.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37018,6 +37180,29 @@
         }
       }
     },
+    "May slow down this Mac" : {
+      "comment" : "Speech model list: warning under Cohere Large on a Mac with 8 GB of memory.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kann diesen Mac verlangsamen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Peut ralentir ce Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Puede ralentizar este Mac"
+          }
+        }
+      }
+    },
     "Measured on 28 test recordings and a replay of 500 real dictations, comparing both settings on the same audio." : {
       "comment" : "Speech engine settings, Faster Transcription: help panel footnote.",
       "localizations" : {
@@ -38462,6 +38647,52 @@
         }
       }
     },
+    "Most accurate" : {
+      "comment" : "Speech model list: Cohere Large's strength, the short line under its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Am genauesten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le plus précis"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El más preciso"
+          }
+        }
+      }
+    },
+    "Most languages" : {
+      "comment" : "Speech model list: Whisper's strength, the short line under its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die meisten Sprachen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le plus de langues"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El que más idiomas admite"
+          }
+        }
+      }
+    },
     "Move EnviousWispr" : {
       "comment" : "Move to Applications prompt: the main button. EnviousWispr is the app name; keep it.",
       "localizations" : {
@@ -38824,6 +39055,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se necesita para grabar tu voz."
+          }
+        }
+      }
+    },
+    "Needs %@ more space." : {
+      "comment" : "Speech model list: a download stopped because the disk is full. %@ is a size, such as 0.4 GB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Braucht noch %@ Speicherplatz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nécessite %@ d’espace supplémentaire."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Necesita %@ más de espacio."
           }
         }
       }
@@ -39987,6 +40241,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin descarga"
+          }
+        }
+      }
+    },
+    "No internet connection." : {
+      "comment" : "Speech model list: a download stopped with no internet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Internetverbindung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucune connexion Internet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No hay conexión a Internet."
+          }
+        }
+      }
+    },
+    "No internet connection. %lld%% is saved." : {
+      "comment" : "Speech model list: a download stopped with no internet; part is kept. %lld is a percentage.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Internetverbindung. %lld%% sind gespeichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucune connexion Internet. %lld%% déjà enregistrés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No hay conexión a Internet. Se ha guardado el %lld%%."
           }
         }
       }
@@ -41544,7 +41844,7 @@
       }
     },
     "Not downloaded" : {
-      "comment" : "AI Polish, EG-1 size card: status line.\nSpeech engine settings, engine card: this speech engine's model is not on this Mac.",
+      "comment" : "AI Polish, EG-1 size card: status line.\nSpeech engine settings, engine card: this speech engine's model is not on this Mac.\nSpeech model list: status of a model that is not on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42044,6 +42344,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no se ha configurado. Para empezar, descarga el modelo para %@."
+          }
+        }
+      }
+    },
+    "Not tested" : {
+      "comment" : "Speech model list: in the Accuracy column when we have no test for this language. Also Setup speech card value.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht getestet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non testé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sin probar"
           }
         }
       }
@@ -45772,7 +46095,7 @@
       }
     },
     "Pause" : {
-      "comment" : "EnviousMeet setup: stops the how-it-works cards from moving on by themselves.\nEnviousMeet: pauses the meeting recording.\nHistory transcript dock: pauses the original file.\nMicrophone settings, media during dictation: option that pauses what is playing.",
+      "comment" : "EnviousMeet setup: stops the how-it-works cards from moving on by themselves.\nEnviousMeet: pauses the meeting recording.\nHistory transcript dock: pauses the original file.\nMicrophone settings, media during dictation: option that pauses what is playing.\nSpeech model list: pauses a model download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50530,7 +50853,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50594,6 +50917,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar modelo"
+          }
+        }
+      }
+    },
+    "Remove a model" : {
+      "comment" : "Speech model list: link under the list, and the list's title while removing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Modell entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Supprimer un modèle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Eliminar un modelo"
           }
         }
       }
@@ -51301,7 +51647,7 @@
       }
     },
     "Resume" : {
-      "comment" : "EnviousMeet Summaries, EG-M: resume paused download.\nLive Preview settings, Universal engine card: button. It resumes the download.\nSettings > AI Polish, local model row: button that resumes the download.\nSpeech engine settings, speech model download: button that resumes it.",
+      "comment" : "EnviousMeet Summaries, EG-M: resume paused download.\nLive Preview settings, Universal engine card: button. It resumes the download.\nSettings > AI Polish, local model row: button that resumes the download.\nSpeech engine settings, speech model download: button that resumes it.\nSpeech model list: resumes a paused model download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -55751,6 +56097,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descarga más pequeña"
+          }
+        }
+      }
+    },
+    "Smallest" : {
+      "comment" : "Speech model list: Cohere Small's strength, the short line under its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Am kleinsten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le plus petit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El más pequeño"
           }
         }
       }
@@ -62833,6 +63202,29 @@
         }
       }
     },
+    "There is enough space now." : {
+      "comment" : "Speech model list: after a full-disk stop, space was freed; Try Again will work.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jetzt ist genug Speicherplatz frei."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’espace est maintenant suffisant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ahora hay suficiente espacio."
+          }
+        }
+      }
+    },
     "There's no sound in that file." : {
       "comment" : "Transcribe a File: why the file was refused.",
       "localizations" : {
@@ -65794,7 +66186,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "AI Polish, Ollama: checks the Ollama setup again.\nLive Preview settings, Universal engine card: button. It retries a failed download.\nSettings > AI Polish, local model row: button after a failed download.\nSpeech engine settings, speech model download: button after a failure.",
+      "comment" : "AI Polish, Ollama: checks the Ollama setup again.\nLive Preview settings, Universal engine card: button. It retries a failed download.\nSettings > AI Polish, local model row: button after a failed download.\nSpeech engine settings, speech model download: button after a failure.\nSpeech model list: retries a failed model download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -67658,6 +68050,29 @@
         }
       }
     },
+    "Use" : {
+      "comment" : "Speech model list: button that switches to a model already on this Mac.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Utiliser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Usar"
+          }
+        }
+      }
+    },
     "Use %@" : {
       "localizations" : {
         "de" : {
@@ -68888,6 +69303,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vocabularios"
+          }
+        }
+      }
+    },
+    "Wait time" : {
+      "comment" : "Speech model list: column heading over the wait after 30 seconds of speech.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wartezeit"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Temps d’attente"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tiempo de espera"
+          }
+        }
+      }
+    },
+    "Wait time: after 30 seconds of speech on an M1 Mac." : {
+      "comment" : "Speech model list and Setup compare: note under the list. M1 is Apple's chip name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wartezeit: nach 30 Sekunden Sprache auf einem Mac mit M1."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Temps d’attente : après 30 secondes de parole sur un Mac M1."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tiempo de espera: tras 30 segundos de voz en un Mac con M1."
           }
         }
       }
@@ -94661,6 +95122,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En pausa"
+          }
+        }
+      }
+    },
+    "Paused at %lld%%" : {
+      "comment" : "Speech model list: status of a paused download. %lld is a percentage.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pausiert bei %lld%%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En pause à %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En pausa al %lld%%"
           }
         }
       }
