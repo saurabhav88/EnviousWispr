@@ -64399,29 +64399,6 @@
         }
       }
     },
-    "This meeting is in %@. The new text would be wrong, so nothing was changed." : {
-      "comment" : "History, Transcribe again with: box when the model cannot transcribe the meeting's language. %@ is a language name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In diesem Meeting wird %@ gesprochen. Der neue Text wäre falsch, daher wurde nichts geändert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta reunión está en %@. El texto nuevo sería incorrecto, así que no se ha cambiado nada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette réunion est en %@. Le nouveau texte serait incorrect, rien n’a donc été modifié."
-          }
-        }
-      }
-    },
     "This meeting isn't available right now." : {
       "comment" : "History: a meeting row whose meeting details have not loaded or were removed.",
       "localizations" : {
@@ -66335,6 +66312,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Idioma de la transcripción"
+          }
+        }
+      }
+    },
+    "Transcript language is set to %@. The new text would be wrong, so nothing was changed." : {
+      "comment" : "History, Transcribe again with: box when the model does not know the language set for EnviousMeet. Transcript language is an in-app label; %@ is a language name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Transkriptsprache“ ist auf „%@“ gestellt. Der neue Text wäre falsch, daher wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Idioma de la transcripción” está en “%@”. El texto nuevo sería incorrecto, así que no se ha cambiado nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Langue de transcription » est réglée sur « %@ ». Le nouveau texte serait incorrect, rien n’a donc été modifié."
           }
         }
       }

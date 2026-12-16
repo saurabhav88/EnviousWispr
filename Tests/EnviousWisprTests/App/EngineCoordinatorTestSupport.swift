@@ -79,6 +79,8 @@ final class FakeEngineDeps {
   var meetingEngineResident = false
   /// #4052: EnviousMeet's final pass holds its own Parakeet (gate 6d).
   var meetingOwnParakeetResident: @MainActor () -> Bool = { false }
+  /// A Cohere size EnviousMeet holds its own copy of.
+  var meetingOwnCohere: SpeechModelID?
   /// The shared engine lease's holder check; a test can bind it to a real `EngineLease`.
   var engineHeld: @MainActor () -> Bool = { false }
   private(set) var activationCount = 0
@@ -157,7 +159,9 @@ final class FakeEngineDeps {
       isFileImportRunning: { self.fileImportRunning },
       isEngineHeld: { self.engineHeld() },
       isMeetingEngineResident: { self.meetingEngineResident },
-      isMeetingOwnModelResident: { $0 == .parakeet && self.meetingOwnParakeetResident() },
+      isMeetingOwnModelResident: {
+        ($0 == .parakeet && self.meetingOwnParakeetResident()) || $0 == self.meetingOwnCohere
+      },
       isInstalled: { self.installed($0) },
       isInstallationKnown: { !self.unknownInstall.contains($0) },
       stateLabel: { _ in "idle" },

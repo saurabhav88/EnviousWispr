@@ -405,6 +405,26 @@ struct EngineCoordinatorTests {
     #expect(fake.switchCount == 1)
   }
 
+  /// #5414: when this fails, the dictation shortcut waits for a whole meeting decode because the
+  /// meeting runs the other Cohere size.
+  @Test(
+    "the meeting's own Cohere holds only a switch into the same size",
+    arguments: [(SpeechModelID.cohereLarge, true), (.cohereSmall, false)])
+  func meetingOwnCohereHoldsOnlyItsSize(meeting: SpeechModelID, held: Bool) async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.cohereInstalled = [.cohereLarge, .cohereSmall]
+    fake.meetingOwnCohere = meeting
+    let c = fake.makeStartedCoordinator()
+    fake.selected = .cohereLarge
+    c.poke(.settingsChanged)
+    if held {
+      #expect(await enginePoll { c.status.blockedReason == .pipelineActive })
+      #expect(fake.switchCount == 0)
+    } else {
+      #expect(await enginePoll { fake.active == .cohereLarge })
+    }
+  }
+
   @Test("a switch into Whisper is not held by the meeting's own Parakeet")
   func meetingOwnParakeetDoesNotHoldSwitchIntoWhisper() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)

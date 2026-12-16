@@ -375,7 +375,12 @@ public enum MeetingTranscriptComposer {
   {
     var text = ""
     var entries: [ASRWordTiming] = []
-    let segmentTimed = pieces.contains(where: \.isSegmentTimed)
+    // A run with no words on it says nothing about how its track is timed (#5414: a silent Cohere
+    // run beside one with word times).
+    let spoken = pieces.filter {
+      !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    let segmentTimed = (spoken.isEmpty ? pieces : spoken).contains(where: \.isSegmentTimed)
     var segmentTimings: [ASRSegmentTiming] = []
     var spans: [TranscriptTimingSidecar.Span] = []
     var gaps: [TranscriptTimingSidecar.Gap] = []

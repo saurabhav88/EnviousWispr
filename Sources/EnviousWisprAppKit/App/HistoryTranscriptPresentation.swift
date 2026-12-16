@@ -559,9 +559,9 @@ enum HistoryTranscriptPresentation {
       isMeeting
       ? String(
         localized:
-          "This meeting is in \(language). The new text would be wrong, so nothing was changed.",
+          "Transcript language is set to \(language). The new text would be wrong, so nothing was changed.",
         comment:
-          "History, Transcribe again with: box when the model cannot transcribe the meeting's language. %@ is a language name."
+          "History, Transcribe again with: box when the model does not know the language set for EnviousMeet. Transcript language is an in-app label; %@ is a language name."
       )
       : String(
         localized:

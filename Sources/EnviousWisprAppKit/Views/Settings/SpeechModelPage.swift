@@ -601,6 +601,22 @@ enum SpeechModelPage {
     }
   }
 
+  /// Parakeet's. An older Parakeet that failed to load is still on disk, so `installed` stays true
+  /// while its replacement arrives: that transfer, or its failure, is what the row shows.
+  static func install(
+    parakeetInstalled installed: Bool?, olderRejected: Bool, removing: Bool,
+    delivery: DeliveryState, savedPercent: Int?, freeBytes: Int64?
+  ) -> Install {
+    let replacing =
+      switch delivery {
+      case .downloading, .preparing, .verifying, .cancelled, .failed: olderRejected
+      case .notReady, .admitted: false
+      }
+    return install(
+      installed: replacing ? false : installed, removing: removing, delivery: delivery,
+      savedPercent: savedPercent, freeBytes: freeBytes)
+  }
+
   /// Whisper's setup state as a list row's install.
   static func install(
     whisper state: WhisperSetupState, failure: DeliveryFailure?, removing: Bool,
@@ -991,7 +1007,8 @@ extension SpeechModelPage {
       switch model {
       case .parakeet:
         installs[model] = install(
-          installed: installed, removing: library?.isRemovingParakeet ?? false,
+          parakeetInstalled: installed, olderRejected: delivery?.parakeetV3Rejected ?? false,
+          removing: library?.isRemovingParakeet ?? false,
           delivery: delivery?.parakeetState ?? .notReady, savedPercent: saved,
           freeBytes: freeBytes)
       case .whisper:

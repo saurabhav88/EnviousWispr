@@ -563,7 +563,7 @@ struct MeetingCohereEngineTests {
         " ", samples.count == Self.firstGroup ? .repetition : .complete)
     }
     let engine = try await Self.meetingEngine(driver)
-    await #expect(throws: TranscribeCppCohereError.runFailed(status: 19)) {
+    await #expect(throws: MeetingEngineStoppedEmpty(reason: .repeated)) {
       _ = try await engine.transcribe(samples: Self.meetingRun, language: "en")
     }
     driver.runOutcome = { _, _ in TranscribeCppCohereBackendTests.run("") }

@@ -87,10 +87,10 @@ final class EngineCoordinator {
     /// switch gate, stalling dictation behind the meeting's work. The meeting pokes
     /// `.parakeetUpgradeOwed` when its engine is released and when its work ends.
     var isMeetingEngineResident: @MainActor () -> Bool = { false }
-    /// #4052, #3973 C3: EnviousMeet's final pass holds its OWN copy of `backend` (dictation was
-    /// on the other engine). Read only by gate 6d. The meeting pokes `.parakeetUpgradeOwed` when
+    /// #4052, #3973 C3: EnviousMeet's final pass holds its OWN copy of `model` (dictation was on
+    /// another one). Read only by gate 6d. The meeting pokes `.parakeetUpgradeOwed` when
     /// it releases it.
-    var isMeetingOwnModelResident: @MainActor (_ backend: ASRBackendType) -> Bool = { _ in false }
+    var isMeetingOwnModelResident: @MainActor (_ model: SpeechModelID) -> Bool = { _ in false }
     /// Whether the given model is on disk (gates a load attempt).
     let isInstalled: @MainActor (SpeechModelID) -> Bool
     /// #4578: whether `isInstalled` is a settled fact yet. While it is not, the coordinator
@@ -610,10 +610,11 @@ final class EngineCoordinator {
     }
 
     // 6d. #4052, #3973 C3 — EnviousMeet's final pass is transcribing on its own copy of the
-    // engine dictation is switching INTO (Parakeet, or Whisper Large v3 Turbo). Switching now
+    // model dictation is switching INTO. Switching now
     // would load dictation's copy beside it; it waits until the meeting releases its copy,
-    // whose release pokes this coordinator. A switch into the other engine is not held.
-    if deps.isMeetingOwnModelResident(want.family) {
+    // whose release pokes this coordinator. A switch into another model, the other Cohere size
+    // included, is not held.
+    if deps.isMeetingOwnModelResident(want) {
       markBlocked(.pipelineActive)
       return
     }

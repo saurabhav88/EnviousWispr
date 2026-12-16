@@ -96,16 +96,18 @@ final class MeetingCohereRoute: MeetingFinalEngineRoute {
         throw MeetingTranscriptionJob.JobError.engineUnavailable("model_not_installed")
       }
       if deps.activeModel() == model {
-        switch try await readinessUnlessCancelled() {
+        let readiness = try await readinessUnlessCancelled()
+        try Task.checkCancellation()
+        // Re-checked in the same main-actor step that takes the route or gives up: a dictation, or
+        // a switch to another model, can end dictation's load, which says nothing about this model.
+        guard ready(), deps.activeModel() == model else { continue }
+        switch readiness {
         case .ready: break
         case .notInstalled:
           throw MeetingTranscriptionJob.JobError.engineUnavailable("model_not_installed")
         case .notReady:
           throw MeetingTranscriptionJob.JobError.engineUnavailable("model_not_ready")
         }
-        try Task.checkCancellation()
-        // Re-checked in the same main-actor step that takes the route.
-        guard ready(), deps.activeModel() == model else { continue }
         route = .shared
         deps.disarmEngineTimers()
         sharedTimersDisarmed = true

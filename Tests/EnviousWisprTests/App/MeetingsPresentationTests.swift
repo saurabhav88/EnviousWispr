@@ -377,7 +377,8 @@ struct MeetingsPresentationTests {
       question, modelTitle: "Cohere Small", otherTitle: "Whisper", isMeeting: true)
     #expect(box.title == "Cohere Small does not know Hindi")
     #expect(
-      box.message == "This meeting is in Hindi. The new text would be wrong, so nothing was changed."
+      box.message
+        == "Transcript language is set to Hindi. The new text would be wrong, so nothing was changed."
     )
     #expect(box.other == .whisper && box.useOtherTitle == "Use Whisper")
     #expect(ask(.ready, .locked("hi"), ready: [.parakeet])?.other == nil)

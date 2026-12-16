@@ -2239,6 +2239,39 @@ struct MeetingTranscriptionJobTests {
     #expect(resumed.stoppedEarlyPieces == 1, "a continued pass makes the same decision")
   }
 
+  /// When this fails, Transcribe again can replace a whole transcript with one that lost a track.
+  @Test("#5414: a piece the engine stopped before any text is a gap that says so, decoded once")
+  func stoppedEmptyPieceIsCounted() async throws {
+    let dir = try folder()
+    let audio = MeetingTrackAudio(files: [
+      try segment(in: dir, index: 1, startMs: 0, seconds: 4),
+      try segment(in: dir, index: 2, startMs: 10_000, seconds: 2),
+    ])
+    let store = MeetingProcessingCheckpointStore(meetingFolder: dir)
+    let meetingID = UUID()
+    var calls = 0
+    func job() -> MeetingTranscriptionJob {
+      wholeRunJob(
+        transcribe: { samples, _ in
+          calls += 1
+          if samples.count == 64_000 { throw MeetingEngineStoppedEmpty(reason: .repeated) }
+          return ASRResult(
+            text: "Rest", language: "en", duration: 2, processingTime: 0, backendType: .cohere,
+            segmentTimings: [ASRSegmentTiming(range: 0..<4, startMs: 0, endMs: 900)],
+            meetingSpeechPreparation: .protectedSpeech, modelID: .cohereLarge)
+        }, resolution: MeetingEngineResolution(engine: .cohereLarge))
+    }
+    for _ in 0..<2 {
+      let result = try await job().runTestAttempt(
+        tracks: [.microphone: audio], language: nil,
+        checkpoint: access(store, meetingID: meetingID)) { _ in }
+      #expect(calls == 2, "never decoded again, also after a resume")
+      #expect(result.stoppedEarlyPieces == 1)
+      #expect(result.failedPieces == 1)
+      #expect(result.composition.text.contains("Rest"))
+    }
+  }
+
   @Test("#3973 C3: a Whisper result with no bound sentence stays sentence-level, also after a resume")
   func unboundWhisperResultStaysSegmentLevel() {
     let result = ASRResult(

@@ -465,6 +465,20 @@ struct ModelDeliveryHomeTests {
     await rejected.wait()
     #expect(home.parakeetModelLabel == "Parakeet v3", "the frozen name is still v3")
     #expect(home.parakeetRowIsBackgroundUpgrade == false)
+    // The model card: v3's files are still on this Mac, but the row shows Ultra's transfer.
+    func row(_ delivery: DeliveryState, rejected: Bool) -> SpeechModelPage.Install {
+      SpeechModelPage.install(
+        parakeetInstalled: true, olderRejected: rejected, removing: false, delivery: delivery,
+        savedPercent: nil, freeBytes: nil)
+    }
+    let half = DeliveryState.downloading(
+      fractionCompleted: 0.5, bytesWritten: 2_097_152, totalBytes: 4_194_304)
+    let offline = DeliveryState.failed(DeliveryFailure(reason: .sourceUnreachable))
+    #expect(row(half, rejected: home.parakeetV3Rejected) == .downloading(percent: 50))
+    #expect(
+      row(offline, rejected: home.parakeetV3Rejected) == .failed(.noInternet, saved: nil),
+      "Ultra's failure is not hidden")
+    #expect(row(half, rejected: false) == .ready, "control: v3 serves while Ultra arrives")
     _ = try await Self.awaitBounded(failure)
   }
 

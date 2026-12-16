@@ -890,13 +890,13 @@ final class MeetingCoordinator {
 
   /// A meeting's own engine is loaded or a meeting unit is running: dictation's Ultra
   /// activation waits (C3a, C4a).
-  /// #4052, #3973 C3: the final pass is transcribing on its own copy of `backend`. An engine
-  /// switch of dictation into that engine waits until it is released (gate 6d), so two copies
+  /// #4052, #3973 C3: the final pass is transcribing on its own copy of `model`. A switch
+  /// of dictation into that model waits until it is released (gate 6d), so two copies
   /// never coexist. Live words run on Apple speech or the Universal engine, never a meeting
   /// final engine.
-  func isFinalPassOwnModelResident(_ backend: ASRBackendType) -> Bool {
+  func isFinalPassOwnModelResident(_ model: SpeechModelID) -> Bool {
     guard job?.isOwnModelResident == true else { return false }
-    return processingResolution?.engine.backendType == backend
+    return processingResolution?.engine.modelID == model
   }
   /// #3973 C3: the engine the running pass decodes with.
   private var processingResolution: MeetingEngineResolution?

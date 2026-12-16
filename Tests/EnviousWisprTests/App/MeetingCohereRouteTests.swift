@@ -27,6 +27,8 @@ struct MeetingCohereRouteTests {
     var ownErrors: [any Error] = []
     /// Runs inside dictation's readiness drive, before it answers.
     var onReady: (() -> Void)?
+    /// What dictation's readiness drive answers, in order; then ready.
+    var readiness: [MeetingParakeetRoute.Readiness] = []
 
     var cohere: MeetingWiring.CohereEngine {
       MeetingWiring.CohereEngine(
@@ -60,7 +62,7 @@ struct MeetingCohereRouteTests {
           ensureDictationReady: { [self] in
             onReady?()
             onReady = nil
-            return .ready
+            return readiness.isEmpty ? .ready : readiness.removeFirst()
           },
           modelPath: cohere.usablePath, modelIdentity: cohere.modelIdentity,
           transcribeShared: cohere.transcribeShared,
@@ -113,6 +115,26 @@ struct MeetingCohereRouteTests {
     #expect(route.route == .own)
     await route.endModelUse()
     #expect(engines.rearms == 0, "dictation's timers were never touched")
+  }
+
+  /// When this fails, a meeting fails because dictation switched models while the shared one
+  /// loaded. Control: the same answer with nothing changed ends the attempt.
+  @Test("a load that a dictation switch ended is not the meeting's failure", arguments: [true, false])
+  func switchEndsTheSharedLoad(switches: Bool) async throws {
+    let engines = Engines()
+    engines.active = .cohereSmall
+    engines.readiness = [.notReady]
+    if switches { engines.onReady = { engines.active = .cohereLarge } }
+    let route = engines.route(.cohereSmall)
+    if switches {
+      try await route.acquire()
+      #expect(route.route == .own)
+      await route.endModelUse()
+    } else {
+      await #expect(
+        throws: MeetingTranscriptionJob.JobError.engineUnavailable("model_not_ready")
+      ) { try await route.acquire() }
+    }
   }
 
   @Test("a size that is missing or being removed starts nothing, whoever else is installed")

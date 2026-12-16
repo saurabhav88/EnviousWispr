@@ -803,7 +803,14 @@ package final class MeetingTranscriptionJob {
     async throws -> MeetingProcessingCheckpoint.Piece
   {
     let (end, forced) = try await unit { try await self.nextCut(audio: audio, run: run, from: cursor) }
-    let owned = try await transcribePiece(audio: audio, run: run, start: cursor, end: end)
+    let owned: MeetingTrackPiece?
+    var stoppedEmpty: ASRIncompleteReason?
+    do {
+      owned = try await transcribePiece(audio: audio, run: run, start: cursor, end: end)
+    } catch let stop as MeetingEngineStoppedEmpty {
+      owned = nil
+      stoppedEmpty = stop.reason
+    }
     return MeetingProcessingCheckpoint.Piece(
       startSample: cursor, endSample: end, forcedCut: forced, text: owned?.text,
       words: owned?.words.map {
@@ -815,7 +822,7 @@ package final class MeetingTranscriptionJob {
       },
       segments: owned.flatMap(Self.storedSegments), speechPreparation: owned?.speechPreparation,
       wordEndsEstimatedFromNextOnset: owned?.wordEndsEstimatedFromNextOnset == true ? true : nil,
-      stoppedEarly: owned?.stoppedEarly)
+      stoppedEarly: owned?.stoppedEarly ?? stoppedEmpty)
   }
 
   /// A piece's segments as the checkpoint stores them. A segment-level piece stores its
@@ -1017,7 +1024,7 @@ package final class MeetingTranscriptionJob {
   /// inside `start..<end`, R23), all inside one unit. Retries once; nil after the second
   /// failure. Cancellation and model-source loss are not failures and propagate. #5414: a decode
   /// that stopped early with text is a success, never decoded again: the same audio stops the
-  /// same way.
+  /// same way. One that stopped with no text throws `MeetingEngineStoppedEmpty` at once.
   private func transcribePiece(
     audio: MeetingTrackAudio, run: MeetingTrackAudio.Run, start: Int, end: Int
   )
@@ -1049,6 +1056,8 @@ package final class MeetingTranscriptionJob {
         }
       } catch let error as JobError {
         throw error
+      } catch let stop as MeetingEngineStoppedEmpty {
+        throw stop
       } catch is MeetingEngineYield {
         // #3973 C3: dictation's engine work came first (Whisper preempted this decode). Not a
         // failure: wait for dictation, then decode the same piece again. A yield while no

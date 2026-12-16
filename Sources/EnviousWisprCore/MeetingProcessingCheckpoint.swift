@@ -145,8 +145,8 @@ public struct MeetingProcessingCheckpoint: Codable, Equatable, Sendable {
     /// True when the engine stretched word end times up to the next token onset (e.g. Parakeet) (#5044).
     public let wordEndsEstimatedFromNextOnset: Bool?
     /// #5414: why the engine stopped before the end of this piece's audio; its `text` is what it
-    /// wrote until then. Nil for a complete piece, a failed one, and in payloads written before it
-    /// existed, whose engines never stop early with text. A stopped piece is reused as it is:
+    /// wrote until then, nil (a failed piece) when it wrote nothing. Nil for a complete piece, one
+    /// that failed another way, and in payloads written before it existed. A stopped piece is reused as it is:
     /// the same audio stops the same way again.
     public let stoppedEarly: ASRIncompleteReason?
 

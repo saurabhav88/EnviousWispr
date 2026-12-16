@@ -9,7 +9,7 @@ extension TranscribeCppCohereBackend {
   ///
   /// A group the model cut short or stopped for repetition keeps the text it wrote and the run
   /// goes on; the result says the worst reason any group gave. When no group wrote anything and
-  /// one stopped, the run failed: it is never reported as silence. `segmentTimings` is never nil,
+  /// one stopped, it throws `MeetingEngineStoppedEmpty`: never reported as silence. `segmentTimings` is never nil,
   /// so the result stays segment-timed when no word is timed; with word times, a segment that has
   /// none is one entry of its own time (`CohereWordTimes.map`). The language is the one the
   /// engine was given, never a guess.
@@ -49,8 +49,8 @@ extension TranscribeCppCohereBackend {
       words += CohereWordTimes.words(of: run.segments, bound: segments, envelope: group)
       return (text, segments)
     }
-    if grouped.text.isEmpty, let status = ending.incompleteStatus {
-      throw TranscribeCppCohereError.runFailed(status: status)
+    if grouped.text.isEmpty, let reason = incompleteReason(ending) {
+      throw MeetingEngineStoppedEmpty(reason: reason)
     }
     let timed = CohereWordTimes.map(
       text: grouped.text, segments: grouped.segments, words: words, sampleCount: samples.count)

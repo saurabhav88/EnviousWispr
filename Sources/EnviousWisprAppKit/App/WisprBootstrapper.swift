@@ -2075,8 +2075,8 @@ package final class WisprBootstrapper {
         isMeetingEngineResident: { [meetingBox] in
           meetingBox.coordinator?.isMeetingModelWorkActive ?? false
         },
-        isMeetingOwnModelResident: { [meetingBox] backend in
-          meetingBox.coordinator?.isFinalPassOwnModelResident(backend) ?? false
+        isMeetingOwnModelResident: { [meetingBox] model in
+          meetingBox.coordinator?.isFinalPassOwnModelResident(model) ?? false
         },
         // #4578: the library's settled fact; unknown is not installed here, and
         // `isInstallationKnown` keeps the switch and warm waiting until it settles.
