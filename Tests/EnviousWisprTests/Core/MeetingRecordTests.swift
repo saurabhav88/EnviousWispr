@@ -34,7 +34,7 @@ struct MeetingRecordTests {
     let decoded = try JSONDecoder().decode(MeetingRecord.self, from: data)
     #expect(decoded.transcriptLanguage == "de")
     #expect(decoded.transcriptLanguageMode == .locked("de"))
-    #expect(decoded.formatVersion == MeetingRecord.currentFormatVersion, "no format bump")
+    #expect(decoded.formatVersion == 5, "no format bump")
 
     var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     object.removeValue(forKey: "transcriptLanguage")
@@ -166,5 +166,108 @@ struct MeetingRecordTests {
     #expect(reloaded.requestedTranscriptEngine == .whisper)
     #expect(reloaded.transcriptEngineUsed == .parakeet)
     #expect(reloaded.transcriptEngineFallbackReason == .notDownloaded)
+  }
+
+  // MARK: - #5414: format 6
+
+  /// A record finished by `resolved` for a request of `requested`, reloaded from its JSON.
+  private static func finished(
+    requested: MeetingEngineChoice, resolved: MeetingEngineChoice,
+    reason: MeetingTranscriptFallbackReason?, language: String? = nil
+  ) throws -> MeetingRecord {
+    var record = MeetingRecord(engine: requested, trackStatus: [.microphone: .captured])
+    let attempt = MeetingAttemptConfiguration(
+      requestedEngine: requested, languageIntent: language, requestedEffectiveLanguage: nil)
+    record.beginAttempt(attempt)
+    record.state = .ready
+    record.commitAttempt(
+      MeetingResolvedAttempt(
+        attemptID: attempt.attemptID, requestedEngine: requested, resolvedEngine: resolved,
+        effectiveLanguage: language, modelIdentity: "m", fallbackReason: reason))
+    return try JSONDecoder().decode(MeetingRecord.self, from: try JSONEncoder().encode(record))
+  }
+
+  @Test(
+    "#5414: a new meeting is format 6 only when it holds a Cohere value",
+    arguments: [
+      (MeetingEngineChoice.parakeet, 5), (.whisper, 5), (.cohereLarge, 6), (.cohereSmall, 6),
+    ])
+  func newRecordFormat(engine: MeetingEngineChoice, version: Int) {
+    var record = MeetingRecord(engine: engine, trackStatus: [.microphone: .captured])
+    #expect(record.formatVersion == version)
+    record.beginAttempt(record.attemptFromStartValues())
+    #expect(record.formatVersion == version, "its own Start attempt needs nothing newer")
+    #expect(record.isWritableByThisBuild)
+  }
+
+  @Test(
+    "#5414: a finished transcript is format 6 when the model asked for, the model used or the reason needs it",
+    arguments: [
+      (MeetingEngineChoice.parakeet, MeetingEngineChoice.cohereSmall,
+        MeetingTranscriptFallbackReason.notDownloaded, 6),
+      (.cohereLarge, .parakeet, .notDownloaded, 6),
+      (.whisper, .parakeet, .languageNotSupported, 6),
+      (.parakeet, .whisper, .notDownloaded, 5),
+    ])
+  func finishedFormat(
+    requested: MeetingEngineChoice, resolved: MeetingEngineChoice,
+    reason: MeetingTranscriptFallbackReason, version: Int
+  ) throws {
+    let record = try Self.finished(
+      requested: requested, resolved: resolved, reason: reason, language: "ja")
+    #expect(record.formatVersion == version)
+    #expect(record.isWritableByThisBuild)
+    #expect(record.transcriptEngineUsed == resolved)
+  }
+
+  @Test("#5414: the resolution raises the format before the transcript commits, and changes nothing else")
+  func resolutionRaisesTheFormat() {
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    record.beginAttempt(record.attemptFromStartValues())
+    let before = record
+    record.noteResolution(requested: .parakeet, resolved: .parakeet, reason: nil)
+    record.noteResolution(requested: .parakeet, resolved: .whisper, reason: .notDownloaded)
+    #expect(record == before, "values an older app knows change nothing")
+    record.noteResolution(requested: .parakeet, resolved: .cohereLarge, reason: .notDownloaded)
+    #expect(record.formatVersion == 6)
+    #expect(record.pendingAttempt == before.pendingAttempt)
+    #expect(record.transcriptEngineUsed == nil)
+  }
+
+  /// The version 5 app's own value sets, written out: a case added later without a format rule
+  /// would let that app read a meeting it cannot decode.
+  @Test("#5414: every engine and reason the format 5 app does not know needs format 6")
+  func everyNewValueNeedsANewFormat() {
+    let knownEngines: Set<String> = ["parakeet", "whisper"]
+    for engine in MeetingEngineChoice.allCases {
+      #expect(
+        (MeetingRecord.formatVersion(for: engine) <= 5) == knownEngines.contains(engine.rawValue),
+        "\(engine)")
+    }
+    let knownReasons: Set<String> = ["notDownloaded", "deliveryDisabled", "modelUnavailable"]
+    for reason in MeetingTranscriptFallbackReason.allCases {
+      #expect(
+        (MeetingRecord.formatVersion(for: reason) <= 5) == knownReasons.contains(reason.rawValue),
+        "\(reason)")
+    }
+  }
+
+  @Test("#5414: the language the chosen model does not know is kept only for that reason")
+  func fallbackLanguage() throws {
+    var record = try Self.finished(
+      requested: .parakeet, resolved: .whisper, reason: .languageNotSupported, language: "ja")
+    #expect(record.transcriptEngineFallbackLanguage == "ja")
+    let again = MeetingAttemptConfiguration(requestedEngine: .whisper, language: .locked("ja"))
+    record.beginAttempt(again)
+    #expect(record.transcriptEngineFallbackLanguage == "ja", "the shown transcript's note stays")
+    record.commitAttempt(
+      MeetingResolvedAttempt(
+        attemptID: again.attemptID, requestedEngine: .whisper, resolvedEngine: .whisper,
+        effectiveLanguage: "ja", modelIdentity: "m", fallbackReason: nil))
+    #expect(record.transcriptEngineFallbackLanguage == nil)
+    #expect(
+      try Self.finished(
+        requested: .whisper, resolved: .parakeet, reason: .notDownloaded, language: "de"
+      ).transcriptEngineFallbackLanguage == nil)
   }
 }

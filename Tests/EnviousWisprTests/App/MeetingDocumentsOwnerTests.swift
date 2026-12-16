@@ -319,8 +319,9 @@ struct MeetingDocumentsOwnerTests {
         && coordinator.record(id: damaged.id)?.state == .failed
     }
     let notesOnly = try harness.store.load(id: empty.id)
-    // #3973 C2: a new record starts at the current format; marking it notes-only never lowers it.
-    #expect(notesOnly.formatVersion == MeetingRecord.currentFormatVersion)
+    // #3973 C2, #5414: a new Parakeet record starts at format 5; marking it notes-only never
+    // lowers it.
+    #expect(notesOnly.formatVersion == 5)
     #expect(notesOnly.failureCode == "no_audio")
     #expect(Self.notesOnDisk(harness, empty.id) == "Kept")
     let notesOnlyActions = MeetingsPresentation.actions(
