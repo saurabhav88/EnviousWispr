@@ -51,7 +51,7 @@ struct OnboardingCheckpointTests {
 
   /// Grants, then speech and polish ready for exactly these picks.
   private static func walkToPractice(
-    _ start: OnboardingFlowState, speech: ASRBackendType, polish: String
+    _ start: OnboardingFlowState, speech: SpeechModelID, polish: String
   ) -> OnboardingStep {
     var granted = OnboardingReadiness()
     granted.microphoneGranted = true

@@ -3,61 +3,144 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Speech pick/Compare's facts and choice rules (#4528 D2, plan M76). Every fact comes from an
-/// existing owner: the flow's recommendation, `LanguageLockOptions` for language support and
-/// `EngineChoicePresentation` for names, coverage, times and download sizes.
+/// Speech pick/Compare's facts and choice rules (#4528 D2, plan M76; #5414 four models). Every
+/// fact comes from an existing owner: the flow's recommendation, `LanguageLockOptions` for
+/// language support and `SpeechModelTable` for names, strengths, sizes, accuracy and wait times.
 enum SetupSpeech {
-  static let engines: [ASRBackendType] = [.parakeet, .whisper]
-
-  /// Whether `engine` can dictate `language` (nil or Auto: both can).
-  static func supports(_ engine: ASRBackendType, _ language: LanguageMode?) -> Bool {
-    guard case .locked(let code)? = language,
-      let codes = LanguageLockOptions.lockableCodes(for: engine)
-    else { return true }
-    let base = code.split(separator: "-").first.map(String.init) ?? code
-    return codes.contains(base)
+  /// The models Setup offers, in list order. `cohereOffered` is `CohereModels.isOffered` live
+  /// (false on macOS 14, where the Cohere rows are absent); tests pass either value.
+  static func models(cohereOffered: Bool) -> [SpeechModelID] {
+    SpeechModelTable.rows(cohereOffered: cohereOffered).map(\.model)
   }
 
-  /// The engine the screen shows and "Use <model>" commits: the pending pick, else a compatible
-  /// committed pick, else the recommendation, never an engine the language rules out.
+  /// Whether `model` can dictate `language` (nil or Auto: every model can).
+  static func supports(_ model: SpeechModelID, _ language: LanguageMode?) -> Bool {
+    guard case .locked(let code)? = language else { return true }
+    return LanguageLockOptions.knows(model, SpeechModelTable.baseCode(code))
+  }
+
+  /// The model the screen shows and "Use <model>" commits: the pending pick, else a compatible
+  /// committed pick, else the recommendation, else the first model in list order; never a model
+  /// the language rules out or `allowed` refuses (full-disk mode: one that does not fit).
   static func displayed(
-    draft: ASRBackendType?, committed: ASRBackendType?, recommended: ASRBackendType,
-    language: LanguageMode?
-  ) -> ASRBackendType {
+    draft: SpeechModelID?, committed: SpeechModelID?, recommended: SpeechModelID,
+    language: LanguageMode?, models: [SpeechModelID],
+    allowed: (SpeechModelID) -> Bool = { _ in true }
+  ) -> SpeechModelID {
+    func usable(_ m: SpeechModelID) -> Bool {
+      models.contains(m) && supports(m, language) && allowed(m)
+    }
     for candidate in [draft, committed, recommended] {
-      if let candidate, supports(candidate, language) { return candidate }
+      if let candidate, usable(candidate) { return candidate }
     }
-    return engines.first { supports($0, language) } ?? .whisper
+    return models.first(where: usable) ?? .whisper
   }
 
-  /// The model name a person sees: the Parakeet model this Mac presents, or Whisper.
-  static func name(_ engine: ASRBackendType, parakeetModel: String) -> String {
-    switch engine {
-    case .parakeet: parakeetModel
-    case .whisper: "Whisper"
-    case .cohere: "Cohere"
-    }
+  /// The model name a person sees: the Parakeet model this Mac presents, or the model's name.
+  static func name(_ model: SpeechModelID, parakeetModel: String) -> String {
+    model == .parakeet ? parakeetModel : model.displayName
   }
 
-  static func presentation(_ engine: ASRBackendType, parakeetModel: String)
-    -> EngineChoicePresentation.Choice
-  {
-    EngineChoicePresentation.choice(for: engine, parakeetModel: parakeetModel)
+  /// The model's row in the shared table, with this Mac's Parakeet model.
+  static func row(_ model: SpeechModelID, parakeetModel: String) -> SpeechModelTable.Row {
+    SpeechModelTable.allRows(parakeetModel: parakeetModel).first { $0.model == model }
+      ?? SpeechModelTable.row(for: model)
   }
 
-  /// The download size for the model the card names (manifest-pinned in EngineChoicePresentation).
-  static func downloadBytes(_ engine: ASRBackendType, parakeetModel: String) -> Int64 {
-    switch engine {
-    case .parakeet: EngineChoicePresentation.fastDownloadBytes(parakeetModel: parakeetModel)
-    case .whisper: EngineChoicePresentation.whisperDownloadBytes
-    case .cohere: 385_788_960
-    }
+  /// The download size for the model the card names (manifest-pinned in the table).
+  static func downloadBytes(_ model: SpeechModelID, parakeetModel: String) -> Int64 {
+    row(model, parakeetModel: parakeetModel).downloadBytes
+  }
+
+  /// "632 MB", "1.4 GB".
+  static func sizeText(_ model: SpeechModelID, parakeetModel: String) -> String {
+    SpeechModelTable.sizeText(bytes: downloadBytes(model, parakeetModel: parakeetModel))
   }
 
   /// The chosen language's name in the interface language, or nil under Auto or before a pick.
   static func languageName(_ language: LanguageMode?) -> String? {
     guard case .locked(let code)? = language else { return nil }
     return LanguageCatalog.entry(for: code).displayName
+  }
+
+  /// The language the numbers are for: the locked language, or on Automatic the Mac's.
+  static func numbersLanguage(_ language: LanguageMode?, macLanguage: String) -> String {
+    guard case .locked(let code)? = language else {
+      return SpeechModelTable.numbersLanguage(locked: nil, macLanguage: macLanguage)
+    }
+    return SpeechModelTable.numbersLanguage(locked: code, macLanguage: macLanguage)
+  }
+
+  /// Memory from which Cohere Large runs comfortably: the second Setup rules file suggests Large
+  /// only at `memoryAtLeastGiB: 16` (decision 4 of #5414); below it Large stays choosable with
+  /// "May slow down this Mac".
+  static let largeComfortableMemoryGiB = 16
+
+  /// Cohere Large on a Mac below the comfortable memory.
+  static func maySlowDown(_ model: SpeechModelID, memoryGiB: Int) -> Bool {
+    model == .cohereLarge && memoryGiB < largeComfortableMemoryGiB
+  }
+
+  // MARK: Compare rows
+
+  /// Why a Compare row is not offered, or its warning when it is.
+  enum RowNote: Equatable {
+    /// The model cannot transcribe the chosen language (row disabled).
+    case doesNotKnow(languageName: String)
+    /// Full-disk mode: this model does not fit the free space either (row disabled).
+    case notEnoughSpace
+    /// Cohere Large below 16 GB of memory (row still choosable).
+    case maySlowDown
+  }
+
+  struct CompareRow: Equatable, Identifiable {
+    let model: SpeechModelID
+    let enabled: Bool
+    let recommended: Bool
+    /// Shown under the name instead of the strength; never on the recommended row.
+    let note: RowNote?
+    /// nil hides the numbers (a disabled row).
+    let numbers: SpeechModelTable.Numbers?
+
+    var id: SpeechModelID { model }
+  }
+
+  /// Compare's rows in list order. Numbers and the best marks count only the enabled rows.
+  static func compareRows(
+    models: [SpeechModelID], recommended: SpeechModelID, language: LanguageMode?,
+    numbersLanguage: String, parakeetModel: String, memoryGiB: Int,
+    fits: ((SpeechModelID) -> Bool)?
+  ) -> [CompareRow] {
+    let notes: [SpeechModelID: RowNote?] = Dictionary(
+      uniqueKeysWithValues: models.map { model in
+        let note: RowNote? =
+          if !supports(model, language) {
+            .doesNotKnow(languageName: languageName(language) ?? "")
+          } else if let fits, !fits(model) {
+            .notEnoughSpace
+          } else if maySlowDown(model, memoryGiB: memoryGiB) {
+            .maySlowDown
+          } else {
+            nil
+          }
+        return (model, note)
+      })
+    func enabled(_ model: SpeechModelID) -> Bool {
+      switch notes[model] ?? nil {
+      case .doesNotKnow?, .notEnoughSpace?: false
+      case .maySlowDown?, nil: true
+      }
+    }
+    let enabledRows = models.filter(enabled).map { row($0, parakeetModel: parakeetModel) }
+    let numbers = SpeechModelTable.numbers(language: numbersLanguage, rows: enabledRows)
+    return models.map { model in
+      let isEnabled = enabled(model)
+      let isRecommended = isEnabled && model == recommended
+      return CompareRow(
+        model: model, enabled: isEnabled, recommended: isRecommended,
+        note: isRecommended ? nil : (notes[model] ?? nil),
+        numbers: isEnabled ? numbers[model] : nil)
+    }
   }
 
   /// Whisper's cycling greeting (mockup `worldGreets`): the language's own hello first, then a
@@ -74,7 +157,7 @@ enum SetupSpeech {
 }
 
 /// Whisper's greeting tour on the speech screens: which greeting shows, advanced every
-/// `interval` while the task runs. The screen restarts `run` whenever the engine or Reduce Motion
+/// `interval` while the task runs. The screen restarts `run` whenever the model or Reduce Motion
 /// changes (its task id), so turning Reduce Motion on stops the tour and turning it off restarts it
 /// on the same mounted screen.
 @MainActor
@@ -88,11 +171,11 @@ final class SetupGreetingTour {
   }
 
   /// Shows the first greeting, then (Whisper, motion allowed) advances until cancelled.
-  func run(engine: ASRBackendType, reduceMotion: Bool) async {
+  func run(model: SpeechModelID, reduceMotion: Bool) async {
     index = 0
-    switch engine {
+    switch model {
     case .whisper: break
-    case .parakeet, .cohere: return
+    case .parakeet, .cohereLarge, .cohereSmall: return
     }
     guard !reduceMotion else { return }
     while !Task.isCancelled {

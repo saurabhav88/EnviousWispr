@@ -19,13 +19,13 @@ struct OnboardingDownloadsTests {
   @MainActor
   final class Owners {
     var calls: [String] = []
-    var enabled: Set<ASRBackendType> = [.parakeet, .whisper]
-    var installedSpeech: Set<ASRBackendType> = []
+    var enabled: Set<SpeechModelID> = [.parakeet, .whisper]
+    var installedSpeech: Set<SpeechModelID> = []
     var polish: [LocalPolishModelID: OnboardingDownloadPhase] = [:]
     var acceptsPolishStart = true
     var acceptsSpeechRequest = true
     var clearsBlock = true
-    var selected: ASRBackendType = .parakeet
+    var selected: SpeechModelID = .parakeet
     /// Runs inside the admission read, to change the world while the start is suspended.
     var duringAdmission: () -> Void = {}
 
@@ -37,11 +37,11 @@ struct OnboardingDownloadsTests {
           self.duringAdmission()
           return self.installedSpeech.contains(engine)
         },
-        writeSelectedBackend: { engine in
+        writeSelectedModel: { engine in
           self.calls.append("select(\(engine))")
           self.selected = engine
         },
-        selectedBackend: { self.selected },
+        selectedModel: { self.selected },
         requestSpeech: { engine in
           self.calls.append("request(\(engine))")
           return self.acceptsSpeechRequest ? .accepted : .refused
@@ -71,7 +71,7 @@ struct OnboardingDownloadsTests {
 
   @Test("a speech pick is written before its download is requested, for both engines")
   func speechSelectionPrecedesRequest() async {
-    for engine in [ASRBackendType.parakeet, .whisper] {
+    for engine in [SpeechModelID.parakeet, .whisper] {
       let owners = Owners()
       let start = await OnboardingDownloads(owners: owners.make()).startSpeech(engine)
       #expect(start == OnboardingStart(id: engine, answer: .requested))

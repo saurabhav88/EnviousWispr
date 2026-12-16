@@ -58,16 +58,16 @@ struct OnboardingCoordinatorTests {
     var log: [String] = []
     var legacy: OnboardingState = .notStarted
     var checkpoint: Data?
-    var speechPhase: [ASRBackendType: OnboardingDownloadPhase] = [:]
+    var speechPhase: [SpeechModelID: OnboardingDownloadPhase] = [:]
     var polishPhase: [LocalPolishModelID: OnboardingDownloadPhase] = [:]
     var speechAccepted = true
     /// Engines whose request is refused, read when the request returns.
-    var refusedEngines: Set<ASRBackendType> = []
+    var refusedEngines: Set<SpeechModelID> = []
     var speechGate: Gate?
     /// One gate per speech request, in order (used before `speechGate`).
     var speechGateQueue: [Gate] = []
     /// Engines whose owner answers a request with the attempt's end (Parakeet in production).
-    var reportsEnd: Set<ASRBackendType> = []
+    var reportsEnd: Set<SpeechModelID> = []
     /// The ends those owners answer with, in answer order (default ok).
     var speechEnds: [OnboardingTelemetry.DownloadResult] = []
     var admissionGate: Gate?
@@ -81,7 +81,7 @@ struct OnboardingCoordinatorTests {
     /// Per-language advice (M73); nil falls back to `recommended`. Every read is recorded.
     var advice: (LanguageMode?) -> OnboardingRecommended? = { _ in nil }
     var adviceReads: [LanguageMode?] = []
-    var engine: (ASRBackendType, ASREngineReadiness) = (.parakeet, .ready)
+    var engine: (SpeechModelID, ASREngineReadiness) = (.parakeet, .ready)
     var local: [LocalPolishModelID: OnboardingLocalPolishState] = [:]
     var permissions = (microphone: true, accessibility: true)
     var freshPermissions:
@@ -90,7 +90,7 @@ struct OnboardingCoordinatorTests {
     /// unwired (the old behavior). Set before `coordinator()`.
     var access: PermissionsService.AccessibilityAccess??
     var mark: UInt64?
-    var selected: ASRBackendType = .parakeet
+    var selected: SpeechModelID = .parakeet
     /// An upgrade-served Parakeet (P1): the base mirror stays `.notReady`, and only the owner's
     /// installed read settles the installation fact Setup's phase reads (as `SpeechModelLibrary`
     /// does live, #4578).
@@ -102,13 +102,13 @@ struct OnboardingCoordinatorTests {
     /// One gate per installed read, in order (used before `admissionGate`).
     var admissionGateQueue: [Gate] = []
     /// The engine owner's warm-up (P2); nil means the engine is not ready to warm.
-    var warm: ((ASRBackendType) -> OnboardingWarmup?)?
+    var warm: ((SpeechModelID) -> OnboardingWarmup?)?
     /// The coordinator's clock (`deps.now`).
     var clock = Date(timeIntervalSince1970: 1000)
     /// The coordinator's monotonic clock (`deps.uptime`, #4845).
     var uptime: TimeInterval = 0
     /// Runs when the speech owner receives a request (an owner moving its phase).
-    var onRequest: ((ASRBackendType) -> Void)?
+    var onRequest: ((SpeechModelID) -> Void)?
 
     func coordinator(diskCache: VolumeSpaceCache? = nil) -> OnboardingCoordinator {
       let owners = downloadOwners()
@@ -131,11 +131,11 @@ struct OnboardingCoordinatorTests {
           }
           return self.speechPhase[engine] == .installed
         },
-        writeSelectedBackend: { engine in
+        writeSelectedModel: { engine in
           self.selected = engine
           self.log.append("select(\(engine))")
         },
-        selectedBackend: { self.selected },
+        selectedModel: { self.selected },
         requestSpeech: { engine in
           self.log.append("request(\(engine))")
           self.onRequest?(engine)

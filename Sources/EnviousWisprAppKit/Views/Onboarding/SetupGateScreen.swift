@@ -61,7 +61,9 @@ struct SetupGateScreen: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
-      Text(verbatim: SetupGate.subtitle(p, screen: screen, secondsLeft: offer.secondsLeft))
+      Text(
+        verbatim: SetupGate.subtitle(
+          p, screen: screen, secondsLeft: offer.secondsLeft, names: names))
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)
@@ -284,7 +286,7 @@ struct SetupGateScreen: View {
   /// Both downloads at once: a shared row, labelled for both, never inside one card.
   @ViewBuilder
   private func sharedControls(_ p: OnboardingDownloadsPresentation) -> some View {
-    let controls = SetupGate.sharedControls(p)
+    let controls = SetupGate.sharedControls(p, screen: screen)
     if !controls.isEmpty {
       HStack(spacing: DesignSpacing.md) {
         Spacer(minLength: 0)
@@ -308,6 +310,13 @@ struct SetupGateScreen: View {
     }
   }
 
+  private func offersAnotherSpeechModel(_ p: OnboardingDownloadsPresentation) -> Bool {
+    guard let fits = model.sources.speechFitsOnDisk else { return false }
+    return SetupGate.offersAnotherSpeechModel(
+      p, models: SetupSpeech.models(cohereOffered: CohereModels.isOffered),
+      language: model.state.choices.languageMode, fits: fits)
+  }
+
   private static func isDisk(_ problem: SetupGate.Problem) -> Bool {
     if case .disk = problem { return true }
     return false
@@ -322,7 +331,10 @@ struct SetupGateScreen: View {
         title: model.state.downloadsReturn == nil ? "Continue setup" : "Return to setup",
         action: { send(.next) }
       ) {
-        if SetupGate.problem(p, screen: .downloads) != nil {
+        if offersAnotherSpeechModel(p) {
+          // #5414: after a full disk, Compare with only the models that fit.
+          SetupLinkButton(title: "Choose another speech model") { send(.chooseAnotherSpeech) }
+        } else if SetupGate.problem(p, screen: .downloads) != nil {
           SetupLinkButton(title: "Change speech model", quiet: true) { send(.changeSpeech) }
           SetupLinkButton(title: "Change AI polish", quiet: true) { send(.changePolish) }
         } else {
@@ -363,6 +375,7 @@ struct SetupGateScreen: View {
     case .retryPolish: model.sources.downloadActions.retryPolish()
     case .turnPolishOn: send(.turnPolishOn)
     case .changePolish: send(.changePolish)
+    case .retryDownloads: model.sources.downloadActions.retryDownloads()
     }
   }
 
