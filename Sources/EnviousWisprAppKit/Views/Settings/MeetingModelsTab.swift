@@ -861,7 +861,8 @@ struct MeetingTranscriptEngineCard: View {
     VStack(alignment: .leading, spacing: 4) {
       meetingStatusText(MeetingTranscriptEngineCards.title(.engine(model.selectedEngine)))
       SpeechEngineStatusRow(engine: model.selectedEngine.backendType, place: .meetings)
-      if let engine = model.engineMismatch {
+      if model.engineMismatch != nil {
+        let engine = model.selectedEngine
         meetingStatusText(
           String(localized: Self.mismatchWarning(for: engine)))
         Button {
