@@ -248,7 +248,7 @@ struct BackendMetadataTests {
 }
 
 /// #5414: language detection is a per-engine capability in the import freeze.
-@Suite("FileImportSettingsFreeze engine switch")
+@Suite("FileImportSettingsFreeze engine switch", .tags(.productOutcome))
 @MainActor
 struct FileImportFreezeEngineSwitchTests {
   @Test("only Whisper reports a detected language")

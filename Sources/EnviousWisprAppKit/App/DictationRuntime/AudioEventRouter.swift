@@ -40,7 +40,7 @@ final class AudioEventRouter {
         )
       }
       var data: [String: String] = [:]
-      for (family, state) in states { data["\(family.rawValue)_state"] = "\(state)" }
+      for (family, state) in states { data[Self.stateKey(family)] = "\(state)" }
       SentryBreadcrumb.add(
         stage: "audio", message: "Audio engine interrupted", level: .error,
         data: data)
@@ -65,5 +65,14 @@ final class AudioEventRouter {
     // on the shared `CaptureVADSignalSource` in `WisprBootstrapper` (the VAD
     // source reports a typed readiness fact; the App shell authors the copy),
     // so the former capture-callback arm for that notice is gone.
+  }
+
+  /// The breadcrumb key of one engine's state, spelled out because Sentry triage queries read
+  /// these names (`HeartPathBreadcrumbLiteralsTests`).
+  private static func stateKey(_ family: ASRBackendType) -> String {
+    switch family {
+    case .parakeet: "parakeet_state"
+    case .whisper: "whisper_state"
+    }
   }
 }

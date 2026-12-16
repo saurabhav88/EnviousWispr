@@ -1858,7 +1858,8 @@ import Testing
 }
 
 /// #5414: only Whisper names its backend in capture-failure extras.
-@MainActor @Suite struct KernelLifecycleCaptureFailureBackendTests {
+@MainActor @Suite(.tags(.observabilityContract))
+struct KernelLifecycleCaptureFailureBackendTests {
   @Test("Whisper names itself, Parakeet sends nil")
   func backendLabel() {
     #expect(KernelLifecycleTelemetrySink.captureFailureBackend(for: .whisper) == "whisper")
