@@ -45,7 +45,6 @@ enum SettingsSearchPresentation {
   static func dynamicTitleResource(of id: SettingsMapID) -> LocalizedStringResource? {
     switch id {
     case .apiKeyReveal: SettingsMapRef.showKeyTitle
-    case .lockedLanguage: SettingsSearchCopy.Label.dictationLanguage
     case .livePreviewLanguage: DictationSettingsCopy.Engine.changeLanguage
     case .previewLanguagesInstall: LivePreviewSettingsCopy.packsInstallRowTitleResource
     case .currentEngineSection: SettingsSearchCopy.Label.currentEngine

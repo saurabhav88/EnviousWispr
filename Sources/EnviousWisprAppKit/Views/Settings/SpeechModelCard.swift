@@ -142,7 +142,8 @@ struct SpeechModelCard: View {
           pause: { press(.pause, $0) }, resume: { press(.resume, $0) },
           tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
           selectInUse: close,
-          removeAModel: anyReady ? enterRemove : nil)
+          removeAModel: anyReady ? enterRemove : nil),
+        mapID: { $0.settingsMapID }
       ) {
         if mode == .choose { footerRow(footer) }
       }

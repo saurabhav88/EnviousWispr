@@ -478,8 +478,6 @@
  "dictation.engine": {
   "exempt": {},
   "mapped": [
-   "autoDetectLanguage",
-   "autoDetectLanguage.resetSuggestions",
    "casualMode",
    "currentEngineSection",
    "dictation.tab.chimes",
@@ -491,7 +489,6 @@
    "fasterTranscription",
    "fillerRemoval",
    "lockedLanguage",
-   "lockedLanguage.change",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -499,7 +496,6 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "transcriptionEngine.recheckFast",
    "unloadModel"
   ]
  },
@@ -516,6 +512,7 @@
    "dictation.tab.pill",
    "fasterTranscription",
    "fillerRemoval",
+   "lockedLanguage",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -523,9 +520,7 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "unloadModel",
-   "whisperModel.recheck",
-   "whisperModel.setUp"
+   "unloadModel"
   ]
  },
  "dictation.engine.allLanguagesDownloading": {
@@ -541,6 +536,7 @@
    "dictation.tab.pill",
    "fasterTranscription",
    "fillerRemoval",
+   "lockedLanguage",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -548,8 +544,7 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "unloadModel",
-   "whisperModel.cancelDownload"
+   "unloadModel"
   ]
  },
  "dictation.engine.allLanguagesFailed": {
@@ -565,6 +560,7 @@
    "dictation.tab.pill",
    "fasterTranscription",
    "fillerRemoval",
+   "lockedLanguage",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -572,8 +568,7 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "unloadModel",
-   "whisperModel.tryAgain"
+   "unloadModel"
   ]
  },
  "dictation.engine.allLanguagesPaused": {
@@ -589,6 +584,7 @@
    "dictation.tab.pill",
    "fasterTranscription",
    "fillerRemoval",
+   "lockedLanguage",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -596,17 +592,12 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "unloadModel",
-   "whisperModel.cancelDownload",
-   "whisperModel.recheck",
-   "whisperModel.resume"
+   "unloadModel"
   ]
  },
  "dictation.engine.allLanguagesReady": {
   "exempt": {},
   "mapped": [
-   "autoDetectLanguage",
-   "autoDetectLanguage.resetSuggestions",
    "casualMode",
    "currentEngineSection",
    "dictation.tab.chimes",
@@ -618,7 +609,6 @@
    "fasterTranscription",
    "fillerRemoval",
    "lockedLanguage",
-   "lockedLanguage.change",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -626,16 +616,12 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "unloadModel",
-   "whisperModel.recheck",
-   "whisperModel.remove"
+   "unloadModel"
   ]
  },
- "dictation.engine.choicesOpen": {
+ "dictation.engine.allLanguagesReadyOpen": {
   "exempt": {},
   "mapped": [
-   "autoDetectLanguage",
-   "autoDetectLanguage.resetSuggestions",
    "casualMode",
    "currentEngineSection",
    "dictation.tab.chimes",
@@ -647,7 +633,6 @@
    "fasterTranscription",
    "fillerRemoval",
    "lockedLanguage",
-   "lockedLanguage.change",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -655,6 +640,37 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.allLanguages",
+   "transcriptionEngine.cohereLarge",
+   "transcriptionEngine.cohereSmall",
+   "transcriptionEngine.fast",
+   "transcriptionEngine.keepCurrent",
+   "transcriptionEngine.removeModel",
+   "unloadModel"
+  ]
+ },
+ "dictation.engine.choicesOpen": {
+  "exempt": {},
+  "mapped": [
+   "casualMode",
+   "currentEngineSection",
+   "dictation.tab.chimes",
+   "dictation.tab.clipboard",
+   "dictation.tab.engine",
+   "dictation.tab.livePreview",
+   "dictation.tab.microphone",
+   "dictation.tab.pill",
+   "fasterTranscription",
+   "fillerRemoval",
+   "lockedLanguage",
+   "section.engineShared",
+   "section.transcriptionEngine",
+   "spokenEmoji",
+   "spokenPunctuation",
+   "stopOnSilence",
+   "transcriptionEngine",
+   "transcriptionEngine.allLanguages",
+   "transcriptionEngine.cohereLarge",
+   "transcriptionEngine.cohereSmall",
    "transcriptionEngine.fast",
    "transcriptionEngine.keepCurrent",
    "unloadModel"
@@ -663,8 +679,6 @@
  "dictation.engine.fastDownloading": {
   "exempt": {},
   "mapped": [
-   "autoDetectLanguage",
-   "autoDetectLanguage.resetSuggestions",
    "casualMode",
    "currentEngineSection",
    "dictation.tab.chimes",
@@ -673,11 +687,9 @@
    "dictation.tab.livePreview",
    "dictation.tab.microphone",
    "dictation.tab.pill",
-   "fastModel.cancelDownload",
    "fasterTranscription",
    "fillerRemoval",
    "lockedLanguage",
-   "lockedLanguage.change",
    "section.engineShared",
    "section.transcriptionEngine",
    "spokenEmoji",
@@ -685,15 +697,12 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "transcriptionEngine.recheckFast",
    "unloadModel"
   ]
  },
  "dictation.engine.switchesOn": {
   "exempt": {},
   "mapped": [
-   "autoDetectLanguage",
-   "autoDetectLanguage.resetSuggestions",
    "casualMode",
    "currentEngineSection",
    "dictation.tab.chimes",
@@ -705,7 +714,6 @@
    "fasterTranscription",
    "fillerRemoval",
    "lockedLanguage",
-   "lockedLanguage.change",
    "pauseDuration",
    "section.engineShared",
    "section.transcriptionEngine",
@@ -714,7 +722,6 @@
    "stopOnSilence",
    "transcriptionEngine",
    "transcriptionEngine.change",
-   "transcriptionEngine.recheckFast",
    "unloadModel"
   ]
  },

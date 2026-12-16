@@ -369,8 +369,9 @@ struct SettingsArrivalFocusTests {
     (
       "dictation.engine.switchesOn",
       // #4216: the Start word field moved into the Spoken punctuation window.
-      [.stopOnSilence, .pauseDuration, .unloadModelAfter, .transcriptionEngine],
-      [.currentEngineSection, .sectionTranscriptionEngine]
+      // #5414: the Speech model card is a read-only landing; its Change button is the control.
+      [.stopOnSilence, .pauseDuration, .unloadModelAfter, .transcriptionEngineChange],
+      [.currentEngineSection, .sectionTranscriptionEngine, .transcriptionEngine]
     ),
     ("dictation.chimes", [.recordingChimes, .recordingChimeAirGlint], [.sectionChimes, .recordingChime]),
     ("dictation.pill", [.pillPosition, .pillStyle], [.sectionPill]),
@@ -440,10 +441,9 @@ struct SettingsArrivalFocusTests {
     "dictation.tab.engine", "dictation.tab.livePreview", "dictation.tab.microphone",
     "dictation.tab.pill", "aiPolish.link.openAIRateLimits", "apiKey.reveal", "polishModel.refresh",
     "snippets.export", "snippets.import", "cancelKeybind", "copyLastKeybind", "pasteLastKeybind",
-    "quickAddKeybind", "mediaDuringDictation", "autoDetectLanguage",
-    "autoDetectLanguage.resetSuggestions", "fasterTranscription", "fillerRemoval",
-    "lockedLanguage.change", "spokenEmoji", "spokenPunctuation", "casualMode",
-    "transcriptionEngine.change", "transcriptionEngine.recheckFast",
+    "quickAddKeybind", "mediaDuringDictation", "lockedLanguage",
+    "fasterTranscription", "fillerRemoval", "spokenEmoji", "spokenPunctuation", "casualMode",
+    "transcriptionEngine.change",
     "recordingChime.cloudPop", "recordingChime.dustMote", "recordingChime.lowNod",
     "recordingChime.mutedConfirm", "recordingChime.paperTap", "recordingChime.roundPebble",
     "recordingChime.satinShift", "recordingChime.softHush", "recordingChime.velvetHush",

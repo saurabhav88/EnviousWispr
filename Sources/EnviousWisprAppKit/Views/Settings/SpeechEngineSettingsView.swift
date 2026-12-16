@@ -271,7 +271,10 @@ struct SpeechEngineSettingsView: View {
       // only the explanations differ. Shown while a model is in use.
       if let model = facts.inUse {
         VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-          SettingsSectionHeading(map: currentEngineRef, icon: facts.row(model).icon)
+          // The heading names the model in use alone, in capitals (lab3.js): "COHERE SMALL".
+          SettingsSectionHeading(
+            map: .dynamic(.currentEngineSection, .speechModel(name: facts.name(model))),
+            icon: facts.row(model).icon)
 
           BrandedSection {
             BrandedRow { languageRow(facts) }
@@ -280,10 +283,10 @@ struct SpeechEngineSettingsView: View {
         }
       }
 
-      // ── Applies to both engines (#3385) ──────────────────────────────
+      // ── Applies to all models (#3385, #5414) ─────────────────────────
       // Section 3: Auto-Stop, Section 5: Cleanup and Section 6: Memory
       // before #3385, gathered under one heading because none of them
-      // behaves differently by engine.
+      // behaves differently by model.
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
       SettingsSectionHeading(map: .id(.sectionEngineShared))
 
@@ -449,23 +452,6 @@ struct SpeechEngineSettingsView: View {
     }
   }
 
-  private var currentEngine: EngineChoicePresentation.Choice {
-    EngineChoicePresentation.choice(for: settings.selectedBackend, parakeetModel: parakeetModelLabel)
-  }
-
-  /// #3546: the Parakeet model this Mac presents (serving, or pending), never
-  /// one that is merely downloading or admitted. No delivery home means the
-  /// no-handle route, which serves v3.
-  private var parakeetModelLabel: String {
-    modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName
-  }
-
-  /// "FAST · PARAKEET ULTRA": the heading names the engine these explanations describe. The
-  /// Settings Map owns the composition (#3482); the search writer retitles it by model (#5414).
-  private var currentEngineRef: SettingsMapRef {
-    .dynamic(.currentEngineSection, .currentEngine(currentEngine))
-  }
-
   // MARK: - Language and Faster Transcription (#5414)
 
   /// The one Language row: Automatic or a set language, chosen in the model-aware window.
@@ -483,6 +469,8 @@ struct SpeechEngineSettingsView: View {
           .font(.stHelper)
           .foregroundStyle(Color.stAccent)
           .settingsHoverQuiet()
+          // A search for it lands on this row (the help is not an arrival target).
+          .settingsMapRegistration(.autoDetectLanguageResetSuggestions)
       }
       .frame(maxWidth: 340, alignment: .leading)
       .padding(16)
@@ -542,12 +530,16 @@ struct SpeechEngineSettingsView: View {
   /// Which owner a Parakeet row's buttons act on (#3546).
   enum ParakeetRowOwner { case foreground, backgroundUpgrade, retry }
 
+  /// The button a Parakeet row offers besides Cancel. #5414: no longer a Settings Map place;
+  /// EnviousMeet's status row reads it to pick Resume or Try Again.
+  enum ParakeetRowAction: Equatable { case fastModelResume, fastModelTryAgain }
+
   struct ParakeetRow: Equatable {
     let title: String
     let detail: String?
     let fraction: Double?
     let showsCancel: Bool
-    let action: SettingsMapID?
+    let action: ParakeetRowAction?
     let owner: ParakeetRowOwner
   }
 
@@ -627,7 +619,7 @@ struct SpeechEngineSettingsView: View {
   }
 
   private static func parakeetDeliveryRow(_ state: DeliveryState) -> (
-    title: String, detail: String?, fraction: Double?, showsCancel: Bool, action: SettingsMapID?
+    title: String, detail: String?, fraction: Double?, showsCancel: Bool, action: ParakeetRowAction?
   )? {
     switch state {
     case .notReady, .admitted:

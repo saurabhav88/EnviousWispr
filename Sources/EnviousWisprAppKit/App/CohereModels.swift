@@ -47,7 +47,7 @@ final class CohereModels {
 
   /// Cohere is proven on macOS 15 and later only. On macOS 14 it is not offered: no model is
   /// installed, downloaded or loaded there.
-  static var isOffered: Bool {
+  nonisolated static var isOffered: Bool {
     if #available(macOS 15, *) { return true }
     return false
   }
