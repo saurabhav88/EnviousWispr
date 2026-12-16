@@ -64,7 +64,8 @@ final class ChatGPTSignInCoordinator {
   @ObservationIgnored private var kind = "new"
   @ObservationIgnored private var purpose = Purpose.signIn
   /// A sign-in with the saved registration did not finish. OpenAI may no longer know that
-  /// registration (the person disconnected the app there), so the next try asks for a new one.
+  /// registration (the person disconnected the app there), or the person chose another account,
+  /// which needs its own registration. So the next try asks for a new one.
   @ObservationIgnored private var savedRegistrationFailed = false
 
   init(
@@ -199,12 +200,10 @@ final class ChatGPTSignInCoordinator {
       savedRegistrationFailed = false
       phase = .idle
       dependencies.showSettings()
-    case .cancelled:
-      savedRegistrationFailed = kind == "reauth"
-      phase = .idle
-    case .notFinished, .exchangeFailed, .identityRefused, .accountMismatch:
-      savedRegistrationFailed = kind == "reauth" && outcome != .accountMismatch
-      phase = .failed
+    case .cancelled, .notFinished, .exchangeFailed, .identityRefused, .accountMismatch:
+      // "Turn on plan use" is about the account in use, so its next try never asks for another.
+      savedRegistrationFailed = purpose == .signIn && kind == "reauth"
+      phase = outcome == .cancelled ? .idle : .failed
     }
   }
 
