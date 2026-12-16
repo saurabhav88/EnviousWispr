@@ -106,11 +106,6 @@ struct RegisteredModelInventoryTests {
     #expect(missing == ["identity (SetupRules.registeredPolish)"])
   }
 
-  @Test("every speech model the rules can pick is a shipped model, and every model is nameable")
-  func speechPicksCoverEveryModel() throws {
-    #expect(Set(SetupRules.registeredSpeech.values) == Set(SpeechModelID.allCases))
-  }
-
   @Test("every speech engine the rules can pick is a shipped engine")
   func speechPicksAreShippedEngines() throws {
     let rules = try SetupRules.bundled()

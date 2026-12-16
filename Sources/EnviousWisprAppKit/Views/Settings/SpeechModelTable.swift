@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprServices
 import Foundation
 
 /// #5414: the four speech models as every model list shows them (Settings, Setup, Transcribe a
@@ -213,10 +214,9 @@ enum SpeechModelTable {
     baseCode(locked ?? macLanguage)
   }
 
-  /// The Mac's language code, for Automatic.
-  static var macLanguage: String {
-    Locale.current.language.languageCode?.identifier ?? "en"
-  }
+  /// The Mac's language code, for Automatic. The Mac's own language, not the app's: someone with
+  /// a Japanese Mac and an English app dictates Japanese.
+  static var macLanguage: String { SetupAdvice.macLanguageCode ?? "en" }
 
   /// "en-GB" and "en_GB" are English: the engines only speak base codes.
   static func baseCode(_ code: String) -> String {

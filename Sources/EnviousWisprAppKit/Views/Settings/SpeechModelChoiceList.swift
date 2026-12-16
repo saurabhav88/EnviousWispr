@@ -248,8 +248,8 @@ enum SpeechModelChoice {
     comment: "Speech model list: link under the list, and the list's title while removing.")
 
   /// What VoiceOver reads as the row's value, after its name: the status or strength, the
-  /// language count and size, and in the pick list the numbers. In the value, not the hint,
-  /// because people can turn hints off.
+  /// language count and size, in the pick list the numbers, and last what a click does. All in
+  /// the value, not the hint, because people can turn hints off.
   static func accessibilityValue(
     for item: Item, mode: Mode, offersRemoveAModel: Bool = false
   ) -> String {
@@ -265,13 +265,10 @@ enum SpeechModelChoice {
         parts.append(spoken(SpeechModelTable.waitHeading, wait))
       }
     }
+    if case .button(let action) = trailing(for: item.install, mode: mode) {
+      parts.append(String(localized: action.title))
+    }
     return parts.joined(separator: ", ")
-  }
-
-  /// The row's hint: only the action a click takes, or nothing.
-  static func accessibilityHint(for install: Install, mode: Mode) -> String {
-    guard case .button(let action) = trailing(for: install, mode: mode) else { return "" }
-    return String(localized: action.title)
   }
 
   private static func spoken(_ heading: LocalizedStringResource, _ value: String) -> String {
@@ -412,7 +409,6 @@ struct SpeechModelChoiceList<Footer: View>: View {
         .accessibilityValue(
           SpeechModelChoice.accessibilityValue(
             for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil))
-        .accessibilityHint(SpeechModelChoice.accessibilityHint(for: item.install, mode: mode))
         .accessibilityAddTraits(trailing == .inUse ? [.isButton, .isSelected] : .isButton)
       }
     }
