@@ -148,10 +148,32 @@ public enum MeetingSpeakerOutcome: String, Sendable, Equatable, Codable {
 
 /// The speech engine a meeting's final transcript is written with, independent of the
 /// dictation engine (#3973 decision 19). A new case needs a `formatVersion` bump, because an
-/// older build cannot decode a value it does not know: Whisper arrived with format 4.
+/// older build cannot decode a value it does not know: Whisper arrived with format 4, the
+/// Cohere sizes with format 6 (#5414). The raw values are `SpeechModelID`'s.
 public enum MeetingEngineChoice: String, Sendable, Equatable, Codable, CaseIterable {
   case parakeet
   case whisper
+  case cohereLarge = "cohere-large"
+  case cohereSmall = "cohere-small"
+
+  public init(_ model: SpeechModelID) {
+    switch model {
+    case .parakeet: self = .parakeet
+    case .whisper: self = .whisper
+    case .cohereLarge: self = .cohereLarge
+    case .cohereSmall: self = .cohereSmall
+    }
+  }
+
+  /// The same model as the rest of the app names it.
+  public var modelID: SpeechModelID {
+    switch self {
+    case .parakeet: .parakeet
+    case .whisper: .whisper
+    case .cohereLarge: .cohereLarge
+    case .cohereSmall: .cohereSmall
+    }
+  }
 }
 
 /// The persisted description of one EnviousMeet recording: `meeting.json` in its folder.

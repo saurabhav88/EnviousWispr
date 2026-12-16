@@ -181,6 +181,8 @@ extension MeetingEngineChoice {
     switch self {
     case .parakeet: .meetingTranscriptEngineParakeet
     case .whisper: .meetingTranscriptEngineWhisper
+    case .cohereLarge: .meetingTranscriptEngineCohereLarge
+    case .cohereSmall: .meetingTranscriptEngineCohereSmall
     }
   }
 
@@ -188,6 +190,7 @@ extension MeetingEngineChoice {
     switch self {
     case .parakeet: .resource(MeetingsCopy.engineParakeet)
     case .whisper: .resource(MeetingsCopy.engineWhisper)
+    case .cohereLarge, .cohereSmall: .verbatim(modelID.displayName)
     }
   }
 }

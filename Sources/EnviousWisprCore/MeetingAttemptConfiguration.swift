@@ -78,6 +78,8 @@ public enum MeetingTranscriptFallbackReason: String, Sendable, Equatable, Codabl
   case notDownloaded
   case deliveryDisabled
   case modelUnavailable
+  /// #5414: the model asked for is here, but it does not know the meeting's language.
+  case languageNotSupported
 }
 
 /// What an attempt was resolved to before its first decode: the engine and model it really
@@ -106,10 +108,5 @@ public struct MeetingResolvedAttempt: Sendable, Equatable, Codable {
 
 extension MeetingEngineChoice {
   /// The History row's engine for a transcript this engine wrote.
-  public var backendType: ASRBackendType {
-    switch self {
-    case .parakeet: .parakeet
-    case .whisper: .whisper
-    }
-  }
+  public var backendType: ASRBackendType { modelID.family }
 }
