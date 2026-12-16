@@ -1181,7 +1181,7 @@ struct TranscribeCppWhisperBackendTests {
   /// 18 or 19. Before #5414 the session threw `TranscribeCppError(rawStatus: 18 or 19)`; the
   /// backend and the meeting engine must still surface exactly that failure.
   @Test(
-    "#5414: a truncated or repeated decode fails as before, for dictation and for meetings",
+    "#5414: a truncated or repeated dictation decode fails as before",
     arguments: [(TranscribeCppCompletion.truncated, Int32(18)), (.repetition, Int32(19))])
   func incompleteDecodeKeepsTodaysFailure(
     _ completion: TranscribeCppCompletion, status: Int32
@@ -1209,16 +1209,35 @@ struct TranscribeCppWhisperBackendTests {
         audioSamples: audio, options: .default, onInferenceEntered: nil)
     }
     #expect(await backend.isReady, "the model stays loaded, as after any run failure")
+    #expect(native.incompleteRuns == 1, "the failure came from a partial native result")
+    await backend.unload()
+  }
 
+  /// The meeting engine on the same production driver: an EnviousMeet speech group whose
+  /// decode stops short fails with today's error, never with the partial text.
+  @Test(
+    "#5414: MeetingWhisperEngine fails a truncated or repeated group decode as before",
+    arguments: [(TranscribeCppCompletion.truncated, Int32(18)), (.repetition, Int32(19))])
+  func meetingIncompleteDecodeKeepsTodaysFailure(
+    _ completion: TranscribeCppCompletion, status: Int32
+  ) async throws {
+    let native = ScriptedCompletionNative()
+    let driver = LiveWhisperExecutorDriver(
+      executor: TranscribeCppExecutor(makeSession: native.makeSession))
     let meeting = MeetingWhisperEngine(driver: driver) { _ in Self.meetingSpans }
     try await meeting.load(modelPath: "meeting.gguf")
+
+    // Control: a complete run delivers the meeting text through the same path.
+    native.next = .complete
+    let complete = try await meeting.transcribe(samples: Self.meetingRun, language: "en")
+    #expect(complete.text.contains("partial words"))
+
     native.next = completion
     await #expect(throws: TranscribeCppWhisperError.runFailed(status: status)) {
       _ = try await meeting.transcribe(samples: Self.meetingRun, language: "en")
     }
-    #expect(native.incompleteRuns == 2, "both failures came from a partial native result")
+    #expect(native.incompleteRuns == 1, "the failure came from a partial native result")
     await meeting.unload()
-    await backend.unload()
   }
 }
 

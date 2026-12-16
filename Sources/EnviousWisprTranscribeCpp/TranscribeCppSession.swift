@@ -125,46 +125,77 @@ final class TranscribeCppSession: @unchecked Sendable {
   ) throws -> TranscribeCppRunResult {
     let session = try liveHandle()
     guard !samples.isEmpty else { throw TranscribeCppError(status: TRANSCRIBE_ERR_INVALID_ARG) }
-    // Only a model whose family has a progress hook gets one; a refused install on that hook
-    // is still an error, as before #5414.
-    let progressHook = onProgress == nil ? nil : capabilities.progressHook
-    let progressBox = progressHook == nil ? nil : onProgress.map(TranscribeCppProgressBox.init)
-    if let progressHook, let progressBox {
-      let installed = Self.setProgress(
-        progressHook, session, Unmanaged.passUnretained(progressBox).toOpaque())
-      guard installed == TRANSCRIBE_OK else { throw TranscribeCppError(status: installed) }
-    }
-    // The box must outlive the run: cleared here before it is released.
-    defer {
-      if let progressHook, progressBox != nil {
-        _ = Self.setProgress(progressHook, session, nil)
-      }
-      withExtendedLifetime(progressBox) {}
-    }
-
-    var params = transcribe_run_params()
-    transcribe_run_params_init(&params)
-    let count = Int32(clamping: samples.count)
-    let status: transcribe_status = samples.withUnsafeBufferPointer { pcm in
-      if let language {
-        return language.withCString { code in
-          params.language = code
+    return try Self.performRun(
+      capabilities: capabilities, onProgress: onProgress,
+      installProgress: { hook, userData in
+        Int32(Self.setProgress(hook, session, userData).rawValue)
+      },
+      decode: {
+        var params = transcribe_run_params()
+        transcribe_run_params_init(&params)
+        let count = Int32(clamping: samples.count)
+        let status: transcribe_status = samples.withUnsafeBufferPointer { pcm in
+          if let language {
+            return language.withCString { code in
+              params.language = code
+              guard !(shouldStop?() ?? false), !abortFlag.isRequested else {
+                return TRANSCRIBE_ERR_ABORTED
+              }
+              onInferenceEntered?()
+              return transcribe_run(session, pcm.baseAddress, count, &params)
+            }
+          }
+          params.language = nil
           guard !(shouldStop?() ?? false), !abortFlag.isRequested else {
             return TRANSCRIBE_ERR_ABORTED
           }
           onInferenceEntered?()
           return transcribe_run(session, pcm.baseAddress, count, &params)
         }
+        return Int32(status.rawValue)
+      },
+      copyResult: { completion in self.copyResult(session, completion: completion) })
+  }
+
+  /// #5414: `run`'s control flow around its three native steps, which are injected so the
+  /// default test lane exercises this exact code without a model (`TranscribeCppExecutorTests`).
+  /// Installs the progress hook of the model's family only when there is an observer and the
+  /// family has one (a refused install still throws, as before #5414); a family with no hook
+  /// decodes without progress. Statuses 0, 18 and 19 return the copied result with their
+  /// completion state; every other status, abort included, throws and copies nothing.
+  /// - Parameters:
+  ///   - installProgress: installs (non-nil user data) or clears (nil) `hook`; returns the raw
+  ///     native status.
+  ///   - decode: the native run; returns its raw status.
+  ///   - copyResult: copies the session's result, called only for a result-bearing status.
+  static func performRun(
+    capabilities: TranscribeCppModelCapabilities,
+    onProgress: ((Int64, Int64) -> Void)?,
+    installProgress: (TranscribeCppModelCapabilities.ProgressHook, UnsafeMutableRawPointer?) -> Int32,
+    decode: () -> Int32,
+    copyResult: (TranscribeCppCompletion) -> TranscribeCppRunResult
+  ) throws -> TranscribeCppRunResult {
+    let progressHook = onProgress == nil ? nil : capabilities.progressHook
+    let progressBox = progressHook == nil ? nil : onProgress.map(TranscribeCppProgressBox.init)
+    if let progressHook, let progressBox {
+      let installed = installProgress(
+        progressHook, Unmanaged.passUnretained(progressBox).toOpaque())
+      guard installed == TranscribeCppError.okStatus else {
+        throw TranscribeCppError(rawStatus: installed)
       }
-      params.language = nil
-      guard !(shouldStop?() ?? false), !abortFlag.isRequested else { return TRANSCRIBE_ERR_ABORTED }
-      onInferenceEntered?()
-      return transcribe_run(session, pcm.baseAddress, count, &params)
     }
-    guard let completion = TranscribeCppCompletion(status: status) else {
-      throw TranscribeCppError(status: status)
+    // The box must outlive the run: cleared here before it is released.
+    defer {
+      if let progressHook, progressBox != nil {
+        _ = installProgress(progressHook, nil)
+      }
+      withExtendedLifetime(progressBox) {}
     }
-    return copyResult(session, completion: completion)
+    let status = decode()
+    guard let completion = TranscribeCppCompletion(rawStatus: status) else {
+      throw TranscribeCppError(rawStatus: status)
+    }
+    return copyResult(completion)
   }
 
   // MARK: - Private
@@ -253,6 +284,7 @@ public struct TranscribeCppError: Error, Equatable, Sendable, CustomStringConver
     self.message = String(cString: transcribe_status_string(rawStatus))
   }
 
+  static var okStatus: Int32 { Int32(TRANSCRIBE_OK.rawValue) }
   static var abortedStatus: Int32 { Int32(TRANSCRIBE_ERR_ABORTED.rawValue) }
   static var outputTruncatedStatus: Int32 { Int32(TRANSCRIBE_ERR_OUTPUT_TRUNCATED.rawValue) }
   static var outputRepetitionStatus: Int32 { Int32(TRANSCRIBE_ERR_OUTPUT_REPETITION.rawValue) }
@@ -316,6 +348,10 @@ public struct TranscribeCppRunResult: Sendable, Equatable {
 
   /// #3801: lets the ASR module return a shortened copy of a native result
   /// (`WhisperSilentTailFilter`); the memberwise initializer is internal to this module.
+  /// #5414 known trap: `WhisperSilentTailFilter` rebuilds its copy without `completion`, so
+  /// that copy reads `.complete`. Harmless while every Whisper run passes
+  /// `requireComplete()` in `LiveWhisperExecutorDriver` first; #5414 pull request 4 (Cohere
+  /// dictation) owns carrying `completion` through before any partial result reaches it.
   package init(
     text: String, detectedLanguage: String?, segments: [TranscribeCppSegment],
     silentTailDropped: Int? = nil, completion: TranscribeCppCompletion = .complete
