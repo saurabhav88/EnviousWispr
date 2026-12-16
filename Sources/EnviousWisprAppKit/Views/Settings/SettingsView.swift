@@ -276,7 +276,7 @@ struct UnifiedWindowView: View {
       picked: { scope in
         switch scope {
         case .dictation: settings.selectedSpeechModel
-        case .meetings: SpeechModelID.defaultModel(of: settings.meetingTranscriptEngine.backendType)
+        case .meetings: settings.meetingTranscriptEngine.modelID
         }
       },
       installed: { model in library?.installedSnapshot(model: model) },
@@ -388,8 +388,7 @@ struct UnifiedWindowView: View {
       dictationEngineWhenVisitBegan = settings.selectedSpeechModel
     }
     if SpeechSetupScope.meetings.entered(from: before, to: navigationState) {
-      meetingEngineWhenVisitBegan = SpeechModelID.defaultModel(
-        of: settings.meetingTranscriptEngine.backendType)
+      meetingEngineWhenVisitBegan = settings.meetingTranscriptEngine.modelID
     }
   }
 

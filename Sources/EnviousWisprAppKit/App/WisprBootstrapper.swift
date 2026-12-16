@@ -3944,6 +3944,10 @@ package final class WisprBootstrapper {
       environment: .init(
         settings: settings, whisperSetup: whisper.setupService,
         isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false
+        },
+        installed: { [weak speechModels] in speechModels?.installedSnapshot(model: $0) },
+        requestDownload: { [weak speechModels] in
+          await speechModels?.requestDownload(model: $0) ?? .refused
         }))
     let meetingStartFlow = MeetingStartFlow(
       dependencies: .init(
@@ -4370,8 +4374,10 @@ package final class WisprBootstrapper {
       engineCoordinator?.poke(.setupStateChanged)
       modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
-    speechModels.onModelRemoved = { [weak engineCoordinator] model in
+    speechModels.onModelRemoved = {
+      [weak engineCoordinator, weak meetingTranscriptEngineRow] model in
       engineCoordinator?.personRemovedModel(model)
+      meetingTranscriptEngineRow?.personRemovedModel(model)
     }
     // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
     // stays loaded. The refusal is the library's own.

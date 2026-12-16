@@ -694,7 +694,8 @@ struct HistoryMeetingAfterView: View {
       {
         Text(
           verbatim: MeetingsCopy.fallbackNote(
-            used: used, requested: requested, reason: reason, language: nil)
+            used: used, requested: requested, reason: reason,
+            language: record.transcriptEngineFallbackLanguage)
         )
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
