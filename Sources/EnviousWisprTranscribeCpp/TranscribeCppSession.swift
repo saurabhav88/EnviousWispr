@@ -348,10 +348,7 @@ public struct TranscribeCppRunResult: Sendable, Equatable {
 
   /// #3801: lets the ASR module return a shortened copy of a native result
   /// (`WhisperSilentTailFilter`); the memberwise initializer is internal to this module.
-  /// #5414 known trap: `WhisperSilentTailFilter` rebuilds its copy without `completion`, so
-  /// that copy reads `.complete`. Harmless while every Whisper run passes
-  /// `requireComplete()` in `LiveWhisperExecutorDriver` first; #5414 pull request 4 (Cohere
-  /// dictation) owns carrying `completion` through before any partial result reaches it.
+  /// #5414: a copy of a run passes its `completion` on, or a shortened run reads complete.
   package init(
     text: String, detectedLanguage: String?, segments: [TranscribeCppSegment],
     silentTailDropped: Int? = nil, completion: TranscribeCppCompletion = .complete

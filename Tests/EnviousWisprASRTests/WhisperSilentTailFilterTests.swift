@@ -62,6 +62,16 @@ struct WhisperSilentTailFilterTests {
     #expect(result.detectedLanguage == "fr")
   }
 
+  @Test("#5414: a shortened copy of an incomplete run never reads as complete")
+  func completionSurvivesRemoval() {
+    let cut = TranscribeCppRunResult(
+      text: "Let's ship on Friday. Thank you.", detectedLanguage: "en",
+      segments: [Self.spoken, Self.segment(3000, 4000, "Thank you.")], completion: .repetition)
+    let (result, dropped) = Self.filter(cut, Self.speechThenPause)
+    #expect(dropped == 1)
+    #expect(result.completion == .repetition)
+  }
+
   @Test(
     "the after-end safeguard starts exactly 40 ms before the real end",
     arguments: [(Int64(3959), 0), (Int64(3960), 1)])

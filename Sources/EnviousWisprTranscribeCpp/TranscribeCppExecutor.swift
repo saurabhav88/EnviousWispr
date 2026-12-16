@@ -596,10 +596,6 @@ public actor TranscribeCppExecutor {
         return .loaded(opened)
       case .detect(_, let samples):
         guard let session else { return .failed(ExecutorError.modelUnavailable) }
-        // #5414: checked again on the native queue, never answered with a guess.
-        guard session.capabilities.detectsLanguage else {
-          return .failed(TranscribeCppCapabilityError.languageDetectionUnsupported)
-        }
         return .detected(try session.detectLanguage(samples: samples))
       case .transcribe(_, let samples, let language, let onProgress, let onInferenceEntered):
         guard let session else { return .failed(ExecutorError.modelUnavailable) }
