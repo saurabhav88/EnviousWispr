@@ -1062,7 +1062,18 @@ extension SpeechModelPage {
     let stillServes: Set<SpeechModelID> =
       installs[.parakeet] == .failed(.couldNotLoad, saved: nil)
         && delivery?.parakeetRowIsBackgroundUpgrade == true ? [.parakeet] : []
-    return (installs, savedBytes, unknown, library?.leftovers ?? [], stillServes)
+    let leftovers = offeredLeftovers(library?.leftovers ?? [], whisperState: whisper?.setupState)
+    return (installs, savedBytes, unknown, leftovers, stillServes)
+  }
+
+  /// The leftover files the list may offer to delete. Whisper's refresh reads `.checking` while
+  /// it asks delivery again, also during a download, and the row shows that as not downloaded;
+  /// files found then may be a transfer's own part, so the row offers no deletion (2.6.3 offered
+  /// none while checking either; #5414 final review).
+  static func offeredLeftovers(_ found: Set<SpeechModelID>, whisperState: WhisperSetupState?)
+    -> Set<SpeechModelID>
+  {
+    whisperState == .checking ? found.subtracting([.whisper]) : found
   }
 
   /// Parakeet's Try Again after it stopped loading: grants a new round of tries and loads it now

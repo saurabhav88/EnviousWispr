@@ -37,6 +37,14 @@ struct SpeechModelPageTests {
 
   // MARK: - Closed card
 
+  @Test("Whisper's files are not offered as leftovers while its state is being read again")
+  func noWhisperLeftoversWhileChecking() {
+    let found: Set<SpeechModelID> = [.whisper, .cohereSmall]
+    #expect(P.offeredLeftovers(found, whisperState: .checking) == [.cohereSmall])
+    #expect(P.offeredLeftovers(found, whisperState: .notDownloaded) == found)
+    #expect(P.offeredLeftovers(found, whisperState: nil) == found)
+  }
+
   @Test("the closed card names the model in use with Change, and no model with Choose")
   func closedCard() {
     let live = P.card(facts())
