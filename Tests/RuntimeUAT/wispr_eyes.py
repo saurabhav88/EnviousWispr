@@ -21,6 +21,7 @@ from instance_guard import (running_enviouswispr_instances,  # noqa: F401
                             _require_single_instance, run_guard_cases)
 # #2885: the DEBUG-only door. Hand a file to a running dev build without the screen.
 from import_door import resolve_pid, transcribe_file_backend  # noqa: F401,E402
+from local_speech import tts  # noqa: F401,E402
 # #3385: Settings navigation has ONE owner. `nav/check/look/verify/scan/switch_backend` and
 # every scenario driver route through it; its offline control is `settings_nav.py --self-test`.
 import settings_nav as _sn  # noqa: E402
@@ -33,9 +34,6 @@ from take_gate import CALLER_VERIFIES, CouldNotTell, SetupFailed, declare_target
 _pid = None
 _app = None
 _INPUT_WARN = True  # Play chime before CGEvent input (click/type/key)
-_TTS_PATH = "/tmp/wispr_eyes_tts.aiff"
-_OPENAI_TTS_PATH = "/tmp/wispr_eyes_tts.mp3"
-_OPENAI_KEY_FILE = os.path.expanduser("~/.enviouswispr-keys/openai-api-key")
 
 def _resolve_ptt_key():
     """Resolve the configured PTT key name, or raise `PTTBindingError`.
@@ -67,28 +65,6 @@ def _ptt_binding_diagnostic(pressed_key):
     except PTTBindingError as error:
         configured = f"configured binding unreadable: {error}"
     print(f"INSTRUMENT STATE: pressed={pressed_key}; {configured}")
-
-
-def tts(sentence="The quick brown fox jumps over the lazy dog", voice="echo", engine="openai"):
-    """Generate audio from text. engine='openai' (natural) or 'say' (local fallback). Returns file path."""
-    env_key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if engine == "openai" and (env_key or os.path.exists(_OPENAI_KEY_FILE)):
-        import urllib.request, json
-        key = env_key if env_key else open(_OPENAI_KEY_FILE).read().strip()
-        req = urllib.request.Request(
-            "https://api.openai.com/v1/audio/speech",
-            data=json.dumps({"model": "tts-1-hd", "input": sentence, "voice": voice}).encode(),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            with open(_OPENAI_TTS_PATH, "wb") as f:
-                f.write(resp.read())
-        print(f"TTS (openai/{voice}): \"{sentence}\" -> {_OPENAI_TTS_PATH}")
-        return _OPENAI_TTS_PATH
-    # Local fallback
-    subprocess.run(["say", "-v", "Evan (Enhanced)", "-o", _TTS_PATH, sentence], check=True, timeout=10)
-    print(f"TTS (say/Evan): \"{sentence}\" -> {_TTS_PATH}")
-    return _TTS_PATH
 
 
 def _audio_duration(path):
@@ -3226,7 +3202,7 @@ def test_ptt(key=None, audio=None, sentence=None, expect=None, timeout=30.0):
 
 
 def record_tts(sentence="The quick brown fox jumps over the lazy dog", key=None,
-               voice="echo", wait=10.0, focus_app=None, before_release=None, audio=None,
+               wait=10.0, focus_app=None, before_release=None, audio=None,
                until_terminal=False):
     """Generate TTS, hold PTT key, read raw ASR and polished output from app log.
 
@@ -3239,7 +3215,6 @@ def record_tts(sentence="The quick brown fox jumps over the lazy dog", key=None,
         key:      PTT key to hold. None (default) auto-detects from
                   EnviousWispr's UserDefaults `toggleKeyCode`. Override with
                   'rcmd', 'lcmd', 'lopt', 'ropt' to force a key.
-        voice:    OpenAI TTS voice (echo, alloy, fable, onyx, nova, shimmer).
         wait:     Seconds to wait after key release for pipeline to complete.
         focus_app: App to focus before recording (paste target). None to skip.
         before_release: Called once while the key is still held, immediately before its
@@ -3257,7 +3232,6 @@ def record_tts(sentence="The quick brown fox jumps over the lazy dog", key=None,
     Usage:
         record_tts()
         record_tts("Is there any hardware cost to keep the harness")
-        record_tts("Deploy envious whisper now", voice="nova")
 
         # Batch test
         for s in ["sentence one", "sentence two"]:
@@ -3284,7 +3258,7 @@ def record_tts(sentence="The quick brown fox jumps over the lazy dog", key=None,
         time.sleep(0.5)
 
     # Generate TTS, or play the caller's own recording (#4047: replayed saved dictations)
-    audio_path = audio or tts(sentence, voice=voice)
+    audio_path = audio or tts(sentence)
 
     # Get audio duration
     audio_dur = _audio_duration(audio_path) or 3.0

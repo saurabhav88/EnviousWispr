@@ -214,7 +214,7 @@ else
   trap cleanup_log_capture EXIT
   sleep 1
 
-  echo "==> Running 10-clip corpus through wispr_eyes (OpenAI TTS)"
+  echo "==> Running 10-clip corpus through wispr_eyes (Mac voice for English, Azure for the rest)"
   RUN_DIR="$RUN_DIR" python3 - <<'PY'
 import os
 import sys
@@ -222,6 +222,8 @@ from pathlib import Path
 
 root = Path.cwd()
 sys.path.insert(0, str(root / "Tests" / "RuntimeUAT"))
+sys.path.insert(0, str(root / "scripts/eval"))
+from tts_corpus import synth
 import wispr_eyes
 from dev_control import Boundaries
 
@@ -257,10 +259,20 @@ corpus = [
     ("normal", "en", "can we reschedule the pediatrician appointment to next Thursday afternoon", "appointment"),
 ]
 
+# An English voice would corrupt language identification. Run through `get-key launch`.
+AZURE_VOICES = {"es": "es-ES-ElviraNeural", "ja": "ja-JP-NanamiNeural", "hi": "hi-IN-SwaraNeural"}
+if not (os.environ.get("AZURE_SPEECH_KEY") and os.environ.get("AZURE_SPEECH_REGION")):
+    raise SystemExit("AZURE_SPEECH_KEY / AZURE_SPEECH_REGION not set")
+
 failures = []
 for index, (kind, lang, sentence, expect) in enumerate(corpus, start=1):
     print(f"clip {index}/10 kind={kind} lang={lang}")
-    audio_path = wispr_eyes.tts(sentence, voice="echo", engine="openai")
+    if lang == "en":
+        audio_path = wispr_eyes.tts(sentence)
+    else:
+        audio_path = str(Path(os.environ["RUN_DIR"]) / f"{index:02d}.wav")
+        synth(sentence, Path(audio_path), "azure", "", AZURE_VOICES[lang],
+              os.environ["AZURE_SPEECH_KEY"].strip(), os.environ["AZURE_SPEECH_REGION"].strip())
     ok = wispr_eyes.test_recording(audio=audio_path, expect=expect, timeout=45.0)
     if not ok:
         failures.append(f"{index:02d}-{kind}-{lang}")

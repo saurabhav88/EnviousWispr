@@ -12,7 +12,7 @@ still be a question (contains '?' or preserves interrogative structure), and
 must not collapse into a declarative answer.
 
 Usage:
-    python3 test/overpolish-eval.py generate    # Generate TTS audio (once)
+    python3 test/overpolish-eval.py generate    # Once; needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION
     python3 test/overpolish-eval.py run         # Run full assessment
     python3 test/overpolish-eval.py run --ids 1-10  # Run subset
     python3 test/overpolish-eval.py report      # Print last results
@@ -25,15 +25,15 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from tts_corpus import synth
+
 PROJ_ROOT = Path(__file__).parent.parent.parent
-AUDIO_DIR = Path("/tmp/overpolish-eval-audio")
 LOG_PATH = os.path.expanduser("~/Library/Logs/EnviousWispr/app.log")
 RESULTS_DIR = PROJ_ROOT / "benchmark-results" / "overpolish-eval"
+AUDIO_DIR = RESULTS_DIR / "audio"  # kept between runs; /tmp loses the pinned clips
+TTS_VOICE = "en-US-AvaNeural"  # the default corpus voice in tts_corpus.py
 POST_RELEASE_WAIT = 3  # seconds after PTT release to let pipeline finish
 
-TTS_MODEL = "tts-1-hd"
-TTS_VOICE = "echo"
-OPENAI_KEY_PATH = os.path.expanduser("~/.enviouswispr-keys/openai-api-key")
 
 # ────────────────────────────────────────────────────────────────
 # CORPUS: 30 questions across 6 categories
@@ -210,44 +210,17 @@ CORPUS = [
 ]
 
 
-def get_openai_key():
-    with open(OPENAI_KEY_PATH) as f:
-        return f.read().strip()
-
-
-def generate_tts(text, output_path):
-    """Generate TTS audio via OpenAI API."""
-    import urllib.request
-    key = get_openai_key()
-    payload = json.dumps({
-        "model": TTS_MODEL,
-        "voice": TTS_VOICE,
-        "input": text,
-        "response_format": "mp3"
-    }).encode()
-    req = urllib.request.Request(
-        "https://api.openai.com/v1/audio/speech",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json"
-        }
-    )
-    with urllib.request.urlopen(req) as resp:
-        with open(output_path, "wb") as f:
-            f.write(resp.read())
-
-
 def generate_audio():
     """Generate TTS audio files for all corpus entries."""
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     generated = 0
     for entry in CORPUS:
-        path = AUDIO_DIR / f"{entry['id']:03d}.mp3"
+        path = AUDIO_DIR / f"{entry['id']:03d}.wav"
         if path.exists():
             continue
         print(f"  Generating #{entry['id']:02d}: {entry['text'][:60]}...")
-        generate_tts(entry["text"], str(path))
+        synth(entry["text"], path, "azure", "", TTS_VOICE,
+              os.environ["AZURE_SPEECH_KEY"].strip(), os.environ["AZURE_SPEECH_REGION"].strip())
         generated += 1
         time.sleep(0.3)
     print(f"Generated {generated} new audio files ({len(CORPUS)} total in {AUDIO_DIR})")
@@ -441,7 +414,7 @@ def run_assessment(ids=None):
 
     for idx, entry in enumerate(entries):
         eid = entry["id"]
-        audio_path = AUDIO_DIR / f"{eid:03d}.mp3"
+        audio_path = AUDIO_DIR / f"{eid:03d}.wav"
 
         if not audio_path.exists():
             print(f"  SKIP #{eid}: audio file missing. Run 'generate' first.")

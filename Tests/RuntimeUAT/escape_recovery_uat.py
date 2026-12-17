@@ -637,7 +637,7 @@ def dictate_then_cancel(base):
     #
     # Checked in both directions: the clip must exist and be big enough to be
     # speech rather than a header, and playback must exit cleanly.
-    clip = w.tts(SENTENCE, engine="say")
+    clip = w.tts(SENTENCE)
     size = os.path.getsize(clip) if os.path.exists(clip) else 0
     if size < 8192:
         raise Aborted(f"the speech clip is missing or too small to be speech ({size} bytes at {clip})")
