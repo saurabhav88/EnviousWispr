@@ -331,9 +331,9 @@ enum ManifestFixture {
 /// `canonical_digest` and are reproduced by the Swift loader below.
 @Suite(.tags(.driftGuard)) struct CohereGGUFManifestTests {
   static let largeGoldenDigest =
-    "42c18aa4376e8ac303b64686e30450de6c5a92d4fe1c0199aa5c46a8c2ffe892"
+    "0af92eb6b0ba41376cde080de5a2ae2b786ecc8621f999a1fc540e045eda6746"
   static let smallGoldenDigest =
-    "aa65420ece1d3fe106a558b144efdd85cc5d44bee6639ca967f13fafe2934d19"
+    "8777f9947a67de20091efc20a455e8b1a453fa85c14d9104c931567478bc5c7a"
 
   static func load(_ name: String) throws -> (manifest: DeliveryManifest, data: Data) {
     let data = try Data(
