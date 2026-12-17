@@ -431,6 +431,20 @@ struct ModelDeliveryHomeTests {
     }
   }
 
+  /// The model table's Try Again on "Speech model couldn't load." runs 2.6.3's retry.
+  @Test("the model table's Try Again grants a cycle and warms Parakeet once; other models never")
+  func tableRetryLoad() async throws {
+    let fixture = try ParakeetHomeFixture.make()
+    let (home, _) = try await Self.upgradeHome(fixture)
+    var warms = 0
+    home.warmParakeetAfterExplicitRetry = { warms += 1 }
+    #expect(SpeechModelPage.retryLoad(.whisper, delivery: home) == nil)
+    #expect(SpeechModelPage.retryLoad(.cohereLarge, delivery: home) == nil)
+    let warm = SpeechModelPage.retryLoad(.parakeet, delivery: home)
+    _ = try await Self.awaitBounded(warm)
+    #expect(warms == 1)
+  }
+
   @Test("a policy change Settings must re-read bumps the presentation revision")
   func presentationRevisionFollowsThePolicy() async throws {
     let fixture = try ParakeetHomeFixture.make()

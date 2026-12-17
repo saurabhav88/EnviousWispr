@@ -5,7 +5,8 @@ import SwiftUI
 
 /// Speech pick/Compare's facts and choice rules (#4528 D2, plan M76; #5414 four models). Every
 /// fact comes from an existing owner: the flow's recommendation, `LanguageLockOptions` for
-/// language support and `SpeechModelTable` for names, strengths, sizes, accuracy and wait times.
+/// language support and `SpeechModelTable` for names, strengths, sizes, wait times and the
+/// columns every model list shares.
 enum SetupSpeech {
   /// The models Setup offers, in list order.
   static var models: [SpeechModelID] { SpeechModelTable.rows().map(\.model) }
@@ -60,14 +61,6 @@ enum SetupSpeech {
     return LanguageCatalog.entry(for: code).nameInSentence
   }
 
-  /// The language the numbers are for: the locked language, or on Automatic the Mac's.
-  static func numbersLanguage(_ language: LanguageMode?, macLanguage: String) -> String {
-    guard case .locked(let code)? = language else {
-      return SpeechModelTable.numbersLanguage(locked: nil, macLanguage: macLanguage)
-    }
-    return SpeechModelTable.numbersLanguage(locked: code, macLanguage: macLanguage)
-  }
-
   /// Memory from which Cohere Large runs comfortably: the second Setup rules file suggests Large
   /// only at `memoryAtLeastGiB: 16` (decision 4 of #5414); below it Large stays choosable with
   /// "May slow down this Mac".
@@ -96,17 +89,21 @@ enum SetupSpeech {
     let recommended: Bool
     /// Shown under the name instead of the strength; never on the recommended row.
     let note: RowNote?
-    /// nil hides the numbers (a disabled row).
-    let numbers: SpeechModelTable.Numbers?
+    /// The values under `compareColumns`; empty for a disabled row.
+    let cells: [SpeechModelTable.Column: SpeechModelTable.Cell]
 
     var id: SpeechModelID { model }
   }
 
-  /// Compare's rows in list order. Numbers and the best marks count only the enabled rows.
+  /// Compare's columns: the model table's, in its order and words, without Size. The 460-point
+  /// window leaves the names too little room for three columns in German and Spanish
+  /// (`SetupSpeechScreenLayoutTests`); the pick card above names the size instead.
+  static let compareColumns: [SpeechModelTable.Column] = [.time, .languages]
+
+  /// Compare's rows in list order. Values and the best marks count only the enabled rows.
   static func compareRows(
     models: [SpeechModelID], recommended: SpeechModelID, language: LanguageMode?,
-    numbersLanguage: String, parakeetModel: String, memoryGiB: Int,
-    fits: ((SpeechModelID) -> Bool)?
+    parakeetModel: String, memoryGiB: Int, fits: ((SpeechModelID) -> Bool)?
   ) -> [CompareRow] {
     let notes: [SpeechModelID: RowNote?] = Dictionary(
       uniqueKeysWithValues: models.map { model in
@@ -129,14 +126,15 @@ enum SetupSpeech {
       }
     }
     let enabledRows = models.filter(enabled).map { row($0, parakeetModel: parakeetModel) }
-    let numbers = SpeechModelTable.numbers(language: numbersLanguage, rows: enabledRows)
+    let cells = SpeechModelTable.cells(
+      enabledRows, time: .wait, timed: Set(enabledRows.map(\.model)))
     return models.map { model in
       let isEnabled = enabled(model)
       let isRecommended = isEnabled && model == recommended
       return CompareRow(
         model: model, enabled: isEnabled, recommended: isRecommended,
         note: isRecommended ? nil : (notes[model] ?? nil),
-        numbers: isEnabled ? numbers[model] : nil)
+        cells: isEnabled ? cells[model] ?? [:] : [:])
     }
   }
 

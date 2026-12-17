@@ -109,6 +109,12 @@ public final class DeliveredModelHandle {
     await controller.hasStagedPartials(registration)
   }
 
+  /// #5414: bytes of this model remain on disk although it is not installed (a removal or
+  /// download that stopped part way), so Remove a model offers to delete them.
+  public func hasLeftoverBytes() async -> Bool {
+    await controller.hasLeftoverBytes(registration)
+  }
+
   /// 2c: the user's explicit Remove — marker + files + staging via the shared
   /// primitive. Kill-switch gated like every delivery mutation (EG-1 §16.6
   /// precedent: the flag stands down the WHOLE delivery layer, deletions

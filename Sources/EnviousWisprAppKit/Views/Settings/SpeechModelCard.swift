@@ -157,67 +157,37 @@ struct SpeechModelCard: View {
       .padding(.horizontal, SettingsLayout.rowPaddingH)
       .padding(.vertical, SettingsLayout.rowPaddingV)
 
-      if mode == .choose && facts.place == .dictation {
-        // #5414: Dictation's own table (founder's pictures, 2026-12-17); EnviousMeet and
-        // Remove a model keep the shared list.
-        SpeechModelPickTable(
-          items: SpeechModelPage.items(facts, mode: mode),
-          actions: SpeechModelChoice.Actions(
-            use: { press(.use, $0) }, download: { press(.download, $0) },
-            pause: { press(.pause, $0) }, resume: { press(.resume, $0) },
-            tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
-            selectInUse: close,
-            removeAModel: canRemove ? enterRemove : nil),
-          mapID: { $0.settingsMapID }, times: .wait
-        ) {
-          tableFooter(footer, note: SpeechModelChoice.Times.wait.note)
-        }
-      } else {
-        SpeechModelChoiceList(
-          items: SpeechModelPage.items(facts, mode: mode), mode: mode,
-          numbersLanguage: mode == .choose ? SpeechModelPage.numbersLanguage(facts) : nil,
-          actions: SpeechModelChoice.Actions(
-            use: { press(.use, $0) }, download: { press(.download, $0) },
-            pause: { press(.pause, $0) }, resume: { press(.resume, $0) },
-            tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
-            selectInUse: close,
-            removeAModel: canRemove ? enterRemove : nil),
-          mapID: facts.place == .meetings ? nil : { $0.settingsMapID },
-          times: facts.place == .meetings ? .meeting : .wait
-        ) {
-          if mode == .choose { footerRow(footer) }
-        }
+      SpeechModelPickTable(
+        items: SpeechModelPage.items(facts, mode: mode), mode: mode,
+        actions: SpeechModelChoice.Actions(
+          use: { press(.use, $0) }, download: { press(.download, $0) },
+          pause: { press(.pause, $0) }, resume: { press(.resume, $0) },
+          tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
+          removeLeftovers: { press(.removeLeftovers, $0) },
+          selectInUse: close,
+          removeAModel: canRemove ? enterRemove : nil),
+        mapID: facts.place == .meetings ? nil : { $0.settingsMapID },
+        time: SpeechModelPage.time(facts)
+      ) {
+        usedOnThisMac(footer)
       }
     }
   }
 
-  /// The table's last line: the wait note on the left, what the models take on this Mac and
-  /// "Remove a model" on the right, on one line when both fit.
-  private func tableFooter(_ footer: SpeechModelPage.Footer, note: LocalizedStringResource)
-    -> some View
-  {
-    VStack(alignment: .leading, spacing: 0) {
-      Divider().overlay(Color.stDivider)
-      OneLineOrStacked(spacing: DesignSpacing.xxl, lineSpacing: DesignSpacing.sm) {
-        Text(note)
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: DesignSpacing.xl) {
-          Text(verbatim: footer.text)
-            .font(.stHelper)
-            .foregroundStyle(Color.stTextSecondary)
-          if footer.offersRemove {
-            Rectangle().fill(Color.stDivider).frame(width: 1, height: 14)
-              .accessibilityHidden(true)
-            removeAModelLink
-          }
-        }
-        .fixedSize()
+  /// The right of the line under the table: what the models take on this Mac and "Remove a
+  /// model".
+  private func usedOnThisMac(_ footer: SpeechModelPage.Footer) -> some View {
+    HStack(spacing: DesignSpacing.xl) {
+      Text(verbatim: footer.text)
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
+      if footer.offersRemove {
+        Rectangle().fill(Color.stDivider).frame(width: 1, height: 14)
+          .accessibilityHidden(true)
+        removeAModelLink
       }
-      .padding(.horizontal, SettingsLayout.rowPaddingH)
-      .padding(.vertical, SettingsLayout.rowPaddingV)
     }
+    .fixedSize()
   }
 
   private var removeAModelLink: some View {
@@ -231,68 +201,35 @@ struct SpeechModelCard: View {
     .settingsArrivalFocusControl()
     .modifier(CardRegistration(part: .removeAModel, place: facts.place))
   }
-
-  private func footerRow(_ footer: SpeechModelPage.Footer) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Divider().overlay(Color.stDivider)
-      HStack(spacing: 12) {
-        Text(verbatim: footer.text)
-          .font(.stRowHelper)
-          .foregroundStyle(Color.stTextSecondary)
-        Spacer(minLength: 8)
-        if footer.offersRemove { removeAModelLink }
-      }
-      .padding(.horizontal, SettingsLayout.rowPaddingH)
-      .padding(.vertical, SettingsLayout.rowPaddingV)
-    }
-  }
 }
 
-/// Two views on one line, the first at the leading edge and the second at the trailing edge,
-/// when both fit at their natural widths; else the second goes under the first.
-private struct OneLineOrStacked: Layout {
-  var spacing: CGFloat
-  var lineSpacing: CGFloat
-
-  private func fitsOneLine(_ width: CGFloat?, _ sizes: [CGSize]) -> Bool {
-    guard let width else { return true }
-    return sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(sizes.count - 1, 0)) <= width
-  }
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-    if fitsOneLine(proposal.width, ideal) {
-      let width = proposal.width ?? ideal.map(\.width).reduce(spacing, +)
-      return CGSize(width: width, height: ideal.map(\.height).max() ?? 0)
-    }
-    let width = proposal.width ?? 0
-    let heights = subviews.map {
-      $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-    }
-    return CGSize(
-      width: width,
-      height: heights.reduce(0, +) + lineSpacing * CGFloat(max(heights.count - 1, 0)))
-  }
-
-  func placeSubviews(
-    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+/// #5414: how a page that hosts the card scrolls when it opens, closes or changes mode, the same
+/// on Dictation Settings and EnviousMeet (`SpeechModelPage.pageScroll`). The page marks its
+/// section (heading, note and card) and its heading with these ids.
+@MainActor
+enum SpeechModelCardScroll {
+  static func apply(
+    _ scroll: SpeechModelPage.PageScroll, reader: ScrollViewProxy?, sectionID: String,
+    headingID: String, reduceMotion: Bool
   ) {
-    let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
-    if fitsOneLine(bounds.width, ideal) {
-      for (index, subview) in subviews.enumerated() {
-        let x = index == 0 ? bounds.minX : bounds.maxX - ideal[index].width
-        subview.place(
-          at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
-          proposal: ProposedViewSize(ideal[index]))
+    guard let reader else { return }
+    // A nil anchor scrolls the least amount that shows the view, so nothing moves when it is
+    // already in view. Opening from the card never scrolls: an anchored scroll here pulled the
+    // heading out of view and slid the rows under the pointer (#5414 design review).
+    switch scroll {
+    case .stay:
+      break
+    case .revealHeading:
+      // Not animated: the rows are pressable as soon as they show.
+      reader.scrollTo(headingID, anchor: nil)
+    case .revealSection:
+      if reduceMotion {
+        reader.scrollTo(sectionID, anchor: nil)
+      } else {
+        withAnimation(.easeInOut(duration: 0.2)) {
+          reader.scrollTo(sectionID, anchor: nil)
+        }
       }
-      return
-    }
-    var y = bounds.minY
-    for subview in subviews {
-      let proposal = ProposedViewSize(width: bounds.width, height: nil)
-      let height = subview.sizeThatFits(proposal).height
-      subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: proposal)
-      y += height + lineSpacing
     }
   }
 }

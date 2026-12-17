@@ -183,7 +183,10 @@ final class EngineCoordinator {
   private(set) var acceptedAnyway: AcceptedAnyway?
 
   /// #5414: a held pick that finished but does not know the language chosen since, so it was not
-  /// used. The Speech model page says so until the person picks again or closes the note.
+  /// used. The Speech model page says so while it is true: until the person picks a model,
+  /// chooses a language it knows or removes it (`SpeechModelPage.languageNote`). No close button:
+  /// it states a fact about the person's own pick that stays true until then, and hiding it
+  /// would leave the unusable pick unexplained.
   private(set) var pickDroppedForLanguage: SpeechModelID?
 
   // MARK: - Wiring
@@ -324,11 +327,6 @@ final class EngineCoordinator {
   /// The person removed a model: a later download of it is a new choice and asks again.
   func personRemovedModel(_ model: SpeechModelID) {
     if acceptedAnyway?.model == model { acceptedAnyway = nil }
-  }
-
-  /// The person closed the "ready, but it does not know" note.
-  func dismissLanguageNote() {
-    pickDroppedForLanguage = nil
   }
 
   private func dropHeldPick() {

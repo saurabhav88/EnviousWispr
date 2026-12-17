@@ -416,11 +416,20 @@ final class SpeechModelLibrary {
     return removed
   }
 
-  /// #4578: reads whether either engine's bytes remain without an install (launch, and each
-  /// time a Settings engine row's install line changes).
+  /// #4578: reads whether any model's bytes remain without an install (launch, and each time
+  /// Remove a model opens).
   func refreshLeftovers() async {
     parakeetHasLeftovers = await modelDelivery.parakeetHasLeftovers()
     whisperHasLeftovers = await modelDelivery.whisperHasLeftovers()
+    await cohere.refreshLeftovers()
+  }
+
+  /// The models whose files remain on this Mac without an install, as last read.
+  var leftovers: Set<SpeechModelID> {
+    var models = cohere.leftovers
+    if parakeetHasLeftovers { models.insert(.parakeet) }
+    if whisperHasLeftovers { models.insert(.whisper) }
+    return models
   }
 
   /// The Whisper setup service's Remove action over `library`, held weakly. nil is success, so a

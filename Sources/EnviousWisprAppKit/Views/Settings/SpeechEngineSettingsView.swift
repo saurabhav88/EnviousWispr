@@ -87,7 +87,8 @@ struct SpeechEngineSettingsView: View {
       acceptedAnyway: engineCoordinator?.acceptedAnyway,
       lastDownloadPick: lastDownloadPick, languageNote: engineCoordinator?.pickDroppedForLanguage,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
-      meetingModel: settings.meetingTranscriptEngine.modelID)
+      meetingModel: settings.meetingTranscriptEngine.modelID, leftovers: live.leftovers,
+      stillServes: live.stillServes)
   }
 
   // MARK: - Steps
@@ -97,24 +98,10 @@ struct SpeechEngineSettingsView: View {
     _ new: SpeechModelCard.Shown, reader: ScrollViewProxy, fromCard: Bool = true
   ) {
     shown = new
-    // A nil anchor scrolls the least amount that shows the view, so nothing moves when it is
-    // already in view. Opening from the card never scrolls: an anchored scroll here pulled the
-    // heading out of view and slid the rows under the pointer (#5414 design review).
-    switch SpeechModelPage.pageScroll(to: new, fromCard: fromCard) {
-    case .stay:
-      break
-    case .revealHeading:
-      // Not animated: the rows are pressable as soon as they show.
-      reader.scrollTo(Self.headingScrollID, anchor: nil)
-    case .revealSection:
-      if reduceMotion {
-        reader.scrollTo(Self.sectionScrollID, anchor: nil)
-      } else {
-        withAnimation(.easeInOut(duration: 0.2)) {
-          reader.scrollTo(Self.sectionScrollID, anchor: nil)
-        }
-      }
-    }
+    SpeechModelCardScroll.apply(
+      SpeechModelPage.pageScroll(to: new, fromCard: fromCard), reader: reader,
+      sectionID: Self.sectionScrollID, headingID: Self.headingScrollID,
+      reduceMotion: reduceMotion)
   }
 
   private func run(_ step: SpeechModelPage.Step, reader: ScrollViewProxy) {
@@ -145,8 +132,10 @@ struct SpeechEngineSettingsView: View {
       }
     case .pause(let model):
       library?.cancelDownload(model: model)
-    case .remove(let model):
+    case .remove(let model), .removeLeftovers(let model):
       SpeechModelPage.remove(model, library: library, whisper: setup.whisperSetup)
+    case .retryLoad(let model):
+      SpeechModelPage.retryLoad(model, delivery: modelDelivery)
     case .close:
       setShown(.closed, reader: reader)
     }
@@ -159,6 +148,8 @@ struct SpeechEngineSettingsView: View {
           languageSheet(reader: reader)
         }
         .speechModelDialog($dialog, facts: { facts }, run: { run($0, reader: reader) })
+        // Leftover files are a disk fact: read again whenever the list opens or closes.
+        .task(id: shown) { await library?.refreshLeftovers() }
     }
   }
 

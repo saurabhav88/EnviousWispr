@@ -11,11 +11,14 @@ import SwiftUI
 /// never drops a download and nothing here keeps a setting of its own.
 struct MeetingModelsTab: View {
   var body: some View {
-    SettingsContentView {
-      VStack(alignment: .leading, spacing: 20) {
-        MeetingLiveWordsCard()
-        MeetingTranscriptEngineCard()
-        MeetingSpeakerLabelsCard()
+    // The page's scroll, for the model card (`SpeechModelCardScroll`).
+    ScrollViewReader { reader in
+      SettingsContentView {
+        VStack(alignment: .leading, spacing: 20) {
+          MeetingLiveWordsCard()
+          MeetingTranscriptEngineCard(reader: reader)
+          MeetingSpeakerLabelsCard()
+        }
       }
     }
   }
@@ -822,13 +825,20 @@ struct MeetingTranscriptEngineCard: View {
   @Environment(SpeechModelLibrary.self) private var library: SpeechModelLibrary?
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.settingsNavigate) private var navigate
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var shown: SpeechModelCard.Shown
   @State private var dialog: SpeechModelPage.Dialog?
   /// A download was pressed while a meeting records or processes.
   @State private var downloadWaitsForMeeting = false
+  /// The page's scroll, so the card behaves as Dictation Settings' does. Nil: nothing scrolls.
+  private let reader: ScrollViewProxy?
+  /// The After the call section (heading and card) and its heading, for `setShown`.
+  private static let sectionScrollID = "meeting-speech-model-section"
+  private static let headingScrollID = "meeting-speech-model-heading"
 
-  init(shown: SpeechModelCard.Shown = .closed) {
+  init(shown: SpeechModelCard.Shown = .closed, reader: ScrollViewProxy? = nil) {
     _shown = State(initialValue: shown)
+    self.reader = reader
   }
 
   var body: some View {
@@ -838,11 +848,12 @@ struct MeetingTranscriptEngineCard: View {
         BrandedSectionHeader(
           title: String(localized: MeetingTranscriptionCopy.afterTheCall),
           note: SpeechModelPage.MeetingCopy.changesApply)
+        .id(Self.headingScrollID)
         SpeechModelCard(
           facts: facts, shown: shown, notices: notices,
-          open: { shown = .open(.choose) },
-          close: { shown = shown == .open(.remove) ? .open(.choose) : .closed },
-          enterRemove: { shown = .open(.remove) },
+          open: { setShown(.open(.choose)) },
+          close: { setShown(shown == .open(.remove) ? .open(.choose) : .closed) },
+          enterRemove: { setShown(.open(.remove)) },
           press: { action, pressed in run(SpeechModelPage.press(action, on: pressed, facts)) },
           note: SpeechModelPage.twoModelsNote(dictation: model.engineMismatch, facts).map { text in
             SpeechModelCard.Note(text: text, button: MeetingsCopy.turnsOffDictationTitle) {
@@ -850,13 +861,17 @@ struct MeetingTranscriptEngineCard: View {
             }
           })
       }
+      .id(Self.sectionScrollID)
       BrandedSection {
         MeetingTranscriptLanguageRow(
-          models: SpeechModelPage.languageModels(facts), seeModels: { shown = .open(.choose) })
+          models: SpeechModelPage.languageModels(facts),
+          seeModels: { setShown(.open(.choose), fromCard: false) })
       }
     }
     .speechModelDialog($dialog, facts: { self.facts }, run: run)
     .task { await model.appear() }
+    // Leftover files are a disk fact: read again whenever the list opens or closes.
+    .task(id: shown) { await library?.refreshLeftovers() }
   }
 
   private var facts: SpeechModelPage.Facts {
@@ -875,7 +890,8 @@ struct MeetingTranscriptEngineCard: View {
       heldPick: model.heldPick, acceptedAnyway: model.acceptedAnyway,
       lastDownloadPick: model.lastDownloadPick, languageNote: model.languageNote,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
-      meetingModel: model.selectedEngine.modelID, dictationModel: settings.selectedSpeechModel)
+      meetingModel: model.selectedEngine.modelID, dictationModel: settings.selectedSpeechModel,
+      leftovers: live.leftovers, stillServes: live.stillServes)
   }
 
   private var notices: [String] {
@@ -886,25 +902,36 @@ struct MeetingTranscriptEngineCard: View {
     return notices
   }
 
+  /// `fromCard`: false when something outside the card opens the list (`PageScroll`).
+  private func setShown(_ new: SpeechModelCard.Shown, fromCard: Bool = true) {
+    shown = new
+    SpeechModelCardScroll.apply(
+      SpeechModelPage.pageScroll(to: new, fromCard: fromCard), reader: reader,
+      sectionID: Self.sectionScrollID, headingID: Self.headingScrollID,
+      reduceMotion: reduceMotion)
+  }
+
   private func run(_ step: SpeechModelPage.Step) {
     switch step {
     case .ask(let next):
       dialog = next
     case .use(let picked):
       model.select(MeetingEngineChoice(picked))
-      shown = .closed
+      setShown(.closed)
     case .useWithAutomatic(let picked):
       model.use(picked, language: .auto)
-      shown = .closed
+      setShown(.closed)
     case .download(let picked, let anyway):
       downloadWaitsForMeeting = model.isMeetingActive
       Task { await model.useAfterDownload(picked, anyway: anyway) }
     case .pause(let picked):
       library?.cancelDownload(model: picked)
-    case .remove(let picked):
+    case .remove(let picked), .removeLeftovers(let picked):
       SpeechModelPage.remove(picked, library: library, whisper: setup.whisperSetup)
+    case .retryLoad(let picked):
+      SpeechModelPage.retryLoad(picked, delivery: modelDelivery)
     case .close:
-      shown = .closed
+      setShown(.closed)
     }
   }
 }

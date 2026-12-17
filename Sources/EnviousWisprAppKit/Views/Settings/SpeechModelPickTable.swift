@@ -1,223 +1,6 @@
 import EnviousWisprCore
 import SwiftUI
 
-/// #5414: what the open model table on Dictation Settings > Engine shows, apart from its view:
-/// each row's radio, its one right-hand control, its columns and their best values, and the
-/// column sizes at one width. Founder's pictures (2026-12-17): a table with Wait time,
-/// Languages and Size columns, no Accuracy, the model in use tinted and outlined.
-///
-/// Transcribe a File and EnviousMeet keep `SpeechModelChoiceList`.
-enum SpeechModelPick {
-  typealias Install = SpeechModelChoice.Install
-  typealias Item = SpeechModelChoice.Item
-  typealias Action = SpeechModelChoice.Action
-
-  /// What stands in the radio's place.
-  enum Lead: Sendable, Equatable {
-    /// On this Mac (or arriving): a radio, filled for the model in use.
-    case radio(selected: Bool)
-    /// Not on this Mac: the download mark.
-    case download
-  }
-
-  /// The one thing at a row's right.
-  enum Right: Sendable, Equatable {
-    case nothing
-    case button(Action)
-    /// Progress text, bar and the stop button (which pauses: the part stays on this Mac).
-    case progress(percent: Int)
-  }
-
-  static func lead(for install: Install) -> Lead {
-    switch install {
-    case .inUse: .radio(selected: true)
-    case .ready, .downloading: .radio(selected: false)
-    case .notDownloaded, .paused, .failed: .download
-    }
-  }
-
-  static func right(for install: Install) -> Right {
-    switch install {
-    case .ready, .inUse: .nothing
-    case .downloading(let percent): .progress(percent: percent)
-    case .notDownloaded, .paused, .failed:
-      if case .button(let action) = SpeechModelChoice.trailing(for: install, mode: .choose) {
-        .button(action)
-      } else {
-        .nothing
-      }
-    }
-  }
-
-  /// What a press anywhere on the row does: the same step as the row's button, Use for a model
-  /// on this Mac, nothing while it downloads (its stop button is separate). Nil for the model in
-  /// use, which closes the table instead.
-  static func rowAction(for install: Install) -> Action? {
-    switch install {
-    case .ready: .use
-    case .inUse, .downloading: nil
-    case .notDownloaded, .paused, .failed:
-      if case .button(let action) = right(for: install) { action } else { nil }
-    }
-  }
-
-  /// Whether some row needs the right-hand column.
-  static func needsRight(_ items: [Item]) -> Bool {
-    items.contains { right(for: $0.install) != .nothing }
-  }
-
-  /// The line under the name: a warning or a download's state, else nil and the strength shows.
-  /// A download in progress says so at the right, so the line keeps the strength or a warning.
-  static func status(for item: Item, offersRemoveAModel: Bool) -> SpeechModelChoice.Status? {
-    if case .downloading = item.install {
-      let resting = Item(row: item.row, install: .ready, warning: item.warning)
-      return SpeechModelChoice.status(for: resting, mode: .choose)
-    }
-    return SpeechModelChoice.status(
-      for: item, mode: .choose, offersRemoveAModel: offersRemoveAModel)
-  }
-
-  /// "25", "14", "99+": the Languages column.
-  static func languagesText(_ row: SpeechModelTable.Row) -> String {
-    guard let codes = row.languageCodes else { return "99+" }
-    return codes.count.formatted()
-  }
-
-  /// The best value in each column, in green: the shortest wait, the most languages, the
-  /// smallest download. One row per column at most, only when at least two rows have a value;
-  /// a tie goes to the first row in list order.
-  struct Bests: Sendable, Equatable {
-    var wait: SpeechModelID?
-    var languages: SpeechModelID?
-    var size: SpeechModelID?
-  }
-
-  static func bests(_ items: [Item]) -> Bests {
-    func first<V: Comparable>(_ values: [(SpeechModelID, V)], best: ([V]) -> V?) -> SpeechModelID? {
-      guard values.count > 1, let target = best(values.map(\.1)) else { return nil }
-      return values.first { $0.1 == target }?.0
-    }
-    let languages = items.map { ($0.id, $0.row.languageCodes?.count ?? Int.max) }
-    let sizes = items.map { ($0.id, $0.row.downloadBytes) }
-    return Bests(
-      wait: items.first { $0.numbers?.isBestWait == true }?.id,
-      languages: first(languages) { $0.max() },
-      size: first(sizes) { $0.min() })
-  }
-
-  /// What VoiceOver reads as a row's value after its name: its line, the language count and
-  /// size, the wait, and what a press does. The model in use carries the selected trait instead.
-  static func accessibilityValue(
-    for item: Item, offersRemoveAModel: Bool,
-    waitHeading: LocalizedStringResource = SpeechModelTable.waitHeading
-  ) -> String {
-    var parts: [String] = []
-    if case .downloading(let percent) = item.install {
-      parts.append(downloadingText(percent))
-    }
-    let line = status(for: item, offersRemoveAModel: offersRemoveAModel)
-    parts.append(line?.text ?? String(localized: item.row.strength))
-    parts.append(item.row.languageCountAndSize)
-    if let wait = item.numbers?.waitText {
-      let label = String(localized: waitHeading)
-      parts.append(
-        String(
-          localized: "\(label), \(wait)",
-          comment:
-            "VoiceOver, speech model list: a column heading, then this row's value, as in Accuracy, 97%."
-        ))
-    }
-    if let action = rowAction(for: item.install) {
-      parts.append(String(localized: action.title))
-    }
-    return parts.joined(separator: ", ")
-  }
-
-  static func downloadingText(_ percent: Int) -> String {
-    String(
-      localized: "Downloading \(percent)%",
-      comment: "Speech model list: status while a model downloads. %lld is a percentage.")
-  }
-
-  static let modelHeading = LocalizedStringResource(
-    "Model", comment: "Speech model table: column heading over the model names.")
-  static let languagesHeading = LocalizedStringResource(
-    "Languages",
-    comment: "Speech model table: column heading over how many languages each model knows.")
-  static let sizeHeading = LocalizedStringResource(
-    "Size", comment: "Speech model table: column heading over each model's download size.")
-
-  // MARK: - Layout
-
-  /// Column sizes, by value, so a test checks them at any width. The name column and the three
-  /// value columns share the room left after the radio, the icon and the right-hand column in
-  /// fixed parts, so the columns spread evenly at every width.
-  enum Layout {
-    static let radioWidth: CGFloat = 22
-    /// `SettingsRowIcon`'s frame.
-    static let iconWidth: CGFloat = 26
-    static let gap: CGFloat = DesignSpacing.xl
-    /// The right-hand column: fits "Télécharger et utiliser" and "Wird heruntergeladen: 100 %"
-    /// with the stop button.
-    static let rightWidth: CGFloat = 210
-    /// The name column's part of the shared room, up to `maximumName`: past that a wider
-    /// window widens the value columns, so no wide gap opens between the names and the numbers.
-    static let nameShare: CGFloat = 0.38
-    static let maximumName: CGFloat = 300
-    /// The width used before the list is measured: the narrowest window's, so a first pass
-    /// never draws wider than the card.
-    static let unmeasuredWidth: CGFloat = 460
-    /// The narrowest the name column and each value column may get. The icon shows, and the
-    /// right-hand control stays beside the values, only while both keep these widths: the
-    /// longest model name and the longest word under it in English, German, Spanish and French
-    /// fit `minimumName`, and the longest heading word ("Languages") fits `minimumValue`.
-    static let minimumName: CGFloat = 120
-    static let minimumValue: CGFloat = 72
-    static let minimumRowHeight: CGFloat = 60
-    static let barHeight: CGFloat = 4
-    /// The room under a row whose control goes below it: a medium button, or the progress text and bar.
-    static let belowHeight: CGFloat = 34
-
-    struct Columns: Equatable {
-      var showsIcon: Bool
-      /// The radio's left edge to the name's left edge.
-      var lead: CGFloat
-      var name: CGFloat
-      /// Each of Wait time, Languages and Size.
-      var value: CGFloat
-      /// The right-hand column beside the values; 0 when no row needs it, or when it goes under
-      /// the row.
-      var right: CGFloat
-      /// The right-hand control sits under the row's columns.
-      var rightBelow: Bool
-    }
-
-    /// The icon and the right-hand column are decided apart, each by the room it leaves: the
-    /// icon first (the control can go under the row, the icon cannot), then the control
-    /// beside the values when it still leaves the columns their minimums.
-    static func columns(forListWidth listWidth: CGFloat, needsRight: Bool) -> Columns {
-      let width = listWidth > 0 ? listWidth : unmeasuredWidth
-      let showsIcon = split(width, icon: true, right: false).fits
-      let rightBeside = needsRight && split(width, icon: showsIcon, right: true).fits
-      let parts = split(width, icon: showsIcon, right: rightBeside)
-      return Columns(
-        showsIcon: showsIcon, lead: parts.lead, name: parts.name, value: parts.value,
-        right: rightBeside ? rightWidth : 0, rightBelow: needsRight && !rightBeside)
-    }
-
-    private static func split(_ width: CGFloat, icon: Bool, right: Bool)
-      -> (lead: CGFloat, name: CGFloat, value: CGFloat, fits: Bool)
-    {
-      let lead = radioWidth + gap + (icon ? iconWidth + gap : 0)
-      let inner = width - 2 * SettingsLayout.rowPaddingH
-      let shared = max(inner - lead - gap - (right ? rightWidth + gap : 0), 0)
-      let name = min(shared * nameShare, maximumName).rounded(.down)
-      let value = ((shared - name) / 3).rounded(.down)
-      return (lead, name, value, name >= minimumName && value >= minimumValue)
-    }
-  }
-}
-
 /// Where a status line reserved room for the inline "Remove a model" link.
 private struct PickRemoveLinkKey: PreferenceKey {
   static let defaultValue: Anchor<CGRect>? = nil
@@ -260,47 +43,107 @@ private struct OfferedWidth: ViewModifier {
   }
 }
 
-/// #5414: the open model table of Dictation Settings > Engine. A column header, then one row per
-/// model: radio (or the download mark), icon, name with its strength, Wait time, Languages and
-/// Size, and at the right a row's one control while it needs one. A press anywhere on a row runs
-/// the row's step; the right-hand control is a separate button over the row.
+/// Two views on one line, the first at the leading edge and the second at the trailing edge,
+/// when both fit at their natural widths; else the second goes under the first.
+private struct OneLineOrStacked: Layout {
+  var spacing: CGFloat
+  var lineSpacing: CGFloat
+
+  private func fitsOneLine(_ width: CGFloat?, _ sizes: [CGSize]) -> Bool {
+    guard let width else { return true }
+    return sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(sizes.count - 1, 0)) <= width
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+    if fitsOneLine(proposal.width, ideal) {
+      let width = proposal.width ?? ideal.map(\.width).reduce(spacing, +)
+      return CGSize(width: width, height: ideal.map(\.height).max() ?? 0)
+    }
+    let width = proposal.width ?? 0
+    let heights = subviews.map {
+      $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+    }
+    return CGSize(
+      width: width,
+      height: heights.reduce(0, +) + lineSpacing * CGFloat(max(heights.count - 1, 0)))
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+    if fitsOneLine(bounds.width, ideal) {
+      for (index, subview) in subviews.enumerated() {
+        let x = index == 0 ? bounds.minX : bounds.maxX - ideal[index].width
+        subview.place(
+          at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+          proposal: ProposedViewSize(ideal[index]))
+      }
+      return
+    }
+    var y = bounds.minY
+    for subview in subviews {
+      let proposal = ProposedViewSize(width: bounds.width, height: nil)
+      let height = subview.sizeThatFits(proposal).height
+      subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: proposal)
+      y += height + lineSpacing
+    }
+  }
+}
+
+/// #5414: the speech model table every screen that picks a model shows (Dictation Settings and
+/// EnviousMeet's model card, Transcribe a File's Transcription step), in both modes. A column
+/// header, then one row per model: radio (or the download mark), icon, name with its strength,
+/// the time, Languages and Size, and at the right a row's one control while it needs one; under
+/// the rows, the line that says what the time is, with the caller's trailing part. A press
+/// anywhere on a row runs the row's step; the right-hand control is a separate button over the
+/// row. Remove a model keeps the grid with the Size column alone and a red Remove at the right.
 ///
-/// It reads no settings, no library and no delivery state: the card hands in the rows and one
-/// closure per action, as for `SpeechModelChoiceList`.
+/// It reads no settings, no library and no delivery state: the caller hands in the rows and one
+/// closure per action, so a test renders every state.
 struct SpeechModelPickTable<Footer: View>: View {
   typealias Item = SpeechModelChoice.Item
-  typealias Columns = SpeechModelPick.Layout.Columns
+  typealias Columns = SpeechModelChoice.Layout.Columns
+  typealias Column = SpeechModelTable.Column
 
   let items: [Item]
+  var mode: SpeechModelChoice.Mode = .choose
   let actions: SpeechModelChoice.Actions
-  /// Each row's Settings Map place, so a search result lands on its row.
+  /// Each row's Settings Map place, so a search result lands on its row. Nil where the list is
+  /// not a Settings search place.
   var mapID: ((SpeechModelID) -> SettingsMapID)? = nil
-  var times: SpeechModelChoice.Times = .wait
+  let time: SpeechModelTable.TimeColumn
+  /// The trailing part of the line under the rows (what the models take, Remove a model).
   @ViewBuilder var footer: Footer
 
   @State private var width: CGFloat = 0
 
   private var columns: Columns {
-    SpeechModelPick.Layout.columns(
-      forListWidth: width, needsRight: SpeechModelPick.needsRight(items))
+    SpeechModelChoice.Layout.columns(
+      forListWidth: width, needsRight: SpeechModelChoice.needsRight(items, mode: mode))
   }
 
   var body: some View {
     let columns = columns
-    let bests = SpeechModelPick.bests(items)
-    let selected = items.firstIndex { $0.install == .inUse }
+    let selected = items.firstIndex { $0.install == .inUse && mode == .choose }
     VStack(alignment: .leading, spacing: 0) {
       header(columns)
-      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-        // No rule beside the outlined row in use; its outline is its edge.
-        if index > 0 {
-          Divider().overlay(Color.stDivider)
-            .padding(.horizontal, SettingsLayout.rowPaddingH)
-            .opacity(selected == index || selected == index - 1 ? 0 : 1)
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+          // No rule beside the outlined row in use; its outline is its edge.
+          if index > 0 {
+            Divider().overlay(Color.stDivider)
+              .padding(.horizontal, SettingsLayout.rowPaddingH)
+              .opacity(selected == index || selected == index - 1 ? 0 : 1)
+          }
+          row(item, columns: columns)
         }
-        row(item, columns: columns, bests: bests)
       }
-      footer
+      // The rows read as one choice.
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Speech model"))
+      if mode == .choose { noteLine }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     // The columns follow the width the card offers. That width is measured on a container
@@ -312,17 +155,28 @@ struct SpeechModelPickTable<Footer: View>: View {
   // MARK: - Header
 
   private func header(_ columns: Columns) -> some View {
-    HStack(alignment: .bottom, spacing: 0) {
+    let shown = SpeechModelChoice.columns(mode)
+    return HStack(alignment: .bottom, spacing: 0) {
       Color.clear.frame(width: columns.lead, height: 0)
-      Text(SpeechModelPick.modelHeading)
+      Text(SpeechModelTable.modelHeading)
         .lineLimit(1)
         .frame(width: columns.name, alignment: .leading)
-      Color.clear.frame(width: SpeechModelPick.Layout.gap, height: 0)
-      headingCell(times.heading, columns)
-      headingCell(SpeechModelPick.languagesHeading, columns)
-      headingCell(SpeechModelPick.sizeHeading, columns)
+      Color.clear.frame(width: SpeechModelChoice.Layout.gap, height: 0)
+      ForEach(Column.allCases, id: \.self) { column in
+        Group {
+          if shown.contains(column) {
+            Text(SpeechModelTable.heading(column, time: time))
+              .multilineTextAlignment(.center)
+              .lineLimit(2)
+              .fixedSize(horizontal: false, vertical: true)
+          } else {
+            Color.clear.frame(height: 0)
+          }
+        }
+        .frame(width: columns.value)
+      }
       if columns.right > 0 {
-        Color.clear.frame(width: columns.right + SpeechModelPick.Layout.gap, height: 0)
+        Color.clear.frame(width: columns.right + SpeechModelChoice.Layout.gap, height: 0)
       }
       Spacer(minLength: 0)
     }
@@ -334,23 +188,17 @@ struct SpeechModelPickTable<Footer: View>: View {
     .accessibilityHidden(true)
   }
 
-  private func headingCell(_ text: LocalizedStringResource, _ columns: Columns) -> some View {
-    Text(text)
-      .multilineTextAlignment(.center)
-      .lineLimit(2)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(width: columns.value)
-  }
-
   // MARK: - Row
 
   @ViewBuilder
-  private func row(_ item: Item, columns: Columns, bests: SpeechModelPick.Bests) -> some View {
-    let isInUse = item.install == .inUse
-    let right = SpeechModelPick.right(for: item.install)
-    let status = SpeechModelPick.status(
-      for: item, offersRemoveAModel: actions.removeAModel != nil)
-    let action = SpeechModelPick.rowAction(for: item.install)
+  private func row(_ item: Item, columns: Columns) -> some View {
+    let isInUse = item.install == .inUse && mode == .choose
+    let right = SpeechModelChoice.right(for: item.install, mode: mode, leftovers: item.leftovers)
+    let status = SpeechModelChoice.status(
+      for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil)
+    let action = SpeechModelChoice.rowAction(
+      for: item.install, mode: mode, leftovers: item.leftovers)
+    let dimmed = mode == .remove && right == .nothing
     let shape = RoundedRectangle(cornerRadius: SettingsHover.rowRadius, style: .continuous)
     Button {
       if let action {
@@ -359,17 +207,21 @@ struct SpeechModelPickTable<Footer: View>: View {
         actions.selectInUse?()
       }
     } label: {
-      rowLabel(item, status: status, columns: columns, bests: bests, right: right)
+      rowLabel(item, status: status, columns: columns, right: right)
         .settingsHoverRow(isEnabled: !isInUse && action != nil)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    // A remove-mode row with nothing to remove is the only disabled row; the row in use stays
+    // enabled so VoiceOver still reaches it.
+    .disabled(dimmed)
     .settingsArrivalFocusControl()
     .accessibilityElement(children: .combine)
     .accessibilityLabel(item.row.name)
     .accessibilityValue(
-      SpeechModelPick.accessibilityValue(
-        for: item, offersRemoveAModel: actions.removeAModel != nil, waitHeading: times.heading)
+      SpeechModelChoice.accessibilityValue(
+        for: item, mode: mode, time: time, offersRemoveAModel: actions.removeAModel != nil,
+        closesOnPress: actions.selectInUse != nil)
     )
     .accessibilityAddTraits(isInUse ? [.isButton, .isSelected] : .isButton)
     .background {
@@ -400,48 +252,49 @@ struct SpeechModelPickTable<Footer: View>: View {
         }
       }
     }
+    .opacity(dimmed ? SpeechModelChoice.Layout.dimmedOpacity : 1)
     .modifier(SpeechModelRowRegistration(id: mapID?(item.row.model)))
   }
 
   private func rowLabel(
     _ item: Item, status: SpeechModelChoice.Status?, columns: Columns,
-    bests: SpeechModelPick.Bests, right: SpeechModelPick.Right
+    right: SpeechModelChoice.Right
   ) -> some View {
-    VStack(alignment: .leading, spacing: DesignSpacing.md) {
+    let shown = SpeechModelChoice.columns(mode)
+    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
       HStack(alignment: .center, spacing: 0) {
-        leadMark(SpeechModelPick.lead(for: item.install))
-          .frame(width: SpeechModelPick.Layout.radioWidth)
-        Color.clear.frame(width: SpeechModelPick.Layout.gap, height: 0)
+        leadMark(SpeechModelChoice.lead(for: item.install, mode: mode))
+          .frame(width: SpeechModelChoice.Layout.radioWidth)
+        Color.clear.frame(width: SpeechModelChoice.Layout.gap, height: 0)
         if columns.showsIcon {
           SettingsRowIcon(systemName: item.row.icon)
-          Color.clear.frame(width: SpeechModelPick.Layout.gap, height: 0)
+          Color.clear.frame(width: SpeechModelChoice.Layout.gap, height: 0)
         }
         nameBlock(item, status: status)
           .frame(width: columns.name, alignment: .leading)
-        Color.clear.frame(width: SpeechModelPick.Layout.gap, height: 0)
-        valueCell(item.numbers?.waitText, best: bests.wait == item.id, columns)
-        valueCell(
-          SpeechModelPick.languagesText(item.row), best: bests.languages == item.id, columns)
-        valueCell(
-          SpeechModelTable.sizeText(bytes: item.row.downloadBytes), best: bests.size == item.id,
-          columns)
+        Color.clear.frame(width: SpeechModelChoice.Layout.gap, height: 0)
+        ForEach(Column.allCases, id: \.self) { column in
+          // Remove a model shows the size plainly: no column has a best there.
+          let cell = shown.contains(column) ? item.cells[column] : nil
+          valueCell(cell?.text, best: mode == .choose && cell?.isBest == true, columns)
+        }
         if columns.right > 0 {
-          Color.clear.frame(width: columns.right + SpeechModelPick.Layout.gap, height: 0)
+          Color.clear.frame(width: columns.right + SpeechModelChoice.Layout.gap, height: 0)
         }
         Spacer(minLength: 0)
       }
       if columns.rightBelow, right != .nothing {
         // Room for the control the row overlays at its bottom right.
-        Color.clear.frame(height: SpeechModelPick.Layout.belowHeight)
+        Color.clear.frame(height: SpeechModelChoice.Layout.belowHeight)
       }
     }
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.vertical, SettingsPR1Layout.rowPaddingV)
-    .frame(minHeight: SpeechModelPick.Layout.minimumRowHeight)
+    .frame(minHeight: SpeechModelChoice.Layout.minimumRowHeight)
   }
 
   @ViewBuilder
-  private func leadMark(_ lead: SpeechModelPick.Lead) -> some View {
+  private func leadMark(_ lead: SpeechModelChoice.Lead) -> some View {
     switch lead {
     case .radio(let selected):
       Image(systemName: selected ? "largecircle.fill.circle" : "circle")
@@ -455,6 +308,8 @@ struct SpeechModelPickTable<Footer: View>: View {
         .imageScale(.large)
         .foregroundStyle(Color.stAccent)
         .accessibilityHidden(true)
+    case .none:
+      Color.clear.frame(height: 0)
     }
   }
 
@@ -477,8 +332,13 @@ struct SpeechModelPickTable<Footer: View>: View {
 
   private func statusLine(_ status: SpeechModelChoice.Status) -> some View {
     VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
-      Text(verbatim: status.text)
-        .fixedSize(horizontal: false, vertical: true)
+      HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.xs) {
+        if status.tone == .success {
+          Image(systemName: "checkmark").accessibilityHidden(true)
+        }
+        Text(verbatim: status.text)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       if status.offersRemoveAModel {
         removeLinkText
           .hidden()
@@ -521,14 +381,14 @@ struct SpeechModelPickTable<Footer: View>: View {
   // MARK: - The right-hand control
 
   @ViewBuilder
-  private func rightControl(_ right: SpeechModelPick.Right, model: SpeechModelID, name: String)
+  private func rightControl(_ right: SpeechModelChoice.Right, model: SpeechModelID, name: String)
     -> some View
   {
     switch right {
     case .nothing:
       EmptyView()
     case .button(let action):
-      Button {
+      Button(role: action == .remove || action == .removeLeftovers ? .destructive : nil) {
         actions.perform(action, on: model)
       } label: {
         EnviousButtonLabel(
@@ -543,7 +403,7 @@ struct SpeechModelPickTable<Footer: View>: View {
     case .progress(let percent):
       HStack(spacing: DesignSpacing.md) {
         VStack(alignment: .leading, spacing: DesignSpacing.sm) {
-          Text(verbatim: SpeechModelPick.downloadingText(percent))
+          Text(verbatim: SpeechModelChoice.downloadingText(percent))
             .font(.stHelper)
             .monospacedDigit()
             .foregroundStyle(Color.stTextBody)
@@ -575,6 +435,34 @@ struct SpeechModelPickTable<Footer: View>: View {
           .frame(width: proxy.size.width * CGFloat(min(max(percent, 0), 100)) / 100)
       }
     }
-    .frame(height: SpeechModelPick.Layout.barHeight)
+    .frame(height: SpeechModelChoice.Layout.barHeight)
+  }
+
+  // MARK: - The line under the rows
+
+  /// What the time column measures on the left; the caller's part (what the models take on this
+  /// Mac and "Remove a model") on the right, on one line when both fit.
+  private var noteLine: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Divider().overlay(Color.stDivider)
+      OneLineOrStacked(spacing: DesignSpacing.xxl, lineSpacing: DesignSpacing.sm) {
+        Text(time.note)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        footer
+      }
+      .padding(.horizontal, SettingsLayout.rowPaddingH)
+      .padding(.vertical, SettingsLayout.rowPaddingV)
+    }
+  }
+}
+
+extension SpeechModelPickTable where Footer == EmptyView {
+  init(
+    items: [Item], mode: SpeechModelChoice.Mode = .choose, actions: SpeechModelChoice.Actions,
+    time: SpeechModelTable.TimeColumn
+  ) {
+    self.init(items: items, mode: mode, actions: actions, time: time, footer: { EmptyView() })
   }
 }

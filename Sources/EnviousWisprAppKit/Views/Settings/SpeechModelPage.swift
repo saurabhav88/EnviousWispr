@@ -6,8 +6,7 @@ import Foundation
 
 /// #5414: every decision on Dictation Settings > Speech model and on EnviousMeet > Transcription's
 /// model card, as plain values. The views (`SpeechModelCard` in `SpeechEngineSettingsView` and
-/// `MeetingTranscriptEngineCard`) only draw them and runs the step a press
-/// returns. Approved design: `final-settings/lab3.js` (`picker`, `nextMsg`, `noteMsg`, `stat`,
+/// `MeetingTranscriptEngineCard`) only draw them and run the step a press returns. Approved design: `final-settings/lab3.js` (`picker`, `nextMsg`, `noteMsg`, `stat`,
 /// `act`, `dlg`, `get`).
 ///
 /// Never shows anything about repeated words.
@@ -51,6 +50,12 @@ enum SpeechModelPage {
     var meetingModel: SpeechModelID? = nil
     /// The model dictation uses, for the meetings' card.
     var dictationModel: SpeechModelID? = nil
+    /// Models whose files remain on this Mac without an install: Remove a model offers to
+    /// delete them (`SpeechModelLibrary.leftovers`).
+    var leftovers: Set<SpeechModelID> = []
+    /// Models whose row says they could not load while an older copy still serves (Parakeet v3
+    /// during a blocked Ultra upgrade): still in use.
+    var stillServes: Set<SpeechModelID> = []
 
     func row(_ model: SpeechModelID) -> SpeechModelTable.Row {
       rows.first { $0.model == model } ?? SpeechModelTable.row(for: model)
@@ -62,7 +67,8 @@ enum SpeechModelPage {
 
     /// The model dictation uses now, or nil when the saved pick's files are gone.
     var inUse: SpeechModelID? {
-      install(selected) == .ready || unknown.contains(selected) ? selected : nil
+      install(selected) == .ready || unknown.contains(selected) || stillServes.contains(selected)
+        ? selected : nil
     }
 
     var isLive: Bool { inUse != nil }
@@ -180,7 +186,7 @@ enum SpeechModelPage {
         return NextLine(
           text: join(Copy.isPausedAt(name, percent), tail), warning: nil, progress: nil)
       case .failed(let failure, let saved):
-        let reason = failureText(pick, failure, saved: saved, facts)
+        let reason = SpeechModelChoice.failureStatus(failure, saved: saved).text
         return NextLine(
           text: join(Copy.didNotDownload(name), reason, tail), warning: reason, progress: nil)
       case .ready, .inUse, .notDownloaded:
@@ -199,14 +205,6 @@ enum SpeechModelPage {
       facts.inUse.map { Copy.staysInUse(facts.name($0)) }
       ?? (facts.place == .meetings ? "" : Copy.dictationIsOff)
     return join(Copy.readyButDoesNotKnow(facts.name(model), facts.languageName), tail)
-  }
-
-  private static func failureText(
-    _ model: SpeechModelID, _ failure: SpeechModelChoice.Failure, saved: Int?, _ facts: Facts
-  ) -> String {
-    let item = SpeechModelChoice.Item(
-      row: facts.row(model), install: .failed(failure, saved: saved))
-    return SpeechModelChoice.status(for: item, mode: .choose)?.text ?? ""
   }
 
   private static func join(_ parts: String...) -> String {
@@ -278,16 +276,11 @@ enum SpeechModelPage {
     return nil
   }
 
-  /// The list rows. The model in use shows "✓ In use"; a warning replaces the strength.
+  /// The list rows. The model in use is the selected row; a warning replaces the strength; a
+  /// model that does not know the language shows no time.
   static func items(_ facts: Facts, mode: SpeechModelChoice.Mode) -> [SpeechModelChoice.Item] {
-    let knowing = facts.rows.filter { facts.knows($0.model) }
-    var numbers =
-      mode == .choose
-      ? SpeechModelTable.numbers(language: numbersLanguage(facts), rows: knowing) : [:]
-    if facts.place == .meetings {
-      numbers = TranscribeFileModelStep.timed(
-        numbers, rows: knowing, audioSeconds: meetingTimeSeconds)
-    }
+    let knowing = Set(facts.rows.map(\.model).filter(facts.knows))
+    let cells = SpeechModelTable.cells(facts.rows, time: time(facts), timed: knowing)
     return facts.rows.map { row in
       var install = facts.install(row.model)
       if row.model == facts.inUse, install == .ready || facts.unknown.contains(row.model) {
@@ -295,13 +288,16 @@ enum SpeechModelPage {
       }
       return SpeechModelChoice.Item(
         row: row, install: install, warning: warning(row.model, install, facts),
-        numbers: facts.knows(row.model) ? numbers[row.model] : nil,
-        usedBy: mode == .remove ? usedBy(row.model, facts) : nil)
+        cells: cells[row.model] ?? [:],
+        usedBy: mode == .remove ? usedBy(row.model, facts) : nil,
+        leftovers: mode == .remove && facts.leftovers.contains(row.model))
     }
   }
 
-  /// The meetings' Time column is for a one-hour meeting.
-  static let meetingTimeSeconds: Double = 3600
+  /// The time column: the wait after speaking for dictation, a one-hour meeting for EnviousMeet.
+  static func time(_ facts: Facts) -> SpeechModelTable.TimeColumn {
+    facts.place == .meetings ? .meeting : .wait
+  }
 
   /// "Dictation, EnviousMeet": who uses a model on this Mac, for the meetings' Remove mode.
   static func usedBy(_ model: SpeechModelID, _ facts: Facts) -> String? {
@@ -317,12 +313,6 @@ enum SpeechModelPage {
   static func twoModelsNote(dictation: SpeechModelID?, _ facts: Facts) -> String? {
     guard facts.isLive, let dictation else { return nil }
     return MeetingCopy.twoModels(facts.name(dictation))
-  }
-
-  /// The language the numbers are for: the locked one, or on Automatic the Mac's language.
-  static func numbersLanguage(_ facts: Facts) -> String {
-    SpeechModelTable.numbersLanguage(
-      locked: facts.language, macLanguage: SpeechModelTable.macLanguage)
   }
 
   /// "Does not know {lang}" for a model that cannot write the language (a paused or failed
@@ -348,15 +338,17 @@ enum SpeechModelPage {
     let offersRemove: Bool
   }
 
-  /// Whether anything can be removed: a model on this Mac, or the saved part of a stopped
-  /// download. A full disk with only a saved part must leave a way to free it.
+  /// Whether anything can be removed: a model on this Mac, the saved part of a stopped
+  /// download, or files a stopped removal left. A full disk with only a saved part must leave a
+  /// way to free it.
   static func canRemove(_ facts: Facts) -> Bool {
     facts.rows.contains {
+      if facts.leftovers.contains($0.model) { return true }
       switch facts.install($0.model) {
-      case .ready: true
-      case .paused(let percent): percent > 0
-      case .failed(_, let saved): (saved ?? 0) > 0
-      case .notDownloaded, .downloading, .inUse: false
+      case .ready, .failed(.couldNotLoad, _): return true
+      case .paused(let percent): return percent > 0
+      case .failed(_, let saved): return (saved ?? 0) > 0
+      case .notDownloaded, .downloading, .inUse: return false
       }
     }
   }
@@ -364,7 +356,10 @@ enum SpeechModelPage {
   /// "{X} used on this Mac" (every model on this Mac) with "Remove a model", or
   /// "No models on this Mac".
   static func footer(_ facts: Facts) -> Footer {
-    let ready = facts.rows.filter { facts.install($0.model) == .ready }
+    let ready = facts.rows.filter {
+      facts.install($0.model) == .ready
+        || facts.install($0.model) == .failed(.couldNotLoad, saved: nil)
+    }
     let bytes = ready.reduce(Int64(0)) { $0 + $1.downloadBytes }
     guard bytes > 0 else {
       return Footer(text: Copy.noModelsOnMac, offersRemove: canRemove(facts))
@@ -375,7 +370,8 @@ enum SpeechModelPage {
 
   // MARK: - The page around the card
 
-  /// How Dictation Settings > Engine scrolls when the card opens, closes or changes mode.
+  /// How the page around the card (Dictation Settings > Engine, EnviousMeet > Transcription)
+  /// scrolls when the card opens, closes or changes mode (`SpeechModelCardScroll`).
   enum PageScroll: Equatable {
     /// The page stays where it is: the card grows or shrinks below its own top, which the
     /// person just pressed, so the rows never move after they can be pressed.
@@ -411,6 +407,10 @@ enum SpeechModelPage {
     case download(SpeechModelID, anyway: String?)
     case pause(SpeechModelID)
     case remove(SpeechModelID)
+    /// Delete the files a stopped removal or download left; nothing is installed, so no box.
+    case removeLeftovers(SpeechModelID)
+    /// Parakeet's Try Again after it stopped loading: a new round of tries, loaded now.
+    case retryLoad(SpeechModelID)
     /// The press on the model in use: the list closes.
     case close
   }
@@ -422,12 +422,16 @@ enum SpeechModelPage {
     switch action {
     case .use:
       return facts.knows(model) ? .use(model) : .ask(.language(languageDialog(model, facts)))
+    case .tryAgain where facts.install(model) == .failed(.couldNotLoad, saved: nil):
+      return .retryLoad(model)
     case .download, .resume, .tryAgain:
       return downloadPress(model, facts)
     case .pause:
       return .pause(model)
     case .remove:
       return .ask(.remove(removeDialog(model, facts)))
+    case .removeLeftovers:
+      return .removeLeftovers(model)
     }
   }
 
@@ -627,10 +631,15 @@ enum SpeechModelPage {
 
   /// Parakeet's. An older Parakeet that failed to load is still on disk, so `installed` stays true
   /// while its replacement arrives: that transfer, or its failure, is what the row shows.
+  /// `needsRetry` (`ModelDeliveryHome.parakeetNeedsExplicitRetry`): the model on this Mac
+  /// stopped loading after its tries, so the row says so and offers Try Again (#3546 row T).
+  /// With nothing on this Mac the row offers Download & use instead, which grants a new round
+  /// of tries too.
   static func install(
-    parakeetInstalled installed: Bool?, olderRejected: Bool, removing: Bool,
-    delivery: DeliveryState, savedPercent: Int?, freeBytes: Int64?
+    parakeetInstalled installed: Bool?, olderRejected: Bool, needsRetry: Bool = false,
+    removing: Bool, delivery: DeliveryState, savedPercent: Int?, freeBytes: Int64?
   ) -> Install {
+    if needsRetry, installed == true, !removing { return .failed(.couldNotLoad, saved: nil) }
     let replacing =
       switch delivery {
       case .downloading, .preparing, .verifying, .cancelled, .failed: olderRejected
@@ -952,10 +961,6 @@ extension SpeechModelPage {
       comment:
         "EnviousMeet page, Transcription, After the call: open model list, line under the title when no model is usable."
     )
-    static let timeNote = LocalizedStringResource(
-      "Time: a 1-hour meeting on an M1 Mac, speech to text only.",
-      comment:
-        "Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.")
     static let dictationUsesIt = String(
       localized: "Dictation uses it. Dictation won't work until you choose another model.",
       comment:
@@ -1017,7 +1022,7 @@ extension SpeechModelPage {
     freeBytes: Int64? = nil
   ) -> (
     installs: [SpeechModelID: Install], savedBytes: [SpeechModelID: Int64],
-    unknown: Set<SpeechModelID>
+    unknown: Set<SpeechModelID>, leftovers: Set<SpeechModelID>, stillServes: Set<SpeechModelID>
   ) {
     var installs: [SpeechModelID: Install] = [:]
     var savedBytes: [SpeechModelID: Int64] = [:]
@@ -1034,6 +1039,7 @@ extension SpeechModelPage {
       case .parakeet:
         installs[model] = install(
           parakeetInstalled: installed, olderRejected: delivery?.parakeetV3Rejected ?? false,
+          needsRetry: delivery?.parakeetNeedsExplicitRetry ?? false,
           removing: library?.isRemovingParakeet ?? false,
           delivery: delivery?.parakeetState ?? .notReady, savedPercent: saved,
           freeBytes: freeBytes)
@@ -1052,7 +1058,20 @@ extension SpeechModelPage {
           freeBytes: freeBytes)
       }
     }
-    return (installs, savedBytes, unknown)
+    // A blocked Ultra upgrade while v3 serves: the row offers Try Again, dictation still works.
+    let stillServes: Set<SpeechModelID> =
+      installs[.parakeet] == .failed(.couldNotLoad, saved: nil)
+        && delivery?.parakeetRowIsBackgroundUpgrade == true ? [.parakeet] : []
+    return (installs, savedBytes, unknown, library?.leftovers ?? [], stillServes)
+  }
+
+  /// Parakeet's Try Again after it stopped loading: grants a new round of tries and loads it now
+  /// (`ModelDeliveryHome.retryParakeetUpgradeAndWarm`). No other model stops loading this way.
+  /// Returns the warm-up it started, nil when nothing started.
+  @MainActor @discardableResult
+  static func retryLoad(_ model: SpeechModelID, delivery: ModelDeliveryHome?) -> Task<Void, Never>? {
+    guard model == .parakeet else { return nil }
+    return delivery?.retryParakeetUpgradeAndWarm()
   }
 
   /// What the language window reasons about, from the page's facts.

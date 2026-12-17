@@ -46,42 +46,41 @@ struct TranscribeFileModelStepTests {
     #expect(items.allSatisfy { $0.warning == nil || $0.warning == .slowOnThisMac })
     // 3,720 s of audio: Parakeet at 150x is 24.8 s; Cohere Large at 17x is 219 s; Cohere Small
     // at 45x is 83 s; Whisper at 3600/310 is 320 s.
-    #expect(item(items, .parakeet)?.numbers?.waitText == "25 s")
-    #expect(item(items, .cohereLarge)?.numbers?.waitText == "4 min")
-    #expect(item(items, .cohereSmall)?.numbers?.waitText == "1 min")
-    #expect(item(items, .whisper)?.numbers?.waitText == "5 min")
-    let best = items.filter { $0.numbers?.isBestWait == true }.map(\.row.model)
+    #expect(item(items, .parakeet)?.cells[.time]?.text == "25 s")
+    #expect(item(items, .cohereLarge)?.cells[.time]?.text == "4 min")
+    #expect(item(items, .cohereSmall)?.cells[.time]?.text == "1 min")
+    #expect(item(items, .whisper)?.cells[.time]?.text == "5 min")
+    let best = items.filter { $0.cells[.time]?.isBest == true }.map(\.row.model)
     #expect(best == [.parakeet], "the shortest time is marked once")
+    #expect(items.map { $0.cells[.languages]?.text } == ["25", "14", "14", "99+"])
+    #expect(items.map { $0.cells[.size]?.text } == ["632 MB", "1.4 GB", "386 MB", "886 MB"])
+    #expect(Step.time(facts()) == .file(audioSeconds: 62 * 60))
   }
 
-  @Test("a model that does not know the file's language says so and shows no numbers")
+  @Test("a model that does not know the file's language says so and shows no time")
   func listForJapanese() {
     let items = Step.items(facts(model: .cohereLarge, language: .locked("ja")))
     let parakeet = item(items, .parakeet)
-    #expect(parakeet?.numbers == nil)
+    #expect(parakeet?.cells[.time] == nil)
+    #expect(parakeet?.cells[.languages]?.text == "25", "the other columns stay")
     if case .doesNotKnow(let name) = parakeet?.warning {
       #expect(
         name == LanguageCatalog.entry(forLockedCode: "ja", spelling: .american).nameInSentence)
     } else {
       Issue.record("Parakeet should say it does not know Japanese")
     }
-    #expect(item(items, .cohereLarge)?.numbers?.waitText == "4 min")
+    #expect(item(items, .cohereLarge)?.cells[.time]?.text == "4 min")
+    #expect(item(items, .cohereLarge)?.cells[.time]?.isBest == false)
+    #expect(item(items, .cohereSmall)?.cells[.time]?.isBest == true)
   }
 
-  @Test("the time cell: whole seconds under 50 seconds, whole minutes from there")
-  func timeCell() {
-    #expect(Step.fileTimeText(seconds: 0.2) == "1 s", "never 0 s")
-    #expect(Step.fileTimeText(seconds: 49.4) == "49 s")
-    #expect(Step.fileTimeText(seconds: 50) == "1 min")
-    #expect(Step.fileTimeText(seconds: 89) == "1 min")
-    #expect(Step.fileTimeText(seconds: 90) == "2 min")
-  }
-
-  @Test("Settings' own list keeps its wait in seconds")
-  func settingsWaitUnchanged() {
-    let numbers = SpeechModelTable.numbers(language: "en", rows: Self.rows)
-    #expect(numbers[.parakeet]?.waitText == "0.3 s")
-    #expect(numbers[.whisper]?.waitText == "2.6 s")
+  @Test("Try Again on a Parakeet that stopped loading loads it again, and keeps the file's model")
+  func couldNotLoad() {
+    let f = facts(
+      model: .whisper,
+      installs: [.parakeet: .failed(.couldNotLoad, saved: nil), .whisper: .ready])
+    #expect(Step.press(.tryAgain, on: .parakeet, f) == .retryLoad(.parakeet))
+    #expect(Step.press(.removeLeftovers, on: .parakeet, f) == .nothing)
   }
 
   // MARK: - The line beside Continue

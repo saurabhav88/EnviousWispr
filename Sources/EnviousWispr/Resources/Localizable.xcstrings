@@ -1701,29 +1701,6 @@
         }
       }
     },
-    "%@ accuracy in our test" : {
-      "comment" : "Setup speech compare, VoiceOver: a model's accuracy. %@ is a percentage text, such as 97%.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Genauigkeit in unserem Test"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ de precisión en nuestra prueba"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Précision de %@ dans notre test"
-          }
-        }
-      }
-    },
     "%@ added to your words" : {
       "comment" : "Quick Add panel: confirmation after creating a word. %@ is the word.",
       "localizations" : {
@@ -4089,7 +4066,7 @@
       }
     },
     "%@ · %@" : {
-      "comment" : "Microphone settings: Auto, then how the chosen microphone is connected.\nMicrophone settings: a microphone's name, then how it is connected.\nSetup language match: the language's own name, then its name in the interface language, as in Deutsch · German.\nSpeech model list: language count, then download size, as in 14 languages · 1.4 GB.",
+      "comment" : "Microphone settings: Auto, then how the chosen microphone is connected.\nMicrophone settings: a microphone's name, then how it is connected.\nSetup language match: the language's own name, then its name in the interface language, as in Deutsch · German.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4343,7 +4320,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.\nVoiceOver, speech model list: a column heading, then this row's value, as in Accuracy, 97%.",
+      "comment" : "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.\nVoiceOver, speech model list: a column heading, then this row's value, as in Wait time, 0.3 s.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4789,7 +4766,7 @@
       }
     },
     "%lld min" : {
-      "comment" : "Speech model list in Transcribe a File: a time in minutes.\nTranscribe a File: a length under an hour. %lld is minutes; min abbreviates minutes.",
+      "comment" : "Speech model list in Transcribe a File and EnviousMeet: a time in minutes.\nTranscribe a File: a length under an hour. %lld is minutes; min abbreviates minutes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5134,7 +5111,6 @@
       }
     },
     "%lld%%" : {
-      "comment" : "Speech model list: an accuracy figure, as in 97%.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8510,7 +8486,7 @@
       }
     },
     "Accuracy" : {
-      "comment" : "Speech engine settings, Faster Transcription: help panel heading.\nSpeech model list: column heading over the accuracy figures.",
+      "comment" : "Speech engine settings, Faster Transcription: help panel heading.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8551,75 +8527,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Precisión medida"
-          }
-        }
-      }
-    },
-    "Accuracy: characters right in our %@ test." : {
-      "comment" : "Speech model list and Setup compare: note under the list, for Japanese and Chinese. %@ is the language name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genauigkeit: richtig erkannte Zeichen in unserem Test auf %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Précision : caractères correctement reconnus dans notre test en %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Precisión: caracteres reconocidos correctamente en nuestra prueba en %@."
-          }
-        }
-      }
-    },
-    "Accuracy: we have not tested %@ yet." : {
-      "comment" : "Speech model list and Setup compare: note under the list when the language has no test. %@ is the language name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genauigkeit: %@ haben wir noch nicht getestet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Précision : nous n’avons pas encore testé la langue « %@ »."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Precisión: aún no hemos hecho pruebas en %@."
-          }
-        }
-      }
-    },
-    "Accuracy: words right in our %@ test." : {
-      "comment" : "Speech model list and Setup compare: note under the list. %@ is a language name, such as English.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genauigkeit: richtig erkannte Wörter in unserem Test auf %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Précision : mots correctement reconnus dans notre test en %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Precisión: palabras reconocidas correctamente en nuestra prueba en %@."
           }
         }
       }
@@ -34730,7 +34637,7 @@
       }
     },
     "Languages" : {
-      "comment" : "Live Preview settings: packs header.\nSpeech engine settings, engine card: a row label in the card's spec table.",
+      "comment" : "Live Preview settings: packs header.\nSpeech engine settings, engine card: a row label in the card's spec table.\nSpeech model table: column heading over how many languages each model knows.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38636,7 +38543,7 @@
       }
     },
     "Model" : {
-      "comment" : "AI Polish, Ollama setup: the third step.\nAI Polish: heading above the provider card.\nAI Polish: the model row's title.\nSpeech engine settings, engine card: a row label in the card's spec table.",
+      "comment" : "AI Polish, Ollama setup: the third step.\nAI Polish: heading above the provider card.\nAI Polish: the model row's title.\nSpeech engine settings, engine card: a row label in the card's spec table.\nSpeech model table: column heading over the model names.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42748,29 +42655,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no se ha configurado. Para empezar, descarga el modelo para %@."
-          }
-        }
-      }
-    },
-    "Not tested" : {
-      "comment" : "Speech model list: in the Accuracy column when we have no test for this language. Also Setup speech card value.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht getestet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non testé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin probar"
           }
         }
       }
@@ -51279,6 +51163,29 @@
         }
       }
     },
+    "Remove leftover files" : {
+      "comment" : "Speech engine settings, engine card: a removal stopped part-way and left model files on this Mac; this deletes them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übrige Dateien entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar archivos restantes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les fichiers restants"
+          }
+        }
+      }
+    },
     "Remove mishearing %@" : {
       "localizations" : {
         "de" : {
@@ -56057,6 +55964,29 @@
         }
       }
     },
+    "Size" : {
+      "comment" : "Speech model table: column heading over each model's download size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille"
+          }
+        }
+      }
+    },
     "Skip AI polish" : {
       "localizations" : {
         "de" : {
@@ -57307,6 +57237,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelo de voz"
+          }
+        }
+      }
+    },
+    "Speech model couldn't load." : {
+      "comment" : "Speech engine settings, speech model: the downloaded model could not be loaded after several tries; Try again starts another attempt.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachmodell konnte nicht geladen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar el modelo de voz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle vocal n’a pas pu être chargé."
           }
         }
       }
@@ -74887,75 +74840,6 @@
         }
       }
     },
-    "accuracy for %@" : {
-      "comment" : "Setup speech card: caption under Not tested. %@ is a language name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genauigkeit für %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "precisión para el %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "précision pour la langue « %@ »"
-          }
-        }
-      }
-    },
-    "accuracy in our %@ test" : {
-      "comment" : "Setup speech card: caption under the accuracy figure. %@ is a language name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genauigkeit in unserem Test auf %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "precisión en nuestra prueba en %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "précision dans notre test en %@"
-          }
-        }
-      }
-    },
-    "accuracy not tested" : {
-      "comment" : "Setup speech compare, VoiceOver: no accuracy figure for this language. Lowercase; read inside a list.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genauigkeit nicht getestet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "precisión no evaluada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "précision non testée"
-          }
-        }
-      }
-    },
     "add spelling" : {
       "comment" : "Quick Add panel: keyboard legend beside the Return key: adds the spelling. Lowercase, very short.",
       "localizations" : {
@@ -79358,29 +79242,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "v%@"
-          }
-        }
-      }
-    },
-    "wait time %@ after 30 seconds of speech" : {
-      "comment" : "Setup speech compare, VoiceOver: a model's wait time. %@ is a time, such as 0.6 s. Lowercase; read inside a list.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wartezeit %@ nach 30 Sekunden gesprochenem Text"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tiempo de espera de %@ tras 30 segundos de voz"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "temps d’attente de %@ après 30 secondes de parole"
           }
         }
       }

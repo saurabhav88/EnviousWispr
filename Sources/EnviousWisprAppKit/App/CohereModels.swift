@@ -25,6 +25,8 @@ final class CohereModels {
     let cancel: @MainActor () async -> Void
     let remove: @MainActor () async -> Bool
     let observe: @MainActor (@escaping @MainActor @Sendable (DeliveryState) -> Void) -> Void
+    /// Files of this size remain although it is not installed (`hasLeftoverBytes`).
+    var hasLeftovers: @MainActor () async -> Bool = { false }
 
     static func live(_ handle: DeliveredModelHandle) -> Port {
       Port(
@@ -34,7 +36,8 @@ final class CohereModels {
         ensureAvailable: { await handle.ensureAvailable() },
         cancel: { await handle.cancelActiveFetch() },
         remove: { await handle.remove() },
-        observe: { handle.observeState($0) })
+        observe: { handle.observeState($0) },
+        hasLeftovers: { await handle.hasLeftoverBytes() })
     }
   }
 
@@ -51,6 +54,8 @@ final class CohereModels {
   static let models: [SpeechModelID] = SpeechModelID.allCases.filter { $0.family == .cohere }
 
   private(set) var facts: [SpeechModelID: Facts] = [:]
+  /// The sizes whose files remain without an install, as last read (`refreshLeftovers`).
+  private(set) var leftovers: Set<SpeechModelID> = []
   @ObservationIgnored private let ports: [SpeechModelID: Port]
   @ObservationIgnored private let engineMutationScope: EngineMutationScope
   /// Bumped by every install read and by each settled removal, so an older read publishes nothing.
@@ -203,8 +208,18 @@ final class CohereModels {
       self.facts[model]?.installed = stillInstalled
       self.facts[model]?.isRemoving = false
       self.facts[model]?.removeNotice = removed ? nil : .failed
+      await self.refreshLeftovers()
       self.onInstallationChanged?()
     }
+  }
+
+  /// Reads again which sizes left files on this Mac without an install.
+  func refreshLeftovers() async {
+    var found: Set<SpeechModelID> = []
+    for model in Self.models {
+      if let port = ports[model], await port.hasLeftovers() { found.insert(model) }
+    }
+    leftovers = found
   }
 }
 
