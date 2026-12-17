@@ -430,6 +430,26 @@ final class ModelDeliveryHome {
     return await isSelectedSpeechModelInstalled()
   }
 
+  /// #3546 E12/E13: Pause and Resume for the BACKGROUND Ultra download while v3 serves. #5414:
+  /// the speech model list's Parakeet row offers them (`SpeechModelPage.upgrade`), as 2.6.3's
+  /// engine card did. The pause is remembered across launches until Resume.
+  func cancelParakeetUpgradeDownload() {
+    Task { [weak self] in try? await self?.parakeetUpgrade?.cancelBackgroundUpgrade() }
+  }
+
+  /// Answers false when the resume was refused or threw.
+  @discardableResult
+  func resumeParakeetUpgradeDownload() -> Task<Bool, Never> {
+    Task { [weak self] in
+      guard let upgrade = self?.parakeetUpgrade else { return false }
+      do {
+        return try await upgrade.resumeBackgroundUpgrade()
+      } catch {
+        return false
+      }
+    }
+  }
+
   /// #3546 row T: the explicit Retry. The coordinator must persist a fresh
   /// bounded cycle first; if that write fails nothing starts, the failure row
   /// stays and this returns false. It is not gated on the owned-download kill

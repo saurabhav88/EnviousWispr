@@ -193,7 +193,8 @@ struct SpeechModelPickTable<Footer: View>: View {
   @ViewBuilder
   private func row(_ item: Item, columns: Columns) -> some View {
     let isInUse = item.install == .inUse && mode == .choose
-    let right = SpeechModelChoice.right(for: item.install, mode: mode, leftovers: item.leftovers)
+    let right = SpeechModelChoice.right(
+      for: item.install, mode: mode, leftovers: item.leftovers, upgrade: item.upgrade)
     let status = SpeechModelChoice.status(
       for: item, mode: mode, offersRemoveAModel: actions.removeAModel != nil)
     let action = SpeechModelChoice.rowAction(

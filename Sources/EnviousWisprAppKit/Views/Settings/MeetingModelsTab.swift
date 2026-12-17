@@ -891,7 +891,8 @@ struct MeetingTranscriptEngineCard: View {
       lastDownloadPick: model.lastDownloadPick, languageNote: model.languageNote,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
       meetingModel: model.selectedEngine.modelID, dictationModel: settings.selectedSpeechModel,
-      leftovers: live.leftovers, stillServes: live.stillServes)
+      leftovers: live.leftovers, stillServes: live.stillServes,
+      upgrade: SpeechModelPage.liveUpgrade(delivery: modelDelivery))
   }
 
   private var notices: [String] {
@@ -926,6 +927,10 @@ struct MeetingTranscriptEngineCard: View {
       Task { await model.useAfterDownload(picked, anyway: anyway) }
     case .pause(let picked):
       library?.cancelDownload(model: picked)
+    case .pauseUpgrade:
+      modelDelivery?.cancelParakeetUpgradeDownload()
+    case .resumeUpgrade:
+      modelDelivery?.resumeParakeetUpgradeDownload()
     case .remove(let picked), .removeLeftovers(let picked):
       SpeechModelPage.remove(picked, library: library, whisper: setup.whisperSetup)
     case .retryLoad(let picked):

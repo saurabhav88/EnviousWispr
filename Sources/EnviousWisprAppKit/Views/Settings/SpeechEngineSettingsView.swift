@@ -88,7 +88,7 @@ struct SpeechEngineSettingsView: View {
       lastDownloadPick: lastDownloadPick, languageNote: engineCoordinator?.pickDroppedForLanguage,
       memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
       meetingModel: settings.meetingTranscriptEngine.modelID, leftovers: live.leftovers,
-      stillServes: live.stillServes)
+      stillServes: live.stillServes, upgrade: SpeechModelPage.liveUpgrade(delivery: modelDelivery))
   }
 
   // MARK: - Steps
@@ -132,6 +132,10 @@ struct SpeechEngineSettingsView: View {
       }
     case .pause(let model):
       library?.cancelDownload(model: model)
+    case .pauseUpgrade:
+      modelDelivery?.cancelParakeetUpgradeDownload()
+    case .resumeUpgrade:
+      modelDelivery?.resumeParakeetUpgradeDownload()
     case .remove(let model), .removeLeftovers(let model):
       SpeechModelPage.remove(model, library: library, whisper: setup.whisperSetup)
     case .retryLoad(let model):

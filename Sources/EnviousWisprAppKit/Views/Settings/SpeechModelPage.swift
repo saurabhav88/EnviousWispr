@@ -56,6 +56,8 @@ enum SpeechModelPage {
     /// Models whose row says they could not load while an older copy still serves (Parakeet v3
     /// during a blocked Ultra upgrade): still in use.
     var stillServes: Set<SpeechModelID> = []
+    /// Parakeet's background Ultra download while v3 serves (`SpeechModelPage.liveUpgrade`).
+    var upgrade: SpeechModelChoice.Upgrade? = nil
 
     func row(_ model: SpeechModelID) -> SpeechModelTable.Row {
       rows.first { $0.model == model } ?? SpeechModelTable.row(for: model)
@@ -290,7 +292,8 @@ enum SpeechModelPage {
         row: row, install: install, warning: warning(row.model, install, facts),
         cells: cells[row.model] ?? [:],
         usedBy: mode == .remove ? usedBy(row.model, facts) : nil,
-        leftovers: mode == .remove && facts.leftovers.contains(row.model))
+        leftovers: mode == .remove && facts.leftovers.contains(row.model),
+        upgrade: mode == .choose && row.model == .parakeet ? facts.upgrade : nil)
     }
   }
 
@@ -407,6 +410,9 @@ enum SpeechModelPage {
     /// Hold `model` until its download lands; `anyway` is the language it may drop.
     case download(SpeechModelID, anyway: String?)
     case pause(SpeechModelID)
+    /// Parakeet's background Ultra download: pause it, or resume it (v3 keeps serving).
+    case pauseUpgrade
+    case resumeUpgrade
     case remove(SpeechModelID)
     /// Delete the files a stopped removal or download left; nothing is installed, so no box.
     case removeLeftovers(SpeechModelID)
@@ -425,6 +431,10 @@ enum SpeechModelPage {
       return facts.knows(model) ? .use(model) : .ask(.language(languageDialog(model, facts)))
     case .tryAgain where facts.install(model) == .failed(.couldNotLoad, saved: nil):
       return .retryLoad(model)
+    case .pause where model == .parakeet && isUpgrading(facts):
+      return .pauseUpgrade
+    case .resume where model == .parakeet && facts.upgrade == .paused:
+      return .resumeUpgrade
     case .download, .resume, .tryAgain:
       return downloadPress(model, facts)
     case .pause:
@@ -434,6 +444,12 @@ enum SpeechModelPage {
     case .removeLeftovers:
       return .removeLeftovers(model)
     }
+  }
+
+  /// Whether the Parakeet row's control is its background Ultra download.
+  private static func isUpgrading(_ facts: Facts) -> Bool {
+    if case .downloading? = facts.upgrade { return true }
+    return false
   }
 
   /// Download & use, Resume and Try Again (`get`). The language check comes before any disk or
@@ -1065,6 +1081,31 @@ extension SpeechModelPage {
         && delivery?.parakeetRowIsBackgroundUpgrade == true ? [.parakeet] : []
     let leftovers = offeredLeftovers(library?.leftovers ?? [], whisperState: whisper?.setupState)
     return (installs, savedBytes, unknown, leftovers, stillServes)
+  }
+
+  /// #5414: Parakeet's background Ultra download as the list shows it: only while v3 serves under
+  /// an upgrade target (`ModelDeliveryHome.parakeetRowIsBackgroundUpgrade`) and no explicit Try
+  /// Again is owed. Downloading and paused are shown; idle, waiting for disk space and failed
+  /// stay silent, as on 2.6.3's engine card (`SpeechEngineSettingsView.parakeetRow`).
+  static func upgrade(
+    rowIsBackgroundUpgrade: Bool, needsRetry: Bool,
+    background: ParakeetUpgradeCoordinator.BackgroundUpgradeState
+  ) -> SpeechModelChoice.Upgrade? {
+    guard rowIsBackgroundUpgrade, !needsRetry else { return nil }
+    switch background {
+    case .downloading(let fraction, _, _): return .downloading(percent: percent(fraction))
+    case .declined: return .paused
+    case .idle, .deferredDisk, .failed: return nil
+    }
+  }
+
+  @MainActor
+  static func liveUpgrade(delivery: ModelDeliveryHome?) -> SpeechModelChoice.Upgrade? {
+    guard let delivery else { return nil }
+    return upgrade(
+      rowIsBackgroundUpgrade: delivery.parakeetRowIsBackgroundUpgrade,
+      needsRetry: delivery.parakeetNeedsExplicitRetry,
+      background: delivery.parakeetBackgroundUpgrade)
   }
 
   /// The leftover files the list may offer to delete. Whisper's refresh reads `.checking` while

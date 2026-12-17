@@ -39,6 +39,15 @@ enum SpeechModelChoice {
     case couldNotLoad
   }
 
+  /// #5414: Parakeet's background Ultra download while the older Parakeet v3 serves (#3546). The
+  /// row stays ready or in use (v3 works and stays selectable); its right-hand control shows the
+  /// download with its stop button (Pause), or Resume once paused. A failed upgrade shows
+  /// nothing, as in 2.6.3: it tries again by itself.
+  enum Upgrade: Sendable, Equatable {
+    case downloading(percent: Int)
+    case paused
+  }
+
   /// A warning that replaces the model's strength under its name.
   enum Warning: Sendable, Equatable {
     /// The model cannot transcribe the chosen language; the name is already translated.
@@ -59,6 +68,8 @@ enum SpeechModelChoice {
     /// Remove mode: files of this model are still on this Mac though it is not installed (a
     /// removal or download that stopped part way, #4578). Its row offers to remove them.
     var leftovers = false
+    /// Parakeet only: its background Ultra download while v3 serves.
+    var upgrade: Upgrade? = nil
 
     var id: SpeechModelID { row.model }
   }
@@ -168,8 +179,19 @@ enum SpeechModelChoice {
 
   /// The right-hand control. Exhaustive over every install state in both modes. `leftovers`:
   /// files remain of a model that is not installed, so Remove a model offers to delete them.
-  static func right(for install: Install, mode: Mode = .choose, leftovers: Bool = false) -> Right {
+  /// `upgrade`: a ready model's background upgrade, shown while choosing.
+  static func right(
+    for install: Install, mode: Mode = .choose, leftovers: Bool = false, upgrade: Upgrade? = nil
+  ) -> Right {
     let right = ownRight(for: install, mode: mode)
+    if mode == .choose, right == .nothing, install == .ready || install == .inUse,
+      let upgrade
+    {
+      switch upgrade {
+      case .downloading(let percent): return .progress(percent: percent)
+      case .paused: return .button(.resume)
+      }
+    }
     guard mode == .remove, leftovers, right == .nothing else { return right }
     if case .downloading = install { return .nothing }
     return .button(.removeLeftovers)
@@ -193,7 +215,8 @@ enum SpeechModelChoice {
 
   /// What a press anywhere on the row does: the same step as the row's button, Use for a model
   /// on this Mac, nothing while it downloads (its stop button is separate). Nil for the model in
-  /// use, whose press closes the list where the screen allows it.
+  /// use, whose press closes the list where the screen allows it. A background upgrade's control
+  /// never takes the row's press: the row still picks, or closes.
   static func rowAction(for install: Install, mode: Mode = .choose, leftovers: Bool = false)
     -> Action?
   {
@@ -206,7 +229,9 @@ enum SpeechModelChoice {
 
   /// Whether some row needs the right-hand column.
   static func needsRight(_ items: [Item], mode: Mode = .choose) -> Bool {
-    items.contains { right(for: $0.install, mode: mode, leftovers: $0.leftovers) != .nothing }
+    items.contains {
+      right(for: $0.install, mode: mode, leftovers: $0.leftovers, upgrade: $0.upgrade) != .nothing
+    }
   }
 
   /// The status line under a row's name, or nil when the strength shows. A download in progress
@@ -239,6 +264,8 @@ enum SpeechModelChoice {
         tone: .plain)
     case .failed(let failure, let saved):
       return failureStatus(failure, saved: saved, offersRemoveAModel: offersRemoveAModel)
+    case .ready, .inUse:
+      if item.upgrade == .paused { return Status(text: upgradePausedText, tone: .plain) }
     default: break
     }
     if item.warning == .slowOnThisMac {
@@ -311,6 +338,13 @@ enum SpeechModelChoice {
     )
   }
 
+  /// 2.6.3's words for the paused background Ultra download, under the Parakeet row.
+  static var upgradePausedText: String {
+    String(
+      localized: "Download paused. Resume anytime.",
+      comment: "Speech model list: under Parakeet while its background Ultra download is paused.")
+  }
+
   static func downloadingText(_ percent: Int) -> String {
     String(
       localized: "Downloading \(percent)%",
@@ -351,6 +385,11 @@ enum SpeechModelChoice {
       case .notDownloaded: parts.append(String(localized: notDownloadedText))
       case .downloading(let percent): parts.append(downloadingText(percent))
       case .ready, .paused, .failed: break
+      }
+      if case .downloading(let percent)? = item.upgrade,
+        item.install == .ready || item.install == .inUse
+      {
+        parts.append(downloadingText(percent))
       }
     }
     if let action = rowAction(for: item.install, mode: mode, leftovers: item.leftovers) {

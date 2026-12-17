@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprModelDelivery
+import EnviousWisprPipeline
 import Foundation
 import Testing
 
@@ -34,6 +35,67 @@ struct SpeechModelPageTests {
   }
 
   private func name(_ model: SpeechModelID) -> String { SpeechModelTable.row(for: model).name }
+
+  // MARK: - Parakeet's background Ultra download (Codex B2)
+
+  /// 2.6.3's engine card showed the background Ultra download while v3 served: its progress with
+  /// Pause, and once paused "Download paused. Resume anytime." with Resume (the pause is kept
+  /// across launches, so without Resume the person never gets Ultra). Idle, waiting for disk
+  /// space and failed showed nothing. The list shows the same on the Parakeet row, which stays
+  /// in use (or selectable) because v3 keeps working.
+  @Test("the background Ultra download: progress with Pause, then Resume, while v3 stays in use")
+  func backgroundUpgradePauseAndResume() {
+    #expect(
+      P.upgrade(
+        rowIsBackgroundUpgrade: true, needsRetry: false,
+        background: .downloading(fraction: 0.426, bytesWritten: 1, totalBytes: 2))
+        == .downloading(percent: 42))
+    #expect(P.upgrade(rowIsBackgroundUpgrade: true, needsRetry: false, background: .declined) == .paused)
+    for quiet in [ParakeetUpgradeCoordinator.BackgroundUpgradeState.idle, .deferredDisk, .failed] {
+      #expect(P.upgrade(rowIsBackgroundUpgrade: true, needsRetry: false, background: quiet) == nil)
+    }
+    // Ultra serving, or a Try Again owed: the download is not the row's business.
+    #expect(P.upgrade(rowIsBackgroundUpgrade: false, needsRetry: false, background: .declined) == nil)
+    #expect(P.upgrade(rowIsBackgroundUpgrade: true, needsRetry: true, background: .declined) == nil)
+
+    // Paused, Parakeet in use: the row stays in use, says it is paused and offers Resume.
+    var paused = facts()
+    paused.upgrade = .paused
+    let item = P.items(paused, mode: .choose)[0]
+    #expect(item.row.model == .parakeet && item.install == .inUse && item.upgrade == .paused)
+    #expect(SpeechModelChoice.lead(for: item.install) == .radio(selected: true))
+    #expect(
+      SpeechModelChoice.right(for: item.install, upgrade: item.upgrade) == .button(.resume))
+    #expect(
+      SpeechModelChoice.status(for: item, mode: .choose)?.text
+        == "Download paused. Resume anytime.")
+    #expect(SpeechModelChoice.rowAction(for: item.install) == nil, "the row press still closes")
+    #expect(SpeechModelChoice.needsRight([item]))
+    #expect(P.press(.resume, on: .parakeet, paused) == .resumeUpgrade)
+    #expect(P.card(paused).model == .parakeet)
+    // Remove a model never shows it.
+    #expect(P.items(paused, mode: .remove)[0].upgrade == nil)
+    // Every other row: untouched.
+    #expect(P.items(paused, mode: .choose).dropFirst().allSatisfy { $0.upgrade == nil })
+
+    // Downloading, another model in use: Parakeet keeps Use on a press; its control is the
+    // progress with the stop button, which pauses the upgrade.
+    var running = facts(selected: .cohereSmall, [.parakeet: .ready, .cohereSmall: .ready])
+    running.upgrade = .downloading(percent: 42)
+    let parakeet = P.items(running, mode: .choose)[0]
+    #expect(parakeet.install == .ready)
+    #expect(
+      SpeechModelChoice.right(for: parakeet.install, upgrade: parakeet.upgrade)
+        == .progress(percent: 42))
+    #expect(SpeechModelChoice.rowAction(for: parakeet.install) == .use)
+    #expect(P.press(.use, on: .parakeet, running) == .use(.parakeet))
+    #expect(P.press(.pause, on: .parakeet, running) == .pauseUpgrade)
+    #expect(
+      SpeechModelChoice.accessibilityValue(for: parakeet, mode: .choose, time: P.time(running))
+        == "Fastest, Wait time, 0.6 s, Languages, 25, Size, 632 MB, Downloading 42%, Use")
+    // A Pause on any other model's own download is that download's.
+    #expect(P.press(.pause, on: .cohereLarge, running) == .pause(.cohereLarge))
+  }
 
   // MARK: - Closed card
 
