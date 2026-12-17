@@ -1,9 +1,11 @@
 import AppKit
+import SwiftUI
 import EnviousWisprCore
 import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprServices
 
 /// #5414: Setup's Compare in its own 460-point window shows the model table's columns. Founder
 /// 2026-12-17: time, languages and size if they stay readable; if not, drop Size.
@@ -91,4 +93,58 @@ struct SetupSpeechScreenLayoutTests {
     let cut = try Self.lines().filter { Self.width($0, caption) * 0.8 > room }
     #expect(!cut.isEmpty, "every line fits at \(room): Size could come back")
   }
+/// A picture of Setup's Compare for a person to LOOK at (#5414 design review), light and
+/// dark, the pick screen beside it. Not a test of the product: it asserts only that a picture
+/// came out. Gated off by default:
+///
+///     TEST_RUNNER_EW_RENDER_SETUP_COMPARE=1 scripts/xcode-test.sh \
+///       --filter EnviousWisprTests/SetupSpeechScreenLayoutTests
+///
+/// Writes `build/design-render/setup-speech-*.png`.
+@Test(
+  "render Setup's Compare to pictures",
+  .enabled(if: ProcessInfo.processInfo.environment["EW_RENDER_SETUP_COMPARE"] == "1"))
+func renderCompare() throws {
+  _ = NSApplication.shared
+  let folder = RepoRoot.url.appending(path: "build/design-render")
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  for comparing in [false, true] {
+    let world = OnboardingCoordinatorTests.World()
+    let coordinator = world.coordinator()
+    coordinator.begin()
+    let model = SetupScreenModel(coordinator: coordinator)
+    defer { model.detach() }
+    coordinator.send(.next)
+    coordinator.send(.chooseLanguage(.locked("en")))
+    coordinator.send(.next)
+    if comparing { coordinator.send(.compareSpeech) }
+    for dark in [false, true] {
+      let screen = SetupSpeechScreen(model: model, epoch: model.routeEpoch, comparing: comparing)
+        .padding(.horizontal, SetupLayout.contentPadding)
+        .padding(.bottom, SetupLayout.contentPadding)
+        .frame(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight)
+        .background(Color.obCardBg)
+        .environment(\.overlayReduceMotionOverride, true)
+      let size = CGSize(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight)
+      let host = NSHostingView(rootView: screen)
+      host.frame = NSRect(origin: .zero, size: size)
+      host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      let window = NSWindow(
+        contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+      window.appearance = host.appearance
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      window.displayIfNeeded()
+      RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+      host.layoutSubtreeIfNeeded()
+      window.displayIfNeeded()
+      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: rep)
+      let png = try #require(rep.representation(using: .png, properties: [:]))
+      let name =
+        "setup-speech-\(comparing ? "compare" : "pick")-\(dark ? "dark" : "light").png"
+      try png.write(to: folder.appending(path: name))
+    }
+  }
+}
 }

@@ -47,13 +47,12 @@ final class SpeechModelLibrary {
   /// #4578: the outcome of the last Parakeet Remove pressed, nil after a success.
   private(set) var parakeetRemoveNotice: WhisperRemoveNotice?
   /// #4578: Parakeet bytes are on disk without an install (an interrupted removal), read after
-  /// each command and at launch. Settings offers to remove them.
+  /// each command, at launch and when Remove a model opens. Remove a model offers to delete them
+  /// ("Remove leftover files"); every Parakeet download from the model table is the explicit
+  /// install, so a recorded removal never leaves a refused Resume.
   private(set) var parakeetHasLeftovers = false
   /// #4578: Whisper's leftover bytes, the same fact for the dictation Whisper model.
   private(set) var whisperHasLeftovers = false
-  /// #4578: Parakeet is wanted (no removal recorded). After a removal only Set up model brings
-  /// it back: Resume and Retry refuse.
-  var parakeetInstallWanted: Bool { modelDelivery.parakeetUpgrade?.isInstallWanted ?? true }
 
   /// Parakeet's physical installation (owned Ultra or owned v3 admitted), nil until the first
   /// read settles. Runtime eligibility (rejection, spent budgets) is NOT part of it: retained
