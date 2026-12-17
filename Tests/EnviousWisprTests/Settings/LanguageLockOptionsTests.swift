@@ -83,8 +83,10 @@ struct LanguageLockOptionsTests {
         .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
         .joined(separator: "\n")
     }
-    // The page asks the model's table row, and the row asks the shared rule.
-    #expect(try code("SpeechModelTable.swift").contains("LanguageLockOptions.isLockHonoured("))
+    // The page asks `LanguageLockOptions.knows`, and that asks the shared rule.
+    #expect(try code("SpeechModelPage.swift").contains("LanguageLockOptions.knows("))
+    let owner = try code("LanguageLockOptions.swift")
+    #expect(owner.contains("isLockHonoured(code, in: lockableCodes(forModel: model))"))
     for file in ["SpeechModelPage.swift", "SpeechEngineSettingsView.swift"] {
       let text = try code(file)
       #expect(!text.contains(".contains(code)"), "a second copy of the rule in \(file)")
