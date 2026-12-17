@@ -251,7 +251,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
     guard let session = sessionID, !isTerminal else { return .empty(hadSpeechEvidence: false) }
 
     let rawSamples = batchCaptureSamples
-    let asrSamples = WhisperPipelineSpeechRouting.paddedASRSamples(rawSamples: rawSamples)
+    let asrSamples = decodeInput(rawSamples)
     var diagnostics = KernelASRAdapterDiagnostics()
     diagnostics.rawSampleCount = rawSamples.count
     diagnostics.streamingEffective = false
@@ -399,7 +399,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
     if lastDecodeLeftNoText { return .failed(.decodeFailed) }
     let session = sessionID
     let generation = retryGeneration
-    let asrSamples = WhisperPipelineSpeechRouting.paddedASRSamples(rawSamples: inputSamples)
+    let asrSamples = decodeInput(inputSamples)
     let decodeStart = CFAbsoluteTimeGetCurrent()
     let outcome = await runBatchDecode(samples: asrSamples)
     let latencySec = CFAbsoluteTimeGetCurrent() - decodeStart
@@ -416,6 +416,29 @@ final class CohereEngineAdapter: ASREngineAdapter {
   }
 
   // MARK: Decode
+
+  /// The samples one decode receives: the capture, short clips padded to the engine's minimum.
+  /// For Cohere Small the exact digital zeros at either end (an input device's first or last
+  /// buffers) go first: on two FLEURS sets they cost Small 3.7% and 2.7% more mistakes
+  /// (98.75% paired intervals above zero). Large showed no gain on the same sets, so it
+  /// decodes the capture as it is (#5414 night tune).
+  private func decodeInput(_ capture: [Float]) -> [Float] {
+    let input =
+      cachedSelectedModel == .cohereSmall ? Self.trimmingDigitalSilence(capture) : capture
+    return WhisperPipelineSpeechRouting.paddedASRSamples(rawSamples: input)
+  }
+
+  /// `samples` without its leading and trailing exact zeros; interior zeros stay. All-zero or
+  /// empty input comes back unchanged, so a silent capture still decodes as silence.
+  nonisolated static func trimmingDigitalSilence(_ samples: [Float]) -> [Float] {
+    guard let first = samples.firstIndex(where: { $0 != 0 }),
+      let last = samples.lastIndex(where: { $0 != 0 })
+    else { return samples }
+    if first == samples.startIndex, last == samples.index(before: samples.endIndex) {
+      return samples
+    }
+    return Array(samples[first...last])
+  }
 
   private enum BatchDecodeOutcome {
     case success(ASRResult)
