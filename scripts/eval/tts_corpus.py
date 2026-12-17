@@ -16,7 +16,7 @@ model down on 2027-01-06, so this engine fails from then on. Keep the `--model`
 default: it is hashed into every resume stamp, Azure's included, so changing it
 re-synthesizes pinned corpora.
 
-That UAT helper writes ONE fixed path per call and returns MP3; this is the
+The UAT helper (`local_speech.py`) writes ONE fixed path per call; this is the
 batch form: per-case paths, WAV, concurrency, and resume.
 
 WAV (not MP3) because ParakeetRunner reads via `AudioConverter().resampleAudioFile`,

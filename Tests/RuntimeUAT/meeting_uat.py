@@ -473,8 +473,7 @@ def audio_files(meeting_id):
 
 
 # The two people: built-in macOS voices, so the call has two clearly different speakers on
-# every Mac (the OpenAI voice key is optional; without it `wispr_eyes.tts` falls back to one
-# voice for every line, which cannot test speaker labels).
+# every Mac (`wispr_eyes.tts` uses one voice for every line, which cannot test speaker labels).
 CALL_VOICES = {"onyx": "Samantha", "nova": "Daniel"}
 
 

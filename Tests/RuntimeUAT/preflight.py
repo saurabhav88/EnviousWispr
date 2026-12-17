@@ -243,8 +243,8 @@ def _self_test():
     levels = {"ok", "warn", "fail", "info"}
     check("ALL_PROBES has six named probes", [n for n, _ in ALL_PROBES] ==
           ["output-volume", "output-device", "accessibility", "screen-recording", "blackhole", "tts-voice"])
-    for n, lvl, _d in [(n, l, d) for (n, l, d) in [(n, *fn()) for n, fn in ALL_PROBES if n in ("blackhole", "tts-voice")]]:
-        check(f"probe {n} returns a known level", lvl in levels)
+    # tts-voice needs macOS `say`, absent on the hosted Linux runner; local_speech.py tests its parsing.
+    check("probe blackhole returns a known level", blackhole_present()[0] in levels)
 
     total = len(ran)
     if failures:
