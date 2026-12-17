@@ -23978,7 +23978,7 @@
       }
     },
     "Download paused. Resume anytime." : {
-      "comment" : "AI Polish, local model card: the reason under the health status.\nEnviousMeet Summaries, EG-M: download was paused with resumable progress.\nSettings > AI Polish, local model row: the user paused the model download.\nSpeech model download: why it failed. Shown in setup and in Settings.",
+      "comment" : "AI Polish, local model card: the reason under the health status.\nEnviousMeet Summaries, EG-M: download was paused with resumable progress.\nSettings > AI Polish, local model row: the user paused the model download.\nSpeech model download: why it failed. Shown in setup and in Settings.\nSpeech model list: under Parakeet while its background Ultra download is paused.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
