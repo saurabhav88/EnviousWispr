@@ -2313,7 +2313,7 @@ struct TranscribeFileView: View {
   /// file's model (live review, 2026-12-17).
   @ViewBuilder
   private var speechModelChip: some View {
-    if let name = Self.speechModelName(coordinator.runSpeech) {
+    if let name = Self.speechModelName(coordinator) {
       HStack(spacing: DesignSpacing.xs) {
         Image(systemName: "waveform").accessibilityHidden(true)
         Text(verbatim: name)
@@ -2329,9 +2329,11 @@ struct TranscribeFileView: View {
   /// The model's name from the run's frozen choice (`runSpeech`), never the file's list as it
   /// stands now or dictation's model: a pick or a Settings change after the run, and Clean it
   /// again, keep the model that wrote the words. The same names History gives a stored row
-  /// (`SpeechModelID.displayName`). Nil before any run, so nothing is claimed.
-  static func speechModelName(_ run: FileSpeechChoice?) -> String? {
-    run?.model.displayName
+  /// (`SpeechModelID.displayName`). Nil before any run, and nil with no words (a Stop before
+  /// the first words lands on Done with an empty document), so nothing is claimed.
+  static func speechModelName(_ coordinator: FileImportCoordinator) -> String? {
+    guard coordinator.hasDocument else { return nil }
+    return coordinator.runSpeech?.model.displayName
   }
 
   /// What VoiceOver reads for the chip: History's own words for the same fact.

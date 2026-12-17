@@ -523,11 +523,11 @@ struct TranscribeFileModelCopyTests {
     let settings = try Self.settings()
     let world = makeWorld(settings: settings)
     await chooseFile(world)
-    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == nil, "no run yet")
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == nil, "no run yet")
     world.coordinator.chooseFileModel(.cohereLarge)
     await runToEnd(world)
     #expect(world.coordinator.state == .finished)
-    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Cohere Large")
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == "Cohere Large")
     #expect(
       TranscribeFileView.speechModelSpoken("Cohere Large") == "Speech engine: Cohere Large")
 
@@ -537,16 +537,33 @@ struct TranscribeFileModelCopyTests {
     world.coordinator.rePolish()
     #expect(
       await settle { world.coordinator.state == .finished && !world.coordinator.isEngineHeld })
-    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Cohere Large")
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == "Cohere Large")
 
     // A new transcription forgets it, and the next file names its own model.
     world.coordinator.startOver()
-    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == nil)
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == nil)
     await chooseFile(world)
     world.coordinator.chooseFileModel(.whisper)
     await runToEnd(world)
     #expect(world.coordinator.state == .finished)
-    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Whisper")
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == "Whisper")
+  }
+
+  @Test("a Stop before the first words shows no model on an empty Done")
+  func doneNamesNoModelWithoutWords() async throws {
+    let settings = try Self.settings()
+    let world = makeWorld(settings: settings)
+    world.copies.holdsDecode = true
+    await chooseFile(world)
+    world.coordinator.chooseFileModel(.cohereLarge)
+    world.coordinator.start()
+    #expect(await settle { world.copies.isDecodeHeld })
+    world.coordinator.stop()
+    world.copies.releaseDecode()
+    #expect(await settle { world.coordinator.isEngineHeld == false })
+    #expect(world.coordinator.step == .done)
+    #expect(world.coordinator.runSpeech?.model == .cohereLarge, "the run was frozen")
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == nil, "no words, no claim")
   }
 
   @Test("Done names Parakeet when the file ran on dictation's own model")
@@ -556,7 +573,7 @@ struct TranscribeFileModelCopyTests {
     await chooseFile(world)
     await runToEnd(world)
     #expect(world.coordinator.state == .finished)
-    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Parakeet")
+    #expect(TranscribeFileView.speechModelName(world.coordinator) == "Parakeet")
   }
 
   @Test("Working says how long a model with no progress usually takes for this file")
