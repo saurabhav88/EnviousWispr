@@ -57,6 +57,20 @@ struct TranscribeFileModelStepTests {
     #expect(Step.time(facts()) == .file(audioSeconds: 62 * 60))
   }
 
+  @Test("Parakeet v3 still serving under a blocked upgrade is on this Mac for the file")
+  func stillServingModelContinues() {
+    let live: [SpeechModelID: SpeechModelChoice.Install] = [
+      .parakeet: .failed(.couldNotLoad, saved: nil), .whisper: .notDownloaded,
+    ]
+    let blocked = Step.installs(live, unknown: [], stillServes: [], dictation: .whisper)
+    #expect(facts(installs: blocked).canContinue == false)
+    let serving = Step.installs(live, unknown: [], stillServes: [.parakeet], dictation: .whisper)
+    #expect(serving[.parakeet] == .ready)
+    #expect(facts(installs: serving).canContinue)
+    let settling = Step.installs([:], unknown: [.whisper], stillServes: [], dictation: .whisper)
+    #expect(settling[.whisper] == .ready, "dictation's model counts while its fact settles")
+  }
+
   @Test("a model that does not know the file's language says so and shows no time")
   func listForJapanese() {
     let items = Step.items(facts(model: .cohereLarge, language: .locked("ja")))

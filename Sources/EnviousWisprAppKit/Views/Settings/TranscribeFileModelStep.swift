@@ -58,6 +58,20 @@ enum TranscribeFileModelStep {
     var canContinue: Bool { isLive && knows(choice.model) }
   }
 
+  /// The installs this list shows. The model dictation uses counts as on this Mac while its
+  /// install fact settles, and so does a model that still serves while its upgrade waits for
+  /// Try Again (Parakeet v3 under a blocked Ultra): the file can use it now; Try Again stays on
+  /// the Speech model page (#5414 final review).
+  static func installs(
+    _ live: [SpeechModelID: SpeechModelChoice.Install], unknown: Set<SpeechModelID>,
+    stillServes: Set<SpeechModelID>, dictation: SpeechModelID
+  ) -> [SpeechModelID: SpeechModelChoice.Install] {
+    var installs = live
+    if unknown.contains(dictation) { installs[dictation] = .ready }
+    for model in stillServes { installs[model] = .ready }
+    return installs
+  }
+
   // MARK: - The list
 
   /// The rows. The file's model is the selected row when it is on this Mac (it reads

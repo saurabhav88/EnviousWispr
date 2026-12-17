@@ -855,8 +855,8 @@ struct TranscribeFileView: View {
       library: library, whisper: setup.whisperSetup, delivery: modelDelivery,
       freeBytes: SpeechModelPage.freeBytes())
     let dictation = coordinator.dictationModelNow
-    var installs = live.installs
-    if live.unknown.contains(dictation) { installs[dictation] = .ready }
+    let installs = TranscribeFileModelStep.installs(
+      live.installs, unknown: live.unknown, stillServes: live.stillServes, dictation: dictation)
     return TranscribeFileModelStep.Facts(
       rows: SpeechModelTable.rows(
         parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
