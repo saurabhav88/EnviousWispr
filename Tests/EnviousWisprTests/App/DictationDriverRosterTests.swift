@@ -51,7 +51,7 @@ struct DictationDriverRosterTests {
     #expect(SpeechModelID.families == Self.everyFamily)
   }
 
-  /// Where Cohere is not offered its family is absent, so nothing can ask for its driver.
+  /// Built without a Cohere driver, its family is absent, so nothing can ask for its driver.
   @Test("a roster without a Cohere driver does not list Cohere")
   func rosterWithoutCohere() {
     let fx = Self.makeFixture()

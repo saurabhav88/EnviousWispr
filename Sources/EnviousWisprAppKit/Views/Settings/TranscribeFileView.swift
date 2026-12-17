@@ -593,7 +593,7 @@ struct TranscribeFileView: View {
           Divider()
           featureTile(
             "bolt",
-            Self.speechModelsTileTitle(cohereOffered: CohereModels.isOffered),
+            Self.speechModelsTileTitle,
             String(
               localized: "Choose one for each file.",
               comment: "Transcribe a File, Upload step: the tile's detail."))
@@ -625,18 +625,11 @@ struct TranscribeFileView: View {
     }
   }
 
-  /// #5414: "Four speech models", or "Two speech models" on a Mac that does not offer Cohere
-  /// (macOS 14).
-  static func speechModelsTileTitle(cohereOffered: Bool) -> String {
-    cohereOffered
-      ? String(
-        localized: "Four speech models",
-        comment: "Transcribe a File, Upload step: a feature tile's title.")
-      : String(
-        localized: "Two speech models",
-        comment:
-          "Transcribe a File, Upload step: a feature tile's title on a Mac that offers only two speech models."
-      )
+  /// #5414: the speech models tile's title.
+  static var speechModelsTileTitle: String {
+    String(
+      localized: "Four speech models",
+      comment: "Transcribe a File, Upload step: a feature tile's title.")
   }
 
   private func featureTile(_ icon: String, _ title: String, _ detail: String) -> some View {
@@ -872,7 +865,6 @@ struct TranscribeFileView: View {
     if live.unknown.contains(dictation) { installs[dictation] = .ready }
     return TranscribeFileModelStep.Facts(
       rows: SpeechModelTable.rows(
-        cohereOffered: CohereModels.isOffered,
         parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
       choice: coordinator.fileSpeech, dictationModel: dictation, installs: installs,
       downloadPick: coordinator.downloadPick, downloadAnyway: coordinator.downloadPickAnyway,

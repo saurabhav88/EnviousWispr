@@ -123,7 +123,7 @@ struct MeetingLanguageControlsTests {
     -> DictationLanguageModels
   {
     DictationLanguageModels(
-      inUse: inUse, installed: installed, offered: SpeechModelTable.allRows().map(\.model),
+      inUse: inUse, installed: installed, offered: SpeechModelTable.rows().map(\.model),
       name: { SpeechModelTable.row(for: $0).name })
   }
 

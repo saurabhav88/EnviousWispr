@@ -85,8 +85,7 @@ public struct SetupRecommendation: Sendable, Equatable {
 package enum SetupRecommender {
   package static func recommend(
     profile: MacProfile, rules: SetupRules, languageMode: LanguageMode,
-    capabilities: SpeechLanguageCapabilities,
-    isOffered: (SpeechModelID) -> Bool = { $0.family != .cohere }
+    capabilities: SpeechLanguageCapabilities
   ) -> SetupRecommendation {
     let suggested = profile.primaryMacLanguageCode.flatMap {
       capabilities.supportsAny($0) ? $0 : nil
@@ -117,12 +116,11 @@ package enum SetupRecommender {
       table.first { matches($0.when, primary: primary) }?.pick ?? table[table.count - 1].pick
     }
 
-    // A row whose model this Mac does not offer (Cohere on macOS 14) is skipped, so the file never
-    // encodes the OS. The shipped table ends with Whisper, which every Mac offers; the fallback
-    // below is only for a table whose own last row is not offered.
+    // The first matching row whose pick is a registered model. Validated tables name only
+    // registered models and end with a catch-all, so Whisper is only a last resort.
     var speech = SpeechModelID.whisper
     for row in rules.speechChoice where matches(row.when) {
-      if let model = SetupRules.registeredSpeech[row.pick], isOffered(model) {
+      if let model = SetupRules.registeredSpeech[row.pick] {
         speech = model
         break
       }
@@ -179,17 +177,13 @@ public enum SetupAdvice {
     freeDiskBytes: { nil }, systemLanguages: MacProfileReader.live.systemLanguages)
 
   /// The full recommendation for this Mac.
-  ///
-  /// `isOffered` says whether this Mac offers a model; its live value is `CohereModels.isOffered`
-  /// for the Cohere models (Services cannot import AppKit). It has no default here, so a caller
-  /// cannot forget it.
   public static func recommendation(
     languageMode: LanguageMode, appleIntelligence: AppleIntelligenceSetupState = .unavailable,
-    capabilities: SpeechLanguageCapabilities, isOffered: (SpeechModelID) -> Bool
+    capabilities: SpeechLanguageCapabilities
   ) -> SetupRecommendation {
     SetupRecommender.recommend(
       profile: adviceProfile(appleIntelligence: appleIntelligence), rules: activeRules,
-      languageMode: languageMode, capabilities: capabilities, isOffered: isOffered)
+      languageMode: languageMode, capabilities: capabilities)
   }
 
   /// The recommended EG-1 size. It depends only on memory and the dictation language, never on
@@ -202,16 +196,15 @@ public enum SetupAdvice {
   /// (`EGOneSizeResolution`), and labels a card "Best for this Mac". Automatic language detection
   /// counts as English, so the 8 GB default stays Micro (rules row `lockedNonEnglish`).
   public static func recommendedEGOneSize(languageMode: LanguageMode) -> EGOneSize {
-    egOneSize(of: recommendation(
-      languageMode: languageMode, capabilities: .polishOnly, isOffered: { _ in true }).polishPrimary)
+    egOneSize(
+      of: recommendation(languageMode: languageMode, capabilities: .polishOnly).polishPrimary)
   }
 
   /// The polish provider Setup preselects: the provider of the preselected card (EG-1 under the
   /// approved rules, D1/D2). Read by the provider "Recommended" label and the fresh-install
   /// default.
   public static func recommendedPolishProvider(languageMode: LanguageMode = .auto) -> LLMProvider {
-    let advice = recommendation(
-      languageMode: languageMode, capabilities: .polishOnly, isOffered: { _ in true })
+    let advice = recommendation(languageMode: languageMode, capabilities: .polishOnly)
     let preselected = advice.polishCards.first { $0.preselected }?.model ?? advice.polishPrimary
     return SetupRules.registeredPolish[preselected]?.provider ?? .egOne
   }
@@ -276,7 +269,8 @@ public enum SetupAdvice {
   /// (`SetupRules.polishTablePicks`), so a pick without a size is a broken rules invariant.
   static func egOneSize(of pick: String) -> EGOneSize {
     guard let size = SetupRules.registeredPolish[pick]?.size else {
-      assertionFailure("polish pick \(pick) has no EG-1 size; SetupRules validation should refuse it")
+      assertionFailure(
+        "polish pick \(pick) has no EG-1 size; SetupRules validation should refuse it")
       return .micro
     }
     return size

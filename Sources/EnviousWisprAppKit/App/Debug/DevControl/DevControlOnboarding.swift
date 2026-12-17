@@ -353,7 +353,7 @@
         guard LanguageTypes.isSupported(value) else { return .failure("unsupported language \(value)") }
         return .success(.chooseLanguage(.locked(value)))
       case "chooseSpeech":
-        let models = SpeechModelTable.offeredRows.map(\.model)
+        let models = SpeechModelTable.rows().map(\.model)
         guard let value, let model = SpeechModelID(rawValue: value), models.contains(model) else {
           return .failure(
             "chooseSpeech needs one of: \(models.map(\.rawValue).joined(separator: ", "))")
@@ -519,7 +519,7 @@
     /// anything: choosing a model starts its download, so the CLI harness finds what is already
     /// on this Mac here (I1, plan M69).
     static func catalog(_ phases: (OnboardingChoices) -> [String: Any]) -> [String: Any] {
-      let engines = SpeechModelTable.offeredRows.map(\.model)
+      let engines = SpeechModelTable.rows().map(\.model)
       let polish = SetupRules.registeredPolish.keys.sorted()
         .filter { OnboardingDownloads.localModel(forPolish: $0) != nil }
       return [

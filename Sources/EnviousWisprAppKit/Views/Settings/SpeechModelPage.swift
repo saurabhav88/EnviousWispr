@@ -21,7 +21,7 @@ enum SpeechModelPage {
   /// What the page knows about the models at one moment.
   struct Facts {
     var place: Place = .dictation
-    /// The models this Mac offers, in list order, with the Parakeet model it presents.
+    /// The models the list shows, in list order, with the Parakeet model it presents.
     var rows: [SpeechModelTable.Row]
     /// The saved pick (`settings.selectedSpeechModel`, or the meetings' own).
     var selected: SpeechModelID

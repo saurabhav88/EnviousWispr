@@ -50,13 +50,6 @@ final class CohereModels {
 
   static let models: [SpeechModelID] = SpeechModelID.allCases.filter { $0.family == .cohere }
 
-  /// Cohere is proven on macOS 15 and later only. On macOS 14 it is not offered: no model is
-  /// installed, downloaded or loaded there.
-  nonisolated static var isOffered: Bool {
-    if #available(macOS 15, *) { return true }
-    return false
-  }
-
   private(set) var facts: [SpeechModelID: Facts] = [:]
   @ObservationIgnored private let ports: [SpeechModelID: Port]
   @ObservationIgnored private let engineMutationScope: EngineMutationScope
@@ -86,10 +79,8 @@ final class CohereModels {
 
   convenience init(delivery: ModelDeliveryHome) {
     var ports: [SpeechModelID: Port] = [:]
-    if Self.isOffered {
-      if let handle = delivery.cohereLargeHandle { ports[.cohereLarge] = .live(handle) }
-      if let handle = delivery.cohereSmallHandle { ports[.cohereSmall] = .live(handle) }
-    }
+    if let handle = delivery.cohereLargeHandle { ports[.cohereLarge] = .live(handle) }
+    if let handle = delivery.cohereSmallHandle { ports[.cohereSmall] = .live(handle) }
     self.init(ports: ports, engineMutationScope: delivery.engineMutationScope)
   }
 

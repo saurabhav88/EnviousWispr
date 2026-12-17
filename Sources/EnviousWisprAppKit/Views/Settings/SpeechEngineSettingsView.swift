@@ -77,8 +77,7 @@ struct SpeechEngineSettingsView: View {
         .nameInSentence
     }
     return SpeechModelPage.Facts(
-      rows: SpeechModelTable.rows(
-        cohereOffered: CohereModels.isOffered, parakeetModel: parakeetModelLabel),
+      rows: SpeechModelTable.rows(parakeetModel: parakeetModelLabel),
       selected: settings.selectedSpeechModel,
       installs: live.installs, savedBytes: live.savedBytes, unknown: live.unknown, language: code,
       languageName: languageName,

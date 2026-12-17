@@ -67226,29 +67226,6 @@
         }
       }
     },
-    "Two speech models" : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's title on a Mac that offers only two speech models.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zwei Sprachmodelle"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dos modelos de voz"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deux modèles vocaux"
-          }
-        }
-      }
-    },
     "Type a language" : {
       "localizations" : {
         "de" : {

@@ -143,7 +143,7 @@ struct SetupRecommenderTests {
     func pick(_ memory: Int) -> SpeechModelID {
       SetupRecommender.recommend(
         profile: Self.profile(memory: memory), rules: rules, languageMode: .locked(code),
-        capabilities: Self.cohereCaps, isOffered: { _ in true }
+        capabilities: Self.cohereCaps
       ).speech
     }
     #expect(pick(16) == .cohereLarge)
@@ -152,37 +152,17 @@ struct SetupRecommenderTests {
     #expect(pick(8) == .cohereSmall)
   }
 
-  @Test("European languages keep Parakeet and Hindi keeps Whisper, with Cohere offered")
+  @Test("European languages keep Parakeet and Hindi keeps Whisper, with Cohere in the rules")
   func othersAsToday() throws {
     let rules = try SetupRules.bundled()
     func pick(_ code: String) -> SpeechModelID {
       SetupRecommender.recommend(
         profile: Self.profile(memory: 16), rules: rules, languageMode: .locked(code),
-        capabilities: Self.cohereCaps, isOffered: { _ in true }
+        capabilities: Self.cohereCaps
       ).speech
     }
     for code in ["en", "de", "fr"] { #expect(pick(code) == .parakeet) }
     #expect(pick("hi") == .whisper)
-  }
-
-  @Test("a Mac that does not offer Cohere never gets it, for any language")
-  func noCohereWhereNotOffered() throws {
-    let rules = try SetupRules.bundled()
-    for code in Self.cohereCaps.cohere.union(["hi"]) {
-      for memory in [8, 16, 64] {
-        let speech = SetupRecommender.recommend(
-          profile: Self.profile(memory: memory, macOS: 14), rules: rules,
-          languageMode: .locked(code), capabilities: Self.cohereCaps,
-          isOffered: { $0.family != .cohere }
-        ).speech
-        #expect(speech.family != .cohere, "\(code) at \(memory) GiB")
-      }
-    }
-    // And a Greek lock there lands on Whisper, as it did before Cohere.
-    let greek = SetupRecommender.recommend(
-      profile: Self.profile(memory: 16, macOS: 14), rules: rules, languageMode: .locked("el"),
-      capabilities: Self.cohereCaps, isOffered: { $0.family != .cohere })
-    #expect(greek.speech == .whisper)
   }
 
   @Test("a Hindi Mac under Auto is recommended Whisper, which speaks Hindi")

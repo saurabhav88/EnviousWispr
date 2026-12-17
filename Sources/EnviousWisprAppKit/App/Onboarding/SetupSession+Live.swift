@@ -110,7 +110,7 @@ extension SetupSession {
         },
         resolveInstalled: {
           let read = OnboardingLiveMapping.downloadOwners(owners)
-          for model in SpeechModelTable.offeredRows.map(\.model) {
+          for model in SpeechModelTable.rows().map(\.model) {
             _ = await read.speechInstalled(model)
           }
         })

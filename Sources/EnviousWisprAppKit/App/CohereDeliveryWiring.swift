@@ -43,7 +43,7 @@ enum CohereDeliveryWiring {
   static func admittedPath(
     of model: SpeechModelID, in home: ModelDeliveryHome?
   ) async -> String? {
-    guard CohereModels.isOffered, let home, let registration = registration(of: model, in: home),
+    guard let home, let registration = registration(of: model, in: home),
       let file = registration.manifest.resolvedEntrypointPath
     else { return nil }
     let handle = model == .cohereLarge ? home.cohereLargeHandle : home.cohereSmallHandle

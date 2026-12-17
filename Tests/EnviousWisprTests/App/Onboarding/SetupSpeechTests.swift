@@ -18,7 +18,7 @@ struct SetupSpeechTests {
     #expect(SetupSpeech.supports(.parakeet, .auto) && SetupSpeech.supports(.parakeet, nil))
   }
 
-  private static let all = SetupSpeech.models(cohereOffered: true)
+  private static let all = SetupSpeech.models
 
   @Test("the shown model: a compatible pending pick, then a compatible committed pick, then the advice")
   func displayedPrecedence() {
@@ -44,11 +44,6 @@ struct SetupSpeechTests {
       SetupSpeech.displayed(
         draft: .cohereLarge, committed: nil, recommended: .whisper, language: .locked("hi"),
         models: Self.all) == .whisper)
-    // A model this Mac does not offer is never shown (macOS 14).
-    #expect(
-      SetupSpeech.displayed(
-        draft: .cohereSmall, committed: nil, recommended: .parakeet, language: nil,
-        models: SetupSpeech.models(cohereOffered: false)) == .parakeet)
     // Full-disk mode: the recommendation does not fit, so the first model that fits shows.
     #expect(
       SetupSpeech.displayed(
@@ -56,10 +51,9 @@ struct SetupSpeechTests {
         models: Self.all, allowed: { $0 == .cohereSmall }) == .cohereSmall)
   }
 
-  @Test("Compare lists all four models where Cohere is offered and only Parakeet and Whisper where it is not")
+  @Test("Compare lists all four models")
   func compareListsOfferedModels() {
     #expect(Self.all == [.parakeet, .cohereLarge, .cohereSmall, .whisper])
-    #expect(SetupSpeech.models(cohereOffered: false) == [.parakeet, .whisper])
   }
 
   private static func rows(

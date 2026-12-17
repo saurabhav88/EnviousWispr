@@ -2853,7 +2853,7 @@ package final class WisprBootstrapper {
     // #5414: the models a file can run on, and the one set of engine copies Transcribe a File and
     // Transcribe again share (the `.fileImport` claim keeps the two from overlapping).
     let importedModelCatalog = ImportedModelCatalog(
-      offers: SpeechModelTable.offeredRows.map { .init(model: $0.model, title: $0.name) },
+      offers: SpeechModelTable.rows().map { .init(model: $0.model, title: $0.name) },
       parakeetSelections: { [parakeetUpgrade] in await parakeetUpgrade.importSelections() },
       fileSelection: { [weak modelDelivery] model in
         switch model {
@@ -3665,42 +3665,39 @@ package final class WisprBootstrapper {
       isReadyForMenu: { [setupService = whisper.setupService] in
         setupService.setupState == .ready
       })
-    // #5414: the Cohere final engines, the same three parts. None on a Mac that is not offered
-    // Cohere, so a meeting there never runs on it.
-    if CohereModels.isOffered {
-      meetingInputs.cohere = MeetingWiring.CohereEngine(
-        installed: { [weak speechModels] model in
-          await speechModels?.admits(.meetingTranscript, model: model) ?? false
-        },
-        isDeliveryEnabled: { [weak speechModels] model in
-          speechModels?.isDeliveryEnabled(model: model) ?? false
-        },
-        modelPath: { [weak modelDelivery] model in
-          await CohereDeliveryWiring.admittedPath(of: model, in: modelDelivery)
-        },
-        modelIdentity: { [modelDelivery] model in
-          CohereDeliveryWiring.registration(of: model, in: modelDelivery).map {
-            "\($0.manifest.identity.name):\($0.manifest.identity.revision)"
-          }
-        },
-        activeModel: { [asrManager] in
-          activeCohereSize.activeModel(family: asrManager.activeBackendType)
-        },
-        transcribeShared: { [cohereBackend] model, samples, language in
-          try await cohereBackend.transcribeForMeeting(
-            model: model, audioSamples: samples, language: language)
-        },
-        ownLoad: { [meetingCohereEngine] model, path in
-          try await meetingCohereEngine.load(model: model, modelPath: path)
-        },
-        ownTranscribe: { [meetingCohereEngine] samples, language in
-          try await meetingCohereEngine.transcribe(samples: samples, language: language)
-        },
-        ownUnload: { [meetingCohereEngine] in await meetingCohereEngine.unload() },
-        isReadyForMenu: { [weak speechModels] model in
-          speechModels?.installedSnapshot(model: model) == true
-        })
-    }
+    // #5414: the Cohere final engines, the same three parts.
+    meetingInputs.cohere = MeetingWiring.CohereEngine(
+      installed: { [weak speechModels] model in
+        await speechModels?.admits(.meetingTranscript, model: model) ?? false
+      },
+      isDeliveryEnabled: { [weak speechModels] model in
+        speechModels?.isDeliveryEnabled(model: model) ?? false
+      },
+      modelPath: { [weak modelDelivery] model in
+        await CohereDeliveryWiring.admittedPath(of: model, in: modelDelivery)
+      },
+      modelIdentity: { [modelDelivery] model in
+        CohereDeliveryWiring.registration(of: model, in: modelDelivery).map {
+          "\($0.manifest.identity.name):\($0.manifest.identity.revision)"
+        }
+      },
+      activeModel: { [asrManager] in
+        activeCohereSize.activeModel(family: asrManager.activeBackendType)
+      },
+      transcribeShared: { [cohereBackend] model, samples, language in
+        try await cohereBackend.transcribeForMeeting(
+          model: model, audioSamples: samples, language: language)
+      },
+      ownLoad: { [meetingCohereEngine] model, path in
+        try await meetingCohereEngine.load(model: model, modelPath: path)
+      },
+      ownTranscribe: { [meetingCohereEngine] samples, language in
+        try await meetingCohereEngine.transcribe(samples: samples, language: language)
+      },
+      ownUnload: { [meetingCohereEngine] in await meetingCohereEngine.unload() },
+      isReadyForMenu: { [weak speechModels] model in
+        speechModels?.installedSnapshot(model: model) == true
+      })
     let meetingCoordinator = MeetingWiring.make(meetingInputs)
     // #3147: one now-playing owner for meeting and dictation recordings: starting one pauses
     // the other, and every deletion stops that recording's players before its files go.

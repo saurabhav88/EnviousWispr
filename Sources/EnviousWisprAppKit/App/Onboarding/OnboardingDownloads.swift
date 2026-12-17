@@ -315,8 +315,7 @@ extension OnboardingDownloadOwners {
             usable: speechModels.installedSnapshot(.parakeet))
         case .whisper: return OnboardingDownloads.phase(whisper: whisperSetup.setupState)
         case .cohereLarge, .cohereSmall:
-          // #5414: not offered on this macOS (14): never a download Setup can start.
-          guard CohereModels.isOffered, let facts = speechModels.cohere.facts[model] else {
+          guard let facts = speechModels.cohere.facts[model] else {
             return .unavailable
           }
           // Same delivery state type as Parakeet's handle, read the same way.

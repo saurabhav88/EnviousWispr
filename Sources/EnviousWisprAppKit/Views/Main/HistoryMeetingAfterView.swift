@@ -1135,7 +1135,7 @@ struct HistoryMeetingAfterView: View {
         kind: .submenu(summaryModelItems(record, canDeliver: canDeliver))))
     // #5414: every model the list offers, in its order; one not on this Mac is listed dimmed.
     var speech: [HistoryMenuItem] = Self.speechRows(
-      offered: SpeechModelTable.offeredRows.map(\.model), ready: engines,
+      offered: SpeechModelTable.rows().map(\.model), ready: engines,
       used: record.transcriptEngineUsed, title: speechModelTitle
     ).map { choice in
       .init(
@@ -1458,7 +1458,7 @@ struct HistoryMeetingAfterView: View {
   private func chooseTranscription(_ engine: MeetingEngineChoice, record: MeetingRecord) {
     let question = Self.languageQuestion(
       engine, state: record.state, language: settings.meetingLanguageMode,
-      ready: SpeechModelTable.offeredRows.map(\.model).filter {
+      ready: SpeechModelTable.rows().map(\.model).filter {
         meetings.transcribeAgainEngines.contains(MeetingEngineChoice($0))
       })
     guard let question else {

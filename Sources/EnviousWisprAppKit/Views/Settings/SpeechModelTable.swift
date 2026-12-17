@@ -114,21 +114,12 @@ enum SpeechModelTable {
 
   // MARK: - The table
 
-  /// Every model in list order, Cohere included. Screens read `rows(cohereOffered:)`.
-  static func allRows(parakeetModel: String = ParakeetModel.ultra.displayName) -> [Row] {
+  /// The rows a list shows, in order: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+  static func rows(parakeetModel: String = ParakeetModel.ultra.displayName) -> [Row] {
     [parakeet(parakeetModel), cohereLarge, cohereSmall, whisper]
   }
 
-  /// The rows a list shows, in order: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
-  /// `cohereOffered` is `CohereModels.isOffered` live (false on macOS 14, where the Cohere rows
-  /// are absent); tests pass either value.
-  static func rows(
-    cohereOffered: Bool, parakeetModel: String = ParakeetModel.ultra.displayName
-  ) -> [Row] {
-    allRows(parakeetModel: parakeetModel).filter { cohereOffered || $0.model.family != .cohere }
-  }
-
-  /// The row for a model, whether or not this Mac offers it.
+  /// The row for a model.
   static func row(for model: SpeechModelID) -> Row {
     switch model {
     case .parakeet: parakeet(ParakeetModel.ultra.displayName)
@@ -202,7 +193,7 @@ enum SpeechModelTable {
   /// Every figure still marked as an example, one line each ("Cohere Large accuracy ja",
   /// "Whisper wait time"), sorted. A release check fails while this is not empty.
   static func exampleFigures() -> [String] {
-    allRows().flatMap { row in
+    rows().flatMap { row in
       let accuracy = row.errorPercent.filter { $0.value.source == .example }.keys
         .map { "\(row.name) accuracy \($0)" }
       let wait = row.wait.source == .example ? ["\(row.name) wait time"] : []
@@ -324,9 +315,4 @@ enum SpeechModelTable {
       localized: "\(gigabytes) GB",
       comment: "Speech model list: a download of 1,000 MB or more, as in 1.4 GB.")
   }
-}
-
-extension SpeechModelTable {
-  /// The live rows for this Mac: the Cohere rows only where `CohereModels` offers them.
-  @MainActor static var offeredRows: [Row] { rows(cohereOffered: CohereModels.isOffered) }
 }

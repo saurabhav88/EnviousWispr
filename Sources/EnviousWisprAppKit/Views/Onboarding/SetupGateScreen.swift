@@ -313,7 +313,7 @@ struct SetupGateScreen: View {
   private func offersAnotherSpeechModel(_ p: OnboardingDownloadsPresentation) -> Bool {
     guard let fits = model.sources.speechFitsOnDisk else { return false }
     return SetupGate.offersAnotherSpeechModel(
-      p, models: SetupSpeech.models(cohereOffered: CohereModels.isOffered),
+      p, models: SetupSpeech.models,
       language: model.state.choices.languageMode, fits: fits)
   }
 

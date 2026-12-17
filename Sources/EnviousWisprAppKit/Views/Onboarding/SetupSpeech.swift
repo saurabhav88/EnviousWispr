@@ -7,11 +7,8 @@ import SwiftUI
 /// fact comes from an existing owner: the flow's recommendation, `LanguageLockOptions` for
 /// language support and `SpeechModelTable` for names, strengths, sizes, accuracy and wait times.
 enum SetupSpeech {
-  /// The models Setup offers, in list order. `cohereOffered` is `CohereModels.isOffered` live
-  /// (false on macOS 14, where the Cohere rows are absent); tests pass either value.
-  static func models(cohereOffered: Bool) -> [SpeechModelID] {
-    SpeechModelTable.rows(cohereOffered: cohereOffered).map(\.model)
-  }
+  /// The models Setup offers, in list order.
+  static var models: [SpeechModelID] { SpeechModelTable.rows().map(\.model) }
 
   /// Whether `model` can dictate `language` (nil or Auto: every model can).
   static func supports(_ model: SpeechModelID, _ language: LanguageMode?) -> Bool {
@@ -43,7 +40,7 @@ enum SetupSpeech {
 
   /// The model's row in the shared table, with this Mac's Parakeet model.
   static func row(_ model: SpeechModelID, parakeetModel: String) -> SpeechModelTable.Row {
-    SpeechModelTable.allRows(parakeetModel: parakeetModel).first { $0.model == model }
+    SpeechModelTable.rows(parakeetModel: parakeetModel).first { $0.model == model }
       ?? SpeechModelTable.row(for: model)
   }
 

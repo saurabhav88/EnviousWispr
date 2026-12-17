@@ -101,7 +101,7 @@ struct SetupGateTests {
   @Test("Choose another speech model appears only after a full disk and only when another model fits")
   func chooseAnotherSpeechModel() {
     let full = Self.p(block: .insufficientDisk(neededBytes: 1_800_000_000, freeBytes: 1_400_000_000))
-    let all = SetupSpeech.models(cohereOffered: true)
+    let all = SetupSpeech.models
     #expect(
       SetupGate.offersAnotherSpeechModel(
         full, models: all, language: .locked("en"), fits: { $0 == .cohereSmall }))

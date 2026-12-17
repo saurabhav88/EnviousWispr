@@ -21,9 +21,9 @@ struct SpeechModelTableTests {
     "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk",
   ]
 
-  @Test("four models in order, and two where Cohere is not offered (macOS 14)")
+  @Test("four models in order")
   func orderAndAvailability() {
-    let all = Table.rows(cohereOffered: true)
+    let all = Table.rows()
     #expect(all.map(\.model) == [.parakeet, .cohereLarge, .cohereSmall, .whisper])
     #expect(all.map(\.name) == ["Parakeet Ultra", "Cohere Large", "Cohere Small", "Whisper"])
     #expect(all.map(\.icon) == ["bolt.fill", "target", "leaf", "globe"])
@@ -35,7 +35,6 @@ struct SpeechModelTableTests {
       all.map { String(localized: $0.languageCount) } == [
         "25 languages", "14 languages", "14 languages", "99+ languages",
       ])
-    #expect(Table.rows(cohereOffered: false).map(\.model) == [.parakeet, .whisper])
   }
 
   /// A model update changes its manifest; the size on screen must follow.
@@ -62,7 +61,7 @@ struct SpeechModelTableTests {
 
   @Test("a model shows no numbers for any language it does not know")
   func noNumbersOutsideTheModelsLanguages() {
-    let rows = Table.rows(cohereOffered: true)
+    let rows = Table.rows()
     let known: [SpeechModelID: Set<String>?] = [
       .parakeet: Self.parakeetCodes, .cohereLarge: Self.cohereCodes,
       .cohereSmall: Self.cohereCodes, .whisper: nil,
@@ -88,7 +87,7 @@ struct SpeechModelTableTests {
 
   @Test("numbers for English, Japanese and an untested language")
   func numbersByLanguage() {
-    let rows = Table.rows(cohereOffered: true)
+    let rows = Table.rows()
     func column(_ language: String) -> [String] {
       let numbers = Table.numbers(language: language, rows: rows)
       return rows.map { numbers[$0.model]?.accuracyText ?? "-" }
@@ -107,7 +106,7 @@ struct SpeechModelTableTests {
 
   @Test("the best value is marked on exactly one row per column")
   func bestMarks() {
-    let rows = Table.rows(cohereOffered: true)
+    let rows = Table.rows()
     func marked(_ language: String) -> (accuracy: [SpeechModelID], wait: [SpeechModelID]) {
       let numbers = Table.numbers(language: language, rows: rows)
       return (
@@ -140,7 +139,7 @@ struct SpeechModelTableTests {
 
   @Test("the accuracy note counts characters for Japanese and Chinese")
   func accuracyNote() {
-    let rows = Table.rows(cohereOffered: true)
+    let rows = Table.rows()
     #expect(
       Table.accuracyNote(language: "ja", rows: rows)
         == "Accuracy: characters right in our Japanese test.")
@@ -224,7 +223,7 @@ struct SpeechModelTableTests {
 
   @Test("VoiceOver reads status, count, size and numbers and the action as the value")
   func accessibilityValue() {
-    let rows = Table.rows(cohereOffered: true)
+    let rows = Table.rows()
     let english = Table.numbers(language: "en", rows: rows)
     let large = List.Item(
       row: Table.row(for: .cohereLarge), install: .notDownloaded, numbers: english[.cohereLarge])

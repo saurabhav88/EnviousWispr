@@ -64,7 +64,7 @@ enum SpeechJobAdmission {
     case notDownloaded
     /// Model delivery is off, so an installed model may not be read.
     case deliveryDisabled
-    /// This Mac or this build does not offer the model.
+    /// This build does not offer the model.
     case modelUnavailable
 
     /// Why a meeting that asked for this model runs on another one; nil when it can run.

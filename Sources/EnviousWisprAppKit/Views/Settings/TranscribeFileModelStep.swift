@@ -10,7 +10,7 @@ enum TranscribeFileModelStep {
   typealias Install = SpeechModelChoice.Install
 
   struct Facts {
-    /// The models this Mac offers, in list order.
+    /// The models the list shows, in list order.
     var rows: [SpeechModelTable.Row]
     /// The file's model and language.
     var choice: FileSpeechChoice

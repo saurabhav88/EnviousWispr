@@ -13,7 +13,7 @@ import Testing
 struct TranscribeFileModelStepTests {
   typealias Step = TranscribeFileModelStep
 
-  private static let rows = SpeechModelTable.rows(cohereOffered: true)
+  private static let rows = SpeechModelTable.rows()
   private static let parakeetName = SpeechModelTable.row(for: .parakeet).name
 
   /// A 62-minute file, as in the approved screens.
@@ -200,10 +200,9 @@ struct TranscribeFileModelStepTests {
         == "Language: \(greek)")
   }
 
-  @Test("the Upload tile counts the models this Mac offers")
+  @Test("the Upload tile counts the speech models")
   func uploadTile() {
-    #expect(TranscribeFileView.speechModelsTileTitle(cohereOffered: true) == "Four speech models")
-    #expect(TranscribeFileView.speechModelsTileTitle(cohereOffered: false) == "Two speech models")
+    #expect(TranscribeFileView.speechModelsTileTitle == "Four speech models")
   }
 
   @Test("the step's fixed lines read as approved")

@@ -406,7 +406,7 @@ struct SettingsSearchIndex: Sendable {
       appLanguage: appLanguage, preferred: preferredLanguages)
     let interface = languages.filter(SettingsSearchVocabulary.interfaceLanguages.contains)
     let places = Self.documents(
-      SettingsSearchCatalog.offeredEntries, interface: interface, copy: copy,
+      SettingsSearchCatalog.entries, interface: interface, copy: copy,
       dynamicTitle: copy.dynamicLabel)
     return SettingsSearchIndex(
       documents: places, blocks: [:], appLanguage: appLanguage, interface: interface,

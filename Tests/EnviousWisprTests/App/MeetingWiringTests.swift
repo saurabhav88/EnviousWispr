@@ -1482,7 +1482,7 @@ struct MeetingWiringTests {
     #expect(
       await resolved(nil)
         == .init(engine: .parakeet, fallbackReason: .modelUnavailable, effectiveLanguage: "de"),
-      "a Mac that is not offered Cohere")
+      "a build given no Cohere engine")
   }
 
   /// Japanese: in Cohere's and Whisper's lists, not Parakeet's.

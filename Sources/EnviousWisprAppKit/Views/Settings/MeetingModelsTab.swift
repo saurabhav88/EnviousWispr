@@ -867,7 +867,6 @@ struct MeetingTranscriptEngineCard: View {
     return SpeechModelPage.Facts(
       place: .meetings,
       rows: SpeechModelTable.rows(
-        cohereOffered: CohereModels.isOffered,
         parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
       selected: model.selectedEngine.modelID,
       installs: live.installs, savedBytes: live.savedBytes, unknown: live.unknown,

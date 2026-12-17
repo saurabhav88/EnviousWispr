@@ -9,7 +9,7 @@ struct DictationLanguageModels {
   let inUse: SpeechModelID
   /// Models whose files are on this Mac.
   let installed: Set<SpeechModelID>
-  /// Models this Mac offers, in list order (no Cohere on macOS 14).
+  /// The models the page lists, in list order.
   let offered: [SpeechModelID]
   /// A model's name in product text. Defaults to `SpeechModelID.displayName`; the page passes the
   /// model table's name (for example "Parakeet Ultra").

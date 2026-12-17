@@ -25,19 +25,8 @@ struct MeetingModelsTabTests {
     }
     #expect(choices.map(\.id) == ids)
     #expect(
-      ids.map { SettingsMapRef.id($0).title } == SpeechModelTable.allRows().map(\.name))
+      ids.map { SettingsMapRef.id($0).title } == SpeechModelTable.rows().map(\.name))
     #expect(choices.allSatisfy { $0.target == .meetingTranscriptEngine })
-  }
-
-  @Test("a Mac without Cohere is not offered its meeting models in search")
-  func cohereOffer() {
-    for id in [
-      SettingsMapID.meetingTranscriptEngineCohereLarge, .meetingTranscriptEngineCohereSmall,
-    ] {
-      #expect(SettingsMap.isOfferedOnThisMac(id, cohereOffered: true))
-      #expect(!SettingsMap.isOfferedOnThisMac(id, cohereOffered: false))
-    }
-    #expect(SettingsMap.isOfferedOnThisMac(.meetingTranscriptEngineWhisper, cohereOffered: false))
   }
 
   /// The narrowest real window is 750 points wide; its page is 508.
@@ -49,7 +38,7 @@ struct MeetingModelsTabTests {
   func cardFitsTheNarrowestPage(_ shown: SpeechModelCard.Shown) {
     _ = NSApplication.shared
     let facts = SpeechModelPage.Facts(
-      place: .meetings, rows: SpeechModelTable.rows(cohereOffered: true), selected: .cohereSmall,
+      place: .meetings, rows: SpeechModelTable.rows(), selected: .cohereSmall,
       installs: [
         .parakeet: .ready, .cohereSmall: .ready, .cohereLarge: .downloading(percent: 42),
       ], language: "de", languageName: "German", heldPick: .cohereLarge, memoryGiB: 8,

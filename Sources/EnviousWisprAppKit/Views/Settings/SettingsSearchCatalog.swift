@@ -24,19 +24,12 @@ enum SettingsSearchCatalog {
     node.item.map { Entry(node: node, kind: $0) }
   }
 
-  /// #5414: the places search offers on this Mac: `entries` without the rows of a speech model
-  /// this Mac does not offer (`SettingsMap.isOfferedOnThisMac`). The word index, the title-only
-  /// index and the meaning pass's result kinds read this; the map, vocabulary and export keep
-  /// every entry so they are the same on every macOS.
-  static let offeredEntries: [Entry] = entries.filter { SettingsMap.isOfferedOnThisMac($0.node.id) }
-
   /// The vocabulary's join keys: the stable raw map ids of the searchable places.
   static let searchableIDs: Set<String> = Set(entries.map(\.id))
 
-  /// Offered places only: a place the meaning pass finds but this Mac does not offer has no kind,
-  /// so it never becomes a result.
+  /// Each searchable place's kind, by its raw map id.
   static let kindsByID: [String: SettingsMapItemKind] = Dictionary(
-    offeredEntries.map { ($0.id, $0.kind) }, uniquingKeysWith: { first, _ in first })
+    entries.map { ($0.id, $0.kind) }, uniquingKeysWith: { first, _ in first })
 
   /// Joins a validated vocabulary to the catalog. Fails, naming every gap, when an id is on one
   /// side only or an entry lacks a declared language; it never drops or invents an entry.
@@ -66,10 +59,10 @@ enum SettingsSearchCatalog {
     return problems.isEmpty ? .success(joined) : .failure(.invalid(problems))
   }
 
-  /// The search window's join (#3545 plan §3.5): every offered catalog entry, in catalog order, with
+  /// The search window's join (#3545 plan §3.5): every catalog entry, in catalog order, with
   /// whatever blocks the usable vocabulary kept for it. An entry with no blocks is still
   /// searchable by its interface title.
   static func joinAvailable(_ vocabulary: SettingsSearchVocabulary) -> [JoinedEntry] {
-    offeredEntries.map { JoinedEntry(entry: $0, blocks: vocabulary.entries[$0.id] ?? [:]) }
+    entries.map { JoinedEntry(entry: $0, blocks: vocabulary.entries[$0.id] ?? [:]) }
   }
 }

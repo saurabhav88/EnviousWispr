@@ -104,7 +104,8 @@ enum MeetingWiring {
     /// #3973 C3: the Whisper final engine, or nil when this build has none to offer (every
     /// Whisper attempt then runs on Parakeet, reason `modelUnavailable`).
     var whisper: WhisperEngine?
-    /// #5414: the two Cohere final engines, or nil when this Mac is not offered them.
+    /// #5414: the two Cohere final engines, or nil when this build was given none (every Cohere
+    /// attempt then runs on Parakeet, as for Whisper above).
     var cohere: CohereEngine?
     /// Speaker analysis of one track (bundled speaker models). A seam for the same tests.
     var analyzeSpeakers: @Sendable (MeetingTrackAudio) async -> MeetingSpeakerAnalysis = {

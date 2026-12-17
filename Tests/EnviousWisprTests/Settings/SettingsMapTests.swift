@@ -325,8 +325,8 @@ struct SettingsMapTests {
   }
 
   /// #5414: each model row is its own arrival target (the open list shows it), falling back to
-  /// the model card; a Mac that does not offer Cohere leaves its two rows out of search only.
-  @Test("model rows land on themselves, and only offered models are offered to search")
+  /// the model card, and every row is offered to search.
+  @Test("model rows land on themselves, and every model is offered to search")
   func speechModelChoicesOffered() {
     let rows: [SettingsMapID] = [
       .transcriptionEngineFast, .transcriptionEngineCohereLarge, .transcriptionEngineCohereSmall,
@@ -336,30 +336,11 @@ struct SettingsMapTests {
       let node = SettingsMap.node(id)
       #expect(node.target == id, "\(id.rawValue) target")
       #expect(node.fallbacks == [.transcriptionEngine], "\(id.rawValue) fallbacks")
-      #expect(SettingsMap.isOfferedOnThisMac(id, cohereOffered: true))
     }
-    #expect(SettingsMap.isOfferedOnThisMac(.transcriptionEngineFast, cohereOffered: false))
-    #expect(SettingsMap.isOfferedOnThisMac(.transcriptionEngineAllLanguages, cohereOffered: false))
-    #expect(!SettingsMap.isOfferedOnThisMac(.transcriptionEngineCohereLarge, cohereOffered: false))
-    #expect(!SettingsMap.isOfferedOnThisMac(.transcriptionEngineCohereSmall, cohereOffered: false))
-    // Every other place is offered either way.
-    let meetingCohere: [SettingsMapID] = [
-      .meetingTranscriptEngineCohereLarge, .meetingTranscriptEngineCohereSmall,
-    ]
-    for id in meetingCohere {
-      #expect(SettingsMap.isOfferedOnThisMac(id, cohereOffered: true))
-      #expect(!SettingsMap.isOfferedOnThisMac(id, cohereOffered: false))
-    }
-    let others = SettingsMap.nodes.map(\.id).filter {
-      !rows.contains($0) && !meetingCohere.contains($0)
-    }
-    #expect(others.allSatisfy { SettingsMap.isOfferedOnThisMac($0, cohereOffered: false) })
-    // The search window's places follow this Mac's answer; the full catalog keeps every place.
-    let offered = Set(SettingsSearchCatalog.offeredEntries.map(\.node.id))
+    // The search window's places are the full catalog.
     let all = Set(SettingsSearchCatalog.entries.map(\.node.id))
     #expect(all.isSuperset(of: rows))
-    #expect(offered == all.filter { SettingsMap.isOfferedOnThisMac($0) })
-    #expect(Set(SettingsSearchCatalog.kindsByID.keys) == Set(offered.map(\.rawValue)))
+    #expect(Set(SettingsSearchCatalog.kindsByID.keys) == Set(all.map(\.rawValue)))
   }
 
   /// The names of a parent's choice children, in map order.
@@ -380,14 +361,13 @@ struct SettingsMapTests {
         == ThemeChoicePresentation.choices.map { String(localized: $0.label) })
     #expect(
       ThemeChoicePresentation.choices.map(\.mapID) == [.themeSystem, .themeLight, .themeDark])
-    // #5414: every model on every macOS, in the list's order; search drops what a Mac does not
-    // offer (`speechModelChoicesOffered`).
+    // #5414: every model, in the list's order.
     #expect(
       Self.choiceTitles(of: .transcriptionEngine)
         == ["Parakeet Ultra", "Cohere Large", "Cohere Small", "Whisper"])
     #expect(
       SettingsMap.nodes.filter { $0.parent == .transcriptionEngine && $0.item == .choice }.map(\.id)
-        == SpeechModelTable.allRows().map(\.model.settingsMapID))
+        == SpeechModelTable.rows().map(\.model.settingsMapID))
     #expect(
       Self.choiceTitles(of: .unloadModelAfter)
         == ModelUnloadPolicy.allCases.map { String(localized: $0.displayNameResource) })

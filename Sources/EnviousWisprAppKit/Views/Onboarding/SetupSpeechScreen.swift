@@ -22,7 +22,7 @@ struct SetupSpeechScreen: View {
   private var parakeetModel: String {
     model.sources.parakeetModelName?() ?? EngineChoicePresentation.parakeetModelName
   }
-  private var models: [SpeechModelID] { SetupSpeech.models(cohereOffered: CohereModels.isOffered) }
+  private var models: [SpeechModelID] { SetupSpeech.models }
   /// Full-disk mode: Compare opened from Downloads' "Choose another speech model".
   private var forSpace: Bool { comparing && model.state.choosingForSpace }
   private var fits: ((SpeechModelID) -> Bool)? {

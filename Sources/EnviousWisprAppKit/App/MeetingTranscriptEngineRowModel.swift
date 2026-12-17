@@ -27,8 +27,8 @@ final class MeetingTranscriptEngineRowModel {
     var requestDownload: @MainActor (SpeechModelID) async -> SpeechModelLibrary.DownloadRequest = {
       _ in .refused
     }
-    /// The models this Mac offers, in list order.
-    var offered: @MainActor () -> [SpeechModelID] = { SpeechModelTable.offeredRows.map(\.model) }
+    /// The models the list shows, in list order.
+    var offered: @MainActor () -> [SpeechModelID] = { SpeechModelTable.rows().map(\.model) }
   }
 
   @ObservationIgnored private let environment: Environment

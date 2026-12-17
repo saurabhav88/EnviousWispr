@@ -59,8 +59,7 @@ extension OnboardingCoordinator.Dependencies {
     let recommendation = { (language: LanguageMode?) in
       SetupAdvice.recommendation(
         languageMode: language ?? settings.languageMode, appleIntelligence: appleIntelligence(),
-        capabilities: LanguageLockOptions.speechCapabilities,
-        isOffered: { $0.family != .cohere || CohereModels.isOffered })
+        capabilities: LanguageLockOptions.speechCapabilities)
     }
     return Self(
       downloads: OnboardingDownloads(

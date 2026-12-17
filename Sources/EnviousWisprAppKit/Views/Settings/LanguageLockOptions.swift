@@ -253,8 +253,7 @@ enum LanguageLockOptions {
     SpeechLanguageCapabilities(
       parakeet: (lockableCodes(for: .parakeet) ?? []).subtracting(parakeetAdviceExclusions),
       whisper: lockableCodes(for: .whisper),
-      // #5414: both Cohere sizes know the same languages; whether this Mac offers Cohere at all
-      // is the recommender's `isOffered`, not this set.
+      // #5414: both Cohere sizes know the same languages.
       cohere: lockableCodes(for: .cohere) ?? [])
   }
 

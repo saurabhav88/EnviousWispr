@@ -186,7 +186,7 @@ struct DictationLanguageChoiceTests {
     #expect(!prompt.message.contains("on this Mac"))
   }
 
-  @Test("Cohere not offered (macOS 14): the box names only offered models")
+  @Test("the box names only the models the page lists")
   func promptOfferedOnly() throws {
     let japanese = LanguageCatalog.entry(for: "ja")
     let prompt = try #require(

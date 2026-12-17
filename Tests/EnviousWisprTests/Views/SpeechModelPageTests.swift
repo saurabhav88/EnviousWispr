@@ -14,7 +14,7 @@ import Testing
 struct SpeechModelPageTests {
   typealias P = SpeechModelPage
 
-  private static let rows = SpeechModelTable.rows(cohereOffered: true)
+  private static let rows = SpeechModelTable.rows()
 
   private func facts(
     selected: SpeechModelID = .parakeet,

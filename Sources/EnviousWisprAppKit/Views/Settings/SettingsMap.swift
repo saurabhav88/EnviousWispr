@@ -1478,14 +1478,12 @@ enum SettingsMap {
 
   /// Each picker's choices, mapped from the collection the picker itself iterates.
   private static let choiceNodes: [SettingsMapNode] =
-    // #5414: the speech model list's rows, every model on every macOS so the map, inventory and
-    // export never depend on the Mac; search leaves out a model this Mac does not offer
-    // (`isOfferedOnThisMac`). Each row registers its own id, so a result lands on the row while the
-    // list is open and on the card otherwise.
+    // #5414: the speech model list's rows. Each row registers its own id, so a result lands on the
+    // row while the list is open and on the card otherwise.
     choices(
       of: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
       visibility: .engineChoicesExpanded, fallbacks: [.transcriptionEngine],
-      SpeechModelTable.allRows().map { ($0.model.settingsMapID, .verbatim($0.name), .resource($0.strength)) }
+      SpeechModelTable.rows().map { ($0.model.settingsMapID, .verbatim($0.name), .resource($0.strength)) }
     ).map { retargeted($0, to: $0.id) }
     // #4216: the picker is inside the Spoken punctuation window (sheet content, not an arrival
     // target), so its choices land on the Spoken punctuation row, where the Configure button is.
@@ -1503,7 +1501,7 @@ enum SettingsMap {
     + choices(
       of: .meetingTranscriptEngine, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, fallbacks: [],
-      SpeechModelTable.allRows().map {
+      SpeechModelTable.rows().map {
         (MeetingEngineChoice($0.model).transcriptEngineMapID, .verbatim($0.name), nil)
       })
     + choices(
@@ -1610,21 +1608,6 @@ enum SettingsMap {
       description: node.description, parent: node.parent, destination: node.destination,
       dictionaryTab: node.dictionaryTab, visibility: node.visibility, target: target,
       fallbacks: node.fallbacks)
-  }
-
-  /// #5414: whether Settings search offers this place on this Mac: the rows of a speech model
-  /// this Mac does not offer (Cohere on macOS 14) are left out; every other place is offered.
-  /// `cohereOffered` is `CohereModels.isOffered` live; tests pass either value.
-  static func isOfferedOnThisMac(
-    _ id: SettingsMapID, cohereOffered: Bool = CohereModels.isOffered
-  ) -> Bool {
-    let model = SpeechModelID.allCases.first {
-      $0.settingsMapID == id || MeetingEngineChoice($0).transcriptEngineMapID == id
-    }
-    guard let model else {
-      return true
-    }
-    return model.family != .cohere || cohereOffered
   }
 
   /// Every node by id. A duplicate id is a wiring fault (the map tests fail on it); the first

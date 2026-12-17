@@ -13,8 +13,8 @@ import EnviousWisprPipeline
 final class DictationDriverRoster {
   private let parakeet: KernelDictationDriver
   private let whisper: KernelDictationDriver
-  /// #5414: one driver serves both Cohere sizes. Nil where Cohere is not offered; its family is
-  /// then absent from `families`, so nothing can select it.
+  /// #5414: one driver serves both Cohere sizes. Nil when the caller builds none (tests); its
+  /// family is then absent from `families`, so nothing can select it.
   private let cohere: KernelDictationDriver?
 
   /// Every family, in the order `SpeechModelID` lists them (Parakeet, Whisper, Cohere).
