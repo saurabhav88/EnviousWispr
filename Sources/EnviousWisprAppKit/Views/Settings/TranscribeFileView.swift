@@ -806,7 +806,8 @@ struct TranscribeFileView: View {
             }
             .settingsButton(
               .quiet, shape: .roundedRect, size: .medium,
-              isEnabled: coordinator.canChangeFileSpeech)
+              isEnabled: coordinator.canChangeFileSpeech
+            )
             .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
             .accessibilityValue(
               Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
@@ -874,7 +875,8 @@ struct TranscribeFileView: View {
   private func fileModelActions(_ facts: TranscribeFileModelStep.Facts) -> SpeechModelChoice.Actions
   {
     func press(_ action: SpeechModelChoice.Action) -> (SpeechModelID) -> Void {
-      { model in runFileModelStep(TranscribeFileModelStep.press(action, on: model, fileModelFacts)) }
+      { model in runFileModelStep(TranscribeFileModelStep.press(action, on: model, fileModelFacts))
+      }
     }
     return SpeechModelChoice.Actions(
       use: press(.use), download: press(.download), pause: press(.pause), resume: press(.resume),
@@ -2004,7 +2006,8 @@ struct TranscribeFileView: View {
     }
     .fontWeight(.semibold)
     .modifier(
-      EnviousButtonFace(emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
+      EnviousButtonFace(
+        emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
     )
     .accessibilityLabel(title)
     .help(title)
@@ -2150,7 +2153,8 @@ struct TranscribeFileView: View {
     wizardSecondary(
       String(
         localized: "New transcription",
-        comment: "Transcribe a File, Done step: button that clears this transcript and starts over."),
+        comment: "Transcribe a File, Done step: button that clears this transcript and starts over."
+      ),
       systemImage: "arrow.up"
     ) {
       coordinator.startOver()
@@ -2297,8 +2301,45 @@ struct TranscribeFileView: View {
         chip(FileImportCoordinator.durationText(file.seconds))
       }
       savedToHistoryChip
+      speechModelChip
       polishedByChip
     }
+  }
+
+  /// #5414: the speech model that wrote THIS document, beside the polisher, so the two engines
+  /// read in the order they ran. Drawn as History names it (the waveform and the model's name,
+  /// VoiceOver "Speech engine: Cohere Large") in the "Polished by" chip's shape. Without it
+  /// the only model on Done was the "Dictation still uses Cohere Small" line, read as the
+  /// file's model (live review, 2026-12-17).
+  @ViewBuilder
+  private var speechModelChip: some View {
+    if let name = Self.speechModelName(coordinator.runSpeech) {
+      HStack(spacing: DesignSpacing.xs) {
+        Image(systemName: "waveform").accessibilityHidden(true)
+        Text(verbatim: name)
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 4)
+      .background(RoundedRectangle(cornerRadius: 8).fill(Color.stDivider.opacity(0.35)))
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(Self.speechModelSpoken(name))
+    }
+  }
+
+  /// The model's name from the run's frozen choice (`runSpeech`), never the file's list as it
+  /// stands now or dictation's model: a pick or a Settings change after the run, and Clean it
+  /// again, keep the model that wrote the words. The same names History gives a stored row
+  /// (`SpeechModelID.displayName`). Nil before any run, so nothing is claimed.
+  static func speechModelName(_ run: FileSpeechChoice?) -> String? {
+    run?.model.displayName
+  }
+
+  /// What VoiceOver reads for the chip: History's own words for the same fact.
+  static func speechModelSpoken(_ name: String) -> String {
+    String(
+      localized: "Speech engine: \(name)",
+      comment:
+        "History page header, VoiceOver: the speech engine that wrote the words. %@ is its name.")
   }
 
   /// The polisher, as a CHIP in the same right-hand run rather than on a second line.

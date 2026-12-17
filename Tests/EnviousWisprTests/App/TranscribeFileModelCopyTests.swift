@@ -291,7 +291,8 @@ struct TranscribeFileModelCopyTests {
     world.coordinator.chooseFileLanguage(code: "ja")
     world.coordinator.chooseFileModel(.whisper)
     world.coordinator.holdFileModelUntilDownloaded(.parakeet, anyway: "ja")
-    #expect(world.coordinator.fileSpeech == FileSpeechChoice(model: .whisper, language: .locked("ja")))
+    #expect(
+      world.coordinator.fileSpeech == FileSpeechChoice(model: .whisper, language: .locked("ja")))
     world.coordinator.noteModelInstalled(.parakeet)
     #expect(world.coordinator.fileSpeech == FileSpeechChoice(model: .parakeet, language: .auto))
     #expect(DictationState(settings) == before)
@@ -515,6 +516,47 @@ struct TranscribeFileModelCopyTests {
     #expect(last.choice.language == .locked("el"))
     #expect(
       world.log.entries.filter { $0.hasPrefix("load") }.count == 1, "nothing transcribes again")
+  }
+
+  @Test("Done names the model that wrote the words, never the list or dictation's model now")
+  func doneNamesRunModel() async throws {
+    let settings = try Self.settings()
+    let world = makeWorld(settings: settings)
+    await chooseFile(world)
+    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == nil, "no run yet")
+    world.coordinator.chooseFileModel(.cohereLarge)
+    await runToEnd(world)
+    #expect(world.coordinator.state == .finished)
+    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Cohere Large")
+    #expect(
+      TranscribeFileView.speechModelSpoken("Cohere Large") == "Speech engine: Cohere Large")
+
+    // A later pick in the file's list, a dictation change and Clean it again keep the name.
+    world.coordinator.chooseFileModel(.whisper)
+    settings.selectedSpeechModel = .cohereSmall
+    world.coordinator.rePolish()
+    #expect(
+      await settle { world.coordinator.state == .finished && !world.coordinator.isEngineHeld })
+    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Cohere Large")
+
+    // A new transcription forgets it, and the next file names its own model.
+    world.coordinator.startOver()
+    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == nil)
+    await chooseFile(world)
+    world.coordinator.chooseFileModel(.whisper)
+    await runToEnd(world)
+    #expect(world.coordinator.state == .finished)
+    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Whisper")
+  }
+
+  @Test("Done names Parakeet when the file ran on dictation's own model")
+  func doneNamesSharedModel() async throws {
+    let settings = try Self.settings()
+    let world = makeWorld(settings: settings)
+    await chooseFile(world)
+    await runToEnd(world)
+    #expect(world.coordinator.state == .finished)
+    #expect(TranscribeFileView.speechModelName(world.coordinator.runSpeech) == "Parakeet")
   }
 
   @Test("Working says how long a model with no progress usually takes for this file")
