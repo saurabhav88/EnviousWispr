@@ -325,7 +325,7 @@ enum SpeechModelChoice {
   /// the icon and the language count hide. The trailing column keeps 142 points at every width
   /// (the CSS narrows it to 124 with no button padding; our button face pads 14 on each side,
   /// so "Download & use" was cut off at 124).
-  fileprivate enum Layout {
+  enum Layout {
     static let minimumRowHeight: CGFloat = 80
     static let compactWidth: CGFloat = 520
     static let numberWidth: CGFloat = 68
@@ -334,6 +334,39 @@ enum SpeechModelChoice {
     static let columnGap: CGFloat = 12
     /// The download bar along the row's bottom edge (`.pl`).
     static let progressHeight: CGFloat = 3
+
+    /// The right-hand columns' sizes at one list width. From `growthStartWidth` to
+    /// `growthEndWidth` the two number columns, the gap between them and the gap before the
+    /// button grow together (to the `wide…` values), so a wide window moves empty space between
+    /// the columns instead of leaving it all between the names and the numbers. At and below the
+    /// start width they are today's sizes. Row and header both read this, so a heading stays
+    /// over its number.
+    struct Columns: Equatable {
+      var numberWidth: CGFloat
+      /// Between the Accuracy column and the Wait time column.
+      var numberGap: CGFloat
+      /// Between the Wait time column and the button column.
+      var buttonGap: CGFloat
+    }
+
+    static let growthStartWidth: CGFloat = 560
+    static let growthEndWidth: CGFloat = 1100
+    static let wideNumberWidth: CGFloat = 80
+    static let wideNumberGap: CGFloat = 36
+    static let wideButtonGap: CGFloat = 72
+
+    /// `width` is the list's own width; 0 (not measured yet) and compact widths use today's sizes.
+    static func columns(forListWidth width: CGFloat) -> Columns {
+      guard width > 0, width >= compactWidth else {
+        return Columns(numberWidth: compactNumberWidth, numberGap: columnGap, buttonGap: columnGap)
+      }
+      let t = min(max((width - growthStartWidth) / (growthEndWidth - growthStartWidth), 0), 1)
+      func grown(_ from: CGFloat, _ to: CGFloat) -> CGFloat { (from + (to - from) * t).rounded() }
+      return Columns(
+        numberWidth: grown(numberWidth, wideNumberWidth),
+        numberGap: grown(columnGap, wideNumberGap),
+        buttonGap: grown(columnGap, wideButtonGap))
+    }
   }
 }
 
@@ -390,9 +423,10 @@ struct SpeechModelChoiceList<Footer: View>: View {
   // MARK: - Layout
 
   private var isCompact: Bool { width > 0 && width < SpeechModelChoice.Layout.compactWidth }
-  private var numberWidth: CGFloat {
-    isCompact ? SpeechModelChoice.Layout.compactNumberWidth : SpeechModelChoice.Layout.numberWidth
+  private var columns: SpeechModelChoice.Layout.Columns {
+    SpeechModelChoice.Layout.columns(forListWidth: width)
   }
+  private var numberWidth: CGFloat { columns.numberWidth }
   private var trailingWidth: CGFloat { SpeechModelChoice.Layout.trailingWidth }
 
   var body: some View {
@@ -422,20 +456,22 @@ struct SpeechModelChoiceList<Footer: View>: View {
   private var columnsHeader: some View {
     HStack(alignment: .bottom, spacing: SpeechModelChoice.Layout.columnGap) {
       Spacer(minLength: 0)
-      // A wider accuracy heading runs left into the free space. The wait heading has the
-      // accuracy heading there, so it takes a second line ("Tiempo de espera").
-      Text(SpeechModelTable.accuracyHeading)
-        .lineLimit(1)
-        .fixedSize()
-        .frame(width: numberWidth, alignment: .trailing)
-      Text(times.heading)
-        .multilineTextAlignment(.trailing)
-        .lineLimit(2)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(
-          width: numberWidth + SpeechModelChoice.Layout.columnGap / 2, alignment: .trailing
-        )
-        .padding(.leading, -SpeechModelChoice.Layout.columnGap / 2)
+      // The same two-column block the rows use, so each heading sits over its number.
+      HStack(alignment: .bottom, spacing: columns.numberGap) {
+        // A wider accuracy heading runs left into the free space. The wait heading has the
+        // accuracy heading there, so it takes a second line ("Tiempo de espera").
+        Text(SpeechModelTable.accuracyHeading)
+          .lineLimit(1)
+          .fixedSize()
+          .frame(width: numberWidth, alignment: .trailing)
+        Text(times.heading)
+          .multilineTextAlignment(.trailing)
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(width: numberWidth + columns.numberGap / 2, alignment: .trailing)
+          .padding(.leading, -columns.numberGap / 2)
+      }
+      .padding(.trailing, columns.buttonGap - SpeechModelChoice.Layout.columnGap)
       Color.clear.frame(width: trailingWidth, height: 0)
     }
     .font(.stBody)
@@ -520,10 +556,13 @@ struct SpeechModelChoiceList<Footer: View>: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if mode == .choose {
-        numberCell(
-          item.numbers?.accuracyText, best: item.numbers?.isBestAccuracy ?? false,
-          notTested: item.numbers?.accuracy == .notTested)
-        numberCell(item.numbers?.waitText, best: item.numbers?.isBestWait ?? false)
+        HStack(spacing: columns.numberGap) {
+          numberCell(
+            item.numbers?.accuracyText, best: item.numbers?.isBestAccuracy ?? false,
+            notTested: item.numbers?.accuracy == .notTested)
+          numberCell(item.numbers?.waitText, best: item.numbers?.isBestWait ?? false)
+        }
+        .padding(.trailing, columns.buttonGap - SpeechModelChoice.Layout.columnGap)
       }
       trailingView(trailing)
         .frame(width: trailingWidth, alignment: .trailing)
