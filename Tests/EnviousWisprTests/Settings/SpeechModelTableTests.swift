@@ -139,8 +139,11 @@ struct SpeechModelTableTests {
 
   @Test("the stored Parakeet Ultra wait stays 0.65 and shows 0.7 s; file and meeting times")
   func storedWaitAndLongTimes() {
-    let ultra = Table.rows().first { $0.wait == 0.65 }
-    #expect(ultra != nil, "the measured 0.65 is still stored")
+    let ultra = Table.rows().first { $0.model == .parakeet }
+    #expect(ultra?.wait == 0.65, "the measured 0.65 is still stored for Parakeet")
+    #expect(
+      ultra.map { EngineChoicePresentation.seconds($0.wait, locale: Locale(identifier: "en_US")) }
+        == "0.7 s", "and Parakeet's row shows 0.7 s")
     #expect(Table.longTimeText(seconds: 25.4) == "25 s")
     #expect(Table.longTimeText(seconds: 76.6) == "1 min")
     #expect(Table.longTimeText(seconds: 216.9) == "4 min")
