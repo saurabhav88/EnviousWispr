@@ -221,9 +221,9 @@ final class ModelDeliveryHome {
   private(set) var whisperPreviewHandle: DeliveredModelHandle?
   private(set) var whisperPreviewRegistration: DeliveryRegistration?
 
-  /// #5414: Cohere Transcribe 2.0 Large (Q4_K_M, five transport parts). Delivery only: nothing
-  /// offers or loads it yet. Nil when the bundled manifest failed to load; no download can
-  /// then start, and nothing falls back to an unverified route.
+  /// #5414: Cohere Transcribe 2.0 Large (Q4_K_M, five transport parts). Nil when the bundled
+  /// manifest failed to load; no download can then start, and nothing falls back to an
+  /// unverified route.
   private(set) var cohereLargeHandle: DeliveredModelHandle?
   private(set) var cohereLargeRegistration: DeliveryRegistration?
 
@@ -840,8 +840,8 @@ final class ModelDeliveryHome {
       }
     }
 
-    // #5414: the two Cohere models. Registration only: no screen offers them and nothing
-    // loads them yet, so there is no launch probe, observer or download door here. Each size
+    // #5414: the two Cohere models. Registration only: the launch probe and installed reads
+    // live in `CohereModels.swift`, the download door in `CohereDeliveryWiring.swift`. Each size
     // has its own install folder (admission is exhaustive per folder), and each registration
     // is independent, so one failing to load never removes the other.
     do {

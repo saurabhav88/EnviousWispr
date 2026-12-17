@@ -29,11 +29,10 @@ struct SetupRecommenderTests {
     cohere: ["ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"])
 
   static func profile(
-    memory: Int, afm: AppleIntelligenceSetupState = .unavailable, languages: [String] = ["en-US"],
-    macOS: Int = 26
+    memory: Int, afm: AppleIntelligenceSetupState = .unavailable, languages: [String] = ["en-US"]
   ) -> MacProfile {
     MacProfile(
-      memoryGiB: memory, chipName: nil, macOSMajor: macOS, appleIntelligence: afm,
+      memoryGiB: memory, chipName: nil, macOSMajor: 26, appleIntelligence: afm,
       macLanguages: languages, freeDiskBytes: nil)
   }
 
