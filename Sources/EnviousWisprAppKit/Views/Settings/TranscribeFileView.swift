@@ -188,13 +188,20 @@ struct TranscribeFileView: View {
         if headerFixed {
           doneFixedTop
         }
-        DoneScrollRegion(
-          headerInScroll: !headerFixed, hasNotice: doneHasNotice,
-          top: { doneFixedTop }, document: { doneDocument },
-          // Short window: the "Dictation still uses" line (#5414) scrolls after the document.
-          // The main actions stay pinned below, slim, so a long transcript never hides them.
-          tail: { if slim { doneDictationTail } }
-        )
+        ScrollView {
+          VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+            if !headerFixed {
+              doneFixedTop
+            }
+            doneDocument
+            // Short window: the "Dictation still uses" line (#5414) scrolls after the
+            // document. The main actions stay pinned below, slim, so a long transcript
+            // never hides them. The scroll opens at the top, so every notice is seen.
+            if slim {
+              doneDictationTail
+            }
+          }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         doneActions(slim: slim)
       }
@@ -204,18 +211,6 @@ struct TranscribeFileView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .background(Color.stPageBg)
-  }
-
-  /// Whether anything above the transcript needs to be seen: a refusal, a failed History write,
-  /// a cloud setup problem, speaker work or its outcome, or a stopped run. Keeps a short
-  /// window's scroll at the top (`DoneOpenScroll`).
-  private var doneHasNotice: Bool {
-    visibleRejection != nil
-      || coordinator.historySaveNotice != nil
-      || coordinator.cloudSetupNotice != nil
-      || coordinator.speakerStatusLabel != nil
-      || coordinator.speakerNoticeReason != .none
-      || coordinator.state == .stopped
   }
 
   /// The window height below which Done's header scrolls with the document instead of

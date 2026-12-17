@@ -84,12 +84,12 @@ struct TranscribeFileDoneLayoutTests {
       "`doneLayout` is gone, so the checks below no longer mean anything")
   }
 
-  /// One page scroll for the five steps; Done's own scroll lives in `DoneScrollRegion`.
+  /// One page scroll for the five steps.
   @Test("the page scroll is for the five steps, and Done's scroll holds the document")
   func pageScrollAndDoneScroll() {
     guard let source = Self.viewSource else { return }
     let constructions = source.components(separatedBy: "ScrollView {").count - 1
-    #expect(constructions == 1, "expected 1 `ScrollView {` (the page), found \(constructions)")
+    #expect(constructions == 2, "expected 2 `ScrollView {` constructions, found \(constructions)")
 
     guard let stepPage = Self.member("stepPage", in: source),
       let doneLayout = Self.member("doneLayout", in: source)
@@ -100,22 +100,20 @@ struct TranscribeFileDoneLayoutTests {
     #expect(stepPage.contains("ScrollView {"), "the five page steps lost their scroll")
     let flat = Self.squashed(doneLayout)
     #expect(
-      flat.contains("DoneScrollRegion(") && flat.contains("document: { doneDocument }"),
+      flat.contains("ScrollView { VStack") && flat.contains("doneDocument"),
       "Done's scroll must hold the document")
     // The action row is drawn once, after the scroll, pinned; a short window gets the slim one.
     #expect(
-      flat.contains("} doneActions(slim: slim) }") || flat.hasSuffix("doneActions(slim: slim)")
-        || flat.contains("doneActions(slim: slim)"),
-      "the action row must follow the document scroll as a sibling")
-    #expect(
-      flat.components(separatedBy: "doneActions(").count == 2,
-      "the action row must be drawn exactly once, pinned")
+      flat.components(separatedBy: "doneActions(").count == 2
+        && flat.contains("doneActions(slim: slim)"),
+      "the action row must be drawn exactly once, pinned, after the scroll")
     // The header appears twice on purpose: above the scroll when the window is tall, inside it
-    // (the region's `top`) when short; both are decided by `doneHeaderIsFixed`.
+    // when short; both are decided by `doneHeaderIsFixed`. The scroll never moves by itself.
     #expect(
-      flat.contains("if headerFixed { doneFixedTop }") && flat.contains("top: { doneFixedTop }")
-        && flat.contains("headerInScroll: !headerFixed"),
+      flat.contains("if headerFixed { doneFixedTop }")
+        && flat.contains("if !headerFixed { doneFixedTop }"),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
+    #expect(!flat.contains("scrollTo") && !flat.contains("scrollPosition"), "Done opens at the top")
   }
 
   /// Whitespace runs collapsed to one space, so a check does not depend on indentation.
