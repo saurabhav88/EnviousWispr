@@ -31,7 +31,8 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
   /// Not a recording-length cap (#2117). The core releases audio each time its origin moves.
   /// It checks before every decode that has a second of new audio, including retries after an
   /// empty, failed or refused decode: past 15 s it moves to a committed segment end that leaves
-  /// 8 s, and with no such boundary it moves by force past 30 s. So a promptly serviced
+  /// 8 s (while words are in dispute it also keeps a committed sentence, up to 25 s), and with
+  /// no such boundary it moves by force past 30 s. So a promptly serviced
   /// session retains about 30 s however long the recording runs. That is an expectation, not
   /// a bound: audio keeps arriving during start-up, a drain wait or a long decode, and a
   /// committed boundary reached late can leave a longer window.
