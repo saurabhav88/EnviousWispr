@@ -75,7 +75,7 @@ struct SetupSpeechScreenLayoutTests {
     }
     let value = NSFont.systemFont(ofSize: 17, weight: .semibold)
     let rows = SpeechModelTable.rows()
-    // Automatic: Whisper's 11.8 s is the widest value.
+    // Automatic: Whisper's wait is the widest value.
     let cells = SpeechModelTable.cells(
       rows, time: .wait(languageSet: false), timed: Set(rows.map(\.model)))
     for column in SetupSpeech.compareColumns {

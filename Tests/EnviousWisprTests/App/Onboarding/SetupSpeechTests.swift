@@ -77,13 +77,13 @@ struct SetupSpeechTests {
         return cell.isBest ? "*" + cell.text : cell.text
       }
     }
-    #expect(column(.time) == ["*0.7 s", "2.1 s", "0.9 s", "4.5 s"])
+    #expect(column(.time) == ["*0.2 s", "0.5 s", "0.3 s", "1.1 s"])
     // Automatic (and before a language is picked): Whisper's wait includes working out the
     // language.
     for language in [LanguageMode.auto, nil] {
       #expect(
         Self.rows(language: language).map { $0.cells[.time]?.text } == [
-          "0.7 s", "2.1 s", "0.9 s", "11.8 s",
+          "0.2 s", "0.5 s", "0.3 s", "2.7 s",
         ])
     }
     #expect(SetupSpeech.waitColumn(.locked("en")) == .wait(languageSet: true))

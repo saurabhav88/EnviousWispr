@@ -60,9 +60,9 @@ struct SpeechModelTableTests {
     #expect(Table.sizeText(bytes: 1_404_711_296) == "1.4 GB")
   }
 
-  /// The founder's picture of Dictation Settings (2026-12-17) with the measured times: 25, 14,
-  /// 14, 99+; 632 MB, 1.4 GB, 386 MB, 886 MB; green on Parakeet's time, 99+ and 386 MB. 0.65 s
-  /// shows as "0.7 s" (halves round up).
+  /// The founder's picture of Dictation Settings (2026-12-17) with the times measured on the
+  /// M6: 25, 14, 14, 99+; 632 MB, 1.4 GB, 386 MB, 886 MB; green on Parakeet's time, 99+ and
+  /// 386 MB. Parakeet's 0.245 s shows as "0.2 s", Cohere Small's 0.283 s as "0.3 s".
   @Test("every screen's columns: one definition, the time column the only difference")
   func cellsPerScreen() {
     let rows = Table.rows()
@@ -77,14 +77,14 @@ struct SpeechModelTableTests {
       }
     }
     #expect(Table.Column.allCases == [.time, .languages, .size])
-    #expect(column(.wait(languageSet: true), .time) == ["*0.7 s", "2.1 s", "0.9 s", "4.5 s"])
+    #expect(column(.wait(languageSet: true), .time) == ["*0.2 s", "0.5 s", "0.3 s", "1.1 s"])
     // Automatic: only Whisper's wait changes (it first works out the language).
-    #expect(column(.wait(languageSet: false), .time) == ["*0.7 s", "2.1 s", "0.9 s", "11.8 s"])
-    // A 62-minute file: Parakeet at 142x is 26.2 s; Cohere Large at 16.6x is 224 s; Cohere
-    // Small at 47x is 79 s; Whisper at 11.5x is 323 s.
-    #expect(column(.file(audioSeconds: 62 * 60), .time) == ["*26 s", "4 min", "1 min", "5 min"])
-    // A one-hour meeting: 25 s, 217 s, 77 s, 313 s.
-    #expect(column(.meeting, .time) == ["*25 s", "4 min", "1 min", "5 min"])
+    #expect(column(.wait(languageSet: false), .time) == ["*0.2 s", "0.5 s", "0.3 s", "2.7 s"])
+    // A 62-minute file: Parakeet at 404x is 9.2 s; Cohere Large at 78.7x is 47.3 s; Cohere
+    // Small at 184x is 20.2 s; Whisper at 48.5x is 76.7 s.
+    #expect(column(.file(audioSeconds: 62 * 60), .time) == ["*9 s", "47 s", "20 s", "1 min"])
+    // A one-hour meeting: 8.9 s, 45.7 s, 19.6 s, 74.2 s.
+    #expect(column(.meeting, .time) == ["*9 s", "46 s", "20 s", "1 min"])
     for time in [Table.TimeColumn.wait(languageSet: true), .file(audioSeconds: 600), .meeting] {
       #expect(column(time, .languages) == ["25", "14", "14", "*99+"], "\(time)")
       #expect(column(time, .size) == ["632 MB", "1.4 GB", "*386 MB", "886 MB"], "\(time)")
@@ -92,10 +92,10 @@ struct SpeechModelTableTests {
     // A model that does not know the language has no time; the best goes to the next row.
     #expect(
       column(.wait(languageSet: true), .time, timed: [.cohereLarge, .cohereSmall, .whisper])
-        == ["-", "2.1 s", "*0.9 s", "4.5 s"])
+        == ["-", "0.5 s", "*0.3 s", "1.1 s"])
     // One timed row: nothing to compare, so no mark.
     #expect(
-      column(.wait(languageSet: true), .time, timed: [.whisper]) == ["-", "-", "-", "4.5 s"])
+      column(.wait(languageSet: true), .time, timed: [.whisper]) == ["-", "-", "-", "1.1 s"])
   }
 
   @Test("each screen's time heading, note and word for its picked row")
@@ -105,15 +105,15 @@ struct SpeechModelTableTests {
     }
     #expect(
       words(.wait(languageSet: false)) == [
-        "Wait time", "Wait time: after 30 seconds of speech on an M1 Mac.", "In use",
+        "Wait time", "Wait time: after 30 seconds of speech on an M6 Mac.", "In use",
       ])
     #expect(
       words(.file(audioSeconds: 60)) == [
-        "Time", "Time: this file on an M1 Mac, speech to text only.", "Selected",
+        "Time", "Time: this file on an M6 Mac, speech to text only.", "Selected",
       ])
     #expect(
       words(.meeting) == [
-        "Time", "Time: a 1-hour meeting on an M1 Mac, speech to text only.", "In use",
+        "Time", "Time: a 1-hour meeting on an M6 Mac, speech to text only.", "In use",
       ])
     #expect(
       [Table.Column.time, .languages, .size].map {
@@ -128,6 +128,9 @@ struct SpeechModelTableTests {
     let cases: [(Double, String, String)] = [
       (0.65, "0.7 s", "0,7 s"), (0.93, "0.9 s", "0,9 s"), (2.1, "2.1 s", "2,1 s"),
       (4.5, "4.5 s", "4,5 s"), (11.8, "11.8 s", "11,8 s"),
+      // The M6 table's values.
+      (0.245, "0.2 s", "0,2 s"), (0.283, "0.3 s", "0,3 s"), (0.502, "0.5 s", "0,5 s"),
+      (1.1, "1.1 s", "1,1 s"), (2.7, "2.7 s", "2,7 s"),
     ]
     for (value, english, german) in cases {
       #expect(EngineChoicePresentation.seconds(value, locale: en) == english)
@@ -137,17 +140,18 @@ struct SpeechModelTableTests {
     #expect(EngineChoicePresentation.seconds(0.64, locale: en) == "0.6 s")
   }
 
-  @Test("the stored Parakeet Ultra wait stays 0.65 and shows 0.7 s; file and meeting times")
+  @Test("the stored Parakeet Ultra wait stays 0.245 and shows 0.2 s; file and meeting times")
   func storedWaitAndLongTimes() {
     let ultra = Table.rows().first { $0.model == .parakeet }
-    #expect(ultra?.wait == 0.65, "the measured 0.65 is still stored for Parakeet")
+    #expect(ultra?.wait == 0.245, "the measured 0.245 is still stored for Parakeet")
     #expect(
       ultra.map { EngineChoicePresentation.seconds($0.wait, locale: Locale(identifier: "en_US")) }
-        == "0.7 s", "and Parakeet's row shows 0.7 s")
-    #expect(Table.longTimeText(seconds: 25.4) == "25 s")
-    #expect(Table.longTimeText(seconds: 76.6) == "1 min")
+        == "0.2 s", "and Parakeet's row shows 0.2 s")
+    #expect(Table.longTimeText(seconds: 8.9) == "9 s")
+    #expect(Table.longTimeText(seconds: 19.6) == "20 s")
+    #expect(Table.longTimeText(seconds: 45.7) == "46 s")
+    #expect(Table.longTimeText(seconds: 74.2) == "1 min")
     #expect(Table.longTimeText(seconds: 216.9) == "4 min")
-    #expect(Table.longTimeText(seconds: 313) == "5 min")
   }
 
   @Test("a file's or a meeting's time: whole seconds under 50 seconds, whole minutes from there")
@@ -166,31 +170,47 @@ struct SpeechModelTableTests {
     let cells = Table.cells(rows, time: time, timed: Set(rows.map(\.model)))
     #expect(
       Table.spoken(cells[.cohereLarge] ?? [:], columns: Table.Column.allCases, time: time)
-        == ["Wait time, 2.1 s", "Languages, 14", "Size, 1.4 GB"])
+        == ["Wait time, 0.5 s", "Languages, 14", "Size, 1.4 GB"])
     #expect(
       Table.spoken(cells[.whisper] ?? [:], columns: [.size], time: .meeting) == ["Size, 886 MB"])
   }
 
-  /// #5414 tune run on an M1 Mac with 8 GB (2026-12-17), the medians, typed here from the run's
-  /// FIGURES.md: wait = `Pipeline timing TOTAL` after 30 s of speech, polish off (Parakeet n=6,
-  /// Cohere Small n=8, Cohere Large n=6, Whisper n=6 with English set and n=11 on Automatic);
-  /// file speed = audio seconds per second on a 3,586 s meeting, n=5 each. A model update that
-  /// changes a time must change it here, from a new measurement.
+  /// #5414 run on a Mac mini with an Apple M6 and 16 GB (macOS 27.0, 2026-12-17), the medians,
+  /// typed here from the run's FIGURES-M6.md: wait = `Pipeline timing TOTAL` after 30 s of
+  /// speech, polish off, 6 takes per model in shuffled order (Whisper with English set and on
+  /// Automatic); file speed = audio seconds per second on a 3,586 s meeting, 3 runs each. A model
+  /// update that changes a time must change it here, from a new measurement on that Mac.
   @Test(
     "every time on screen is its measurement",
     arguments: [
-      (SpeechModelID.parakeet, 0.65, 0.65, 142.0),
-      (.cohereSmall, 0.93, 0.93, 47.0),
-      (.cohereLarge, 2.1, 2.1, 16.6),
-      (.whisper, 4.5, 11.8, 11.5),
+      (SpeechModelID.parakeet, 0.245, 0.245, 404.0),
+      (.cohereSmall, 0.283, 0.283, 184.0),
+      (.cohereLarge, 0.502, 0.502, 78.7),
+      (.whisper, 1.1, 2.7, 48.5),
     ])
   func measuredTimes(model: SpeechModelID, set: Double, automatic: Double, speed: Double) {
     let row = Table.row(for: model)
-    #expect(row.wait == set && row.waitOnAutomatic == automatic)
+    #expect(row.wait == set && row.waitOnAutomatic == automatic && row.fileSpeed == speed)
     #expect(Table.TimeColumn.wait(languageSet: true).seconds(row) == set)
     #expect(Table.TimeColumn.wait(languageSet: false).seconds(row) == automatic)
-    #expect(FileImportCoordinator.transcriptionSpeed(of: model) == speed)
+    #expect(Table.TimeColumn.file(audioSeconds: 600).seconds(row) == 600 / speed)
     #expect(Table.TimeColumn.meeting.seconds(row) == 3600 / speed)
+  }
+
+  /// The lists name the M6; a person's own file estimate must not. "Usually about 3 minutes for
+  /// this file" keeps the M1 (8 GB) speeds from the #5414 tune run (median of five runs of a
+  /// 3,586 s meeting), so it never promises a slower Mac less time than it needs.
+  @Test(
+    "a person's own file estimate keeps the M1 speeds, slower than the lists' M6",
+    arguments: [
+      (SpeechModelID.parakeet, 142.0), (.cohereSmall, 47.0), (.cohereLarge, 16.6), (.whisper, 11.5),
+    ])
+  func ownFileEstimateStaysOnTheM1(model: SpeechModelID, m1Speed: Double) {
+    #expect(FileImportCoordinator.transcriptionSpeed(of: model) == m1Speed)
+    #expect(FileImportCoordinator.transcriptionSpeed(of: model) < Table.row(for: model).fileSpeed)
+    #expect(
+      FileImportCoordinator.transcriptionSeconds(audioSeconds: 600, model: model)
+        > Table.TimeColumn.file(audioSeconds: 600).seconds(Table.row(for: model)))
   }
 
   /// The strength words must stay true by the measured numbers: Parakeet waits least and reads
@@ -202,11 +222,7 @@ struct SpeechModelTableTests {
     for languageSet in [true, false] {
       #expect(rows.min { $0.waitSeconds(languageSet: languageSet) < $1.waitSeconds(languageSet: languageSet) }?.model == .parakeet)
     }
-    #expect(
-      rows.max {
-        FileImportCoordinator.transcriptionSpeed(of: $0.model)
-          < FileImportCoordinator.transcriptionSpeed(of: $1.model)
-      }?.model == .parakeet)
+    #expect(rows.max { $0.fileSpeed < $1.fileSpeed }?.model == .parakeet)
     #expect(rows.min { $0.downloadBytes < $1.downloadBytes }?.model == .cohereSmall)
     #expect(rows.first { $0.languageCodes == nil }?.model == .whisper)
   }

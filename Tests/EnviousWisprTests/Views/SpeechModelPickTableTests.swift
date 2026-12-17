@@ -157,16 +157,16 @@ struct SpeechModelPickTableTests {
         for: items[index], mode: .choose, time: SpeechModelPage.time(dictation),
         closesOnPress: closes)
     }
-    #expect(value(0) == "Fastest, Wait time, 0.7 s, Languages, 25, Size, 632 MB, Use")
+    #expect(value(0) == "Fastest, Wait time, 0.2 s, Languages, 25, Size, 632 MB, Use")
     #expect(
-      value(1) == "Most accurate, Wait time, 2.1 s, Languages, 14, Size, 1.4 GB, Downloading 42%")
-    #expect(value(2) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use, Close")
+      value(1) == "Most accurate, Wait time, 0.5 s, Languages, 14, Size, 1.4 GB, Downloading 42%")
+    #expect(value(2) == "Smallest, Wait time, 0.3 s, Languages, 14, Size, 386 MB, In use, Close")
     #expect(
-      value(2, closes: false) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use")
+      value(2, closes: false) == "Smallest, Wait time, 0.3 s, Languages, 14, Size, 386 MB, In use")
     // Automatic dictation language: Whisper's wait includes working out the language.
     #expect(
       value(3)
-        == "Most languages, Wait time, 11.8 s, Languages, 99+, Size, 886 MB, Not downloaded, Download & use"
+        == "Most languages, Wait time, 2.7 s, Languages, 99+, Size, 886 MB, Not downloaded, Download & use"
     )
 
     let file = TranscribeFileModelStep.Facts(
@@ -177,14 +177,14 @@ struct SpeechModelPickTableTests {
     #expect(
       Choice.accessibilityValue(
         for: fileItems[3], mode: .choose, time: TranscribeFileModelStep.time(file))
-        == "Most languages, Time, 1 min, Languages, 99+, Size, 886 MB, Selected")
+        == "Most languages, Time, 12 s, Languages, 99+, Size, 886 MB, Selected")
 
     var meeting = dictation
     meeting.place = .meetings
     let meetingItems = SpeechModelPage.items(meeting, mode: .choose)
     #expect(
       Choice.accessibilityValue(for: meetingItems[0], mode: .choose, time: .meeting)
-        == "Fastest, Time, 25 s, Languages, 25, Size, 632 MB, Use")
+        == "Fastest, Time, 9 s, Languages, 25, Size, 632 MB, Use")
 
     let removing = SpeechModelPage.items(dictation, mode: .remove)
     #expect(

@@ -188,8 +188,8 @@ struct SetupSpeechScreen: View {
             Text("after you stop talking").font(.firstRunLabel)
             // #5414 decision 5: this line states the measurement, replacing the old source line.
             Text(
-              "For 30 seconds of speech on an M1. Newer Macs are faster.",
-              comment: "Setup speech card: under the wait time. M1 is Apple's chip name.")
+              "For 30 seconds of speech on an M6 Mac. Older Macs take longer.",
+              comment: "Setup speech card: under the wait time. M6 is Apple's chip name.")
               .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
