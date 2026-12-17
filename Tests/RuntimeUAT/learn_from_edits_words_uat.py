@@ -62,7 +62,7 @@ def take(path, sentence, expect):
     subprocess.run(["open", "-a", "TextEdit", path], check=True)
     time.sleep(0.8)  # settle: TextEdit frontmost before the menu-driven take; no ack
     mark = d.log_mark()
-    clip = w.tts(sentence, engine="say")
+    clip = w.tts(sentence)
     if not os.path.exists(clip) or os.path.getsize(clip) < 8192:
         return mark, None
     w.declare_paste_target("com.apple.TextEdit")  # #3764: the take gate checks it before and after

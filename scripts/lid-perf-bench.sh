@@ -214,7 +214,7 @@ else
   trap cleanup_log_capture EXIT
   sleep 1
 
-  echo "==> Running 10-clip corpus through wispr_eyes (OpenAI TTS)"
+  echo "==> Running 10-clip corpus through wispr_eyes (local Mac voice)"
   RUN_DIR="$RUN_DIR" python3 - <<'PY'
 import os
 import sys
@@ -260,7 +260,7 @@ corpus = [
 failures = []
 for index, (kind, lang, sentence, expect) in enumerate(corpus, start=1):
     print(f"clip {index}/10 kind={kind} lang={lang}")
-    audio_path = wispr_eyes.tts(sentence, voice="echo", engine="openai")
+    audio_path = wispr_eyes.tts(sentence)
     ok = wispr_eyes.test_recording(audio=audio_path, expect=expect, timeout=45.0)
     if not ok:
         failures.append(f"{index:02d}-{kind}-{lang}")

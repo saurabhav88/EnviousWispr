@@ -8,10 +8,13 @@ F0 allowance (0.5M neural chars/month) covers a full 1,890-case corpus (~182K)
 at zero cost. The founder picked the STANDARD neural tier over Dragon HD on
 quality — the cheap tier won, so there is no cost/quality trade to make here.
 
-`--engine openai` keeps the previous path (`tts-1-hd`, voice `echo`, the default
-in `Tests/RuntimeUAT/wispr_eyes.py`, tools-and-apps.md RULE: tts-openai-echo-default)
+`--engine openai` keeps the previous path (`tts-1-hd`, voice `echo`, the UAT
+voice until 2026-12)
 for comparability with pre-2026-08-01 audio. It bills the direct key; prefer
-Azure unless you are deliberately reproducing an older run.
+Azure unless you are deliberately reproducing an older run. OpenAI shuts the
+model down on 2027-01-06, so this engine fails from then on. Keep the `--model`
+default: it is hashed into every resume stamp, Azure's included, so changing it
+re-synthesizes pinned corpora.
 
 That UAT helper writes ONE fixed path per call and returns MP3; this is the
 batch form: per-case paths, WAV, concurrency, and resume.

@@ -218,6 +218,7 @@ member_runtime_uat_self_tests() {
   python3 Tests/RuntimeUAT/uat_catalog.py --self-test
   python3 Tests/RuntimeUAT/log_verdict.py --self-test
   python3 Tests/RuntimeUAT/preflight.py --self-test
+  python3 Tests/RuntimeUAT/local_speech.py --self-test
   # uat.py imports no PyObjC at module level, so its verdict-classifier
   # self-test (the contract Codex diff review hammered) runs here too.
   python3 Tests/RuntimeUAT/uat.py --self-test

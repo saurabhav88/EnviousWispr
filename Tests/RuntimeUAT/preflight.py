@@ -24,6 +24,8 @@ import os
 import subprocess
 import sys
 
+import local_speech
+
 # The system output is part of the instrument: TTS plays through it and
 # the app hears it through the microphone. Below this level a take is silent,
 # the app correctly reports empty text, and a UAT reads that as a product
@@ -31,7 +33,6 @@ import sys
 # calls here (one owner).
 MIN_OUTPUT_VOLUME = 25
 
-TTS_KEY_PATH = os.path.expanduser("~/.enviouswispr-keys/openai-api-key")
 BLACKHOLE_DRIVER = "/Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver"
 
 
@@ -123,11 +124,11 @@ def blackhole_present():
     return "info", "BlackHole not installed; silent-audio UAT unavailable on this machine"
 
 
-def tts_key_present():
-    # Existence only. Never read, print, or fingerprint the content here.
-    if os.path.isfile(TTS_KEY_PATH) and os.path.getsize(TTS_KEY_PATH) > 0:
-        return "info", "OpenAI TTS key present (echo voice); non-English samples still go through Azure (code-uat.md RULE: tts-azure-for-international)"
-    return "warn", "no OpenAI TTS key file; `tts()` falls back to macOS `say` (Evan)"
+def tts_voice_present():
+    if local_speech.voice_installed():
+        return "info", (f"macOS voice {local_speech.VOICE} installed; non-English samples go through Azure "
+                        "(code-uat.md RULE: tts-azure-for-international)")
+    return "warn", f"macOS voice {local_speech.VOICE} missing; `say` silently uses the system default"
 
 
 def accessibility_trusted():
@@ -186,7 +187,7 @@ ALL_PROBES = (
     ("accessibility", accessibility_trusted),
     ("screen-recording", screen_recording_granted),
     ("blackhole", blackhole_present),
-    ("tts-key", tts_key_present),
+    ("tts-voice", tts_voice_present),
 )
 
 
@@ -241,8 +242,8 @@ def _self_test():
     # The probe table is closed and every probe returns a two-tuple with a known level.
     levels = {"ok", "warn", "fail", "info"}
     check("ALL_PROBES has six named probes", [n for n, _ in ALL_PROBES] ==
-          ["output-volume", "output-device", "accessibility", "screen-recording", "blackhole", "tts-key"])
-    for n, lvl, _d in [(n, l, d) for (n, l, d) in [(n, *fn()) for n, fn in ALL_PROBES if n in ("blackhole", "tts-key")]]:
+          ["output-volume", "output-device", "accessibility", "screen-recording", "blackhole", "tts-voice"])
+    for n, lvl, _d in [(n, l, d) for (n, l, d) in [(n, *fn()) for n, fn in ALL_PROBES if n in ("blackhole", "tts-voice")]]:
         check(f"probe {n} returns a known level", lvl in levels)
 
     total = len(ran)
