@@ -33,7 +33,9 @@ struct SpeechEngineSettingsView: View {
   /// of a download that paused or failed. Display memory only: `EngineCoordinator.heldPick`
   /// stays the one owner of the pending pick.
   @State private var lastDownloadPick: SpeechModelID?
-  private static let cardScrollID = "speech-model-card"
+  /// The Speech model section (heading, note and card) and its heading, for `setShown`.
+  private static let sectionScrollID = "speech-model-section"
+  private static let headingScrollID = "speech-model-heading"
 
   init(choicesExpanded: Bool = false) {
     _shown = State(initialValue: choicesExpanded ? .open(.choose) : .closed)
@@ -90,13 +92,28 @@ struct SpeechEngineSettingsView: View {
 
   // MARK: - Steps
 
-  private func setShown(_ new: SpeechModelCard.Shown, reader: ScrollViewProxy) {
+  /// `fromCard`: false when something outside the card opens the list (`PageScroll`).
+  private func setShown(
+    _ new: SpeechModelCard.Shown, reader: ScrollViewProxy, fromCard: Bool = true
+  ) {
     shown = new
-    // Keep the card's top on screen when it grows or shrinks; no motion under Reduce Motion.
-    if reduceMotion {
-      reader.scrollTo(Self.cardScrollID, anchor: .top)
-    } else {
-      withAnimation(.easeInOut(duration: 0.2)) { reader.scrollTo(Self.cardScrollID, anchor: .top) }
+    // A nil anchor scrolls the least amount that shows the view, so nothing moves when it is
+    // already in view. Opening from the card never scrolls: an anchored scroll here pulled the
+    // heading out of view and slid the rows under the pointer (#5414 design review).
+    switch SpeechModelPage.pageScroll(to: new, fromCard: fromCard) {
+    case .stay:
+      break
+    case .revealHeading:
+      // Not animated: the rows are pressable as soon as they show.
+      reader.scrollTo(Self.headingScrollID, anchor: nil)
+    case .revealSection:
+      if reduceMotion {
+        reader.scrollTo(Self.sectionScrollID, anchor: nil)
+      } else {
+        withAnimation(.easeInOut(duration: 0.2)) {
+          reader.scrollTo(Self.sectionScrollID, anchor: nil)
+        }
+      }
     }
   }
 
@@ -154,7 +171,7 @@ struct SpeechEngineSettingsView: View {
         settings.selectedSpeechModel = model
         engineCoordinator?.personPickedModel()
       },
-      seeModels: { setShown(.open(.choose), reader: reader) })
+      seeModels: { setShown(.open(.choose), reader: reader, fromCard: false) })
   }
 
   private func settingsContent(reader: ScrollViewProxy) -> some View {
@@ -171,6 +188,7 @@ struct SpeechEngineSettingsView: View {
             .font(.stHelper)
             .foregroundStyle(.stTextSecondary)
         }
+        .id(Self.headingScrollID)
 
         SpeechModelCard(
           facts: facts, shown: shown, notices: SpeechModelPage.removeNotices(library: library, whisper: setup.whisperSetup),
@@ -185,7 +203,6 @@ struct SpeechEngineSettingsView: View {
           press: { action, model in
             run(SpeechModelPage.press(action, on: model, facts), reader: reader)
           })
-        .id(Self.cardScrollID)
 
         if let notice = engineSwitchDeferredNotice {
           Text(notice)
@@ -194,6 +211,7 @@ struct SpeechEngineSettingsView: View {
             .padding(.leading, 4)
         }
       }
+      .id(Self.sectionScrollID)
 
       // ── The model in use: Language and Faster Transcription ─────────
       // Each is ONE stored value shared by every model (`languageMode`, `useStreamingASR`);
@@ -362,7 +380,7 @@ struct SpeechEngineSettingsView: View {
     .onChange(of: navigation?.opensSpeechModelList, initial: true) { _, opens in
       guard opens == true else { return }
       navigation?.consumeSpeechModelList()
-      setShown(.open(.choose), reader: reader)
+      setShown(.open(.choose), reader: reader, fromCard: false)
     }
     .onChange(of: settings.selectedSpeechModel) { _, newModel in
       // A model change made elsewhere (onboarding, a fallback) closes a list it made obsolete.

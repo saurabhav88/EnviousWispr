@@ -373,6 +373,30 @@ enum SpeechModelPage {
       text: Copy.usedOnThisMac(SpeechModelTable.sizeText(bytes: bytes)), offersRemove: true)
   }
 
+  // MARK: - The page around the card
+
+  /// How Dictation Settings > Engine scrolls when the card opens, closes or changes mode.
+  enum PageScroll: Equatable {
+    /// The page stays where it is: the card grows or shrinks below its own top, which the
+    /// person just pressed, so the rows never move after they can be pressed.
+    case stay
+    /// The least scroll that shows the section heading; none when it is already in view.
+    case revealHeading
+    /// The least scroll that shows the heading, its "next recording" note and the closed card;
+    /// none when they are already in view.
+    case revealSection
+  }
+
+  /// `fromCard`: the card's own Change, Close, Escape, Remove a model or Back opened it, so its
+  /// top is in view. Otherwise (a History link, the language window's model list) the page may
+  /// be anywhere.
+  static func pageScroll(to shown: SpeechModelCard.Shown, fromCard: Bool) -> PageScroll {
+    switch shown {
+    case .closed: .revealSection
+    case .open: fromCard ? .stay : .revealHeading
+    }
+  }
+
   // MARK: - Presses
 
   /// What a press does.

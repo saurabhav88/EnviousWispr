@@ -72,12 +72,35 @@ struct SpeechModelPickTableTests {
         let used =
           c.lead + c.name + Layout.gap + 3 * c.value + (c.right > 0 ? c.right + Layout.gap : 0)
         #expect(used <= inner(width) && used > inner(width) - 4, "\(width) \(needsRight)")
-        #expect(c.showsIcon == (width >= Layout.compactWidth))
-        #expect(c.rightBelow == (needsRight && width < Layout.compactWidth))
+        // The icon shows at every real window width, the narrowest included.
+        #expect(c.showsIcon, "\(width)")
+        #expect(c.rightBelow == (needsRight && width < 681), "\(width) \(needsRight)")
+        #expect(c.right == (needsRight && width >= 681 ? Layout.rightWidth : 0))
         #expect(
-          c.name <= Layout.maximumName && c.name >= 140 && c.value >= 72, "\(width): \(c.name) / \(c.value)")
+          c.name <= Layout.maximumName && c.name >= 120 && c.value >= 72,
+          "\(width): \(c.name) / \(c.value)")
       }
     }
+  }
+
+  /// The icon and the button under the row are decided apart: a window about two thirds of the
+  /// screen wide (about 1,000 points, a 710 point card) keeps both icon and button beside the
+  /// values; the button goes under the row first, the icon only when it cannot fit at all.
+  @Test("icons stay whenever they fit; the button goes under the row on its own")
+  func iconAndButtonByRoom() {
+    let twoThirds = Layout.columns(forListWidth: 710, needsRight: true)
+    #expect(twoThirds.showsIcon && !twoThirds.rightBelow && twoThirds.right == Layout.rightWidth)
+    #expect(twoThirds.name == 142 && twoThirds.value == 78)
+    let lastBeside = Layout.columns(forListWidth: 681, needsRight: true)
+    #expect(lastBeside.showsIcon && !lastBeside.rightBelow)
+    #expect(lastBeside.name == 131 && lastBeside.value == 72)
+    let firstBelow = Layout.columns(forListWidth: 680, needsRight: true)
+    #expect(firstBelow.showsIcon && firstBelow.rightBelow && firstBelow.right == 0)
+    let narrowest = Layout.columns(forListWidth: Self.narrowest, needsRight: false)
+    #expect(narrowest == .init(
+      showsIcon: true, lead: 72, name: 132, value: 72, right: 0, rightBelow: false))
+    let tooNarrow = Layout.columns(forListWidth: 400, needsRight: true)
+    #expect(!tooNarrow.showsIcon && tooNarrow.rightBelow && tooNarrow.lead == 34)
   }
 
   /// Every heading word and every value in English, German, Spanish and French fits its column
@@ -101,8 +124,17 @@ struct SpeechModelPickTableTests {
         }
       }
     }
+    #expect(c.showsIcon && c.rightBelow)
     for row in SpeechModelTable.rows() {
       #expect(width(row.name, label) <= c.name, "\(row.name)")
+      // The line under the name may wrap, never cut a word.
+      let key = row.strength.key
+      for language in ["en", "de", "es", "fr"] {
+        let text = catalog[key]?[language] ?? key
+        for word in text.split(separator: " ") {
+          #expect(width(String(word), helper) <= c.name, "\(language) \(key): \(word)")
+        }
+      }
       for text in [
         SpeechModelTable.sizeText(bytes: row.downloadBytes), SpeechModelPick.languagesText(row),
         "2.6 s",

@@ -490,4 +490,17 @@ struct SpeechModelPageTests {
       meeting(.whisper, [.parakeet: .ready, .whisper: .ready], dictation: .whisper))
     #expect(!unused.contains("uses it"))
   }
+
+  /// Design review: opening from Change scrolled the card's top to the window's top a moment
+  /// later, so the heading left the view and the rows slid under the pointer.
+  @Test("Change opens the list in place; a choice, Close or Escape brings the section back")
+  func pageScroll() {
+    for mode in [SpeechModelChoice.Mode.choose, .remove] {
+      #expect(P.pageScroll(to: .open(mode), fromCard: true) == .stay, "\(mode)")
+      #expect(P.pageScroll(to: .open(mode), fromCard: false) == .revealHeading, "\(mode)")
+    }
+    for fromCard in [true, false] {
+      #expect(P.pageScroll(to: .closed, fromCard: fromCard) == .revealSection)
+    }
+  }
 }

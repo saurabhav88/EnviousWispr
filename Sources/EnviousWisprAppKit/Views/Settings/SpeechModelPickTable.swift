@@ -153,8 +153,6 @@ enum SpeechModelPick {
   /// value columns share the room left after the radio, the icon and the right-hand column in
   /// fixed parts, so the columns spread evenly at every width.
   enum Layout {
-    /// Below this list width the icon hides and the right-hand control goes under the row.
-    static let compactWidth: CGFloat = 740
     static let radioWidth: CGFloat = 22
     /// `SettingsRowIcon`'s frame.
     static let iconWidth: CGFloat = 26
@@ -169,9 +167,15 @@ enum SpeechModelPick {
     /// The width used before the list is measured: the narrowest window's, so a first pass
     /// never draws wider than the card.
     static let unmeasuredWidth: CGFloat = 460
+    /// The narrowest the name column and each value column may get. The icon shows, and the
+    /// right-hand control stays beside the values, only while both keep these widths: the
+    /// longest model name and the longest word under it in English, German, Spanish and French
+    /// fit `minimumName`, and the longest heading word ("Languages") fits `minimumValue`.
+    static let minimumName: CGFloat = 120
+    static let minimumValue: CGFloat = 72
     static let minimumRowHeight: CGFloat = 60
     static let barHeight: CGFloat = 4
-    /// The room under a compact row for its control: a medium button, or the progress text and bar.
+    /// The room under a row whose control goes below it: a medium button, or the progress text and bar.
     static let belowHeight: CGFloat = 34
 
     struct Columns: Equatable {
@@ -188,20 +192,28 @@ enum SpeechModelPick {
       var rightBelow: Bool
     }
 
-    static func isCompact(listWidth width: CGFloat) -> Bool { width > 0 && width < compactWidth }
-
+    /// The icon and the right-hand column are decided apart, each by the room it leaves: the
+    /// icon first (the control can go under the row, the icon cannot), then the control
+    /// beside the values when it still leaves the columns their minimums.
     static func columns(forListWidth listWidth: CGFloat, needsRight: Bool) -> Columns {
       let width = listWidth > 0 ? listWidth : unmeasuredWidth
-      let compact = isCompact(listWidth: width)
-      let lead = radioWidth + gap + (compact ? 0 : iconWidth + gap)
-      let right = needsRight && !compact ? rightWidth : 0
+      let showsIcon = split(width, icon: true, right: false).fits
+      let rightBeside = needsRight && split(width, icon: showsIcon, right: true).fits
+      let parts = split(width, icon: showsIcon, right: rightBeside)
+      return Columns(
+        showsIcon: showsIcon, lead: parts.lead, name: parts.name, value: parts.value,
+        right: rightBeside ? rightWidth : 0, rightBelow: needsRight && !rightBeside)
+    }
+
+    private static func split(_ width: CGFloat, icon: Bool, right: Bool)
+      -> (lead: CGFloat, name: CGFloat, value: CGFloat, fits: Bool)
+    {
+      let lead = radioWidth + gap + (icon ? iconWidth + gap : 0)
       let inner = width - 2 * SettingsLayout.rowPaddingH
-      let shared = max(inner - lead - gap - (right > 0 ? right + gap : 0), 0)
+      let shared = max(inner - lead - gap - (right ? rightWidth + gap : 0), 0)
       let name = min(shared * nameShare, maximumName).rounded(.down)
       let value = ((shared - name) / 3).rounded(.down)
-      return Columns(
-        showsIcon: !compact, lead: lead, name: name, value: value, right: right,
-        rightBelow: needsRight && compact)
+      return (lead, name, value, name >= minimumName && value >= minimumValue)
     }
   }
 }
