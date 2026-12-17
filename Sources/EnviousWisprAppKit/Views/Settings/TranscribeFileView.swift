@@ -2131,6 +2131,8 @@ struct TranscribeFileView: View {
     .buttonStyle(.plain)
     .fixedSize()
     .disabled(!coordinator.hasDocument)
+    // The icon-only row has no visible words, so the control itself carries its name.
+    .accessibilityLabel(coordinator.exportButtonLabels.save)
     // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
     // entirely. Anchored to its own frame so the macOS picker points at the button the
     // user pressed rather than at the window corner.
@@ -2146,6 +2148,7 @@ struct TranscribeFileView: View {
         doneIconLabel("arrow.up", title: newTitle, enabled: true)
       }
       .buttonStyle(.plain)
+      .accessibilityLabel(newTitle)
     } else {
       wizardSecondary(newTitle, systemImage: "arrow.up") {
         coordinator.startOver()
@@ -2723,6 +2726,7 @@ struct TranscribeFileView: View {
     // Same rule as Copy and Save: nothing to hand over means no offer, rather than a sheet
     // that shares an empty string.
     .disabled(!coordinator.hasDocument || coordinator.exportText.isEmpty)
+    .accessibilityLabel(coordinator.exportButtonLabels.share)
   }
 
 }
