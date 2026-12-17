@@ -186,9 +186,12 @@ final class FileImportCoordinator {
   }
 
   /// #5414: seconds of audio each model turns into text per second on an M1 Mac with 8 GB,
-  /// speech to text only, for the Time column and "Usually about 3 minutes for this file".
-  /// Measured in the app on 2026-12-17 (#5414 tune run): the median of five Transcribe a File
-  /// runs of a 3,586-second meeting, from acceptance to the start of speaker labelling.
+  /// speech to text only, for "Usually about 3 minutes for this file": the person's own file,
+  /// so it stays on the slowest supported Mac and never promises less time than an M1 needs.
+  /// The model lists' Time column uses `SpeechModelTable.figures(for:)` (a newer Mac, named in
+  /// the note under the list) instead. Measured in the app on 2026-12-17 (#5414 tune run): the
+  /// median of five Transcribe a File runs of a 3,586-second meeting, from acceptance to the
+  /// start of speaker labelling.
   nonisolated static func transcriptionSpeed(of model: SpeechModelID) -> Double {
     switch model {
     case .parakeet: 142
