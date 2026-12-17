@@ -149,6 +149,39 @@ struct TranscribeFileDoneLayoutTests {
     #expect(TranscribeFileView.doneUsesSlimActions(availableHeight: height) == slim)
   }
 
+  /// A short window pins only Copy, Save as and Share with their words; New transcription,
+  /// with its words, scrolls after the transcript, with or without the dictation line.
+  @Test("the slim row holds no New transcription; it scrolls after the transcript")
+  func newTranscriptionScrollsInAShortWindow() {
+    guard let source = Self.viewSource,
+      let buttons = source.range(of: "private func doneButtons(style: DoneButtonStyle)"),
+      let tail = Self.member("doneDictationTail", in: source),
+      let layout = Self.member("doneLayout", in: source)
+    else {
+      Issue.record("`doneButtons`, `doneDictationTail` or `doneLayout` is gone")
+      return
+    }
+    let rest = source[buttons.upperBound...]
+    let end = rest.range(of: "\n  /// The \"Dictation still uses\"")?.lowerBound ?? rest.endIndex
+    let body = Self.squashed(String(rest[..<end]))
+    #expect(
+      body.contains("if style == .spread || style == .wrapped {")
+        && body.contains("newTranscriptionButton"),
+      "New transcription must be drawn only in the full action box styles")
+    #expect(!body.contains("doneIconLabel(\"arrow.up\""), "New transcription is an icon again")
+    #expect(
+      body.contains("doneIconLabel( \"square.and.arrow.down\"")
+        && body.contains("shareButton(iconOnly: style == .slimIcons)"),
+      "Save as and Share keep the icon fallback")
+    #expect(body.contains(".accessibilityLabel("), "icon-only buttons lost their VoiceOver names")
+    #expect(Self.squashed(layout).contains("if slim { doneDictationTail }"))
+    // Outside the `if let`, so it shows with no dictation line too.
+    #expect(Self.squashed(tail).contains("} newTranscriptionButton }"))
+    // Every slim style is without New transcription: the pinned row is Copy, Save as, Share.
+    let actions = Self.squashed(source[(source.range(of: "private func doneActions(slim:")?.lowerBound ?? source.startIndex)...].prefix(1800).description)
+    #expect(actions.contains("doneButtons(style: .slim) }") && actions.contains("doneButtons(style: .slimIcons) }"))
+  }
+
   /// `body` routes Done to its own layout; the page scroll never draws it.
   @Test("body sends Done to doneLayout and every other step to the page scroll")
   func bodyRoutesDoneToItsOwnLayout() {

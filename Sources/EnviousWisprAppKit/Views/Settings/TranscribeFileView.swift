@@ -194,8 +194,8 @@ struct TranscribeFileView: View {
               doneFixedTop
             }
             doneDocument
-            // Short window: the "Dictation still uses" line (#5414) scrolls after the
-            // document. The main actions stay pinned below, slim, so a long transcript
+            // Short window: New transcription and the "Dictation still uses" line (#5414)
+            // scroll after the document. The main actions stay pinned below, slim, so a long transcript
             // never hides them. The scroll opens at the top, so every notice is seen.
             if slim {
               doneDictationTail
@@ -226,8 +226,8 @@ struct TranscribeFileView: View {
     availableHeight >= doneFixedHeaderMinimumHeight
   }
 
-  /// Whether Done pins a slim action row (Copy everything, Save as, Share and a compact New
-  /// transcription) at `availableHeight`, with the "Dictation still uses" line after the
+  /// Whether Done pins a slim action row (Copy everything, Save as and Share) at
+  /// `availableHeight`, with the "Dictation still uses" line and New transcription after the
   /// document, instead of the full action box: exactly when the header scrolls too. Pure, so
   /// `TranscribeFileDoneLayoutTests` can pin it.
   nonisolated static func doneUsesSlimActions(availableHeight: CGFloat) -> Bool {
@@ -1984,11 +1984,12 @@ struct TranscribeFileView: View {
 
   /// How the Done buttons are drawn. `spread` and `wrapped` are the full action box (the last
   /// button at the far edge, or wrapping). `slim` is the short window's pinned row: Copy,
-  /// Save as and Share keep their words and New transcription is an icon. `slimIcons` is the
-  /// same row when even that does not fit (a longer language): only Copy keeps its words.
+  /// Save as and Share with their words (New transcription scrolls after the transcript).
+  /// `slimIcons` is the same row when the words do not fit one row (a longer language): only
+  /// Copy keeps its words.
   enum DoneButtonStyle { case spread, wrapped, slim, slimIcons }
 
-  /// An icon-only button face for the slim row. The words stay the accessibility name and the
+  /// An icon-only button face for Save as and Share in the slim row's fallback. The words stay the accessibility name and the
   /// tooltip, so nothing is lost to VoiceOver or the pointer.
   private func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
     -> some View
@@ -2005,7 +2006,7 @@ struct TranscribeFileView: View {
     .help(title)
   }
 
-  /// Copy, Save as, Share and New transcription, in the given style.
+  /// Copy, Save as and Share, plus New transcription in the full action box, in the given style.
   @ViewBuilder
   private func doneButtons(style: DoneButtonStyle) -> some View {
     // **Offered only when there is something to hand over.** Stopping before
@@ -2132,35 +2133,39 @@ struct TranscribeFileView: View {
     // entirely. Anchored to its own frame so the macOS picker points at the button the
     // user pressed rather than at the window corner.
     shareButton(iconOnly: style == .slimIcons)
-    if style == .spread || style == .slim { Spacer(minLength: 12) }
-    let newTitle = String(
-      localized: "New transcription",
-      comment: "Transcribe a File, Done step: button that clears this transcript and starts over.")
-    if style == .slim || style == .slimIcons {
-      Button {
-        coordinator.startOver()
-      } label: {
-        doneIconLabel("arrow.up", title: newTitle, enabled: true)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(newTitle)
-    } else {
-      wizardSecondary(newTitle, systemImage: "arrow.up") {
-        coordinator.startOver()
-      }
+    // The short window's pinned row ends at Share; New transcription scrolls after the
+    // transcript (`doneDictationTail`).
+    if style == .spread || style == .wrapped {
+      if style == .spread { Spacer(minLength: 12) }
+      newTranscriptionButton
     }
   }
 
-  /// The "Dictation still uses" line as a short window shows it, after the document.
-  @ViewBuilder
-  private var doneDictationTail: some View {
-    if let line = doneDictationLine {
-      Text(verbatim: line)
-        .font(.stHelper)
-        .foregroundStyle(Color.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
+  /// New transcription, with its words.
+  private var newTranscriptionButton: some View {
+    wizardSecondary(
+      String(
+        localized: "New transcription",
+        comment: "Transcribe a File, Done step: button that clears this transcript and starts over."),
+      systemImage: "arrow.up"
+    ) {
+      coordinator.startOver()
     }
+  }
+
+  /// What a short window shows after the document: the "Dictation still uses" line when there
+  /// is one, then New transcription with its words.
+  private var doneDictationTail: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let line = doneDictationLine {
+        Text(verbatim: line)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      newTranscriptionButton
+    }
+    .padding(.horizontal, SettingsLayout.rowPaddingH)
   }
 
   /// The action row and the save message: fixed under the document's scroll on Done. `slim` is
