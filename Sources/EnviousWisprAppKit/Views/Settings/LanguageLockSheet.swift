@@ -60,6 +60,24 @@ struct LanguageLockSheet: View {
     var meetingLanguage: LanguageMode? = nil
   }
 
+  /// A caller's own rows that can open the "needs another model" box here (Transcribe a File).
+  /// `ask` opens the box for a language the model does not know; `confirm` runs its primary
+  /// choice after the window's own list has been kept in place.
+  typealias AskingContentBuilder =
+    @MainActor (
+      _ query: String, _ dismiss: @escaping @MainActor () -> Void,
+      _ ask: @escaping @MainActor (LanguageCatalog.Entry) -> Void
+    ) -> LanguagePickerContent
+
+  struct AskingContent {
+    let models: DictationLanguageModels
+    let build: AskingContentBuilder
+    let confirm: @MainActor (LanguageNeedsModelPrompt) -> Void
+  }
+
+  /// nil unless the caller's rows can ask for another model.
+  private let askingContent: AskingContent?
+
   /// nil for the dictation window.
   private let customContent: ContentBuilder?
   /// nil for the lockable-codes window (Live Preview).
@@ -75,6 +93,7 @@ struct LanguageLockSheet: View {
     self.offersEnglishUK = offersEnglishUK
     self.customContent = nil
     self.modelChoices = nil
+    self.askingContent = nil
   }
 
   /// #5414: the dictation window for the model in use, with NEEDS ANOTHER MODEL. Picking a
@@ -91,6 +110,7 @@ struct LanguageLockSheet: View {
     self.customContent = nil
     self.modelChoices = ModelChoices(
       models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels)
+    self.askingContent = nil
   }
 
   /// #5414: the same window for EnviousMeet's transcript language and the meetings' model.
@@ -107,6 +127,7 @@ struct LanguageLockSheet: View {
     self.modelChoices = ModelChoices(
       models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels,
       meetingLanguage: meetingLanguage)
+    self.askingContent = nil
   }
 
   /// #4320: a window over a caller's own rows and actions.
@@ -116,12 +137,33 @@ struct LanguageLockSheet: View {
     self.offersEnglishUK = true
     self.customContent = content
     self.modelChoices = nil
+    self.askingContent = nil
+  }
+
+  /// #5414: a window over a caller's own rows that can open the "needs another model" box in
+  /// this same window, so Cancel returns to the list where it was.
+  init(
+    models: DictationLanguageModels,
+    confirm: @escaping @MainActor (LanguageNeedsModelPrompt) -> Void,
+    content: @escaping AskingContentBuilder
+  ) {
+    self.lockableCodes = nil
+    self.contextSubtitle = nil
+    self.offersEnglishUK = true
+    self.customContent = nil
+    self.modelChoices = nil
+    self.askingContent = AskingContent(models: models, build: content, confirm: confirm)
   }
 
   /// What this render shows. Resolved here, after environment injection, never frozen at init.
   private var content: LanguagePickerContent {
     let close: @MainActor () -> Void = { dismiss() }
     if let customContent { return customContent(searchText, close) }
+    if let askingContent {
+      return askingContent.build(searchText, close) { entry in
+        prompt = LanguageNeedsModelPrompt.make(language: entry, models: askingContent.models)
+      }
+    }
     if let modelChoices {
       let select: @MainActor (LanguageCatalog.Entry?) -> Void = { entry in
         modelChoices.pickLanguage(entry)
@@ -161,22 +203,37 @@ struct LanguageLockSheet: View {
 
   private let maxRecents = 5
 
+  /// The list stays in the view tree while the box is open, hidden and disabled, so its scroll
+  /// place and search text survive Cancel. Swapping it out rebuilt it at the top.
   var body: some View {
-    if let prompt, let modelChoices {
-      LanguageNeedsModelBox(
-        prompt: prompt,
-        cancel: { self.prompt = nil },
-        confirm: {
-          switch prompt.primary {
-          case .use(let model): modelChoices.useModel(model, prompt.language)
-          case .seeModels: modelChoices.seeModels()
-          }
-          dismiss()
-        })
-    } else {
+    ZStack {
       list
+        .opacity(prompt == nil ? 1 : 0)
+        .disabled(prompt != nil)
+        .accessibilityHidden(prompt != nil)
+      if let prompt, canAskModel {
+        LanguageNeedsModelBox(
+          prompt: prompt,
+          cancel: { self.prompt = nil },
+          confirm: {
+            if let modelChoices {
+              switch prompt.primary {
+              case .use(let model): modelChoices.useModel(model, prompt.language)
+              case .seeModels: modelChoices.seeModels()
+              }
+            } else {
+              askingContent?.confirm(prompt)
+            }
+            dismiss()
+          }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.stPageBg)
+      }
     }
   }
+
+  private var canAskModel: Bool { modelChoices != nil || askingContent != nil }
 
   @ViewBuilder
   private var list: some View {

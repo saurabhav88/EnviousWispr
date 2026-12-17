@@ -49,10 +49,9 @@ struct TranscribeFileView: View {
   /// Pause). Never used to change dictation's model.
   @Environment(SpeechModelLibrary.self) private var library: SpeechModelLibrary?
 
-  /// #5414: the file's language window, the needs-another-model box after it, and the
+  /// #5414: the file's language window (it holds the needs-another-model box too), and the
   /// does-not-know box before using a model.
   @State private var showFileLanguageSheet = false
-  @State private var fileLanguagePrompt: LanguageNeedsModelPrompt?
   @State private var fileModelDialog: TranscribeFileModelStep.LanguageDialog?
 
   /// The shared setup editor's own state (key drafts, saved-key reads, a pending download).
@@ -194,10 +193,19 @@ struct TranscribeFileView: View {
               doneFixedTop
             }
             doneDocument
+            // Short window: the action box (buttons, the #5414 dictation line, the save
+            // message) scrolls with the document instead of taking its own slice. Pinned,
+            // it left the transcript a few points at 750x440. The same measured height
+            // that releases the header decides it, never a device guess.
+            if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {
+              doneActions
+            }
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        doneActions
+        if !Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {
+          doneActions
+        }
       }
       .padding(.top, SettingsLayout.contentTop)
       .padding(.horizontal, SettingsLayout.contentH)
@@ -218,6 +226,13 @@ struct TranscribeFileView: View {
   /// the pinned footer). Pure, so `TranscribeFileDoneLayoutTests` can pin the threshold.
   nonisolated static func doneHeaderIsFixed(availableHeight: CGFloat) -> Bool {
     availableHeight >= doneFixedHeaderMinimumHeight
+  }
+
+  /// Whether the action box scrolls with the document at `availableHeight` instead of staying
+  /// pinned under it: exactly when the header scrolls too (a short window). Pure, so
+  /// `TranscribeFileDoneLayoutTests` can pin it.
+  nonisolated static func doneActionsScrollWithDocument(availableHeight: CGFloat) -> Bool {
+    !doneHeaderIsFixed(availableHeight: availableHeight)
   }
 
   /// Whether the privacy bar is pinned to the window's bottom edge rather than following
@@ -812,28 +827,6 @@ struct TranscribeFileView: View {
       }
     }
     .sheet(isPresented: $showFileLanguageSheet) { fileLanguageSheet }
-    .sheet(item: $fileLanguagePrompt) { prompt in
-      LanguageNeedsModelBox(
-        prompt: prompt,
-        cancel: {
-          fileLanguagePrompt = nil
-          showFileLanguageSheet = true
-        },
-        confirm: {
-          let entry = prompt.language
-          switch prompt.primary {
-          case .use(let model):
-            coordinator.chooseFileLanguage(
-              code: entry.lockCode, spelling: entry.spelling ?? .american)
-            coordinator.chooseFileModel(model)
-          case .seeModels:
-            // The file's language is set; the list then says which models know it.
-            coordinator.chooseFileLanguage(
-              code: entry.lockCode, spelling: entry.spelling ?? .american)
-          }
-          fileLanguagePrompt = nil
-        })
-    }
     .confirmationDialog(
       Text(verbatim: fileModelDialog?.title ?? ""),
       isPresented: Binding(
@@ -916,7 +909,22 @@ struct TranscribeFileView: View {
       inUse: facts.choice.model,
       installed: Set(facts.rows.map(\.model).filter { facts.install($0) == .ready }),
       offered: facts.rows.map(\.model), name: facts.name)
-    return LanguageLockSheet { query, dismiss in
+    return LanguageLockSheet(
+      models: models,
+      confirm: { prompt in
+        let entry = prompt.language
+        switch prompt.primary {
+        case .use(let model):
+          coordinator.chooseFileLanguage(
+            code: entry.lockCode, spelling: entry.spelling ?? .american)
+          coordinator.chooseFileModel(model)
+        case .seeModels:
+          // The file's language is set; the list then says which models know it.
+          coordinator.chooseFileLanguage(
+            code: entry.lockCode, spelling: entry.spelling ?? .american)
+        }
+      }
+    ) { query, dismiss, ask in
       let choice = coordinator.fileSpeech
       var content = LanguagePickerContent.dictation(
         models: models, mode: choice.language, stored: choice.spelling, query: query,
@@ -926,12 +934,7 @@ struct TranscribeFileView: View {
             code: entry?.lockCode, spelling: entry?.spelling ?? .american)
           dismiss()
         },
-        askAnotherModel: { entry in
-          guard let prompt = LanguageNeedsModelPrompt.make(language: entry, models: models)
-          else { return }
-          dismiss()
-          fileLanguagePrompt = prompt
-        })
+        askAnotherModel: ask)
       content.title = TranscribeFileModelStep.languageTitle
       let isAuto = choice.languageCode == nil
       content.autoRow = LanguagePickerAutoRow(

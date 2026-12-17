@@ -99,7 +99,6 @@ struct TranscribeFileDoneLayoutTests {
     }
     #expect(stepPage.contains("ScrollView {"), "the five page steps lost their scroll")
     guard let scroll = doneLayout.range(of: "ScrollView {"),
-      let actions = doneLayout.range(of: "doneActions"),
       let blockEnd = Self.closingBrace(of: doneLayout, openingAt: doneLayout.index(before: scroll.upperBound))
     else {
       Issue.record("Done's ScrollView, its closing brace, or its action row is gone")
@@ -110,9 +109,19 @@ struct TranscribeFileDoneLayoutTests {
     // was asserting the absence of; found by the #2906 night battery).
     let inside = doneLayout[scroll.upperBound..<blockEnd]
     #expect(inside.contains("doneDocument"), "Done's ScrollView must hold the document")
+    // The action row is pinned as a sibling after the scroll when the window is tall, and
+    // sits inside it, after the document, when the window is short (#5414 live review: pinned
+    // at 750x440 it left the transcript a few points). One rule, `doneActionsScrollWithDocument`,
+    // guards both spellings, so it is never in both places or in neither.
+    let afterScroll = doneLayout[doneLayout.index(after: blockEnd)...]
     #expect(
-      actions.lowerBound > blockEnd && !inside.contains("doneActions"),
-      "the action row must follow the document scroll as a sibling, never sit inside it")
+      inside.contains("if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {\n              doneActions")
+        && afterScroll.contains(
+          "if !Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {\n          doneActions"),
+      "the action row must be pinned below the scroll OR scroll with the document, by one rule")
+    #expect(
+      !inside.contains("\n            doneActions") && !afterScroll.contains("\n        doneActions"),
+      "an unconditional doneActions would show the action row twice or in the wrong place")
     // The header appears twice on purpose: fixed above the scroll when the window is tall,
     // inside it when the window is short. Both spellings must be guarded by the same rule.
     #expect(
@@ -134,6 +143,19 @@ struct TranscribeFileDoneLayoutTests {
   func headerIsFixedOnlyWithRoom(height: CGFloat, fixed: Bool) {
     #expect(TranscribeFileView.doneHeaderIsFixed(availableHeight: height) == fixed)
     #expect(TranscribeFileView.doneFixedHeaderMinimumHeight == 600)
+  }
+
+  /// Same threshold as the header: a short window scrolls the action box with the document.
+  @Test(
+    "the action box scrolls with the document only in a short window",
+    arguments: [
+      (CGFloat(300), true),  // 750x440, the smallest window
+      (CGFloat(599), true),
+      (CGFloat(600), false),
+      (CGFloat(650), false),  // 1100x760
+    ])
+  func actionsScrollOnlyInAShortWindow(height: CGFloat, scrolls: Bool) {
+    #expect(TranscribeFileView.doneActionsScrollWithDocument(availableHeight: height) == scrolls)
   }
 
   /// `body` routes Done to its own layout; the page scroll never draws it.
