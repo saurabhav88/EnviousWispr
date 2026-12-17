@@ -66,33 +66,38 @@ struct DoneScrollRegion<Top: View, Document: View, Tail: View>: View {
   @State private var position: String?
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-        if headerInScroll {
-          VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) { top }
-            .id(Self.topID)
+    ScrollViewReader { scroller in
+      ScrollView {
+        VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+          if headerInScroll {
+            VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) { top }
+              .id(Self.topID)
+          }
+          document.id(Self.documentID)
+          tail
         }
-        document.id(Self.documentID)
-        tail
+        .scrollTargetLayout()
       }
-      .scrollTargetLayout()
-    }
-    .scrollPosition(id: $position, anchor: .top)
-    .onChange(of: headerInScroll, initial: true) { _, short in
-      let (next, action) = DoneOpenScroll.onLayout(
-        phase: phase, isShort: short, hasNotice: hasNotice)
-      phase = next
-      run(action)
-    }
-    .onChange(of: hasNotice) { _, now in
-      let (next, action) = DoneOpenScroll.onNoticeChange(
-        phase: phase, hasNotice: now, scrollIsOnTranscript: position == Self.documentID)
-      phase = next
-      run(action)
+      // Read only: which section is at the top, so a late notice can tell whether the person
+      // has moved the scroll. Moves are made through `scroller`, which is reliable at first
+      // layout where a position binding is not.
+      .scrollPosition(id: $position, anchor: .top)
+      .onChange(of: headerInScroll, initial: true) { _, short in
+        let (next, action) = DoneOpenScroll.onLayout(
+          phase: phase, isShort: short, hasNotice: hasNotice)
+        phase = next
+        run(action, scroller)
+      }
+      .onChange(of: hasNotice) { _, now in
+        let (next, action) = DoneOpenScroll.onNoticeChange(
+          phase: phase, hasNotice: now, scrollIsOnTranscript: position == Self.documentID)
+        phase = next
+        run(action, scroller)
+      }
     }
   }
 
-  private func run(_ action: DoneOpenScroll.Action) {
+  private func run(_ action: DoneOpenScroll.Action, _ scroller: ScrollViewProxy) {
     let target: String
     switch action {
     case .none: return
@@ -101,7 +106,7 @@ struct DoneScrollRegion<Top: View, Document: View, Tail: View>: View {
     }
     Task { @MainActor in
       await Task.yield()
-      position = target
+      scroller.scrollTo(target, anchor: .top)
     }
   }
 }
