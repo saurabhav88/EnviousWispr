@@ -1280,6 +1280,22 @@ extension EngineCoordinatorTests {
     #expect(fake.automaticSwitches.isEmpty && fake.savedSelections.isEmpty)
   }
 
+  @Test("a pause drops an accepted Whisper pick: a later install from elsewhere does not switch")
+  func pauseDropsAcceptedPick() async {
+    let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)
+    fake.whisperInstalled = false
+    let c = fake.makeStartedCoordinator()
+    _ = await enginePoll { c.status.active == .parakeet && !c.isSwitching }
+    await c.useAfterDownload(.whisper) { .accepted }
+    #expect(c.heldPick == .whisper)
+
+    c.personPausedDownload(.whisper)
+    #expect(c.heldPick == nil)
+    fake.whisperInstalled = true
+    #expect(await enginePoll(.milliseconds(250)) { fake.switchCount > 0 } == false)
+    #expect(fake.savedSelections.isEmpty && fake.selected == .parakeet)
+  }
+
   @Test("Download & use anyway changes nothing when the download or the load fails")
   func anywayFailureChangesNothing() async {
     let fake = FakeEngineDeps(selected: .parakeet, active: .parakeet)

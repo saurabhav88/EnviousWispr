@@ -85,6 +85,10 @@ final class SpeechModelLibrary {
   @ObservationIgnored var onModelRemoved: (@MainActor (SpeechModelID) -> Void)? {
     didSet { cohere.onModelRemoved = onModelRemoved }
   }
+  /// #5414: told when the person pauses a model's download, from any screen. Whisper's download
+  /// request answers acceptance only, so this is how a held "Download & use" pick of it learns
+  /// that the download ended without the model (#5414 final review).
+  @ObservationIgnored var onPersonPausedDownload: (@MainActor (SpeechModelID) -> Void)?
 
   /// The physical Parakeet read; nil reads the owned Ultra and v3 handles (production). A test
   /// supplies a held read to drive overlapping readers and invalidation.
@@ -338,6 +342,7 @@ final class SpeechModelLibrary {
     case .whisper: whisper?.setupService.cancelDownload()
     case .cohereLarge, .cohereSmall: cohere.cancelDownload(model)
     }
+    onPersonPausedDownload?(model)
   }
 
   // MARK: - Parakeet commands

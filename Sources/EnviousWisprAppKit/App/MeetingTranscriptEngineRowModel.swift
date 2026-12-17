@@ -111,6 +111,15 @@ final class MeetingTranscriptEngineRowModel {
     }
   }
 
+  /// The person paused `model`'s download, from any screen: the held pick drops, as when its
+  /// download ends without the model. The paused line and "anyway" stay for Resume.
+  func personPausedDownload(_ model: SpeechModelID) {
+    guard heldPick == model else { return }
+    pickPress &+= 1
+    heldPick = nil
+    pickBeingDownloaded = nil
+  }
+
   /// The person's Remove deleted `model`, from any screen: a later download of it is a new choice.
   /// When it was the meetings' model, the first other model here that knows the transcript
   /// language takes its place, as the Remove box says.

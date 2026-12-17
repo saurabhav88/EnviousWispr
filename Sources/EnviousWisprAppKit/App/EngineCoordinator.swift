@@ -324,6 +324,12 @@ final class EngineCoordinator {
     acceptedAnyway = nil
   }
 
+  /// The person paused `model`'s download, from any screen: its held pick drops, as when a
+  /// download ends without the model. "Anyway" stays, so Resume does not ask again.
+  func personPausedDownload(_ model: SpeechModelID) {
+    if heldPick == model { heldPick = nil }
+  }
+
   /// The person removed a model: a later download of it is a new choice and asks again.
   func personRemovedModel(_ model: SpeechModelID) {
     if acceptedAnyway?.model == model { acceptedAnyway = nil }

@@ -103,6 +103,23 @@ struct MeetingTranscriptEngineRowModelTests {
     #expect(rig.settings.meetingTranscriptEngine == .cohereSmall)
   }
 
+  @Test("a pause drops an accepted pick: a later install from elsewhere does not switch meetings")
+  func pauseDropsAcceptedPick() async {
+    let rig = Rig()
+    rig.settings.meetingTranscriptEngine = .parakeet
+    rig.library.answers[.whisper] = .accepted
+    await rig.model.useAfterDownload(.whisper)
+    #expect(rig.model.heldPick == .whisper)
+
+    rig.model.personPausedDownload(.whisper)
+    #expect(rig.model.heldPick == nil)
+    #expect(rig.model.lastDownloadPick == .whisper, "the paused line stays")
+    rig.library.installed.insert(.whisper)
+    // The install observer answers on a main-actor task: give it turns to run.
+    for _ in 0..<20 { await Task.yield() }
+    #expect(rig.settings.meetingTranscriptEngine == .parakeet)
+  }
+
   @Test("a finished model that does not know the language chosen meanwhile is not used")
   func languageChangedMeanwhile() async {
     let rig = Rig(installed: [.whisper])
