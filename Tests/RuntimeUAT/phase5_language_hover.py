@@ -62,6 +62,7 @@ then 0.65. Three takes is the BEST case, not the expected one.
 """
 
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -69,6 +70,7 @@ import threading
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+sys.path.insert(0, str(pathlib.Path(__file__).parents[2] / "scripts/eval"))
 
 import defaults_store as ds  # noqa: E402  (structural park-and-restore)
 import phase5_geometry_relaunch as g  # noqa: E402
@@ -76,6 +78,7 @@ import phase5_paste_target as pt  # noqa: E402
 import wispr_eyes as rk  # noqa: E402  (record-key helpers; merged in #2425)
 import simulate_input as si  # noqa: E402
 import wispr_eyes as w  # noqa: E402
+from tts_corpus import synth  # noqa: E402
 
 UAT = pathlib.Path(
     "/Users/m4pro_sv/Developer/EnviousLabs/EnviousWispr/.validation/runs/2377-phase5-live-uat"
@@ -298,6 +301,12 @@ def main():
         return
     pid = pids[0]
 
+    # A native voice: English-accented `tts()` speech would not arm the Spanish chip. Made before
+    # any app state changes, so a missing key (`get-key launch`) stops the run cleanly.
+    audio = str(OUT / "spanish.wav")
+    synth(SPANISH, pathlib.Path(audio), "azure", "", "es-ES-ElviraNeural",
+          os.environ["AZURE_SPEECH_KEY"].strip(), os.environ["AZURE_SPEECH_REGION"].strip())
+
     # STRUCTURE, not printed text. See the module docstring and #2579.
     snapshot = ds.snapshot_plist(DEV_DOMAIN, STATE_KEYS)
     backend_before = subprocess.run(["defaults", "read", SHARED_DOMAIN, "selectedBackend"],
@@ -328,7 +337,6 @@ def main():
 
         pt.ensure()  # best effort; a missing paste target never blocks a row
 
-        audio = w.tts(SPANISH)
         report["audio"] = audio
         report["speech_seconds"] = round(w._audio_duration(audio), 2)
 
