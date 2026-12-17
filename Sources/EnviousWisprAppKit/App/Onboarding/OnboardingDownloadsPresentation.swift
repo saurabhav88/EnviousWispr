@@ -35,7 +35,7 @@ struct OnboardingDownloadsPresentation: Equatable, Sendable {
     case failed
   }
 
-  var speech: ASRBackendType?
+  var speech: SpeechModelID?
   var speechPhase: OnboardingDownloadPhase?
   var polish: String?
   /// Nil for a pick that downloads nothing.
@@ -62,7 +62,7 @@ struct OnboardingDownloadsPresentation: Equatable, Sendable {
   static func make(
     state: OnboardingFlowState, block: OnboardingDownloadBlock?, warmFailed: Bool,
     queuedPolish: String?, isNetworkSlow: Bool, isCountingDown: Bool,
-    speechPhase: (ASRBackendType) -> OnboardingDownloadPhase,
+    speechPhase: (SpeechModelID) -> OnboardingDownloadPhase,
     polishPhase: (String) -> OnboardingDownloadPhase?, downloadsFinished: Bool,
     speechStartPending: Bool = false, polishResumable: (String) -> Bool = { _ in true }
   ) -> OnboardingDownloadsPresentation {

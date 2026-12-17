@@ -23,6 +23,24 @@ struct TranscriptRecoveryFieldsTests {
     #expect(transcript.isRecovered == nil)
   }
 
+  @Test("#5414 the speech model fields round-trip, and an older row decodes without them")
+  func speechModelFields() throws {
+    let original = Transcript(
+      text: "x", backendType: .cohere, speechModelRaw: "cohere-large",
+      incompleteRaw: ASRIncompleteReason.repeated.rawValue)
+    let decoded = try JSONDecoder().decode(
+      Transcript.self, from: JSONEncoder().encode(original))
+    #expect(decoded.speechModel == .cohereLarge)
+    #expect(decoded.incompleteRaw == ASRIncompleteReason.repeated.rawValue)
+    let legacy = """
+      {"id":"\(UUID().uuidString)","text":"hello","duration":1.5,"processingTime":0.2,\
+      "backendType":"parakeet","createdAt":12345.0}
+      """
+    let old = try JSONDecoder().decode(Transcript.self, from: Data(legacy.utf8))
+    #expect(old.speechModelRaw == nil)
+    #expect(old.incompleteRaw == nil)
+  }
+
   @Test("the new fields round-trip through Codable")
   func newFieldsRoundTrip() throws {
     let original = Transcript(

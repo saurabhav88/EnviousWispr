@@ -1,9 +1,11 @@
 import EnviousWisprCore
 import SwiftUI
 
-/// Setup's Speech pick and Compare (#4528 D2, plan M76; mockup `recMain` / `recCompare`, copy
-/// verbatim). Both panels show one engine: the pending pick, a compatible committed pick or the
-/// flow's recommendation. "Use <model>" commits exactly that engine through `chooseSpeech`.
+/// Setup's Speech pick ("Meet <model>") and Compare (#4528 D2, plan M76; #5414 four models,
+/// approved Setup design `setup/final/build.py`, copy verbatim). Both panels show one model: the
+/// pending pick, a compatible committed pick or the flow's recommendation. "Use <model>" commits
+/// exactly that model through `chooseSpeech`. Opened from Downloads' full-disk card, Compare offers
+/// only the models that fit the free space and its Back returns to Downloads.
 struct SetupSpeechScreen: View {
   let model: SetupScreenModel
   let epoch: Int
@@ -18,12 +20,20 @@ struct SetupSpeechScreen: View {
 
   private var language: LanguageMode? { model.state.choices.languageMode }
   private var parakeetModel: String {
-    model.sources.parakeetModelName?() ?? EngineChoicePresentation.fast.model
+    model.sources.parakeetModelName?() ?? EngineChoicePresentation.parakeetModelName
   }
-  private var shown: ASRBackendType {
+  private var models: [SpeechModelID] { SetupSpeech.models }
+  /// Full-disk mode: Compare opened from Downloads' "Choose another speech model".
+  private var forSpace: Bool { comparing && model.state.choosingForSpace }
+  private var fits: ((SpeechModelID) -> Bool)? {
+    guard forSpace else { return nil }
+    return model.sources.speechFitsOnDisk ?? { _ in true }
+  }
+  private var shown: SpeechModelID {
     SetupSpeech.displayed(
       draft: model.speechDraft, committed: model.state.choices.speech,
-      recommended: model.state.recommended.speech, language: language)
+      recommended: model.state.recommended.speech, language: language, models: models,
+      allowed: fits ?? { _ in true })
   }
   private var shownName: String { SetupSpeech.name(shown, parakeetModel: parakeetModel) }
 
@@ -39,7 +49,7 @@ struct SetupSpeechScreen: View {
       Spacer(minLength: 0)
       SetupFooter(title: "Use \(shownName)", action: accept) {
         if comparing {
-          SetupLinkButton(title: "Recommended options", quiet: true) { model.send(.back) }
+          SetupLinkButton(title: "Back", quiet: true, action: compareBack)
             .keyboardShortcut(.cancelAction)
         } else {
           SetupLinkButton(title: "Back", quiet: true) { model.send(.back) }
@@ -65,20 +75,28 @@ struct SetupSpeechScreen: View {
       model.screenMounted(comparing ? .speechCompare : .speechPick, epoch: now)
     }
     // Keyed on the motion setting too: turning Reduce Motion on stops the tour, off restarts it.
-    .task(id: GreetingKey(engine: shown, reduceMotion: reduceMotion)) { await cycleGreetings() }
+    .task(id: GreetingKey(model: shown, reduceMotion: reduceMotion)) { await cycleGreetings() }
+  }
+
+  /// Compare's Back: to Downloads in full-disk mode, else to the recommended model's card
+  /// (mockup: going back shows the recommendation again).
+  private func compareBack() {
+    if !forSpace { model.setSpeechDraft(model.state.recommended.speech) }
+    model.send(.back)
   }
 
   // MARK: Lips and Whisper's world greetings
 
   private struct GreetingKey: Equatable {
-    let engine: ASRBackendType
+    let model: SpeechModelID
     let reduceMotion: Bool
   }
 
+  /// Mockup: the quick models (Parakeet, Cohere Small) bounce fast; the others speak.
   private var shownLipsAnimation: LipsAnimationState {
     switch shown {
-    case .parakeet: .modelFast
-    case .whisper: .modelVoice
+    case .parakeet, .cohereSmall: .modelFast
+    case .whisper, .cohereLarge: .modelVoice
     }
   }
 
@@ -86,6 +104,9 @@ struct SetupSpeechScreen: View {
     switch shown {
     case .parakeet: "Runs on the Neural Engine. Works offline."
     case .whisper: "Runs on the Apple GPU. Works offline."
+    case .cohereLarge, .cohereSmall:
+      // APP-TEXT 5.111: the approved words, shorter than the other two.
+      LocalizedStringKey("Runs on your Mac")
     }
   }
 
@@ -94,7 +115,7 @@ struct SetupSpeechScreen: View {
     let showsGreetings: Bool
     switch shown {
     case .whisper: showsGreetings = !greetings.isEmpty
-    case .parakeet: showsGreetings = false
+    case .parakeet, .cohereLarge, .cohereSmall: showsGreetings = false
     }
     let greeting = showsGreetings ? greetings[tour.index % greetings.count] : nil
     return ZStack(alignment: .topLeading) {
@@ -124,29 +145,29 @@ struct SetupSpeechScreen: View {
     }
     // Mockup: the bubble fades in once (obFade 0.3 s), then its text swaps every 1.4 s.
     .animation(
-      reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.3), value: greeting == nil)
+      reduceMotion ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.3), value: greeting == nil
+    )
     .frame(width: SetupMetrics.screenLips, height: SetupMetrics.screenLips)
     .padding(.bottom, DesignSpacing.xl)
   }
 
-  /// Whisper's greeting tour, one every 1.4 s (mockup); cancelled when the engine changes or
+  /// Whisper's greeting tour, one every 1.4 s (mockup); cancelled when the model changes or
   /// the screen leaves. Static (first greeting only) under Reduce Motion.
   private func cycleGreetings() async {
-    await tour.run(engine: shown, reduceMotion: reduceMotion)
+    await tour.run(model: shown, reduceMotion: reduceMotion)
   }
 
-  // MARK: Main panel (one engine)
+  // MARK: Main panel (one model)
 
   private var mainPanel: some View {
-    let presentation = SetupSpeech.presentation(shown, parakeetModel: parakeetModel)
-    let times = presentation.times
+    let row = SetupSpeech.row(shown, parakeetModel: parakeetModel)
     return VStack(spacing: 0) {
       Text("Meet \(shownName)")
         .font(.firstRunDisplay)
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
-      pitch
+      Text(verbatim: pitch)
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)
@@ -159,36 +180,33 @@ struct SetupSpeechScreen: View {
             Text("Your words, transcribed in about")
               .font(.firstRunEyebrow).textCase(.uppercase).tracking(0.8)
               .foregroundStyle(Color.firstRunTextTertiary)
-            Text(verbatim: EngineChoicePresentation.seconds(times.medium))
+            Text(
+              verbatim: EngineChoicePresentation.seconds(
+                SetupSpeech.waitColumn(language).seconds(row)))
               .font(.firstRunHero)
               .foregroundStyle(Color.obAccent)
             Text("after you stop talking").font(.firstRunLabel)
-            Text("For 30 seconds of speech.")
+            // #5414 decision 5: this line states the measurement, replacing the old source line.
+            Text(
+              "For 30 seconds of speech on an M1. Newer Macs are faster.",
+              comment: "Setup speech card: under the wait time. M1 is Apple's chip name.")
               .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
-            // #4590: the speed promise carries its measurement on the main card too, not only
-            // behind Compare.
-            Text(times.source)
-              .font(.firstRunCaption)
-              .foregroundStyle(Color.obTextSecondary)
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: DesignSpacing.md) {
-              fact(
-                value: EngineChoicePresentation.seconds(times.long),
-                caption: "even after 5 minutes of talking")
-              fact(
-                value: String(
-                  localized: "About 2x", comment: "Setup speech card: about twice as fast."),
-                caption: "faster than typing first drafts")
-            }
+            fact(
+              value: String(
+                localized: "About 2x", comment: "Setup speech card: about twice as fast."),
+              caption: String(
+                localized: "faster than typing first drafts",
+                comment: "Setup speech card: caption under About 2x.")
+            )
             .padding(.top, DesignSpacing.xs)
           }
         }
         .modifier(SetupRise(delay: 0.1, reduceMotion: reduceMotion))
         SetupRow(
           symbol: "arrow.down.to.line",
-          title:
-            "\(String(localized: EngineChoicePresentation.downloadSize(bytes: SetupSpeech.downloadBytes(shown, parakeetModel: parakeetModel)))) download",
+          title: "\(SetupSpeech.sizeText(shown, parakeetModel: parakeetModel)) download",
           detail: shownRunsOnDetail
         )
         .modifier(SetupRise(delay: 0.2, reduceMotion: reduceMotion))
@@ -196,19 +214,49 @@ struct SetupSpeechScreen: View {
     }
   }
 
-  @ViewBuilder private var pitch: some View {
-    switch (shown, SetupSpeech.languageName(language)) {
-    case (.parakeet, let name?): Text("The fastest way to dictate in \(name).")
-    case (.parakeet, nil): Text("The fastest way to dictate.")
-    case (.whisper, let name?): Text("Fluent in \(name) and 98+ more languages.")
-    case (.whisper, nil): Text("Fluent in 99+ languages.")
+  /// The model's pitch under its name (approved words; "Supports", never "Fluent in").
+  private var pitch: String {
+    let name = SetupSpeech.languageName(language)
+    switch (shown, name) {
+    case (.parakeet, let name?):
+      return String(
+        localized: "The fastest way to dictate in \(name).",
+        comment: "Setup speech card: Parakeet's pitch. %@ is a language name.")
+    case (.parakeet, nil):
+      return String(
+        localized: "The fastest way to dictate.",
+        comment: "Setup speech card: Parakeet's pitch with no language set.")
+    case (.cohereLarge, let name?):
+      return String(
+        localized: "The most accurate way to dictate in \(name).",
+        comment: "Setup speech card: Cohere Large's pitch. %@ is a language name.")
+    case (.cohereLarge, nil):
+      return String(
+        localized: "The most accurate way to dictate.",
+        comment: "Setup speech card: Cohere Large's pitch with no language set.")
+    case (.cohereSmall, let name?):
+      return String(
+        localized: "Small and quick, in \(name) and 13 more languages.",
+        comment: "Setup speech card: Cohere Small's pitch. %@ is a language name.")
+    case (.cohereSmall, nil):
+      return String(
+        localized: "Small and quick, in 14 languages.",
+        comment: "Setup speech card: Cohere Small's pitch with no language set.")
+    case (.whisper, let name?):
+      return String(
+        localized: "Supports \(name) and 98+ more languages.",
+        comment: "Setup speech card: Whisper's pitch. %@ is a language name.")
+    case (.whisper, nil):
+      return String(
+        localized: "Supports 99+ languages.",
+        comment: "Setup speech card: Whisper's pitch with no language set.")
     }
   }
 
-  private func fact(value: String, caption: LocalizedStringKey) -> some View {
+  private func fact(value: String, caption: String) -> some View {
     VStack(spacing: DesignSpacing.xxs) {
       Text(verbatim: value).font(.firstRunTitle)
-      Text(caption)
+      Text(verbatim: caption)
         .font(.firstRunCaption)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)
@@ -223,150 +271,171 @@ struct SetupSpeechScreen: View {
     .accessibilityElement(children: .combine)
   }
 
-  // MARK: Compare panel (two tiles)
+  // MARK: Compare panel (four rows)
+
+  private var compareRows: [SetupSpeech.CompareRow] {
+    SetupSpeech.compareRows(
+      models: models, recommended: model.state.recommended.speech, language: language,
+      parakeetModel: parakeetModel, memoryGiB: model.sources.adviceMemoryGiB(), fits: fits)
+  }
 
   private var comparePanel: some View {
-    VStack(spacing: 0) {
+    let rows = compareRows
+    return VStack(spacing: 0) {
       Text("Choose your speech model")
         .font(.firstRunDisplay)
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
-      Text("Both run entirely on your Mac.")
+      Text("All of them run on your Mac.", comment: "Setup speech compare: line under the title.")
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.top, DesignSpacing.md)
-        .padding(.bottom, DesignSpacing.xxxl - DesignSpacing.xs)
-      HStack(spacing: DesignSpacing.xl) {
-        ForEach(SetupSpeech.engines, id: \.self) { engine in tile(engine) }
+        .padding(.bottom, DesignSpacing.xxl)
+      // The model table's headings, in its order (`SetupSpeech.compareColumns`).
+      HStack(alignment: .bottom, spacing: DesignSpacing.lg) {
+        Spacer(minLength: 0)
+        ForEach(SetupSpeech.compareColumns, id: \.self) { column in
+          Text(SpeechModelTable.heading(column, time: SetupSpeech.waitColumn(language)))
+            .frame(width: Layout.numberColumn)
+        }
       }
-      .padding(.top, SetupMetrics.tagOverlap)
+      .font(.firstRunCaption)
+      .foregroundStyle(Color.obTextSecondary)
+      .multilineTextAlignment(.center)
+      .lineLimit(2)  // "Tiempo de espera"
+      .minimumScaleFactor(0.9)  // "Languages"
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.trailing, Layout.trailingPadding)
+      .padding(.bottom, DesignSpacing.md)
+      .accessibilityHidden(true)
+      VStack(spacing: DesignSpacing.md) {
+        ForEach(rows) { row in modelRow(row) }
+      }
       .accessibilityElement(children: .contain)
       .accessibilityLabel(Text("Speech model"))
-      compareLine
-        .font(.firstRunBody)
-        .foregroundStyle(Color.obTextSecondary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, DesignSpacing.xl)
-      Text(SetupSpeech.presentation(shown, parakeetModel: parakeetModel).times.source)
-        .font(.firstRunCaption)
-        .foregroundStyle(Color.obTextSecondary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, DesignSpacing.xs)
+      Text(SpeechModelTable.waitNote)
+      .font(.firstRunCaption)
+      .foregroundStyle(Color.obTextSecondary)
+      .multilineTextAlignment(.center)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.top, DesignSpacing.md)
     }
   }
 
-  /// The shown engine's "pick this for" line, or, when the language rules Parakeet out, why.
-  private var compareLine: Text {
-    if !SetupSpeech.supports(.parakeet, language), let name = SetupSpeech.languageName(language) {
-      return Text(
-        "\(parakeetModel) is made for European languages. Whisper is the one for \(name).")
-    }
-    return Text(SetupSpeech.presentation(shown, parakeetModel: parakeetModel).tagline)
+  enum Layout {
+    /// Approved Setup design: 70-point rows. The value columns hold every value at full size and
+    /// every heading word at 90% or more; wider, "Kann diesen Mac verlangsamen" would be cut
+    /// (`SetupSpeechScreenLayoutTests`).
+    static let rowHeight: CGFloat = 70
+    static let numberColumn: CGFloat = 64
+    static let leadingPadding: CGFloat = DesignSpacing.xl
+    static let trailingPadding: CGFloat = DesignSpacing.xl + DesignSpacing.xxs
   }
 
-  private func tile(_ engine: ASRBackendType) -> some View {
-    let supported = SetupSpeech.supports(engine, language)
-    let selected = engine == shown
-    let recommended = engine == model.state.recommended.speech
-    let presentation = SetupSpeech.presentation(engine, parakeetModel: parakeetModel)
-    let name = SetupSpeech.name(engine, parakeetModel: parakeetModel)
-    let size = String(
-      localized: EngineChoicePresentation.downloadSize(
-        bytes: SetupSpeech.downloadBytes(engine, parakeetModel: parakeetModel)))
+  private func modelRow(_ item: SetupSpeech.CompareRow) -> some View {
+    let row = SetupSpeech.row(item.model, parakeetModel: parakeetModel)
+    let selected = item.model == shown
+    let name = SetupSpeech.name(item.model, parakeetModel: parakeetModel)
     return Button {
-      model.setSpeechDraft(engine)
+      model.setSpeechDraft(item.model)
     } label: {
-      VStack(spacing: DesignSpacing.xs) {
-        Image(systemName: presentation.icon)
-          .font(.firstRunTitle)
+      HStack(spacing: DesignSpacing.lg) {
+        SetupRadio(selected: selected)
+        Image(systemName: row.icon)
+          .font(.firstRunLabel)
           .foregroundStyle(Color.obAccent)
-          .frame(width: SetupMetrics.iconWell, height: SetupMetrics.iconWell)
+          .frame(width: SetupMetrics.tileSize, height: SetupMetrics.tileSize)
           .background(
-            RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)
+            RoundedRectangle(cornerRadius: DesignRadius.md, style: .continuous)
               .fill(Color.firstRunAccentSoft)
           )
-          .padding(.bottom, DesignSpacing.sm)
-        Text(verbatim: name).font(.firstRunSay)
-        Text("\(EngineChoicePresentation.seconds(presentation.times.medium)) for 30 s of speech")
-          .font(.firstRunCaption.weight(.semibold))
-        Text(EngineChoicePresentation.coverage(for: engine))
-          .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
-        Text("\(size) download")
-          .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(verbatim: name).font(.firstRunLabel).foregroundStyle(Color.obTextPrimary)
+          tagLine(item, row: row)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)  // "Kann diesen Mac verlangsamen"
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if !item.cells.isEmpty {
+          ForEach(SetupSpeech.compareColumns, id: \.self) { column in
+            numberText(item.cells[column])
+          }
+        }
       }
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
-      .padding(.top, DesignSpacing.xxl + DesignSpacing.xs)
-      .padding(.bottom, DesignSpacing.xl + DesignSpacing.xxs)
-      .padding(.horizontal, DesignSpacing.lg)
-      .background(
-        RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)
-          .fill(selected ? Color.firstRunAccentSoft : Color.obCardBg)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)
-          .strokeBorder(selected ? Color.obAccent : Color.firstRunRule, lineWidth: 2)
-      )
-      .overlay(alignment: .top) {
-        SetupTag(text: tagText(engine, recommended: recommended), recommended: recommended)
-          .offset(y: -SetupMetrics.tagOverlap)
-      }
-      .opacity(supported ? 1 : 0.55)
-      .contentShape(RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous))
+      .padding(.leading, Layout.leadingPadding)
+      .padding(.trailing, Layout.trailingPadding)
+      .frame(minHeight: Layout.rowHeight)
     }
-    .buttonStyle(.plain)
-    .disabled(!supported)
+    .buttonStyle(SetupChoiceStyle(selected: selected, cornerRadius: DesignRadius.xl))
+    .disabled(!item.enabled)
     .accessibilityAddTraits(selected ? .isSelected : [])
     .accessibilityLabel(Text(verbatim: name))
-    .accessibilityValue(
-      Text(
-        verbatim: tileValue(
-          engine, recommended: recommended, supported: supported,
-          facts: [
-            String(
-              localized:
-                "\(EngineChoicePresentation.seconds(presentation.times.medium)) for 30 s of speech"),
-            String(localized: EngineChoicePresentation.coverage(for: engine)),
-            String(localized: "\(size) download"),
-          ])))
+    .accessibilityValue(Text(verbatim: rowValue(item, row: row)))
   }
 
-  private func tagText(_ engine: ASRBackendType, recommended: Bool) -> String {
-    if recommended {
-      if let name = SetupSpeech.languageName(language) {
-        return String(
-          localized: "Best for \(name)",
-          comment: "Setup speech compare: the recommended engine's tag.")
-      }
-      return String(
-        localized: "Recommended", comment: "Setup speech compare: the recommended engine's tag.")
-    }
-    switch engine {
-    case .parakeet:
-      return String(localized: "Fastest", comment: "Setup speech compare: Parakeet's tag.")
-    case .whisper:
-      return String(localized: "All languages", comment: "Setup speech compare: Whisper's tag.")
+  @ViewBuilder
+  private func tagLine(_ item: SetupSpeech.CompareRow, row: SpeechModelTable.Row) -> some View {
+    if item.recommended {
+      Text(verbatim: Self.recommendedText)
+        .font(.firstRunCaption).foregroundStyle(Color.firstRunSuccessText)
+    } else if let note = item.note {
+      Text(verbatim: Self.noteText(note))
+        .font(.firstRunCaption).foregroundStyle(Color.stWarning)
+    } else {
+      Text(row.strength).font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
     }
   }
 
-  /// What VoiceOver reads after the name: the tag, the tile's facts, and why it is unavailable.
-  private func tileValue(
-    _ engine: ASRBackendType, recommended: Bool, supported: Bool, facts: [String]
-  ) -> String {
-    var parts = [tagText(engine, recommended: recommended)] + facts
-    if !supported, let name = SetupSpeech.languageName(language) {
-      parts.append(
-        String(
-          localized: "Made for European languages. Whisper is the one for \(name).",
-          comment: "Setup speech compare: why Parakeet is not offered for this language."))
+  private func numberText(_ cell: SpeechModelTable.Cell?) -> some View {
+    Text(verbatim: cell?.text ?? "")
+      .font(.firstRunSay)
+      .monospacedDigit()
+      .foregroundStyle(cell?.isBest == true ? Color.firstRunSuccessText : Color.obTextPrimary)
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      .frame(width: Layout.numberColumn)
+  }
+
+  static var recommendedText: String {
+    String(localized: "Recommended", comment: "Setup speech compare: the suggested model's tag.")
+  }
+
+  static func noteText(_ note: SetupSpeech.RowNote) -> String {
+    switch note {
+    case .doesNotKnow(let languageName): SpeechModelChoice.doesNotKnow(languageName)
+    case .notEnoughSpace:
+      String(
+        localized: "Not enough space",
+        comment:
+          "Setup speech compare: warning under a model too big for the free space; also the Setup Downloads title when the disk is full."
+      )
+    case .maySlowDown:
+      String(
+        localized: "May slow down this Mac",
+        comment: "Speech model list: warning under Cohere Large on a Mac with 8 GB of memory.")
     }
+  }
+
+  /// What VoiceOver reads after the name: the strength, the values with their headings, the
+  /// download size, then whether it is recommended and its warning (mockup `aria`).
+  private func rowValue(_ item: SetupSpeech.CompareRow, row: SpeechModelTable.Row) -> String {
+    var parts = [String(localized: row.strength)]
+    parts += SpeechModelTable.spoken(
+      item.cells, columns: SetupSpeech.compareColumns, time: SetupSpeech.waitColumn(language))
+    parts.append(
+      String(
+        localized: "\(SpeechModelTable.sizeText(bytes: row.downloadBytes)) download",
+        comment: "Setup speech card: download size row. %@ is a size."))
+    if item.recommended { parts.append(Self.recommendedText) }
+    if let note = item.note { parts.append(Self.noteText(note)) }
     return parts.joined(separator: ", ")
   }
 
-  /// "Use <model>": commits exactly the engine the screen names, once.
+  /// "Use <model>": commits exactly the model the screen names, once.
   private func accept() {
     guard model.state.step == (comparing ? .speechCompare : .speechPick) else { return }
     model.send(.chooseSpeech(shown))

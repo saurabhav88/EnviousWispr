@@ -22,6 +22,16 @@ enum LanguageCatalog {
     /// #3142: the language's name in the interface language (the English name when the app runs
     /// in English), from the catalog, where every `englishName` literal is extracted by type.
     let displayName: String
+    /// The name inside a sentence. Spanish and French write it with a small letter there.
+    var nameInSentence: String {
+      nameInSentence(interface: Bundle.main.preferredLocalizations.first ?? "en")
+    }
+
+    func nameInSentence(interface: String) -> String {
+      guard ["es", "fr"].contains(where: interface.hasPrefix) else { return displayName }
+      return displayName.prefix(1).lowercased() + displayName.dropFirst()
+    }
+
     /// #3124: the code the dictation engine is locked to when this row is chosen. Equal to `code`
     /// for every language row; "en" for English (UK), because the engines only speak "en".
     let lockCode: String

@@ -36,6 +36,18 @@ extension ModelUnloadPolicy {
   }
 }
 
+// #5414: the speech model list's rows (`SpeechModelTable`), one place per model.
+extension SpeechModelID {
+  var settingsMapID: SettingsMapID {
+    switch self {
+    case .parakeet: .transcriptionEngineFast
+    case .cohereLarge: .transcriptionEngineCohereLarge
+    case .cohereSmall: .transcriptionEngineCohereSmall
+    case .whisper: .transcriptionEngineAllLanguages
+    }
+  }
+}
+
 extension RecordingPillDesign {
   var settingsMapID: SettingsMapID {
     switch self {
@@ -162,31 +174,14 @@ extension LivePreviewEngineChoice {
   }
 }
 
-// #3973 C3: the Transcript engine card's engines (#4287 PR 2: Apple's Coming soon card is
-// `MeetingTranscriptEngineCards.Item.appleComingSoon`).
+// #3973 C3, #5414: the meeting models.
 extension MeetingEngineChoice {
   var transcriptEngineMapID: SettingsMapID {
     switch self {
     case .parakeet: .meetingTranscriptEngineParakeet
     case .whisper: .meetingTranscriptEngineWhisper
-    }
-  }
-
-  var transcriptEngineTitle: SettingsMapTitle {
-    switch self {
-    case .parakeet: .resource(MeetingsCopy.engineParakeet)
-    case .whisper: .resource(MeetingsCopy.engineWhisper)
-    }
-  }
-}
-
-// #4287 PR 2: a Transcript engine card's name in the Settings Map: the engines' own titles, and
-// Apple by its product name.
-extension MeetingTranscriptEngineCards.Item {
-  var mapTitle: SettingsMapTitle {
-    switch self {
-    case .engine(let engine): engine.transcriptEngineTitle
-    case .appleComingSoon: .verbatim(LivePreviewEngineCopy.appleTitle)
+    case .cohereLarge: .meetingTranscriptEngineCohereLarge
+    case .cohereSmall: .meetingTranscriptEngineCohereSmall
     }
   }
 }

@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import Foundation
 import EnviousWisprServices
 
 extension SetupSession {
@@ -78,7 +79,15 @@ extension SetupSession {
               telemetry?.practiceReported(result, duration: seconds)
             }),
           practiceProgress: SetupPracticeProgress(),
-          reportStarted: { [weak telemetry] in telemetry?.setupStarted() }),
+          reportStarted: { [weak telemetry] in telemetry?.setupStarted() },
+          speechFitsOnDisk: { [weak coordinator] model in coordinator?.fitsOnDisk(model) ?? true },
+          adviceMemoryGiB: {
+            #if DEBUG
+              if let faked = SetupAdvice.debugProfile?.memoryGiB { return faked }
+            #endif
+            // MacProfileReader's own rule: whole GiB of installed memory.
+            return Int(ProcessInfo.processInfo.physicalMemory >> 30)
+          }),
         activateApp: { owners.application.activate(.standard) },
         downloadsPresentation: { [weak coordinator, weak runtime] in
           guard let coordinator, let runtime else {
@@ -101,8 +110,8 @@ extension SetupSession {
         },
         resolveInstalled: {
           let read = OnboardingLiveMapping.downloadOwners(owners)
-          for engine in [ASRBackendType.parakeet, .whisper] {
-            _ = await read.speechInstalled(engine)
+          for model in SpeechModelTable.rows().map(\.model) {
+            _ = await read.speechInstalled(model)
           }
         })
     }

@@ -26,19 +26,29 @@ struct SetupRulesTests {
     let rules = try SetupRules.bundled()
     #expect(rules.schema == 1 && rules.revision >= 1)
     #expect(rules.polishPrimary.count == 4)
-    #expect(rules.speechChoice.count == 2)
+    #expect(rules.speechChoice.count == 4)
   }
 
   /// The built-in fallback is a compiled copy of the bundled file, never a second policy.
   @Test("the built-in rules are byte-identical to the bundled file")
   func builtInMatchesBundled() throws {
-    let url = RepoRoot.url.appending(path: "Sources/EnviousWisprServices/Resources/setup-rules.json")
+    let url = RepoRoot.url.appending(path: "Sources/EnviousWisprServices/Resources/setup-rules-2.json")
     let bundled = try String(contentsOf: url, encoding: .utf8)
     #expect(
       bundled.trimmingCharacters(in: .whitespacesAndNewlines)
         == SetupRules.builtInJSON.trimmingCharacters(in: .whitespacesAndNewlines),
-      "setup-rules.json and SetupRules.builtInJSON differ; edit both together")
+      "setup-rules-2.json and SetupRules.builtInJSON differ; edit both together")
     #expect(try SetupRules.bundled() == SetupRules.builtIn)
+  }
+
+  @Test("the speech table names the Cohere models and ends with Whisper")
+  func speechTableShape() throws {
+    let rows = try SetupRules.bundled().speechChoice
+    #expect(
+      rows.map(\.pick) == ["parakeet", "cohere-large", "cohere-small", "whisper"])
+    #expect(rows[1].when.languageIn == "cohere" && rows[1].when.memoryAtLeastGiB == 16)
+    #expect(rows[2].when.languageIn == "cohere" && rows[2].when.memoryAtLeastGiB == nil)
+    #expect(rows[3].when.isCatchAll)
   }
 
   @Test("an unknown key anywhere is refused")

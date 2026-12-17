@@ -1,0 +1,109 @@
+{
+  "transcriptionEngine": {
+    "language": "sk",
+    "title": "Model reči",
+    "words": [
+      "model diktovania",
+      "engine diktovania"
+    ],
+    "phrases": [
+      "kde nájdem zoznam modelov na diktovanie",
+      "ktorý model teraz prepisuje moje diktovanie"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "sk",
+    "title": "Parakeet Ultra",
+    "words": [
+      "najrýchlejší model",
+      "ANE diktovanie"
+    ],
+    "phrases": [
+      "použi Parakeet na diktovanie",
+      "ktorý model na diktovanie je najrýchlejší",
+      "vyber na diktovanie model využívajúci Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "sk",
+    "title": "Cohere Large",
+    "words": [
+      "presnosť rozpoznávania"
+    ],
+    "phrases": [
+      "najpresnejší model na diktovanie",
+      "prepnúť diktovanie na Cohere Large"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "sk",
+    "title": "Cohere Small",
+    "words": [
+      "najmenší model"
+    ],
+    "phrases": [
+      "ako nastaviť Cohere Small na diktovanie",
+      "ktorý model na diktovanie je najmenší"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "sk",
+    "title": "Whisper",
+    "words": [
+      "najviac jazykov",
+      "99 jazykov"
+    ],
+    "phrases": [
+      "použi Whisper na diktovanie",
+      "ktorý model na diktovanie podporuje najviac jazykov"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "sk",
+    "title": "Zavrieť",
+    "words": [
+      "ponechať model diktovania"
+    ],
+    "phrases": [
+      "nechaj súčasný model diktovania bez zmeny",
+      "zavri zoznam modelov na diktovanie"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "sk",
+    "title": "Odstrániť model",
+    "words": [
+      "vymazanie modelu"
+    ],
+    "phrases": [
+      "ako vymazať model na diktovanie",
+      "uvoľni miesto na disku vymazaním stiahnutého modelu na diktovanie"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "sk",
+    "title": "Nastavenia aktuálneho modelu diktovania",
+    "words": [
+      "možnosti používaného modelu"
+    ],
+    "phrases": [
+      "ukáž nastavenia modelu, ktorý teraz používam na diktovanie"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "sk",
+    "title": "Jazyk",
+    "words": [
+      "pevný jazyk",
+      "jazyk diktovania",
+      "autodetekcia",
+      "detekcia jazyka",
+      "rozpoznanie jazyka"
+    ],
+    "phrases": [
+      "vždy používaj rovnaký jazyk na diktovanie aj náhľad",
+      "rozpoznaj automaticky, akým jazykom hovorím",
+      "nechcem jazyk diktovania vyberať ručne"
+    ]
+  }
+}

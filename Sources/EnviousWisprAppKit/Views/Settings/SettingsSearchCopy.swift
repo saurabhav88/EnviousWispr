@@ -56,12 +56,9 @@ enum SettingsSearchCopy {
   /// (orchestrator-approved table, docs/audits/2026-10-07-settings-search-chunk4-labels.md).
   /// `SettingsSearchPresentationTests` requires every such place to have one.
   enum Label {
-    static let dictationLanguage = LocalizedStringResource(
-      "Dictation language",
-      comment: "The language dictation is locked to: the language sheet's title and a Settings search result.")
     static let currentEngine = LocalizedStringResource(
-      "Current dictation engine",
-      comment: "Settings search result: the heading that names the speech engine in use.")
+      "Current speech model",
+      comment: "Settings search result: the heading that names the speech model in use.")
     static let microphoneInList = LocalizedStringResource(
       "Microphone in the list",
       comment: "Settings search result: one microphone in the Input device list.")

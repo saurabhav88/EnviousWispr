@@ -263,6 +263,22 @@ struct RecoveryCoordinatorTests {
         == S1ControlSettings(styling: .formal, structure: .prose, context: .email))
   }
 
+  /// #5414: a crashed recording names the exact speech model it was made with.
+  @Test("the directive records the speech model in use when recording")
+  func directiveRecordsTheSpeechModel() async throws {
+    let h = Self.makeHarness()
+    h.coordinator.activeSpeechModel = { .cohereLarge }
+    let result = await h.coordinator.makeDirective(
+      settings: Self.freshSettings(crashRecoveryEnabled: true),
+      backendType: .cohere, supportsLanguageDetection: false,
+      polishModel: .singleModel(for: .none), polishWireModel: "", fixLearnedWords: true)
+    let armed = try #require(result)
+    let snapshot = try JSONDecoder().decode(RecoverySpoolDirective.self, from: armed.payload)
+      .settingsSnapshot
+    #expect(snapshot.backendType == .cohere)
+    #expect(snapshot.speechModelRaw == "cohere-large")
+  }
+
   /// #3905: a crash replay must freeze the same language as the live take did.
   @Test("the directive records an unhonoured lock as Auto")
   func directiveRecordsEffectiveLanguage() async throws {

@@ -144,7 +144,7 @@
       var requested: [String] = []
       let real = OnboardingDownloadOwners(
         speechDeliveryEnabled: { _ in true }, speechInstalled: { _ in false },
-        writeSelectedBackend: { _ in }, selectedBackend: { .whisper },
+        writeSelectedModel: { _ in }, selectedModel: { .whisper },
         requestSpeech: { engine in
           requested.append("speech:\(engine)")
           return .accepted

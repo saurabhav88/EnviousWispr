@@ -1,0 +1,198 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "hi".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "hi":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "hi" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "hi" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "hi",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Parakeet चुनें"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "hi",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "Cohere Large से मीटिंग को टेक्स्ट में बदलें"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "hi",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "मीटिंग की ट्रांसक्रिप्ट के लिए Cohere Small कैसे चुनें"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "hi",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "hi",
+  "title": "बदलें",
+  "words": [],
+  "phrases": [
+   "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला इंजन बदलने का बटन दिखाएँ"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "hi", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "hi",
+  "title": "Apple",
+  "words": [],
+  "phrases": [
+   "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला Apple इंजन जो जल्द आ रहा है"
+  ]
+ }
+}
+
+Sibling blocks in "hi" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "hi",
+  "title": "ट्रांसक्रिप्शन मॉडल",
+  "words": [
+   "मीटिंग ट्रांसक्रिप्ट मॉडल"
+  ],
+  "phrases": [
+   "मीटिंग के बाद ट्रांसक्रिप्ट बनाने वाला मॉडल बदलें"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "hi",
+  "title": "ट्रांसक्रिप्ट की भाषा",
+  "words": [],
+  "phrases": [
+   "मीटिंग के बाद बनने वाली पूरी ट्रांसक्रिप्ट की भाषा बदलें",
+   "मीटिंग की पूरी ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानें",
+   "मीटिंग के बाद बनने वाली ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानना चालू करें",
+   "मीटिंग की ट्रांसक्रिप्ट के लिए भाषा अपने आप पहचानना बंद करें"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "hi",
+  "title": "EnviousMeet का लाइव प्रीव्यू",
+  "words": [
+   "मीटिंग का लाइव टेक्स्ट"
+  ],
+  "phrases": [
+   "मीटिंग के लाइव प्रीव्यू का इंजन चुनें",
+   "मीटिंग के दौरान टेक्स्ट दिखाने के लिए Apple या Universal चुनें"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "hi",
+  "title": "बदलें",
+  "words": [],
+  "phrases": [
+   "EnviousMeet में मीटिंग के लाइव ट्रांसक्रिप्शन का इंजन बदलने वाला बटन दिखाएँ"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "hi",
+  "title": "बदलें",
+  "words": [],
+  "phrases": [
+   "मीटिंग का सारांश बनाने वाला AI बदलें"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "hi",
+  "title": "स्पीच मॉडल",
+  "words": [
+   "डिक्टेशन मॉडल",
+   "डिक्टेशन इंजन"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए कौन कौन से स्पीच मॉडल हैं"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "hi",
+  "title": "डिक्टेशन इंजन बदलें",
+  "words": [],
+  "phrases": [
+   "डिक्टेशन का इंजन बदलने वाला बटन दिखाओ"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "hi",
+  "title": "Parakeet Ultra",
+  "words": [
+   "Parakeet डिक्टेशन",
+   "सबसे तेज़ मॉडल",
+   "ANE डिक्टेशन"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए Parakeet चुनो",
+   "बोलकर लिखने के लिए Apple Neural Engine वाला मॉडल चाहिए",
+   "डिक्टेशन का सबसे तेज़ मॉडल कौन सा है"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "hi",
+  "title": "Cohere Large",
+  "words": [
+   "सटीकता"
+  ],
+  "phrases": [
+   "बोलकर लिखने के लिए सबसे सटीक मॉडल",
+   "डिक्टेशन के लिए Cohere Large चुनें"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "hi",
+  "title": "Cohere Small",
+  "words": [
+   "सबसे छोटा मॉडल"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए Cohere Small कैसे चुनें",
+   "डिक्टेशन का सबसे छोटा मॉडल कौन सा है"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "hi",
+  "title": "Whisper",
+  "words": [
+   "Whisper डिक्टेशन",
+   "सबसे ज़्यादा भाषाएँ",
+   "99 भाषाएँ",
+   "Turbo डिक्टेशन",
+   "GPU डिक्टेशन",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "डिक्टेशन के लिए Whisper चुनो",
+   "बोलकर लिखने के लिए सबसे ज़्यादा भाषाओं वाला मॉडल चाहिए"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "hi", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

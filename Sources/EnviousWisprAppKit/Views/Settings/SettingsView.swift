@@ -30,11 +30,13 @@ struct UnifiedWindowView: View {
   /// #4578: the speech-engine leave question, when that one is open (never both at once).
   @State private var pendingSpeechLeave: SpeechSetupLeaveRequest?
   /// #4578: the engines picked when this window's visit to each speech tab began ("Go back to").
-  @State private var dictationEngineWhenVisitBegan: ASRBackendType?
-  @State private var meetingEngineWhenVisitBegan: ASRBackendType?
+  @State private var dictationEngineWhenVisitBegan: SpeechModelID?
+  @State private var meetingEngineWhenVisitBegan: SpeechModelID?
   @Environment(SpeechModelLibrary.self) private var speechModels: SpeechModelLibrary?
   @Environment(SetupCoordinator.self) private var setupCoordinator: SetupCoordinator?
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
+  /// #5414: a "Go back to" pick replaces a held Download & use pick.
+  @Environment(EngineCoordinator.self) private var engineCoordinator: EngineCoordinator?
   @State private var pendingLeaveID: UInt64 = 0
   @State private var providerWhenVisitBegan: LLMProvider?
   /// #4321: the summary engine chosen when this visit to Meetings > Summaries began.
@@ -264,7 +266,7 @@ struct UnifiedWindowView: View {
   }
 
   /// #4578: the facts a speech-engine leave question reads, live, from the installation owner
-  /// and the existing download states.
+  /// and the existing download states. #5414: per model, read as the Speech model page reads them.
   private var speechFacts: SpeechSetupFacts {
     let settings = settings
     let library = speechModels
@@ -273,36 +275,22 @@ struct UnifiedWindowView: View {
     return SpeechSetupFacts(
       picked: { scope in
         switch scope {
-        case .dictation: settings.selectedBackend
-        case .meetings: settings.meetingTranscriptEngine.backendType
+        case .dictation: settings.selectedSpeechModel
+        case .meetings: settings.meetingTranscriptEngine.modelID
         }
       },
-      installed: { engine in library?.installedSnapshot(engine) },
-      downloading: { engine in
-        let status: SpeechEngineStatus? =
-          switch engine {
-          case .parakeet:
-            library.map {
-              SpeechEngineStatus.parakeet(
-                installed: $0.installedSnapshot(.parakeet), removing: $0.isRemovingParakeet,
-                leftovers: $0.parakeetHasLeftovers,
-                row: delivery.flatMap { SpeechEngineSettingsView.parakeetRow(of: $0) })
-            }
-          case .whisper:
-            setup.map {
-              SpeechEngineStatus.whisper(
-                $0.whisperSetup.setupState, removing: $0.whisperSetup.isRemoving)
-            }
-          }
-        if case .working? = status?.operation { return true }
-        switch engine {
-        case .parakeet: return library?.isInstallingParakeet == true
-        case .whisper: return false
-        }
+      installed: { model in library?.installedSnapshot(model: model) },
+      downloading: { model in
+        if model == .parakeet, library?.isInstallingParakeet == true { return true }
+        let installs = SpeechModelPage.liveInstalls(
+          library: library, whisper: setup?.whisperSetup, delivery: delivery
+        ).installs
+        if case .downloading? = installs[model] { return true }
+        return false
       })
   }
 
-  private func speechEngineWhenVisitBegan(_ scope: SpeechSetupScope) -> ASRBackendType? {
+  private func speechEngineWhenVisitBegan(_ scope: SpeechSetupScope) -> SpeechModelID? {
     switch scope {
     case .dictation: dictationEngineWhenVisitBegan
     case .meetings: meetingEngineWhenVisitBegan
@@ -320,22 +308,22 @@ struct UnifiedWindowView: View {
     {
     case .stay:
       break
-    case .setUp(let engine):
-      switch engine {
+    case .setUp(let model):
+      switch model {
       case .parakeet: speechModels?.installParakeet()
       case .whisper: setupCoordinator?.whisperSetup.downloadModel()
+      case .cohereLarge, .cohereSmall: _ = speechModels?.cohere.pressDownload(model)
       }
     case .navigate(let intent):
       leave(to: intent)
-    case .restore(let engine, let intent):
+    case .restore(let model, let intent):
       // The tab's own picker setter, as choosing it there.
       switch request.scope {
-      case .dictation: settings.selectedBackend = engine
+      case .dictation:
+        settings.selectedSpeechModel = model
+        engineCoordinator?.personPickedModel()
       case .meetings:
-        switch engine {
-        case .whisper: settings.meetingTranscriptEngine = .whisper
-        case .parakeet: settings.meetingTranscriptEngine = .parakeet
-        }
+        settings.meetingTranscriptEngine = MeetingEngineChoice(model)
       }
       leave(to: intent)
     }
@@ -397,10 +385,10 @@ struct UnifiedWindowView: View {
       summaryProviderWhenVisitBegan = settings.effectiveMeetingSummaryLLMProvider
     }
     if SpeechSetupScope.dictation.entered(from: before, to: navigationState) {
-      dictationEngineWhenVisitBegan = settings.selectedBackend
+      dictationEngineWhenVisitBegan = settings.selectedSpeechModel
     }
     if SpeechSetupScope.meetings.entered(from: before, to: navigationState) {
-      meetingEngineWhenVisitBegan = settings.meetingTranscriptEngine.backendType
+      meetingEngineWhenVisitBegan = settings.meetingTranscriptEngine.modelID
     }
   }
 

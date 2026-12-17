@@ -14,17 +14,19 @@ struct DictationDriverRosterTests {
   /// Every `ASRBackendType` case, written out because the enum is not `CaseIterable`. The switch in
   /// `expectedDriver` is exhaustive, so a new family fails to compile there until it is handled;
   /// `familiesMatchTheExplicitList` then fails until it is listed here too.
-  nonisolated static let everyFamily: [ASRBackendType] = [.parakeet, .whisper]
+  nonisolated static let everyFamily: [ASRBackendType] = [.parakeet, .whisper, .cohere]
 
   private struct Fixture {
     let parakeet: KernelDictationDriver
     let whisper: KernelDictationDriver
+    let cohere: KernelDictationDriver
     let roster: DictationDriverRoster
 
     func expectedDriver(for family: ASRBackendType) -> KernelDictationDriver {
       switch family {
       case .parakeet: return parakeet
       case .whisper: return whisper
+      case .cohere: return cohere
       }
     }
   }
@@ -36,16 +38,26 @@ struct DictationDriverRosterTests {
     let parakeet = DictationRuntimeFixtures.makeParakeetDriver(
       audioCapture: audio, asrManager: asr, store: store)
     let whisper = DictationRuntimeFixtures.makeWhisperPipeline(audioCapture: audio, store: store)
+    let cohere = DictationRuntimeFixtures.makeCohereDriver(audioCapture: audio, store: store)
     return Fixture(
-      parakeet: parakeet, whisper: whisper,
-      roster: DictationDriverRoster(parakeet: parakeet, whisper: whisper))
+      parakeet: parakeet, whisper: whisper, cohere: cohere,
+      roster: DictationDriverRoster(parakeet: parakeet, whisper: whisper, cohere: cohere))
   }
 
-  @Test("the roster lists exactly the families, in model order")
+  @Test("the roster lists exactly the families that have a driver, in model order")
   func familiesMatchTheExplicitList() {
     let fx = Self.makeFixture()
     #expect(fx.roster.families == Self.everyFamily)
     #expect(SpeechModelID.families == Self.everyFamily)
+  }
+
+  /// Built without a Cohere driver, its family is absent, so nothing can ask for its driver.
+  @Test("a roster without a Cohere driver does not list Cohere")
+  func rosterWithoutCohere() {
+    let fx = Self.makeFixture()
+    let roster = DictationDriverRoster(parakeet: fx.parakeet, whisper: fx.whisper)
+    #expect(roster.families == [.parakeet, .whisper])
+    #expect(roster.all.count == 2)
   }
 
   @Test("each family resolves to its own driver, and no two families share one")

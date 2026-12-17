@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "tr",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "Parakeet Ultra ile toplantıyı sonradan yazıya dökme",
+      "toplantı dökümü için en hızlı model hangisi"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "tr",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "Cohere Large ile toplantıları yazıya dökme",
+      "toplantı dökümü için en doğru model hangisi"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "tr",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "Cohere Small ile toplantıları yazıya dökme",
+      "toplantı dökümü için indirme boyutu en küçük model hangisi"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "tr",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "Whisper ile toplantıyı sonradan yazıya dökme",
+      "toplantı dökümü için en çok dili destekleyen model hangisi"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "tr",
+    "title": "değiştir",
+    "words": [],
+    "phrases": [
+      "EnviousMeet'te toplantı sonrası döküm modellerinin listesini aç"
+    ]
+  }
+}

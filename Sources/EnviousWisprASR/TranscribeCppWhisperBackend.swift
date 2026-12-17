@@ -44,6 +44,8 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   package typealias Handle = TranscribeCppExecutor.ModelHandle
 
   private let executor: TranscribeCppExecutor
+  /// One driver belongs to one engine: its teardown waits only for the models it opened.
+  private let owner = TranscribeCppExecutor.LoadOwner()
 
   package init() { self.init(executor: .shared) }
 
@@ -51,7 +53,7 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   init(executor: TranscribeCppExecutor) { self.executor = executor }
 
   package func load(modelPath: String, lane: TranscribeCppExecutor.Lane) async throws -> Handle {
-    try await executor.load(modelPath: modelPath, lane: lane)
+    try await executor.load(modelPath: modelPath, lane: lane, owner: owner)
   }
 
   package func detectLanguage(
@@ -81,7 +83,7 @@ package struct LiveWhisperExecutorDriver: WhisperExecutorDriving {
   }
 
   package func awaitSettled(openedOn lane: TranscribeCppExecutor.Lane) async -> Int {
-    await executor.awaitSettled(openedOn: lane)
+    await executor.awaitSettled(openedOn: lane, owner: owner)
   }
 }
 
@@ -584,13 +586,6 @@ package actor TranscribeCppWhisperBackend<Driver: WhisperExecutorDriving>: ASRBa
     guard let handle = await readyHandleAfterWarmupDrain(), !admissionClosed else {
       throw ASRError.notReady
     }
-    let envelope = Self.speechEnvelope(options.speechSegments, sampleCount: audioSamples.count)
-    var input = Array(audioSamples[envelope])
-    input.append(contentsOf: [Float](repeating: 0, count: Self.silencePaddingSamples))
-    let progress = progressObserver.map(SeekProgressForwarder.init)
-    // Native work can outlive a cancelled caller; its later seeks report nothing.
-    defer { progress?.invalidate() }
-    let start = ContinuousClock.now
     #if DEBUG
       // #1707 Phase 2: the real shared-engine call boundary for the overlap Live UAT oracle
       // (§3.2a-i), ported from the retired WhisperKit backend for #3735. `defer` closes the interval on
@@ -601,31 +596,55 @@ package actor TranscribeCppWhisperBackend<Driver: WhisperExecutorDriving>: ASRBa
       let batchDecodeFaultRole = await enterBatchDecodeFaultBoundary()
       defer { exitBatchDecodeFaultBoundary(role: batchDecodeFaultRole) }
     #endif
+    do {
+      return try await Self.decodeWhole(
+        driver: driver, handle: handle, samples: audioSamples, options: options, lane: .heart,
+        onProgress: progressObserver, onInferenceEntered: inferenceObserver, route: "batch")
+    } catch {
+      throw Self.mapRunError(error)
+    }
+  }
+
+  /// One whole recording decoded on `handle`: dictation's batch decode, and the copy an imported
+  /// file runs on (`MeetingWhisperEngine.transcribeWholeFile`), so both write the same words.
+  /// Throws the driver's own error after the native run has ended; each caller maps it.
+  static func decodeWhole(
+    driver: Driver, handle: Driver.Handle, samples audioSamples: [Float],
+    options: TranscriptionOptions, lane: TranscribeCppExecutor.Lane,
+    onProgress: (@Sendable (Double) -> Void)?, onInferenceEntered: ASRInferenceEntryObserver?,
+    route: String
+  ) async throws -> ASRResult {
+    let envelope = Self.speechEnvelope(options.speechSegments, sampleCount: audioSamples.count)
+    var input = Array(audioSamples[envelope])
+    input.append(contentsOf: [Float](repeating: 0, count: Self.silencePaddingSamples))
+    let progress = onProgress.map(SeekProgressForwarder.init)
+    // Native work can outlive a cancelled caller; its later seeks report nothing.
+    defer { progress?.invalidate() }
+    let start = ContinuousClock.now
     // #3546 §3.7 T1: the last cancellation check before the native boundary; the entry
     // observer fires inside the executor immediately before `transcribe_run`.
     try Task.checkCancellation()
     let run: TranscribeCppRunResult
     do {
       run = try await driver.transcribe(
-        handle, samples: input, language: options.language, lane: .heart,
-        onInferenceEntered: inferenceObserver, onProgress: progress?.forward)
+        handle, samples: input, language: options.language, lane: lane,
+        onInferenceEntered: onInferenceEntered, onProgress: progress?.forward)
     } catch {
-      let mapped = Self.mapRunError(error)
-      if mapped is CancellationError {
+      if Self.mapRunError(error) is CancellationError {
         // The executor releases a cancelled caller at once and aborts the native run. Return
         // only after that run physically ends, so callers that count this call as engine
         // occupancy (`VendorDecodeOccupancy`) never see idle while native work continues.
         progress?.invalidate()
         await driver.waitForDrain(handle)
       }
-      throw mapped
+      throw error
     }
     // #3801: remove trailing segments classified as lacking sufficient acoustic support.
     // Statistics and the voice test read the FULL capture; the envelope can be nearly all speech.
     let tail = WhisperSilentTailFilter.filter(
       run, statsSamples: audioSamples, segmentOffsetSamples: envelope.lowerBound,
       realEndSample: envelope.upperBound)
-    await Self.logSilentTail(tail.dropped, route: "batch")
+    await Self.logSilentTail(tail.dropped, route: route)
     let elapsed = ContinuousClock.now - start
     var filtered = tail.result
     filtered.silentTailDropped = tail.dropped

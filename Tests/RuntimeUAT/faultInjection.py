@@ -294,6 +294,16 @@ def force_core_audio_stall(seconds: float, unit: Optional[str] = None) -> str:
     return send(f"force_core_audio_stall({seconds:g},unit:{unit})")
 
 
+def force_cohere_load_failure() -> str:
+    """#5414: the NEXT Cohere model load fails once (one-shot). Reply `OK`."""
+    return send("force_cohere_load_failure")
+
+
+def force_cohere_repeated_result() -> str:
+    """#5414: the NEXT Cohere decode reports a repeated result once (one-shot). Reply `OK`."""
+    return send("force_cohere_repeated_result")
+
+
 def whisper_memory_pressure() -> str:
     """#3735: one memory-pressure event on the Whisper backend's real handler.
     Reply `OK whisper_ready=<true|false>`; false means the idle model was unloaded."""
@@ -1527,28 +1537,16 @@ _WRITING_STYLE_BUTTON_LABELS = {
 }
 
 
-def _press_engine_card(eyes, label: str) -> None:
-    """Open "Change speech engine" on Dictation Settings > Engine and press `label`'s card.
+def _press_model_row(eyes, model_id: str) -> None:
+    """Open "Change" in the SPEECH MODEL card on Dictation Settings > Engine and press the row
+    of `model_id` ("parakeet", "whisper", "cohere-large", "cohere-small").
 
     For A9, whose point is that the press is REFUSED mid-recording: it presses without
-    requiring the summary to change. The press goes through the same scoped lookup as
-    `wispr_eyes.choose_engine` (`settings_nav`), never a whole-app tap.
+    requiring the card to change. It goes through `settings_nav.choose_model`'s scoped lookup,
+    never a whole-app tap, and refuses a row whose action is not "Use" (no download starts).
     """
-    ax = eyes._ax()
-    root = eyes._app
-    sn = eyes._sn
-    cards = sn.content_controls(ax, root, label)
-    if not cards:
-        change = sn.content_controls(ax, root, sn.CHANGE_ENGINE)
-        if len(change) != 1:
-            raise RuntimeError(f"{len(change)} {sn.CHANGE_ENGINE!r} buttons; refusing to choose")
-        ax.press(change[0])
-        sn.wait_until(ax, lambda: len(sn.content_controls(ax, eyes._app, label)) == 1, 3.0,
-                      "the engine choices open")
-        cards = sn.content_controls(ax, eyes._app, label)
-    if len(cards) != 1:
-        raise RuntimeError(f"{len(cards)} {label!r} engine cards; refusing to choose")
-    ax.press(cards[0])
+    eyes._ensure_connected()
+    eyes._sn.choose_model(eyes._ax(), lambda: eyes._app, model_id, land=False)
 
 
 def _read_setting(key: str):
@@ -1782,8 +1780,9 @@ def A8b_cancel_during_whisperkit_load(**_) -> dict:
 )
 def A9_backend_switch_mid_record(**_) -> dict:
     """User behavior: dictation in progress with audio flowing, user
-    opens Settings → Dictation Settings → Engine, opens "Change speech engine"
-    and taps the OTHER engine card (#3385: the cards sit behind Change).
+    opens Settings → Dictation Settings → Engine, opens "Change" in the SPEECH MODEL
+    card and presses the OTHER model's row (#5414: the rows sit behind Change; the
+    other model must already be on this Mac, so its action is "Use").
     The PipelineSettingsSync guard at line 90 must drop the switch
     silently (logs 'Backend switch blocked'), the active recording
     must finalize on the original backend, and `query_state` must
@@ -1798,7 +1797,7 @@ def A9_backend_switch_mid_record(**_) -> dict:
       (SwiftUI binding writes through), but the asrManager never
       receives a `switchBackend(to:)` call.
     - The harness restores `selectedBackend` after the test by
-      tapping the original engine button once recording has
+      pressing the original model's row once recording has
       finalized, so successive runs do not leave UserDefaults in a
       lying state.
     """
@@ -1814,12 +1813,13 @@ def A9_backend_switch_mid_record(**_) -> dict:
     except settings_nav.PreferenceError as e:
         return {"terminal": False, "reason": f"refused before any change: {e}",
                 "state": query_state()}
-    target_button_for_switch_attempt = (
-        "All Languages" if pre_backend.lower() == "parakeet" else "Fast"
-    )
-    target_button_for_restore = (
-        "Fast" if pre_backend.lower() == "parakeet" else "All Languages"
-    )
+    # The scenario compares the Parakeet and Whisper pipelines, so it needs one of them selected.
+    if pre_backend not in ("parakeet", "whisper"):
+        return {"terminal": False, "state": query_state(),
+                "reason": f"refused before any change: A9 compares the Parakeet and Whisper "
+                          f"pipelines, and {pre_backend!r} is selected"}
+    other_backend = "whisper" if pre_backend == "parakeet" else "parakeet"
+    switch_refusal = None
 
     if not _start_recording_locked():
         return {"terminal": False, "reason": "could not enter recording", "state": query_state()}
@@ -1835,10 +1835,14 @@ def A9_backend_switch_mid_record(**_) -> dict:
         time.sleep(0.5)  # let audio flow into the active backend
         eyes.nav("Dictation Settings", "Engine")
         time.sleep(0.4)
-        # Attempt the switch — should be blocked by the guard. #3385: the cards are behind
-        # "Change speech engine"; `_press_engine_card` opens THAT Change and
-        # presses the card without requiring the switch to land (the guard may refuse it).
-        _press_engine_card(eyes, target_button_for_switch_attempt)
+        # Attempt the switch — should be blocked by the guard. The rows are behind the SPEECH
+        # MODEL card's Change; `_press_model_row` opens it and presses the other model's row
+        # without requiring the switch to land (the guard may refuse it). A row that is not a
+        # plain "Use" is never pressed; the recording carries on and the run reports why.
+        try:
+            _press_model_row(eyes, other_backend)
+        except settings_nav.ModelActionRefused as e:
+            switch_refusal = str(e)
         time.sleep(0.3)
         # Snapshot which PIPELINE is actually doing the work. The
         # `backend=` field in query_state mirrors UserDefaults, which
@@ -1852,12 +1856,12 @@ def A9_backend_switch_mid_record(**_) -> dict:
     pipeline_state_after_settle = query_state()
     terminated = assert_terminated(timeout_s=10.0)
 
-    # Restore: re-open Change and choose the original engine so UserDefaults matches reality.
-    # `choose_engine` proves the choice landed (choices closed, summary names it).
+    # Restore: re-open Change and choose the original model so UserDefaults matches reality.
+    # `choose_model` proves the choice landed (list closed, card names it as in use).
     eyes.nav("Dictation Settings", "Engine")
     time.sleep(0.4)
     if _read_setting("selectedBackend") != pre_backend:
-        eyes.choose_engine(target_button_for_restore)
+        eyes._sn.choose_model(eyes._ax(), lambda: eyes._app, pre_backend)
         time.sleep(0.4)
 
     recovery = _assert_dictation_recovers()
@@ -1868,11 +1872,13 @@ def A9_backend_switch_mid_record(**_) -> dict:
     # the original would have torn down to idle and the other would
     # have started recording.)
     parsed_during = _parse_query_state(pipeline_state_during)
-    pre_backend_key = "parakeet" if pre_backend.lower() == "parakeet" else "whisper"
-    other_key = "whisper" if pre_backend_key == "parakeet" else "parakeet"
+    pre_backend_key, other_key = pre_backend, other_backend
     pre_backend_active = parsed_during.get(pre_backend_key, "") not in {"", "idle"}
     other_idle = parsed_during.get(other_key, "") in {"idle", ""}
     switch_was_blocked = pre_backend_active and other_idle
+    if switch_refusal:
+        # Nothing was pressed, so "blocked" would say nothing about the guard.
+        switch_was_blocked = None
 
     return {
         **terminated,
@@ -1881,6 +1887,7 @@ def A9_backend_switch_mid_record(**_) -> dict:
         "pipeline_state_during": pipeline_state_during,
         "pipeline_state_after_settle": pipeline_state_after_settle,
         "switch_was_blocked": switch_was_blocked,
+        **({"reason": f"the other model was not pressed: {switch_refusal}"} if switch_refusal else {}),
         "post_backend_userdefaults": _read_setting("selectedBackend"),
     }
 

@@ -1,0 +1,41 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "es",
+    "words": [],
+    "phrases": [
+      "usar Parakeet Ultra para transcribir reuniones",
+      "modelo más rápido para transcribir reuniones"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "es",
+    "words": [],
+    "phrases": [
+      "transcribe tus reuniones con Cohere Large",
+      "modelo más preciso para transcribir reuniones"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "es",
+    "words": [],
+    "phrases": [
+      "usa Cohere Small para transcribir tus reuniones",
+      "modelo con la descarga más pequeña para transcribir reuniones"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "es",
+    "words": [],
+    "phrases": [
+      "usar Whisper para transcribir reuniones",
+      "modelo que admite más idiomas para transcribir reuniones"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "es",
+    "words": [],
+    "phrases": [
+      "abrir la lista de modelos para transcribir reuniones después de la llamada"
+    ]
+  }
+}

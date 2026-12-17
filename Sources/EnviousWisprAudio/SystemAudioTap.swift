@@ -1555,7 +1555,10 @@ final class CoreAudioCallSoundBackend: CallSoundBackend {
     }
     do {
       let ownProcess = try Self.processObject(for: getpid())
-      let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [ownProcess])
+      // The Objective-C initializer, looked up when it runs. The Swift one is missing from
+      // macOS 14.0's CoreAudio library, and linking it ends the app at launch there (#5438).
+      let description = CATapDescription(
+        __stereoGlobalTapButExcludeProcesses: [NSNumber(value: ownProcess)])
       description.uuid = UUID()
       description.name = "EnviousMeet call sound"
       description.isPrivate = true

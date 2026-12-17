@@ -1,0 +1,257 @@
+{
+ "id": "meetingTranscriptEngine.cohereLarge",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "تحويل تسجيل الاجتماع إلى نص باستخدام Cohere Large"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "транскрибиране на срещи с Cohere Large"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "přepis schůzek pomocí Cohere Large"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "brug Cohere Large til mødetransskription"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [],
+   "phrases": [
+    "deine Meetings mit Cohere Large transkribieren"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "απομαγνητοφώνηση συναντήσεων με Cohere Large"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [],
+   "phrases": [
+    "use Cohere Large for meeting transcripts"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [],
+   "phrases": [
+    "transcribe tus reuniones con Cohere Large"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "koosolekute transkribeerimine Cohere Large’iga"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "kokousten litterointi Cohere Large -mallilla"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [],
+   "phrases": [
+    "transcrivez vos réunions avec Cohere Large"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "Cohere Large से मीटिंग को टेक्स्ट में बदलें"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "prijepis sastanaka uz Cohere Large"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "megbeszélések átírása a Cohere Large modellel"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "trascrivere le riunioni con Cohere Large"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "会議の文字起こしにCohere Largeを使う"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "Cohere Large로 회의 녹음 텍스트로 변환"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "susitikimų transkribavimas su Cohere Large"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "sapulču transkribēšana ar Cohere Large"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "uża Cohere Large biex tittraskrivi l-laqgħat"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "vergaderingen uitschrijven met Cohere Large"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "transkrypcja spotkań za pomocą Cohere Large"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "transcrever reuniões com Cohere Large"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "transcrierea ședințelor cu Cohere Large"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "расшифровка встреч с помощью Cohere Large"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "prepis stretnutí pomocou Cohere Large"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "prepis sestankov z modelom Cohere Large"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "använd Cohere Large för att transkribera möten"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "Cohere Large ile toplantıları yazıya dökme"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "розшифрування зустрічей за допомогою Cohere Large"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "dùng Cohere Large để chuyển ghi âm cuộc họp thành văn bản"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "Cohere Large",
+   "words": [],
+   "phrases": [
+    "用 Cohere Large 把会议录音转成文字"
+   ]
+  }
+ ]
+}

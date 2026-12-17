@@ -40,7 +40,6 @@ enum SettingsMapDescription: Sendable {
 /// inputs. The static map never stores a sampled runtime value.
 enum SettingsMapDynamicTitle: Sendable, CaseIterable {
   case currentEngineHeading
-  case lockedLanguage
   case startWordLanguage
   case inputDeviceName
   case inputSocketOption
@@ -63,11 +62,6 @@ enum SettingsMapDynamicTitle: Sendable, CaseIterable {
 enum SettingsMapVisibility: Sendable {
   case always
   case engineChoicesExpanded
-  case fastSelected
-  case fastDeliveryAction
-  case whisperSetupState
-  case languageSectionAvailable
-  case languageLocked
   case stopOnSilenceOn
   case spokenPunctuationOn
   case multiInputDevice

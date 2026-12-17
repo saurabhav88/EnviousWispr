@@ -1,0 +1,113 @@
+{
+  "transcriptionEngine": {
+    "language": "hi",
+    "title": "स्पीच मॉडल",
+    "words": [
+      "डिक्टेशन मॉडल",
+      "डिक्टेशन इंजन"
+    ],
+    "phrases": [
+      "डिक्टेशन के लिए कौन कौन से स्पीच मॉडल हैं"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "hi",
+    "title": "Parakeet Ultra",
+    "words": [
+      "Parakeet डिक्टेशन",
+      "सबसे तेज़ मॉडल",
+      "ANE डिक्टेशन"
+    ],
+    "phrases": [
+      "डिक्टेशन के लिए Parakeet चुनो",
+      "बोलकर लिखने के लिए Apple Neural Engine वाला मॉडल चाहिए",
+      "डिक्टेशन का सबसे तेज़ मॉडल कौन सा है"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "hi",
+    "title": "Cohere Large",
+    "words": [
+      "सटीकता"
+    ],
+    "phrases": [
+      "बोलकर लिखने के लिए सबसे सटीक मॉडल",
+      "डिक्टेशन के लिए Cohere Large चुनें"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "hi",
+    "title": "Cohere Small",
+    "words": [
+      "सबसे छोटा मॉडल"
+    ],
+    "phrases": [
+      "डिक्टेशन के लिए Cohere Small कैसे चुनें",
+      "डिक्टेशन का सबसे छोटा मॉडल कौन सा है"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "hi",
+    "title": "Whisper",
+    "words": [
+      "Whisper डिक्टेशन",
+      "सबसे ज़्यादा भाषाएँ",
+      "99 भाषाएँ"
+    ],
+    "phrases": [
+      "डिक्टेशन के लिए Whisper चुनो",
+      "बोलकर लिखने के लिए सबसे ज़्यादा भाषाओं वाला मॉडल चाहिए"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "hi",
+    "title": "बंद करें",
+    "words": [
+      "स्पीच मॉडल की सूची बंद",
+      "वही डिक्टेशन मॉडल रखें"
+    ],
+    "phrases": [
+      "अभी वाला डिक्टेशन मॉडल रहने दो"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "hi",
+    "title": "मॉडल हटाएँ",
+    "words": [
+      "मॉडल डिलीट",
+      "डाउनलोड किया मॉडल हटाएँ"
+    ],
+    "phrases": [
+      "बोलकर लिखने वाला मॉडल कैसे हटाएँ",
+      "मैक पर जगह खाली करने के लिए डाउनलोड किया हुआ स्पीच मॉडल हटाना है"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "hi",
+    "title": "मौजूदा स्पीच मॉडल की सेटिंग्स",
+    "words": [
+      "चुने हुए मॉडल के विकल्प",
+      "मौजूदा इंजन सेटिंग"
+    ],
+    "phrases": [
+      "अभी इस्तेमाल हो रहे डिक्टेशन मॉडल के विकल्प दिखाओ"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "hi",
+    "title": "भाषा",
+    "words": [
+      "भाषा लॉक",
+      "तय भाषा",
+      "फिक्स्ड भाषा",
+      "भाषा पहचान",
+      "ऑटो डिटेक्ट",
+      "ऑटोडिटेक्ट"
+    ],
+    "phrases": [
+      "डिक्टेशन और प्रीव्यू के लिए हमेशा एक ही भाषा रखो",
+      "मैं कौन सी भाषा बोल रहा हूँ, अपने आप पहचानो",
+      "डिक्टेशन की भाषा खुद नहीं चुननी"
+    ]
+  }
+}

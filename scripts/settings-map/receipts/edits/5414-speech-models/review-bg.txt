@@ -1,0 +1,105 @@
+{
+  "transcriptionEngine": {
+    "language": "bg",
+    "title": "Модел за разпознаване на реч",
+    "words": [
+      "двигател за диктовка"
+    ],
+    "phrases": [
+      "къде е списъкът с всички модели за диктовка"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "bg",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE диктовка",
+      "най-бърз модел"
+    ],
+    "phrases": [
+      "избери Parakeet за диктовка",
+      "искам модел за диктовка с Apple Neural Engine",
+      "кой е най-бързият модел за диктовка"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "bg",
+    "title": "Cohere Large",
+    "words": [
+      "най-висока точност"
+    ],
+    "phrases": [
+      "най-точният модел за диктовка",
+      "избери Cohere Large за диктовка"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "bg",
+    "title": "Cohere Small",
+    "words": [
+      "най-малък модел"
+    ],
+    "phrases": [
+      "как да избера Cohere Small за диктовка",
+      "кой модел за диктовка заема най-малко място"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "bg",
+    "title": "Whisper",
+    "words": [
+      "най-много езици",
+      "99 езика"
+    ],
+    "phrases": [
+      "избери Whisper за диктовка",
+      "кой модел за диктовка поддържа най-много езици"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "bg",
+    "title": "Затвори",
+    "words": [
+      "остави модела за диктовка"
+    ],
+    "phrases": [
+      "остави сегашния модел за диктовка без промяна"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "bg",
+    "title": "Премахване на модел",
+    "words": [
+      "изтриване на модел за диктовка"
+    ],
+    "phrases": [
+      "как да изтрия модел за диктовка",
+      "искам да освободя място, като изтрия изтеглен модел за диктовка"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "bg",
+    "title": "Настройки на текущия модел за диктовка",
+    "words": [
+      "опции на активния модел"
+    ],
+    "phrases": [
+      "покажи опциите на модела, с който диктувам в момента"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "bg",
+    "title": "Език",
+    "words": [
+      "фиксиран език",
+      "постоянен език",
+      "авторазпознаване",
+      "автоматичен избор на език",
+      "разпознаване на езика"
+    ],
+    "phrases": [
+      "винаги използвай един и същ език за диктовката и прегледа",
+      "разпознавай автоматично на какъв език говоря"
+    ]
+  }
+}

@@ -56,11 +56,12 @@ struct SpeechModelLibraryTests {
       steps.append("unload:\(f.wired.migration.state(of: .dictation).map { "\($0)" } ?? "none")")
     }
     f.wired.removal.finishRemoval = { steps.append("finish") }
+    f.library.onModelRemoved = { steps.append("removed:\($0)") }
 
     let notice = await f.library.removeWhisperModel()
 
     #expect(notice == nil)
-    #expect(steps == ["unload:declined", "finish"])
+    #expect(steps == ["unload:declined", "removed:whisper", "finish"])
     #expect(f.wired.migration.state(of: .dictation) == .declined)
     #expect(f.settings.selectedBackend == .whisper)
     #expect(f.settings.meetingTranscriptEngine == .whisper)
@@ -260,6 +261,18 @@ struct SpeechModelLibraryTests {
     #expect(upgrade.isInstallWanted)
   }
 
+  /// #5414: when this fails, Remove of a Cohere model never runs (it refused every time in the
+  /// built app), or it deletes the model during a dictation or meeting.
+  @Test("Cohere Remove is allowed and refused exactly as Parakeet Remove is")
+  func cohereRemoveFollowsParakeetRefusal() throws {
+    let (library, _, root) = try parakeetLibrary()
+    defer { try? FileManager.default.removeItem(at: root) }
+    for refusal in [nil, WhisperRemoveNotice.refusedDictationInFlight, .refusedMeetingActive] {
+      library.parakeetRemoval.refusal = { refusal }
+      #expect(library.cohere.removalRefusal() == refusal)
+    }
+  }
+
   /// When this fails, Remove waits for a load, records, unloads or reopens out of order, or a
   /// refused unload drops the record. The fixture seeds no model files, so this proves the order
   /// of the steps and the record, not that bytes are deleted or kept.
@@ -349,10 +362,14 @@ struct SpeechModelLibraryTests {
 struct SpeechModelsLaunchPropertyTests {
   @Test("the closed vocabulary: both, parakeet, whisper, none")
   func vocabulary() {
-    #expect(SpeechModelLibrary.launchLabel(parakeet: true, whisper: true) == "both")
-    #expect(SpeechModelLibrary.launchLabel(parakeet: true, whisper: false) == "parakeet")
-    #expect(SpeechModelLibrary.launchLabel(parakeet: false, whisper: true) == "whisper")
-    #expect(SpeechModelLibrary.launchLabel(parakeet: false, whisper: false) == "none")
+    #expect(SpeechModelLibrary.launchLabel([.parakeet, .whisper]) == "both")
+    #expect(SpeechModelLibrary.launchLabel([.parakeet]) == "parakeet")
+    #expect(SpeechModelLibrary.launchLabel([.whisper]) == "whisper")
+    #expect(SpeechModelLibrary.launchLabel([]) == "none")
+    #expect(SpeechModelLibrary.launchLabel([.parakeet, .cohereSmall]) == "parakeet+cohere-small")
+    #expect(
+      SpeechModelLibrary.launchLabel([.cohereSmall, .cohereLarge])
+        == "none+cohere-large+cohere-small")
   }
 
   @Test("app.launched carries speech_models_installed only when it is known")

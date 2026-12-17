@@ -1281,6 +1281,33 @@ struct ManifestFetchTask {
     {
       return (whole, 0, 0)
     }
+    let staged = stagedPartsAccounting(
+      of: file, parts: parts, whole: whole, sources: sources, in: staging)
+    return (staged.logicalStaged, staged.diskNeeded, file.sizeBytes)
+  }
+
+  /// `stagedAccounting` from file sizes alone, for a screen: a full-size staged file counts as
+  /// good without the hash. The controller's preflight stays the last word. `logicalStaged`
+  /// is the progress a resume starts from; `saved` is every byte held for the file, from either
+  /// kind of source: what a removal frees.
+  static func stagedEstimate(
+    of file: DeliveryManifest.File, sources: [DeliveryManifest.Source], in staging: URL
+  ) -> (logicalStaged: Int64, saved: Int64, diskNeeded: Int64) {
+    let wholeURL = staging.appendingPathComponent(file.resolvedInstallPath)
+    let whole =
+      isContained(wholeURL, in: staging) ? min(stagedSize(wholeURL), file.sizeBytes) : 0
+    guard whole < file.sizeBytes, let parts = file.parts,
+      sources.contains(where: { $0.deliversParts(of: file) })
+    else { return (whole, whole, file.sizeBytes - whole) }
+    let staged = stagedPartsAccounting(
+      of: file, parts: parts, whole: whole, sources: sources, in: staging)
+    return (staged.logicalStaged, whole + staged.partStaged, staged.diskNeeded)
+  }
+
+  private static func stagedPartsAccounting(
+    of file: DeliveryManifest.File, parts: [DeliveryManifest.Part], whole: Int64,
+    sources: [DeliveryManifest.Source], in staging: URL
+  ) -> (logicalStaged: Int64, partStaged: Int64, diskNeeded: Int64) {
     // `wholeStaged` is for progress only (a corrupt full-size file is not
     // progress); disk accounting credits every staged whole byte.
     let wholeStaged = whole == file.sizeBytes ? 0 : whole
@@ -1296,7 +1323,7 @@ struct ManifestFetchTask {
     let partsNeed = max(0, (file.sizeBytes - partStaged) + file.sizeBytes - whole)
     let startsWithParts = sources.first?.deliversParts(of: file) == true
     return (
-      startsWithParts ? partStaged : wholeStaged, max(wholeNeed, partsNeed), file.sizeBytes
+      startsWithParts ? partStaged : wholeStaged, partStaged, max(wholeNeed, partsNeed)
     )
   }
 

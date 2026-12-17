@@ -16,7 +16,6 @@ struct EngineSettingsCopyTests {
   func summaryCopy() {
     #expect(EngineSummaryCopy.ready == "Ready")
     #expect(EngineSummaryCopy.off == "Off")
-    #expect(String(localized: EngineSummaryCopy.recheckFast) == "Re-check Fast model status")
     #expect(EngineSummaryCopy.installedPacks(installed: 0, total: 0) == "0 of 0 on this Mac")
     #expect(EngineSummaryCopy.installedPacks(installed: 1, total: 3) == "1 of 3 on this Mac")
     #expect(EngineSummaryCopy.installedPacks(installed: 3, total: 3) == "3 of 3 on this Mac")
@@ -24,25 +23,20 @@ struct EngineSettingsCopyTests {
 
   @Test("headings, notes and the Change labels keep their English")
   func headings() {
-    #expect(String(localized: Copy.sectionHeading) == "TRANSCRIPTION ENGINE")
+    // #5414 decision 7: the headings name models, not engines.
+    #expect(String(localized: Copy.sectionHeading) == "SPEECH MODEL")
     #expect(String(localized: Copy.nextRecordingNote) == "Changes apply to the next recording")
-    #expect(String(localized: Copy.sharedHeading) == "APPLIES TO BOTH ENGINES")
-    #expect(String(localized: Copy.keepCurrent) == "Keep current engine")
+    #expect(String(localized: Copy.sharedHeading) == "APPLIES TO ALL MODELS")
+    // #5414: the open model list's Close button, the search title of the keep-current place.
+    #expect(String(localized: Copy.keepCurrent) == "Close")
+    #expect(Copy.keepCurrent.key == "Close")
     #expect(String(localized: Copy.changeEngine) == "Change speech engine")
     #expect(String(localized: Copy.changeLanguage) == "Change dictation language")
-    #expect(String(localized: Copy.modelNotSetUp) == "Model not set up")
-    #expect(String(localized: Copy.setUpModel) == "Set up model")
   }
 
-  @Test("both engines' short lines are their own, and every short line fits")
+  @Test("every short line keeps its English and fits")
   func shortLines() {
     let expected: [(LocalizedStringResource, String)] = [
-      (Copy.fastSummary, "For everyday English and European dictation"),
-      (Copy.allLanguagesSummary, "For other languages or the toughest audio"),
-      (Copy.modelSetupShort, "Runs on your Mac after the model is set up."),
-      (Copy.autoDetectFastShort, "Detects the language you speak. 25 European languages."),
-      (Copy.autoDetectMultilingualShort, "Detects the language you speak. 99+ languages."),
-      (Copy.lockedLanguageShort, "Choose the language for dictation and preview."),
       (Copy.fasterFastShort, "Works during recording; may miss the last words."),
       (Copy.fasterMultilingualShort, "Works during recording with a selected language."),
       (Copy.stopOnSilenceShort, "Ends recording after you stop speaking."),
@@ -66,9 +60,6 @@ struct EngineSettingsCopyTests {
         == "Whisper needs an 886 MB model download. It runs fully on your Mac, no internet needed after setup."
     )
     #expect(
-      String(localized: Copy.suggestionsHelp)
-        == "Reset to allow the app to suggest locking a detected language again.")
-    #expect(
       String(localized: Copy.pauseHelp)
         == "How long to wait after you stop speaking before ending the recording.")
     #expect(
@@ -78,9 +69,6 @@ struct EngineSettingsCopyTests {
       String(localized: Copy.unloadHelp)
         == "The ASR model will be unloaded from RAM after the selected idle period. The next recording will reload it (~2-5 s)."
     )
-    #expect(
-      String(localized: Copy.lockedLanguageHelp)
-        == "Choose a language, or choose Automatic to clear the lock.")
     #expect(
       String(localized: Copy.stopOnSilenceHelp)
         == "Stops recording when the silence reaches your chosen pause duration.")

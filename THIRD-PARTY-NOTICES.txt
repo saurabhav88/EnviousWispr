@@ -4188,6 +4188,22 @@ GGUF conversion repositories licence:
    See the License for the specific language governing permissions and
    limitations under the License.
 
+Cohere Transcribe 2 and Cohere Transcribe 2 Nano (GGUF Q4_K_M and Q5_K_M)
+  Version: handy-computer/cohere-transcribe-2.0-gguf revision c5ee570b,
+           handy-computer/cohere-transcribe-2.0-nano-gguf revision e964315c
+  License: Apache-2.0 (model weights and GGUF conversion repositories)
+  Source:  https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf
+           https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
+
+EnviousWispr downloads a Cohere model when a person chooses it; neither is
+distributed inside this disk image. The files are served from
+models.enviouswispr.com, with the Hugging Face revisions above as backup
+sources. Original models: CohereLabs/cohere-transcribe-2.0 and
+CohereLabs/cohere-transcribe-2.0-nano by Cohere Labs. Envious Labs did not
+modify the models: each is transferred in pieces that the app joins back
+together, and the installed file is checked against its published SHA-256
+before use. The Apache License 2.0 text is the one printed directly above.
+
 Nemotron 3 Diarization (CoreML, live meeting speaker labels)
   Version: Hugging Face revision 25a90f97 (FluidInference/nemotron-3-diarization-coreml)
   License: OpenMDW-1.1 (https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1)

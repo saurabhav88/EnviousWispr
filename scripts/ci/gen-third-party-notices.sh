@@ -459,6 +459,24 @@ cat "$WHISPER_MIT"
 printf '\nGGUF conversion repositories licence:\n\n'
 cat "$WHISPER_APACHE"
 
+# #5414: the two Cohere speech models are SERVED by us too, so Apache-2.0 section 4a owes the
+# reader the licence text. It is the text printed just above for the Whisper conversions.
+printf '\n'
+printf 'Cohere Transcribe 2 and Cohere Transcribe 2 Nano (GGUF Q4_K_M and Q5_K_M)\n'
+printf '  Version: handy-computer/cohere-transcribe-2.0-gguf revision c5ee570b,\n'
+printf '           handy-computer/cohere-transcribe-2.0-nano-gguf revision e964315c\n'
+printf '  License: Apache-2.0 (model weights and GGUF conversion repositories)\n'
+printf '  Source:  https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf\n'
+printf '           https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf\n\n'
+printf 'EnviousWispr downloads a Cohere model when a person chooses it; neither is\n'
+printf 'distributed inside this disk image. The files are served from\n'
+printf 'models.enviouswispr.com, with the Hugging Face revisions above as backup\n'
+printf 'sources. Original models: CohereLabs/cohere-transcribe-2.0 and\n'
+printf 'CohereLabs/cohere-transcribe-2.0-nano by Cohere Labs. Envious Labs did not\n'
+printf 'modify the models: each is transferred in pieces that the app joins back\n'
+printf 'together, and the installed file is checked against its published SHA-256\n'
+printf 'before use. The Apache License 2.0 text is the one printed directly above.\n'
+
 # #4355 PR C: the live meeting speaker model is SERVED by us (models.enviouswispr.com, the
 # pinned Hugging Face revision as backup). OpenMDW-1.1 requires a copy of the agreement and
 # the notices of origin to travel with any distribution, so both ship here.

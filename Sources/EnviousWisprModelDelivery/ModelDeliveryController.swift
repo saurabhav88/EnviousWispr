@@ -221,14 +221,14 @@ public actor ModelDeliveryController {
   public nonisolated let meetingModelUseGate = MeetingModelUseGate()
 
   /// Acquires the meeting gate for one mutation of `registration`'s install; nil when no gate
-  /// applies (neither Parakeet nor speaker models). Keyed by install directory, so reading one model never
+  /// applies (not Parakeet, speaker or Cohere models). Keyed by install directory, so reading one model never
   /// delays a change to another. Throws `CancellationError` when the caller is cancelled while
   /// a meeting holds the model. Acquiring is an await, so every caller re-checks cancellation,
   /// generation and terminal-winner conditions after it, before mutating. The caller releases
   /// with an awaited `endInstallMutation` after the mutation (never across a network fetch).
   private func beginInstallMutation(_ registration: DeliveryRegistration) async throws -> String? {
     let family = registration.manifest.identity.family
-    guard family == .parakeet || family == .speakerLive else { return nil }
+    guard family == .parakeet || family == .speakerLive || family == .cohere else { return nil }
     let key = MeetingModelUseGate.key(forInstallDirectory: registration.installDirectory)
     try await meetingModelUseGate.beginMutation(key)
     return key
@@ -488,6 +488,16 @@ public actor ModelDeliveryController {
     return false
   }
 
+  /// #5414: an admitted cache whose marker no longer matches (an app update changed the manifest)
+  /// is checked once and admitted in place, without fetching. A cache with no marker is left
+  /// alone: Remove deletes the marker first, so a half-removed model never comes back here.
+  public func readmitMarkedCache(_ registration: DeliveryRegistration) async -> Bool {
+    let admission = admission(for: registration)
+    if admission.isAdmitted() { return true }
+    guard FileManager.default.fileExists(atPath: admission.markerURL.path) else { return false }
+    return await admitIfComplete(registration)
+  }
+
   /// The load-miss repair path (grounded r1 revision 7): identical pipeline
   /// with forced revalidation semantics; emits `validation_repair` with
   /// trigger `load_miss` when components were repaired.
@@ -627,6 +637,49 @@ public actor ModelDeliveryController {
       return true
     }
     return false
+  }
+
+  /// #5414: what a screen says about a download before it starts, from file sizes on disk.
+  public struct DownloadEstimate: Equatable, Sendable {
+    /// The progress a resumed download starts from, on the first source's path.
+    public let resumeBytes: Int64
+    /// Bytes of the model a stopped download left on disk, from either source.
+    public let savedBytes: Int64
+    /// The free bytes the preflight will ask for now: parts already saved, and files already in
+    /// the install or donor directory, need no room.
+    public let requiredBytes: Int64
+  }
+
+  nonisolated public static func downloadEstimate(_ registration: DeliveryRegistration)
+    -> DownloadEstimate
+  {
+    let manifest = registration.manifest
+    let staging = stagingDirectoryURL(for: registration)
+    // An unsafe staging path is never read; the attempt itself refuses it.
+    let safe = StagingSafety.isSafe(
+      staging: staging, metadataDirectory: registration.metadataDirectory)
+    var resume: Int64 = 0
+    var saved: Int64 = 0
+    var needed: Int64 = 0
+    for file in manifest.files {
+      let present = [registration.installDirectory, registration.legacyDonorDirectory]
+        .compactMap { $0?.appendingPathComponent(file.resolvedInstallPath) }
+        .contains { CacheAdmission.sizeMatches(url: $0, expected: file.sizeBytes) }
+      if present { continue }
+      guard safe else {
+        let inParts = file.parts != nil && manifest.sources.contains { $0.deliversParts(of: file) }
+        needed += inParts ? file.sizeBytes * 2 : file.sizeBytes
+        continue
+      }
+      let staged = ManifestFetchTask.stagedEstimate(
+        of: file, sources: manifest.sources, in: staging)
+      resume += staged.logicalStaged
+      saved += staged.saved
+      needed += staged.diskNeeded
+    }
+    return DownloadEstimate(
+      resumeBytes: resume, savedBytes: saved,
+      requiredBytes: Int64(Double(needed) * manifest.admission.headroomFactor))
   }
 
   /// #3546: automatic retirement of an owned install (v3 after Ultra activated,
@@ -1171,7 +1224,8 @@ public actor ModelDeliveryController {
     // applied to a REQUIRED computed from the full artifact size; ours nets
     // staged bytes out of required instead.
     if available - otherReservations < required {
-      let failure = DeliveryFailure(reason: .insufficientDisk, detail: "preflight:\(required)")
+      let failure = DeliveryFailure(
+        reason: .insufficientDisk, detail: "preflight:\(required)", requiredBytes: required)
       return await finishFailed(identity, failure, generation: generation)
     }
     if var entry = entries[identity] {

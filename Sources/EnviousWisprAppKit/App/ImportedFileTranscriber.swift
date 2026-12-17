@@ -33,6 +33,9 @@ final class ImportedFileTranscriber {
     case modelUnavailable
     /// The engine heard no words.
     case noSpeech
+    /// #5414: the model stopped before the end of the file (cut short, or stopped for
+    /// repetition). Its text never replaces a whole transcript.
+    case incomplete
     case failed
     case cancelled
   }
@@ -46,11 +49,10 @@ final class ImportedFileTranscriber {
 
   /// The file-import cleanup primitives, wired to the same owners the wizard uses.
   struct Cleanup {
-    /// Freezes the file-cleanup settings for `backend` (an explicit-backend freeze, so the
-    /// language lock and the spelling follow the CHOSEN engine, never the global one), freezes
-    /// the cleanup runner with them, and returns the run configuration. Called once, under the
-    /// claim.
-    let freeze: @MainActor (ASRBackendType) -> FrozenRun
+    /// Freezes the file-cleanup settings for the chosen model and the FILE's language (never
+    /// dictation's), freezes the cleanup runner with them, and returns the run configuration.
+    /// Called once, under the claim.
+    let freeze: @MainActor (ImportedASRSelection, LanguageMode) -> FrozenRun
     /// Readies the bundled local polisher the configuration names, and holds it for this run.
     /// False refuses the cleanup; the transcription still stands.
     let prepareLocalPolish: @MainActor (FileImportCoordinator.RunConfiguration) async -> Bool
@@ -60,8 +62,8 @@ final class ImportedFileTranscriber {
     let release: @MainActor () -> Void
   }
 
-  /// #4578: the engines installed now (`SpeechModelLibrary`), read fresh when unknown.
-  private let installedEngines: @MainActor () async -> Set<ASRBackendType>
+  /// #4578: whether this exact model may run now (`SpeechModelLibrary.admits`), read fresh.
+  private let admits: @MainActor (SpeechModelID) async -> Bool
   private let admission: EngineAdmissionAccess
   private let engines: any ImportedASREngines
   private let decode: @Sendable (URL) async throws -> AudioFileDecoder.Decoded
@@ -115,10 +117,10 @@ final class ImportedFileTranscriber {
       try await ImportedSourceFingerprint.read(url: $0)
     },
     captureASRFailure: @escaping @MainActor (any Error, ASRBackendType) -> Void = { _, _ in },
-    installedEngines: @escaping @MainActor () async -> Set<ASRBackendType> = { [.parakeet, .whisper] },
+    admits: @escaping @MainActor (SpeechModelID) async -> Bool = { _ in true },
     speakerLabeler: (@MainActor ([Float], TimeInterval) async -> SpeakerAnalysis)? = nil
   ) {
-    self.installedEngines = installedEngines
+    self.admits = admits
     self.speakerLabeler = speakerLabeler
     self.admission = admission
     self.engines = engines
@@ -132,8 +134,13 @@ final class ImportedFileTranscriber {
   /// `selection`, and cleans the words. The returned `Transcript` carries only the new
   /// transcription's fields (words, cleaned document, language, engine, polish credit); it has
   /// no turns, so no old speaker range can index the new words.
+  ///
+  /// `language` is the file's, already checked against the model (`SpeechLanguageQuestion`).
+  /// `onProgress` gets the transcription's 0...1 fraction from a model that reports one, and
+  /// nothing after the decode ended or the run was cancelled.
   func transcribe(
-    url: URL, identity: ImportedSourceIdentity, selection: ImportedASRSelection
+    url: URL, identity: ImportedSourceIdentity, selection: ImportedASRSelection,
+    language: LanguageMode, onProgress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
   ) async -> Result<Transcript, Failure> {
     if Task.isCancelled { return .failure(.cancelled) }
     let token: EngineLease.Token
@@ -144,7 +151,8 @@ final class ImportedFileTranscriber {
     isEngineHeld = true
     var froze = false
     let outcome = await runHoldingClaim(
-      url: url, identity: identity, selection: selection, froze: &froze)
+      url: url, identity: identity, selection: selection, language: language,
+      onProgress: onProgress, froze: &froze)
     // Every path of the run has unloaded the engine copy and returned from the cleanup by now.
     // The guards clear BEFORE the release retries run (the wizard's order): a deferred Ollama
     // eviction or classifier release retried while this job still read as holding the engine
@@ -158,19 +166,16 @@ final class ImportedFileTranscriber {
 
   private func runHoldingClaim(
     url: URL, identity: ImportedSourceIdentity, selection: ImportedASRSelection,
+    language: LanguageMode, onProgress: @escaping @MainActor @Sendable (Double) -> Void,
     froze: inout Bool
   ) async -> Result<Transcript, Failure> {
     let backend = selection.backendType
     // #4578: the job decision first (the person picked this model by name: never a substitute).
     // The admission and model-identity checks under the install hold below still protect the
     // exact bytes.
-    let installed = await installedEngines()
-    guard
-      SpeechJobAdmission.decide(.importedFileRetranscribe, requested: backend, installed: installed)
-        == .use(backend)
-    else { return .failure(.modelUnavailable) }
+    guard await admits(selection.modelID) else { return .failure(.modelUnavailable) }
     if Task.isCancelled { return .failure(.cancelled) }
-    let frozen = cleanup.freeze(backend)
+    let frozen = cleanup.freeze(selection, language)
     froze = true
     heldRun = frozen
 
@@ -188,8 +193,9 @@ final class ImportedFileTranscriber {
     }
     if Task.isCancelled { return .failure(.cancelled) }
 
-    var language: String?
-    if case .locked(let code) = frozen.settings.languageMode { language = code }
+    var languageCode: String?
+    if case .locked(let code) = frozen.settings.languageMode { languageCode = code }
+    let decoding = TranscriptionInFlight()
     let asr: ASRResult
     // Kept for the speaker step after the engine copy unloads (the wizard keeps the same PCM).
     let analysisSamples = speakerLabeler == nil ? [] : (decoded?.samples ?? [])
@@ -197,8 +203,12 @@ final class ImportedFileTranscriber {
     do {
       try await engines.load(selection)
       if Task.isCancelled { throw CancellationError() }
-      asr = try await engines.transcribe(decoded?.samples ?? [], language: language)
+      asr = try await engines.transcribe(
+        decoded?.samples ?? [], language: languageCode,
+        onProgress: { if decoding.isCurrent { onProgress($0) } }, onInferenceEntered: nil)
+      decoding.isCurrent = false
     } catch {
+      decoding.isCurrent = false
       decoded = nil
       // Drains any native call still running, frees the copy and ends its model hold.
       await engines.unload()
@@ -210,6 +220,8 @@ final class ImportedFileTranscriber {
     decoded = nil
     await engines.unload()
     if Task.isCancelled { return .failure(.cancelled) }
+    // Before the empty check: a run stopped early with no text did not hear silence.
+    guard asr.incomplete == nil else { return .failure(.incomplete) }
     guard !asr.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return .failure(.noSpeech)
     }
@@ -227,7 +239,8 @@ final class ImportedFileTranscriber {
       if Task.isCancelled { return .failure(.cancelled) }
     }
     return await clean(
-      asr, backend: backend, configuration: frozen.configuration, speakers: speakers,
+      asr, language: asr.language ?? languageCode, selection: selection,
+      configuration: frozen.configuration, speakers: speakers,
       timingSidecar: capturedTiming)
   }
 
@@ -236,7 +249,7 @@ final class ImportedFileTranscriber {
   /// words, and a cancelled run produces nothing. With turns, each turn is cleaned as its own
   /// pieces and stored with the speaker analysis, as the wizard's final write does.
   private func clean(
-    _ asr: ASRResult, backend: ASRBackendType,
+    _ asr: ASRResult, language: String?, selection: ImportedASRSelection,
     configuration: FileImportCoordinator.RunConfiguration,
     speakers: FileImportTurnAssembly.Result? = nil,
     timingSidecar: TranscriptTimingSidecar? = nil
@@ -260,8 +273,8 @@ final class ImportedFileTranscriber {
       return transcript.mergingSpeakerFields(analysis: analysis, turns: final)
     }
     let base = Transcript(
-      text: raw, language: asr.language, processingTime: asr.processingTime,
-      backendType: backend)
+      text: raw, language: language, processingTime: asr.processingTime,
+      backendType: selection.backendType, speechModelRaw: selection.modelID.rawValue)
     let cut = FileImportDocumentMath.cleanupPieces(
       turns: turns, rawText: raw,
       maximumWords: FileImportDocumentMath.partCeiling(configuration))
@@ -284,7 +297,7 @@ final class ImportedFileTranscriber {
 
     var parts: [FileImportCoordinator.Part] = []
     do {
-      try await cleanup.processParts(cut.pieces, asr.language) { index, outcome in
+      try await cleanup.processParts(cut.pieces, language) { index, outcome in
         guard !Task.isCancelled, index == parts.count, cut.pieces.indices.contains(index)
         else { return false }
         parts.append(
@@ -320,43 +333,48 @@ final class ImportedFileTranscriber {
   }
 }
 
-extension ImportedASRSelection {
-  var backendType: ASRBackendType {
-    switch self {
-    case .parakeet: .parakeet
-    case .whisper: .whisper
-    }
-  }
+/// Whether the decode a progress report belongs to is still running. Reports hop to the main
+/// actor, so one can arrive after its decode ended.
+@MainActor
+private final class TranscriptionInFlight {
+  var isCurrent = true
 }
 
 /// The chosen model is not installed, not admitted or not readable now. Nothing is downloaded.
 struct ImportedModelUnavailable: Error, Equatable {}
 
-/// The speech engine a Transcribe again with run uses: a copy of the chosen model only this run
-/// loads, held against model removal from `load` until `unload`.
+/// The speech engine one file runs on when that is not dictation's loaded model (Transcribe
+/// again, and Transcribe a File with another model): a copy only this run loads. The
+/// `.fileImport` engine claim keeps two runs from using it at once.
 @MainActor
 protocol ImportedASREngines: AnyObject {
   /// Loads exactly `selection` from what is installed now; throws `ImportedModelUnavailable`
   /// when it is not installed or usable. The caller always calls `unload()` afterwards.
   func load(_ selection: ImportedASRSelection) async throws
-  /// Transcribes 16 kHz mono samples on the loaded copy.
-  func transcribe(_ samples: [Float], language: String?) async throws -> ASRResult
+  /// Transcribes 16 kHz mono samples on the loaded copy, whole. `onProgress` gets a 0...1
+  /// fraction from a model that reports one; `onInferenceEntered` fires as the engine starts.
+  func transcribe(
+    _ samples: [Float], language: String?,
+    onProgress: @escaping @MainActor @Sendable (Double) -> Void,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult
   /// Waits for any native call still running, frees the copy and ends the model hold.
   /// Repeatable.
   func unload() async
 }
 
 /// The production `ImportedASREngines`: the chosen Parakeet on its own backend (the meeting
-/// engine's own-copy primitive, cache-only), or the chosen Whisper on its own executor session
-/// (`MeetingWhisperEngine`). Neither publishes a load as dictation's, reads the selected
-/// engine, or downloads.
+/// engine's own-copy primitive, cache-only), or the chosen Whisper or Cohere size on its own
+/// executor session (`MeetingWhisperEngine`, `MeetingCohereEngine`). None publishes a load as
+/// dictation's, reads the selected engine, or downloads. Every copy decodes the whole file, as
+/// dictation's own engine does for an import.
 ///
 /// **Model removal.** A Parakeet copy holds the delivery controller's install-use gate for its
 /// install directory from before the load until after the unload, so a Remove or replacement
 /// of that install waits for the run (the meeting engine's contract, `MeetingModelUseGate`).
-/// A Whisper copy is freed by Remove itself: the composition closes the engine this type is
-/// given (`MeetingWhisperEngine.closeForRemoval()`) before the model file goes, which makes a
-/// running decode end as a failure that keeps the old row.
+/// A Whisper or Cohere copy is freed by Remove itself: the composition closes the engine this
+/// type is given (`closeForRemoval()`) before the model file goes, which makes a running decode
+/// end as a failure that keeps the old row.
 @MainActor
 final class ImportedEngineCopies: ImportedASREngines {
   struct Parakeet {
@@ -375,7 +393,11 @@ final class ImportedEngineCopies: ImportedASREngines {
     let admittedModelPath: @MainActor () async -> String?
     let isDeliveryEnabled: @MainActor () -> Bool
     let load: @MainActor (_ modelPath: String) async throws -> Void
-    let transcribe: @MainActor (_ samples: [Float], _ language: String?) async throws -> ASRResult
+    let transcribe:
+      @MainActor (
+        _ samples: [Float], _ language: String?, _ onProgress: @escaping @Sendable (Double) -> Void,
+        _ onInferenceEntered: ASRInferenceEntryObserver?
+      ) async throws -> ASRResult
     let unload: @MainActor () async -> Void
 
     /// Bound to an engine instance the composition also closes on Remove.
@@ -386,25 +408,59 @@ final class ImportedEngineCopies: ImportedASREngines {
       Whisper(
         admittedModelPath: admittedModelPath, isDeliveryEnabled: isDeliveryEnabled,
         load: { try await engine.load(modelPath: $0) },
-        transcribe: { try await engine.transcribe(samples: $0, language: $1) },
+        transcribe: {
+          try await engine.transcribeWholeFile(
+            samples: $0, language: $1, onProgress: $2, onInferenceEntered: $3)
+        },
         unload: { await engine.unload() })
     }
   }
 
-  private enum Loaded { case parakeet, whisper }
+  struct Cohere {
+    /// The admitted file of one size now, or nil when none is admitted.
+    let admittedModelPath: @MainActor (SpeechModelID) async -> String?
+    let load: @MainActor (_ model: SpeechModelID, _ modelPath: String) async throws -> Void
+    let transcribe:
+      @MainActor (
+        _ samples: [Float], _ language: String?, _ onInferenceEntered: ASRInferenceEntryObserver?
+      ) async throws -> ASRResult
+    let unload: @MainActor () async -> Void
+
+    /// Bound to an engine instance the composition also closes on Remove.
+    static func live(
+      engine: LiveMeetingCohereEngine,
+      admittedModelPath: @escaping @MainActor (SpeechModelID) async -> String?
+    ) -> Cohere {
+      Cohere(
+        admittedModelPath: admittedModelPath,
+        load: { try await engine.load(model: $0, modelPath: $1) },
+        transcribe: {
+          try await engine.transcribeWholeFile(samples: $0, language: $1, onInferenceEntered: $2)
+        },
+        unload: { await engine.unload() })
+    }
+
+    /// No Cohere model can be loaded (tests that never use one).
+    static let none = Cohere(
+      admittedModelPath: { _ in nil }, load: { _, _ in throw ImportedModelUnavailable() },
+      transcribe: { _, _, _ in throw ImportedModelUnavailable() }, unload: {})
+  }
 
   /// Bounded so an offline mode that keeps changing hands fails the run instead of spinning.
   static let maxContentionAttempts = 3
 
   private let parakeet: Parakeet
   private let whisper: Whisper
+  private let cohere: Cohere
   private let parakeetEngine: MeetingParakeetEngine
-  private var attempted: Loaded?
+  /// The family `load` was last asked for, so `unload` frees that engine even after a failed load.
+  private var attempted: ASRBackendType?
   private var heldUseKey: String?
 
-  init(parakeet: Parakeet, whisper: Whisper) {
+  init(parakeet: Parakeet, whisper: Whisper, cohere: Cohere = .none) {
     self.parakeet = parakeet
     self.whisper = whisper
+    self.cohere = cohere
     self.parakeetEngine = MeetingParakeetEngine(
       offlineModeAdmission: parakeet.offlineModeAdmission, makeBackend: parakeet.makeBackend,
       isModelSourceUsable: parakeet.isModelSourceUsable)
@@ -414,9 +470,9 @@ final class ImportedEngineCopies: ImportedASREngines {
   var loadedParakeetSelection: ParakeetModelSelection? { parakeetEngine.loadedSelection }
 
   func load(_ selection: ImportedASRSelection) async throws {
+    attempted = selection.backendType
     switch selection {
     case .parakeet(let request, _):
-      attempted = .parakeet
       guard request.cacheOnly else { throw ImportedModelUnavailable() }
       let key = MeetingModelUseGate.key(forInstallDirectory: request.directory)
       try await parakeet.modelUseGate.beginUse(key)
@@ -427,11 +483,15 @@ final class ImportedEngineCopies: ImportedASREngines {
       }
       try await loadParakeet(request)
     case .whisper(let file, _):
-      attempted = .whisper
       guard whisper.isDeliveryEnabled(), let path = await whisper.admittedModelPath(),
         URL(fileURLWithPath: path).standardizedFileURL == file.standardizedFileURL
       else { throw ImportedModelUnavailable() }
       try await whisper.load(path)
+    case .cohere(let model, let file, _):
+      guard let path = await cohere.admittedModelPath(model),
+        URL(fileURLWithPath: path).standardizedFileURL == file.standardizedFileURL
+      else { throw ImportedModelUnavailable() }
+      try await cohere.load(model, path)
     }
   }
 
@@ -453,10 +513,22 @@ final class ImportedEngineCopies: ImportedASREngines {
     }
   }
 
-  func transcribe(_ samples: [Float], language: String?) async throws -> ASRResult {
+  func transcribe(
+    _ samples: [Float], language: String?,
+    onProgress: @escaping @MainActor @Sendable (Double) -> Void,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult {
+    let progress: @Sendable (Double) -> Void = { fraction in
+      Task { @MainActor in onProgress(fraction) }
+    }
     switch attempted {
-    case .parakeet: return try await parakeetEngine.transcribe(samples: samples, language: language)
-    case .whisper: return try await whisper.transcribe(samples, language)
+    case .parakeet:
+      return try await parakeetEngine.transcribe(
+        samples: samples, language: language, onProgress: progress,
+        onInferenceEntered: onInferenceEntered)
+    case .whisper:
+      return try await whisper.transcribe(samples, language, progress, onInferenceEntered)
+    case .cohere: return try await cohere.transcribe(samples, language, onInferenceEntered)
     case nil: throw ImportedModelUnavailable()
     }
   }
@@ -465,6 +537,7 @@ final class ImportedEngineCopies: ImportedASREngines {
     switch attempted {
     case .parakeet: await parakeetEngine.unload()
     case .whisper: await whisper.unload()
+    case .cohere: await cohere.unload()
     case nil: break
     }
     attempted = nil

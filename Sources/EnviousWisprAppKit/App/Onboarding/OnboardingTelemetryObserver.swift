@@ -54,7 +54,7 @@ final class OnboardingTelemetryObserver {
     /// `onboarding.completed` (the legacy properties are read by the live closure).
     var emitCompleted: (OnboardingTelemetry.CompletionSummary?) -> Void
     /// The owner's phase for a Setup download.
-    var downloadPhase: (OnboardingTelemetry.DownloadModel) -> OnboardingDownloadPhase?
+    var downloadPhase: (OnboardingDownloadRef) -> OnboardingDownloadPhase?
     /// The settings-telemetry model projection (`SettingsProjection.model`) with the existing
     /// model list; the only way a cloud model value is built.
     var projectModel: (LLMProvider, String) -> OnboardingTelemetry.ProjectedModel
@@ -82,7 +82,7 @@ final class OnboardingTelemetryObserver {
   /// was observed; whichever comes second sends it.
   private struct Request {
     let id: Int
-    let model: OnboardingTelemetry.DownloadModel
+    let model: OnboardingDownloadRef
     let startedAt: Date
     let bytes: Int64?
     /// The visit it began in; an answer is never adopted by another visit.
@@ -269,7 +269,7 @@ final class OnboardingTelemetryObserver {
           // The owner's own end for this attempt, with its own timing; no phase read.
           if !r.joined {
             inputs.emitDownload(
-              r.model, ended, max(0, inputs.now().timeIntervalSince(r.startedAt)), r.bytes)
+              r.model.telemetry, ended, max(0, inputs.now().timeIntervalSince(r.startedAt)), r.bytes)
           }
         } else {
           // Accepted without an end: observe it like any other start.
@@ -393,7 +393,10 @@ final class OnboardingTelemetryObserver {
       set(.language, after.languageMode.map { .language($0) })
     }
     if before.speech != after.speech {
-      set(.speech, after.speech.map { .speech($0) }, recommended: .speech(recommended.speech))
+      // #5414: the choice row names the engine family (vocabulary unchanged).
+      set(
+        .speech, after.speech.map { .speech($0.family) },
+        recommended: .speech(recommended.speech.family))
     }
     if before.polish != after.polish {
       set(.polish, after.polish.map { .polish($0) }, recommended: .polish(recommended.polish))
@@ -421,13 +424,13 @@ final class OnboardingTelemetryObserver {
 
   /// Records the end every open start shows now, then sends the accepted ones.
   private func observeAllEnds() {
-    var models: [OnboardingTelemetry.DownloadModel] = []
+    var models: [OnboardingDownloadRef] = []
     for r in requests where !models.contains(r.model) { models.append(r.model) }
     for model in models { observeEnds(of: model) }
   }
 
   /// Every open start of `model` records the end its owner shows now (if any) and its timing.
-  private func observeEnds(of model: OnboardingTelemetry.DownloadModel) {
+  private func observeEnds(of model: OnboardingDownloadRef) {
     let phase = inputs.downloadPhase(model)
     for index in requests.indices
     where requests[index].model == model && requests[index].ended == nil
@@ -447,7 +450,7 @@ final class OnboardingTelemetryObserver {
   private func sendEnded() {
     requests.removeAll { r in
       guard r.accepted, let (result, seconds) = r.ended else { return false }
-      inputs.emitDownload(r.model, result, seconds, r.bytes)
+      inputs.emitDownload(r.model.telemetry, result, seconds, r.bytes)
       return true
     }
   }
@@ -554,7 +557,7 @@ final class OnboardingTelemetryObserver {
       return nil
     }
     return OnboardingTelemetry.CompletionSummary(
-      polishProvider: provider, polishModel: model, speechModel: speech,
+      polishProvider: provider, polishModel: model, speechModel: speech.family,
       followedAllRecommendations: interrupted ? nil : followedAll(), languageMode: language,
       rulesVersion: rulesVersion, filmResult: interrupted ? nil : filmResult)
   }

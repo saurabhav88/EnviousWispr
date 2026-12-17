@@ -77,6 +77,13 @@ public final class DeliveredModelHandle {
     await controller.admitIfComplete(registration)
   }
 
+  /// #5414: the launch read: admits a complete cache an app update left with an old marker, never
+  /// fetches and never brings back a removed model (`readmitMarkedCache`).
+  public func isAdmittedAtLaunch() async -> Bool {
+    guard isEnabled() else { return await isAdmitted() }
+    return await controller.readmitMarkedCache(registration)
+  }
+
   /// The download door: fetches the pinned source into the owned folder. Callers own whether a
   /// download may start: a user's press, or an automatic start the delivery contract names. For
   /// the Finished calls speaker model the founder said "Yes to auto update." (2026-11-25, #4936,
@@ -100,6 +107,12 @@ public final class DeliveredModelHandle {
   /// 2c: resumable partials on disk (the paused-row truth).
   public func hasStagedPartials() async -> Bool {
     await controller.hasStagedPartials(registration)
+  }
+
+  /// #5414: bytes of this model remain on disk although it is not installed (a removal or
+  /// download that stopped part way), so Remove a model offers to delete them.
+  public func hasLeftoverBytes() async -> Bool {
+    await controller.hasLeftoverBytes(registration)
   }
 
   /// 2c: the user's explicit Remove — marker + files + staging via the shared

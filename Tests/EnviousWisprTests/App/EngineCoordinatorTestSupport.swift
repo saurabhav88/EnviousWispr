@@ -14,14 +14,25 @@ import Observation
 /// no drivers / audio / ASR machinery booting.
 @MainActor
 final class FakeEngineDeps {
-  var selected: ASRBackendType
-  var active: ASRBackendType
+  var selected: SpeechModelID
+  var active: SpeechModelID
   var parakeetReadiness: ASREngineReadiness
   var whisperReadiness: ASREngineReadiness
+  var cohereReadiness: ASREngineReadiness = .notReady
   var parakeetActive = false
+  var cohereActive = false
   var whisperActive = false
   var recovering = false
   var parakeetInstalled = true
+  /// #5414: the Cohere sizes on this Mac.
+  var cohereInstalled: Set<SpeechModelID> = []
+  var knowsChosenLanguage: (SpeechModelID) -> Bool = { _ in true }
+  /// #5414: the locked language code, nil on Automatic.
+  var chosenLanguage: String?
+  /// #5414: each "set Automatic", with the selection saved at that moment.
+  private(set) var automaticSwitches: [SpeechModelID] = []
+  private(set) var savedSelections: [SpeechModelID] = []
+  private(set) var failedPicks: [SpeechModelID] = []
 
   /// #1635: backed by an `@Observable` box so `EngineCoordinator.observeInstalledState()`
   /// can genuinely track it.
@@ -40,7 +51,7 @@ final class FakeEngineDeps {
 
   /// Switch bookkeeping.
   private(set) var switchCount = 0
-  private(set) var switchHistory: [ASRBackendType] = []
+  private(set) var switchHistory: [SpeechModelID] = []
   /// Optional hook awaited INSIDE `performSwitch`, before it lands — lets a test
   /// flip `selected` mid-switch to drive the superseded path.
   var onSwitchAwait: (@MainActor () async -> Void)?
@@ -48,7 +59,7 @@ final class FakeEngineDeps {
   /// Warm bookkeeping.
   private(set) var warmCount = 0
   /// #4578: engines whose installation fact has not settled yet.
-  var unknownInstall: Set<ASRBackendType> = []
+  var unknownInstall: Set<SpeechModelID> = []
   private(set) var warmHistory: [ASRBackendType] = []
   /// Per-engine warm outcome; default `.ready`.
   var warmOutcome: [ASRBackendType: EngineWarmupOutcome] = [:]
@@ -68,6 +79,8 @@ final class FakeEngineDeps {
   var meetingEngineResident = false
   /// #4052: EnviousMeet's final pass holds its own Parakeet (gate 6d).
   var meetingOwnParakeetResident: @MainActor () -> Bool = { false }
+  /// A Cohere size EnviousMeet holds its own copy of.
+  var meetingOwnCohere: SpeechModelID?
   /// The shared engine lease's holder check; a test can bind it to a real `EngineLease`.
   var engineHeld: @MainActor () -> Bool = { false }
   private(set) var activationCount = 0
@@ -96,8 +109,8 @@ final class FakeEngineDeps {
   }
 
   init(
-    selected: ASRBackendType = .parakeet,
-    active: ASRBackendType = .parakeet,
+    selected: SpeechModelID = .parakeet,
+    active: SpeechModelID = .parakeet,
     parakeetReadiness: ASREngineReadiness = .ready,
     whisperReadiness: ASREngineReadiness = .ready
   ) {
@@ -108,53 +121,85 @@ final class FakeEngineDeps {
   }
 
   func readiness(_ b: ASRBackendType) -> ASREngineReadiness {
-    b == .whisper ? whisperReadiness : parakeetReadiness
+    switch b {
+    case .parakeet: parakeetReadiness
+    case .whisper: whisperReadiness
+    case .cohere: cohereReadiness
+    }
   }
   func setReadiness(_ b: ASRBackendType, _ r: ASREngineReadiness) {
-    if b == .whisper { whisperReadiness = r } else { parakeetReadiness = r }
+    switch b {
+    case .parakeet: parakeetReadiness = r
+    case .whisper: whisperReadiness = r
+    case .cohere: cohereReadiness = r
+    }
   }
   func isActive(_ b: ASRBackendType) -> Bool {
-    b == .whisper ? whisperActive : parakeetActive
+    switch b {
+    case .parakeet: parakeetActive
+    case .whisper: whisperActive
+    case .cohere: cohereActive
+    }
   }
-  func installed(_ b: ASRBackendType) -> Bool {
-    b == .whisper ? whisperInstalled : parakeetInstalled
+  func installed(_ model: SpeechModelID) -> Bool {
+    switch model {
+    case .parakeet: parakeetInstalled
+    case .whisper: whisperInstalled
+    case .cohereLarge, .cohereSmall: cohereInstalled.contains(model)
+    }
   }
 
   func makeDependencies() -> EngineCoordinator.Dependencies {
     EngineCoordinator.Dependencies(
-      selectedBackend: { self.selected },
-      activeBackend: { self.active },
+      selectedModel: { self.selected },
+      activeModel: { self.active },
       readiness: { self.readiness($0) },
       isEngineActive: { self.isActive($0) },
       isRecovering: { self.recovering },
       isFileImportRunning: { self.fileImportRunning },
       isEngineHeld: { self.engineHeld() },
       isMeetingEngineResident: { self.meetingEngineResident },
-      isMeetingOwnModelResident: { $0 == .parakeet && self.meetingOwnParakeetResident() },
+      isMeetingOwnModelResident: {
+        ($0 == .parakeet && self.meetingOwnParakeetResident()) || $0 == self.meetingOwnCohere
+      },
       isInstalled: { self.installed($0) },
       isInstallationKnown: { !self.unknownInstall.contains($0) },
       stateLabel: { _ in "idle" },
-      performSwitch: { backend in
+      performSwitch: { model in
         if let hook = self.onSwitchAwait { await hook() }
         guard let probe = self.whisperSwitch else {
-          self.landSwitch(backend)
+          self.landSwitch(model)
           return
         }
         await WisprBootstrapper.switchEngine(
-          to: backend, activeBackend: { self.active },
-          parkWhisper: {
+          to: model, activeModel: { self.active },
+          park: { family in
+            guard family == .whisper else {
+              probe.record("park \(family.rawValue)")
+              return nil
+            }
             probe.record("park")
             if let hook = probe.onPark { await hook() }
             let receipt = await probe.backend.park()
             probe.record("parked")
             return receipt
           },
-          switchManager: { backend in
-            probe.record("switch \(backend.rawValue)")
+          switchManager: { family in
+            probe.record("switch \(family.rawValue)")
             if let hook = probe.onManagerSwitch { await hook() }
-            self.landSwitch(backend)
+            // The size is picked next, as in the app; a family with one model is already exact.
+            self.landSwitch(
+              family == self.active.family ? self.active : SpeechModelID.defaultModel(of: family))
           },
-          unparkWhisper: {
+          selectCohereSize: { size in
+            probe.record("select \(size.rawValue)")
+            self.active = size
+          },
+          unpark: { family in
+            guard family == .whisper else {
+              probe.record("unpark \(family.rawValue)")
+              return
+            }
             await probe.backend.unpark()
             probe.record("unpark")
           },
@@ -182,16 +227,27 @@ final class FakeEngineDeps {
         self.activationOwed = false
         self.activationCount += 1
         if let hook = self.onActivateAwait { await hook() }
+      },
+      knowsChosenLanguage: { self.knowsChosenLanguage($0) },
+      saveSelection: {
+        self.savedSelections.append($0)
+        self.selected = $0
+      },
+      onHeldPickFailed: { failed, _ in self.failedPicks.append(failed) },
+      chosenLanguage: { self.chosenLanguage },
+      setLanguageAutomatic: {
+        self.automaticSwitches.append(self.selected)
+        self.chosenLanguage = nil
       })
   }
 
   /// Mirror `switchBackend`: the old engine is unloaded and the new one is set active but NOT
   /// yet loaded (a warm follows).
-  private func landSwitch(_ backend: ASRBackendType) {
+  private func landSwitch(_ model: SpeechModelID) {
     switchCount += 1
-    switchHistory.append(backend)
-    active = backend
-    setReadiness(backend, .notReady)
+    switchHistory.append(model)
+    active = model
+    setReadiness(model.family, .notReady)
   }
 
   /// Build a started coordinator over this fake. `start()` fires the initial

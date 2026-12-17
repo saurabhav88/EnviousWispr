@@ -28,6 +28,7 @@ enum ShippedModelNames {
   /// delivery manifests; a test asserts every bundled identity appears here or,
   /// for a validation-only manifest, in `retired`.
   static let current: [ModelFamily: Set<String>] = [
+    .cohere: ["cohere-large-gguf", "cohere-small-gguf"],
     .editJudge: ["xenc-mmbert-small"],
     .egM: ["eg-m"],
     .egOne: ["eg-1"],
@@ -76,6 +77,8 @@ enum ShippedModelNames {
   /// Frozen for the same reason as the names: make the collision impossible to
   /// author rather than detectable after the deletion.
   static let variants: [String: Set<String>] = [
+    "cohere|cohere-large-gguf": ["q4_k_m"],
+    "cohere|cohere-small-gguf": ["q5_k_m"],
     "edit_judge|xenc-mmbert-small": ["fp16"],
     "eg_m|eg-m": ["iq4xs"],
     "eg_one|eg-1": ["mlx-q6", "q5km"],

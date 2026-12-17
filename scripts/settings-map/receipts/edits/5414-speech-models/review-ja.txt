@@ -1,0 +1,107 @@
+{
+  "transcriptionEngine": {
+    "language": "ja",
+    "title": "音声認識モデル",
+    "words": [
+      "音声入力モデル",
+      "文字起こしエンジン"
+    ],
+    "phrases": [
+      "音声入力で使えるモデルの一覧を見たい"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "ja",
+    "title": "Parakeet Ultra",
+    "words": [
+      "パラキート",
+      "ANE",
+      "最速モデル"
+    ],
+    "phrases": [
+      "音声入力にParakeetを使う",
+      "音声入力にApple Neural Engineを使うモデルを選ぶ",
+      "音声入力で一番速いモデルはどれ"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "ja",
+    "title": "Cohere Large",
+    "words": [
+      "最高精度"
+    ],
+    "phrases": [
+      "音声入力で一番精度の高いモデル",
+      "音声入力をCohere Largeに切り替える"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "ja",
+    "title": "Cohere Small",
+    "words": [
+      "最小モデル"
+    ],
+    "phrases": [
+      "音声入力にCohere Smallを使う",
+      "ダウンロードサイズが一番小さい音声認識モデルはどれ"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "ja",
+    "title": "Whisper",
+    "words": [
+      "ウィスパー",
+      "99言語"
+    ],
+    "phrases": [
+      "音声入力にWhisperを使う",
+      "音声入力で一番多くの言語に対応しているモデルはどれ"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "ja",
+    "title": "閉じる",
+    "words": [
+      "モデル変更なし"
+    ],
+    "phrases": [
+      "音声入力のモデルを今のままにする"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "ja",
+    "title": "モデルを削除",
+    "words": [],
+    "phrases": [
+      "音声認識モデルを消したい",
+      "ダウンロードした音声認識モデルを消してMacの空き容量を増やしたい"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "ja",
+    "title": "使用中の音声認識モデルの設定",
+    "words": [
+      "モデル個別設定"
+    ],
+    "phrases": [
+      "今使っている音声入力モデルの設定を見たい"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "ja",
+    "title": "言語",
+    "words": [
+      "言語固定",
+      "固定言語",
+      "認識言語",
+      "言語自動判定",
+      "言語自動検出",
+      "言語検出"
+    ],
+    "phrases": [
+      "音声入力とプレビューで使う言語を固定する",
+      "話している言語を自動で判別する",
+      "音声入力の言語を毎回選びたくない"
+    ]
+  }
+}

@@ -40,7 +40,7 @@ struct SetupFilmRoute: View {
 
   /// The film's words from the committed picks and the saved shortcut.
   static func summary(_ choices: OnboardingChoices, sources: SetupScreenSources) -> FilmSummary {
-    let parakeet = sources.parakeetModelName?() ?? EngineChoicePresentation.fast.model
+    let parakeet = sources.parakeetModelName?() ?? EngineChoicePresentation.parakeetModelName
     let speech = choices.speech.map { SetupSpeech.name($0, parakeetModel: parakeet) } ?? ""
     let polish: String? =
       switch choices.polish {

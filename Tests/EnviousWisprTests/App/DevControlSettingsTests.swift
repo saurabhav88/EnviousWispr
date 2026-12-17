@@ -211,7 +211,8 @@
 
     private static let rows: [Row] = [
       choice(
-        "selectedBackend", \.selectedBackend, [.parakeet, .whisper], fires: .selectedBackend),
+        "selectedBackend", \.selectedSpeechModel, [.parakeet, .cohereSmall],
+        fires: .selectedBackend),
       choice("recordingMode", \.recordingMode, [.pushToTalk, .toggle], fires: .recordingMode),
       choice("llmProvider", \.llmProvider, [.ollama, .openAI], fires: .llmProvider),
       text("llmModel", \.llmModel, fires: .llmModel),

@@ -60,6 +60,8 @@ struct SettingsSearchMatchingTests {
     let query: String
     let first: String?
     var alsoInTopFive: [String] = []
+    /// The word leg's own first answer where the meaning pass then puts `first` on top.
+    var wordLegFirst: String?
     var testDescription: String { "\(language): \(query)" }
   }
 
@@ -88,7 +90,11 @@ struct SettingsSearchMatchingTests {
       language: "de", query: "openai", first: "aiPolishProvider.openAI",
       alsoInTopFive: ["apiKey.openAI"]),
     Row(language: "en", query: "parakeet", first: "transcriptionEngine.fast"),
-    Row(language: "en", query: "parakeat", first: "transcriptionEngine.fast"),
+    // #5414: the row is titled with the model's name, and in the word leg a choice's title words
+    // lead a typo to its setting first; the finished search shows the model first.
+    Row(
+      language: "en", query: "parakeat", first: "transcriptionEngine.fast",
+      alsoInTopFive: ["transcriptionEngine"], wordLegFirst: "transcriptionEngine"),
     // #5007: the Self-Learning tab's own title now answers this; its first row is the switch.
     Row(language: "en", query: "self-learning", first: "dictionary.tab.selfLearning"),
     Row(language: "en", query: "ollama", first: "aiPolishProvider.ollama"),
@@ -97,6 +103,10 @@ struct SettingsSearchMatchingTests {
     // #3973 C3: a bare engine name is dictation's; naming the meeting setting finds its choice.
     Row(language: "en", query: "meeting parakeet", first: "meetingTranscriptEngine.parakeet"),
     Row(language: "en", query: "meeting whisper", first: "meetingTranscriptEngine.whisper"),
+    Row(
+      language: "en", query: "meeting cohere large", first: "meetingTranscriptEngine.cohereLarge"),
+    Row(
+      language: "en", query: "meeting cohere small", first: "meetingTranscriptEngine.cohereSmall"),
     Row(language: "de", query: "selbstlernend", first: "selfLearningDictionary"),
   ]
 
@@ -197,8 +207,9 @@ struct SettingsSearchMatchingTests {
       #expect(ids.isEmpty, "\(row.testDescription) answered \(ids.prefix(5))")
       return
     }
-    #expect(ids.first == first, "\(row.testDescription): top five \(ids.prefix(5))")
-    for id in row.alsoInTopFive {
+    #expect(
+      ids.first == row.wordLegFirst ?? first, "\(row.testDescription): top five \(ids.prefix(5))")
+    for id in [first] + row.alsoInTopFive {
       #expect(ids.prefix(5).contains(id), "\(row.testDescription): \(id) not in \(ids.prefix(5))")
     }
   }
@@ -314,7 +325,10 @@ struct SettingsSearchMatchingTests {
   func matchHints() throws {
     let parakeet = try #require(try Self.search("parakeet", "en").first)
     #expect(parakeet.entryID == "transcriptionEngine.fast")
-    #expect(parakeet.hint == "Parakeet")
+    #expect(parakeet.hint == nil)
+    let whisperKit = try #require(try Self.search("whisperkit", "en").first)
+    #expect(whisperKit.entryID == "transcriptionEngine.allLanguages")
+    #expect(whisperKit.hint == "WhisperKit")
     // #5007: "self-learning" is now the Self-Learning tab's visible title, so the hidden
     // word is reached by its own one-word spelling.
     let selfLearning = try #require(try Self.search("selflearning", "en").first)
@@ -407,7 +421,7 @@ struct SettingsSearchMatchingTests {
         missed.append("\(id.rawValue) «\(label)» \(rank); top \(ids.prefix(5))")
       }
     }
-    #expect(checked == 24, "runtime-named searchable places: \(checked)")
+    #expect(checked == 23, "runtime-named searchable places: \(checked)")
     #expect(missed.isEmpty, "runtime-named places a French label does not find: \(missed)")
   }
 
@@ -450,7 +464,7 @@ struct SettingsSearchMatchingTests {
         missed.append("\(id.rawValue) «\(label)» \(rank); top \(ids.prefix(5))")
       }
     }
-    #expect(checked == 24, "runtime-named searchable places: \(checked)")
+    #expect(checked == 23, "runtime-named searchable places: \(checked)")
     #expect(missed.isEmpty, "runtime-named places a Spanish label does not find: \(missed)")
   }
 

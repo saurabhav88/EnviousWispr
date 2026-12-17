@@ -374,7 +374,11 @@ public final class TelemetryService {
     /// `llm.polish_completed` only; nil omits.
     afmPrewarm: String? = nil,
     /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
-    polishIntent: String? = nil
+    polishIntent: String? = nil,
+    /// #5414: the take's speech model ID (`cohere-large`, `cohere-small`) and why its text may not
+    /// cover the whole recording (`cut_short`, `repeated`). Closed values, never text; nil omits.
+    speechModel: String? = nil,
+    asrIncomplete: String? = nil
   ) {
     let m = t.metrics
     // #2958 phase 2: the ASR and paste facts ride the terminal row. Each block
@@ -499,7 +503,9 @@ public final class TelemetryService {
       pasteLatencyMs: pasteFold?.latencyMs,
       pasteInsertion: pasteFold?.insertion ?? .init(),
       takeID: takeID,
-      polishIntent: polishIntent
+      polishIntent: polishIntent,
+      speechModel: speechModel,
+      asrIncomplete: asrIncomplete
     )
     if let llmLat = m?.llmLatencySeconds, llmLat > 0, t.llmProvider != nil {
       llmPolishCompleted(
@@ -2414,7 +2420,11 @@ public final class TelemetryService {
     /// #1846: which dictation this event belongs to. Omit-when-nil.
     takeID: String? = nil,
     /// #5109: `configured` / `skip_polish` frozen on the minted take; nil omits.
-    polishIntent: String? = nil
+    polishIntent: String? = nil,
+    /// #5414: the take's speech model ID (`cohere-large`, `cohere-small`) and why its text may not
+    /// cover the whole recording (`cut_short`, `repeated`). Closed values, never text; nil omits.
+    speechModel: String? = nil,
+    asrIncomplete: String? = nil
   ) {
     var props: [String: Any] = [
       "result": result,
@@ -2525,6 +2535,8 @@ public final class TelemetryService {
     if let rrs = routeResolutionSource { props["route_resolution_source"] = rrs }
     if let takeID { props["take_id"] = takeID }
     if let polishIntent { props["polish_intent"] = polishIntent }
+    if let speechModel { props["speech_model"] = speechModel }
+    if let asrIncomplete { props["asr_incomplete"] = asrIncomplete }
     // #1714: WHY the microphone was chosen. One word from
     // `route_resolution_source` above and a different question entirely.
     // Set BEFORE the hook below, which now DERIVES from `props` — a line added
@@ -4088,45 +4100,6 @@ public final class TelemetryService {
     postHogLane.capture("settings.changed", properties: props)
   }
 
-  /// #1635: the Whisper setup row's "getting the model ready" copy genuinely entered the
-  /// visible view hierarchy.
-  ///
-  /// WHY THIS EXISTS AT ALL. The previous attempt at #1635 shipped a label that could NEVER
-  /// appear, behind four passing tests, because nothing published the state it keyed on. No
-  /// existing telemetry could have caught that: `coldstart.warmup_*` measures how long the
-  /// engine took to load, never whether we told the user anything. This event answers the
-  /// one question those cannot — did the copy actually reach a screen.
-  ///
-  /// EMITTED BY THE VIEW, NEVER THE COORDINATOR. The event name claims a render, and only
-  /// the thing that renders can honestly claim it. Emitting from `EngineCoordinator` would
-  /// assert a render it never observes, which is the same false-claim shape as the label
-  /// this issue exists to fix.
-  ///
-  /// An impression, not a session: a SwiftUI subview can disappear and reappear during one
-  /// warm, so a reappearance is another honest impression. There is deliberately no
-  /// deduplication, no clear event, and no `elapsed_ms` — a view that can vanish mid-warm
-  /// cannot measure the warm, and `coldstart.warmup_*` already owns that duration.
-  ///
-  /// Privacy: two enum-shaped strings, no content
-  /// (`sentry-operations.md` RULE: telemetry-privacy-boundary).
-  public func settingsModelPreparingImpression(engine: String, reason: String) {
-    #if DEBUG
-      testEventHook?(
-        CapturedTelemetryEvent(
-          name: "settings.model_preparing_impression",
-          stringProps: [
-            "engine": engine,
-            "reason": reason,
-          ]))
-    #endif
-    postHogLane.capture(
-      "settings.model_preparing_impression",
-      properties: [
-        "engine": engine,
-        "reason": reason,
-      ])
-  }
-
   /// Telemetry Bible Phase 4 (#1173): an API key was saved or removed. `action`
   /// is `save` (code can't cheaply tell first-add from overwrite) or `remove`;
   /// `result` is `success` or `failure`. Key material is never logged.
@@ -4196,31 +4169,28 @@ public final class TelemetryService {
   /// so it was deferred to the next idle/recording-start. Bypass, not a failure.
   public func settingsChangeBlocked(
     setting: String, requested: String, activeBackend: String,
-    reason: String, parakeetState: String, whisperState: String
+    reason: String, parakeetState: String, whisperState: String,
+    /// #5414: present only when a Cohere model is wanted or active.
+    cohereState: String? = nil
   ) {
+    var props = [
+      "setting": setting,
+      "requested": requested,
+      "active_backend": activeBackend,
+      "reason": reason,
+      "parakeet_state": parakeetState,
+      "whisper_state": whisperState,
+    ]
+    if let cohereState { props["cohere_state"] = cohereState }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
           name: "settings.change_blocked",
-          stringProps: [
-            "setting": setting,
-            "requested": requested,
-            "active_backend": activeBackend,
-            "reason": reason,
-            "parakeet_state": parakeetState,
-            "whisper_state": whisperState,
-          ]))
+          stringProps: props))
     #endif
     postHogLane.capture(
       "settings.change_blocked",
-      properties: [
-        "setting": setting,
-        "requested": requested,
-        "active_backend": activeBackend,
-        "reason": reason,
-        "parakeet_state": parakeetState,
-        "whisper_state": whisperState,
-      ])
+      properties: props)
   }
 
   /// Telemetry Bible Phase 2 (#1171): a settings change actually took effect.
@@ -4271,16 +4241,20 @@ public final class TelemetryService {
   /// Telemetry Bible Phase 2 (#1171): the warm/load of a just-switched engine
   /// failed. The switch itself is nonthrowing, so this is the only place a load
   /// failure for a switch surfaces. Metadata only (engine identity + reason).
-  public func engineSwitchFailed(engine: String, reason: String) {
+  ///
+  /// #5414: `switchedBack` is true when the previous model was reloaded and stays selected; nil
+  /// omits the key (every older call site).
+  public func engineSwitchFailed(engine: String, reason: String, switchedBack: Bool? = nil) {
+    var props: [String: Any] = ["engine": engine, "reason": reason]
+    if let switchedBack { props["switched_back"] = switchedBack }
     #if DEBUG
       testEventHook?(
         CapturedTelemetryEvent(
           name: "engine.switch_failed",
-          stringProps: ["engine": engine, "reason": reason]))
+          stringProps: ["engine": engine, "reason": reason],
+          boolProps: switchedBack.map { ["switched_back": $0] } ?? [:]))
     #endif
-    postHogLane.capture(
-      "engine.switch_failed",
-      properties: ["engine": engine, "reason": reason])
+    postHogLane.capture("engine.switch_failed", properties: props)
   }
 
   /// Telemetry Bible Phase 2 (#1171): a coordinator-owned background warm of an
@@ -4613,7 +4587,7 @@ public final class TelemetryService {
   /// The `meeting.ended` payload. Numbers stay numbers (`processing_seconds` and `rtf` are
   /// `Double` seconds and a ratio, the counts `Int`), `disk_stopped` a `Bool`; `entry_point`
   /// and `disk_stopped` are omitted when not known (an attempt recovered after a relaunch), and
-  /// `engine` (`parakeet` or `whisper`, the engine the attempt resolved to) when the attempt
+  /// `engine` (a `MeetingEngineChoice` raw value, the model the attempt resolved to) when the attempt
   /// never resolved one (#3973 C3).
   /// #4121: `call_output_transport` (string), `call_capture_rate_hz`, `call_rebuilds` and
   /// `call_reports_omitted` (`Int`) are omitted when the attempt has no call-sound summary.
@@ -4652,6 +4626,8 @@ public final class TelemetryService {
     if let entryPoint = event.entryPoint { props["entry_point"] = entryPoint.rawValue }
     // #3973 C3: omitted when the attempt never resolved an engine.
     if let engine = event.engine { props["engine"] = engine.rawValue }
+    // #5414: omitted when no pass finished; a known 0 is sent as 0.
+    if let stopped = event.stoppedEarlyPieces { props["stopped_early_pieces"] = stopped }
     if let diskStopped = event.diskStopped { props["disk_stopped"] = diskStopped }
     if let transport = event.callOutputTransport { props["call_output_transport"] = transport }
     if let rate = event.callCaptureRateHz { props["call_capture_rate_hz"] = rate }

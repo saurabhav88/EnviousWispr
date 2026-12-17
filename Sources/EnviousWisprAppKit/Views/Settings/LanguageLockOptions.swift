@@ -252,7 +252,9 @@ enum LanguageLockOptions {
   static var speechCapabilities: SpeechLanguageCapabilities {
     SpeechLanguageCapabilities(
       parakeet: (lockableCodes(for: .parakeet) ?? []).subtracting(parakeetAdviceExclusions),
-      whisper: lockableCodes(for: .whisper))
+      whisper: lockableCodes(for: .whisper),
+      // #5414: both Cohere sizes know the same languages.
+      cohere: lockableCodes(for: .cohere) ?? [])
   }
 
   /// Languages the Fast engine can be locked to but writes badly, so the engine ADVICE (first-run
@@ -271,7 +273,21 @@ enum LanguageLockOptions {
       // Owned by the backend, derived from the vendor enum minus the cases its
       // model card does not claim. Never a hand-copied list here.
       return ParakeetBackend.lockableLanguageCodes
+    case .cohere:
+      return CohereLanguages.codes
     }
+  }
+
+  /// #5414: the codes a speech MODEL may be locked to. Read through its family, so
+  /// `lockableCodes(for:)` (by family) stays the one authority and two models of one family
+  /// can never disagree.
+  static func lockableCodes(forModel model: SpeechModelID) -> Set<String>? {
+    lockableCodes(for: model.family)
+  }
+
+  /// #5414: whether `model` knows the language `code` (can be locked to it).
+  static func knows(_ model: SpeechModelID, _ code: String) -> Bool {
+    isLockHonoured(code, in: lockableCodes(forModel: model))
   }
 
   /// #3905: the one membership rule for "can this set of lockable codes honour `code`".

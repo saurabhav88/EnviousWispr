@@ -13,23 +13,31 @@ import EnviousWisprPipeline
 final class DictationDriverRoster {
   private let parakeet: KernelDictationDriver
   private let whisper: KernelDictationDriver
+  /// #5414: one driver serves both Cohere sizes. Nil when the caller builds none (tests); its
+  /// family is then absent from `families`, so nothing can select it.
+  private let cohere: KernelDictationDriver?
 
-  /// Every family, in the order `SpeechModelID` lists them (Parakeet, then Whisper).
+  /// Every family, in the order `SpeechModelID` lists them (Parakeet, Whisper, Cohere).
   let families: [ASRBackendType]
   /// Every driver, in `families` order. Fan-out loops walk this so each family is reached
   /// in the same order the hand-written pairs used.
   let all: [KernelDictationDriver]
 
-  init(parakeet: KernelDictationDriver, whisper: KernelDictationDriver) {
+  init(
+    parakeet: KernelDictationDriver, whisper: KernelDictationDriver,
+    cohere: KernelDictationDriver? = nil
+  ) {
     self.parakeet = parakeet
     self.whisper = whisper
-    let families = SpeechModelID.families
+    self.cohere = cohere
+    let families = SpeechModelID.families.filter { $0 != .cohere || cohere != nil }
     self.families = families
     var drivers: [KernelDictationDriver] = []
     for family in families {
       switch family {
       case .parakeet: drivers.append(parakeet)
       case .whisper: drivers.append(whisper)
+      case .cohere: if let cohere { drivers.append(cohere) }
       }
     }
     self.all = drivers
@@ -40,6 +48,11 @@ final class DictationDriverRoster {
     switch family {
     case .parakeet: return parakeet
     case .whisper: return whisper
+    case .cohere:
+      guard let cohere else {
+        preconditionFailure("Cohere was selected where no Cohere driver exists (#5414)")
+      }
+      return cohere
     }
   }
 

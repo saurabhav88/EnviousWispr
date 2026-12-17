@@ -15,10 +15,10 @@ struct TranscribeFileWorkingPageTests {
   private func make(
     fraction: Double? = nil, landed: Bool = false, speakers: Int? = nil,
     done: Int? = nil, total: Int? = nil, words: Int? = nil, polisher: LLMProvider = .egOne,
-    engine: ASRBackendType = .whisper, fileSeconds: Double = 7_208.7
+    model: SpeechModelID = .whisper, fileSeconds: Double = 7_208.7
   ) -> WorkingPageModel {
     WorkingPageModel.make(
-      fileName: "4-elon-musk-jre-1470.m4a", fileSeconds: fileSeconds, engine: engine, polisher: polisher,
+      fileName: "4-elon-musk-jre-1470.m4a", fileSeconds: fileSeconds, model: model, polisher: polisher,
       estimate: "about 8 minutes", transcribingFraction: fraction, transcriptLanded: landed,
       speakersFound: speakers, sectionsDone: done, sectionsTotal: total, words: words)
   }
@@ -32,11 +32,13 @@ struct TranscribeFileWorkingPageTests {
     let model = make()
     #expect(model.summary.fileName == "4-elon-musk-jre-1470.m4a")
     #expect(model.summary.length == "2 hr 0 min")
-    #expect(model.summary.engine == "All Languages")
+    #expect(model.summary.engine == "Whisper")
     #expect(model.summary.polisher == "EG-1")
     #expect(model.summary.estimate == "about 8 minutes")
     #expect(make(polisher: LLMProvider.none).summary.polisher == "None")
-    #expect(make(engine: .parakeet).summary.engine == "Fast")
+    #expect(make(model: .parakeet).summary.engine == SpeechModelTable.row(for: .parakeet).name)
+    // #5414: a file on another model names that model, never dictation's.
+    #expect(make(model: .cohereSmall).summary.engine == "Cohere Small")
   }
 
   @Test("every count is absent until the run knows it, in the run's own order")

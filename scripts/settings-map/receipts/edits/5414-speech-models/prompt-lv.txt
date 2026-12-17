@@ -1,0 +1,225 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "lv".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "lv":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "lv" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "lv" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "lv",
+  "title": "Diktēšanas modelis",
+  "words": [
+   "diktēšanas atpazinējs"
+  ],
+  "phrases": [
+   "kur izvēlēties modeli diktējuma gala tekstam"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "lv",
+  "title": "Ātrais",
+  "words": [
+   "Parakeet diktēšanai",
+   "ANE diktēšanai",
+   "ātrais diktēšanai"
+  ],
+  "phrases": [
+   "diktēšanai izmantot Parakeet",
+   "izvēlēties ātro diktēšanas modeli Eiropas valodām"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "lv",
+  "title": "Cohere Large",
+  "words": [
+   "atpazīšanas precizitāte"
+  ],
+  "phrases": [
+   "precīzākais modelis diktēšanai",
+   "izvēlēties Cohere Large diktēšanai"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "lv",
+  "title": "Cohere Small",
+  "words": [
+   "mazākais modelis"
+  ],
+  "phrases": [
+   "kā diktēšanai izvēlēties Cohere Small",
+   "kurš ir mazākais diktēšanas modelis"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "lv",
+  "title": "Visas valodas",
+  "words": [
+   "Whisper diktēšanai",
+   "Turbo diktēšanai",
+   "GPU diktēšanai",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "diktēšanai izmantot Whisper",
+   "izvēlēties diktēšanas modeli sarežģītam audio"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "lv",
+  "title": "Paturēt pašreizējo diktēšanas modeli",
+  "words": [
+   "paturēt diktēšanas modeli"
+  ],
+  "phrases": [
+   "atstāt pašreizējo diktēšanas modeli nemainītu"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "lv",
+  "title": "noņemt modeli",
+  "words": [
+   "modeļa dzēšana"
+  ],
+  "phrases": [
+   "kā izdzēst runas atpazīšanas modeli"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "lv",
+  "title": "Pašreizējā diktēšanas modeļa iestatījumi",
+  "words": [
+   "aktīvā dziņa iestatījumi",
+   "pašreizējā dziņa opcijas"
+  ],
+  "phrases": [
+   "kur ir tā diktēšanas modeļa iestatījumi, kuru pašlaik izmantoju"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "lv",
+  "title": "Diktēšanas valoda",
+  "words": [
+   "fiksēta valoda",
+   "pastāvīga valoda"
+  ],
+  "phrases": [
+   "vienmēr diktēt vienā valodā",
+   "iestatīt pastāvīgu valodu diktēšanai un priekšskatījumam"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "lv", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "lv",
+  "title": "Automātiski noteikt valodu",
+  "words": [
+   "autodetect",
+   "valodas noteikšana",
+   "valodas atpazīšana"
+  ],
+  "phrases": [
+   "automātiski noteikt, kurā valodā runāju",
+   "negribu pats izvēlēties diktēšanas valodu"
+  ]
+ }
+}
+
+Sibling blocks in "lv" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "lv",
+  "title": "Mainīt diktēšanas modeli",
+  "words": [],
+  "phrases": [
+   "nomainīt modeli, kas atpazīst manu diktējumu"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "lv",
+  "title": "Ātrāka transkripcija",
+  "words": [
+   "apstrādes aizkave",
+   "gala teksta ātrums"
+  ],
+  "phrases": [
+   "apstrādāt diktējumu jau ieraksta laikā",
+   "mazāk gaidīt gala tekstu pēc diktēšanas"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "lv",
+  "title": "Diktēšanas dzinis",
+  "words": [
+   "dziņa cilne",
+   "diktēšanas iestatījumi"
+  ],
+  "phrases": [
+   "atvērt diktēšanas dziņa sadaļu"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "lv",
+  "title": "Universālais",
+  "words": [
+   "Universal priekšskatījums",
+   "universālais priekšskatījums",
+   "270 MB"
+  ],
+  "phrases": [
+   "izvēlēties Universal teksta priekšskatījumam",
+   "izmantot priekšskatījuma dzini, kas darbojas macOS 14"
+  ]
+ },
+ "appLanguage": {
+  "language": "lv",
+  "title": "Lietotnes valoda",
+  "words": [
+   "saskarnes valoda",
+   "izvēļņu valoda",
+   "lokalizācija",
+   "tulkojums"
+  ],
+  "phrases": [
+   "mainīt lietotnes izvēļņu valodu"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "lv",
+  "title": "Atiestatīt valodas ieteikumus",
+  "words": [],
+  "phrases": [
+   "atkal piedāvāt izmantot atpazīto valodu kā pastāvīgo diktēšanas valodu"
+  ]
+ },
+ "livePreview.language": {
+  "language": "lv",
+  "title": "Mainīt diktēšanas un priekšskatījuma valodu",
+  "words": [
+   "mainīt priekšskatījuma valodu"
+  ],
+  "phrases": [
+   "priekšskatījuma sadaļā mainīt valodu arī diktēšanai"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "lv", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

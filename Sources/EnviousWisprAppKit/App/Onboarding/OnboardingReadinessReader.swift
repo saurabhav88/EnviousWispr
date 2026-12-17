@@ -32,9 +32,9 @@ struct OnboardingLocalPolishState: Equatable, Sendable {
 /// coordinator (C2b); this reader never checks a credential or grants anything.
 @MainActor
 struct OnboardingReadinessSources {
-  var speechAdmitted: (ASRBackendType) async -> Bool
+  var speechAdmitted: (SpeechModelID) async -> Bool
   /// The engine owner's selected engine and that engine's readiness.
-  var engine: () -> (selected: ASRBackendType, readiness: ASREngineReadiness)
+  var engine: () -> (selected: SpeechModelID, readiness: ASREngineReadiness)
   var localPolish: (LocalPolishModelID) -> OnboardingLocalPolishState?
   var appleIntelligence: () -> AppleIntelligenceSetupState
   var cloudEvidence: (LLMProvider) -> OnboardingCloudEvidence?
@@ -109,7 +109,7 @@ extension OnboardingReadinessSources {
   ) -> OnboardingReadinessSources {
     OnboardingReadinessSources(
       // #4578: the same installation fact Setup's synchronous phase reads (P1).
-      speechAdmitted: { engine in await speechModels.freshInstalled(engine) },
+      speechAdmitted: { model in await speechModels.freshInstalled(model: model) },
       engine: {
         let status = engineCoordinator.status
         return (status.selected, status.selectedReadiness)

@@ -74,20 +74,16 @@ final class FileImportCoordinator {
 
   private(set) var step: Step = .upload
 
-  // The engines this import uses are NOT held here. The Transcription and
-  // Polish steps read and write `SettingsManager` directly, the same way the
-  // Speech Engine and AI Polish pages do, because those settings already have
-  // owners that make a choice REAL: `EngineCoordinator` switches the speech
-  // engine and loads its model, `PipelineSettingsSync` starts and stops the
-  // polish runtimes, and `SettingsManager` canonicalizes `llmModel` when the
-  // provider changes. Gate 2 approved reusing them ("ASR engines |
-  // EngineCoordinator, settings.selectedBackend | Reuse").
+  // The POLISHER this import uses is not held here: the Polish step reads and writes
+  // `SettingsManager` directly, as the AI Polish page does, because `PipelineSettingsSync`
+  // starts and stops the polish runtimes and `SettingsManager` canonicalizes `llmModel` when
+  // the provider changes. A per-import polisher copy once sent the previous provider's model id
+  // to the new provider and never started its server.
   //
-  // A per-import copy was tried and did none of that: picking All Languages
-  // left Parakeet transcribing, and picking a polisher the app was not already
-  // using sent the previous provider's model id to the new provider and never
-  // started its server. Three defects, one cause, and the cause was holding a
-  // second copy of a setting whose effects live elsewhere. Found by Codex.
+  // The SPEECH model is per file since #5414 (`fileSpeech`): it never writes the dictation
+  // setting. When it matches dictation's model the run uses the shared engine; otherwise it
+  // runs on a separate copy that this coordinator loads and unloads itself (`runOnCopy`), so
+  // no switch through `EngineCoordinator` is needed.
 
   /// The file the user picked, described. Everything the Upload and Review steps
   /// show about it comes from here rather than from a second read.
@@ -176,42 +172,81 @@ final class FileImportCoordinator {
   /// on Parakeet. The run is one polish call per speaker section, except sections too short
   /// to polish, and the section count is unknown until the transcript lands; this line is
   /// shown before it does (#2817).
-  nonisolated static func secondsPerAudioMinute(for backend: ASRBackendType) -> Double {
-    switch backend {
+  ///
+  /// #5414: Cohere is Parakeet's run plus the extra time the same 59.8-minute file took on that
+  /// model in the M1 tune run (2026-12-17, polish off, Start to stored History row: Parakeet
+  /// 59.7 s, Cohere Small 109.1 s, Cohere Large 248.5 s), so the polish both share stays in.
+  nonisolated static func secondsPerAudioMinute(for model: SpeechModelID) -> Double {
+    switch model {
     case .parakeet: return 3.8
     case .whisper: return 6.2
+    case .cohereSmall: return 4.6  // 3.8 + 0.8
+    case .cohereLarge: return 7.0  // 3.8 + 3.2
     }
   }
 
-  func estimateText(backend: ASRBackendType) -> String {
-    guard let file else { return "" }
-    return Self.estimateText(audioSeconds: file.seconds, backend: backend)
+  /// #5414: seconds of audio each model turns into text per second on an M1 Mac with 8 GB,
+  /// speech to text only, for the Time column and "Usually about 3 minutes for this file".
+  /// Measured in the app on 2026-12-17 (#5414 tune run): the median of five Transcribe a File
+  /// runs of a 3,586-second meeting, from acceptance to the start of speaker labelling.
+  nonisolated static func transcriptionSpeed(of model: SpeechModelID) -> Double {
+    switch model {
+    case .parakeet: 142
+    case .cohereSmall: 47
+    case .cohereLarge: 16.6
+    case .whisper: 11.5
+    }
   }
 
-  nonisolated static func estimateText(audioSeconds: Double, backend: ASRBackendType = .parakeet)
+  /// How long `model` takes to turn `audioSeconds` of audio into text, nothing else.
+  nonisolated static func transcriptionSeconds(audioSeconds: Double, model: SpeechModelID)
+    -> Double
+  {
+    audioSeconds / transcriptionSpeed(of: model)
+  }
+
+  func estimateText(model: SpeechModelID) -> String {
+    guard let file else { return "" }
+    return Self.estimateText(audioSeconds: file.seconds, model: model)
+  }
+
+  nonisolated static func estimateText(audioSeconds: Double, model: SpeechModelID = .parakeet)
     -> String
   {
     ImportEstimateWording.text(
-      seconds: estimateSeconds(audioSeconds: audioSeconds, backend: backend))
+      seconds: estimateSeconds(audioSeconds: audioSeconds, model: model))
   }
 
   /// The estimated run time the three estimate sentences are chosen from (#3142).
-  nonisolated static func estimateSeconds(audioSeconds: Double, backend: ASRBackendType) -> Double {
-    audioSeconds / 60.0 * secondsPerAudioMinute(for: backend)
+  nonisolated static func estimateSeconds(audioSeconds: Double, model: SpeechModelID) -> Double {
+    audioSeconds / 60.0 * secondsPerAudioMinute(for: model)
   }
 
   /// "Ready in about 3 minutes" for the chosen file, or "" before one is chosen.
-  func readyInText(backend: ASRBackendType) -> String {
+  func readyInText(model: SpeechModelID) -> String {
     guard let file else { return "" }
     return ImportEstimateWording.readyIn(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, backend: backend))
+      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model))
   }
 
   /// The Review step's "Dictation pauses…" sentence for the chosen file, or "" before one.
-  func dictationPauseText(backend: ASRBackendType) -> String {
+  func dictationPauseText(model: SpeechModelID) -> String {
     guard let file else { return "" }
     return ImportEstimateWording.dictationPauses(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, backend: backend))
+      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model))
+  }
+
+  /// #5414: "Usually about 3 minutes for this file", under Transcribing for a model that reports
+  /// no progress; "" before a file is chosen.
+  func usualTranscriptionText(model: SpeechModelID) -> String {
+    guard let file else { return "" }
+    let about = ImportEstimateWording.text(
+      seconds: Self.transcriptionSeconds(audioSeconds: file.seconds, model: model))
+    return String(
+      localized: "Usually \(about) for this file",
+      comment:
+        "Transcribe a File, Working step: under Transcribing when no percentage is known. %@ is an estimate in lowercase, such as about 3 minutes."
+    )
   }
 
   // MARK: - What the screen is showing
@@ -508,9 +543,10 @@ final class FileImportCoordinator {
   /// reports a 0...1 fraction through it while decoding, and the wiring installs it on the
   /// engine for this call only. The third is the run's inference observation (#3546), passed
   /// with the engine call itself.
+  /// The language is the FILE's (nil for Automatic), never dictation's (#5414).
   private let transcribe:
     @MainActor (
-      [Float], @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
+      [Float], String?, @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
     ) async throws -> ASRResult
   /// The dormant, phase-2 speaker step (#2809). Runs after ASR on the same PCM, bounded
   /// and cancellable — see `run(generationAtStart:)`. Defaults to reporting the models as
@@ -587,7 +623,10 @@ final class FileImportCoordinator {
   /// Runs BEFORE the claim, deliberately: gate 6b defers an engine switch while
   /// an import holds the engine, so claiming first would make the switch wait
   /// for a run that is itself waiting for the switch.
-  private let ensureEngineReady: @MainActor () async -> EngineReadiness
+  ///
+  /// #5414: for a file on dictation's own model only; the argument is the file's model, and the
+  /// answer is never "ready" for another one. A file on any other model runs on `modelCopies`.
+  private let ensureEngineReady: @MainActor (SpeechModelID) async -> EngineReadiness
   /// #3546 Chunk 12: whether the selected engine is the active one. Read under the claim,
   /// before the second readiness drive: a selection changed during the first drive cannot
   /// converge while this import holds the engine (the engine owner defers that switch until
@@ -657,6 +696,8 @@ final class FileImportCoordinator {
     /// dictation engine (#2772 §3.2), so a live read here would be right today and wrong the
     /// moment the user changes engines between the raw save and the final update.
     let backendType: ASRBackendType
+    /// #5414: the speech model of this run, for the Working page and the History row.
+    var modelID: SpeechModelID? = nil
     /// #3546 §3.7 T1: the model that engine was serving when this run froze (Start is
     /// refused unless the engine is ready). Frozen for the same reason as `backendType`;
     /// nil means unknown, and telemetry then omits the model.
@@ -667,7 +708,123 @@ final class FileImportCoordinator {
   /// run, before the first part — the founder's "one import, one configuration"
   /// call, so a settings change halfway through cannot produce a document
   /// polished two different ways.
-  private let beginRun: @MainActor () -> RunConfiguration
+  private let beginRun: @MainActor (FileRunPlan) -> RunConfiguration
+
+  /// #5414: what a file needs to run on a model dictation is not using.
+  struct ModelCopies {
+    /// The exact installed model to load, or nil when it is not installed now.
+    let selection: @MainActor (SpeechModelID) async -> ImportedASRSelection?
+    let engines: any ImportedASREngines
+  }
+  private let modelCopies: ModelCopies?
+  /// The model dictation uses now.
+  private let dictationModel: @MainActor () -> SpeechModelID
+  /// Whether an import may run on this model now (installed; nothing is downloaded).
+  private let admitsModel: @MainActor (SpeechModelID) async -> Bool
+
+  /// The speech model and language of the chosen file. Starts as dictation's model on Automatic
+  /// for every file, and is never written to settings.
+  private(set) var fileSpeech: FileSpeechChoice
+
+  /// #5414: a model the person pressed Download & use on in this file's list, waiting for its
+  /// download. It becomes the file's model when it is installed, but only for the same file
+  /// (`generation` is unchanged: no other file, no Start over, no run started) and only while
+  /// no other model was picked since. Never `EngineCoordinator.useAfterDownload`: dictation's
+  /// pick is not touched.
+  private(set) var downloadPick: SpeechModelID?
+  /// "Download & use anyway" was pressed while the file was set to this language: the model may
+  /// then land although it does not know it. Any other language makes the yes void.
+  private(set) var downloadPickAnyway: String?
+  private var downloadPickGeneration: Int?
+
+  /// #5414: what the CURRENT document was transcribed with, frozen at Start. Clean it again
+  /// freezes with this, never with the list as it stands now or with dictation's model.
+  private var runPlan: FileRunPlan?
+  /// #5414: the engine stopped before the end of the file. The text is kept and saved with
+  /// this flag; nothing on screen says so.
+  private var runIncomplete: ASRIncompleteReason?
+
+  /// #5414: the model and language the current document was (or is being) transcribed with.
+  var runSpeech: FileSpeechChoice? { runPlan?.choice }
+
+  /// Whether the file's model may change now: never while a run is in flight.
+  var canChangeFileSpeech: Bool { !isRunning }
+
+  /// The model dictation uses now, for the Transcription step's "Dictation keeps {model}".
+  var dictationModelNow: SpeechModelID { dictationModel() }
+
+  /// #5414: the file's model, picked from the file's own list. Changes only this file.
+  func chooseFileModel(_ model: SpeechModelID) {
+    guard canChangeFileSpeech else { return }
+    fileSpeech.model = model
+    downloadPick = nil
+    downloadPickAnyway = nil
+    downloadPickGeneration = nil
+  }
+
+  /// #5414: the file's language ("Language of this file"). `nil` is Automatic. English (UK) is
+  /// English with British spelling, for this file only.
+  func chooseFileLanguage(code: String?, spelling: EnglishSpelling = .american) {
+    guard canChangeFileSpeech else { return }
+    if let code {
+      fileSpeech.language = .locked(code)
+      fileSpeech.spelling = spelling
+    } else {
+      fileSpeech.language = .auto
+      fileSpeech.spelling = .american
+    }
+  }
+
+  /// #5414: "Use anyway": the model the person picked although it does not know the file's
+  /// language, with the file's language set to Automatic in the same step.
+  func useFileModelAnyway(_ model: SpeechModelID) {
+    guard canChangeFileSpeech else { return }
+    chooseFileLanguage(code: nil)
+    chooseFileModel(model)
+  }
+
+  /// #5414: Download & use (or Resume, Try Again) in the file's list. The file keeps its
+  /// current model until `noteModelInstalled` sees this one land. `anyway` is "Download & use
+  /// anyway": the file's language then changes to Automatic when the model becomes the file's.
+  func holdFileModelUntilDownloaded(_ model: SpeechModelID, anyway: String? = nil) {
+    guard canChangeFileSpeech else { return }
+    downloadPick = model
+    downloadPickAnyway = anyway
+    downloadPickGeneration = generation
+  }
+
+  /// #5414: the person paused `model`'s download, from any screen: a later install no longer
+  /// makes it the file's model. The paused line and "anyway" stay; Resume here holds it again.
+  func personPausedDownload(_ model: SpeechModelID) {
+    if downloadPick == model { downloadPickGeneration = nil }
+  }
+
+  /// #5414: a model finished downloading. It becomes the file's model when it is the held pick
+  /// for this same file and no run started since. A model that does not know the file's language
+  /// (it changed during the download) is not taken without the yes: the file keeps its model.
+  func noteModelInstalled(_ model: SpeechModelID) {
+    guard downloadPick == model, downloadPickGeneration == generation, canChangeFileSpeech,
+      file != nil
+    else { return }
+    switch SpeechLanguageQuestion.answer(model: model, language: fileSpeech.language, ready: []) {
+    case .run:
+      chooseFileModel(model)
+    default:
+      if let anyway = downloadPickAnyway, anyway == fileSpeech.languageCode {
+        useFileModelAnyway(model)
+      } else {
+        chooseFileModel(fileSpeech.model)
+      }
+    }
+  }
+
+  /// Back to dictation's model on Automatic, for a new file or Start over.
+  private func resetFileSpeech() {
+    fileSpeech = FileSpeechChoice(model: dictationModel())
+    downloadPick = nil
+    downloadPickAnyway = nil
+    downloadPickGeneration = nil
+  }
 
   /// Brings THIS run's bundled polisher up, and waits for it.
   ///
@@ -906,7 +1063,8 @@ final class FileImportCoordinator {
     decode: @escaping @Sendable (URL) async throws -> AudioFileDecoder.Decoded,
     transcribe:
       @escaping @MainActor (
-        [Float], @escaping @MainActor @Sendable (Double) -> Void, ASRInferenceEntryObserver?
+        [Float], String?, @escaping @MainActor @Sendable (Double) -> Void,
+        ASRInferenceEntryObserver?
       )
       async throws -> ASRResult,
     speakerLabeler: @escaping @MainActor ([Float], TimeInterval) async -> SpeakerAnalysis = {
@@ -940,9 +1098,14 @@ final class FileImportCoordinator {
     disarmEngineTimers: @escaping @MainActor () -> Void = {},
     rearmEngineTimers: @escaping @MainActor () -> Void = {},
     engineSelectionSettled: @escaping @MainActor () -> Bool = { true },
-    ensureEngineReady: @escaping @MainActor () async -> EngineReadiness = { .ready },
+    ensureEngineReady: @escaping @MainActor (SpeechModelID) async -> EngineReadiness = { _ in
+      .ready
+    },
+    dictationModel: @escaping @MainActor () -> SpeechModelID = { .parakeet },
+    admitsModel: @escaping @MainActor (SpeechModelID) async -> Bool = { _ in true },
+    modelCopies: ModelCopies? = nil,
     onEngineReleased: @escaping @MainActor () -> Void = {},
-    beginRun: @escaping @MainActor () -> RunConfiguration,
+    beginRun: @escaping @MainActor (FileRunPlan) -> RunConfiguration,
     // True is "nothing to prepare", which is what a coordinator with no bundled polisher has.
     prepareLocalPolish: @escaping @MainActor (RunConfiguration) async -> Bool = { _ in true },
     // No defaults (#2772): a coordinator built without History closures would report every
@@ -969,6 +1132,10 @@ final class FileImportCoordinator {
     self.polishOllamaLocalityNow = polishOllamaLocalityNow
     self.refreshOllamaFacts = refreshOllamaFacts
     self.ensureEngineReady = ensureEngineReady
+    self.dictationModel = dictationModel
+    self.admitsModel = admitsModel
+    self.modelCopies = modelCopies
+    self.fileSpeech = FileSpeechChoice(model: dictationModel())
     self.engineSelectionSettled = engineSelectionSettled
     self.disarmEngineTimers = disarmEngineTimers
     self.rearmEngineTimers = rearmEngineTimers
@@ -1085,6 +1252,10 @@ final class FileImportCoordinator {
     // against this file before its own `beginRun()`. `startOver()` already clears it;
     // the Review step's `frozen` reads fall back to live Settings on nil (#2885).
     runConfiguration = nil
+    runPlan = nil
+    runIncomplete = nil
+    // #5414: every file starts on dictation's model, on Automatic.
+    resetFileSpeech()
     documentView = .cleaned
     timesOn = true
     markedUpCache = nil
@@ -1699,6 +1870,9 @@ final class FileImportCoordinator {
     rawTranscript = ""
     decodedSamples = []
     runConfiguration = nil
+    runPlan = nil
+    runIncomplete = nil
+    resetFileSpeech()
     // A different file is a different speaker analysis — the prior file's outcome must
     // not survive to be read against this one (found by second-pass review).
     speakerAnalysis = nil
@@ -2316,6 +2490,12 @@ final class FileImportCoordinator {
   /// refusal to start, not a queue.
   func start() {
     guard case .ready(let name, _) = state else { return }
+    // #5414: the file's language must be one its model knows. Continue is already off in that
+    // case; this is the admission, and it refuses before any run exists.
+    let choice = fileSpeech
+    guard case .run = SpeechLanguageQuestion.answer(
+      model: choice.model, language: choice.language, ready: [])
+    else { return }
 
     // Refused at the press, not after the warm-up. See `currentHolder`.
     if let holder = engineAdmission.currentHolder() {
@@ -2332,11 +2512,20 @@ final class FileImportCoordinator {
     phase = "Getting the engine ready"
     state = .transcribing(fileName: name)
 
+    // #5414: dictation's own model runs today's shared path; any other model runs on a copy
+    // only this run loads. Decided at Start, from the file's model and dictation's model NOW.
+    guard choice.model == dictationModel() else {
+      runTask = Task { [weak self] in
+        await self?.runOnCopy(choice, generationAtStart: generationAtStart)
+      }
+      return
+    }
+
     runTask = Task { [weak self] in
       guard let self else { return }
 
       // 1. The engine the user picked, actually active and actually warm.
-      let readiness = await ensureEngineReady()
+      let readiness = await ensureEngineReady(choice.model)
       guard generationAtStart == generation else { return }
       switch readiness {
       case .notInstalled:
@@ -2400,7 +2589,7 @@ final class FileImportCoordinator {
         showRejection(.engineNotReady)
         return
       }
-      let claimedReadiness = await ensureEngineReady()
+      let claimedReadiness = await ensureEngineReady(choice.model)
       guard generationAtStart == generation else { return }
       // And again after it: the user can change engines while the drive waits (for example
       // during an in-session Ultra activation). The engine owner then stops waiting for a
@@ -2412,11 +2601,21 @@ final class FileImportCoordinator {
       }
       guard claimedReadiness == .ready else {
         showRejection(
-          claimedReadiness == .requiresExplicitRetry ? .engineRequiresExplicitRetry : .engineNotReady)
+          claimedReadiness == .requiresExplicitRetry
+            ? .engineRequiresExplicitRetry : .engineNotReady)
+        return
+      }
+      // #5414: dictation's model may have changed since Start; this run then no longer matches
+      // the engine it would use. Refused, as a changed engine is today.
+      guard dictationModel() == choice.model else {
+        showRejection(.engineNotReady)
         return
       }
 
-      let configuration = beginRun()
+      let plan = FileRunPlan(choice: choice, copy: nil)
+      let configuration = beginRun(plan)
+      runPlan = plan
+      runIncomplete = nil
       runConfiguration = configuration
       runInferenceReceipt = InferenceReceipt<Bool>()
       transcribingFraction = nil
@@ -2429,6 +2628,64 @@ final class FileImportCoordinator {
 
       await run(generationAtStart: generationAtStart)
     }
+  }
+
+  /// #5414: the run of a file whose model is not dictation's. The order keeps one model of each
+  /// kind in memory at a time on an 8 GB Mac: admission (nothing downloads) -> claim -> the
+  /// exact installed model -> freeze -> load the copy -> decode -> unload the copy -> raw save ->
+  /// speakers -> prepare the local polisher -> cleanup. Dictation's engine, its readiness drives
+  /// and its selection are never asked or touched, so changing dictation's model while this runs
+  /// does not affect it. The claim goes back only after the copy unloaded, on every end.
+  private func runOnCopy(_ choice: FileSpeechChoice, generationAtStart: Int) async {
+    guard let modelCopies else {
+      showRejection(.engineNotInstalled)
+      return
+    }
+    // Nothing downloads: a model that is not installed now is today's "not installed".
+    let admitted = await admitsModel(choice.model)
+    guard generationAtStart == generation else { return }
+    guard admitted else {
+      showRejection(.engineNotInstalled)
+      return
+    }
+    let token: EngineLease.Token
+    switch engineAdmission.claim() {
+    case .granted(let granted): token = granted
+    case .refused(let holder):
+      showRejection(.engineBusy(holder))
+      return
+    }
+    isEngineHeld = true
+    // `run` has unloaded the copy on every path by the time it returns.
+    defer {
+      engineAdmission.release(token)
+      finishEngineHold()
+    }
+    let selection = await modelCopies.selection(choice.model)
+    guard generationAtStart == generation, !Task.isCancelled else { return }
+    guard let selection else {
+      showRejection(.engineNotInstalled)
+      return
+    }
+    let plan = FileRunPlan(choice: choice, copy: selection)
+    let configuration = beginRun(plan)
+    runPlan = plan
+    runIncomplete = nil
+    runConfiguration = configuration
+    runInferenceReceipt = InferenceReceipt<Bool>()
+    transcribingFraction = nil
+    // Pinned from the SAME freeze, so the pin cannot outlive or predate it.
+    heldLocalPolishModel = configuration.localPolishModel
+    heldOllamaModel = configuration.ollamaModel
+    await run(
+      generationAtStart: generationAtStart,
+      copy: CopyRun(engines: modelCopies.engines, selection: selection))
+  }
+
+  /// #5414: the copy a run decodes on, when it is not dictation's model.
+  private struct CopyRun {
+    let engines: any ImportedASREngines
+    let selection: ImportedASRSelection
   }
 
   /// Stop changes what the user sees at once and keeps whatever is finished.
@@ -2523,7 +2780,9 @@ final class FileImportCoordinator {
     // engine is selected now for a transcript Fast made (#2918, local review). History is
     // unaffected: its row was built once from the first run's freeze (`saveRawToHistory`).
     let transcriptionEngine = runConfiguration?.backendType
-    let selected = beginRun()
+    // #5414: frozen with the model and language the words were transcribed with, never the
+    // file's list as it stands now and never dictation's.
+    let selected = beginRun(runPlan ?? FileRunPlan(choice: fileSpeech, copy: nil))
     let configuration = RunConfiguration(
       polishIsCloud: selected.polishIsCloud,
       localPolishModel: selected.localPolishModel,
@@ -2531,6 +2790,7 @@ final class FileImportCoordinator {
       ollamaModel: selected.ollamaModel,
       polishModel: selected.polishModel,
       backendType: transcriptionEngine ?? selected.backendType,
+      modelID: transcriptionEngine != nil ? runConfiguration?.modelID : selected.modelID,
       // #3546: the engine's model travels with the engine it belongs to.
       asrModel: transcriptionEngine != nil ? runConfiguration?.asrModel : selected.asrModel)
     runConfiguration = configuration
@@ -2630,7 +2890,7 @@ final class FileImportCoordinator {
 
   // MARK: - The run
 
-  private func run(generationAtStart: Int) async {
+  private func run(generationAtStart: Int, copy: CopyRun? = nil) async {
     // Captured BEFORE the first await (#2809 addendum §3 B4): the success-path release
     // below (`releaseDecodedAudio()`) clears the coordinator's OWN `decodedSamples`, so the
     // speaker step — which runs after that release — must work from its own array, not the
@@ -2641,12 +2901,20 @@ final class FileImportCoordinator {
     let receipt = runInferenceReceipt
     do {
       transcribingFraction = nil
-      let result = try await transcribe(
-        decodedSamples,
-        { [weak self] fraction in
-          self?.noteTranscribing(fraction: fraction, generationAtStart: generationAtStart)
-        },
-        { receipt.record(true) })
+      // #5414: the FILE's language, frozen at Start (nil for Automatic), never dictation's.
+      let language = runPlan?.choice.languageCode
+      let onProgress: @MainActor @Sendable (Double) -> Void = { [weak self] fraction in
+        self?.noteTranscribing(fraction: fraction, generationAtStart: generationAtStart)
+      }
+      let result: ASRResult
+      if let copy {
+        result = try await transcribeOnCopy(
+          copy, language: language, onProgress: onProgress, receipt: receipt,
+          generationAtStart: generationAtStart)
+      } else {
+        result = try await transcribe(
+          decodedSamples, language, onProgress, { receipt.record(true) })
+      }
       // The engine's last word may land below 1 (a trailing window under the padded tail):
       // the transcript is in hand, so the row is done.
       if generationAtStart == generation { transcribingFraction = 1 }
@@ -2660,13 +2928,24 @@ final class FileImportCoordinator {
       // matter while nothing persisted it. History does now, so a superseded run could
       // stamp its language onto a row belonging to the file the user replaced. Found by
       // Codex.
-      engineReportedLanguage = result.language
+      // The language the person set for this file, when the engine names none (Parakeet).
+      engineReportedLanguage = result.language ?? language
       releaseDecodedAudio()
       guard !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        // #5414: a model that stopped early with no text did not hear silence: the ordinary
+        // failure, never "no speech found".
+        if result.incomplete != nil {
+          reportRunTelemetry(outcome: .asrFailed, asrOutcome: .failed)
+          showRejection(.failed("incomplete"))
+          return
+        }
         reportRunTelemetry(outcome: .noSpeech, asrOutcome: .noSpeech)
         showRejection(.noSpeechFound)
         return
       }
+      // #5414: an incomplete transcription keeps its words, with no mark on screen; the flag
+      // goes to the History row.
+      runIncomplete = result.incomplete
       rawTranscript = result.text
       let attemptID = UUID()
       currentImportAttemptID = attemptID
@@ -2726,6 +3005,13 @@ final class FileImportCoordinator {
       speakerStepTask = stepTask
       await stepTask.value
       guard generationAtStart == generation else { return }
+      // #5414: a copy run readies its polisher only now, after the copy has unloaded, so the
+      // speech model and the polisher are not in memory together.
+      if copy != nil, let configuration = runConfiguration {
+        phase = "Preparing cleanup"
+        localPolisherIsReady = await prepareLocalPolish(configuration)
+        guard generationAtStart == generation else { return }
+      }
       phase = "Dividing it up to clean"
       let cut = FileImportDocumentMath.cleanupPieces(
         turns: pendingSpeakerResult?.turns, rawText: result.text,
@@ -2740,12 +3026,41 @@ final class FileImportCoordinator {
     } catch {
       guard generationAtStart == generation else { return }
       releaseDecodedAudio()
+      // #5414: the copy's model was removed or replaced since Start: today's "not installed".
+      if error is ImportedModelUnavailable {
+        showRejection(.engineNotInstalled)
+        return
+      }
       if let configuration = runConfiguration {
         captureASRFailure(error, configuration.backendType)
       }
       reportRunTelemetry(outcome: .asrFailed, asrOutcome: .failed)
       showRejection(FileImportDocumentMath.rejection(for: error))
     }
+  }
+
+  /// #5414: load the copy, decode the whole file on it, unload it. The copy is unloaded exactly
+  /// once on every end (success, error, Stop) before this returns, so the claim the caller
+  /// releases afterwards never outlives a loaded copy. The ImportedFileTranscriber order.
+  private func transcribeOnCopy(
+    _ copy: CopyRun, language: String?,
+    onProgress: @escaping @MainActor @Sendable (Double) -> Void,
+    receipt: InferenceReceipt<Bool>, generationAtStart: Int
+  ) async throws -> ASRResult {
+    let result: ASRResult
+    do {
+      try await copy.engines.load(copy.selection)
+      try Task.checkCancellation()
+      if generationAtStart == generation { phase = "Writing down what was said" }
+      result = try await copy.engines.transcribe(
+        decodedSamples, language: language, onProgress: onProgress,
+        onInferenceEntered: { receipt.record(true) })
+    } catch {
+      await copy.engines.unload()
+      throw error
+    }
+    await copy.engines.unload()
+    return result
   }
 
   /// The phase-2 speaker step, now feeding phase-3 turn assembly and storage (#2810
@@ -2871,7 +3186,8 @@ final class FileImportCoordinator {
         // #2919: the one line that says WHY a labeled analysis stored no turns. Logged AFTER
         // the assignment, so a replaced document's failure never lands on the next one.
         let coverage = retainedWordTimingCoverage
-        let speakers: String = if case .labeled(let count, _) = outcome { "\(count)" } else { "n/a" }
+        let speakers: String =
+          if case .labeled(let count, _) = outcome { "\(count)" } else { "n/a" }
         await AppLogger.shared.log(
           "[TurnStorage] no speaker turns: timed=\(coverage?.timed ?? -1) total=\(coverage?.total ?? -1) speakers=\(speakers)",
           level: .info, category: "FileImportCoordinator")
@@ -3042,7 +3358,8 @@ final class FileImportCoordinator {
       emitRenameTelemetry(.failed)
       return RenameFailure(message: RenameFailure.couldNotSaveName, currentName: nil)
     }
-    guard let historyIDForWrite = pressedOn, let current = verifiedHistoryRow(for: historyIDForWrite),
+    guard let historyIDForWrite = pressedOn,
+      let current = verifiedHistoryRow(for: historyIDForWrite),
       current.turns != nil, let analysis = current.speakerAnalysis
     else {
       emitRenameTelemetry(.failed)
@@ -3123,7 +3440,8 @@ final class FileImportCoordinator {
     let saveFailed: Bool
     let rowDeleted: Bool
     do {
-      let saved = try await mergeSpeakerFields(historyID, importAttempt(of: historyID), analysis, turns)
+      let saved = try await mergeSpeakerFields(
+        historyID, importAttempt(of: historyID), analysis, turns)
       saveFailed = false
       rowDeleted = !saved
       // Keeps this coordinator's OWN in-memory snapshot in step with what was just
@@ -3409,7 +3727,11 @@ final class FileImportCoordinator {
         // #3147 PR3: the original's link, and the attempt this transcription is.
         sourceBookmark: file.sourceBookmark,
         sourceFingerprint: file.sourceFingerprint,
-        importAttemptID: attemptID)
+        importAttemptID: attemptID,
+        // #5414: the model that wrote these words, and whether it stopped early. Every later
+        // write is this row plus what changed, so both travel to the final write too.
+        speechModelRaw: (runPlan?.choice.model ?? configuration.modelID)?.rawValue,
+        incompleteRaw: runIncomplete?.rawValue)
     }
     guard let row = originalHistoryRow else { return false }
     guard generationAtStart == generation, !Task.isCancelled else { return nil }

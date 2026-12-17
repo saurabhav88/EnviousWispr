@@ -239,6 +239,7 @@ struct SettingsMapRenderingTests {
       "dictation.engine.allLanguagesReady", "dictation.engine.allLanguagesDownloading",
       "dictation.engine.allLanguagesPaused", "dictation.engine.allLanguagesFailed",
       "dictation.engine.switchesOn", "dictation.engine.fastDownloading",
+      "dictation.engine.allLanguagesReadyOpen",
       "dictation.microphone.multiInput", "dictation.pill.off",
       "dictation.livePreview.choicesOpen", "dictation.livePreview.off",
       "dictation.livePreview.noPacks", "dictation.livePreview.languageMissing",
@@ -312,6 +313,11 @@ struct SettingsMapRenderingTests {
     case "allLanguagesReady":
       scenario.backend = .whisper
       scenario.setupState = .ready
+    case "allLanguagesReadyOpen":
+      // #5414: the open list with a model on this Mac, so its footer offers "Remove a model".
+      scenario.backend = .whisper
+      scenario.setupState = .ready
+      scenario.expanded = true
     case "allLanguagesDownloading":
       scenario.backend = .whisper
       scenario.setupState = .downloading(progress: 0.4, status: "")
@@ -356,7 +362,6 @@ struct SettingsMapRenderingTests {
       .sectionTranscriptionEngine, .transcriptionEngine, .transcriptionEngineChange,
       .currentEngineSection, .fasterTranscription, .sectionEngineShared, .stopOnSilence,
       .fillerRemoval, .spokenEmoji, .spokenPunctuation, .unloadModelAfter, .lockedLanguage,
-      .lockedLanguageChange,
     ],
     .microphone: [
       .sectionMicrophone, .inputDevice, .micReadiness, .mediaDuringDictation, .bluetoothGuide,
@@ -862,10 +867,10 @@ struct SettingsMapRenderingTests {
     let home = try Home()
     let coordinator = FileImportCoordinator(
       decode: { _ in throw Unexpected.work },
-      transcribe: { _, _, _ in throw Unexpected.work },
+      transcribe: { _, _, _, _ in throw Unexpected.work },
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
-      ensureEngineReady: { .notInstalled },
-      beginRun: {
+      ensureEngineReady: { _ in .notInstalled },
+      beginRun: { _ in
         .init(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .none,
           ollamaModel: nil, polishModel: "", backendType: .parakeet)

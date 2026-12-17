@@ -113,24 +113,27 @@ struct SetupAdviceConsumerTests {
 
   /// Transcribe a File's badges read the same calls; this pins what they return for the same
   /// inputs, using the engines' live language lists (`LanguageLockOptions.speechCapabilities`).
-  @Test("the speech badge follows the language: Parakeet for English, Whisper for Japanese")
+  @Test("the speech badge follows the language: Parakeet for English, Cohere for Japanese")
   func speechBadgeFollowsTheLanguage() {
     let english = SetupAdvice.recommendation(
       languageMode: .locked("en"), capabilities: LanguageLockOptions.speechCapabilities)
     let japanese = SetupAdvice.recommendation(
       languageMode: .locked("ja"), capabilities: LanguageLockOptions.speechCapabilities)
     #expect(english.speech == .parakeet)
-    #expect(japanese.speech == .whisper)
+    // The size follows this Mac's memory, so only the family is pinned here.
+    #expect(japanese.speech.family == .cohere)
   }
 
-  /// #2615: Parakeet drops the Greek final sigma, so advice points Greek to Whisper, while a saved
-  /// Greek lock on Parakeet stays offered and honoured (existing users keep working unchanged).
-  @Test("Greek is recommended Whisper, and a Greek lock on Parakeet stays honoured")
-  func greekAdvicePointsToWhisperWithoutTouchingTheLock() throws {
+  /// #2615: Parakeet drops the Greek final sigma, so advice points Greek away from Parakeet (to
+  /// Cohere since #5414), while a saved Greek lock on Parakeet stays offered and honoured
+  /// (existing users keep working unchanged).
+  @Test("Greek is recommended Cohere, and a Greek lock on Parakeet stays honoured")
+  func greekAdvicePointsAwayFromParakeetWithoutTouchingTheLock() throws {
     let greek = SetupAdvice.recommendation(
       languageMode: .locked("el"), capabilities: LanguageLockOptions.speechCapabilities)
-    #expect(greek.speech == .whisper)
-    // Auto takes the language from the Mac: a Greek Mac is pointed to Whisper too.
+    // The size follows this Mac's memory, so only the family is pinned here.
+    #expect(greek.speech.family == .cohere)
+    // Auto takes the language from the Mac: a 16 GB Greek Mac is pointed to Cohere Large too.
     let greekMac = MacProfile(
       memoryGiB: 16, chipName: nil, macOSMajor: 26, appleIntelligence: .unavailable,
       macLanguages: ["el-GR"], freeDiskBytes: nil)
@@ -138,7 +141,7 @@ struct SetupAdviceConsumerTests {
       profile: greekMac, rules: try SetupRules.bundled(), languageMode: .auto,
       capabilities: LanguageLockOptions.speechCapabilities)
     #expect(auto.suggestedLanguage == "el")
-    #expect(auto.speech == .whisper)
+    #expect(auto.speech == .cohereLarge)
     let parakeetLocks = LanguageLockOptions.lockableCodes(for: .parakeet)
     #expect(parakeetLocks?.contains("el") == true)
     #expect(LanguageLockOptions.isLockHonoured("el", in: parakeetLocks))

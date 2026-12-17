@@ -163,6 +163,8 @@ enum WhisperPreviewDeliveryWiring {
       case .auto: return false
       case .locked: return true
       }
+    case .cohere:
+      return false
     }
   }
 }

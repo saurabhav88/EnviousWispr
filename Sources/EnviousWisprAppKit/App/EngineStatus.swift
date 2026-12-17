@@ -29,21 +29,20 @@ struct EngineStatus: Sendable {
     case loading
   }
 
-  /// The engine the user picked (read live from `settings.selectedBackend`).
-  let selected: ASRBackendType
-  /// The engine actually loaded/active in the ASR manager.
-  let active: ASRBackendType
+  /// The model the user picked (read live from `settings.selectedSpeechModel`).
+  let selected: SpeechModelID
+  /// The model actually active: the ASR manager's engine family and, for Cohere, its size.
+  let active: SpeechModelID
   let selectedReadiness: ASREngineReadiness
   let activeReadiness: ASREngineReadiness
   let switchPhase: SwitchPhase
-  /// Whether the SELECTED engine's model is on disk (Parakeet is always true;
-  /// Whisper is true only once downloaded).
+  /// Whether the SELECTED engine's model is on disk on this Mac.
   let selectedInstalled: Bool
   let blockedReason: BlockedReason?
-  /// The engine whose COORDINATOR-OWNED warm is in flight right now, else nil.
+  /// The model whose COORDINATOR-OWNED warm is in flight right now, else nil.
   ///
   /// #1635. This is coordinator INTENT, not adapter readiness, and the distinction is
-  /// load-bearing: `warmingBackend` is assigned synchronously before the warm Task is
+  /// load-bearing: `warmingModel` is assigned synchronously before the warm Task is
   /// spawned, whereas the adapter does not reach `.warming` until inside the awaited
   /// load. A snapshot keyed on readiness at warm-start would still read `.notReady`,
   /// which is how the previous attempt at this feature produced a label that could
@@ -51,9 +50,9 @@ struct EngineStatus: Sendable {
   ///
   /// Scope: coordinator-owned post-switch warms ONLY. The launch preload
   /// (`SetupCoordinator`) and the cold-press warm (`ColdPressGuard`) call their drivers
-  /// directly and never touch `warmingBackend`, so this stays nil for them. Widening it
+  /// directly and never touch `warmingModel`, so this stays nil for them. Widening it
   /// would mean owning every warm entry point, which is #1882's job, not this field's.
-  let warmInFlight: ASRBackendType?
+  let warmInFlight: SpeechModelID?
 
   /// The selected engine differs from the active one — a switch is owed.
   var isDiverged: Bool { selected != active }

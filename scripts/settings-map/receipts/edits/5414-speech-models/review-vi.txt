@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "vi",
+    "title": "Mô hình nhận dạng giọng nói",
+    "words": [
+      "model nhận dạng",
+      "engine nhận dạng"
+    ],
+    "phrases": [
+      "xem danh sách các mô hình nhận dạng giọng nói",
+      "xem đang dùng mô hình nào để nhập bằng giọng nói"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "vi",
+    "title": "Parakeet Ultra",
+    "words": [
+      "nhanh nhất",
+      "ANE"
+    ],
+    "phrases": [
+      "dùng Parakeet để nhập văn bản bằng giọng nói",
+      "chọn mô hình nhập giọng nói nhanh nhất",
+      "chọn mô hình nhập giọng nói dùng Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "vi",
+    "title": "Cohere Large",
+    "words": [
+      "chính xác nhất"
+    ],
+    "phrases": [
+      "mô hình nhập liệu bằng giọng nói chính xác nhất",
+      "chọn Cohere Large để nhập bằng giọng nói"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "vi",
+    "title": "Cohere Small",
+    "words": [
+      "mô hình nhỏ nhất"
+    ],
+    "phrases": [
+      "chọn Cohere Small để nhập văn bản bằng giọng nói",
+      "mô hình nhập giọng nói nào tải về nhẹ nhất"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "vi",
+    "title": "Whisper",
+    "words": [
+      "nhiều ngôn ngữ nhất",
+      "99 ngôn ngữ"
+    ],
+    "phrases": [
+      "dùng Whisper để nhập văn bản bằng giọng nói",
+      "mô hình nhập giọng nói nào hỗ trợ nhiều ngôn ngữ nhất"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "vi",
+    "title": "Đóng",
+    "words": [
+      "giữ mô hình nhận dạng giọng nói"
+    ],
+    "phrases": [
+      "giữ nguyên mô hình nhận dạng giọng nói đang dùng"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "vi",
+    "title": "Xóa mô hình",
+    "words": [
+      "gỡ mô hình nhận dạng giọng nói"
+    ],
+    "phrases": [
+      "làm sao xóa mô hình nhận dạng giọng nói đã tải về",
+      "xóa mô hình nhập giọng nói để giải phóng dung lượng"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "vi",
+    "title": "Tùy chọn mô hình nhận dạng giọng nói đang dùng",
+    "words": [
+      "cài đặt model hiện tại"
+    ],
+    "phrases": [
+      "xem các tùy chọn của mô hình nhận dạng giọng nói đang dùng"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "vi",
+    "title": "Ngôn ngữ",
+    "words": [
+      "khóa ngôn ngữ",
+      "cố định ngôn ngữ",
+      "tự nhận diện ngôn ngữ",
+      "tự đoán ngôn ngữ",
+      "autodetect"
+    ],
+    "phrases": [
+      "luôn dùng cùng một ngôn ngữ khi nhập bằng giọng nói",
+      "cố định ngôn ngữ cho nhập giọng nói và xem trước",
+      "tự nhận ra tôi đang nói tiếng gì"
+    ]
+  }
+}

@@ -69,4 +69,25 @@ package enum KernelAdapterFactory {
     adapter.startMemoryPressureBinding(to: backend)
     return adapter
   }
+
+  /// #5414: the Cohere adapter, both sizes over one backend. Starts the adapter's
+  /// memory-pressure binding here, at construction, as Whisper's does: the backend's
+  /// `prepare()` waits for that binding. `modelIdentity` answers each size's delivered identity
+  /// (nil when none is known).
+  package static func makeCohereAdapter(
+    backend: any CohereBackendDriving,
+    engineMutationScope: EngineMutationScope,
+    vendorDecodeOccupancy: VendorDecodeOccupancy,
+    modelIdentity: @escaping @MainActor (SpeechModelID) -> ASRModelIdentity?,
+    batchDecodeFaultController: BatchDecodeFaultController? = nil
+  ) -> any ASREngineAdapter {
+    let adapter = CohereEngineAdapter(
+      backend: backend,
+      engineMutationScope: engineMutationScope,
+      modelIdentity: modelIdentity,
+      vendorDecodeOccupancy: vendorDecodeOccupancy,
+      batchDecodeFaultController: batchDecodeFaultController)
+    adapter.startMemoryPressureBinding()
+    return adapter
+  }
 }

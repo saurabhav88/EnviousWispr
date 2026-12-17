@@ -403,6 +403,12 @@ struct MeetingWiringTests {
     func transcribeMeeting(samples: [Float], language: String?) async throws -> ASRResult {
       DictationSide.heard(samples)
     }
+    func transcribeFile(
+      samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+      onInferenceEntered: ASRInferenceEntryObserver?
+    ) async throws -> EnviousWisprCore.ASRResult {
+      try await transcribeMeeting(samples: samples, language: language)
+    }
     func unload() async {}
   }
 
@@ -1438,6 +1444,64 @@ struct MeetingWiringTests {
         == .init(engine: .parakeet, fallbackReason: .notDownloaded, effectiveLanguage: nil))
   }
 
+  // MARK: - #5414: Cohere
+
+  static func cohereEngine(
+    installed: Set<SpeechModelID>, deliveryOn: Bool = true
+  ) -> MeetingWiring.CohereEngine {
+    MeetingWiring.CohereEngine(
+      installed: { installed.contains($0) }, isDeliveryEnabled: { _ in deliveryOn },
+      modelPath: { "/models/\($0.rawValue).gguf" }, modelIdentity: { "\($0.rawValue):rev" },
+      activeModel: { .parakeet },
+      transcribeShared: { _, _, _ in throw MeetingEngineYield() },
+      ownLoad: { _, _ in }, ownTranscribe: { _, _ in throw MeetingEngineYield() }, ownUnload: {},
+      isReadyForMenu: { installed.contains($0) })
+  }
+
+  /// When this fails, a meeting set to a Cohere size runs on a model that is not there, or
+  /// History gives the wrong reason for the change.
+  @Test("#5414: a Cohere size runs when it is installed; otherwise the next model, with the reason")
+  func cohereResolution() async {
+    let large = MeetingAttemptConfiguration(requestedEngine: .cohereLarge, language: .locked("de"))
+    let yes: @MainActor () async -> Bool = { true }
+    func resolved(_ cohere: MeetingWiring.CohereEngine?) async -> MeetingEngineResolution? {
+      await MeetingWiring.resolve(large, whisper: nil, cohere: cohere, parakeetInstalled: yes)
+    }
+    #expect(
+      await resolved(Self.cohereEngine(installed: [.cohereLarge]))
+        == .init(engine: .cohereLarge, effectiveLanguage: "de"))
+    #expect(
+      await resolved(Self.cohereEngine(installed: [.cohereSmall]))
+        == .init(engine: .cohereSmall, fallbackReason: .notDownloaded, effectiveLanguage: "de"))
+    #expect(
+      await resolved(Self.cohereEngine(installed: []))
+        == .init(engine: .parakeet, fallbackReason: .notDownloaded, effectiveLanguage: "de"))
+    #expect(
+      await resolved(Self.cohereEngine(installed: [.cohereLarge, .cohereSmall], deliveryOn: false))
+        == .init(engine: .parakeet, fallbackReason: .deliveryDisabled, effectiveLanguage: "de"))
+    #expect(
+      await resolved(nil)
+        == .init(engine: .parakeet, fallbackReason: .modelUnavailable, effectiveLanguage: "de"),
+      "a build given no Cohere engine")
+  }
+
+  /// Japanese: in Cohere's and Whisper's lists, not Parakeet's.
+  @Test("#5414: a set language the chosen model does not know moves the meeting to one that does")
+  func languageMovesTheMeeting() async {
+    let parakeet = MeetingAttemptConfiguration(
+      requestedEngine: .parakeet, language: .locked("ja"), supports: MeetingWiring.engineSupports)
+    #expect(
+      await MeetingWiring.resolve(
+        parakeet, whisper: nil, cohere: Self.cohereEngine(installed: [.cohereSmall]),
+        parakeetInstalled: { true })
+        == .init(
+          engine: .cohereSmall, fallbackReason: .languageNotSupported, effectiveLanguage: "ja"))
+    #expect(
+      await MeetingWiring.resolve(
+        parakeet, whisper: nil, cohere: Self.cohereEngine(installed: []),
+        parakeetInstalled: { true })
+        == .init(engine: .parakeet, effectiveLanguage: nil), "nothing here knows it: Auto")
+  }
 }
 
 /// #3973 C1: who held the engine at each checkpoint write.

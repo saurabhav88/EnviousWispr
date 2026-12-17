@@ -5,16 +5,20 @@ import SwiftUI
 
 /// #5282: EnviousMeet's Transcription tab (was Models), in the order a meeting runs: During the
 /// call (Live Preview's engine and language), After the call (the transcription model and the
-/// transcript's language), Who said what (Speaker labels). Engine choices open in a window; every
+/// transcript's language), Who said what (Speaker labels). Live Preview's engine choices open in a
+/// window, the transcription model's in its card; every
 /// choice, status and download still comes from the app-owned row models, so closing Settings
 /// never drops a download and nothing here keeps a setting of its own.
 struct MeetingModelsTab: View {
   var body: some View {
-    SettingsContentView {
-      VStack(alignment: .leading, spacing: 20) {
-        MeetingLiveWordsCard()
-        MeetingTranscriptEngineCard()
-        MeetingSpeakerLabelsCard()
+    // The page's scroll, for the model card (`SpeechModelCardScroll`).
+    ScrollViewReader { reader in
+      SettingsContentView {
+        VStack(alignment: .leading, spacing: 20) {
+          MeetingLiveWordsCard()
+          MeetingTranscriptEngineCard(reader: reader)
+          MeetingSpeakerLabelsCard()
+        }
       }
     }
   }
@@ -810,189 +814,142 @@ enum MeetingSpeakerLabelsCopy {
 
 // MARK: - Transcript engine
 
-/// #3973 C3 / #4287 / #5282: AFTER THE CALL. Row 1 is the transcription model (Parakeet or
-/// Whisper Large v3 Turbo): its shared status line (`SpeechEngineStatusRow`) and Change, which
-/// opens the model cards in a window (Apple's says Coming soon). Row 2 is the transcript's
-/// language (`MeetingTranscriptLanguageRow`). Pressing Set up model or Resume on a card also
-/// picks it.
+/// #3973 C3 / #5414: AFTER THE CALL. The transcription model's card (`SpeechModelCard`, the same
+/// card, list and Remove a model as Dictation Settings), then the transcript's language
+/// (`MeetingTranscriptLanguageRow`). Every decision lives in `SpeechModelPage`; this view gathers
+/// the live facts and runs the steps through `MeetingTranscriptEngineRowModel`.
 struct MeetingTranscriptEngineCard: View {
   @Environment(MeetingTranscriptEngineRowModel.self) private var model
-  @Environment(\.settingsNavigate) private var navigate
+  @Environment(SettingsManager.self) private var settings
+  @Environment(SetupCoordinator.self) private var setup
+  @Environment(SpeechModelLibrary.self) private var library: SpeechModelLibrary?
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
-  @State private var showModels = false
+  @Environment(\.settingsNavigate) private var navigate
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var shown: SpeechModelCard.Shown
+  @State private var dialog: SpeechModelPage.Dialog?
+  /// A download was pressed while a meeting records or processes.
+  @State private var downloadWaitsForMeeting = false
+  /// The page's scroll, so the card behaves as Dictation Settings' does. Nil: nothing scrolls.
+  private let reader: ScrollViewProxy?
+  /// The After the call section (heading and card) and its heading, for `setShown`.
+  private static let sectionScrollID = "meeting-speech-model-section"
+  private static let headingScrollID = "meeting-speech-model-heading"
+
+  init(shown: SpeechModelCard.Shown = .closed, reader: ScrollViewProxy? = nil) {
+    _shown = State(initialValue: shown)
+    self.reader = reader
+  }
 
   var body: some View {
-    BrandedSection(header: MeetingTranscriptionCopy.afterTheCall) {
-      BrandedRow {
-        SettingsRow(
-          map: .id(.meetingTranscriptEngine), icon: "waveform",
-          help: MeetingsCopy.transcriptEngineHelp
-        ) {
-          MeetingEngineChangeButton(
-            row: .meetingTranscriptEngine, change: .meetingTranscriptEngineChange,
-            accessibilityLabel: MeetingsCopy.changeTranscriptEngine, isPresented: $showModels)
-        }
-        .rowStatus { status }
+    let facts = facts
+    VStack(alignment: .leading, spacing: 12) {
+      VStack(alignment: .leading, spacing: 0) {
+        BrandedSectionHeader(
+          title: String(localized: MeetingTranscriptionCopy.afterTheCall),
+          note: SpeechModelPage.MeetingCopy.changesApply)
+        .id(Self.headingScrollID)
+        SpeechModelCard(
+          facts: facts, shown: shown, notices: notices,
+          open: { setShown(.open(.choose)) },
+          close: { setShown(shown == .open(.remove) ? .open(.choose) : .closed) },
+          enterRemove: { setShown(.open(.remove)) },
+          press: { action, pressed in run(SpeechModelPage.press(action, on: pressed, facts)) },
+          note: SpeechModelPage.twoModelsNote(dictation: model.engineMismatch, facts).map { text in
+            SpeechModelCard.Note(text: text, button: MeetingsCopy.turnsOffDictationTitle) {
+              navigate(.meetings(.general))
+            }
+          })
       }
-      MeetingTranscriptLanguageRow()
-    }
-    .sheet(isPresented: $showModels) {
-      MeetingEngineSheet(title: String(localized: MeetingsCopy.transcriptEngineTitle)) { dismiss in
-        choiceGrid(dismiss: dismiss)
+      .id(Self.sectionScrollID)
+      BrandedSection {
+        MeetingTranscriptLanguageRow(
+          models: SpeechModelPage.languageModels(facts),
+          seeModels: { setShown(.open(.choose), fromCard: false) })
       }
     }
+    .speechModelDialog($dialog, facts: { self.facts }, run: run)
     .task { await model.appear() }
+    // Leftover files are a disk fact: read again whenever the list opens or closes.
+    .task(id: shown) { await library?.refreshLeftovers() }
   }
 
-  private var parakeetModel: String {
-    modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName
+  private var facts: SpeechModelPage.Facts {
+    let live = SpeechModelPage.liveInstalls(
+      library: library, whisper: setup.whisperSetup, delivery: modelDelivery,
+      freeBytes: SpeechModelPage.freeBytes())
+    let language = model.transcriptLanguage
+    return SpeechModelPage.Facts(
+      place: .meetings,
+      rows: SpeechModelTable.rows(
+        parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
+      selected: model.selectedEngine.modelID,
+      installs: live.installs, savedBytes: live.savedBytes, unknown: live.unknown,
+      language: language,
+      languageName: language.map { LanguageCatalog.entry(for: $0).nameInSentence } ?? "",
+      heldPick: model.heldPick, acceptedAnyway: model.acceptedAnyway,
+      lastDownloadPick: model.lastDownloadPick, languageNote: model.languageNote,
+      memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
+      meetingModel: model.selectedEngine.modelID, dictationModel: settings.selectedSpeechModel,
+      leftovers: live.leftovers, stillServes: live.stillServes,
+      upgrade: SpeechModelPage.liveUpgrade(delivery: modelDelivery))
   }
 
-  static func mismatchWarning(for engine: MeetingEngineChoice) -> LocalizedStringResource {
-    switch engine {
-    case .whisper: MeetingsCopy.warningWhisperMeeting
-    case .parakeet: MeetingsCopy.warningParakeetMeeting
+  private var notices: [String] {
+    var notices = SpeechModelPage.removeNotices(library: library, whisper: setup.whisperSetup)
+    if downloadWaitsForMeeting, model.isMeetingActive {
+      notices.append(MeetingDownloadAdmission.refusal)
     }
+    return notices
   }
 
-  /// The model's name, its shared status line, then the dictation mismatch line (#4578).
-  private var status: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      meetingStatusText(MeetingTranscriptEngineCards.title(.engine(model.selectedEngine)))
-      SpeechEngineStatusRow(engine: model.selectedEngine.backendType, place: .meetings)
-      if let engine = model.engineMismatch {
-        meetingStatusText(
-          String(localized: Self.mismatchWarning(for: engine)))
-        Button {
-          navigate(.meetings(.general))
-        } label: {
-          EnviousButtonLabel(MeetingsCopy.turnsOffDictationTitle, size: .medium)
-        }
-        .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
-      }
+  /// `fromCard`: false when something outside the card opens the list (`PageScroll`).
+  private func setShown(_ new: SpeechModelCard.Shown, fromCard: Bool = true) {
+    shown = new
+    SpeechModelCardScroll.apply(
+      SpeechModelPage.pageScroll(to: new, fromCard: fromCard), reader: reader,
+      sectionID: Self.sectionScrollID, headingID: Self.headingScrollID,
+      reduceMotion: reduceMotion)
+  }
+
+  private func run(_ step: SpeechModelPage.Step) {
+    switch step {
+    case .ask(let next):
+      dialog = next
+    case .use(let picked):
+      model.select(MeetingEngineChoice(picked))
+      setShown(.closed)
+    case .useWithAutomatic(let picked):
+      model.use(picked, language: .auto)
+      setShown(.closed)
+    case .download(let picked, let anyway):
+      downloadWaitsForMeeting = model.isMeetingActive
+      Task { await model.useAfterDownload(picked, anyway: anyway) }
+    case .pause(let picked):
+      library?.cancelDownload(model: picked)
+    case .pauseUpgrade:
+      modelDelivery?.cancelParakeetUpgradeDownload()
+    case .resumeUpgrade:
+      modelDelivery?.resumeParakeetUpgradeDownload()
+    case .remove(let picked), .removeLeftovers(let picked):
+      SpeechModelPage.remove(picked, library: library, whisper: setup.whisperSetup)
+    case .retryLoad(let picked):
+      SpeechModelPage.retryLoad(picked, delivery: modelDelivery)
+    case .close:
+      setShown(.closed)
     }
-  }
-
-  private func choiceGrid(dismiss: @escaping () -> Void) -> some View {
-    Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-      GridRow(alignment: .top) {
-        ForEach(MeetingTranscriptEngineCards.order, id: \.self) { item in
-          card(item, dismiss: dismiss).frame(maxWidth: .infinity, alignment: .top)
-        }
-      }
-    }
-  }
-
-  private func card(_ item: MeetingTranscriptEngineCards.Item, dismiss: @escaping () -> Void)
-    -> some View
-  {
-    EngineCard(
-      icon: MeetingTranscriptEngineCards.icon(item),
-      map: .id(item.mapID),
-      tagline: MeetingTranscriptEngineCards.tagline(item),
-      specs: MeetingTranscriptEngineCards.specs(item, parakeetModel: parakeetModel),
-      unavailability: MeetingTranscriptEngineCards.unavailability(item),
-      isSelectable: MeetingTranscriptEngineCards.isSelectable(item),
-      isSelected: item == .engine(model.selectedEngine),
-      onSelect: {
-        guard case .engine(let engine) = item else { return }
-        model.select(engine)
-        dismiss()
-      },
-      fillsHeight: true,
-      registersPlace: false,
-      footer: {
-        // #4578: the same status line as dictation's Engine tab. #5282: on a card that is not
-        // the meetings' model, Set up and Resume also pick it, and their labels say so.
-        if case .engine(let engine) = item {
-          SpeechEngineStatusRow(
-            engine: engine.backendType, place: .meetings,
-            onSelectEngine: engine == model.selectedEngine
-              ? nil : { model.selectForSetup(engine) }
-          )
-          .padding([.horizontal, .bottom], 16)
-        }
-      })
   }
 }
 
-/// #4287 PR 2: what the Transcript engine cards say, in the order the grid shows them. The specs
-/// reuse dictation's Engine cards' values (the same Parakeet model this Mac presents, the same
-/// shared Whisper download), never their transcribe times.
-enum MeetingTranscriptEngineCards {
-  enum Item: Hashable {
-    case engine(MeetingEngineChoice)
-    /// Apple's speech engine for transcripts: shown, not ready yet (founder decision 3).
-    case appleComingSoon
-
-    var mapID: SettingsMapID {
-      switch self {
-      case .engine(let engine): engine.transcriptEngineMapID
-      case .appleComingSoon: .meetingTranscriptEngineApple
-      }
-    }
-  }
-
-  static let order: [Item] = MeetingEngineChoice.allCases.map(Item.engine) + [.appleComingSoon]
-
-  /// #4578: every engine can be picked, downloaded or not (its card says Set up model); only
-  /// Apple's is not ready yet.
-  static func isSelectable(_ item: Item) -> Bool {
-    switch item {
-    case .engine: true
-    case .appleComingSoon: false
-    }
-  }
-
-  static func unavailability(_ item: Item) -> String? {
-    switch item {
-    case .engine: nil
-    case .appleComingSoon: String(localized: MeetingsCopy.engineComingSoon)
-    }
-  }
-
-  static func icon(_ item: Item) -> String {
-    switch item {
-    case .engine(.parakeet): "bolt.fill"
-    case .engine(.whisper): "globe"
-    case .appleComingSoon: "apple.logo"
-    }
-  }
-
-  static func title(_ item: Item) -> String {
-    switch item {
-    case .engine(let engine): MeetingTranscriptEngineRowTitles.title(of: engine)
-    case .appleComingSoon: LivePreviewEngineCopy.appleTitle
-    }
-  }
-
-  static func tagline(_ item: Item) -> String {
-    switch item {
-    case .engine(.parakeet): String(localized: MeetingsCopy.transcriptParakeetTagline)
-    case .engine(.whisper): String(localized: MeetingsCopy.transcriptWhisperTagline)
-    case .appleComingSoon: String(localized: MeetingsCopy.transcriptAppleTagline)
-    }
-  }
-
-  static func specs(_ item: Item, parakeetModel: String) -> [(label: String, value: String)] {
-    let choice: EngineChoicePresentation.Choice
-    switch item {
-    case .engine(.parakeet): choice = EngineChoicePresentation.fast(parakeetModel: parakeetModel)
-    case .engine(.whisper): choice = EngineChoicePresentation.allLanguages
-    case .appleComingSoon: return []
-    }
-    return choice.specs.map { (String(localized: $0.label), $0.value.resolved) }
-  }
-}
-
-/// The Transcript engine's names, shared by the cards, the Settings Map choices and the meeting
-/// page's Transcribe again menu.
+/// The meeting models' names, shared by the meeting page's Transcribe again menu and its confirm
+/// box: the model list's own.
 enum MeetingTranscriptEngineRowTitles {
-  static func title(of choice: MeetingEngineChoice) -> String {
+  static func title(
+    of choice: MeetingEngineChoice, parakeetModel: String = ParakeetModel.ultra.displayName
+  ) -> String {
     switch choice {
-    case .parakeet: String(localized: MeetingsCopy.engineParakeet)
-    case .whisper: String(localized: MeetingsCopy.engineWhisper)
+    case .parakeet: parakeetModel
+    case .whisper, .cohereLarge, .cohereSmall: SpeechModelTable.row(for: choice.modelID).name
     }
   }
 }

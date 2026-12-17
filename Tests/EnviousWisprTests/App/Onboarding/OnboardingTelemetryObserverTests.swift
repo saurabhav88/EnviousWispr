@@ -25,7 +25,7 @@ struct OnboardingTelemetryObserverTests {
       [(OnboardingTelemetry.DownloadModel, OnboardingTelemetry.DownloadResult, Double, Int64?)] = []
     var blocked: [(String, OnboardingTelemetry.BlockedReason)] = []
     var completed: [OnboardingTelemetry.CompletionSummary?] = []
-    var phase: (OnboardingTelemetry.DownloadModel) -> OnboardingDownloadPhase? = { _ in nil }
+    var phase: (OnboardingDownloadRef) -> OnboardingDownloadPhase? = { _ in nil }
     /// Every emitted row's name, in order, into a shared log (ordering checks).
     var sink: (String) -> Void = { _ in }
     var retained: OnboardingTelemetryObserver?

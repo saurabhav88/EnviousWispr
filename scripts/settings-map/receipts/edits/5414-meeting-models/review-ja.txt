@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "ja",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "会議の文字起こしにParakeetを使う",
+      "会議後の文字起こしが一番速いモデル"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "ja",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "会議の文字起こしにCohere Largeを使う",
+      "会議後の文字起こしで一番精度が高いモデル"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "ja",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "会議の文字起こしにCohere Smallを使う",
+      "会議後の文字起こし用でダウンロードサイズが一番小さいモデル"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "ja",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "会議の文字起こしにWhisperを使う",
+      "会議後の文字起こしで対応言語が一番多いモデル"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "ja",
+    "title": "変更",
+    "words": [],
+    "phrases": [
+      "会議後の文字起こしモデルの一覧を開く"
+    ]
+  }
+}

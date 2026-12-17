@@ -1,0 +1,393 @@
+import AppKit
+import EnviousWisprCore
+import Foundation
+import SwiftUI
+import Testing
+
+@testable import EnviousWisprAppKit
+
+/// #5414: the speech model table every screen that picks a model shows (Dictation Settings and
+/// its Remove a model, Transcribe a File, EnviousMeet), founder's pictures 2026-12-17.
+///
+/// When these fail, a row offers the wrong control or a press does the wrong step, VoiceOver
+/// reads a row wrongly, a screen shows Accuracy again, a column's best value is marked on the
+/// wrong row, or a column is cut off or squeezed at the narrowest window.
+@MainActor
+@Suite("Speech model table view (#5414)", .tags(.productOutcome))
+struct SpeechModelPickTableTests {
+  typealias Choice = SpeechModelChoice
+  typealias Install = SpeechModelChoice.Install
+  typealias Layout = SpeechModelChoice.Layout
+
+  /// The narrowest real window is 750 points; its card is the 508 point page minus two margins.
+  static let narrowest: CGFloat = 508 - 2 * SettingsLayout.contentH
+
+  @Test(
+    "each install: its radio or download mark, its right-hand control and what a row press does")
+  func rowsByInstall() {
+    let choose: [(Install, Choice.Lead, Choice.Right, Choice.Action?)] = [
+      (.ready, .radio(selected: false), .nothing, .use),
+      (.inUse, .radio(selected: true), .nothing, nil),
+      (.notDownloaded, .download, .button(.download), .download),
+      (.downloading(percent: 42), .radio(selected: false), .progress(percent: 42), nil),
+      (.paused(percent: 30), .download, .button(.resume), .resume),
+      (.failed(.noInternet, saved: 30), .download, .button(.resume), .resume),
+      (.failed(.connectionLost, saved: 47), .download, .button(.resume), .resume),
+      (.failed(.noInternet, saved: nil), .download, .button(.tryAgain), .tryAgain),
+      (.failed(.needsSpace(bytes: 1), saved: nil), .download, .button(.tryAgain), .tryAgain),
+      (.failed(.enoughSpaceNow, saved: 0), .download, .button(.tryAgain), .tryAgain),
+      // 2.6.3's "Speech model couldn't load.": on this Mac, so a radio, and Try Again.
+      (.failed(.couldNotLoad, saved: nil), .radio(selected: false), .button(.tryAgain), .tryAgain),
+    ]
+    for (install, lead, right, press) in choose {
+      #expect(Choice.lead(for: install, mode: .choose) == lead, "\(install)")
+      #expect(Choice.right(for: install, mode: .choose) == right, "\(install)")
+      #expect(Choice.rowAction(for: install, mode: .choose) == press, "\(install)")
+    }
+    // Remove a model: no radio; a red Remove on every row with something on this Mac.
+    let remove: [(Install, Choice.Right)] = [
+      (.ready, .button(.remove)),
+      (.inUse, .button(.remove)),
+      (.notDownloaded, .nothing),
+      (.downloading(percent: 34), .nothing),
+      (.paused(percent: 34), .button(.remove)),
+      (.paused(percent: 0), .nothing),
+      (.failed(.connectionLost, saved: 47), .button(.remove)),
+      (.failed(.noInternet, saved: nil), .nothing),
+      (.failed(.couldNotLoad, saved: nil), .button(.remove)),
+    ]
+    for (install, right) in remove {
+      #expect(Choice.lead(for: install, mode: .remove) == .none, "\(install)")
+      #expect(Choice.right(for: install, mode: .remove) == right, "\(install)")
+      let press: Choice.Action? = right == .nothing ? nil : .remove
+      #expect(Choice.rowAction(for: install, mode: .remove) == press, "\(install)")
+    }
+    let words = Choice.Action.allCases.map { String(localized: $0.title) }
+    #expect(
+      words == [
+        "Use", "Download & use", "Pause", "Resume", "Try Again", "Remove", "Remove leftover files",
+      ])
+  }
+
+  /// 2.6.3's "Remove leftover files" (#4578): files a stopped removal or download left on this
+  /// Mac. Only Remove a model offers it, only where nothing else is offered, never mid-download.
+  @Test("leftover files: Remove leftover files in Remove a model, nothing anywhere else")
+  func leftoverRows() {
+    let remove: [(Install, Choice.Right)] = [
+      (.notDownloaded, .button(.removeLeftovers)),
+      (.failed(.noInternet, saved: nil), .button(.removeLeftovers)),
+      (.paused(percent: 0), .button(.removeLeftovers)),
+      // Something to remove already: its own Remove deletes the leftovers with it.
+      (.paused(percent: 30), .button(.remove)),
+      (.ready, .button(.remove)),
+      (.downloading(percent: 34), .nothing),
+    ]
+    for (install, right) in remove {
+      #expect(Choice.right(for: install, mode: .remove, leftovers: true) == right, "\(install)")
+      let press: Choice.Action? = if case .button(let a) = right { a } else { nil }
+      #expect(Choice.rowAction(for: install, mode: .remove, leftovers: true) == press)
+    }
+    #expect(Choice.right(for: .notDownloaded, mode: .remove, leftovers: false) == .nothing)
+    #expect(Choice.right(for: .notDownloaded, mode: .choose, leftovers: true) == .button(.download))
+    let rows = SpeechModelTable.rows()
+    let cells = SpeechModelTable.cells(
+      rows, time: .wait(languageSet: false), timed: Set(rows.map(\.model)))
+    let whisper = Choice.Item(
+      row: SpeechModelTable.row(for: .whisper), install: .notDownloaded,
+      cells: cells[.whisper] ?? [:], leftovers: true)
+    #expect(Choice.needsRight([whisper], mode: .remove))
+    #expect(
+      Choice.accessibilityValue(for: whisper, mode: .remove, time: .wait(languageSet: false))
+        == "Not downloaded, Size, 886 MB, Remove leftover files")
+    var performed: [String] = []
+    let actions = Choice.Actions(
+      use: { _ in }, download: { _ in }, pause: { _ in }, resume: { _ in }, tryAgain: { _ in },
+      remove: { performed.append("remove \($0)") },
+      removeLeftovers: { performed.append("leftovers \($0)") })
+    actions.perform(.removeLeftovers, on: .whisper)
+    #expect(performed == ["leftovers whisper"])
+  }
+
+  @Test("the line under the name: a warning or a stopped download, else the strength")
+  func statusLines() {
+    let large = SpeechModelTable.row(for: .cohereLarge)
+    func line(_ install: Install, _ warning: Choice.Warning? = nil, _ mode: Choice.Mode = .choose)
+      -> String?
+    {
+      Choice.status(for: Choice.Item(row: large, install: install, warning: warning), mode: mode)?
+        .text
+    }
+    #expect(line(.notDownloaded) == nil)
+    // A download in progress says so at the right; its line keeps the strength.
+    #expect(line(.downloading(percent: 34)) == nil)
+    #expect(line(.paused(percent: 34)) == "Paused at 34%")
+    #expect(
+      line(.paused(percent: 34), .doesNotKnow(languageName: "Hindi")) == "Does not know Hindi")
+    #expect(line(.ready, .doesNotKnow(languageName: "Hindi")) == "Does not know Hindi")
+    #expect(line(.ready, .slowOnThisMac) == "May slow down this Mac")
+    #expect(line(.failed(.noInternet, saved: nil)) == "No internet connection.")
+    #expect(line(.failed(.noInternet, saved: 12)) == "No internet connection. 12% is saved.")
+    #expect(line(.failed(.connectionLost, saved: 47)) == "Connection lost. 47% is saved.")
+    #expect(
+      line(.failed(.needsSpace(bytes: 400_000_000), saved: nil)) == "Needs 400 MB more space.")
+    #expect(line(.failed(.enoughSpaceNow, saved: nil)) == "There is enough space now.")
+    #expect(line(.failed(.couldNotLoad, saved: nil)) == "Speech model couldn't load.")
+    #expect(
+      line(.failed(.couldNotLoad, saved: nil), nil, .remove) == "Speech model couldn't load.",
+      "its files are on this Mac: never Not downloaded")
+    #expect(line(.inUse, nil, .remove) == "In use")
+    #expect(line(.notDownloaded, nil, .remove) == "Not downloaded")
+    #expect(line(.downloading(percent: 34), nil, .remove) == "Downloading 34%")
+    #expect(Choice.columns(.choose) == [.time, .languages, .size])
+    #expect(Choice.columns(.remove) == [.size])
+  }
+
+  /// Each row reads its name (the label), then its line, its values with their headings, its
+  /// state and what a press does.
+  @Test("VoiceOver on each screen: line, values, state, then what a press does")
+  func voiceOverPerScreen() {
+    let dictation = SpeechModelPage.Facts(
+      rows: SpeechModelTable.rows(), selected: .cohereSmall,
+      installs: [
+        .parakeet: .ready, .cohereSmall: .ready, .cohereLarge: .downloading(percent: 42),
+      ])
+    let items = SpeechModelPage.items(dictation, mode: .choose)
+    func value(_ index: Int, closes: Bool = true) -> String {
+      Choice.accessibilityValue(
+        for: items[index], mode: .choose, time: SpeechModelPage.time(dictation),
+        closesOnPress: closes)
+    }
+    #expect(value(0) == "Fastest, Wait time, 0.7 s, Languages, 25, Size, 632 MB, Use")
+    #expect(
+      value(1) == "Most accurate, Wait time, 2.1 s, Languages, 14, Size, 1.4 GB, Downloading 42%")
+    #expect(value(2) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use, Close")
+    #expect(
+      value(2, closes: false) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use")
+    // Automatic dictation language: Whisper's wait includes working out the language.
+    #expect(
+      value(3)
+        == "Most languages, Wait time, 11.8 s, Languages, 99+, Size, 886 MB, Not downloaded, Download & use"
+    )
+
+    let file = TranscribeFileModelStep.Facts(
+      rows: SpeechModelTable.rows(), choice: FileSpeechChoice(model: .whisper, language: .auto),
+      dictationModel: .parakeet, installs: [.parakeet: .ready, .whisper: .ready],
+      audioSeconds: 600)
+    let fileItems = TranscribeFileModelStep.items(file)
+    #expect(
+      Choice.accessibilityValue(
+        for: fileItems[3], mode: .choose, time: TranscribeFileModelStep.time(file))
+        == "Most languages, Time, 1 min, Languages, 99+, Size, 886 MB, Selected")
+
+    var meeting = dictation
+    meeting.place = .meetings
+    let meetingItems = SpeechModelPage.items(meeting, mode: .choose)
+    #expect(
+      Choice.accessibilityValue(for: meetingItems[0], mode: .choose, time: .meeting)
+        == "Fastest, Time, 25 s, Languages, 25, Size, 632 MB, Use")
+
+    let removing = SpeechModelPage.items(dictation, mode: .remove)
+    #expect(
+      Choice.accessibilityValue(for: removing[2], mode: .remove, time: .wait(languageSet: false))
+        == "In use, Size, 386 MB, Remove")
+    #expect(
+      Choice.accessibilityValue(for: removing[3], mode: .remove, time: .wait(languageSet: false))
+        == "Not downloaded, Size, 886 MB")
+  }
+
+  /// Founder 2026-12-17: no Accuracy column and no percentage on any screen that picks a model.
+  @Test("no screen that picks a model shows or reads accuracy")
+  func noAccuracyAnywhere() throws {
+    let files = [
+      "Sources/EnviousWisprAppKit/Views/Settings/SpeechModelChoice.swift",
+      "Sources/EnviousWisprAppKit/Views/Settings/SpeechModelPickTable.swift",
+      "Sources/EnviousWisprAppKit/Views/Settings/SpeechModelTable.swift",
+      "Sources/EnviousWisprAppKit/Views/Settings/SpeechModelCard.swift",
+      "Sources/EnviousWisprAppKit/Views/Settings/SpeechModelPage.swift",
+      "Sources/EnviousWisprAppKit/Views/Settings/TranscribeFileModelStep.swift",
+      "Sources/EnviousWisprAppKit/Views/Settings/MeetingModelsTab.swift",
+      "Sources/EnviousWisprAppKit/Views/Onboarding/SetupSpeech.swift",
+      "Sources/EnviousWisprAppKit/Views/Onboarding/SetupSpeechScreen.swift",
+    ]
+    // Any string literal that speaks of accuracy, except the strength "Most accurate" and
+    // Setup's pitch "The most accurate way to dictate…".
+    let literal = try NSRegularExpression(
+      pattern: #""[^"\n]*accura[^"\n]*""#, options: .caseInsensitive)
+    for path in files {
+      let text = try String(contentsOf: RepoRoot.sourceURL(path), encoding: .utf8)
+      let hits = literal.matches(in: text, range: NSRange(text.startIndex..., in: text)).map {
+        String(text[Range($0.range, in: text)!])
+      }.filter { !$0.contains("Most accurate") && !$0.contains("most accurate way") }
+      #expect(hits.isEmpty, "\(path): \(hits)")
+    }
+    // What every screen's rows read, in every state: no accuracy and no percentage beyond a
+    // download's progress.
+    let installs: [Install] = [.ready, .inUse, .notDownloaded, .downloading(percent: 5)]
+    for time in [
+      SpeechModelTable.TimeColumn.wait(languageSet: false), .file(audioSeconds: 90), .meeting,
+    ] {
+      let rows = SpeechModelTable.rows()
+      let cells = SpeechModelTable.cells(rows, time: time, timed: Set(rows.map(\.model)))
+      for row in rows {
+        for install in installs {
+          let item = Choice.Item(row: row, install: install, cells: cells[row.model] ?? [:])
+          let read = Choice.accessibilityValue(for: item, mode: .choose, time: time)
+          #expect(!read.localizedCaseInsensitiveContains("accura") || row.model == .cohereLarge)
+          #expect(!read.contains("%") || install == .downloading(percent: 5), "\(read)")
+          #expect(!read.contains("Accuracy"), "\(read)")
+        }
+      }
+    }
+  }
+
+  @Test("the columns spread evenly at every width and fill the row exactly")
+  func columnsSpread() {
+    let inner = { (width: CGFloat) in width - 2 * SettingsLayout.rowPaddingH }
+    for width in stride(from: Self.narrowest, through: 2_000, by: 10) {
+      for needsRight in [false, true] {
+        let c = Layout.columns(forListWidth: width, needsRight: needsRight)
+        let used =
+          c.lead + c.name + Layout.gap + 3 * c.value + (c.right > 0 ? c.right + Layout.gap : 0)
+        #expect(used <= inner(width) && used > inner(width) - 4, "\(width) \(needsRight)")
+        // The icon shows at every real window width, the narrowest included.
+        #expect(c.showsIcon, "\(width)")
+        #expect(c.rightBelow == (needsRight && width < 681), "\(width) \(needsRight)")
+        #expect(c.right == (needsRight && width >= 681 ? Layout.rightWidth : 0))
+        #expect(
+          c.name <= Layout.maximumName && c.name >= 120 && c.value >= 72,
+          "\(width): \(c.name) / \(c.value)")
+      }
+    }
+  }
+
+  /// The icon and the button under the row are decided apart: a window about two thirds of the
+  /// screen wide (about 1,000 points, a 710 point card) keeps both icon and button beside the
+  /// values; the button goes under the row first, the icon only when it cannot fit at all.
+  @Test("icons stay whenever they fit; the button goes under the row on its own")
+  func iconAndButtonByRoom() {
+    let twoThirds = Layout.columns(forListWidth: 710, needsRight: true)
+    #expect(twoThirds.showsIcon && !twoThirds.rightBelow && twoThirds.right == Layout.rightWidth)
+    #expect(twoThirds.name == 142 && twoThirds.value == 78)
+    let lastBeside = Layout.columns(forListWidth: 681, needsRight: true)
+    #expect(lastBeside.showsIcon && !lastBeside.rightBelow)
+    #expect(lastBeside.name == 131 && lastBeside.value == 72)
+    let firstBelow = Layout.columns(forListWidth: 680, needsRight: true)
+    #expect(firstBelow.showsIcon && firstBelow.rightBelow && firstBelow.right == 0)
+    let narrowest = Layout.columns(forListWidth: Self.narrowest, needsRight: false)
+    #expect(
+      narrowest
+        == .init(showsIcon: true, lead: 72, name: 132, value: 72, right: 0, rightBelow: false))
+    let tooNarrow = Layout.columns(forListWidth: 400, needsRight: true)
+    #expect(!tooNarrow.showsIcon && tooNarrow.rightBelow && tooNarrow.lead == 34)
+  }
+
+  /// Every heading word and every value of every screen, in English, German, Spanish and French,
+  /// fits its column at the narrowest window: headings may take two lines, never cut a word.
+  @Test("nothing is cut at the narrowest window, in English, German, Spanish and French")
+  func narrowestFits() throws {
+    let c = Layout.columns(forListWidth: Self.narrowest, needsRight: true)
+    let catalog = try Self.catalog()
+    func width(_ text: String, _ font: NSFont) -> CGFloat {
+      (text as NSString).size(withAttributes: [.font: font]).width
+    }
+    func translated(_ key: String, _ language: String) -> String {
+      language == "en" ? key : catalog[key]?[language] ?? "MISSING \(key)"
+    }
+    let helper = NSFont.systemFont(ofSize: 14)
+    let value = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    let label = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    let languages = ["en", "de", "es", "fr"]
+    for key in ["Model", "Wait time", "Time", "Languages", "Size"] {
+      for language in languages {
+        let text = translated(key, language)
+        #expect(!text.hasPrefix("MISSING"), "\(language) \(key)")
+        for word in text.split(separator: " ") {
+          let room = key == "Model" ? c.name : c.value
+          #expect(width(String(word), helper) <= room, "\(language) \(key): \(word)")
+        }
+      }
+    }
+    #expect(c.showsIcon && c.rightBelow)
+    let rows = SpeechModelTable.rows()
+    let all = Set(rows.map(\.model))
+    var values: [String] = []
+    for time in [
+      SpeechModelTable.TimeColumn.wait(languageSet: false), .file(audioSeconds: 3 * 3600),
+      .meeting,
+    ] {
+      let cells = SpeechModelTable.cells(rows, time: time, timed: all)
+      values += cells.values.flatMap { $0.values.map(\.text) }
+    }
+    for text in Set(values) {
+      #expect(width(text, value) <= c.value, "\(text)")
+    }
+    for row in rows {
+      #expect(width(row.name, label) <= c.name, "\(row.name)")
+      // The line under the name may wrap, never cut a word.
+      let key = row.strength.key
+      for language in languages {
+        for word in translated(key, language).split(separator: " ") {
+          #expect(width(String(word), helper) <= c.name, "\(language) \(key): \(word)")
+        }
+      }
+    }
+  }
+
+  @Test("the open table fits the narrowest page on every screen, in every row state")
+  func cardFits() {
+    _ = NSApplication.shared
+    func fits<V: View>(_ view: V, _ name: String) {
+      let size = NSHostingController(rootView: view).sizeThatFits(
+        in: CGSize(width: Self.narrowest, height: .greatestFiniteMagnitude))
+      #expect(size.width <= Self.narrowest + 0.5, "\(name) \(size)")
+      #expect(size.height > 200 && size.height < 1_200, "\(name) \(size)")
+    }
+    var facts = SpeechModelPage.Facts(
+      rows: SpeechModelTable.rows(), selected: .cohereLarge,
+      installs: [
+        .parakeet: .downloading(percent: 7), .cohereLarge: .ready,
+        .cohereSmall: .failed(.needsSpace(bytes: 400_000_000), saved: nil),
+        .whisper: .paused(percent: 30),
+      ], language: "de", languageName: "German", memoryGiB: 8)
+    for place in [SpeechModelPage.Place.dictation, .meetings] {
+      facts.place = place
+      for mode in [Choice.Mode.choose, .remove] {
+        fits(
+          SpeechModelCard(
+            facts: facts, shown: .open(mode), open: {}, close: {}, enterRemove: {},
+            press: { _, _ in }), "\(place) \(mode)")
+      }
+    }
+    let file = TranscribeFileModelStep.Facts(
+      rows: SpeechModelTable.rows(), choice: FileSpeechChoice(model: .whisper, language: .auto),
+      dictationModel: .parakeet,
+      installs: [.parakeet: .downloading(percent: 7), .whisper: .ready], audioSeconds: 600)
+    fits(
+      SpeechModelPickTable(
+        items: TranscribeFileModelStep.items(file),
+        actions: .init(
+          use: { _ in }, download: { _ in }, pause: { _ in }, resume: { _ in },
+          tryAgain: { _ in }, remove: { _ in }),
+        time: TranscribeFileModelStep.time(file)), "file")
+  }
+
+  /// The source catalog's translations, key to language to value.
+  static func catalog() throws -> [String: [String: String]] {
+    let url = RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")
+    let root = try #require(
+      try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let strings = try #require(root["strings"] as? [String: Any])
+    var result: [String: [String: String]] = [:]
+    for (key, entry) in strings {
+      let localizations = (entry as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
+      for (language, unit) in localizations {
+        if let value = ((unit as? [String: Any])?["stringUnit"] as? [String: Any])?["value"]
+          as? String
+        {
+          result[key, default: [:]][language] = value
+        }
+      }
+    }
+    return result
+  }
+}

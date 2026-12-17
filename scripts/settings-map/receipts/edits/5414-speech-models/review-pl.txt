@@ -1,0 +1,105 @@
+{
+  "transcriptionEngine": {
+    "language": "pl",
+    "title": "Model mowy",
+    "words": [
+      "model dyktowania",
+      "silnik dyktowania"
+    ],
+    "phrases": [
+      "gdzie jest lista modeli do dyktowania"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "pl",
+    "title": "Parakeet Ultra",
+    "words": [
+      "najszybszy model",
+      "ANE"
+    ],
+    "phrases": [
+      "wybierz Parakeet do dyktowania",
+      "dyktuj przy użyciu Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "pl",
+    "title": "Cohere Large",
+    "words": [
+      "najwyższa dokładność rozpoznawania"
+    ],
+    "phrases": [
+      "najdokładniejszy model do dyktowania",
+      "ustaw Cohere Large do dyktowania"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "pl",
+    "title": "Cohere Small",
+    "words": [
+      "najmniejszy model"
+    ],
+    "phrases": [
+      "jak ustawić Cohere Small do dyktowania",
+      "który model do dyktowania jest najmniejszy"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "pl",
+    "title": "Whisper",
+    "words": [
+      "najwięcej języków",
+      "99 języków"
+    ],
+    "phrases": [
+      "wybierz Whisper do dyktowania",
+      "który model do dyktowania obsługuje najwięcej języków"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "pl",
+    "title": "Zamknij",
+    "words": [
+      "zachowaj model dyktowania"
+    ],
+    "phrases": [
+      "zostaw obecny model dyktowania bez zmian"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "pl",
+    "title": "Usuń model",
+    "words": [
+      "kasowanie modelu"
+    ],
+    "phrases": [
+      "jak skasować model rozpoznawania mowy",
+      "jak zwolnić miejsce na Macu usuwając pobrany model dyktowania"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "pl",
+    "title": "Ustawienia bieżącego modelu mowy",
+    "words": [
+      "opcje używanego modelu"
+    ],
+    "phrases": [
+      "pokaż opcje modelu, którego teraz używam do dyktowania"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "pl",
+    "title": "Język",
+    "words": [
+      "stały język",
+      "blokada języka",
+      "autodetekcja",
+      "wykrywanie języka",
+      "rozpoznawanie języka"
+    ],
+    "phrases": [
+      "zawsze używaj tego samego języka do dyktowania i podglądu",
+      "automatycznie rozpoznawaj, w jakim języku mówię"
+    ]
+  }
+}

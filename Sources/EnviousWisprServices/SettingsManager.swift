@@ -381,11 +381,25 @@ public final class SettingsManager {
     return true
   }
 
-  public var selectedBackend: ASRBackendType {
+  /// #5414: the speech model dictation uses, stored under the same key the engine family used, so
+  /// "parakeet" and "whisper" read back unchanged. A build that does not know a stored value
+  /// falls back to the default model.
+  public var selectedSpeechModel: SpeechModelID {
     didSet {
-      defaults.set(selectedBackend.rawValue, forKey: "selectedBackend")
+      defaults.set(selectedSpeechModel.rawValue, forKey: "selectedBackend")
       normalizeStreamingPreference()
       onChange?(.selectedBackend)
+    }
+  }
+
+  /// The engine family of `selectedSpeechModel`. Writing a family picks its first model, or
+  /// keeps the selected model when it already belongs to that family.
+  public var selectedBackend: ASRBackendType {
+    get { selectedSpeechModel.family }
+    set {
+      selectedSpeechModel =
+        selectedSpeechModel.family == newValue
+        ? selectedSpeechModel : SpeechModelID.defaultModel(of: newValue)
     }
   }
 
@@ -1980,6 +1994,9 @@ public final class SettingsManager {
     case .whisper:
       if case .locked = Self.validatedLanguageMode(languageMode) { return true }
       return false
+    case .cohere:
+      // #5414: Cohere decodes after the recording only.
+      return false
     }
   }
 
@@ -2467,9 +2484,9 @@ public final class SettingsManager {
     {
       defaults.set(true, forKey: Self.onboardingEverCompletedKey)
     }
-    selectedBackend =
-      ASRBackendType(rawValue: defaults.string(forKey: "selectedBackend") ?? "")
-      ?? SettingsDefaultValues.selectedBackend
+    selectedSpeechModel =
+      SpeechModelID(stored: defaults.string(forKey: "selectedBackend") ?? "")
+      ?? SettingsDefaultValues.selectedSpeechModel
     recordingMode =
       RecordingMode(rawValue: defaults.string(forKey: "recordingMode") ?? "")
       ?? SettingsDefaultValues.recordingMode

@@ -172,6 +172,10 @@ public struct DefaultPromptPlanner: PromptPlanning {
     switch input.backend {
     case .parakeet:
       return input
+    case .cohere:
+      // #5414: Cohere reports no detected language, so it keeps the full custom-word list, as
+      // Parakeet does.
+      return input
     case .whisper:
       // Whisper without detection: treat as low confidence. No lexical
       // injection. Defensive: a future Whisper codepath that forgets the

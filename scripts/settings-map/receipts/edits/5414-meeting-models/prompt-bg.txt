@@ -1,0 +1,197 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "bg".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "bg":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "bg" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "bg" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "bg",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "използване на Parakeet за транскрипция на срещи"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "bg",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "транскрибиране на срещи с Cohere Large"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "bg",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "как да избера Cohere Small за транскрипция на срещата"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "bg",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "използвай Whisper за транскрипция на срещи"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "bg",
+  "title": "смяна на модела за пълната транскрипция след срещата",
+  "words": [],
+  "phrases": [
+   "отвори моделите за пълната транскрипция след срещата в EnviousMeet"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "bg", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "bg",
+  "title": "Apple",
+  "words": [],
+  "phrases": [
+   "Apple за пълната транскрипция след срещата в EnviousMeet — очаквайте скоро"
+  ]
+ }
+}
+
+Sibling blocks in "bg" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "bg",
+  "title": "модел за транскрипция",
+  "words": [],
+  "phrases": [
+   "смяна на модела за транскрипция на срещи",
+   "кой модел прави транскрипцията след срещата"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "bg",
+  "title": "език на транскрипцията",
+  "words": [
+   "стенограма"
+  ],
+  "phrases": [
+   "смяна на езика на транскрипцията от срещата",
+   "език на пълния текст след срещата",
+   "автоматично разпознаване на езика за пълната транскрипция на срещата",
+   "транскрипцията на срещата сама да разпознава езика"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "bg",
+  "title": "„показване на думите, докато говорите“ в EnviousMeet",
+  "words": [],
+  "phrases": [
+   "настройки за показване на текста по време на запис на среща",
+   "модел и език за текста на живо в EnviousMeet"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "bg",
+  "title": "смяна на модела за „показване на думите, докато говорите“ в EnviousMeet",
+  "words": [],
+  "phrases": [
+   "отвори избора на модел за текста на живо в EnviousMeet",
+   "избор между Apple и Universal за текста по време на запис на среща"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "bg",
+  "title": "промяна",
+  "words": [],
+  "phrases": [
+   "смяна на изкуствения интелект за обобщения на срещи"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "bg",
+  "title": "Модел за разпознаване на реч",
+  "words": [
+   "двигател за диктовка"
+  ],
+  "phrases": [
+   "къде е списъкът с всички модели за диктовка"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "bg",
+  "title": "Смяна на модела за диктовка",
+  "words": [
+   "смени модела за диктовка"
+  ],
+  "phrases": [
+   "смени модела за разпознаване на готовата диктовка"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "bg",
+  "title": "Parakeet Ultra",
+  "words": [
+   "ANE диктовка",
+   "най-бърз модел"
+  ],
+  "phrases": [
+   "избери Parakeet за диктовка",
+   "искам модел за диктовка с Apple Neural Engine",
+   "кой е най-бързият модел за диктовка"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "bg",
+  "title": "Cohere Large",
+  "words": [
+   "най-висока точност"
+  ],
+  "phrases": [
+   "най-точният модел за диктовка",
+   "избери Cohere Large за диктовка"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "bg",
+  "title": "Cohere Small",
+  "words": [
+   "най-малък модел"
+  ],
+  "phrases": [
+   "как да избера Cohere Small за диктовка",
+   "кой модел за диктовка заема най-малко място"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "bg",
+  "title": "Whisper",
+  "words": [
+   "най-много езици",
+   "99 езика",
+   "Turbo диктовка",
+   "GPU диктовка",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "избери Whisper за диктовка",
+   "кой модел за диктовка поддържа най-много езици"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "bg", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

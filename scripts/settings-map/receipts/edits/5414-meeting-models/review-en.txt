@@ -1,0 +1,42 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "use Parakeet for meeting transcripts",
+      "is Parakeet Ultra the fastest model for meeting transcripts"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "use Cohere Large for meeting transcripts",
+      "most accurate model for meeting transcripts"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "use Cohere Small to transcribe meetings",
+      "smallest model download for meeting transcripts"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "use Whisper for meeting transcripts",
+      "which meeting transcription model supports the most languages"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "show all model options for full meeting transcripts",
+      "show all engine options for full meeting transcripts"
+    ]
+  }
+}

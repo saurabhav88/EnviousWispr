@@ -121,7 +121,7 @@ struct FileImportHistoryTests {
   ) -> FileImportCoordinator {
     FileImportCoordinator(
       decode: decode,
-      transcribe: { samples, _, _ in
+      transcribe: { samples, _, _, _ in
         onTranscribe?(samples)
         return ASRResult(
           text: raw, language: "en", duration: 0, processingTime: 0, backendType: .parakeet)
@@ -133,7 +133,7 @@ struct FileImportHistoryTests {
       emitRunTelemetry: { _, _, _, _, _, _, _, _, _ in onRunTelemetry?() },
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
       onEngineReleased: { onEngineReleased?() },
-      beginRun: {
+      beginRun: { _ in
         FileImportCoordinator.RunConfiguration(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
           ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)
@@ -544,7 +544,7 @@ struct FileImportHistoryTests {
   ) -> FileImportCoordinator {
     FileImportCoordinator(
       decode: { _ in Self.decoded() },
-      transcribe: { _, _, _ in
+      transcribe: { _, _, _, _ in
         ASRResult(
           text: "um one two three", language: "en", duration: 0, processingTime: 0,
           backendType: .parakeet)
@@ -554,7 +554,7 @@ struct FileImportHistoryTests {
         return .failed(.modelsUnavailable)
       },
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
-      beginRun: {
+      beginRun: { _ in
         FileImportCoordinator.RunConfiguration(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
           ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)
@@ -1061,13 +1061,13 @@ struct FileImportHistoryTests {
     let spy = HistorySpy()
     let c = FileImportCoordinator(
       decode: { _ in Self.decoded() },
-      transcribe: { _, _, _ in
+      transcribe: { _, _, _, _ in
         ASRResult(
           text: "um one two three", language: "en", duration: 0, processingTime: 0,
           backendType: .parakeet)
       },
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
-      beginRun: {
+      beginRun: { _ in
         FileImportCoordinator.RunConfiguration(
           polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
           ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)

@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "hr",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "koristi Parakeet Ultra za transkripciju sastanaka",
+      "najbrži model za prijepis sastanaka"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "hr",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "prijepis sastanaka uz Cohere Large",
+      "najtočniji model za prijepis sastanaka"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "hr",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "kako odabrati Cohere Small za prijepis sastanaka",
+      "najmanji model za prijepis sastanaka"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "hr",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "koristi Whisper za transkripciju sastanaka",
+      "koji model za prijepis sastanaka podržava najviše jezika"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "hr",
+    "title": "promijeni",
+    "words": [],
+    "phrases": [
+      "otvori odabir modela za potpuni prijepis nakon sastanka"
+    ]
+  }
+}

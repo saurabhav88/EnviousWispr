@@ -1,0 +1,58 @@
+{
+ "schemaVersion": 1,
+ "identity": {
+  "family": "cohere",
+  "name": "cohere-small-gguf",
+  "revision": "e964315c3683c5c767418452ccce0819f455ac11",
+  "variant": "q5_k_m",
+  "runtimeABI": "transcribecpp-ew-5414-v0.6.0.1"
+ },
+ "runtimeCompatibility": {
+  "minAppVersion": "2.7.0"
+ },
+ "optionalFiles": [],
+ "totalBytes": 385788960,
+ "files": [
+  {
+   "path": "cohere-transcribe-2.0-nano-Q5_K_M.gguf",
+   "sizeBytes": 385788960,
+   "sha256": "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f",
+   "component": "cohere-transcribe-2.0-nano-Q5_K_M.gguf",
+   "parts": [
+    {
+     "path": "cohere-transcribe-2.0-nano-Q5_K_M.gguf.part1",
+     "sizeBytes": 192894480,
+     "sha256": "0d2c5fbdc54fa676d694264461d4a53b9c26bf2d75dc52fdf8f9e5059587f4af"
+    },
+    {
+     "path": "cohere-transcribe-2.0-nano-Q5_K_M.gguf.part2",
+     "sizeBytes": 192894480,
+     "sha256": "9453e235edc6c4d7a701a1c6de9fe365e3a2fdb689b717599e7740e822124d13"
+    }
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "id": "our_copy",
+   "baseURL": "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-nano-gguf/e964315c3683c5c767418452ccce0819f455ac11/",
+   "servesParts": true
+  },
+  {
+   "id": "hf_pinned",
+   "baseURL": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/"
+  }
+ ],
+ "license": {
+  "name": "Apache-2.0 (Cohere Transcribe 2.0 weights, GGUF conversion by handy-computer; as declared on the repo card)",
+  "url": "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf"
+ },
+ "admission": {
+  "layout": "componentSet",
+  "installLocation": "cohereSmallGGUFModelsCache",
+  "diskHeadroomFactor": "1.1",
+  "evictPreviousRevisions": false,
+  "entrypointFile": "cohere-transcribe-2.0-nano-Q5_K_M.gguf"
+ },
+ "manifestDigest": "8777f9947a67de20091efc20a455e8b1a453fa85c14d9104c931567478bc5c7a"
+}

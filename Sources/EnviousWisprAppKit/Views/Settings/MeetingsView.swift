@@ -379,9 +379,6 @@ enum MeetingsCopy {
   static let changeLiveWordsEngine = LocalizedStringResource(
     "Change Live Preview engine",
     comment: "EnviousMeet Models tab: VoiceOver name of the Change button for the Live Preview engine.")
-  static let changeTranscriptEngine = LocalizedStringResource(
-    "Change transcription model",
-    comment: "EnviousMeet Transcription tab: VoiceOver name of the Change button for the transcription model.")
   static let liveWordsAppleTagline = LocalizedStringResource(
     "Uses Apple's speech recognition. Some languages need an Apple language download. Needs macOS 26.",
     comment:
@@ -396,17 +393,6 @@ enum MeetingsCopy {
     "Not on this Mac. Needs macOS 26.",
     comment:
       "EnviousMeet Models tab, Live Preview: the Apple engine card when this Mac cannot run it.")
-  static let transcriptParakeetTagline = LocalizedStringResource(
-    "Pick this for meetings in English and European languages.",
-    comment: "EnviousMeet Models tab, Transcript engine: when to pick Parakeet.")
-  static let transcriptWhisperTagline = LocalizedStringResource(
-    "Pick this for meetings in other languages or with tough audio.",
-    comment: "EnviousMeet Models tab, Transcript engine: when to pick Whisper Large v3 Turbo.")
-  static let transcriptAppleTagline = LocalizedStringResource(
-    "Uses Apple's speech recognition on this Mac.",
-    comment:
-      "EnviousMeet Models tab, Transcript engine: the Apple engine card's line. Apple is a product name."
-  )
   static let engineComingSoon = LocalizedStringResource(
     "Coming soon",
     comment:
@@ -535,19 +521,10 @@ enum MeetingsCopy {
     "The language of the full transcript written after a meeting.",
     comment: "EnviousMeet page: the short line under Transcript language.")
   static let transcriptLanguageHelp = LocalizedStringResource(
-    "With Auto, no language is set and the engine transcribes as it does by default. Choose a language when your meetings are always in it. A change applies to the next meeting; a meeting already recorded keeps its language. Transcribe again uses the language chosen here at that moment.",
+    "Choose a language when your meetings are always in it. Transcribe again also uses this language.",
     comment:
-      "EnviousMeet page: help for Transcript language. Auto sets no language; it does not detect one. Transcribe again is the button on a meeting's page that writes its transcript again."
+      "EnviousMeet page: help for Transcript language. Transcribe again is the menu item on a meeting's page that writes its transcript again."
   )
-  /// #3973 C3: the language chosen here is one the transcript engine cannot decode.
-  static func transcriptLanguageUnsupported(language: String, engine: String) -> String {
-    String(
-      localized:
-        "\(language) is not supported by \(engine). The transcript uses Auto.",
-      comment:
-        "EnviousMeet page, Transcript language row: the chosen language (first value) is not one the chosen transcript engine (second value, Parakeet or Whisper) can transcribe, so meetings are transcribed with Auto (no language set)."
-    )
-  }
 
   // MARK: #3973 C3: Transcript engine
 
@@ -557,53 +534,43 @@ enum MeetingsCopy {
   static let transcriptEngineShort = LocalizedStringResource(
     "The model that writes the full transcript after a meeting.",
     comment: "EnviousMeet page: the short line under Transcription model.")
-  static let transcriptEngineHelp = LocalizedStringResource(
-    "Changes apply to new meetings. Use Transcribe again to replace a saved transcript.",
-    comment:
-      "EnviousMeet page: help for Transcript engine. Transcribe again is the button on a meeting's page that writes its transcript again."
-  )
-  static let engineParakeet = LocalizedStringResource(
-    "Parakeet",
-    comment:
-      "EnviousMeet page, Transcript engine menu: the Parakeet speech engine. A product name; keep it."
-  )
-  static let engineWhisper = LocalizedStringResource(
-    "Whisper Large v3 Turbo",
-    comment:
-      "EnviousMeet page, Transcript engine menu: the Whisper speech model. A product name; keep it."
-  )
-  static let warningWhisperMeeting = LocalizedStringResource(
-    "EnviousMeet uses Whisper and dictation uses Parakeet. Dictating during a meeting can load both engines and slow down your Mac.",
-    comment:
-      "EnviousMeet page, Transcript engine row: warning when meetings and dictation use different speech engines."
-  )
-  static let warningParakeetMeeting = LocalizedStringResource(
-    "EnviousMeet uses Parakeet and dictation uses Whisper. Dictating during a meeting can load both engines and slow down your Mac.",
-    comment:
-      "EnviousMeet page, Transcript engine row: warning when meetings and dictation use different speech engines."
-  )
-  /// #4578: the transcript was written by the other downloaded engine, in either direction.
-  static func usedFallback(_ engine: MeetingEngineChoice) -> LocalizedStringResource {
-    switch engine {
-    case .parakeet:
-      LocalizedStringResource(
-        "Used Parakeet because Whisper was unavailable.",
+  /// #5414: why another model than the one chosen wrote this transcript, from the saved record.
+  /// `language` is the meeting's language when `requested` did not know it; a record without it
+  /// says the model was unavailable.
+  static func fallbackNote(
+    used: MeetingEngineChoice, requested: MeetingEngineChoice,
+    reason: MeetingTranscriptFallbackReason, language: String?
+  ) -> String {
+    // The family names: the record does not say which Parakeet wrote it.
+    let used = used.modelID.displayName
+    let requested = requested.modelID.displayName
+    switch reason {
+    case .notDownloaded:
+      return String(
+        localized: "Used \(used) because \(requested) was not on this Mac.",
         comment:
-          "EnviousMeet meeting page: the transcript was written by Parakeet because the chosen Whisper model was missing or turned off."
-      )
-    case .whisper:
-      LocalizedStringResource(
-        "Used Whisper because Parakeet was unavailable.",
+          "History meeting: note under the facts. 1: model used, 2: model chosen for meetings.")
+    case .languageNotSupported:
+      guard let language else { return unavailableNote(used: used, requested: requested) }
+      let name = LanguageCatalog.entry(for: language).nameInSentence
+      return String(
+        localized: "Used \(used) because \(requested) does not know \(name).",
         comment:
-          "EnviousMeet meeting page: the transcript was written by Whisper because the chosen Parakeet model was removed."
+          "History meeting: note under the facts. 1: model used, 2: model chosen for meetings, 3: language name."
       )
+    case .deliveryDisabled, .modelUnavailable:
+      return unavailableNote(used: used, requested: requested)
     }
   }
-  /// The transcript menu's Auto: no language is set (Parakeet's Auto sets no language hint; it
-  /// does not detect the language), so the label never promises detection.
-  static let transcriptLanguageAuto = LocalizedStringResource(
-    "Auto",
-    comment: "EnviousMeet page, Transcript language: the menu item that sets no language.")
+
+  private static func unavailableNote(used: String, requested: String) -> String {
+    String(
+      localized: "Used \(used) because \(requested) was unavailable.",
+      comment:
+        "History meeting: note under the facts; the chosen model was turned off or could not run. 1: model used, 2: model chosen for meetings."
+    )
+  }
+
   /// #4320: the Live Preview language row (its own Settings Map place) and its window's title.
   static let liveLanguageTitle = LocalizedStringResource(
     "Live Preview language",
@@ -619,15 +586,6 @@ enum MeetingsCopy {
     comment:
       "EnviousMeet Models tab, Live Preview language window: heading over the languages the chosen live engine can show."
   )
-  /// #4320: the heading over the Transcript language window's list. The placeholder is the
-  /// transcript engine's name (Parakeet or Whisper).
-  static func transcriptLanguageListHeading(_ engine: String) -> String {
-    String(
-      localized: "Available for \(engine)",
-      comment:
-        "EnviousMeet Models tab, Transcript language window: heading over the languages the transcript engine can write. The placeholder is the engine's name, such as Parakeet."
-    )
-  }
   static let calendarNamesTitle = LocalizedStringResource(
     "Name meetings from my calendar",
     comment: "EnviousMeet page: switch that names a meeting after the calendar event at its start.")

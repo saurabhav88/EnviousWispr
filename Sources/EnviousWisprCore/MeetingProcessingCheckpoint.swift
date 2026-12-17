@@ -144,11 +144,16 @@ public struct MeetingProcessingCheckpoint: Codable, Equatable, Sendable {
     public let speechPreparation: MeetingSpeechPreparation?
     /// True when the engine stretched word end times up to the next token onset (e.g. Parakeet) (#5044).
     public let wordEndsEstimatedFromNextOnset: Bool?
+    /// #5414: why the engine stopped before the end of this piece's audio; its `text` is what it
+    /// wrote until then, nil (a failed piece) when it wrote nothing. Nil for a complete piece, one
+    /// that failed another way, and in payloads written before it existed. A stopped piece is reused as it is:
+    /// the same audio stops the same way again.
+    public let stoppedEarly: ASRIncompleteReason?
 
     public init(
       startSample: Int, endSample: Int, forcedCut: Bool, text: String?, words: [Word]?,
       segments: [SegmentTiming]? = nil, speechPreparation: MeetingSpeechPreparation? = nil,
-      wordEndsEstimatedFromNextOnset: Bool? = nil
+      wordEndsEstimatedFromNextOnset: Bool? = nil, stoppedEarly: ASRIncompleteReason? = nil
     ) {
       self.startSample = startSample
       self.endSample = endSample
@@ -158,6 +163,7 @@ public struct MeetingProcessingCheckpoint: Codable, Equatable, Sendable {
       self.segments = segments
       self.speechPreparation = speechPreparation
       self.wordEndsEstimatedFromNextOnset = wordEndsEstimatedFromNextOnset
+      self.stoppedEarly = stoppedEarly
     }
 
     /// The one failure test: the piece failed twice and carries no text.

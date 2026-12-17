@@ -1232,14 +1232,7 @@ struct BrandedSection<Content: View, Footer: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if let header {
-        Text(header.uppercased())
-          .font(.stSectionHeader)
-          .tracking(0.6)
-          .foregroundStyle(.stAccent)
-          .padding(.leading, 4)
-          .padding(.bottom, 6)
-      }
+      if let header { BrandedSectionHeader(title: header) }
 
       VStack(alignment: .leading, spacing: 0) {
         content
@@ -1255,6 +1248,42 @@ struct BrandedSection<Content: View, Footer: View>: View {
       footer
         .padding(.leading, 4)
         .padding(.top, 6)
+    }
+  }
+}
+
+/// A section's heading, with an optional quiet note beside it (under it where both do not fit).
+struct BrandedSectionHeader: View {
+  let title: String
+  var note: LocalizedStringResource? = nil
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        heading.fixedSize()
+        noteText.fixedSize()
+      }
+      VStack(alignment: .leading, spacing: 2) {
+        heading
+        noteText.fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(.leading, 4)
+    .padding(.bottom, 6)
+  }
+
+  private var heading: some View {
+    Text(title.uppercased())
+      .font(.stSectionHeader)
+      .tracking(0.6)
+      .foregroundStyle(.stAccent)
+  }
+
+  @ViewBuilder private var noteText: some View {
+    if let note {
+      Text(note)
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
     }
   }
 }

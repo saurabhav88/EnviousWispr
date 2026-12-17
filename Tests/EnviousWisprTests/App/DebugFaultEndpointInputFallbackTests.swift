@@ -32,7 +32,10 @@ import Testing
         sourceType: .halDeviceInput, reason: .noBTAutoInput, rationale: "test")
     }
 
-    private func makeEndpoint(audioCapture: AudioCaptureManager?) -> DebugFaultEndpoint {
+    private func makeEndpoint(
+      audioCapture: AudioCaptureManager?,
+      batchDecodeFaultController: BatchDecodeFaultController? = nil
+    ) -> DebugFaultEndpoint {
       let clock = FakeClock()
       let engine = FakeEngine(behavior: .batchSuccess(text: "x"), clock: clock)
       let steps = LimbSteps(
@@ -71,7 +74,8 @@ import Testing
       return DebugFaultEndpoint(
         audioCapture: audioCapture,
         drivers: DictationDriverRoster(parakeet: makeDriver(), whisper: makeDriver()),
-        activeBackend: { .parakeet })
+        activeBackend: { .parakeet },
+        batchDecodeFaultController: batchDecodeFaultController)
     }
 
     // MARK: - The happy path, both directions
@@ -156,6 +160,61 @@ import Testing
       let reply = await endpoint.handleForTesting(command: "force_default_input_absent_typo")
 
       #expect(reply == "ERR unknown_command")
+    }
+    // MARK: - #5414 one-shot Cohere faults
+
+    @Test("the Cohere fault commands arm their own switch and reply OK")
+    func cohereCommandsArmTheirOwnSwitch() async {
+      let controller = BatchDecodeFaultController(whisperBackend: nil, asrManager: nil)
+      let endpoint = makeEndpoint(audioCapture: nil, batchDecodeFaultController: controller)
+
+      #expect(await endpoint.handleForTesting(command: "force_cohere_load_failure") == "OK")
+      #expect(controller.cohereFaults.consumeRepeatedResult() == false)
+      #expect(controller.cohereFaults.consumeLoadFailure() == true)
+
+      #expect(await endpoint.handleForTesting(command: "force_cohere_repeated_result") == "OK")
+      #expect(controller.cohereFaults.consumeLoadFailure() == false)
+      #expect(controller.cohereFaults.consumeRepeatedResult() == true)
+    }
+
+    @Test("the Cohere fault commands report a missing fault controller")
+    func cohereCommandsReportMissingDependency() async {
+      let endpoint = makeEndpoint(audioCapture: nil)
+      for command in ["force_cohere_load_failure", "force_cohere_repeated_result"] {
+        #expect(await endpoint.handleForTesting(command: command) == "ERR no_dependency", "\(command)")
+      }
+    }
+  }
+
+  @MainActor
+  @Suite("CohereFaultSwitches one-shot behaviour (#5414)", .tags(.productOutcome))
+  struct CohereFaultSwitchesTests {
+    @Test("an unarmed switch answers false")
+    func unarmedAnswersFalse() {
+      let faults = CohereFaultSwitches()
+      #expect(faults.consumeLoadFailure() == false)
+      #expect(faults.consumeRepeatedResult() == false)
+    }
+
+    @Test("an armed switch fires once, then is spent")
+    func armedFiresOnce() {
+      let faults = CohereFaultSwitches()
+      faults.armLoadFailure()
+      faults.armRepeatedResult()
+      #expect(faults.consumeLoadFailure() == true)
+      #expect(faults.consumeLoadFailure() == false)
+      #expect(faults.consumeRepeatedResult() == true)
+      #expect(faults.consumeRepeatedResult() == false)
+    }
+
+    @Test("clearing the batch decode fault disarms both switches")
+    func clearBatchDecodeFaultDisarmsBoth() async {
+      let controller = BatchDecodeFaultController(whisperBackend: nil, asrManager: nil)
+      controller.cohereFaults.armLoadFailure()
+      controller.cohereFaults.armRepeatedResult()
+      await controller.clearBatchDecodeFault()
+      #expect(controller.cohereFaults.consumeLoadFailure() == false)
+      #expect(controller.cohereFaults.consumeRepeatedResult() == false)
     }
   }
 

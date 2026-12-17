@@ -337,21 +337,94 @@ struct HistoryTranscriptPresentationTests {
 
   // MARK: - Transcribe again with
 
+  private static func running(
+    _ model: SpeechModelID, title: String, fraction: Double?, startedAt: Double = 100
+  ) -> ImportedRetranscriptionProgress {
+    .init(
+      model: model, modelTitle: title, startedAt: Date(timeIntervalSince1970: startedAt),
+      fraction: fraction)
+  }
+
   @Test("Transcribe again with progress and every outcome have their own line")
   func retranscriptionLines() {
     #expect(P.retranscriptionLine(.idle) == nil)
-    #expect(P.retranscriptionLine(.running(fraction: nil)) != nil)
-    #expect(P.retranscriptionLine(.running(fraction: 0.42))?.contains("42") == true)
+    func running(_ fraction: Double?) -> ImportedRetranscriptionState {
+      .running(
+        .init(model: .whisper, modelTitle: "Whisper", startedAt: Date(), fraction: fraction))
+    }
+    #expect(P.retranscriptionLine(running(nil)) != nil)
+    #expect(P.retranscriptionLine(running(0.42))?.contains("42") == true)
     #expect(P.retranscriptionLine(.cancelling) != nil)
     let outcomes: [ImportedRetranscriptionOutcome] = [
       .replaced, .busy, .sourceUnavailable, .stale, .cancelled, .failed,
     ]
     #expect(Set(outcomes.map(P.outcomeLine)).count == outcomes.count)
-    #expect(P.isBusy(.running(fraction: nil)) && P.isBusy(.cancelling))
+    #expect(P.isBusy(running(nil)) && P.isBusy(.cancelling))
     #expect(P.isBusy(.finished(.failed)) == false)
     #expect(P.isFailure(.finished(.failed)) && P.isFailure(.finished(.stale)))
     #expect(P.isFailure(.finished(.replaced)) == false)
     #expect(P.isFailure(.finished(.cancelled)) == false)
+  }
+
+  @Test("a model that reports progress shows a percentage, 0% before its first report")
+  func percentageForm() {
+    let now = Date(timeIntervalSince1970: 500)
+    #expect(
+      P.runningLine(Self.running(.whisper, title: "Whisper", fraction: nil), now: now)
+        == "Transcribing again with Whisper… 0%")
+    #expect(
+      P.runningLine(Self.running(.parakeet, title: "Parakeet", fraction: 0.426), now: now)
+        == "Transcribing again with Parakeet… 42%")
+    #expect(
+      P.runningLine(Self.running(.whisper, title: "Whisper", fraction: 7), now: now)
+        == "Transcribing again with Whisper… 100%")
+  }
+
+  @Test("a model that reports none shows the time so far, never a percentage")
+  func timeForm() {
+    let small = Self.running(.cohereSmall, title: "Cohere Small", fraction: nil)
+    let at44 = P.runningLine(small, now: Date(timeIntervalSince1970: 144))
+    #expect(at44.hasPrefix("Transcribing again with Cohere Small… ") && at44.contains("44"))
+    #expect(at44.contains("%") == false)
+    let at63 = P.runningLine(small, now: Date(timeIntervalSince1970: 163))
+    #expect(at63 != at44 && at63.contains("1") && at63.contains("3"))
+    // A fraction a Cohere run somehow carries is never shown.
+    let odd = Self.running(.cohereLarge, title: "Cohere Large", fraction: 0.5)
+    #expect(P.runningLine(odd, now: Date(timeIntervalSince1970: 105)).contains("50") == false)
+    // A clock that went backwards reads zero, not a negative time.
+    #expect(
+      P.runningLine(small, now: Date(timeIntervalSince1970: 50))
+        == P.runningLine(small, now: Date(timeIntervalSince1970: 100)))
+  }
+
+  @Test("the text below is still from the stored model, else from the engine's family")
+  func stillFrom() {
+    let stored = Transcript(
+      text: "x", backendType: .cohere, importedFileName: "a.m4a",
+      speechModelRaw: SpeechModelID.cohereLarge.rawValue)
+    #expect(P.stillFromLine(stored) == "The text below is still from Cohere Large.")
+    let older = Transcript(text: "x", backendType: .whisper, importedFileName: "a.m4a")
+    #expect(
+      P.stillFromLine(older)
+        == "The text below is still from \(ASRBackendType.whisper.displayName).")
+  }
+
+  @Test("the mismatch box names the model and language; Use appears only when a model is ready")
+  func mismatchBoxTexts() {
+    let ask = SpeechLanguageQuestion(model: .parakeet, languageCode: "ja", other: .whisper)
+    let with = P.mismatchBox(
+      ask, modelTitle: "Parakeet Ultra", otherTitle: "Whisper Large v3 Turbo")
+    #expect(with.title == "Parakeet Ultra does not know Japanese")
+    #expect(
+      with.message
+        == "This file is in Japanese. The new text would be wrong, so nothing was changed.")
+    #expect(with.useOtherTitle == "Use Whisper Large v3 Turbo" && with.other == .whisper)
+    let without = P.mismatchBox(
+      SpeechLanguageQuestion(model: .parakeet, languageCode: "ja", other: nil),
+      modelTitle: "Parakeet Ultra", otherTitle: nil)
+    #expect(without.title == with.title && without.message == with.message)
+    #expect(without.useOtherTitle == nil && without.other == nil, "no use-anyway either")
+    #expect(P.notDownloadedTitle("Cohere Large") == "Cohere Large (not downloaded)")
   }
 
   // MARK: - Delivery

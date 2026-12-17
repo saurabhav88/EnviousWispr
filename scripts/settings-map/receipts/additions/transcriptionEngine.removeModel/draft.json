@@ -1,0 +1,315 @@
+{
+ "id": "transcriptionEngine.removeModel",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "إزالة نموذج",
+   "words": [
+    "حذف النموذج"
+   ],
+   "phrases": [
+    "كيف أحذف نموذج التعرف على الكلام"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "премахване на модел",
+   "words": [
+    "изтриване на модел"
+   ],
+   "phrases": [
+    "как да изтрия модел за диктовка"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "odebrat model",
+   "words": [
+    "smazání modelu"
+   ],
+   "phrases": [
+    "jak smazat model pro diktování"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "fjern en model",
+   "words": [
+    "slet model"
+   ],
+   "phrases": [
+    "hvordan sletter jeg en model til talegenkendelse"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Modell löschen"
+   ],
+   "phrases": [
+    "lösche ein Modell fürs Diktieren"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "αφαίρεση μοντέλου",
+   "words": [
+    "διαγραφή μοντέλου"
+   ],
+   "phrases": [
+    "πώς διαγράφω ένα μοντέλο υπαγόρευσης"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "delete model"
+   ],
+   "phrases": [
+    "how do i delete a dictation model"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "borrar modelo",
+    "quitar modelo"
+   ],
+   "phrases": [
+    "borra un modelo de dictado"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "eemalda mudel",
+   "words": [
+    "mudeli kustutamine"
+   ],
+   "phrases": [
+    "kuidas kõnetuvastusmudelit kustutada"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "poista malli",
+   "words": [],
+   "phrases": [
+    "miten poistan sanelumallin"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "effacer un modèle"
+   ],
+   "phrases": [
+    "effacez un modèle de dictée"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "मॉडल हटाएँ",
+   "words": [
+    "मॉडल डिलीट"
+   ],
+   "phrases": [
+    "बोलकर लिखने वाला मॉडल कैसे हटाएँ"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "ukloni model",
+   "words": [
+    "brisanje modela"
+   ],
+   "phrases": [
+    "kako izbrisati model za diktiranje"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "modell eltávolítása",
+   "words": [
+    "modell törlése"
+   ],
+   "phrases": [
+    "hogyan törlök egy diktálási modellt"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "rimuovi un modello",
+   "words": [
+    "elimina modello"
+   ],
+   "phrases": [
+    "come cancello un modello per la dettatura"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "モデルを削除",
+   "words": [],
+   "phrases": [
+    "音声認識モデルを消したい"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "모델 삭제",
+   "words": [
+    "모델 제거"
+   ],
+   "phrases": [
+    "음성 인식 모델을 지우려면"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "pašalinti modelį",
+   "words": [
+    "modelio ištrynimas"
+   ],
+   "phrases": [
+    "kaip ištrinti kalbos atpažinimo modelį"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "noņemt modeli",
+   "words": [
+    "modeļa dzēšana"
+   ],
+   "phrases": [
+    "kā izdzēst runas atpazīšanas modeli"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "neħħi mudell",
+   "words": [
+    "ħassar mudell"
+   ],
+   "phrases": [
+    "kif inħassar mudell tad-dettatura"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "een model verwijderen",
+   "words": [
+    "model wissen"
+   ],
+   "phrases": [
+    "hoe verwijder ik een dicteermodel"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "usuń model",
+   "words": [
+    "kasowanie modelu"
+   ],
+   "phrases": [
+    "jak skasować model rozpoznawania mowy"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "remover um modelo",
+   "words": [
+    "apagar modelo",
+    "excluir modelo"
+   ],
+   "phrases": [
+    "como apagar um modelo de ditado"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "elimină un model",
+   "words": [
+    "ștergere model"
+   ],
+   "phrases": [
+    "cum șterg un model de dictare"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "удалить модель",
+   "words": [],
+   "phrases": [
+    "как убрать модель распознавания речи"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "odstrániť model",
+   "words": [
+    "vymazanie modelu"
+   ],
+   "phrases": [
+    "ako vymazať model na diktovanie"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "odstrani model",
+   "words": [
+    "brisanje modela"
+   ],
+   "phrases": [
+    "kako izbrišem model za narekovanje"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "ta bort en modell",
+   "words": [
+    "radera modell"
+   ],
+   "phrases": [
+    "hur tar jag bort en modell för diktering"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "modeli kaldır",
+   "words": [
+    "model silme"
+   ],
+   "phrases": [
+    "dikte modelini nasıl silerim"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "видалити модель",
+   "words": [],
+   "phrases": [
+    "як прибрати модель розпізнавання мовлення"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "xóa mô hình",
+   "words": [
+    "gỡ mô hình"
+   ],
+   "phrases": [
+    "làm sao xóa mô hình nhận dạng giọng nói"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "删除模型",
+   "words": [
+    "移除模型"
+   ],
+   "phrases": [
+    "怎么删掉语音识别模型"
+   ]
+  }
+ ]
+}

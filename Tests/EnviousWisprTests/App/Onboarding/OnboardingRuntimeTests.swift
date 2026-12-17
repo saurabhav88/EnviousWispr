@@ -358,6 +358,8 @@ struct OnboardingRuntimeTests {
       OnboardingLiveMapping.downloadBytes(model, parakeet: 1, whisper: 2, egOne: egOne, s1Mini: 4)
     }
     #expect(bytes(.speech(.parakeet)) == 1 && bytes(.speech(.whisper)) == 2)
+    #expect(bytes(.speech(.cohereLarge)) == SpeechModelTable.cohereLargeDownloadBytes)
+    #expect(bytes(.speech(.cohereSmall)) == SpeechModelTable.cohereSmallDownloadBytes)
     #expect(bytes(.polish(.egOne(.mini))) == 20 && bytes(.polish(.singleModel(for: .s1Mini))) == 4)
     #expect(bytes(.polish(.singleModel(for: .appleIntelligence))) == nil)
   }
@@ -373,6 +375,8 @@ struct OnboardingRuntimeTests {
     settings.llmProvider = .egOne
     #expect(OnboardingLiveMapping.savedChoices(settings).polish == "eg1.micro")
     #expect(OnboardingLiveMapping.savedChoices(settings).speech == .whisper)
+    settings.selectedSpeechModel = .cohereSmall
+    #expect(OnboardingLiveMapping.savedChoices(settings).speech == .cohereSmall)
     settings.llmProvider = .openAI
     settings.llmModel = "gpt-4o-mini"
     let cloud = OnboardingLiveMapping.savedChoices(settings)
@@ -416,8 +420,8 @@ struct OnboardingRuntimeTests {
   {
     OnboardingDownloadOwners(
       speechDeliveryEnabled: { _ in true }, speechInstalled: { _ in false },
-      writeSelectedBackend: { _ in },
-      selectedBackend: { .parakeet }, requestSpeech: { _ in .accepted }, cancelSpeech: { _ in },
+      writeSelectedModel: { _ in },
+      selectedModel: { .parakeet }, requestSpeech: { _ in .accepted }, cancelSpeech: { _ in },
       clearSpeechBlock: { _ in true }, speechPhase: { world.speechPhase[$0] ?? .notStarted },
       writePolishSelection: { _ in }, polishPhase: { world.polishPhase[$0] ?? .notStarted },
       requestPolish: { _ in true }, cancelPolish: { _ in }, activatePolish: { _ in })

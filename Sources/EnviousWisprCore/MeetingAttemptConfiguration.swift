@@ -54,8 +54,8 @@ public struct MeetingAttemptConfiguration: Sendable, Equatable, Codable {
 }
 
 /// The engine one pass of an attempt runs on, decided before the pass is built (#3973 C3):
-/// the requested engine, or Parakeet with the reason when Whisper was asked for and is
-/// positively unavailable. The whole pass runs on it; engines are never mixed.
+/// the requested engine, or another installed one with the reason when the requested one cannot
+/// be used. The whole pass runs on it; engines are never mixed.
 public struct MeetingEngineResolution: Sendable, Equatable {
   public let engine: MeetingEngineChoice
   public let fallbackReason: MeetingTranscriptFallbackReason?
@@ -73,11 +73,15 @@ public struct MeetingEngineResolution: Sendable, Equatable {
   }
 }
 
-/// Why an attempt ran on another engine than it asked for (#3973 C3 uses it; closed set).
-public enum MeetingTranscriptFallbackReason: String, Sendable, Equatable, Codable {
+/// Why an attempt ran on another engine than it asked for (#3973 C3 uses it; closed set). An
+/// older build cannot decode a value it does not know, so a new case needs a format in
+/// `MeetingRecord.formatVersion(for:)`.
+public enum MeetingTranscriptFallbackReason: String, Sendable, Equatable, Codable, CaseIterable {
   case notDownloaded
   case deliveryDisabled
   case modelUnavailable
+  /// #5414: the model asked for is here, but it does not know the meeting's language.
+  case languageNotSupported
 }
 
 /// What an attempt was resolved to before its first decode: the engine and model it really
@@ -106,10 +110,5 @@ public struct MeetingResolvedAttempt: Sendable, Equatable, Codable {
 
 extension MeetingEngineChoice {
   /// The History row's engine for a transcript this engine wrote.
-  public var backendType: ASRBackendType {
-    switch self {
-    case .parakeet: .parakeet
-    case .whisper: .whisper
-    }
-  }
+  public var backendType: ASRBackendType { modelID.family }
 }

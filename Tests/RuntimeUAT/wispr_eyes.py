@@ -505,7 +505,6 @@ def read(label):
 
 
 _CARD_GROUPS = {
-    "engine": ["Fast", "All Languages"],
     "style": ["Formal", "Standard", "Friendly"],
     # The Appearance page's recording-pill cards. They carry NO visible text, so
     # these keywords match the accessibility label alone — which is also the only
@@ -537,9 +536,9 @@ def _is_selected(el):
 def read_cards(group):
     """Read which card is selected in a card group.
 
-    Groups: 'engine', 'style'.
+    Groups: 'style', 'pill', 'chime'.
     Returns dict of {card_name: selected_bool}.
-    Usage: read_cards('engine')  read_cards('style')
+    Usage: read_cards('style')
     """
     _ensure_connected()
     try:
@@ -549,7 +548,7 @@ def read_cards(group):
             return {}
         results = {}
         # The sidebar is excluded by its SUBTREE, not by geometry: on the German app a
-        # sidebar-region "Schnell" button overwrote the Fast card's state (#3142 5D), and the
+        # sidebar-region "Förmlich" button overwrote the Formal card's state (#3142 5D), and the
         # old "first 200pt of the window" rule was a stand-in for exactly this (#3385).
         ax = _ax()
         side = _sn.sidebar(ax, _app)
@@ -1583,62 +1582,18 @@ def _scan_probes():
         except NavigationError:
             return None
 
-    def parakeet_selected():
-        backend = stored_or_none("selectedBackend")
-        return None if backend is None else backend == "parakeet"
-
-    def summary_only():
-        # #4578: with "Change speech engine" open, every engine card shows its own status row
-        # (an installed Parakeet card says Remove, a removing one says "Removing model..."), so
-        # those words no longer belong to the selected engine's summary. True only while the
-        # panel is closed; None when that cannot be read.
-        open_panel = button(_sn.ENGINE_DISCLOSURE[2])
-        return None if open_panel is None else not open_panel
-
-    def language_section_visible():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
-        if backend == "parakeet": return True
-        if summary_only() is not True: return None
-        # Whisper shows the language rows only once its model is ready, the state that
-        # also shows Remove (`languageSectionIsAvailable`).
-        if button("Remove") or text("Removing model..."): return True
-        if any(button(b) for b in ("Set up model", "Resume", "Try Again")): return False
-        if text("Checking model status..."): return False
-        return None
-
-    def whisper_actions_shown():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
-        if backend == "parakeet": return False
-        if summary_only() is not True: return None
-        # Every Whisper model state offers one action except checking and removing.
-        checking, removing = text("Checking model status..."), text("Removing model...")
-        if checking is None or removing is None: return None
-        return not (checking or removing)
-
-    def whisper_recheck_shown():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
-        if backend == "parakeet": return False
-        if summary_only() is not True: return None
-        # Re-check shows while the model is not downloaded, paused or ready (not removing).
-        if text("Removing model..."): return False
-        if any(button(b) for b in ("Set up model", "Resume", "Remove")): return True
-        if any(button(b) for b in ("Cancel", "Try Again")) or text("Checking model status..."):
-            return False
-        return None
-
-    def parakeet_delivery_actions_shown():
-        backend = stored_or_none("selectedBackend")
-        if backend is None: return None
-        if backend != "parakeet": return False
-        # The delivery row offers an action only while downloading (Cancel), paused (Resume)
-        # or failed (Try Again); preparing and verifying show none.
-        acting = [text(t) for t in ("Downloading speech model...", "Download paused. Resume anytime.",
-                                    "Speech model download failed.")]
-        if None in acting: return None
-        return any(acting)
+    def model_in_use():
+        # The closed SPEECH MODEL card names the saved model (any of its four) and reads "In
+        # use": True. It reads "No model in use": False. Anything else (the list open, another
+        # name, an unreadable setting) cannot be told.
+        if button(_sn.CLOSE_LIST) is not False or button(_sn.BACK_FROM_REMOVE) is not False:
+            return None
+        names = _sn.FAMILY_LABELS.get(stored_or_none("selectedBackend"))
+        in_use, none_in_use = text(_sn.MODEL_IN_USE), text(_sn.NO_MODEL_IN_USE)
+        if names is None or in_use is None or none_in_use is None: return None
+        if none_in_use: return False
+        shown = [text(n) for n in names]
+        return True if in_use and any(shown) else None
 
     def preview_language_shown():
         # The language button is missing while the status is checking, while the build cannot
@@ -1673,16 +1628,6 @@ def _scan_probes():
         if provider == "ollama":
             return text("Server")
         return provider in ("openAI", "gemini", "claude")
-
-    def language_locked():
-        visible = language_section_visible()
-        if visible is not True: return visible
-        try:
-            el = _content_switch("Auto-detect language")
-        except NavigationError:
-            return None
-        state = _switch_state(el) if el is not None else None
-        return {"OFF": True, "ON": False}.get(state)
 
     def multi_input_device():
         try:
@@ -1724,15 +1669,10 @@ def _scan_probes():
         return {"ON": True, "OFF": False}.get(_switch_state(el)) if el is not None else None
 
     return {
-        "language_section_visible": language_section_visible,
-        "whisper_actions_shown": whisper_actions_shown,
-        "whisper_recheck_shown": whisper_recheck_shown,
-        "parakeet_selected": parakeet_selected,
-        "parakeet_delivery_actions_shown": parakeet_delivery_actions_shown,
+        "model_in_use": model_in_use,
         "preview_language_shown": preview_language_shown,
         "model_picker_shown": model_picker_shown,
         "polish_enabled": polish_enabled,
-        "language_locked": language_locked,
         "vad_auto_stop": lambda: stored_or_none("vadAutoStop"),
         "multi_input_device": multi_input_device,
         "universal_engine_built": universal_engine_built,
@@ -2069,12 +2009,9 @@ def _extract_transcript_text(signal, log_state_before, clip_seen=None, lines_acc
     return None
 
 
-# Settings UI labels for the two ASR engines. Source of truth for switch_backend.
-# #3385: they label the engine CARDS behind Dictation Settings > Engine > "Change speech engine".
-_BACKEND_LABELS = {
-    "parakeet": "Fast",
-    "whisper": "All Languages",
-}
+# The engines `switch_backend` writes through the door. The model rows on the Engine page are
+# named in `settings_nav.MODEL_NAMES`.
+_BACKEND_NAMES = ("parakeet", "whisper")
 
 
 def door():
@@ -2095,7 +2032,7 @@ def switch_backend(name, wait=30.0, client=None):
         name: "parakeet" or "whisper".
         wait: seconds to wait for the coordinator to converge on it.
 
-    #3990: writes `selectedBackend` as the Engine card does (`settings.selectedBackend =`,
+    #3990: writes `selectedBackend` as the Engine page does (`settings.selectedBackend =`,
     `SpeechEngineSettingsView`), with no Settings window, then polls `status` until the
     coordinator has converged: selected == active == name, switchPhase idle, not switching.
     That is the switch, not readiness: a cold engine may still load on the first press, and
@@ -2108,8 +2045,8 @@ def switch_backend(name, wait=30.0, client=None):
         switch_backend("whisper")
         test_recording(sentence="...")  # now runs on Whisper
     """
-    if name not in _BACKEND_LABELS:
-        raise ValueError(f"Unknown backend '{name}'. Use one of: {list(_BACKEND_LABELS)}")
+    if name not in _BACKEND_NAMES:
+        raise ValueError(f"Unknown backend '{name}'. Use one of: {list(_BACKEND_NAMES)}")
     client = client or door()
     before = client.values("selectedBackend")["selectedBackend"]
     client.set("selectedBackend", name)
@@ -2141,8 +2078,10 @@ def switch_backend(name, wait=30.0, client=None):
 
 
 def choose_engine(label):
-    """On Dictation Settings > Engine, open the engine choices and select `label`
-    ("Fast" / "All Languages"), proving the summary then names it. Raises on failure."""
+    """On Dictation Settings > Engine, open "Change" in the SPEECH MODEL card and press the row
+    of the model named `label` ("Parakeet Ultra", "Cohere Large", "Cohere Small", "Whisper"),
+    proving the list closed and the card names it. Refuses a row whose action is not "Use"
+    (it never starts a download). Raises on failure."""
     _ensure_connected()
     _sn.choose_engine(_ax(), lambda: _app, label)
     return True
@@ -4030,13 +3969,13 @@ def _self_test():
     # matter as much: a lookup must not start matching words it was never given.
     global _pid, _TABLES, _app
     _saved_pid, _saved_tables, _saved_app = _pid, _TABLES, _app
-    _pid, _TABLES = -1, (-1, [{"Selected": "Ausgewählt", "Fast": "Schnell",
+    _pid, _TABLES = -1, (-1, [{"Selected": "Ausgewählt", "Formal": "Förmlich",
                                "Transcription": "Transkription", "feedback.title": "Feedback senden",
                                "Open %@": "%@ öffnen", "Go back to %@": "Zurück zu %@"}])
     _de_tree = _el("AXApplication", children=[_el("AXWindow", children=[
         _el("AXButton", title="Transkription"),
-        _el("AXButton", value="Ausgewählt", desc="Schnell"),
-        _el("AXButton", value="", desc="Alle Sprachen"),
+        _el("AXButton", value="Ausgewählt", desc="Förmlich"),
+        _el("AXButton", value="", desc="Standard"),
     ])])
     globals()["get_attr"] = lambda el, a: el.get(a) if isinstance(el, dict) else None
     globals()["_iter_children_with_menubars"] = \
@@ -4049,27 +3988,27 @@ def _self_test():
         ("NEGATIVE CONTROL: an empty value is not selected",
          _is_selected(_de_tree["AXChildren"][0]["AXChildren"][2]), False),
         ("NEGATIVE CONTROL: a name the table does not translate is not found",
-         _find_match(_de_tree, "All Languages", "AXButton", exact=True) is not None, False),
+         _find_match(_de_tree, "Appearance", "AXButton", exact=True) is not None, False),
         ("stable-key Feedback matches its translated caption",
          _ui_terms("Send feedback"), ["Send feedback", "Feedback senden"]),
         ("English still matches alongside the translation",
-         _ui_terms("Fast"), ["Fast", "Schnell"]),
+         _ui_terms("Formal"), ["Formal", "Förmlich"]),
         ("the Open menu label includes the app name",
          _ui_terms("Open EnviousWispr"), ["Open EnviousWispr", "EnviousWispr öffnen"]),
         ("the provider button preserves its provider placeholder",
          _ui_terms("Go back to %@"), ["Go back to %@", "Zurück zu %@"]),
-        ("a card is named by its whole label", _names_card("Schnell", "Schnell"), True),
+        ("a card is named by its whole label", _names_card("Förmlich", "Förmlich"), True),
         ("a pill card's 'Name. Summary' label names it",
          _names_card("Kapsel. Eine kleine Kapsel.", "Kapsel"), True),
-        ("NEGATIVE CONTROL: German prose containing 'fast' is not the Fast card",
-         _names_card("Fast immer bereit", "Fast"), False),
+        ("NEGATIVE CONTROL: German prose starting with 'formal' is not the Formal card",
+         _names_card("Formal gesehen richtig", "Formal"), False),
     ]
     _app = _de_tree  # wait_for's search reads the connected app
     de_cases += [
         ("wait_for's search finds the German text for an English name",
          _text_visible("Transcription"), True),
         ("NEGATIVE CONTROL: wait_for's search does not find an untranslated absent name",
-         _text_visible("All Languages"), False),
+         _text_visible("Appearance"), False),
     ]
     try:
         for why, got, want in de_cases:
@@ -4151,23 +4090,23 @@ def _self_test():
     # read_cards reads the CONTENT only: a sidebar button named like a card is ignored.
     _pid_saved, _tables_saved, _app_saved = _pid, _TABLES, _app
     sidebar_rows = [_el("AXButton", desc=p, value="Not selected") for p in _sn.SIDEBAR_LABELS]
-    sidebar_rows.append(_el("AXButton", desc="Fast", value="Selected"))   # the decoy
+    sidebar_rows.append(_el("AXButton", desc="Formal", value="Selected"))   # the decoy
     _app = _el("AXApplication", children=[_el("AXWindow", children=[
         _el("AXGroup", children=sidebar_rows),
-        _el("AXGroup", children=[_el("AXButton", desc="Fast", value="Not selected"),
-                                 _el("AXButton", desc="All Languages", value="Selected")])])])
+        _el("AXGroup", children=[_el("AXButton", desc="Formal", value="Not selected"),
+                                 _el("AXButton", desc="Standard", value="Selected")])])])
     _pid, _TABLES = -1, (-1, [])
     globals()["get_attr"] = lambda el, a: el.get(a) if isinstance(el, dict) else None
     globals()["_iter_children_with_menubars"] = \
         lambda el: (el.get("AXChildren") or []) if isinstance(el, dict) else []
     try:
-        got = read_cards("engine")
+        got = read_cards("style")
     finally:
         globals()["get_attr"] = _real_get_attr
         globals()["_iter_children_with_menubars"] = _real_iter
         _pid, _TABLES, _app = _pid_saved, _tables_saved, _app_saved
     why = "read_cards ignores a sidebar button named like a card"
-    if got != {"Fast": False, "All Languages": True}:
+    if got != {"Formal": False, "Standard": True}:
         failures.append(f"3385: {why}: got {got!r}")
     else:
         print(f"  ok      {why}")
@@ -4387,29 +4326,23 @@ def _self_test():
     prof = lambda n: {"SPAudioDataType": [{"_items": [{"_name": "Scarlett 2i2",
                                                        "coreaudio_device_input": n}]}]}
     WK, PK = {"selectedBackend": "whisper"}, {"selectedBackend": "parakeet"}
+    CL = {"selectedBackend": "cohere-large"}
     probe_rows = [
-        ("parakeet_selected", (), PK, None, None, True),
-        ("parakeet_selected", (), WK, None, None, False),
-        ("parakeet_selected", (), None, None, None, None),
-        ("language_section_visible", (), PK, None, None, True),
-        ("language_section_visible", (btn("Remove"),), WK, None, None, True),
-        ("language_section_visible", (btn("Set up model"),), WK, None, None, False),
-        ("language_section_visible", (), None, None, None, None),
-        # #4578: Whisper selected but missing, Change open: the Remove is the Parakeet card's.
-        ("language_section_visible", (btn("Keep current engine"), btn("Remove")), WK, None, None, None),
-        ("whisper_actions_shown", (btn("Keep current engine"), txt("Removing model...")), WK, None, None, None),
-        ("whisper_recheck_shown", (btn("Keep current engine"), btn("Remove")), WK, None, None, None),
-        ("whisper_recheck_shown", (btn("Remove"),), WK, None, None, True),
-        ("whisper_actions_shown", (), PK, None, None, False),
-        ("whisper_actions_shown", (btn("Set up model"),), WK, None, None, True),
-        ("whisper_actions_shown", (txt("Checking model status..."),), WK, None, None, False),
-        ("whisper_actions_shown", (), None, None, None, None),
-        ("whisper_recheck_shown", (btn("Resume"),), WK, None, None, True),
-        ("whisper_recheck_shown", (btn("Cancel"),), WK, None, None, False),
-        ("whisper_recheck_shown", (), WK, None, None, None),
-        ("language_locked", (sw("Auto-detect language", "Off"),), PK, None, None, True),
-        ("language_locked", (sw("Auto-detect language", "On"),), PK, None, None, False),
-        ("language_locked", (), PK, None, None, None),
+        # The closed SPEECH MODEL card names the saved model and says "In use" (all four models),
+        # or says "No model in use"; an open list, another name or an unreadable pick cannot be told.
+        ("model_in_use", (txt("Parakeet Ultra"), txt("In use")), {"selectedBackend": "parakeet"}, None, None, True),
+        ("model_in_use", (txt("Parakeet v3"), txt("In use")), {"selectedBackend": "parakeet"}, None, None, True),
+        ("model_in_use", (txt("Whisper"), txt("In use")), {"selectedBackend": "whisper"}, None, None, True),
+        ("model_in_use", (txt("Cohere Large"), txt("In use")), {"selectedBackend": "cohere-large"}, None, None, True),
+        ("model_in_use", (txt("Cohere Small"), txt("In use")), {"selectedBackend": "cohere-small"}, None, None, True),
+        ("model_in_use", (txt("No model in use"),), WK, None, None, False),
+        ("model_in_use", (txt("No model in use"),), CL, None, None, False),
+        ("model_in_use", (txt("Whisper"), txt("In use")), PK, None, None, None),
+        ("model_in_use", (txt("Cohere Small"), txt("In use")), CL, None, None, None),
+        ("model_in_use", (txt("Cohere Large"), txt("In use"), btn("Close")), CL, None, None, None),
+        ("model_in_use", (txt("Parakeet Ultra"), txt("In use"), btn("Back")), PK, None, None, None),
+        ("model_in_use", (txt("Parakeet Ultra"),), PK, None, None, None),
+        ("model_in_use", (txt("Parakeet Ultra"), txt("In use")), None, None, None, None),
         ("vad_auto_stop", (), {"vadAutoStop": True}, None, None, True),
         ("vad_auto_stop", (), {"vadAutoStop": False}, None, None, False),
         ("vad_auto_stop", (), None, None, None, None),
@@ -4439,11 +4372,6 @@ def _self_test():
         ("debug_mode_on", (sw("Enable debug mode", 1),), {}, None, None, True),
         ("debug_mode_on", (sw("Enable debug mode", 0),), {}, None, None, False),
         ("debug_mode_on", (), {}, None, None, None),
-        ("parakeet_delivery_actions_shown", (txt("Downloading speech model..."),), PK, None, None,
-         True),
-        ("parakeet_delivery_actions_shown", (txt("Verifying download..."),), PK, None, None, False),
-        ("parakeet_delivery_actions_shown", (), WK, None, None, False),
-        ("parakeet_delivery_actions_shown", (), None, None, None, None),
         ("preview_language_shown", (txt("Checking"),), {"livePreviewEngine": "universal"}, None,
          None, False),
         ("preview_language_shown", (), {"livePreviewEngine": "universal"}, None, None, True),

@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "cs",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "přepis schůzek pomocí modelu Parakeet Ultra",
+      "nejrychlejší model pro přepis schůzek"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "cs",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "přepis schůzek pomocí Cohere Large",
+      "nejpřesnější model pro přepis schůzek"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "cs",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "jak nastavit Cohere Small pro přepis schůzek",
+      "nejmenší model pro přepis schůzek"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "cs",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "použít Whisper pro přepis schůzek",
+      "který model umí přepisovat schůzky v nejvíc jazycích"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "cs",
+    "title": "změnit",
+    "words": [],
+    "phrases": [
+      "otevřít výběr modelu pro přepis po skončení schůzky v EnviousMeet"
+    ]
+  }
+}

@@ -65,6 +65,9 @@ struct LanguageLockOptionsTests {
       LanguageLockOptions.effectiveLanguageMode(.locked("ja"), for: .whisper) == .locked("ja"))
     #expect(LanguageLockOptions.effectiveLanguageMode(.auto, for: .parakeet) == .auto)
     #expect(LanguageLockOptions.effectiveLanguageMode(.auto, for: .whisper) == .auto)
+    // #5414: Cohere knows Japanese and not Russian.
+    #expect(LanguageLockOptions.effectiveLanguageMode(.locked("ja"), for: .cohere) == .locked("ja"))
+    #expect(LanguageLockOptions.effectiveLanguageMode(.locked("ru"), for: .cohere) == .auto)
     // English UK stores the plain "en" lock, so the fast engine must honour it.
     #expect(LanguageLockOptions.isLockHonoured("en", by: .parakeet))
   }
@@ -73,17 +76,22 @@ struct LanguageLockOptionsTests {
   /// recording freeze must use one membership rule, or the sentence can lie again.
   @Test("The Settings lock warning reads the shared membership rule", .tags(.driftGuard))
   func settingsWarningUsesTheOwner() throws {
-    let view = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent(
-        "Sources/EnviousWisprAppKit/Views/Settings/SpeechEngineSettingsView.swift")
-    let code = try String(contentsOf: view, encoding: .utf8)
-      .split(separator: "\n", omittingEmptySubsequences: false)
-      .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-      .joined(separator: "\n")
-    #expect(code.contains("LanguageLockOptions.isLockHonoured(code, in: lockableLanguageCodes)"))
-    #expect(!code.contains(".contains(code)"), "a second copy of the membership rule")
+    let settings = RepoRoot.url.appending(path: "Sources/EnviousWisprAppKit/Views/Settings")
+    func code(_ file: String) throws -> String {
+      try String(contentsOf: settings.appending(path: file), encoding: .utf8)
+        .split(separator: "\n", omittingEmptySubsequences: false)
+        .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        .joined(separator: "\n")
+    }
+    // The page asks `LanguageLockOptions.knows`, and that asks the shared rule.
+    #expect(try code("SpeechModelPage.swift").contains("LanguageLockOptions.knows("))
+    let owner = try code("LanguageLockOptions.swift")
+    #expect(owner.contains("isLockHonoured(code, in: lockableCodes(forModel: model))"))
+    for file in ["SpeechModelPage.swift", "SpeechEngineSettingsView.swift"] {
+      let text = try code(file)
+      #expect(!text.contains(".contains(code)"), "a second copy of the rule in \(file)")
+      #expect(!text.contains(".contains(language)"), "a second copy of the rule in \(file)")
+    }
   }
 
   /// `nil` lockable codes mean "no restriction", so every code is honoured.

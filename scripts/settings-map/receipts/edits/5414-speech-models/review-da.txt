@@ -1,0 +1,110 @@
+{
+  "transcriptionEngine": {
+    "language": "da",
+    "title": "Model til diktering",
+    "words": [
+      "dikteringsmodel",
+      "talemodel",
+      "transskriptionsmotor"
+    ],
+    "phrases": [
+      "hvilken model bruger appen til min diktering",
+      "vis alle modeller til diktering"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "da",
+    "title": "Parakeet Ultra",
+    "words": [
+      "hurtigste dikteringsmodel",
+      "Apple Neural Engine"
+    ],
+    "phrases": [
+      "brug Parakeet til min diktering",
+      "vælg dikteringsmodellen der bruger Apple Neural Engine",
+      "hvilken dikteringsmodel er hurtigst"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "da",
+    "title": "Cohere Large",
+    "words": [
+      "præcision"
+    ],
+    "phrases": [
+      "mest præcise model til diktering",
+      "brug Cohere Large til diktering"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "da",
+    "title": "Cohere Small",
+    "words": [
+      "mindste model"
+    ],
+    "phrases": [
+      "vælg Cohere Small til diktering",
+      "hvilken dikteringsmodel fylder mindst"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "da",
+    "title": "Whisper",
+    "words": [
+      "flest sprog",
+      "99 sprog"
+    ],
+    "phrases": [
+      "brug Whisper til min diktering",
+      "hvilken dikteringsmodel understøtter flest sprog"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "da",
+    "title": "Luk",
+    "words": [
+      "behold dikteringsmodel"
+    ],
+    "phrases": [
+      "behold den dikteringsmodel jeg bruger nu"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "da",
+    "title": "Fjern en model",
+    "words": [
+      "slet dikteringsmodel"
+    ],
+    "phrases": [
+      "hvordan sletter jeg en model til talegenkendelse",
+      "frigør plads ved at slette en downloadet dikteringsmodel"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "da",
+    "title": "Indstillinger for den aktive dikteringsmodel",
+    "words": [
+      "modelindstillinger"
+    ],
+    "phrases": [
+      "vis indstillingerne for den dikteringsmodel jeg bruger nu"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "da",
+    "title": "Sprog",
+    "words": [
+      "fast sprog",
+      "låst sprog",
+      "dikteringssprog",
+      "sproggenkendelse",
+      "autodetect",
+      "automatisk sprogvalg"
+    ],
+    "phrases": [
+      "brug altid det samme sprog til diktering og livevisning",
+      "stop med at gætte hvilket sprog jeg taler",
+      "find automatisk ud af hvilket sprog jeg taler"
+    ]
+  }
+}

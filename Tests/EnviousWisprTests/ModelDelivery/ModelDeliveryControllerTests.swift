@@ -210,6 +210,33 @@ import Testing
     #expect(!log.names.contains(where: { $0.hasPrefix("failed") }), "no failure event either")
   }
 
+  /// #5414: an app update that changes a manifest must not make a Cohere user download again, and
+  /// launch must not bring back a model whose removal was cut short.
+  @Test func launchReadmitsAnOldMarkerButNeverAnUnmarkedCache() async throws {
+    let registration = try makeRegistration(files: ManifestFixture.smallFiles)
+    try seedValidCache(registration)
+    let unmarked = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    #expect(await unmarked.readmitMarkedCache(registration) == false)
+    #expect(await unmarked.isAdmitted(registration) == false)
+    #expect(await unmarked.admitIfComplete(registration))
+
+    let marker = registration.metadataDirectory.appendingPathComponent(
+      "\(registration.manifest.identity.cacheKey).admission.json")
+    var object = try #require(
+      JSONSerialization.jsonObject(with: Data(contentsOf: marker)) as? [String: Any])
+    object["manifestDigest"] = String(repeating: "0", count: 64)
+    try JSONSerialization.data(withJSONObject: object).write(to: marker)
+    let updated = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    let log = EventLog()
+    await updated.addEventObserver { _, event in log.append(event) }
+    #expect(await updated.isAdmitted(registration) == false)
+    #expect(await updated.readmitMarkedCache(registration))
+    #expect(await updated.isAdmitted(registration))
+    #expect(log.names == ["admitted_no_fetch:adopted_in_place"])
+  }
+
   @Test func markerFastPathSkipsRevalidation() async throws {
     let registration = try makeRegistration(files: ManifestFixture.smallFiles)
     try seedValidCache(registration)
@@ -797,6 +824,98 @@ import Testing
     }
     #expect(FileManager.default.fileExists(atPath: live.installDirectory.path))
     await gate.endUse(gateKey(live))
+  }
+
+  /// #5414: the two Cohere sizes, from their real bundled manifests, each in its own install
+  /// folder under one shared `Models` and one shared metadata folder, as `ModelDeliveryHome`
+  /// registers them.
+  private func cohereRegistrations() throws -> (
+    large: DeliveryRegistration, small: DeliveryRegistration
+  ) {
+    let root = TestTemporaryDirectory.url
+      .appendingPathComponent("cohere-\(UUID().uuidString)", isDirectory: true)
+    let metadata = root.appendingPathComponent("ModelDelivery", isDirectory: true)
+    func make(_ resource: String, _ folder: String) throws -> DeliveryRegistration {
+      let data = try Data(
+        contentsOf: ParakeetShippedManifestTests.repoRoot.appendingPathComponent(
+          "Sources/EnviousWispr/Resources/\(resource).json"))
+      let install = root.appendingPathComponent("Models/\(folder)", isDirectory: true)
+      try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
+      try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
+      let registration = DeliveryRegistration(
+        manifest: try DeliveryManifest.load(from: data), installDirectory: install,
+        metadataDirectory: metadata)
+      // Stand-in bytes under the manifest's real file name; Remove deletes by component
+      // root and never reads the content.
+      for file in registration.manifest.files {
+        try Data("x".utf8).write(to: install.appendingPathComponent(file.resolvedInstallPath))
+      }
+      return registration
+    }
+    return (
+      try make("cohere-large-delivery-manifest", "cohere-large-gguf"),
+      try make("cohere-small-delivery-manifest", "cohere-small-gguf")
+    )
+  }
+
+  @Test(
+    "removing one Cohere size leaves the other installed", .timeLimit(.minutes(1)))
+  func removingOneCohereSizeLeavesTheOther() async throws {
+    let (large, small) = try cohereRegistrations()
+    #expect(large.installDirectory != small.installDirectory)
+    let controller = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    let largeFile = large.installDirectory.appendingPathComponent(
+      try #require(large.manifest.files.first).path)
+    let smallFile = small.installDirectory.appendingPathComponent(
+      try #require(small.manifest.files.first).path)
+
+    #expect(await controller.remove(large) == .removed)
+    #expect(!FileManager.default.fileExists(atPath: largeFile.path))
+    #expect(FileManager.default.fileExists(atPath: smallFile.path), "Large's Remove deleted Small")
+
+    #expect(await controller.remove(small) == .removed)
+    #expect(!FileManager.default.fileExists(atPath: smallFile.path))
+  }
+
+  @Test(
+    "Remove of a Cohere size waits while it is in use, and only that size's use blocks it",
+    .timeLimit(.minutes(1)))
+  func cohereRemoveWaitsWhileInUse() async throws {
+    let (large, small) = try cohereRegistrations()
+    let controller = ModelDeliveryController(
+      defaults: testDefaults(), availableDiskBytes: { _ in .max })
+    let gate = controller.meetingModelUseGate
+    let largeFile = large.installDirectory.appendingPathComponent(
+      try #require(large.manifest.files.first).path)
+    let smallFile = small.installDirectory.appendingPathComponent(
+      try #require(small.manifest.files.first).path)
+
+    // Small in use: Large's Remove is not held back by it.
+    try await gate.beginUse(gateKey(small))
+    let largeRemoval = Task { await controller.remove(large) }
+    #expect(try await BoundedWait.result(of: largeRemoval, deadline: .seconds(5)).get() == .removed)
+    #expect(!FileManager.default.fileExists(atPath: largeFile.path))
+
+    // Small's own use holds Small's Remove back until it ends.
+    let removal = Task { await controller.remove(small) }
+    let asked = await withDeadline(seconds: 5) {
+      await gate.waitForMutationRequest()
+      return true
+    }
+    guard asked == true else {
+      await gate.endUse(gateKey(small))
+      removal.cancel()
+      _ = await removal.value
+      Issue.record("Cohere Remove did not ask the use gate before deleting")
+      return
+    }
+    #expect(
+      FileManager.default.fileExists(atPath: smallFile.path),
+      "nothing is deleted while the model is in use")
+    await gate.endUse(gateKey(small))
+    #expect(try await BoundedWait.result(of: removal, deadline: .seconds(5)).get() == .removed)
+    #expect(!FileManager.default.fileExists(atPath: smallFile.path))
   }
 
   private func gateKey(_ registration: DeliveryRegistration) -> String {

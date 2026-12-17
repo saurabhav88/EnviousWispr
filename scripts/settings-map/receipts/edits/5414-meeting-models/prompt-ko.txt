@@ -1,0 +1,202 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "ko".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "ko":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "ko" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "ko" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "ko",
+  "title": "Parakeet",
+  "words": [],
+  "phrases": [
+   "회의 후 녹취록 작성에 Parakeet 사용"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "ko",
+  "title": "Cohere Large",
+  "words": [],
+  "phrases": [
+   "Cohere Large로 회의 녹음 텍스트로 변환"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "ko",
+  "title": "Cohere Small",
+  "words": [],
+  "phrases": [
+   "회의가 끝난 뒤 Cohere Small로 텍스트 변환"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "ko",
+  "title": "Whisper Large v3 Turbo",
+  "words": [],
+  "phrases": [
+   "회의 전사에 Whisper 사용"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "ko",
+  "title": "회의 녹취록 엔진 변경",
+  "words": [],
+  "phrases": [
+   "회의 후 전체 녹취록을 작성할 엔진 선택 카드 열기"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "ko", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "ko",
+  "title": "Apple",
+  "words": [],
+  "phrases": [
+   "회의 녹취록용 Apple 음성 인식 엔진 출시 예정"
+  ]
+ }
+}
+
+Sibling blocks in "ko" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "ko",
+  "title": "전사 모델",
+  "words": [
+   "회의 녹취록 엔진"
+  ],
+  "phrases": [
+   "회의 녹취록 모델 바꾸기",
+   "회의 후 전체 녹취록을 만드는 모델 선택"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "ko",
+  "title": "전사 언어",
+  "words": [
+   "녹취록"
+  ],
+  "phrases": [
+   "회의 녹취록 언어 바꾸기",
+   "회의 후 작성되는 전체 녹취록의 언어",
+   "회의 녹취록 언어 자동으로 인식하기",
+   "회의 후 녹취록 언어 자동 감지 끄기"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "ko",
+  "title": "EnviousMeet 실시간 미리보기",
+  "words": [
+   "회의 실시간 텍스트"
+  ],
+  "phrases": [
+   "회의 실시간 미리보기 엔진 설정",
+   "회의 중 표시되는 텍스트의 엔진과 언어 설정"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "ko",
+  "title": "EnviousMeet 실시간 미리보기 엔진 변경",
+  "words": [],
+  "phrases": [
+   "회의 실시간 미리보기 엔진 선택 창 열기"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "ko",
+  "title": "요약 엔진 변경",
+  "words": [],
+  "phrases": [
+   "회의 요약 엔진 바꾸기",
+   "다른 회의 요약 엔진 고르기"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "ko",
+  "title": "음성 모델",
+  "words": [
+   "받아쓰기 엔진",
+   "받아쓰기 모델"
+  ],
+  "phrases": [
+   "지금 어떤 받아쓰기 모델을 쓰고 있는지 확인하기",
+   "받아쓰기에 쓸 수 있는 음성 모델 목록 보기"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "ko",
+  "title": "받아쓰기 엔진 변경",
+  "words": [
+   "받아쓰기 모델 변경"
+  ],
+  "phrases": [
+   "받아쓰기 모델을 다른 걸로 바꾸기"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "ko",
+  "title": "Parakeet Ultra",
+  "words": [
+   "Parakeet 받아쓰기",
+   "ANE 받아쓰기"
+  ],
+  "phrases": [
+   "가장 빠른 받아쓰기 모델",
+   "Parakeet으로 받아쓰기",
+   "애플 뉴럴 엔진으로 받아쓰기"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "ko",
+  "title": "Cohere Large",
+  "words": [
+   "인식 정확도"
+  ],
+  "phrases": [
+   "받아쓰기 정확도가 가장 높은 모델",
+   "받아쓰기 모델을 Cohere Large로 바꾸기"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "ko",
+  "title": "Cohere Small",
+  "words": [
+   "최소형 모델"
+  ],
+  "phrases": [
+   "음성 입력에 Cohere Small 쓰기",
+   "받아쓰기 모델 중에 다운로드 용량이 제일 작은 건 뭐야"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "ko",
+  "title": "Whisper",
+  "words": [
+   "Whisper 받아쓰기",
+   "99개 언어",
+   "Turbo 받아쓰기",
+   "GPU 받아쓰기",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "가장 많은 언어를 지원하는 받아쓰기 모델"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "ko", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

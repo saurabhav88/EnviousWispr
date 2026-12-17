@@ -1,0 +1,106 @@
+{
+  "transcriptionEngine": {
+    "language": "ro",
+    "title": "Model vocal",
+    "words": [
+      "modele de dictare",
+      "motor de transcriere"
+    ],
+    "phrases": [
+      "unde văd lista modelelor de dictare"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "ro",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE dictare"
+    ],
+    "phrases": [
+      "folosește Parakeet pentru dictare",
+      "alege modelul de dictare care folosește Apple Neural Engine",
+      "care e cel mai rapid model de dictare"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "ro",
+    "title": "Cohere Large",
+    "words": [
+      "precizie"
+    ],
+    "phrases": [
+      "cel mai precis model pentru dictare",
+      "alege Cohere Large pentru dictare"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "ro",
+    "title": "Cohere Small",
+    "words": [
+      "cel mai mic model"
+    ],
+    "phrases": [
+      "cum aleg Cohere Small pentru dictare",
+      "ce model de dictare descarcă cele mai puține date"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "ro",
+    "title": "Whisper",
+    "words": [
+      "cele mai multe limbi",
+      "99 de limbi"
+    ],
+    "phrases": [
+      "folosește Whisper pentru dictare",
+      "care e modelul de dictare care știe cele mai multe limbi"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "ro",
+    "title": "Închide",
+    "words": [
+      "păstrează modelul de dictare"
+    ],
+    "phrases": [
+      "lasă modelul de dictare neschimbat",
+      "închide lista și păstrează modelul de dictare actual"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "ro",
+    "title": "Elimină un model",
+    "words": [
+      "ștergere model de dictare"
+    ],
+    "phrases": [
+      "cum șterg un model de dictare",
+      "cum eliberez spațiu pe Mac ștergând un model de dictare descărcat"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "ro",
+    "title": "Setările modelului vocal actual",
+    "words": [
+      "opțiuni model de dictare"
+    ],
+    "phrases": [
+      "arată opțiunile modelului de dictare pe care îl folosesc"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "ro",
+    "title": "Limbă",
+    "words": [
+      "limbă fixă",
+      "limbă dictare",
+      "autodetectare",
+      "detectare limbă"
+    ],
+    "phrases": [
+      "folosește mereu aceeași limbă pentru dictare și previzualizare",
+      "recunoaște automat limba în care vorbesc",
+      "nu vreau să aleg manual limba dictării"
+    ]
+  }
+}

@@ -1,0 +1,228 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "mt".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "mt":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "mt" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "mt" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "mt",
+  "title": "Magna tat-traskrizzjoni",
+  "words": [
+   "mudell tad-dettatura",
+   "traskrizzjoni tad-dettatura"
+  ],
+  "phrases": [
+   "fejn nagħżel il-mudell li jibdel id-dettatura f'test"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "mt",
+  "title": "Mgħaġġla",
+  "words": [
+   "Parakeet dettatura",
+   "ANE dettatura",
+   "dettatura Ewropea"
+  ],
+  "phrases": [
+   "uża Parakeet għad-dettatura",
+   "agħżel il-mudell tad-dettatura li juża l-Apple Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "mt",
+  "title": "Cohere Large",
+  "words": [
+   "preċiżjoni"
+  ],
+  "phrases": [
+   "l-aktar mudell preċiż għad-dettatura",
+   "agħżel Cohere Large għad-dettatura"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "mt",
+  "title": "Cohere Small",
+  "words": [
+   "l-iżgħar mudell"
+  ],
+  "phrases": [
+   "kif nagħżel Cohere Small għad-dettatura",
+   "liema hu l-iżgħar mudell għad-dettatura"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "mt",
+  "title": "Il-lingwi kollha",
+  "words": [
+   "Whisper dettatura",
+   "Turbo dettatura",
+   "GPU dettatura",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "uża Whisper għad-dettatura",
+   "agħżel mudell tad-dettatura għal awdjo diffiċli"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "mt",
+  "title": "Żomm il-magna attwali",
+  "words": [
+   "żomm magna tad-dettatura"
+  ],
+  "phrases": [
+   "ħalli l-mudell tad-dettatura kif inhu"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "mt",
+  "title": "neħħi mudell",
+  "words": [
+   "ħassar mudell"
+  ],
+  "phrases": [
+   "kif inħassar mudell tad-dettatura"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "mt",
+  "title": "Magna attwali · Parakeet",
+  "words": [
+   "magna attwali",
+   "magna attiva"
+  ],
+  "phrases": [
+   "urini l-għażliet tal-magna tad-dettatura li qed nuża"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "mt",
+  "title": "Lingwa fissa tad-dettatura",
+  "words": [
+   "lingwa fissa",
+   "lingwa tad-dettatura"
+  ],
+  "phrases": [
+   "dejjem uża l-istess lingwa għad-dettatura u l-preview",
+   "tieqaf taqta' liema lingwa qed nitkellem"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "mt", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "mt",
+  "title": "Agħraf il-lingwa awtomatikament",
+  "words": [
+   "autodetect",
+   "għarfien tal-lingwa",
+   "lingwa awtomatika"
+  ],
+  "phrases": [
+   "agħraf awtomatikament b'liema lingwa qed nitkellem"
+  ]
+ }
+}
+
+Sibling blocks in "mt" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "mt",
+  "title": "Ibdel il-magna tad-dettatura",
+  "words": [
+   "ibdel magna tad-dettatura"
+  ],
+  "phrases": [
+   "aqleb għal mudell ieħor tad-dettatura"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "mt",
+  "title": "Traskrizzjoni aktar mgħaġġla",
+  "words": [
+   "latenza",
+   "ipproċessar bikri",
+   "traskrizzjoni mgħaġġla"
+  ],
+  "phrases": [
+   "ibda t-traskrizzjoni waqt li għadni qed nirreġistra",
+   "naqqas l-istennija għat-test lest tad-dettatura"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "mt",
+  "title": "Magna tad-dettatura",
+  "words": [
+   "tab tal-magna",
+   "paġna tal-magna"
+  ],
+  "phrases": [
+   "iftaħ it-tab tal-magna tad-dettatura"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "mt",
+  "title": "Universali",
+  "words": [
+   "Universal preview",
+   "270 MB",
+   "preview macOS 14"
+  ],
+  "phrases": [
+   "agħżel Universal għall-preview dirett b'aktar lingwi"
+  ]
+ },
+ "appLanguage": {
+  "language": "mt",
+  "title": "Lingwa tal-app",
+  "words": [
+   "lingwa tal-menus",
+   "traduzzjoni",
+   "lokalizzazzjoni"
+  ],
+  "phrases": [
+   "ibdel il-lingwa tal-menus u tas-settings tal-app"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "mt",
+  "title": "Irrisettja s-suġġerimenti tal-lingwa",
+  "words": [
+   "irrisettja suġġerimenti"
+  ],
+  "phrases": [
+   "erġa' ħalli l-app tissuġġerixxi li nżomm il-lingwa li tagħraf"
+  ]
+ },
+ "livePreview.language": {
+  "language": "mt",
+  "title": "Ibdel il-lingwa mill-preview",
+  "words": [
+   "ibdel lingwa tal-preview"
+  ],
+  "phrases": [
+   "ibdel il-lingwa tad-dettatura u tal-preview mit-tab tal-preview dirett"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "mt", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

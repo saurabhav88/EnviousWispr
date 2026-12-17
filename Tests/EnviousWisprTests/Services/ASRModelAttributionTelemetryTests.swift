@@ -145,4 +145,81 @@ struct ASRModelAttributionPropertiesTests {
       }
     }
   }
+
+  /// #5414: the speech model and the incomplete reason ride the completed row, and the engine
+  /// switch failure row says whether the old model came back. When this fails, a reader grouping by
+  /// `speech_model` loses rows, or every older row gains a key it never had.
+  @MainActor
+  @Suite("Cohere keys on the completed row (#5414)", .serialized, .tags(.observabilityContract))
+  struct CohereDictationRowKeysTests {
+    final class Box: @unchecked Sendable {
+      var events: [CapturedTelemetryEvent] = []
+    }
+
+    static let take = "D3B6682C-A4F7-47DB-A6D9-F6B0283DD651"
+
+    func capture(speechModel: String?, asrIncomplete: String?, switchedBack: Bool?)
+      -> [String: CapturedTelemetryEvent]
+    {
+      let box = Box()
+      let service = TelemetryService.shared
+      let previous = service.testEventHook
+      service.testEventHook = { box.events.append($0) }
+      defer { service.testEventHook = previous }
+      service.dictationCompleted(
+        result: "success", inputMode: "ptt", asrBackend: "cohere", model: nil,
+        llmProvider: nil, fillerRemoval: false, targetApp: nil, pasteResult: nil,
+        e2eSeconds: 1, asrSeconds: nil, llmSeconds: nil, takeID: Self.take,
+        speechModel: speechModel, asrIncomplete: asrIncomplete)
+      service.engineSwitchFailed(engine: "cohere", reason: "load_failed", switchedBack: switchedBack)
+      return Dictionary(
+        box.events.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    @Test("the completed row carries the model and the incomplete reason when given")
+    func rowsCarryTheValues() {
+      let events = capture(
+        speechModel: "cohere-small", asrIncomplete: "repeated", switchedBack: true)
+      let completed = events["dictation.completed"]
+      #expect(completed?.stringProps["speech_model"] == "cohere-small")
+      #expect(completed?.stringProps["asr_incomplete"] == "repeated")
+      #expect(events["engine.switch_failed"]?.boolProps["switched_back"] == true)
+    }
+
+    @Test("a nil value sends no new key, so older rows are unchanged")
+    func nilSendsNothing() {
+      let events = capture(speechModel: nil, asrIncomplete: nil, switchedBack: nil)
+      let completed = events["dictation.completed"]
+      #expect(completed != nil)
+      let keys = Set((completed?.stringProps ?? [:]).keys)
+        .union((completed?.boolProps ?? [:]).keys)
+      #expect(!keys.contains("speech_model") && !keys.contains("asr_incomplete"))
+      #expect(events["engine.switch_failed"]?.boolProps.isEmpty == true)
+      #expect(
+        events["engine.switch_failed"]?.stringProps == ["engine": "cohere", "reason": "load_failed"])
+    }
+    @Test("reportDictationCompleted passes the model and incomplete reason to the emitted row")
+    func reportDictationCompletedPassesValues() {
+      func completedRow(speechModel: String?, asrIncomplete: String?) -> CapturedTelemetryEvent? {
+        let box = Box()
+        let service = TelemetryService.shared
+        let previous = service.testEventHook
+        service.testEventHook = { box.events.append($0) }
+        defer { service.testEventHook = previous }
+        service.reportDictationCompleted(
+          transcript: EnviousWisprCore.Transcript(
+            text: "hello there", metrics: ExecutionMetrics(e2eSeconds: 1.0)),
+          inputMode: "ptt", model: nil, takeID: Self.take,
+          speechModel: speechModel, asrIncomplete: asrIncomplete)
+        return box.events.first { $0.name == "dictation.completed" }
+      }
+      let given = completedRow(speechModel: "cohere-large", asrIncomplete: "cut_short")
+      #expect(given?.stringProps["speech_model"] == "cohere-large")
+      #expect(given?.stringProps["asr_incomplete"] == "cut_short")
+      let none = completedRow(speechModel: nil, asrIncomplete: nil)
+      #expect(none != nil)
+      #expect(none?.stringProps["speech_model"] == nil)
+      #expect(none?.stringProps["asr_incomplete"] == nil)
+    }
+  }
 #endif

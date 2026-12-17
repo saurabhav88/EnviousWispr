@@ -4,7 +4,9 @@ import Foundation
 /// The ordered decision tables first-run Setup recommends from (#4528 plan §3.2), schema 1.
 ///
 /// Data, not code: a new Mac memory tier, a threshold or a re-ranking of models the app already
-/// ships is an edit to `setup-rules.json`. A new model identity also needs the app's compiled
+/// ships is an edit to `setup-rules-2.json` (the file apps from #5414 on read; apps before it
+/// read `setup-rules.json` at its own address, which stays as it was). A new model identity also
+/// needs the app's compiled
 /// inventories (`RegisteredModelInventoryTests` names any it lacks), so a rules file can never
 /// introduce a download.
 ///
@@ -33,7 +35,8 @@ public struct SetupRules: Sendable, Equatable {
     public var memoryBelowGiB: Int?
     /// True: dictation is locked to a language other than English (Auto counts as English).
     public var lockedNonEnglish: Bool?
-    /// The speech language is in this engine's language set ("parakeet" or "whisper").
+    /// The speech language is in this model family's language set ("parakeet", "whisper" or
+    /// "cohere").
     public var languageIn: String?
     /// The polish primary pick (neighbour table only).
     public var primary: String?
@@ -44,10 +47,10 @@ public struct SetupRules: Sendable, Equatable {
     }
   }
 
-  /// The speech engines the app ships, by rule identifier.
-  public static let registeredSpeech: [String: ASRBackendType] = [
-    "parakeet": .parakeet, "whisper": .whisper,
-  ]
+  /// The speech models the app ships, by rule identifier (the model's stored raw value, so a new
+  /// model joins the table the moment it joins `SpeechModelID`).
+  public static let registeredSpeech: [String: SpeechModelID] = Dictionary(
+    uniqueKeysWithValues: SpeechModelID.allCases.map { ($0.rawValue, $0) })
 
   /// The local polish models the app ships, by rule identifier.
   public static let registeredPolish: [String: LocalPolishModelID] = [
@@ -80,7 +83,7 @@ public struct SetupRules: Sendable, Equatable {
   }
 
   /// The language sets a `languageIn` condition may name.
-  public static let languageSets: Set<String> = ["parakeet", "whisper"]
+  public static let languageSets: Set<String> = ["parakeet", "whisper", "cohere"]
 
   public enum ValidationError: Error, Equatable, CustomStringConvertible {
     case notJSON
@@ -256,11 +259,16 @@ public struct SetupRules: Sendable, Equatable {
 
   // MARK: The rules the app ships
 
+  /// The bundled rules file this app reads. `setup-rules.json` (the first address) stays in the
+  /// bundle byte for byte as the file apps before #5414 download; this build never reads it.
+  static let bundledResourceName = "setup-rules-2"
+
   /// The rules bundled with this build. Fails only if the bundled file is broken, which
   /// `SetupRulesTests` proves it is not on every test run.
   public static func bundled() throws -> SetupRules {
-    guard let url = Bundle.module.url(forResource: "setup-rules", withExtension: "json") else {
-      throw ValidationError.missingKey("setup-rules.json resource")
+    guard let url = Bundle.module.url(forResource: bundledResourceName, withExtension: "json")
+    else {
+      throw ValidationError.missingKey("\(bundledResourceName).json resource")
     }
     return try validated(from: Data(contentsOf: url))
   }
@@ -268,16 +276,18 @@ public struct SetupRules: Sendable, Equatable {
 
 extension SetupRules {
   /// The last-resort rules when neither a cached nor the bundled copy validates (plan §9). A
-  /// compiled copy of `setup-rules.json`, not a second policy: `SetupRulesTests` fails whenever the
+  /// compiled copy of `setup-rules-2.json`, not a second policy: `SetupRulesTests` fails whenever the
   /// two differ, so editing one without the other cannot ship.
   public static let builtInJSON = #"""
 {
   "schema": 1,
   "revision": 1,
-  "rulesVersion": "2026.11.12",
+  "rulesVersion": "2026.12.16",
   "speech": {
     "choice": [
       {"when": {"languageIn": "parakeet"}, "pick": "parakeet"},
+      {"when": {"languageIn": "cohere", "memoryAtLeastGiB": 16}, "pick": "cohere-large"},
+      {"when": {"languageIn": "cohere"}, "pick": "cohere-small"},
       {"when": {}, "pick": "whisper"}
     ]
   },

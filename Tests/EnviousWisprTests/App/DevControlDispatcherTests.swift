@@ -437,6 +437,77 @@
         code(await dispatcher.handle(.modelsS1MiniDownload, args: ["size": "mini"])) == "badArgs")
     }
 
+    private static func dispatcher(models: DevControlDispatcher.ModelActions) -> DevControlDispatcher {
+      let defaults = TestDefaults.suite("ew.tests.5414.dispatch.\(UUID().uuidString)")!
+      return DevControlDispatcher(
+        settings: SettingsManager(defaults: defaults),
+        writeContext: DevControlSettings.WriteContext(
+          modelCatalog: { DevControlSettings.ModelCatalog(provider: nil, models: []) },
+          loadCachedModelCatalog: { _ in }, cloudModelList: { nil },
+          connectedInputUIDs: { [] }, inputChannelCounts: { [:] },
+          pillWordsCapability: { .available }),
+        status: DevControlFixtures.StatusFake().sources,
+        history: DevControlFixtures.history([]),
+        models: models,
+        dictation: DevControlFixtures.inertDictation(),
+        credentials: DevControlFixtures.isolatedCredentials(),
+        words: DevControlFixtures.unwrittenWords(), meetings: .unwired())
+    }
+
+    // #5414: a script that names Small must reach Small's own owner, or a UAT proves the wrong model.
+    @Test("a Cohere model command reaches that size's own closure and reads that size's state")
+    func cohereModelCommandReachesItsOwnSize() async throws {
+      var calls: [String] = []
+      var actions = DevControlFixtures.ModelFake().actions
+      actions.cohereDownload = { calls.append("download:\($0.rawValue)"); return true }
+      actions.cohereUse = { calls.append("use:\($0.rawValue)") }
+      actions.cohereCancel = { calls.append("cancel:\($0.rawValue)") }
+      actions.cohereRemove = { calls.append("remove:\($0.rawValue)"); return true }
+      actions.cohereState = { ["state": "state-of-\($0.rawValue)"] }
+      let dispatcher = Self.dispatcher(models: actions)
+      let routes: [(DevControlDispatcher.Command, String, SpeechModelID, String)] = [
+        (.modelsCohereLargeDownload, "download", .cohereLarge, "download:cohere-large"),
+        (.modelsCohereLargeUse, "use", .cohereLarge, "use:cohere-large"),
+        (.modelsCohereLargeCancel, "cancel", .cohereLarge, "cancel:cohere-large"),
+        (.modelsCohereLargeRemove, "remove", .cohereLarge, "remove:cohere-large"),
+        (.modelsCohereSmallDownload, "download", .cohereSmall, "download:cohere-small"),
+        (.modelsCohereSmallUse, "use", .cohereSmall, "use:cohere-small"),
+        (.modelsCohereSmallCancel, "cancel", .cohereSmall, "cancel:cohere-small"),
+        (.modelsCohereSmallRemove, "remove", .cohereSmall, "remove:cohere-small"),
+      ]
+      for (command, action, id, call) in routes {
+        let reply = try #require(payload(await dispatcher.handle(command, args: [:])))
+        #expect(calls.last == call)
+        #expect(reply["model"] as? String == id.rawValue)
+        #expect(reply["action"] as? String == action)
+        #expect((reply["state"] as? [String: Any])?["state"] as? String == "state-of-\(id.rawValue)")
+      }
+      let before = calls.count
+      let status = try #require(
+        payload(await dispatcher.handle(.modelsCohereSmallStatus, args: [:])))
+      #expect(calls.count == before, "status only reads")
+      #expect(status["action"] as? String == "status")
+      #expect(code(await dispatcher.handle(.modelsCohereLargeStatus, args: ["x": 1])) == "badArgs")
+    }
+
+    @Test("an unwired build answers every Cohere model command as unavailable")
+    func unwiredCohereModelCommandsAnswerUnavailable() async throws {
+      let dispatcher = Self.dispatcher(models: DevControlFixtures.ModelFake().actions)
+      for command in [
+        DevControlDispatcher.Command.modelsCohereLargeDownload, .modelsCohereLargeRemove,
+        .modelsCohereSmallDownload, .modelsCohereSmallRemove,
+      ] {
+        #expect(code(await dispatcher.handle(command, args: [:])) == "rejected", "\(command)")
+      }
+      for command in [
+        DevControlDispatcher.Command.modelsCohereLargeStatus, .modelsCohereSmallStatus,
+        .modelsCohereLargeCancel, .modelsCohereSmallCancel,
+      ] {
+        let reply = try #require(payload(await dispatcher.handle(command, args: [:])))
+        #expect((reply["state"] as? [String: Any])?["state"] as? String == "unavailable")
+      }
+    }
+
     @Test("a model command with any argument is refused before any button is pressed")
     func modelCommandRefusesArguments() async throws {
       let models = DevControlFixtures.ModelFake()
@@ -1159,10 +1230,10 @@
   @MainActor
   enum DevControlFixtures {
     static func engine(
-      selected: ASRBackendType = .parakeet, active: ASRBackendType = .parakeet,
+      selected: SpeechModelID = .parakeet, active: SpeechModelID = .parakeet,
       selectedReadiness: ASREngineReadiness = .ready, activeReadiness: ASREngineReadiness = .ready,
       switchPhase: EngineStatus.SwitchPhase = .idle, selectedInstalled: Bool = true,
-      blockedReason: EngineStatus.BlockedReason? = nil, warmInFlight: ASRBackendType? = nil
+      blockedReason: EngineStatus.BlockedReason? = nil, warmInFlight: SpeechModelID? = nil
     ) -> EngineStatus {
       EngineStatus(
         selected: selected, active: active, selectedReadiness: selectedReadiness,

@@ -391,4 +391,29 @@ struct WordTimingRangeMapperTests {
     #expect(bound.map(\.startMs) == [0, 150])
     #expect(coverage.timed == coverage.total)
   }
+
+  @Test("#5414: a span timed only as a whole takes the place of the words inside it")
+  func replacingSpans() {
+    let text = "one two three four"
+    let words = [
+      ASRWordTiming(word: "one", range: 0..<3, startMs: 0, endMs: 100),
+      ASRWordTiming(word: "two", range: 4..<7, startMs: nil, endMs: nil),
+      ASRWordTiming(word: "three", range: 8..<13, startMs: nil, endMs: nil),
+      ASRWordTiming(word: "four", range: 14..<18, startMs: 900, endMs: 1_000),
+    ]
+    let span = ASRSegmentTiming(range: 4..<13, startMs: 100, endMs: 900)
+    #expect(
+      WordTimingRangeMapper.replacing(words, in: text, with: [span]) == [
+        words[0], ASRWordTiming(word: "two three", range: 4..<13, startMs: 100, endMs: 900), words[3],
+      ])
+    #expect(WordTimingRangeMapper.replacing(words, in: text, with: []) == words)
+    // A span no entry covers is added; one that is everything replaces everything.
+    #expect(
+      WordTimingRangeMapper.replacing([words[0], words[3]], in: text, with: [span]).map(\.word)
+        == ["one", "two three", "four"])
+    #expect(
+      WordTimingRangeMapper.replacing(
+        words, in: text, with: [ASRSegmentTiming(range: 0..<18, startMs: 0, endMs: 1_000)]
+      ).map(\.word) == [text])
+  }
 }

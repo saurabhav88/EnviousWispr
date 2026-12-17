@@ -20,7 +20,7 @@ import Observation
 ///
 /// This coordinator fixes all three:
 /// - It is the SOLE production caller of `asrManager.switchBackend(to:)`.
-/// - The user's choice is read LIVE from `settings.selectedBackend`; there is
+/// - The user's choice is read LIVE from `settings.selectedSpeechModel`; there is
 ///   no stored duplicate of the target (pending-switch is DERIVED as
 ///   `selected != active`).
 /// - Switches are strictly single-in-flight via ONE consumer over an
@@ -56,10 +56,11 @@ final class EngineCoordinator {
   /// unit-testable with fakes (fake want / active / busy / recovering /
   /// installed / readiness, a recording-free switch fn, a programmable warm fn).
   struct Dependencies {
-    /// The user's live selection (`settings.selectedBackend`).
-    let selectedBackend: @MainActor () -> ASRBackendType
-    /// The actually-active engine (`asrManager.activeBackendType`).
-    let activeBackend: @MainActor () -> ASRBackendType
+    /// The user's live selection (`settings.selectedSpeechModel`).
+    let selectedModel: @MainActor () -> SpeechModelID
+    /// The actually-active model (#5414): the manager's engine family and, for Cohere, the size
+    /// its backend holds. Comparing models makes Large to Small a real switch.
+    let activeModel: @MainActor () -> SpeechModelID
     /// A given engine's normalized readiness (the matching driver's).
     let readiness: @MainActor (ASRBackendType) -> ASREngineReadiness
     /// Whether a given engine's pipeline is recording/transcribing/polishing.
@@ -86,22 +87,22 @@ final class EngineCoordinator {
     /// switch gate, stalling dictation behind the meeting's work. The meeting pokes
     /// `.parakeetUpgradeOwed` when its engine is released and when its work ends.
     var isMeetingEngineResident: @MainActor () -> Bool = { false }
-    /// #4052, #3973 C3: EnviousMeet's final pass holds its OWN copy of `backend` (dictation was
-    /// on the other engine). Read only by gate 6d. The meeting pokes `.parakeetUpgradeOwed` when
+    /// #4052, #3973 C3: EnviousMeet's final pass holds its OWN copy of `model` (dictation was on
+    /// another one). Read only by gate 6d. The meeting pokes `.parakeetUpgradeOwed` when
     /// it releases it.
-    var isMeetingOwnModelResident: @MainActor (_ backend: ASRBackendType) -> Bool = { _ in false }
-    /// Whether the given engine's model is on disk (gates a load attempt).
-    let isInstalled: @MainActor (ASRBackendType) -> Bool
+    var isMeetingOwnModelResident: @MainActor (_ model: SpeechModelID) -> Bool = { _ in false }
+    /// Whether the given model is on disk (gates a load attempt).
+    let isInstalled: @MainActor (SpeechModelID) -> Bool
     /// #4578: whether `isInstalled` is a settled fact yet. While it is not, the coordinator
     /// neither switches to nor warms that engine (a warm of a missing Parakeet downloads it);
     /// the installation owner pokes when the fact settles. Defaults settled for tests.
-    var isInstallationKnown: @MainActor (ASRBackendType) -> Bool = { _ in true }
+    var isInstallationKnown: @MainActor (SpeechModelID) -> Bool = { _ in true }
     var automaticLoadStopPoint: @MainActor (ASRBackendType) -> UInt64? = { _ in nil }
-    var awaitInstallation: @MainActor (ASRBackendType) async -> Void = { _ in }
+    var awaitInstallation: @MainActor (SpeechModelID) async -> Void = { _ in }
     /// A telemetry label for the given engine's pipeline state.
     let stateLabel: @MainActor (ASRBackendType) -> String
     /// The mechanical, nonthrowing backend switch (`asrManager.switchBackend`).
-    let performSwitch: @MainActor (ASRBackendType) async -> Void
+    let performSwitch: @MainActor (SpeechModelID) async -> Void
     /// Background warm of the given engine (the matching driver's
     /// `ensureEngineWarm`). The ONLY place a load failure surfaces.
     let warm: @MainActor (ASRBackendType) async -> EngineWarmupOutcome
@@ -123,6 +124,23 @@ final class EngineCoordinator {
     /// held switch gate and a mutation claim: mark the selection point, unload v3, warm. The
     /// existing load and failure plan decide whether Ultra or v3 serves afterwards.
     var activateParakeetUpgrade: @MainActor () async -> Void = {}
+
+    /// #5414 §3.7: whether the model can write the language dictation is locked to. Automatic is
+    /// always yes. Read when a held pick's download has ended.
+    var knowsChosenLanguage: @MainActor (SpeechModelID) -> Bool = { _ in true }
+    /// #5414 §3.7: saves a held pick as the selection, after its first good load.
+    var saveSelection: @MainActor (SpeechModelID) -> Void = { _ in }
+    /// #5414 §3.7: a held pick did not load and the person still wanted it; the previous model
+    /// comes back. Called once per failed pick.
+    var onHeldPickFailed: @MainActor (_ failed: SpeechModelID, _ kept: SpeechModelID) -> Void = {
+      _, _ in
+    }
+    /// #5414: the language dictation is locked to (its code), nil on Automatic. Compared with the
+    /// language a "Download & use anyway" accepted.
+    var chosenLanguage: @MainActor () -> String? = { nil }
+    /// #5414: sets dictation's language to Automatic. Called only when an accepted "anyway" pick
+    /// is saved, in the same step.
+    var setLanguageAutomatic: @MainActor () -> Void = {}
   }
 
   // MARK: - Published snapshot + gate
@@ -147,6 +165,30 @@ final class EngineCoordinator {
   /// `RecoveryCoordinator.requestRecoveryRecheck`.
   var onEngineStateChangedForRecovery: (() -> Void)?
 
+  /// #5414 §3.7: the model of a "Download & use" that has not loaded yet. The saved selection
+  /// stays the old model until the first good load, so a failure or a restart undoes nothing.
+  /// In memory only. Any pick the person makes afterwards replaces it.
+  private(set) var heldPick: SpeechModelID?
+
+  /// #5414: a "Download & use anyway": the model, and the locked language the person accepted it
+  /// does not know.
+  struct AcceptedAnyway: Equatable {
+    let model: SpeechModelID
+    let language: String
+  }
+
+  /// When the accepted model is saved while dictation is still locked to the accepted language,
+  /// the language goes to Automatic in the same step. Any language or model choice since cancels
+  /// it. A paused or failed download keeps it, so Resume and Try Again need no second question.
+  private(set) var acceptedAnyway: AcceptedAnyway?
+
+  /// #5414: a held pick that finished but does not know the language chosen since, so it was not
+  /// used. The Speech model page says so while it is true: until the person picks a model,
+  /// chooses a language it knows or removes it (`SpeechModelPage.languageNote`). No close button:
+  /// it states a fact about the person's own pick that stays true until then, and hiding it
+  /// would leave the unusable pick unexplained.
+  private(set) var pickDroppedForLanguage: SpeechModelID?
+
   // MARK: - Wiring
 
   private let deps: Dependencies
@@ -158,9 +200,9 @@ final class EngineCoordinator {
   /// switch cancels a stale warm and a repeated convergence poke does not churn
   /// the Task.
   @ObservationIgnored private var warmTask: Task<Void, Never>?
-  @ObservationIgnored private var warmingBackend: ASRBackendType?
+  @ObservationIgnored private var warmingModel: SpeechModelID?
   /// #1635. Identifies WHICH `startWarm` a completion belongs to, so a superseded warm's
-  /// cleanup cannot clear the REPLACEMENT's `warmingBackend`. Without it, `startWarm`
+  /// cleanup cannot clear the REPLACEMENT's `warmingModel`. Without it, `startWarm`
   /// cancels the prior Task and immediately reassigns the field, while the old Task's
   /// unconditional clear still runs when its awaited load finally returns — the row would
   /// then lose "Getting the model ready" while the engine is still loading.
@@ -220,7 +262,7 @@ final class EngineCoordinator {
         await self.reconcile(reason)
       }
     }
-    observeInstalledState()
+    lastInstalledAnswers = observeInstalledState()
     poke(.launch)
   }
 
@@ -230,6 +272,105 @@ final class EngineCoordinator {
   /// `bufferingNewest(1)`, so a burst collapses to one re-evaluation.
   func poke(_ reason: PokeReason) {
     pokeContinuation.yield(reason)
+  }
+
+  // MARK: - Download & use (#5414 §3.7)
+
+  /// The held pick whose download has not answered yet. It is not switched to before that: a
+  /// model already on disk may be under repair by this very download.
+  @ObservationIgnored private var pickBeingDownloaded: SpeechModelID?
+  /// Counts the "Download & use" presses. Two presses can name the same model (Cancel, then the
+  /// same model again), and only the newest one may clear the pick.
+  @ObservationIgnored private var pickPress: UInt64 = 0
+
+  /// Holds `model` as the pick to switch to once it is installed, and runs its download. The
+  /// selected model keeps dictating meanwhile. A download that ends without the model drops the
+  /// pick, unless the person has picked something else since.
+  ///
+  /// `anywayLanguage` is the locked language the person accepted the model does not know
+  /// ("Download & use anyway"); nil for an ordinary pick.
+  func useAfterDownload(
+    _ model: SpeechModelID, anywayLanguage: String? = nil,
+    download: @MainActor () async -> SpeechModelLibrary.DownloadRequest
+  ) async {
+    pickPress &+= 1
+    let press = pickPress
+    heldPick = model
+    acceptedAnyway = anywayLanguage.map { AcceptedAnyway(model: model, language: $0) }
+    pickDroppedForLanguage = nil
+    pickBeingDownloaded = model
+    let answer = await download()
+    guard press == pickPress else { return }
+    pickBeingDownloaded = nil
+    switch answer {
+    case .accepted, .ended(.admitted):
+      poke(.settingsChanged)
+    case .refused, .ended:
+      if heldPick == model { heldPick = nil }
+    }
+  }
+
+  /// The person picked a model directly. It replaces a held pick, also when it is the model
+  /// already selected.
+  func personPickedModel() {
+    dropHeldPick()
+    pickDroppedForLanguage = nil
+    poke(.settingsChanged)
+  }
+
+  /// The person chose a language: an earlier "anyway" no longer speaks for it, also when the
+  /// choice is the accepted language again.
+  func personChoseLanguage() {
+    acceptedAnyway = nil
+  }
+
+  /// The person paused `model`'s download, from any screen: its held pick drops, as when a
+  /// download ends without the model. "Anyway" stays, so Resume does not ask again.
+  func personPausedDownload(_ model: SpeechModelID) {
+    if heldPick == model { heldPick = nil }
+  }
+
+  /// The person removed a model: a later download of it is a new choice and asks again.
+  func personRemovedModel(_ model: SpeechModelID) {
+    if acceptedAnyway?.model == model { acceptedAnyway = nil }
+  }
+
+  private func dropHeldPick() {
+    heldPick = nil
+    acceptedAnyway = nil
+  }
+
+  /// Whether the held pick may be used with the language chosen now: it knows it, or the person
+  /// accepted "anyway" for exactly this language.
+  private func heldPickAcceptsLanguage(_ model: SpeechModelID) -> Bool {
+    if deps.knowsChosenLanguage(model) { return true }
+    guard let accepted = acceptedAnyway, accepted.model == model else { return false }
+    return accepted.language == deps.chosenLanguage()
+  }
+
+  /// The model the engine should run: a held pick that is installed, else the saved selection.
+  /// A held pick that does not know the chosen language is dropped (its download is kept).
+  private func wantedModel() -> SpeechModelID {
+    let selected = deps.selectedModel()
+    guard let held = heldPick, held != pickBeingDownloaded, deps.isInstallationKnown(held),
+      deps.isInstalled(held)
+    else {
+      return selected
+    }
+    guard heldPickAcceptsLanguage(held) else {
+      dropHeldPick()
+      pickDroppedForLanguage = held
+      return selected
+    }
+    return held
+  }
+
+  /// Whether the selected model is the active one. False during a switch that is owed or held
+  /// back, size changes inside one engine included.
+  var isSelectedModelActive: Bool { deps.selectedModel() == deps.activeModel() }
+
+  private var isAnyEngineActive: Bool {
+    SpeechModelID.families.contains { deps.isEngineActive($0) }
   }
 
   /// Called by the record-start path the instant it commits to minting a session
@@ -273,6 +414,11 @@ final class EngineCoordinator {
   /// observable state).
   @ObservationIgnored var onMintingEnded: (@MainActor () -> Void)?
 
+  /// #5414 §3.10: an installation fact of any model changed. The library's own callback does not
+  /// cover a Whisper download, which only this observation sees; the Word Check and
+  /// Learn-from-edits downloads wait for it.
+  @ObservationIgnored var onInstalledFactsChanged: (@MainActor () -> Void)?
+
   /// The outcome of a record-start readiness drive, so the caller shows the
   /// correct pill for EVERY cell of (press × selected-engine state) rather than
   /// only the ready cell.
@@ -288,25 +434,28 @@ final class EngineCoordinator {
 
   private func selectedLoadStopPoint(for backend: ASRBackendType) -> UInt64? {
     // A selection not yet switched to Parakeet can still find a usable fallback.
-    guard deps.selectedBackend() == backend, deps.activeBackend() == backend,
+    guard deps.selectedModel().family == backend, isSelectedModelActive,
       deps.readiness(backend) != .ready
     else { return nil }
     return deps.automaticLoadStopPoint(backend)
   }
 
   func selectedEngineRequiresRetry(_ backend: ASRBackendType) -> Bool {
-    selectedLoadStopPoint(for: backend) != nil
-      && deps.isInstallationKnown(backend) && deps.isInstalled(backend)
+    let model = deps.selectedModel()
+    return selectedLoadStopPoint(for: backend) != nil
+      && deps.isInstallationKnown(model) && deps.isInstalled(model)
   }
 
   func confirmSelectedEngineRequiresRetry(_ backend: ASRBackendType) async -> Bool {
     guard let point = selectedLoadStopPoint(for: backend) else { return false }
+    let model = deps.selectedModel()
     // Publishing the stop can invalidate the cached install read in the same turn.
-    if !deps.isInstallationKnown(backend) {
-      await deps.awaitInstallation(backend)
+    if !deps.isInstallationKnown(model) {
+      await deps.awaitInstallation(model)
     }
     return !Task.isCancelled && selectedLoadStopPoint(for: backend) == point
-      && deps.isInstallationKnown(backend) && deps.isInstalled(backend)
+      && deps.selectedModel() == model
+      && deps.isInstallationKnown(model) && deps.isInstalled(model)
   }
 
   /// Awaitable record-start path: ensure the SELECTED engine is switched-to and
@@ -349,14 +498,14 @@ final class EngineCoordinator {
       onEngineStateChangedForRecovery?()
     }
 
-    let want = deps.selectedBackend()
-    let actual = deps.activeBackend()
+    let want = wantedModel()
+    let actual = deps.activeModel()
 
     // 3. Converged — nothing owed.
     if want == actual {
       currentBlockedReason = nil
       var justLeftSwitchingPhase = false
-      if deps.readiness(actual) == .ready, case .switching = currentSwitchPhase {
+      if deps.readiness(actual.family) == .ready, case .switching = currentSwitchPhase {
         currentSwitchPhase = .idle
         justLeftSwitchingPhase = true
       }
@@ -387,10 +536,19 @@ final class EngineCoordinator {
       // started need not poke this coordinator when it settles, so join it (the same join
       // gate 4b uses) and the join's completion poke re-offers the activation.
       if actual == .parakeet, deps.isParakeetActivationOwed() {
-        if deps.readiness(actual) == .warming {
+        if deps.readiness(actual.family) == .warming {
           joinInFlightWarm(actual)
         } else if isQuietForActivation() {
           await activateParakeetUpgrade()
+        }
+      }
+      // #5414: a held pick is active but not saved yet. Loaded: save it now. Not loaded (its
+      // warm was refused while recovery held the engine): this poke tries the load again.
+      if heldPick == actual {
+        if deps.readiness(actual.family) == .ready {
+          commitHeldPick(actual)
+        } else if warmingModel == nil {
+          startWarm(for: actual)
         }
       }
       return
@@ -416,7 +574,7 @@ final class EngineCoordinator {
     // so we join it (`ensureEngineWarm` is single-flight: this coalesces with the
     // in-flight load and returns when it settles, no second load, no timer) and
     // re-poke, re-arming the deferred switch regardless of who started the load.
-    if deps.readiness(actual) == .warming {
+    if deps.readiness(actual.family) == .warming {
       markBlocked(.loading)
       joinInFlightWarm(actual)
       return
@@ -426,7 +584,7 @@ final class EngineCoordinator {
     // minting a session on the active engine — defer to its terminal. The
     // `isMinting` gate closes the start-window race race-free (the active engine
     // can't be switched out mid-startup), replacing the leaky re-check-after-await guards.
-    if deps.isEngineActive(.parakeet) || deps.isEngineActive(.whisper) || isMinting {
+    if isAnyEngineActive || isMinting {
       markBlocked(.pipelineActive)
       return
     }
@@ -456,9 +614,10 @@ final class EngineCoordinator {
     }
 
     // 6d. #4052, #3973 C3 — EnviousMeet's final pass is transcribing on its own copy of the
-    // engine dictation is switching INTO (Parakeet, or Whisper Large v3 Turbo). Switching now
+    // model dictation is switching INTO. Switching now
     // would load dictation's copy beside it; it waits until the meeting releases its copy,
-    // whose release pokes this coordinator. A switch into the other engine is not held.
+    // whose release pokes this coordinator. A switch into another model, the other Cohere size
+    // included, is not held.
     if deps.isMeetingOwnModelResident(want) {
       markBlocked(.pipelineActive)
       return
@@ -477,7 +636,7 @@ final class EngineCoordinator {
     isSwitching = false
 
     // Re-read the live selection: a flip during the `await` supersedes this.
-    let wantNow = deps.selectedBackend()
+    let wantNow = wantedModel()
     if wantNow != want {
       TelemetryService.shared.engineSwitchSuperseded(from: want.rawValue, to: wantNow.rawValue)
       currentSwitchPhase = .idle
@@ -518,10 +677,10 @@ final class EngineCoordinator {
   /// share one MainActor turn. The lease's release pokes this coordinator.
   private func isQuietForActivation() -> Bool {
     deps.readiness(.parakeet) != .warming
-      && !deps.isEngineActive(.parakeet) && !deps.isEngineActive(.whisper) && !isMinting
+      && !isAnyEngineActive && !isMinting
       && !deps.isRecovering() && !deps.isFileImportRunning() && !deps.isEngineHeld()
       && !deps.isMeetingEngineResident()
-      && warmingBackend == nil && joiningBackend == nil
+      && warmingModel == nil && joiningBackend == nil
   }
 
   /// Holds the switch gate (record-start and recovery both respect it) and a mutation claim
@@ -544,20 +703,21 @@ final class EngineCoordinator {
 
   // MARK: - Background warm (the only place a load FAILURE surfaces)
 
-  private func startWarm(for backend: ASRBackendType) {
+  private func startWarm(for model: SpeechModelID) {
+    let backend = model.family
     // Never load a model that isn't on disk; never warm one already ready;
     // never warm during an active recording (the record path warms its own).
-    guard deps.isInstallationKnown(backend), deps.isInstalled(backend) else { return }
+    guard deps.isInstallationKnown(model), deps.isInstalled(model) else { return }
     guard deps.readiness(backend) != .ready else { return }
-    guard !deps.isEngineActive(.parakeet), !deps.isEngineActive(.whisper) else { return }
-    if warmingBackend == backend, warmTask != nil { return }
+    guard !isAnyEngineActive else { return }
+    if warmingModel == model, warmTask != nil { return }
 
     warmTask?.cancel()
     // #1635: stamp this warm BEFORE the field is reassigned, so a superseded task's
     // cleanup can recognise that the field no longer belongs to it.
     warmGeneration &+= 1
     let generation = warmGeneration
-    warmingBackend = backend
+    warmingModel = model
     // #1635: publish HERE. This is the only moment a Settings row can learn a warm has
     // begun. The switch published immediately before this call, and the next publication is
     // the `.warmCompleted` poke roughly 27 seconds later (WhisperKit engine-swap p50).
@@ -576,31 +736,43 @@ final class EngineCoordinator {
         // #1635: clear only if this warm still owns the field. Guarding the ASSIGNMENT
         // rather than returning early deliberately preserves the cancellation check and
         // the outcome telemetry below, which an early return would skip.
-        if self.warmGeneration == generation { self.warmingBackend = nil }
+        if self.warmGeneration == generation { self.warmingModel = nil }
         if Task.isCancelled { return }
         let ms = Self.elapsedMs(since: start)
         switch outcome {
         case .ready:
           TelemetryService.shared.engineWarm(
-            engine: backend.rawValue, durationMs: ms, outcome: "ready")
+            engine: model.rawValue, durationMs: ms, outcome: "ready")
+          self.commitHeldPick(model)
           if case .failed = self.currentSwitchPhase { self.currentSwitchPhase = .idle }
         case .failed:
           // switchBackend itself cannot fail; a load failure is a WARM outcome.
           // Honor the user's choice (active stays the newly-selected engine) and
           // surface honestly — the next press takes the cold-press path. No tight
           // retry; the next genuine poke/press re-attempts.
-          self.currentSwitchPhase = .failed(reason: "warm_failed")
+          //
+          // #5414 §3.7: a HELD pick was never saved, so the previous model comes back instead:
+          // dropping the pick makes it the wanted model again and the poke below switches.
+          let goesBack = self.heldPick == model && self.deps.selectedModel() != model
           TelemetryService.shared.engineWarm(
-            engine: backend.rawValue, durationMs: ms, outcome: "failed")
+            engine: model.rawValue, durationMs: ms, outcome: "failed")
           TelemetryService.shared.engineSwitchFailed(
-            engine: backend.rawValue, reason: "warm_failed")
+            engine: model.rawValue, reason: "warm_failed",
+            switchedBack: goesBack ? true : nil)
+          if goesBack {
+            self.dropHeldPick()
+            self.deps.onHeldPickFailed(model, self.deps.selectedModel())
+          } else {
+            self.currentSwitchPhase = .failed(reason: "warm_failed")
+          }
         case .cancelled:
           // #1388: a deliberate cancel (user Cancel during the onboarding
           // install, which shares the single-flighted load this warm joined) is
           // a choice, not a failure — no failed switch phase, no
           // engine_switch_failed. The next genuine poke/press re-attempts.
+          if self.heldPick == model { self.dropHeldPick() }
           TelemetryService.shared.engineWarm(
-            engine: backend.rawValue, durationMs: ms, outcome: "cancelled")
+            engine: model.rawValue, durationMs: ms, outcome: "cancelled")
         }
         // Readiness changed with NO kernel state transition, so `onStateChange`
         // would miss it — self-poke so the published status reflects it AND any
@@ -612,10 +784,28 @@ final class EngineCoordinator {
         // publish its own clear — otherwise the row keeps showing "Getting the model
         // ready" until some unrelated poke happens to republish.
         guard self.warmGeneration == generation else { return }
-        self.warmingBackend = nil
+        self.warmingModel = nil
         self.publishStatus()
       }
     }
+  }
+
+  /// #5414 §3.7: the held pick loaded, so it becomes the saved selection. Cleared first: saving
+  /// notifies this coordinator like any pick. A language chosen while it loaded that it does not
+  /// know drops it instead; the caller's poke then brings the saved model back. An accepted
+  /// "anyway" for the language still chosen sets Automatic in the same step as the save.
+  private func commitHeldPick(_ model: SpeechModelID) {
+    guard heldPick == model, deps.activeModel() == model else { return }
+    let accepted = heldPickAcceptsLanguage(model)
+    let switchesToAutomatic = accepted && !deps.knowsChosenLanguage(model)
+    dropHeldPick()
+    guard accepted else {
+      pickDroppedForLanguage = model
+      return
+    }
+    if switchesToAutomatic { deps.setLanguageAutomatic() }
+    if deps.selectedModel() != model { deps.saveSelection(model) }
+    publishStatus()
   }
 
   /// Gate 4b helper: join the active engine's in-flight load and re-poke when it
@@ -625,7 +815,8 @@ final class EngineCoordinator {
   /// is single-flight, so this coalesces with the in-flight load (no second load)
   /// and resolves on settle — a signal, not a timer. Guarded so repeated gate-4b
   /// pokes don't spawn duplicate joiners.
-  private func joinInFlightWarm(_ backend: ASRBackendType) {
+  private func joinInFlightWarm(_ model: SpeechModelID) {
+    let backend = model.family
     guard joiningBackend != backend else { return }
     joiningBackend = backend
     Task(priority: .utility) { [weak self] in
@@ -641,22 +832,22 @@ final class EngineCoordinator {
   private func publishStatus() {
     status = Self.snapshot(
       deps: deps, switchPhase: currentSwitchPhase, blockedReason: currentBlockedReason,
-      warmInFlight: warmingBackend)
+      warmInFlight: warmingModel)
   }
 
   private static func snapshot(
     deps: Dependencies,
     switchPhase: EngineStatus.SwitchPhase,
     blockedReason: EngineStatus.BlockedReason?,
-    warmInFlight: ASRBackendType?
+    warmInFlight: SpeechModelID?
   ) -> EngineStatus {
-    let sel = deps.selectedBackend()
-    let act = deps.activeBackend()
+    let sel = deps.selectedModel()
+    let act = deps.activeModel()
     return EngineStatus(
       selected: sel,
       active: act,
-      selectedReadiness: deps.readiness(sel),
-      activeReadiness: deps.readiness(act),
+      selectedReadiness: deps.readiness(sel.family),
+      activeReadiness: deps.readiness(act.family),
       switchPhase: switchPhase,
       selectedInstalled: deps.isInstalled(sel),
       blockedReason: blockedReason,
@@ -669,12 +860,14 @@ final class EngineCoordinator {
     currentBlockedReason = reason
     if !emittedBlocked.contains(reason) {
       emittedBlocked.insert(reason)
-      let want = deps.selectedBackend()
-      let active = deps.activeBackend()
+      let want = wantedModel()
+      let active = deps.activeModel()
       TelemetryService.shared.settingsChangeBlocked(
         setting: "selected_backend", requested: want.rawValue, activeBackend: active.rawValue,
         reason: reason.rawValue,
-        parakeetState: deps.stateLabel(.parakeet), whisperState: deps.stateLabel(.whisper))
+        parakeetState: deps.stateLabel(.parakeet), whisperState: deps.stateLabel(.whisper),
+        cohereState: want.family == .cohere || active.family == .cohere
+          ? deps.stateLabel(.cohere) : nil)
     }
     publishStatus()
   }
@@ -685,25 +878,34 @@ final class EngineCoordinator {
     deferStart = nil
   }
 
-  // MARK: - Whisper setup-state observation (direct, not via SetupCoordinator)
+  // MARK: - Installation observation (direct, not via SetupCoordinator)
 
-  /// Observe the Whisper setup-state DIRECTLY: `SetupCoordinator`'s observer
+  /// Observe every model's installation fact DIRECTLY (#5414: a held pick switches when its
+  /// download lands, whichever model it is). For Whisper: `SetupCoordinator`'s observer
   /// bails unless Whisper is the active backend, so a Settings-initiated
   /// download completing while Fast is active would otherwise never flip
-  /// `selectedInstalled`. Reading `isInstalled(.whisper)` inside the tracking
+  /// `selectedInstalled`. Reading `isInstalled` inside the tracking
   /// block registers the dependency on `whisperSetup.setupState` (REV-4). In
   /// unit tests the fake reader touches no `@Observable` source, so this is inert.
-  private func observeInstalledState() {
+  ///
+  /// The observed sources also change on every step of a download, so only a changed answer wakes
+  /// anyone (#5414: each step used to start a recovery scan).
+  private func observeInstalledState() -> [Bool?] {
     withObservationTracking {
-      _ = deps.isInstalled(.whisper)
+      SpeechModelID.allCases.map { deps.isInstallationKnown($0) ? deps.isInstalled($0) : nil }
     } onChange: { [weak self] in
       Task { @MainActor in
         guard let self else { return }
+        let after = self.observeInstalledState()  // re-arm (one-shot per fire)
+        guard after != self.lastInstalledAnswers else { return }
+        self.lastInstalledAnswers = after
         self.poke(.setupStateChanged)
-        self.observeInstalledState()  // re-arm (one-shot per fire)
+        self.onInstalledFactsChanged?()
       }
     }
   }
+
+  @ObservationIgnored private var lastInstalledAnswers: [Bool?] = []
 
   // MARK: - Record-start convergence waiters
 
@@ -713,7 +915,7 @@ final class EngineCoordinator {
   /// early or hangs:
   ///
   /// 1. ANY work in flight — a switch (`isSwitching`), a gate-4b load-join
-  ///    (`joiningBackend`), or a post-switch warm (`warmingBackend`) — means
+  ///    (`joiningBackend`), or a post-switch warm (`warmingModel`) — means
   ///    "keep waiting": each re-pokes on completion, and reporting Ready now could
   ///    race a superseded switch that has not settled (Codex r5).
   /// 2. Settled + the selected engine is active and ready → READY.
@@ -730,7 +932,7 @@ final class EngineCoordinator {
   /// lags a reconcile and can be stale right after a recording/recovery clears),
   /// so a press never gives up early on a block that has already lifted.
   private func isSelectedReadyOrTerminal() -> Bool {
-    if isSwitching || joiningBackend != nil || warmingBackend != nil { return false }
+    if isSwitching || joiningBackend != nil || warmingModel != nil { return false }
     let s = status
     if s.selected == s.active && s.selectedReadiness == .ready { return true }
     // Model absent (on-disk fact). #4578: an unknown fact is not absence; keep waiting for it
@@ -739,7 +941,7 @@ final class EngineCoordinator {
     if case .failed = s.switchPhase { return true }  // warm genuinely failed
     // Genuinely busy/recovering RIGHT NOW (live, not a stale cached reason): the
     // press cannot proceed, so give up rather than hang.
-    if deps.isEngineActive(.parakeet) || deps.isEngineActive(.whisper) { return true }
+    if isAnyEngineActive { return true }
     if deps.isRecovering() { return true }
     // #3546 Chunk 12: a switch deferred behind a file import (gate 6b) cannot converge until
     // the import releases, and the import may be the very caller waiting here (its readiness

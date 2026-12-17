@@ -34,6 +34,9 @@ struct WorkingStepModel: Equatable {
     /// of #2897 was a bar sitting at 0% for thirty seconds; the sweep is motion without a
     /// false number). A done row is drawn full whatever its fraction.
     let fraction: Double?
+    /// #5414: the transcribing row of a model that reports no progress: the title carries the
+    /// time so far ("Transcribing · 1 min 3 s") and the detail the usual time for the file.
+    var countsTime = false
   }
 
   let rows: [Row]
@@ -80,9 +83,12 @@ struct WorkingStepModel: Equatable {
   static func make(
     state: FileImportCoordinator.State, phase: String,
     speakerStepState: FileImportCoordinator.SpeakerStepState,
-    transcribingFraction: Double? = nil, fileSeconds: Double = 0
+    transcribingFraction: Double? = nil, fileSeconds: Double = 0,
+    reportsProgress: Bool = true
   ) -> WorkingStepModel? {
-    func rows(activeKind: Kind, title: String, fraction: Double?) -> WorkingStepModel {
+    func rows(
+      activeKind: Kind, title: String, fraction: Double?, countsTime: Bool = false
+    ) -> WorkingStepModel {
       let order = Kind.allCases
       let activeIndex = order.firstIndex(of: activeKind)!
       return WorkingStepModel(rows: order.enumerated().map { index, kind in
@@ -90,7 +96,8 @@ struct WorkingStepModel: Equatable {
           return Row(kind: kind, title: Self.doneTitle(kind), state: .done, fraction: 1)
         }
         if index == activeIndex {
-          return Row(kind: kind, title: title, state: .active, fraction: fraction)
+          return Row(
+            kind: kind, title: title, state: .active, fraction: fraction, countsTime: countsTime)
         }
         return Row(kind: kind, title: Self.doneTitle(kind), state: .pending, fraction: nil)
       })
@@ -105,6 +112,12 @@ struct WorkingStepModel: Equatable {
       }
       if phase == enginePhase {
         return rows(activeKind: .transcribing, title: displayPhase(enginePhase), fraction: nil)
+      }
+      // #5414: a model that reports no progress is shown by time passed, from the start of
+      // transcribing, whether or not a tick ever came. It depends on the model alone.
+      if !reportsProgress {
+        return rows(
+          activeKind: .transcribing, title: transcribingWord, fraction: nil, countsTime: true)
       }
       let fraction = transcribingFraction.map { min(max($0, 0), 1) }
       return rows(
@@ -420,6 +433,19 @@ struct TranscribeFileWorkingCard: View {
       comment: "Transcribe a File, Working step: seconds spent on a step. s abbreviates seconds.")
   }
 
+  /// #5414: "Transcribing · 1 min 3 s", the transcribing row of a model that reports no
+  /// progress. The time is the system's duration wording, so it reads right in every language.
+  static func transcribingClock(since start: Date, now: Date) -> String {
+    let seconds = max(0, Int(now.timeIntervalSince(start)))
+    let time = Duration.seconds(seconds)
+      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+    return String(
+      localized: "Transcribing · \(time)",
+      comment:
+        "Transcribe a File, Working step: progress when the model reports no percentage. %@ is the time so far, such as 1 min 3 s (use Duration formatting)."
+    )
+  }
+
   /// One row: title (plus elapsed seconds while indeterminate), the time left, the bar.
   struct StepRow: View {
     let row: WorkingStepModel.Row
@@ -428,16 +454,23 @@ struct TranscribeFileWorkingCard: View {
     let showsSweep: Bool
 
     private var indeterminate: Bool { row.state == .active && row.fraction == nil }
+    /// #5414: the title itself carries the time so far.
+    private var clocked: Bool { indeterminate && row.countsTime }
 
     var body: some View {
       TimelineView(.periodic(from: stepStartedAt, by: 1)) { timeline in
         HStack(spacing: 12) {
           VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-              Text(row.title)
+              Text(
+                verbatim: clocked
+                  ? TranscribeFileWorkingCard.transcribingClock(
+                    since: stepStartedAt, now: timeline.date)
+                  : row.title
+              )
                 .font(.system(size: 14, weight: row.state == .active ? .semibold : .regular))
                 .foregroundStyle(row.state == .pending ? Color.stTextSecondary : Color.stTextBody)
-              if indeterminate {
+              if indeterminate, !clocked {
                 Text("· \(TranscribeFileWorkingCard.elapsedText(since: stepStartedAt, now: timeline.date))")
                   .font(.stHelper)
                   .foregroundStyle(Color.stTextSecondary)
@@ -465,6 +498,13 @@ struct TranscribeFileWorkingCard: View {
     }
 
     func accessibilityText(now: Date) -> String {
+      if clocked {
+        var parts = [
+          TranscribeFileWorkingCard.transcribingClock(since: stepStartedAt, now: now)
+        ]
+        if let detail { parts.append(detail) }
+        return parts.joined(separator: ", ")
+      }
       var parts = [row.title]
       switch row.state {
       case .done:

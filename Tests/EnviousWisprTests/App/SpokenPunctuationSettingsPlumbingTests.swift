@@ -221,7 +221,7 @@ struct SpokenPunctuationSettingsPlumbingTests {
     settings.spokenPunctuation.enabled = true
     settings.commitSpokenPunctuationStartWord("Sprich", language: "de")
 
-    let frozen = FileImportSettingsFreeze.snapshot(settings: settings)
+    let frozen = FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet))
     #expect(frozen.spokenPunctuationEnabled == true)
     #expect(
       frozen.spokenPunctuationStartWords
@@ -230,7 +230,7 @@ struct SpokenPunctuationSettingsPlumbingTests {
 
   @Test("With nothing customised the import freezes every default, English as no start word")
   func importFreezeCapturesDefaults() {
-    let frozen = FileImportSettingsFreeze.snapshot(settings: Self.freshSettings())
+    let frozen = FileImportSettingsFreeze.snapshot(settings: Self.freshSettings(), choice: FileSpeechChoice(model: .parakeet))
     #expect(frozen.spokenPunctuationEnabled == false)
     #expect(frozen.spokenPunctuationStartWords == Self.effectiveDefaults)
   }
@@ -239,7 +239,7 @@ struct SpokenPunctuationSettingsPlumbingTests {
   func importFreezeIsAuthoritative() {
     let settings = Self.freshSettings()
     settings.commitSpokenPunctuationStartWord("Sprich", language: "de")
-    let frozen = FileImportSettingsFreeze.snapshot(settings: settings)
+    let frozen = FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet))
     settings.commitSpokenPunctuationStartWord("Schreibe", language: "de")
     settings.spokenPunctuation.enabled = true
     #expect(frozen.spokenPunctuationStartWords?["de"] == "Sprich")
@@ -293,9 +293,9 @@ struct SpokenPunctuationSettingsPlumbingTests {
   @Test("A file import freezes the period switch, and a later change does not reach the freeze")
   func periodSwitchIsFrozenAtStart() {
     let settings = Self.freshSettings()
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).spokenPunctuationEnglishPeriodWord == true)
+    #expect(FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet)).spokenPunctuationEnglishPeriodWord == true)
     settings.spokenPunctuation.englishPeriodWord = false
-    let frozen = FileImportSettingsFreeze.snapshot(settings: settings)
+    let frozen = FileImportSettingsFreeze.snapshot(settings: settings, choice: FileSpeechChoice(model: .parakeet))
     settings.spokenPunctuation.englishPeriodWord = true
     #expect(frozen.spokenPunctuationEnglishPeriodWord == false)
     #expect(frozen.spokenPunctuationSettings.englishPeriodWord == false)

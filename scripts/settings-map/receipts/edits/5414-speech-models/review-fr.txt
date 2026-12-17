@@ -1,0 +1,97 @@
+{
+  "transcriptionEngine": {
+    "language": "fr",
+    "words": [
+      "modèle de dictée",
+      "moteur de dictée"
+    ],
+    "phrases": [
+      "voir la liste des modèles de dictée disponibles"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "fr",
+    "words": [
+      "Parakeet dictée",
+      "ANE dictée",
+      "modèle le plus rapide"
+    ],
+    "phrases": [
+      "utiliser Parakeet pour mes dictées",
+      "choisir le modèle de dictée le plus rapide",
+      "utiliser Parakeet avec l’Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "fr",
+    "words": [
+      "précision"
+    ],
+    "phrases": [
+      "modèle le plus précis pour la dictée",
+      "utiliser Cohere Large pour la dictée"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "fr",
+    "words": [
+      "plus petit modèle vocal"
+    ],
+    "phrases": [
+      "choisir Cohere Small pour la dictée",
+      "quel modèle de dictée prend le moins de place"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "fr",
+    "words": [
+      "Whisper dictée",
+      "99 langues"
+    ],
+    "phrases": [
+      "utiliser Whisper pour mes dictées",
+      "quel modèle de dictée reconnaît le plus de langues"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "fr",
+    "words": [
+      "garder le modèle vocal"
+    ],
+    "phrases": [
+      "conserver mon modèle de dictée actuel"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "fr",
+    "words": [
+      "effacer un modèle",
+      "désinstaller un modèle"
+    ],
+    "phrases": [
+      "supprimer un modèle de dictée téléchargé pour libérer de la place sur mon Mac"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "fr",
+    "words": [
+      "réglages du modèle actif"
+    ],
+    "phrases": [
+      "voir les réglages du modèle de dictée que j’utilise actuellement"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "fr",
+    "words": [
+      "langue fixe",
+      "langue verrouillée",
+      "détection automatique",
+      "autodétection"
+    ],
+    "phrases": [
+      "toujours utiliser la même langue pour la dictée et l’aperçu",
+      "reconnaître automatiquement la langue que je parle"
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "transcriptionEngine": {
+    "language": "it",
+    "title": "Modello vocale",
+    "words": [
+      "modello dettatura",
+      "motore di trascrizione"
+    ],
+    "phrases": [
+      "dove vedo tutti i modelli di dettatura"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "it",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE",
+      "modello più veloce"
+    ],
+    "phrases": [
+      "usa Parakeet per la dettatura",
+      "scegli il modello di dettatura con Apple Neural Engine",
+      "qual è il modello più veloce per dettare"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "it",
+    "title": "Cohere Large",
+    "words": [
+      "accuratezza"
+    ],
+    "phrases": [
+      "modello più preciso per la dettatura",
+      "usa Cohere Large per dettare"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "it",
+    "title": "Cohere Small",
+    "words": [
+      "modello più piccolo",
+      "download più leggero"
+    ],
+    "phrases": [
+      "come scegliere Cohere Small per la dettatura",
+      "qual è il modello più piccolo per la dettatura"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "it",
+    "title": "Whisper",
+    "words": [
+      "99 lingue"
+    ],
+    "phrases": [
+      "usa Whisper per la dettatura",
+      "quale modello supporta più lingue per la dettatura"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "it",
+    "title": "Chiudi",
+    "words": [
+      "mantieni il modello attuale"
+    ],
+    "phrases": [
+      "lascia invariato il modello di dettatura attuale",
+      "chiudi l'elenco senza cambiare il modello di dettatura"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "it",
+    "title": "Rimuovi un modello",
+    "words": [
+      "elimina modello",
+      "modelli scaricati"
+    ],
+    "phrases": [
+      "come cancello un modello per la dettatura",
+      "libera spazio sul Mac eliminando un modello di dettatura"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "it",
+    "title": "Impostazioni del modello vocale in uso",
+    "words": [
+      "opzioni modello attivo"
+    ],
+    "phrases": [
+      "mostra le opzioni del motore di dettatura che sto usando"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "it",
+    "title": "Lingua",
+    "words": [
+      "lingua fissa",
+      "lingua bloccata",
+      "rilevamento lingua",
+      "lingua automatica",
+      "autodetect"
+    ],
+    "phrases": [
+      "usa sempre la stessa lingua per dettatura e anteprima",
+      "imposta una lingua fissa invece di rilevarla ogni volta",
+      "riconosci automaticamente la lingua che parlo"
+    ]
+  }
+}

@@ -50,6 +50,7 @@ import Testing
       "parakeet-v3-retired-manifest",
       "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
       "whisper-preview-delivery-manifest", "word-check-delivery-manifest",
+      "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
       "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
@@ -78,6 +79,7 @@ import Testing
   /// historical case the registry exists to close.
   @Test func theHistoricalMinimumIsNeverReduced() {
     let minimum: [ModelFamily: Set<String>] = [
+      .cohere: ["cohere-large-gguf", "cohere-small-gguf"],
       .editJudge: ["xenc-mmbert-small"],
       .egM: ["eg-m"],
       .egOne: ["eg-1"],
@@ -159,6 +161,7 @@ import Testing
       "parakeet-v3-retired-manifest",
       "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
       "whisper-preview-delivery-manifest", "word-check-delivery-manifest",
+      "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
       "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
@@ -174,7 +177,7 @@ import Testing
       Self.firstCollision(keys) == nil,
       "two bundled manifests share family+name+variant, so the staging sweep would treat one as a superseded revision of the other and delete a live download"
     )
-    #expect(keys.count == 16, "expected sixteen bundled registrations, got \(keys.count)")
+    #expect(keys.count == 18, "expected eighteen bundled registrations, got \(keys.count)")
   }
 
   /// Two-way control that drives the REAL detector. Every set we ship is
@@ -243,6 +246,7 @@ import Testing
       "parakeet-v3-retired-manifest",
       "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
       "whisper-preview-delivery-manifest", "word-check-delivery-manifest",
+      "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
       "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",

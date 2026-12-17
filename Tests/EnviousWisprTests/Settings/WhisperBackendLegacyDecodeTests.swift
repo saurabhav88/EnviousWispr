@@ -44,8 +44,28 @@ struct WhisperBackendLegacyDecodeTests {
   func settingsUnknownValue() {
     let suite = TestDefaults.suite("ew-3735-unknown-backend-\(UUID().uuidString)")!
     suite.set("turbo", forKey: "selectedBackend")
-    #expect(
-      SettingsManager(defaults: suite).selectedBackend == SettingsDefaultValues.selectedBackend)
+    let settings = SettingsManager(defaults: suite)
+    #expect(settings.selectedSpeechModel == .parakeet)
+    #expect(settings.selectedBackend == .parakeet)
+  }
+
+  /// #5414: the saved engine key now holds the model, so each Cohere size survives a restart.
+  @Test("each speech model is saved and read back", arguments: SpeechModelID.allCases)
+  func speechModelRoundTrip(model: SpeechModelID) {
+    let suite = TestDefaults.suite("ew-5414-model-round-trip-\(UUID().uuidString)")!
+    SettingsManager(defaults: suite).selectedSpeechModel = model
+    #expect(SettingsManager(defaults: suite).selectedSpeechModel == model)
+  }
+
+  @Test("picking the Cohere engine keeps the Cohere size already picked")
+  func familyPickKeepsCohereSize() {
+    let suite = TestDefaults.suite("ew-5414-family-pick-\(UUID().uuidString)")!
+    let settings = SettingsManager(defaults: suite)
+    settings.selectedSpeechModel = .cohereLarge
+    settings.selectedBackend = .cohere
+    #expect(settings.selectedSpeechModel == .cohereLarge)
+    settings.selectedBackend = .whisper
+    #expect(settings.selectedSpeechModel == .whisper)
   }
 
   /// A complete row as the store writes it, with the engine field in each

@@ -232,65 +232,12 @@ enum SettingsMap {
       parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
       visibility: .engineChoicesExpanded, target: .transcriptionEngine, fallbacks: [.transcriptionEngine]),
     SettingsMapNode(
-      id: .transcriptionEngineRecheckFast, structure: .item, item: .action,
-      title: .resource(EngineSummaryCopy.recheckFast),
+      id: .transcriptionEngineRemoveModel, structure: .item, item: .action,
+      title: .resource(SpeechModelChoice.removeAModelText),
       description: nil,
       parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .fastSelected, target: .transcriptionEngineRecheckFast, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .fastModelCancelDownload, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.fastCancel),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .fastDeliveryAction, target: .fastModelCancelDownload, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .fastModelResume, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.fastResume),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .fastDeliveryAction, target: .transcriptionEngine, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .fastModelTryAgain, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.fastTryAgain),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .fastDeliveryAction, target: .transcriptionEngine, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .whisperModelSetUp, structure: .item, item: .action,
-      title: .resource(DictationSettingsCopy.Engine.setUpModel),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .whisperSetupState, target: .whisperModelSetUp, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .whisperModelCancelDownload, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.whisperCancel),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .whisperSetupState, target: .whisperModelCancelDownload, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .whisperModelResume, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.whisperResume),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .whisperSetupState, target: .whisperModelResume, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .whisperModelRemove, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.whisperRemove),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .whisperSetupState, target: .whisperModelRemove, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .whisperModelRecheck, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.whisperRecheck),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .whisperSetupState, target: .whisperModelRecheck, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .whisperModelTryAgain, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.whisperTryAgain),
-      description: nil,
-      parent: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .whisperSetupState, target: .whisperModelTryAgain, fallbacks: [.transcriptionEngine]),
+      visibility: .engineChoicesExpanded, target: .transcriptionEngineRemoveModel,
+      fallbacks: [.transcriptionEngine]),
     SettingsMapNode(
       id: .currentEngineSection, structure: .item, item: .feature,
       title: .dynamic(.currentEngineHeading),
@@ -298,29 +245,20 @@ enum SettingsMap {
       parent: .dictationTabEngine, destination: .dictation(.engine), dictionaryTab: nil,
       visibility: .always, target: .currentEngineSection, fallbacks: []),
     SettingsMapNode(
-      id: .autoDetectLanguage, structure: .item, item: .setting,
-      title: .resource(DictationSettingsCopy.Engine.autoDetectTitle),
+      id: .lockedLanguage, structure: .item, item: .setting,
+      // #5414: the one Language row (decision 3); its short line follows Automatic or a lock.
+      title: .resource(SpeechModelPage.Copy.languageTitle),
       description: .runtime,
       parent: .currentEngineSection, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .languageSectionAvailable, target: .autoDetectLanguage, fallbacks: [.transcriptionEngine]),
+      visibility: .always, target: .lockedLanguage, fallbacks: [.transcriptionEngine]),
     SettingsMapNode(
       id: .autoDetectLanguageResetSuggestions, structure: .item, item: .action,
+      // #5414: the link sits in the Language row's help, which no arrival opens, so a search
+      // lands on the row whose question mark holds it.
       title: .resource(SettingsItemCopy.Engine.resetSuggestions),
       description: nil,
-      parent: .autoDetectLanguage, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .languageSectionAvailable, target: .autoDetectLanguageResetSuggestions, fallbacks: [.autoDetectLanguage, .transcriptionEngine]),
-    SettingsMapNode(
-      id: .lockedLanguage, structure: .item, item: .setting,
-      title: .dynamic(.lockedLanguage),
-      description: .resource(DictationSettingsCopy.Engine.lockedLanguageShort),
-      parent: .currentEngineSection, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .languageLocked, target: .lockedLanguage, fallbacks: [.transcriptionEngine]),
-    SettingsMapNode(
-      id: .lockedLanguageChange, structure: .item, item: .action,
-      title: .resource(SettingsItemCopy.Engine.lockedLanguageChange),
-      description: nil,
       parent: .lockedLanguage, destination: .dictation(.engine), dictionaryTab: nil,
-      visibility: .languageLocked, target: .lockedLanguageChange, fallbacks: [.lockedLanguage, .transcriptionEngine]),
+      visibility: .always, target: .lockedLanguage, fallbacks: [.transcriptionEngine]),
     SettingsMapNode(
       id: .fasterTranscription, structure: .item, item: .setting,
       title: .resource(LiveTranscriptionCopy.toggleLabelResource),
@@ -768,9 +706,8 @@ enum SettingsMap {
       description: .resource(MeetingsCopy.liveLanguageShort),
       parent: .meetingsTabModels, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, target: .meetingLiveWordsLanguage, fallbacks: [.meetingLiveWords]),
-    // #3973 C3: the engine that writes the meeting transcript; its choices are the cards'
-    // (#4287 PR 2), Apple's Coming soon card included. Download, Resume and Cancel are actions
-    // of the card's status, like Live words'.
+    // #3973 C3, #5414: the model that writes the meeting transcript; its choices are the model
+    // list's rows, which arrive at the card. Download, Pause and Remove are actions of the list.
     SettingsMapNode(
       id: .meetingTranscriptEngine, structure: .item, item: .setting,
       title: .resource(MeetingsCopy.transcriptEngineTitle),
@@ -1541,10 +1478,13 @@ enum SettingsMap {
 
   /// Each picker's choices, mapped from the collection the picker itself iterates.
   private static let choiceNodes: [SettingsMapNode] =
+    // #5414: the speech model list's rows. Each row registers its own id, so a result lands on the
+    // row while the list is open and on the card otherwise.
     choices(
       of: .transcriptionEngine, destination: .dictation(.engine), dictionaryTab: nil,
       visibility: .engineChoicesExpanded, fallbacks: [.transcriptionEngine],
-      EngineChoicePresentation.choices.map { ($0.mapID, .resource($0.title), .resource($0.tagline)) })
+      SpeechModelTable.rows().map { ($0.model.settingsMapID, .verbatim($0.name), .resource($0.strength)) }
+    ).map { retargeted($0, to: $0.id) }
     // #4216: the picker is inside the Spoken punctuation window (sheet content, not an arrival
     // target), so its choices land on the Spoken punctuation row, where the Configure button is.
     + choices(
@@ -1561,7 +1501,9 @@ enum SettingsMap {
     + choices(
       of: .meetingTranscriptEngine, destination: .meetings(.models), dictionaryTab: nil,
       visibility: .always, fallbacks: [],
-      MeetingTranscriptEngineCards.order.map { ($0.mapID, $0.mapTitle, nil) })
+      SpeechModelTable.rows().map {
+        (MeetingEngineChoice($0.model).transcriptEngineMapID, .verbatim($0.name), nil)
+      })
     + choices(
       of: .meetingSummaryEngine, destination: .meetings(.summaries), dictionaryTab: nil,
       visibility: .always, fallbacks: [],

@@ -10,6 +10,10 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
   /// the retired `whisper_kit` family, whose leftovers only `WhisperModelMigration`
   /// recognizes, by literal name.
   case whisper
+  /// #5414: Cohere Transcribe 2.0 GGUF models (Large Q4_K_M, Small Q5_K_M), run by the
+  /// transcribe.cpp boundary. Each size is its own install folder; both share this family's
+  /// kill switch (`modelDelivery.cohere.enabled`), as the two Whisper models do.
+  case cohere
   case egOne = "eg_one"
   /// #3105: independently admitted companion, never a member of EG-1's
   /// exhaustive shard set or its revision cleanup.
@@ -61,7 +65,7 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
     case .s1MiniChecker: .s1Mini
     case .egOneMiniChecker: .egOneMini
     case .egOneMicroChecker: .egOneMicro
-    case .parakeet, .whisper, .egOne, .s1Mini, .editJudge, .wordCheck, .speakerLive, .egOneMini,
+    case .parakeet, .whisper, .cohere, .egOne, .s1Mini, .editJudge, .wordCheck, .speakerLive, .egOneMini,
       .egOneMicro, .egM:
       nil
     }

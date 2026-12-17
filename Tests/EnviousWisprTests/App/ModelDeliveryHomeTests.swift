@@ -277,10 +277,13 @@ struct ModelDeliveryHomeTests {
     #expect(await library.freshInstalled(.parakeet))
     library.parakeetRemoval.refusal = { nil }
     library.parakeetRemoval.unloadForRemoval = { true }
+    var reported: [SpeechModelID] = []
+    library.onModelRemoved = { reported.append($0) }
 
     await library.removeParakeet()?.value
 
     #expect(library.parakeetRemoveNotice == nil)
+    #expect(reported == [.parakeet])
     #expect(!FileManager.default.fileExists(atPath: ultraDir.path))
     #expect(!FileManager.default.fileExists(atPath: v3Dir.path))
     #expect(!ModelDeliveryController.hasStagedPartialsOnDisk(ultraRegistration))
@@ -428,6 +431,20 @@ struct ModelDeliveryHomeTests {
     }
   }
 
+  /// The model table's Try Again on "Speech model couldn't load." runs 2.6.3's retry.
+  @Test("the model table's Try Again grants a cycle and warms Parakeet once; other models never")
+  func tableRetryLoad() async throws {
+    let fixture = try ParakeetHomeFixture.make()
+    let (home, _) = try await Self.upgradeHome(fixture)
+    var warms = 0
+    home.warmParakeetAfterExplicitRetry = { warms += 1 }
+    #expect(SpeechModelPage.retryLoad(.whisper, delivery: home) == nil)
+    #expect(SpeechModelPage.retryLoad(.cohereLarge, delivery: home) == nil)
+    let warm = SpeechModelPage.retryLoad(.parakeet, delivery: home)
+    _ = try await Self.awaitBounded(warm)
+    #expect(warms == 1)
+  }
+
   @Test("a policy change Settings must re-read bumps the presentation revision")
   func presentationRevisionFollowsThePolicy() async throws {
     let fixture = try ParakeetHomeFixture.make()
@@ -462,20 +479,20 @@ struct ModelDeliveryHomeTests {
     await rejected.wait()
     #expect(home.parakeetModelLabel == "Parakeet v3", "the frozen name is still v3")
     #expect(home.parakeetRowIsBackgroundUpgrade == false)
-    let downloading = SpeechEngineSettingsView.parakeetRow(
-      needsExplicitRetry: home.parakeetNeedsExplicitRetry,
-      rowIsBackgroundUpgrade: home.parakeetRowIsBackgroundUpgrade,
-      background: home.parakeetBackgroundUpgrade,
-      foreground: .downloading(
-        fractionCompleted: 0.5, bytesWritten: 2_097_152, totalBytes: 4_194_304))
-    #expect(downloading?.owner == .foreground, "Ultra's download shows with its own Cancel")
-    #expect(downloading?.showsCancel == true)
-    let failed = SpeechEngineSettingsView.parakeetRow(
-      needsExplicitRetry: home.parakeetNeedsExplicitRetry,
-      rowIsBackgroundUpgrade: home.parakeetRowIsBackgroundUpgrade,
-      background: home.parakeetBackgroundUpgrade,
-      foreground: .failed(DeliveryFailure(reason: .sourceUnreachable)))
-    #expect(failed?.owner == .foreground, "Ultra's failure is not hidden")
+    // The model card: v3's files are still on this Mac, but the row shows Ultra's transfer.
+    func row(_ delivery: DeliveryState, rejected: Bool) -> SpeechModelPage.Install {
+      SpeechModelPage.install(
+        parakeetInstalled: true, olderRejected: rejected, removing: false, delivery: delivery,
+        savedPercent: nil, freeBytes: nil)
+    }
+    let half = DeliveryState.downloading(
+      fractionCompleted: 0.5, bytesWritten: 2_097_152, totalBytes: 4_194_304)
+    let offline = DeliveryState.failed(DeliveryFailure(reason: .sourceUnreachable))
+    #expect(row(half, rejected: home.parakeetV3Rejected) == .downloading(percent: 50))
+    #expect(
+      row(offline, rejected: home.parakeetV3Rejected) == .failed(.noInternet, saved: nil),
+      "Ultra's failure is not hidden")
+    #expect(row(half, rejected: false) == .ready, "control: v3 serves while Ultra arrives")
     _ = try await Self.awaitBounded(failure)
   }
 

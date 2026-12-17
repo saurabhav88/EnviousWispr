@@ -6885,41 +6885,281 @@
         ]
       }
     },
-    "autoDetectLanguage": {
-      "de": {
-        "words": [
-          "Spracherkennung",
-          "automatische Spracherkennung"
-        ]
-      }
-    },
     "currentEngineSection": {
       "ar": {
-        "title": "سريع · Parakeet"
+        "title": "إعدادات نموذج الإملاء الحالي",
+        "words": [
+          "خيارات النموذج النشط"
+        ],
+        "phrases": [
+          "وين خيارات محرك الإملاء اللي أستخدمه الآن"
+        ]
+      },
+      "bg": {
+        "title": "Настройки на текущия модел за диктовка",
+        "words": [
+          "опции на активния модел"
+        ],
+        "phrases": [
+          "покажи опциите на модела, с който диктувам в момента"
+        ]
+      },
+      "cs": {
+        "title": "Nastavení používaného modelu diktování",
+        "words": [
+          "volby používaného modelu"
+        ],
+        "phrases": [
+          "ukázat možnosti modelu, který právě používám pro diktování"
+        ]
+      },
+      "da": {
+        "title": "Indstillinger for den aktive dikteringsmodel",
+        "words": [
+          "modelindstillinger"
+        ],
+        "phrases": [
+          "vis indstillingerne for den dikteringsmodel jeg bruger nu"
+        ]
+      },
+      "de": {
+        "words": [],
+        "phrases": [
+          "zeig mir die Einstellungen für mein aktuelles Sprachmodell",
+          "wo sind die Optionen für das Diktiermodell, das ich gerade nutze"
+        ]
       },
       "el": {
-        "title": "Γρήγορο · Parakeet"
+        "title": "Ρυθμίσεις τρέχοντος μοντέλου ομιλίας",
+        "words": [],
+        "phrases": [
+          "δείξε τις ρυθμίσεις του μοντέλου υπαγόρευσης που χρησιμοποιώ τώρα"
+        ]
       },
-      "it": {
-        "title": "Veloce · Parakeet"
-      },
-      "lt": {
-        "title": "Greitasis · Parakeet"
-      },
-      "mt": {
-        "title": "Magna attwali · Parakeet"
-      },
-      "sl": {
-        "title": "Hitri · Parakeet"
-      },
-      "uk": {
-        "title": "Поточний рушій · Швидкий · Parakeet"
+      "en": {
+        "words": [],
+        "phrases": [
+          "show the settings for my current speech model",
+          "where are the options for the dictation model I am using"
+        ]
       },
       "es": {
         "words": [
-          "motor activo",
-          "modelo actual",
-          "Rápido · Parakeet"
+          "ajustes del modelo actual"
+        ],
+        "phrases": [
+          "ver las opciones del modelo de voz que estoy usando"
+        ]
+      },
+      "et": {
+        "title": "Praeguse kõnemudeli seaded",
+        "words": [
+          "aktiivse mudeli seaded"
+        ],
+        "phrases": [
+          "näita kasutusel oleva dikteerimismudeli seadeid"
+        ]
+      },
+      "fi": {
+        "title": "Nykyisen sanelumallin asetukset",
+        "words": [
+          "mallikohtaiset asetukset"
+        ],
+        "phrases": [
+          "näytä käytössä olevan sanelumallin asetukset"
+        ]
+      },
+      "fr": {
+        "words": [
+          "réglages du modèle actif"
+        ],
+        "phrases": [
+          "voir les réglages du modèle de dictée que j’utilise actuellement"
+        ]
+      },
+      "hi": {
+        "title": "मौजूदा स्पीच मॉडल की सेटिंग्स",
+        "words": [
+          "चुने हुए मॉडल के विकल्प",
+          "मौजूदा इंजन सेटिंग"
+        ],
+        "phrases": [
+          "अभी इस्तेमाल हो रहे डिक्टेशन मॉडल के विकल्प दिखाओ"
+        ]
+      },
+      "hr": {
+        "title": "Postavke aktivnog modela diktiranja",
+        "words": [
+          "opcije trenutačnog modela"
+        ],
+        "phrases": [
+          "pokaži opcije modela koji sada koristim za diktiranje"
+        ]
+      },
+      "hu": {
+        "title": "Aktív diktálási modell beállításai",
+        "words": [],
+        "phrases": [
+          "hol vannak a most használt diktálási modell saját beállításai"
+        ]
+      },
+      "it": {
+        "title": "Impostazioni del modello vocale in uso",
+        "words": [
+          "opzioni modello attivo"
+        ],
+        "phrases": [
+          "mostra le opzioni del motore di dettatura che sto usando"
+        ]
+      },
+      "ja": {
+        "title": "使用中の音声認識モデルの設定",
+        "words": [
+          "モデル個別設定"
+        ],
+        "phrases": [
+          "今使っている音声入力モデルの設定を見たい"
+        ]
+      },
+      "ko": {
+        "title": "현재 음성 모델 설정",
+        "words": [
+          "현재 엔진 옵션",
+          "사용 중인 모델 설정"
+        ],
+        "phrases": [
+          "지금 쓰는 받아쓰기 모델의 세부 설정 보기"
+        ]
+      },
+      "lt": {
+        "title": "Naudojamo kalbos modelio nustatymai",
+        "words": [
+          "dabartinio diktavimo modelio parinktys"
+        ],
+        "phrases": [
+          "kur rasti naudojamo diktavimo modelio nustatymus"
+        ]
+      },
+      "lv": {
+        "title": "Pašreizējā diktēšanas modeļa iestatījumi",
+        "words": [],
+        "phrases": [
+          "kur ir pašlaik izmantotā diktēšanas modeļa iestatījumi"
+        ]
+      },
+      "mt": {
+        "title": "settings tal-mudell tad-diskors attwali",
+        "words": [
+          "għażliet tal-mudell attiv"
+        ],
+        "phrases": [
+          "urini l-għażliet tal-mudell tad-dettatura li qed nuża"
+        ]
+      },
+      "nl": {
+        "title": "Instellingen van het huidige spraakmodel",
+        "words": [
+          "opties huidig dicteermodel"
+        ],
+        "phrases": [
+          "toon de opties van het dicteermodel dat ik nu gebruik"
+        ]
+      },
+      "pl": {
+        "title": "Ustawienia bieżącego modelu mowy",
+        "words": [
+          "opcje używanego modelu"
+        ],
+        "phrases": [
+          "pokaż opcje modelu, którego teraz używam do dyktowania"
+        ]
+      },
+      "pt": {
+        "title": "Ajustes do modelo de fala em uso",
+        "words": [
+          "opções do modelo ativo"
+        ],
+        "phrases": [
+          "mostrar as opções do modelo de ditado que estou usando"
+        ]
+      },
+      "ro": {
+        "title": "Setările modelului vocal actual",
+        "words": [
+          "opțiuni model de dictare"
+        ],
+        "phrases": [
+          "arată opțiunile modelului de dictare pe care îl folosesc"
+        ]
+      },
+      "ru": {
+        "title": "Настройки текущей модели диктовки",
+        "words": [
+          "параметры активной модели"
+        ],
+        "phrases": [
+          "показать параметры модели, которой я сейчас диктую"
+        ]
+      },
+      "sk": {
+        "title": "Nastavenia aktuálneho modelu diktovania",
+        "words": [
+          "možnosti používaného modelu"
+        ],
+        "phrases": [
+          "ukáž nastavenia modelu, ktorý teraz používam na diktovanie"
+        ]
+      },
+      "sl": {
+        "title": "Nastavitve trenutnega govornega modela",
+        "words": [
+          "možnosti aktivnega modela"
+        ],
+        "phrases": [
+          "pokaži nastavitve modela za narekovanje, ki ga trenutno uporabljam"
+        ]
+      },
+      "sv": {
+        "title": "Inställningar för aktuell talmodell",
+        "words": [],
+        "phrases": [
+          "visa inställningarna för dikteringsmodellen jag använder nu"
+        ]
+      },
+      "tr": {
+        "title": "Kullanılan konuşma modelinin ayarları",
+        "words": [
+          "etkin model ayarları"
+        ],
+        "phrases": [
+          "kullandığım dikte modelinin seçeneklerini göster"
+        ]
+      },
+      "uk": {
+        "title": "Параметри поточної моделі розпізнавання мовлення",
+        "words": [
+          "налаштування активної моделі"
+        ],
+        "phrases": [
+          "показати параметри моделі диктування, якою я зараз користуюся"
+        ]
+      },
+      "vi": {
+        "title": "Tùy chọn mô hình nhận dạng giọng nói đang dùng",
+        "words": [
+          "cài đặt model hiện tại"
+        ],
+        "phrases": [
+          "xem các tùy chọn của mô hình nhận dạng giọng nói đang dùng"
+        ]
+      },
+      "zh": {
+        "title": "当前听写模型设置",
+        "words": [
+          "在用模型设置"
+        ],
+        "phrases": [
+          "我现在用的听写模型有哪些设置"
         ]
       }
     },
@@ -7188,261 +7428,436 @@
     },
     "transcriptionEngine.allLanguages": {
       "ar": {
+        "title": "Whisper",
         "words": [
-          "Whisper للإملاء",
+          "99 لغة",
+          "أوسع دعم للغات",
           "Turbo للإملاء",
-          "إملاء غير أوروبي",
           "WhisperKit"
+        ],
+        "phrases": [
+          "استخدم Whisper للإملاء",
+          "أبغى نموذج الإملاء اللي يدعم أكبر عدد من اللغات"
         ]
       },
       "bg": {
+        "title": "Whisper",
         "words": [
-          "Whisper диктовка",
+          "най-много езици",
+          "99 езика",
           "Turbo диктовка",
           "GPU диктовка",
           "WhisperKit"
+        ],
+        "phrases": [
+          "избери Whisper за диктовка",
+          "кой модел за диктовка поддържа най-много езици"
         ]
       },
       "cs": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktování",
+          "nejvíc jazyků",
+          "99 jazyků",
           "Turbo diktování",
           "GPU diktování",
           "WhisperKit"
+        ],
+        "phrases": [
+          "použít Whisper pro diktování",
+          "který model umí přepisovat diktát v nejvíc jazycích"
         ]
       },
       "da": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktering",
+          "flest sprog",
+          "99 sprog",
           "Turbo diktering",
           "GPU diktering",
           "WhisperKit"
+        ],
+        "phrases": [
+          "brug Whisper til min diktering",
+          "hvilken dikteringsmodel understøtter flest sprog"
         ]
       },
       "de": {
         "words": [
-          "Whisper",
+          "99 Sprachen",
           "Turbo",
           "GPU",
           "WhisperKit"
+        ],
+        "phrases": [
+          "nimm Whisper fürs Diktieren",
+          "welches Diktiermodell unterstützt die meisten Sprachen"
         ]
       },
       "el": {
+        "title": "Whisper",
         "words": [
-          "Whisper υπαγόρευσης",
+          "99 γλώσσες",
           "Turbo υπαγόρευσης",
           "GPU υπαγόρευσης",
           "WhisperKit"
+        ],
+        "phrases": [
+          "θέλω Whisper για την υπαγόρευση",
+          "ποιο μοντέλο υπαγόρευσης υποστηρίζει τις περισσότερες γλώσσες"
         ]
       },
       "en": {
         "words": [
-          "Whisper",
+          "99 languages",
           "Turbo",
           "GPU",
           "WhisperKit"
+        ],
+        "phrases": [
+          "use Whisper for dictation",
+          "which dictation model supports the most languages"
         ]
       },
       "es": {
         "words": [
           "Whisper dictado",
+          "99 idiomas",
           "Turbo dictado",
           "GPU dictado",
           "WhisperKit"
+        ],
+        "phrases": [
+          "usar Whisper para dictar",
+          "elegir el modelo de dictado que admite más idiomas"
         ]
       },
       "et": {
+        "title": "Whisper",
         "words": [
-          "Whisper dikteerimiseks",
+          "99 keelt",
+          "enim keeli",
           "Turbo dikteerimiseks",
           "GPU dikteerimiseks",
           "WhisperKit"
+        ],
+        "phrases": [
+          "vali dikteerimiseks Whisper",
+          "milline dikteerimismudel toetab kõige rohkem keeli"
         ]
       },
       "fi": {
+        "title": "Whisper",
         "words": [
           "Whisper-sanelu",
+          "99 kieltä",
           "Turbo-sanelu",
           "GPU-sanelu",
           "WhisperKit"
+        ],
+        "phrases": [
+          "käytä Whisperiä saneluun",
+          "mikä sanelumalli tukee eniten kieliä"
         ]
       },
       "fr": {
         "words": [
           "Whisper dictée",
+          "99 langues",
           "Turbo dictée",
           "GPU dictée",
           "WhisperKit"
+        ],
+        "phrases": [
+          "utiliser Whisper pour mes dictées",
+          "quel modèle de dictée reconnaît le plus de langues"
         ]
       },
       "hi": {
+        "title": "Whisper",
         "words": [
           "Whisper डिक्टेशन",
+          "सबसे ज़्यादा भाषाएँ",
+          "99 भाषाएँ",
           "Turbo डिक्टेशन",
           "GPU डिक्टेशन",
           "WhisperKit"
+        ],
+        "phrases": [
+          "डिक्टेशन के लिए Whisper चुनो",
+          "बोलकर लिखने के लिए सबसे ज़्यादा भाषाओं वाला मॉडल चाहिए"
         ]
       },
       "hr": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktiranje",
+          "najviše jezika",
           "Turbo diktiranje",
           "GPU diktiranje",
           "WhisperKit"
+        ],
+        "phrases": [
+          "koristi Whisper za diktiranje",
+          "koji model za diktiranje podržava najviše jezika"
         ]
       },
       "hu": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktálás",
+          "legtöbb nyelv",
+          "99 nyelv",
           "Turbo diktálás",
           "GPU diktálás",
           "WhisperKit"
+        ],
+        "phrases": [
+          "Whisperrel szeretnék diktálni",
+          "melyik diktálási modell ismeri a legtöbb nyelvet"
         ]
       },
       "it": {
+        "title": "Whisper",
         "words": [
-          "Whisper dettatura",
+          "99 lingue",
           "Turbo dettatura",
           "GPU dettatura",
           "WhisperKit"
+        ],
+        "phrases": [
+          "usa Whisper per la dettatura",
+          "quale modello supporta più lingue per la dettatura"
         ]
       },
       "ja": {
+        "title": "Whisper",
         "words": [
-          "音声入力 Whisper",
+          "ウィスパー",
+          "99言語",
           "音声入力 Turbo",
-          "音声入力 多言語",
           "WhisperKit"
+        ],
+        "phrases": [
+          "音声入力にWhisperを使う",
+          "音声入力で一番多くの言語に対応しているモデルはどれ"
         ]
       },
       "ko": {
+        "title": "Whisper",
         "words": [
           "Whisper 받아쓰기",
+          "99개 언어",
           "Turbo 받아쓰기",
           "GPU 받아쓰기",
           "WhisperKit"
+        ],
+        "phrases": [
+          "가장 많은 언어를 지원하는 받아쓰기 모델"
         ]
       },
       "lt": {
+        "title": "Whisper",
         "words": [
           "Whisper diktavimui",
+          "daugiausia kalbų",
+          "99 kalbos",
           "Turbo diktavimui",
           "GPU diktavimui",
           "WhisperKit"
+        ],
+        "phrases": [
+          "diktavimui pasirinkti Whisper",
+          "kuris diktavimo modelis atpažįsta daugiausia kalbų"
         ]
       },
       "lv": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktēšanai",
+          "99 valodas",
           "Turbo diktēšanai",
           "GPU diktēšanai",
           "WhisperKit"
+        ],
+        "phrases": [
+          "diktēšanai izmantot Whisper",
+          "kurš diktēšanas modelis atbalsta visvairāk valodu"
         ]
       },
       "mt": {
+        "title": "Whisper",
         "words": [
-          "Whisper dettatura",
+          "l-aktar lingwi",
+          "99 lingwa",
           "Turbo dettatura",
           "GPU dettatura",
           "WhisperKit"
+        ],
+        "phrases": [
+          "uża Whisper għad-dettatura",
+          "liema mudell tad-dettatura jaħdem bl-aktar lingwi"
         ]
       },
       "nl": {
+        "title": "Whisper",
         "words": [
-          "Whisper dictatie",
+          "meeste talen",
+          "99 talen",
           "Turbo dictatie",
           "GPU dictatie",
           "WhisperKit"
+        ],
+        "phrases": [
+          "gebruik Whisper voor mijn dictatie",
+          "welk dicteermodel ondersteunt de meeste talen"
         ]
       },
       "pl": {
+        "title": "Whisper",
         "words": [
-          "Whisper dyktowanie",
+          "najwięcej języków",
+          "99 języków",
           "Turbo dyktowanie",
           "GPU dyktowanie",
           "WhisperKit"
+        ],
+        "phrases": [
+          "wybierz Whisper do dyktowania",
+          "który model do dyktowania obsługuje najwięcej języków"
         ]
       },
       "pt": {
+        "title": "Whisper",
         "words": [
-          "Whisper no ditado",
+          "mais idiomas",
+          "99 idiomas",
           "Turbo no ditado",
           "GPU no ditado",
           "WhisperKit"
+        ],
+        "phrases": [
+          "usar Whisper para ditar",
+          "qual modelo de ditado aceita mais idiomas"
         ]
       },
       "ro": {
+        "title": "Whisper",
         "words": [
-          "Whisper dictare",
+          "cele mai multe limbi",
+          "99 de limbi",
           "Turbo dictare",
           "GPU dictare",
           "WhisperKit"
+        ],
+        "phrases": [
+          "folosește Whisper pentru dictare",
+          "care e modelul de dictare care știe cele mai multe limbi"
         ]
       },
       "ru": {
+        "title": "Whisper",
         "words": [
-          "Whisper для диктовки",
+          "99 языков",
           "Turbo для диктовки",
-          "99 языков диктовки",
           "WhisperKit"
+        ],
+        "phrases": [
+          "использовать Whisper для диктовки",
+          "какая модель диктовки поддерживает больше всего языков"
         ]
       },
       "sk": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktovanie",
+          "najviac jazykov",
+          "99 jazykov",
           "Turbo diktovanie",
           "GPU diktovanie",
           "WhisperKit"
+        ],
+        "phrases": [
+          "použi Whisper na diktovanie",
+          "ktorý model na diktovanie podporuje najviac jazykov"
         ]
       },
       "sl": {
+        "title": "Whisper",
         "words": [
-          "Whisper narekovanje",
+          "največ jezikov",
+          "99 jezikov",
           "Turbo narekovanje",
           "GPU narekovanje",
           "WhisperKit"
+        ],
+        "phrases": [
+          "za narekovanje izberi Whisper",
+          "kateri model za narekovanje podpira največ jezikov"
         ]
       },
       "sv": {
+        "title": "Whisper",
         "words": [
-          "Whisper diktering",
+          "flest språk",
           "Turbo diktering",
           "GPU diktering",
           "WhisperKit"
+        ],
+        "phrases": [
+          "använd Whisper när jag dikterar",
+          "vilken dikteringsmodell stöder flest språk"
         ]
       },
       "tr": {
+        "title": "Whisper",
         "words": [
           "Whisper dikte",
+          "en çok dil",
           "Turbo dikte",
           "GPU dikte",
           "WhisperKit"
+        ],
+        "phrases": [
+          "dikte için Whisper kullan",
+          "en çok dili destekleyen dikte modeli hangisi"
         ]
       },
       "uk": {
+        "title": "Whisper",
         "words": [
-          "Whisper диктування",
+          "99 мов",
+          "найбільше мов",
           "Turbo диктування",
           "GPU диктування",
-          "складне аудіо диктування",
           "WhisperKit"
+        ],
+        "phrases": [
+          "вибрати Whisper для диктування",
+          "яка модель підтримує найбільше мов"
         ]
       },
       "vi": {
+        "title": "Whisper",
         "words": [
-          "Whisper nhập giọng nói",
+          "nhiều ngôn ngữ nhất",
+          "99 ngôn ngữ",
           "Turbo nhập giọng nói",
           "GPU nhập giọng nói",
           "WhisperKit"
+        ],
+        "phrases": [
+          "dùng Whisper để nhập văn bản bằng giọng nói",
+          "mô hình nhập giọng nói nào hỗ trợ nhiều ngôn ngữ nhất"
         ]
       },
       "zh": {
+        "title": "Whisper",
         "words": [
-          "Whisper听写",
+          "Whisper 听写",
+          "支持语言最多",
           "Turbo听写",
-          "非欧洲语言听写",
-          "疑难音频听写",
           "WhisperKit"
+        ],
+        "phrases": [
+          "用 Whisper 来听写",
+          "哪个听写模型支持的语言最多"
         ]
       }
     },
@@ -8301,12 +8716,472 @@
       }
     },
     "lockedLanguage": {
+      "ar": {
+        "title": "اللغة",
+        "words": [
+          "لغة ثابتة",
+          "تثبيت اللغة",
+          "كشف لغة الإملاء",
+          "تحديد تلقائي للغة"
+        ],
+        "phrases": [
+          "استخدم نفس اللغة دائمًا للإملاء والمعاينة",
+          "خل التطبيق يعرف لغة كلامي تلقائيًا"
+        ]
+      },
+      "bg": {
+        "title": "Език",
+        "words": [
+          "фиксиран език",
+          "постоянен език",
+          "авторазпознаване",
+          "автоматичен избор на език",
+          "разпознаване на езика"
+        ],
+        "phrases": [
+          "винаги използвай един и същ език за диктовката и прегледа",
+          "разпознавай автоматично на какъв език говоря"
+        ]
+      },
+      "cs": {
+        "title": "Jazyk",
+        "words": [
+          "pevný jazyk",
+          "autodetekce",
+          "detekce jazyka",
+          "automatické rozpoznání jazyka"
+        ],
+        "phrases": [
+          "vždy používat stejný jazyk pro diktování i náhled",
+          "automaticky poznat, jakým jazykem mluvím"
+        ]
+      },
+      "da": {
+        "title": "Sprog",
+        "words": [
+          "fast sprog",
+          "låst sprog",
+          "dikteringssprog",
+          "sproggenkendelse",
+          "autodetect",
+          "automatisk sprogvalg"
+        ],
+        "phrases": [
+          "brug altid det samme sprog til diktering og livevisning",
+          "stop med at gætte hvilket sprog jeg taler",
+          "find automatisk ud af hvilket sprog jeg taler"
+        ]
+      },
+      "de": {
+        "words": [
+          "Diktiersprache",
+          "automatische Sprachwahl",
+          "automatische Spracherkennung"
+        ],
+        "phrases": [
+          "verwende fürs Diktieren immer dieselbe Sprache",
+          "erkenne automatisch, welche Sprache ich spreche",
+          "wo stelle ich die Sprache fürs Diktieren ein"
+        ]
+      },
+      "el": {
+        "title": "Γλώσσα",
+        "words": [
+          "σταθερή γλώσσα",
+          "κλείδωμα γλώσσας",
+          "ανίχνευση γλώσσας",
+          "αυτόματη αναγνώριση γλώσσας",
+          "autodetect"
+        ],
+        "phrases": [
+          "θέλω πάντα την ίδια γλώσσα στην υπαγόρευση και την προεπισκόπηση",
+          "να καταλαβαίνει μόνο του ποια γλώσσα μιλάω"
+        ]
+      },
+      "en": {
+        "words": [
+          "lock",
+          "fixed",
+          "autodetect",
+          "detection"
+        ],
+        "phrases": [
+          "always use the same language for dictation",
+          "stop guessing which language I am speaking",
+          "automatically detect which language I am speaking"
+        ]
+      },
       "es": {
         "words": [
           "idioma fijo",
           "fijar idioma",
           "bloquear idioma",
-          "idioma del dictado"
+          "autodetección",
+          "detectar idioma",
+          "idioma automático"
+        ],
+        "phrases": [
+          "usar siempre el mismo idioma para el dictado y la vista previa",
+          "detectar automáticamente en qué idioma hablo",
+          "no quiero elegir a mano el idioma del dictado"
+        ]
+      },
+      "et": {
+        "title": "Keel",
+        "words": [
+          "dikteerimiskeel",
+          "lukustatud keel",
+          "fikseeritud keel",
+          "keeletuvastus",
+          "autodetect",
+          "automaatne keelevalik"
+        ],
+        "phrases": [
+          "kasuta dikteerimisel alati sama keelt",
+          "tuvasta ise, mis keeles ma räägin",
+          "tahan, et dikteerimiskeel valitaks automaatselt"
+        ]
+      },
+      "fi": {
+        "title": "Kieli",
+        "words": [
+          "sanelukieli",
+          "kielilukitus",
+          "kiinteä kieli",
+          "kielentunnistus",
+          "automaattitunnistus",
+          "autodetect"
+        ],
+        "phrases": [
+          "käytä sanelussa ja esikatselussa aina samaa kieltä",
+          "tunnista automaattisesti, mitä kieltä puhun",
+          "en halua valita sanelukieltä itse"
+        ]
+      },
+      "fr": {
+        "words": [
+          "langue fixe",
+          "langue verrouillée",
+          "détection automatique",
+          "autodétection"
+        ],
+        "phrases": [
+          "toujours utiliser la même langue pour la dictée et l’aperçu",
+          "reconnaître automatiquement la langue que je parle"
+        ]
+      },
+      "hi": {
+        "title": "भाषा",
+        "words": [
+          "भाषा लॉक",
+          "तय भाषा",
+          "फिक्स्ड भाषा",
+          "भाषा पहचान",
+          "ऑटो डिटेक्ट",
+          "ऑटोडिटेक्ट"
+        ],
+        "phrases": [
+          "डिक्टेशन और प्रीव्यू के लिए हमेशा एक ही भाषा रखो",
+          "मैं कौन सी भाषा बोल रहा हूँ, अपने आप पहचानो",
+          "डिक्टेशन की भाषा खुद नहीं चुननी"
+        ]
+      },
+      "hr": {
+        "title": "Jezik",
+        "words": [
+          "fiksni jezik",
+          "zaključani jezik",
+          "autodetect",
+          "prepoznavanje jezika"
+        ],
+        "phrases": [
+          "uvijek koristi isti jezik za diktiranje i prikaz uživo",
+          "automatski prepoznaj kojim jezikom govorim",
+          "ne želim ručno birati jezik diktiranja"
+        ]
+      },
+      "hu": {
+        "title": "Nyelv",
+        "words": [
+          "rögzített nyelv",
+          "fix nyelv",
+          "diktálás nyelve",
+          "nyelvfelismerés",
+          "nyelvdetektálás",
+          "autodetect"
+        ],
+        "phrases": [
+          "mindig ugyanazt a nyelvet használja diktáláshoz és előnézethez",
+          "ne találgassa, milyen nyelven beszélek",
+          "ismerje fel automatikusan, milyen nyelven beszélek"
+        ]
+      },
+      "it": {
+        "title": "Lingua",
+        "words": [
+          "lingua fissa",
+          "lingua bloccata",
+          "rilevamento lingua",
+          "lingua automatica",
+          "autodetect"
+        ],
+        "phrases": [
+          "usa sempre la stessa lingua per dettatura e anteprima",
+          "imposta una lingua fissa invece di rilevarla ogni volta",
+          "riconosci automaticamente la lingua che parlo"
+        ]
+      },
+      "ja": {
+        "title": "言語",
+        "words": [
+          "言語固定",
+          "固定言語",
+          "認識言語",
+          "言語自動判定",
+          "言語自動検出",
+          "言語検出"
+        ],
+        "phrases": [
+          "音声入力とプレビューで使う言語を固定する",
+          "話している言語を自動で判別する",
+          "音声入力の言語を毎回選びたくない"
+        ]
+      },
+      "ko": {
+        "title": "언어",
+        "words": [
+          "언어 고정",
+          "고정 언어",
+          "받아쓰기 언어",
+          "언어 자동 감지",
+          "언어 자동 인식",
+          "언어 감지"
+        ],
+        "phrases": [
+          "받아쓰기와 미리보기에 쓸 언어 고정하기",
+          "내가 말하는 언어 자동으로 알아내기"
+        ]
+      },
+      "lt": {
+        "title": "Kalba",
+        "words": [
+          "fiksuota kalba",
+          "pastovi kalba",
+          "kalbos fiksavimas",
+          "kalbos aptikimas"
+        ],
+        "phrases": [
+          "visada diktuoti ta pačia kalba",
+          "automatiškai nustatyti, kokia kalba kalbu",
+          "nenoriu pats rinktis diktavimo kalbos"
+        ]
+      },
+      "lv": {
+        "title": "Valoda",
+        "words": [
+          "fiksēta valoda",
+          "pastāvīga valoda",
+          "autodetect",
+          "valodas noteikšana",
+          "valodas atpazīšana"
+        ],
+        "phrases": [
+          "vienmēr diktēt vienā valodā",
+          "iestatīt pastāvīgu valodu diktēšanai un priekšskatījumam",
+          "automātiski noteikt, kurā valodā runāju"
+        ]
+      },
+      "mt": {
+        "title": "lingwa",
+        "words": [
+          "lingwa fissa",
+          "lingwa tad-dettatura",
+          "autodetect",
+          "lingwa awtomatika"
+        ],
+        "phrases": [
+          "dejjem uża l-istess lingwa għad-dettatura u l-preview",
+          "agħraf awtomatikament b'liema lingwa qed nitkellem"
+        ]
+      },
+      "nl": {
+        "title": "Taal",
+        "words": [
+          "vaste taal",
+          "taal vastzetten",
+          "taaldetectie",
+          "taalherkenning",
+          "autodetect"
+        ],
+        "phrases": [
+          "gebruik altijd dezelfde taal voor dictatie en live tekst",
+          "herken automatisch welke taal ik spreek",
+          "ik wil mijn dicteertaal niet handmatig kiezen"
+        ]
+      },
+      "pl": {
+        "title": "Język",
+        "words": [
+          "stały język",
+          "blokada języka",
+          "autodetekcja",
+          "wykrywanie języka",
+          "rozpoznawanie języka"
+        ],
+        "phrases": [
+          "zawsze używaj tego samego języka do dyktowania i podglądu",
+          "automatycznie rozpoznawaj, w jakim języku mówię"
+        ]
+      },
+      "pt": {
+        "title": "Idioma",
+        "words": [
+          "idioma fixo",
+          "fixar idioma",
+          "travar idioma",
+          "detecção de idioma",
+          "autodetectar",
+          "reconhecer idioma"
+        ],
+        "phrases": [
+          "usar sempre o mesmo idioma no ditado e na prévia",
+          "parar de tentar adivinhar o idioma que estou falando",
+          "detectar automaticamente o idioma que estou falando"
+        ]
+      },
+      "ro": {
+        "title": "Limbă",
+        "words": [
+          "limbă fixă",
+          "limbă dictare",
+          "autodetectare",
+          "detectare limbă"
+        ],
+        "phrases": [
+          "folosește mereu aceeași limbă pentru dictare și previzualizare",
+          "recunoaște automat limba în care vorbesc",
+          "nu vreau să aleg manual limba dictării"
+        ]
+      },
+      "ru": {
+        "title": "Язык",
+        "words": [
+          "фиксированный язык",
+          "закреплённый язык",
+          "язык диктовки",
+          "автоопределение языка",
+          "автовыбор языка"
+        ],
+        "phrases": [
+          "всегда использовать один язык для диктовки и предпросмотра",
+          "автоматически определять, на каком языке я говорю",
+          "не выбирать язык диктовки вручную"
+        ]
+      },
+      "sk": {
+        "title": "Jazyk",
+        "words": [
+          "pevný jazyk",
+          "jazyk diktovania",
+          "autodetekcia",
+          "detekcia jazyka",
+          "rozpoznanie jazyka"
+        ],
+        "phrases": [
+          "vždy používaj rovnaký jazyk na diktovanie aj náhľad",
+          "rozpoznaj automaticky, akým jazykom hovorím",
+          "nechcem jazyk diktovania vyberať ručne"
+        ]
+      },
+      "sl": {
+        "title": "Jezik",
+        "words": [
+          "stalni jezik",
+          "fiksni jezik",
+          "zaklenjeni jezik",
+          "zaznavanje jezika",
+          "samodejno zaznavanje",
+          "autodetect"
+        ],
+        "phrases": [
+          "vedno uporabljaj isti jezik za narekovanje in sprotni predogled",
+          "nastavi stalni jezik namesto samodejnega zaznavanja",
+          "samodejno ugotovi, v katerem jeziku govorim"
+        ]
+      },
+      "sv": {
+        "title": "Språk",
+        "words": [
+          "dikteringsspråk",
+          "fast språk",
+          "låst språk",
+          "språkidentifiering",
+          "språkdetektering",
+          "autodetect"
+        ],
+        "phrases": [
+          "använd alltid samma språk för diktering och förhandsvisning",
+          "känn igen vilket språk jag pratar automatiskt",
+          "jag vill slippa välja dikteringsspråk själv"
+        ]
+      },
+      "tr": {
+        "title": "Dil",
+        "words": [
+          "sabit dil",
+          "dil kilidi",
+          "dil sabitleme",
+          "dil algılama",
+          "otomatik dil seçimi"
+        ],
+        "phrases": [
+          "dikte ve önizlemede hep aynı dili kullan",
+          "konuştuğum dili kendisi bulsun",
+          "dikte dilini elle seçmek istemiyorum"
+        ]
+      },
+      "uk": {
+        "title": "Мова",
+        "words": [
+          "фіксована мова",
+          "закріплена мова",
+          "автовизначення",
+          "автовизначення мови"
+        ],
+        "phrases": [
+          "завжди диктувати однією мовою без автовизначення",
+          "нехай програма сама визначає, якою мовою я говорю"
+        ]
+      },
+      "vi": {
+        "title": "Ngôn ngữ",
+        "words": [
+          "khóa ngôn ngữ",
+          "cố định ngôn ngữ",
+          "tự nhận diện ngôn ngữ",
+          "tự đoán ngôn ngữ",
+          "autodetect"
+        ],
+        "phrases": [
+          "luôn dùng cùng một ngôn ngữ khi nhập bằng giọng nói",
+          "cố định ngôn ngữ cho nhập giọng nói và xem trước",
+          "tự nhận ra tôi đang nói tiếng gì"
+        ]
+      },
+      "zh": {
+        "title": "语言",
+        "words": [
+          "固定语言",
+          "锁定语种",
+          "指定听写语言",
+          "自动识别语言",
+          "自动检测语种",
+          "自动判断语言"
+        ],
+        "phrases": [
+          "听写和预览一直用同一种语言",
+          "自动判断我说的是什么语言",
+          "不想手动选听写语言"
         ]
       }
     },
@@ -8979,15 +9854,6 @@
         ]
       }
     },
-    "transcriptionEngine.recheckFast": {
-      "es": {
-        "words": [
-          "comprobar Parakeet",
-          "revisar Parakeet",
-          "Volver a comprobar Parakeet"
-        ]
-      }
-    },
     "unloadModel": {
       "es": {
         "words": [
@@ -9003,15 +9869,6 @@
         "words": [
           "detalles de recopilación",
           "Ver detalles de los datos recopilados"
-        ]
-      }
-    },
-    "whisperModel.recheck": {
-      "es": {
-        "words": [
-          "comprobar Whisper",
-          "revisar Whisper",
-          "Volver a comprobar Whisper"
         ]
       }
     },
@@ -9273,6 +10130,1013 @@
         "phrases": [
           "先在其他应用里选中想纠正的词",
           "怎么从别的应用快速添加词语"
+        ]
+      }
+    },
+    "transcriptionEngine": {
+      "ar": {
+        "title": "نموذج التعرف على الكلام",
+        "words": [
+          "نموذج الإملاء",
+          "محرك الإملاء"
+        ],
+        "phrases": [
+          "أي نموذج يستخدمه التطبيق لتحويل إملائي إلى نص"
+        ]
+      },
+      "bg": {
+        "title": "Модел за разпознаване на реч",
+        "words": [
+          "двигател за диктовка"
+        ],
+        "phrases": [
+          "къде е списъкът с всички модели за диктовка"
+        ]
+      },
+      "cs": {
+        "title": "Model pro přepis diktátu",
+        "words": [
+          "rozpoznávání řeči",
+          "engine přepisu"
+        ],
+        "phrases": [
+          "kde vidím, který model mi přepisuje diktát a jaké další modely mám na výběr"
+        ]
+      },
+      "da": {
+        "title": "Model til diktering",
+        "words": [
+          "dikteringsmodel",
+          "talemodel",
+          "transskriptionsmotor"
+        ],
+        "phrases": [
+          "hvilken model bruger appen til min diktering",
+          "vis alle modeller til diktering"
+        ]
+      },
+      "de": {
+        "words": [
+          "Diktiermodell",
+          "Transkriptions-Engine"
+        ],
+        "phrases": [
+          "welches Modell macht aus meinem Diktat den fertigen Text",
+          "wo sehe ich alle Modelle fürs Diktieren"
+        ]
+      },
+      "el": {
+        "title": "Μοντέλο ομιλίας",
+        "words": [
+          "αναγνώριση ομιλίας",
+          "μηχανή μεταγραφής"
+        ],
+        "phrases": [
+          "πού βλέπω όλα τα διαθέσιμα μοντέλα υπαγόρευσης"
+        ]
+      },
+      "en": {
+        "words": [
+          "transcriber",
+          "transcription engine"
+        ],
+        "phrases": [
+          "which model turns my dictation into the finished text",
+          "show me all the available dictation models"
+        ]
+      },
+      "es": {
+        "words": [
+          "modelo de dictado",
+          "motor de transcripción"
+        ],
+        "phrases": [
+          "qué modelo convierte mi dictado en texto",
+          "ver la lista de modelos de dictado"
+        ]
+      },
+      "et": {
+        "title": "Kõnemudel",
+        "words": [
+          "dikteerimismudel",
+          "dikteerimismootor",
+          "kõnetuvastusmudel"
+        ],
+        "phrases": [
+          "milline mudel on dikteerimiseks kasutusel",
+          "näita kõiki dikteerimismudeleid"
+        ]
+      },
+      "fi": {
+        "title": "Puheentunnistusmalli",
+        "words": [
+          "sanelumalli",
+          "sanelumoottori"
+        ],
+        "phrases": [
+          "näytä kaikki sanelumallit"
+        ]
+      },
+      "fr": {
+        "words": [
+          "modèle de dictée",
+          "moteur de dictée"
+        ],
+        "phrases": [
+          "voir la liste des modèles de dictée disponibles"
+        ]
+      },
+      "hi": {
+        "title": "स्पीच मॉडल",
+        "words": [
+          "डिक्टेशन मॉडल",
+          "डिक्टेशन इंजन"
+        ],
+        "phrases": [
+          "डिक्टेशन के लिए कौन कौन से स्पीच मॉडल हैं"
+        ]
+      },
+      "hr": {
+        "title": "Model za diktiranje",
+        "words": [
+          "popis modela",
+          "mehanizam za transkripciju"
+        ],
+        "phrases": [
+          "prikaži sve modele za diktiranje"
+        ]
+      },
+      "hu": {
+        "title": "Beszédmodell",
+        "words": [
+          "átírómodell",
+          "diktálási motor"
+        ],
+        "phrases": [
+          "melyik modell van használatban a diktáláshoz",
+          "hol látom az összes választható diktálási modellt"
+        ]
+      },
+      "it": {
+        "title": "Modello vocale",
+        "words": [
+          "modello dettatura",
+          "motore di trascrizione"
+        ],
+        "phrases": [
+          "dove vedo tutti i modelli di dettatura"
+        ]
+      },
+      "ja": {
+        "title": "音声認識モデル",
+        "words": [
+          "音声入力モデル",
+          "文字起こしエンジン"
+        ],
+        "phrases": [
+          "音声入力で使えるモデルの一覧を見たい"
+        ]
+      },
+      "ko": {
+        "title": "음성 모델",
+        "words": [
+          "받아쓰기 엔진",
+          "받아쓰기 모델"
+        ],
+        "phrases": [
+          "지금 어떤 받아쓰기 모델을 쓰고 있는지 확인하기",
+          "받아쓰기에 쓸 수 있는 음성 모델 목록 보기"
+        ]
+      },
+      "lt": {
+        "title": "Kalbos modelis",
+        "words": [
+          "diktavimo modelis",
+          "kalbos atpažinimo variklis"
+        ],
+        "phrases": [
+          "kur rasti visų diktavimo modelių sąrašą"
+        ]
+      },
+      "lv": {
+        "title": "Runas atpazīšanas modelis",
+        "words": [
+          "transkripcijas dzinis"
+        ],
+        "phrases": [
+          "kur apskatīt visus diktēšanas modeļus",
+          "kurš modelis pašlaik atpazīst manu diktējumu"
+        ]
+      },
+      "mt": {
+        "title": "mudell tad-diskors",
+        "words": [
+          "mudell tad-dettatura",
+          "magna tat-traskrizzjoni",
+          "lista tal-mudelli"
+        ],
+        "phrases": [
+          "fejn nara l-mudelli kollha tad-dettatura"
+        ]
+      },
+      "nl": {
+        "title": "Spraakmodel",
+        "words": [
+          "dicteerengine",
+          "dictatiemodel"
+        ],
+        "phrases": [
+          "welk model zet mijn spraak om in tekst"
+        ]
+      },
+      "pl": {
+        "title": "Model mowy",
+        "words": [
+          "model dyktowania",
+          "silnik dyktowania"
+        ],
+        "phrases": [
+          "gdzie jest lista modeli do dyktowania"
+        ]
+      },
+      "pt": {
+        "title": "Modelo de fala",
+        "words": [
+          "modelo de ditado",
+          "motor de transcrição"
+        ],
+        "phrases": [
+          "ver a lista de modelos de ditado"
+        ]
+      },
+      "ro": {
+        "title": "Model vocal",
+        "words": [
+          "modele de dictare",
+          "motor de transcriere"
+        ],
+        "phrases": [
+          "unde văd lista modelelor de dictare"
+        ]
+      },
+      "ru": {
+        "title": "Модель распознавания речи",
+        "words": [
+          "модель диктовки",
+          "распознавание диктовки",
+          "движок распознавания"
+        ],
+        "phrases": [
+          "показать список моделей для диктовки"
+        ]
+      },
+      "sk": {
+        "title": "Model reči",
+        "words": [
+          "model diktovania",
+          "engine diktovania"
+        ],
+        "phrases": [
+          "kde nájdem zoznam modelov na diktovanie",
+          "ktorý model teraz prepisuje moje diktovanie"
+        ]
+      },
+      "sl": {
+        "title": "Govorni model",
+        "words": [
+          "model narekovanja",
+          "pogon za prepis"
+        ],
+        "phrases": [
+          "kje odprem seznam vseh modelov za narekovanje"
+        ]
+      },
+      "sv": {
+        "title": "Talmodell",
+        "words": [
+          "dikteringsmodell",
+          "transkriberingsmotor"
+        ],
+        "phrases": [
+          "visa alla talmodeller för diktering"
+        ]
+      },
+      "tr": {
+        "title": "Konuşma modeli",
+        "words": [
+          "dikte modeli",
+          "dikte motoru"
+        ],
+        "phrases": [
+          "şu anda hangi dikte modeli kullanılıyor",
+          "dikte modellerinin listesini nereden açarım"
+        ]
+      },
+      "uk": {
+        "title": "Модель розпізнавання мовлення",
+        "words": [
+          "модель диктування",
+          "рушій розпізнавання"
+        ],
+        "phrases": [
+          "де подивитися список моделей для диктування"
+        ]
+      },
+      "vi": {
+        "title": "Mô hình nhận dạng giọng nói",
+        "words": [
+          "model nhận dạng",
+          "engine nhận dạng"
+        ],
+        "phrases": [
+          "xem danh sách các mô hình nhận dạng giọng nói",
+          "xem đang dùng mô hình nào để nhập bằng giọng nói"
+        ]
+      },
+      "zh": {
+        "title": "语音模型",
+        "words": [
+          "听写模型",
+          "语音识别模型",
+          "听写引擎"
+        ],
+        "phrases": [
+          "在哪里看有哪些听写模型可以用"
+        ]
+      }
+    },
+    "transcriptionEngine.fast": {
+      "ar": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "الأسرع",
+          "ANE للإملاء"
+        ],
+        "phrases": [
+          "استخدم Parakeet للإملاء",
+          "أبغى أسرع نموذج للإملاء",
+          "اختار نموذج الإملاء اللي يستخدم المحرك العصبي من آبل"
+        ]
+      },
+      "bg": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE диктовка",
+          "най-бърз модел"
+        ],
+        "phrases": [
+          "избери Parakeet за диктовка",
+          "искам модел за диктовка с Apple Neural Engine",
+          "кой е най-бързият модел за диктовка"
+        ]
+      },
+      "cs": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "nejrychlejší model",
+          "ANE"
+        ],
+        "phrases": [
+          "použít Parakeet pro diktování",
+          "vybrat pro diktování model využívající Apple Neural Engine"
+        ]
+      },
+      "da": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "hurtigste dikteringsmodel",
+          "Apple Neural Engine"
+        ],
+        "phrases": [
+          "brug Parakeet til min diktering",
+          "vælg dikteringsmodellen der bruger Apple Neural Engine",
+          "hvilken dikteringsmodel er hurtigst"
+        ]
+      },
+      "de": {
+        "words": [
+          "ANE",
+          "Neural Engine"
+        ],
+        "phrases": [
+          "nimm Parakeet fürs Diktieren",
+          "wähle das schnellste Modell fürs Diktieren"
+        ]
+      },
+      "el": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "γρηγορότερο μοντέλο",
+          "ANE"
+        ],
+        "phrases": [
+          "θέλω Parakeet για την υπαγόρευση",
+          "ποιο είναι το πιο γρήγορο μοντέλο υπαγόρευσης",
+          "ποιο μοντέλο υπαγόρευσης χρησιμοποιεί το Apple Neural Engine"
+        ]
+      },
+      "en": {
+        "words": [
+          "fast",
+          "ANE"
+        ],
+        "phrases": [
+          "use Parakeet for dictation",
+          "choose the dictation model that uses the Apple Neural Engine",
+          "which dictation model is the fastest"
+        ]
+      },
+      "es": {
+        "words": [
+          "Parakeet dictado",
+          "ANE dictado",
+          "modelo de dictado más rápido"
+        ],
+        "phrases": [
+          "usar Parakeet para dictar",
+          "elegir el modelo de dictado que usa el Neural Engine"
+        ]
+      },
+      "et": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE",
+          "kiire dikteerimismudel"
+        ],
+        "phrases": [
+          "vali dikteerimiseks Parakeet Ultra",
+          "vali dikteerimismudel, mis kasutab Apple Neural Engine'it",
+          "milline dikteerimismudel on kõige kiirem"
+        ]
+      },
+      "fi": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Parakeet-sanelu",
+          "ANE-sanelu",
+          "nopein sanelumalli"
+        ],
+        "phrases": [
+          "käytä Parakeetia saneluun",
+          "valitse Apple Neural Engineä käyttävä sanelumalli"
+        ]
+      },
+      "fr": {
+        "words": [
+          "Parakeet dictée",
+          "ANE dictée",
+          "modèle le plus rapide"
+        ],
+        "phrases": [
+          "utiliser Parakeet pour mes dictées",
+          "choisir le modèle de dictée le plus rapide",
+          "utiliser Parakeet avec l’Apple Neural Engine"
+        ]
+      },
+      "hi": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Parakeet डिक्टेशन",
+          "सबसे तेज़ मॉडल",
+          "ANE डिक्टेशन"
+        ],
+        "phrases": [
+          "डिक्टेशन के लिए Parakeet चुनो",
+          "बोलकर लिखने के लिए Apple Neural Engine वाला मॉडल चाहिए",
+          "डिक्टेशन का सबसे तेज़ मॉडल कौन सा है"
+        ]
+      },
+      "hr": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE diktiranje",
+          "najbrži model"
+        ],
+        "phrases": [
+          "koristi Parakeet za diktiranje",
+          "odaberi model diktiranja koji koristi Apple Neural Engine"
+        ]
+      },
+      "hu": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "leggyorsabb modell",
+          "Apple Neural Engine",
+          "ANE"
+        ],
+        "phrases": [
+          "Parakeettel szeretnék diktálni",
+          "a Neural Engine-t használó modellt választanám diktáláshoz",
+          "melyik a leggyorsabb modell diktáláshoz"
+        ]
+      },
+      "it": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE",
+          "modello più veloce"
+        ],
+        "phrases": [
+          "usa Parakeet per la dettatura",
+          "scegli il modello di dettatura con Apple Neural Engine",
+          "qual è il modello più veloce per dettare"
+        ]
+      },
+      "ja": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "パラキート",
+          "ANE",
+          "最速モデル"
+        ],
+        "phrases": [
+          "音声入力にParakeetを使う",
+          "音声入力にApple Neural Engineを使うモデルを選ぶ",
+          "音声入力で一番速いモデルはどれ"
+        ]
+      },
+      "ko": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Parakeet 받아쓰기",
+          "ANE 받아쓰기"
+        ],
+        "phrases": [
+          "가장 빠른 받아쓰기 모델",
+          "Parakeet으로 받아쓰기",
+          "애플 뉴럴 엔진으로 받아쓰기"
+        ]
+      },
+      "lt": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Parakeet diktavimui",
+          "ANE diktavimui",
+          "greičiausias diktavimo modelis"
+        ],
+        "phrases": [
+          "diktavimui pasirinkti Parakeet",
+          "diktavimui naudoti Apple Neural Engine",
+          "kuris diktavimo modelis greičiausias"
+        ]
+      },
+      "lv": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Apple Neural Engine",
+          "ANE diktēšanai",
+          "ātrākais modelis"
+        ],
+        "phrases": [
+          "diktēšanai izmantot Parakeet",
+          "izvēlēties ātro diktēšanas modeli Eiropas valodām"
+        ]
+      },
+      "mt": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "l-aktar mudell mgħaġġel",
+          "ANE"
+        ],
+        "phrases": [
+          "uża Parakeet għad-dettatura",
+          "agħżel il-mudell tad-dettatura li juża l-Apple Neural Engine"
+        ]
+      },
+      "nl": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE",
+          "snelste dicteermodel"
+        ],
+        "phrases": [
+          "gebruik Parakeet voor mijn dictatie",
+          "kies voor dicteren het model dat de Apple Neural Engine gebruikt",
+          "wat is het snelste model voor dicteren"
+        ]
+      },
+      "pl": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "najszybszy model",
+          "ANE"
+        ],
+        "phrases": [
+          "wybierz Parakeet do dyktowania",
+          "dyktuj przy użyciu Apple Neural Engine"
+        ]
+      },
+      "pt": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE no ditado",
+          "modelo mais rápido"
+        ],
+        "phrases": [
+          "usar Parakeet para ditar",
+          "escolher o modelo de ditado que usa o Apple Neural Engine",
+          "qual é o modelo mais rápido para ditado"
+        ]
+      },
+      "ro": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE dictare"
+        ],
+        "phrases": [
+          "folosește Parakeet pentru dictare",
+          "alege modelul de dictare care folosește Apple Neural Engine",
+          "care e cel mai rapid model de dictare"
+        ]
+      },
+      "ru": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE для диктовки",
+          "самая быстрая модель"
+        ],
+        "phrases": [
+          "использовать Parakeet для диктовки",
+          "выбрать распознавание диктовки через Apple Neural Engine"
+        ]
+      },
+      "sk": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "najrýchlejší model",
+          "ANE diktovanie"
+        ],
+        "phrases": [
+          "použi Parakeet na diktovanie",
+          "ktorý model na diktovanie je najrýchlejší",
+          "vyber na diktovanie model využívajúci Apple Neural Engine"
+        ]
+      },
+      "sl": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "najhitrejši model",
+          "narekovanje z ANE"
+        ],
+        "phrases": [
+          "za narekovanje izberi Parakeet Ultra",
+          "kateri model za narekovanje je najhitrejši",
+          "za narekovanje uporabi model, ki deluje na Apple Neural Engine"
+        ]
+      },
+      "sv": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "ANE",
+          "snabbaste modellen"
+        ],
+        "phrases": [
+          "använd Parakeet när jag dikterar",
+          "välj dikteringsmodellen som använder Apple Neural Engine"
+        ]
+      },
+      "tr": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Parakeet dikte",
+          "ANE dikte"
+        ],
+        "phrases": [
+          "dikte için Parakeet kullan",
+          "konuşmamı Apple Neural Engine ile yazıya çevir",
+          "en hızlı dikte modeli hangisi"
+        ]
+      },
+      "uk": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "найшвидша модель",
+          "ANE диктування"
+        ],
+        "phrases": [
+          "вибрати Parakeet для диктування",
+          "диктувати через Apple Neural Engine",
+          "яка модель найшвидше розпізнає мовлення"
+        ]
+      },
+      "vi": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "nhanh nhất",
+          "ANE"
+        ],
+        "phrases": [
+          "dùng Parakeet để nhập văn bản bằng giọng nói",
+          "chọn mô hình nhập giọng nói nhanh nhất",
+          "chọn mô hình nhập giọng nói dùng Apple Neural Engine"
+        ]
+      },
+      "zh": {
+        "title": "Parakeet Ultra",
+        "words": [
+          "Parakeet 听写",
+          "最快的听写模型",
+          "ANE 听写"
+        ],
+        "phrases": [
+          "用 Parakeet 来听写",
+          "听写时用苹果神经网络引擎"
+        ]
+      }
+    },
+    "transcriptionEngine.keepCurrent": {
+      "ar": {
+        "title": "إغلاق",
+        "words": [
+          "إبقاء نموذج الإملاء"
+        ],
+        "phrases": [
+          "خل نموذج الإملاء الحالي مثل ما هو"
+        ]
+      },
+      "bg": {
+        "title": "Затвори",
+        "words": [
+          "остави модела за диктовка"
+        ],
+        "phrases": [
+          "остави сегашния модел за диктовка без промяна"
+        ]
+      },
+      "cs": {
+        "title": "Zavřít",
+        "words": [
+          "ponechat model diktování"
+        ],
+        "phrases": [
+          "nechat současný model diktování beze změny",
+          "zavřít seznam a nechat stejný model pro diktování"
+        ]
+      },
+      "da": {
+        "title": "Luk",
+        "words": [
+          "behold dikteringsmodel"
+        ],
+        "phrases": [
+          "behold den dikteringsmodel jeg bruger nu"
+        ]
+      },
+      "de": {
+        "words": [],
+        "phrases": [
+          "behalte mein bisheriges Diktiermodell",
+          "schließ die Modellauswahl und behalte mein Sprachmodell"
+        ]
+      },
+      "el": {
+        "title": "Κλείσιμο",
+        "words": [
+          "διατήρηση μοντέλου ομιλίας"
+        ],
+        "phrases": [
+          "κράτα το μοντέλο υπαγόρευσης που έχω τώρα"
+        ]
+      },
+      "en": {
+        "words": [],
+        "phrases": [
+          "keep my current dictation model",
+          "close the list and keep my speech model"
+        ]
+      },
+      "es": {
+        "words": [
+          "mantener modelo de voz",
+          "conservar modelo de dictado"
+        ],
+        "phrases": [
+          "dejar el modelo de dictado como está",
+          "cerrar la lista y seguir usando el mismo modelo de voz"
+        ]
+      },
+      "et": {
+        "title": "Sulge",
+        "words": [
+          "säilita praegune kõnemudel"
+        ],
+        "phrases": [
+          "jäta praegune dikteerimismudel muutmata",
+          "sulge mudelivalik kõnemudelit vahetamata"
+        ]
+      },
+      "fi": {
+        "title": "Sulje",
+        "words": [
+          "säilytä sanelumalli"
+        ],
+        "phrases": [
+          "pidä nykyinen sanelumalli käytössä"
+        ]
+      },
+      "fr": {
+        "words": [
+          "garder le modèle vocal"
+        ],
+        "phrases": [
+          "conserver mon modèle de dictée actuel"
+        ]
+      },
+      "hi": {
+        "title": "बंद करें",
+        "words": [
+          "स्पीच मॉडल की सूची बंद",
+          "वही डिक्टेशन मॉडल रखें"
+        ],
+        "phrases": [
+          "अभी वाला डिक्टेशन मॉडल रहने दो"
+        ]
+      },
+      "hr": {
+        "title": "Zatvori",
+        "words": [
+          "zadrži model diktiranja"
+        ],
+        "phrases": [
+          "ostavi model diktiranja koji već koristim"
+        ]
+      },
+      "hu": {
+        "title": "Bezárás",
+        "words": [
+          "diktálási modell megtartása"
+        ],
+        "phrases": [
+          "maradjon a mostani diktálási modell"
+        ]
+      },
+      "it": {
+        "title": "Chiudi",
+        "words": [
+          "mantieni il modello attuale"
+        ],
+        "phrases": [
+          "lascia invariato il modello di dettatura attuale",
+          "chiudi l'elenco senza cambiare il modello di dettatura"
+        ]
+      },
+      "ja": {
+        "title": "閉じる",
+        "words": [
+          "モデル変更なし"
+        ],
+        "phrases": [
+          "音声入力のモデルを今のままにする"
+        ]
+      },
+      "ko": {
+        "title": "닫기",
+        "words": [
+          "받아쓰기 엔진 유지",
+          "음성 모델 유지"
+        ],
+        "phrases": [
+          "지금 쓰는 받아쓰기 모델 그대로 쓰기",
+          "음성 모델 선택 창 닫기"
+        ]
+      },
+      "lt": {
+        "title": "Uždaryti",
+        "words": [
+          "nekeisti diktavimo modelio"
+        ],
+        "phrases": [
+          "uždaryti sąrašą ir palikti dabartinį diktavimo modelį"
+        ]
+      },
+      "lv": {
+        "title": "Aizvērt",
+        "words": [
+          "paturēt diktēšanas modeli"
+        ],
+        "phrases": [
+          "atstāt pašreizējo diktēšanas modeli nemainītu",
+          "aizvērt diktēšanas modeļu sarakstu"
+        ]
+      },
+      "mt": {
+        "title": "agħlaq",
+        "words": [
+          "żomm il-mudell tad-dettatura"
+        ],
+        "phrases": [
+          "ħalli l-mudell tad-dettatura kif inhu"
+        ]
+      },
+      "nl": {
+        "title": "Sluiten",
+        "words": [
+          "spraakmodel behouden"
+        ],
+        "phrases": [
+          "laat mijn huidige dicteermodel ongewijzigd"
+        ]
+      },
+      "pl": {
+        "title": "Zamknij",
+        "words": [
+          "zachowaj model dyktowania"
+        ],
+        "phrases": [
+          "zostaw obecny model dyktowania bez zmian"
+        ]
+      },
+      "pt": {
+        "title": "Fechar",
+        "words": [
+          "manter modelo de ditado"
+        ],
+        "phrases": [
+          "continuar com meu modelo de ditado atual",
+          "fechar a lista e manter o modelo de ditado atual"
+        ]
+      },
+      "ro": {
+        "title": "Închide",
+        "words": [
+          "păstrează modelul de dictare"
+        ],
+        "phrases": [
+          "lasă modelul de dictare neschimbat",
+          "închide lista și păstrează modelul de dictare actual"
+        ]
+      },
+      "ru": {
+        "title": "Закрыть",
+        "words": [
+          "оставить модель диктовки"
+        ],
+        "phrases": [
+          "не менять текущую модель распознавания диктовки"
+        ]
+      },
+      "sk": {
+        "title": "Zavrieť",
+        "words": [
+          "ponechať model diktovania"
+        ],
+        "phrases": [
+          "nechaj súčasný model diktovania bez zmeny",
+          "zavri zoznam modelov na diktovanie"
+        ]
+      },
+      "sl": {
+        "title": "Zapri",
+        "words": [
+          "obdrži govorni model"
+        ],
+        "phrases": [
+          "zapri seznam in obdrži trenutni model za narekovanje"
+        ]
+      },
+      "sv": {
+        "title": "Stäng",
+        "words": [
+          "behåll dikteringsmodell"
+        ],
+        "phrases": [
+          "behåll modellen jag dikterar med nu"
+        ]
+      },
+      "tr": {
+        "title": "Kapat",
+        "words": [
+          "dikte modeli kalsın"
+        ],
+        "phrases": [
+          "şu anki dikte modelimi değiştirme"
+        ]
+      },
+      "uk": {
+        "title": "Закрити",
+        "words": [
+          "залишити модель диктування"
+        ],
+        "phrases": [
+          "закрити список і залишити поточну модель диктування"
+        ]
+      },
+      "vi": {
+        "title": "Đóng",
+        "words": [
+          "giữ mô hình nhận dạng giọng nói"
+        ],
+        "phrases": [
+          "giữ nguyên mô hình nhận dạng giọng nói đang dùng"
+        ]
+      },
+      "zh": {
+        "title": "关闭",
+        "words": [
+          "保留当前听写模型"
+        ],
+        "phrases": [
+          "继续用现在的听写模型"
         ]
       }
     }
@@ -14807,456 +16671,521 @@
       "reviewSHA256": "9c9ba6b72964d32efd29c51aeabbe99a4f39ce366f06267e425a925eff3bd051"
     },
     "meetingTranscriptEngine.parakeet": {
+      "review": "additions/meetingTranscriptEngine.parakeet.json",
+      "reviewSHA256": "4cdce2e6ee10499450429d703a9d456ce04ee745353a70405372dc3502cfcc7f",
       "blocks": {
         "ar": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "استخدام Parakeet لتفريغ الاجتماعات"
+            "استخدام Parakeet لتفريغ الاجتماعات",
+            "أسرع نموذج لتفريغ الاجتماعات بعد انتهائها"
           ]
         },
         "bg": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "използване на Parakeet за транскрипция на срещи"
+            "използване на Parakeet за транскрипция на срещи",
+            "Parakeet Ultra за най-бърза транскрипция след среща"
           ]
         },
         "cs": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "přepis schůzek pomocí modelu Parakeet"
+            "přepis schůzek pomocí modelu Parakeet Ultra",
+            "nejrychlejší model pro přepis schůzek"
           ]
         },
         "da": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "brug Parakeet til at transskribere møder"
+            "brug Parakeet til at transskribere møder",
+            "hurtigste model til transskription efter mødet"
           ]
         },
         "de": {
           "words": [],
           "phrases": [
-            "Parakeet für das Transkript nach dem Meeting nutzen"
+            "Parakeet für das Transkript nach dem Meeting nutzen",
+            "schnellstes Modell für Meeting-Transkripte"
           ]
         },
         "el": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "χρήση Parakeet για απομαγνητοφώνηση συναντήσεων"
+            "χρήση Parakeet για απομαγνητοφώνηση συναντήσεων",
+            "το πιο γρήγορο μοντέλο για απομαγνητοφώνηση συναντήσεων"
           ]
         },
         "en": {
           "words": [],
           "phrases": [
-            "use Parakeet for meeting transcripts"
+            "use Parakeet for meeting transcripts",
+            "is Parakeet Ultra the fastest model for meeting transcripts"
           ]
         },
         "es": {
           "words": [],
           "phrases": [
-            "usar Parakeet para transcribir reuniones"
+            "usar Parakeet Ultra para transcribir reuniones",
+            "modelo más rápido para transcribir reuniones"
           ]
         },
         "et": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "koosolekute transkribeerimine Parakeetiga"
+            "koosolekute transkribeerimine Parakeet Ultraga",
+            "kõige kiirem mudel koosolekute transkribeerimiseks"
           ]
         },
         "fi": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "käytä Parakeetia kokouksen lopulliseen litterointiin"
+            "käytä Parakeet Ultraa kokouksen litterointiin",
+            "nopein malli kokousten litterointiin"
           ]
         },
         "fr": {
           "words": [],
           "phrases": [
-            "utiliser Parakeet pour transcrire les réunions"
+            "utiliser Parakeet Ultra pour transcrire les réunions",
+            "quel modèle transcrit les réunions le plus vite"
           ]
         },
         "hi": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Parakeet चुनें"
+            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Parakeet Ultra चुनें",
+            "मीटिंग की ट्रांसक्रिप्ट बनाने का सबसे तेज़ मॉडल"
           ]
         },
         "hr": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "koristi Parakeet za transkripciju sastanaka"
+            "koristi Parakeet Ultra za transkripciju sastanaka",
+            "najbrži model za prijepis sastanaka"
           ]
         },
         "hu": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "megbeszélések leirata Parakeettel"
+            "megbeszélések leirata Parakeettel",
+            "leggyorsabb modell a megbeszélések átírásához"
           ]
         },
         "it": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "usare Parakeet per trascrivere le riunioni"
+            "usare Parakeet per trascrivere le riunioni",
+            "modello più veloce per trascrivere le riunioni"
           ]
         },
         "ja": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "会議の文字起こしにParakeetを使う"
+            "会議の文字起こしにParakeetを使う",
+            "会議後の文字起こしが一番速いモデル"
           ]
         },
         "ko": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "회의 후 녹취록 작성에 Parakeet 사용"
+            "Parakeet Ultra로 회의 녹취록 만들기",
+            "회의 녹취록을 가장 빨리 만드는 모델"
           ]
         },
         "lt": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "naudoti Parakeet susitikimų transkripcijai"
+            "naudoti Parakeet susitikimų transkripcijai",
+            "greičiausias modelis susitikimams transkribuoti"
           ]
         },
         "lv": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "izmantot Parakeet sapulču transkripcijai"
+            "izmantot Parakeet sapulču transkripcijai",
+            "ātrākais modelis sapulču transkripcijai"
           ]
         },
         "mt": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "uża Parakeet biex tittraskrivi l-laqgħat"
+            "uża Parakeet Ultra biex tittraskrivi l-laqgħat",
+            "l-aktar mudell mgħaġġel għat-traskrizzjoni wara l-laqgħa"
           ]
         },
         "nl": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "Parakeet gebruiken om vergaderingen uit te schrijven"
+            "Parakeet gebruiken om vergaderingen uit te schrijven",
+            "snelste model om vergaderingen uit te schrijven"
           ]
         },
         "pl": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "użyj Parakeet do transkrypcji spotkań"
+            "użyj Parakeet do transkrypcji spotkań",
+            "najszybszy model do transkrypcji spotkań"
           ]
         },
         "pt": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "usar Parakeet para transcrever reuniões"
+            "usar Parakeet para transcrever reuniões",
+            "modelo mais rápido para transcrever reuniões"
           ]
         },
         "ro": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "folosește Parakeet pentru transcrierea ședințelor"
+            "folosește Parakeet Ultra pentru transcrierea ședințelor",
+            "care e cel mai rapid model pentru transcrierea ședințelor"
           ]
         },
         "ru": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "использовать Parakeet для полной расшифровки встреч после их завершения"
+            "расшифровка встреч с Parakeet Ultra",
+            "самая быстрая модель для расшифровки встреч"
           ]
         },
         "sk": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "prepis stretnutí pomocou modelu Parakeet"
+            "prepis stretnutí pomocou modelu Parakeet Ultra",
+            "najrýchlejší model na prepis stretnutí"
           ]
         },
         "sl": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "uporabi Parakeet za prepis sestankov"
+            "uporabi Parakeet Ultra za prepis sestankov",
+            "najhitrejši model za prepis sestankov"
           ]
         },
         "sv": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "använd Parakeet för att transkribera möten i efterhand"
+            "använd Parakeet Ultra för att transkribera möten i efterhand",
+            "snabbaste modellen för att transkribera möten"
           ]
         },
         "tr": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "toplantı bittikten sonra dökümü oluşturmak için Parakeet kullan"
+            "Parakeet Ultra ile toplantıyı sonradan yazıya dökme",
+            "toplantı dökümü için en hızlı model hangisi"
           ]
         },
         "uk": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "використовувати Parakeet для розшифрування зустрічей"
+            "використовувати Parakeet Ultra для розшифрування зустрічей",
+            "яка модель найшвидше розшифровує зустрічі"
           ]
         },
         "vi": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "dùng Parakeet để tạo bản chép lời sau khi cuộc họp kết thúc"
+            "dùng Parakeet để tạo bản chép lời sau khi cuộc họp kết thúc",
+            "mô hình chép lời sau cuộc họp nhanh nhất"
           ]
         },
         "zh": {
-          "title": "Parakeet",
+          "title": "Parakeet Ultra",
           "words": [],
           "phrases": [
-            "用Parakeet把会议语音转成文字"
+            "用Parakeet把会议语音转成文字",
+            "哪个模型转写会议录音最快"
           ]
         }
-      },
-      "review": "additions/meetingTranscriptEngine.parakeet.json",
-      "reviewSHA256": "3ae38b9e981406033e6060e35e74695407ac2d6608d751a24e52a95660be19f0"
+      }
     },
     "meetingTranscriptEngine.whisper": {
+      "review": "additions/meetingTranscriptEngine.whisper.json",
+      "reviewSHA256": "8adf6bfcbd6d8e43caa5558a1de4733b9ef7cd6ec482cd68a2b1bf6a94d31bc7",
       "blocks": {
         "ar": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "استخدام Whisper لتفريغ الاجتماعات"
+            "استخدام Whisper لتفريغ الاجتماعات",
+            "نموذج تفريغ الاجتماعات الذي يدعم أكبر عدد من اللغات"
           ]
         },
         "bg": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "използвай Whisper за транскрипция на срещи"
+            "използвай Whisper за транскрипция на срещи",
+            "Whisper за транскрипция на срещи на 99 езика"
           ]
         },
         "cs": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "použít Whisper pro přepis schůzek"
+            "použít Whisper pro přepis schůzek",
+            "který model umí přepisovat schůzky v nejvíc jazycích"
           ]
         },
         "da": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "brug Whisper til at transskribere møder"
+            "brug Whisper til at transskribere møder",
+            "model til mødetransskription med flest sprog"
           ]
         },
         "de": {
           "words": [],
           "phrases": [
-            "Whisper für das Transkript nach dem Meeting nutzen"
+            "Whisper für das Transkript nach dem Meeting nutzen",
+            "Modell mit den meisten Sprachen für Meeting-Transkripte",
+            "Whisper Large v3 Turbo für Meeting-Transkripte"
           ]
         },
         "el": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων"
+            "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων",
+            "ποιο μοντέλο για απομαγνητοφώνηση συναντήσεων υποστηρίζει τις περισσότερες γλώσσες"
           ]
         },
         "en": {
           "words": [],
           "phrases": [
-            "use Whisper for meeting transcripts"
+            "use Whisper for meeting transcripts",
+            "which meeting transcription model supports the most languages"
           ]
         },
         "es": {
           "words": [],
           "phrases": [
-            "usar Whisper para transcribir reuniones"
+            "usar Whisper para transcribir reuniones",
+            "modelo que admite más idiomas para transcribir reuniones"
           ]
         },
         "et": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "kasuta koosolekute transkribeerimiseks Whisperit"
+            "kasuta koosolekute transkribeerimiseks Whisperit",
+            "milline koosolekute transkriptsioonimudel toetab kõige rohkem keeli"
           ]
         },
         "fi": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "käytä Whisperiä kokouksen lopulliseen litterointiin"
+            "käytä Whisperiä kokouksen lopulliseen litterointiin",
+            "mikä kokousten litterointimalli tukee eniten kieliä"
           ]
         },
         "fr": {
           "words": [],
           "phrases": [
-            "utiliser Whisper pour transcrire les réunions"
+            "utiliser Whisper pour transcrire les réunions",
+            "quel modèle prend en charge le plus de langues pour transcrire les réunions"
           ]
         },
         "hi": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें"
+            "मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने के लिए Whisper चुनें",
+            "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे ज़्यादा भाषाओं वाला मॉडल"
           ]
         },
         "hr": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "koristi Whisper za transkripciju sastanaka"
+            "koristi Whisper za transkripciju sastanaka",
+            "koji model za prijepis sastanaka podržava najviše jezika"
           ]
         },
         "hu": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "Whisper használata megbeszélések átírásához"
+            "Whisper használata megbeszélések átírásához",
+            "melyik modell tud a legtöbb nyelven átiratot készíteni a megbeszélésekről"
           ]
         },
         "it": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "usare Whisper per trascrivere le riunioni"
+            "usare Whisper per trascrivere le riunioni",
+            "quale modello supporta più lingue per trascrivere le riunioni"
           ]
         },
         "ja": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "会議の文字起こしにWhisperを使う"
+            "会議の文字起こしにWhisperを使う",
+            "会議後の文字起こしで対応言語が一番多いモデル"
           ]
         },
         "ko": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "회의 전사에 Whisper 사용"
+            "Whisper로 회의 녹취록 만들기",
+            "지원 언어가 가장 많은 회의 녹취록 모델"
           ]
         },
         "lt": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "naudoti Whisper susitikimams transkribuoti"
+            "naudoti Whisper susitikimams transkribuoti",
+            "kuris susitikimų transkripcijos modelis palaiko daugiausia kalbų"
           ]
         },
         "lv": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "izmantot Whisper sapulču transkripcijai"
+            "izmantot Whisper sapulču transkripcijai",
+            "kurš sapulču transkripcijas modelis atbalsta visvairāk valodu"
           ]
         },
         "mt": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "uża Whisper biex tittraskrivi l-laqgħat"
+            "uża Whisper biex tittraskrivi l-laqgħat",
+            "liema mudell jista’ jittraskrivi l-laqgħat bl-aktar lingwi"
           ]
         },
         "nl": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "Whisper gebruiken om vergaderingen uit te schrijven"
+            "Whisper gebruiken om vergaderingen uit te schrijven",
+            "welk model ondersteunt de meeste talen voor vergadertranscriptie"
           ]
         },
         "pl": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "użyj Whisper do transkrypcji spotkań"
+            "użyj Whisper do transkrypcji spotkań",
+            "który model do transkrypcji spotkań obsługuje najwięcej języków"
           ]
         },
         "pt": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "usar Whisper para transcrever reuniões"
+            "usar Whisper para transcrever reuniões",
+            "modelo que transcreve reuniões em mais idiomas"
           ]
         },
         "ro": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "folosește Whisper pentru transcrierea ședințelor"
+            "folosește Whisper pentru transcrierea ședințelor",
+            "ce model poate transcrie ședințe în cele mai multe limbi"
           ]
         },
         "ru": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "использовать Whisper для полной расшифровки встреч после их завершения"
+            "расшифровка встреч с Whisper",
+            "какая модель для расшифровки встреч поддерживает больше всего языков"
           ]
         },
         "sk": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "použiť Whisper na prepis stretnutí"
+            "použiť Whisper na prepis stretnutí",
+            "ktorý model na prepis stretnutí podporuje najviac jazykov"
           ]
         },
         "sl": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "uporabi Whisper za prepis sestankov"
+            "uporabi Whisper za prepis sestankov",
+            "kateri model za prepis sestankov podpira največ jezikov"
           ]
         },
         "sv": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "använd Whisper för att transkribera möten i efterhand"
+            "använd Whisper för att transkribera möten i efterhand",
+            "modell som kan transkribera möten på flest språk"
           ]
         },
         "tr": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "toplantı bittikten sonra dökümü oluşturmak için Whisper kullan"
+            "Whisper ile toplantıyı sonradan yazıya dökme",
+            "toplantı dökümü için en çok dili destekleyen model hangisi"
           ]
         },
         "uk": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "використовувати Whisper для розшифрування зустрічей"
+            "використовувати Whisper для розшифрування зустрічей",
+            "яка модель для розшифрування зустрічей підтримує найбільше мов"
           ]
         },
         "vi": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "dùng Whisper để chép lời cuộc họp"
+            "dùng Whisper để chép lời cuộc họp",
+            "mô hình chép lời sau cuộc họp hỗ trợ nhiều ngôn ngữ nhất"
           ]
         },
         "zh": {
-          "title": "Whisper Large v3 Turbo",
+          "title": "Whisper",
           "words": [],
           "phrases": [
-            "用Whisper转写会议"
+            "用Whisper转写会议",
+            "哪个会议转写模型支持的语言最多"
           ]
         }
-      },
-      "review": "additions/meetingTranscriptEngine.whisper.json",
-      "reviewSHA256": "3dc9e9c6d23c1952587c7cec927054f02f6a8fa30a671548a161d1d20d6525e2"
+      }
     },
     "meetingSummaryEngine": {
       "blocks": {
@@ -17670,85 +19599,90 @@
       "reviewSHA256": "7f83a5dace2101d6928cd28b0fa24db6c56c2ca5a5b8d3f255d5b373ef92e58f"
     },
     "meetingTranscriptEngine.change": {
+      "review": "additions/meetingTranscriptEngine.change.json",
+      "reviewSHA256": "1dc3d5839d43ce93a1453fab0ecb7d7a57dfdf6289ab70eb319e9bbba2c2adca",
       "blocks": {
         "ar": {
-          "title": "تغيير محرك تفريغ الاجتماعات",
+          "title": "تغيير",
           "words": [],
           "phrases": [
-            "فتح خيارات محرك كتابة نص الاجتماع بعد انتهائه في EnviousMeet"
+            "فتح قائمة نماذج تفريغ الاجتماع بعد انتهائه في EnviousMeet",
+            "عرض خيارات محرك تفريغ الاجتماعات"
           ]
         },
         "bg": {
-          "title": "смяна на модела за пълната транскрипция след срещата",
+          "title": "смени",
           "words": [],
           "phrases": [
-            "отвори моделите за пълната транскрипция след срещата в EnviousMeet"
+            "отвори списъка с модели за пълната транскрипция след срещата в EnviousMeet"
           ]
         },
         "cs": {
           "title": "změnit",
           "words": [],
           "phrases": [
-            "otevřít výběr modulu pro přepis po skončení schůzky v EnviousMeet"
+            "otevřít výběr modelu pro přepis po skončení schůzky v EnviousMeet"
           ]
         },
         "da": {
-          "title": "skift motor til mødets fulde transskription",
+          "title": "skift",
           "words": [],
           "phrases": [
-            "vis valgmulighederne for motor til den fulde transskription efter mødet i EnviousMeet"
+            "vis alle modeller til transskription efter mødet i EnviousMeet"
           ]
         },
         "de": {
           "words": [],
           "phrases": [
-            "Engine für das Transkript nach dem Meeting ändern"
+            "Modellauswahl für Meeting-Transkripte öffnen",
+            "Liste der Engines für Meeting-Transkripte öffnen"
           ]
         },
         "el": {
           "title": "αλλαγή",
           "words": [],
           "phrases": [
-            "άνοιξε τις επιλογές μηχανής για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
+            "πού βλέπω όλα τα μοντέλα για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
           ]
         },
         "en": {
           "words": [],
           "phrases": [
-            "open the full meeting transcript engine choices in EnviousMeet"
+            "show all model options for full meeting transcripts",
+            "show all engine options for full meeting transcripts"
           ]
         },
         "es": {
           "words": [],
           "phrases": [
-            "abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet"
+            "abrir la lista de modelos para transcribir reuniones después de la llamada"
           ]
         },
         "et": {
           "title": "muuda",
           "words": [],
           "phrases": [
-            "ava koosoleku lõpliku transkriptsiooni mootorite valik"
+            "ava koosoleku lõpliku transkriptsiooni mudelite valik"
           ]
         },
         "fi": {
           "title": "vaihda",
           "words": [],
           "phrases": [
-            "avaa kokouksen lopullisen litteroinnin moottorivaihtoehdot"
+            "näytä kaikki kokouksen jälkeen käytettävät litterointimallit"
           ]
         },
         "fr": {
           "words": [],
           "phrases": [
-            "afficher les moteurs disponibles pour transcrire toute la réunion après l’enregistrement dans EnviousMeet"
+            "voir la liste des modèles pour transcrire toute la réunion après l’appel dans EnviousMeet"
           ]
         },
         "hi": {
           "title": "बदलें",
           "words": [],
           "phrases": [
-            "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला इंजन बदलने का बटन दिखाएँ"
+            "EnviousMeet में मीटिंग के बाद की ट्रांसक्रिप्ट का मॉडल बदलने का बटन कहाँ है"
           ]
         },
         "hr": {
@@ -17762,48 +19696,49 @@
           "title": "módosítás",
           "words": [],
           "phrases": [
-            "motorválasztó megnyitása a megbeszélés utáni átíráshoz az EnviousMeetben"
+            "másik modellt választanék a megbeszélés utáni teljes átirathoz"
           ]
         },
         "it": {
-          "title": "cambia motore di trascrizione delle riunioni",
+          "title": "cambia",
           "words": [],
           "phrases": [
-            "aprire le schede dei motori per la trascrizione completa delle riunioni dopo la registrazione in EnviousMeet"
+            "aprire l’elenco dei modelli per la trascrizione dopo la riunione in EnviousMeet"
           ]
         },
         "ja": {
           "title": "変更",
           "words": [],
           "phrases": [
-            "会議の全文文字起こしエンジンの選択肢を開く"
+            "会議後の文字起こしモデルの一覧を開く"
           ]
         },
         "ko": {
-          "title": "회의 녹취록 엔진 변경",
+          "title": "변경",
           "words": [],
           "phrases": [
-            "회의 후 전체 녹취록을 작성할 엔진 선택 카드 열기"
+            "회의 후 녹취록 모델 목록 열기"
           ]
         },
         "lt": {
           "title": "keisti",
           "words": [],
           "phrases": [
-            "atidaryti variklio pasirinkimą susitikimui transkribuoti po įrašymo"
+            "atidaryti modelių sąrašą visam susitikimo įrašui transkribuoti"
           ]
         },
         "lv": {
           "title": "mainīt",
           "words": [],
           "phrases": [
-            "atvērt pilna sapulces atšifrējuma dziņu izvēli"
+            "atvērt modeļu sarakstu pilnam sapulces atšifrējumam"
           ]
         },
         "mt": {
           "title": "ibdel",
           "words": [],
           "phrases": [
+            "iftaħ il-lista tal-mudelli għat-traskrizzjoni wara l-laqgħa",
             "iftaħ l-għażliet tal-magna għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet"
           ]
         },
@@ -17811,35 +19746,37 @@
           "title": "wijzigen",
           "words": [],
           "phrases": [
-            "enginekeuze voor volledige vergadertranscripten in EnviousMeet openen"
+            "lijst met modellen voor volledige vergadertranscripten openen",
+            "lijst met engines voor volledige vergadertranscripten openen"
           ]
         },
         "pl": {
           "title": "zmień",
           "words": [],
           "phrases": [
-            "otwórz wybór silnika pełnej transkrypcji po spotkaniu w EnviousMeet"
+            "pokaż listę modeli do pełnej transkrypcji po spotkaniu w EnviousMeet"
           ]
         },
         "pt": {
           "title": "alterar",
           "words": [],
           "phrases": [
-            "abrir as opções para trocar o motor da transcrição completa de reuniões no EnviousMeet"
+            "abrir a lista de modelos para transcrever reuniões depois da chamada",
+            "ver as opções de motor para a transcrição completa de reuniões no EnviousMeet"
           ]
         },
         "ro": {
           "title": "schimbă",
           "words": [],
           "phrases": [
-            "arată opțiunile de motor pentru transcrierea completă după încheierea întâlnirii în EnviousMeet"
+            "arată lista de modele pentru transcrierea completă de după întâlnire în EnviousMeet"
           ]
         },
         "ru": {
           "title": "изменить",
           "words": [],
           "phrases": [
-            "открыть выбор движка для полной расшифровки встречи после её завершения в EnviousMeet"
+            "открыть список моделей для полной расшифровки после встречи"
           ]
         },
         "sk": {
@@ -17853,285 +19790,46 @@
           "title": "spremeni",
           "words": [],
           "phrases": [
-            "odpri izbiro pogona za celotni prepis po sestanku"
+            "odpri seznam modelov za celoten prepis po sestanku"
           ]
         },
         "sv": {
           "title": "ändra",
           "words": [],
           "phrases": [
-            "öppna motorvalen för transkribering efter mötet i EnviousMeet"
+            "öppna listan över modeller för transkribering efter mötet i EnviousMeet"
           ]
         },
         "tr": {
           "title": "değiştir",
           "words": [],
           "phrases": [
-            "EnviousMeet'te toplantı sonrası döküm motorunu değiştirmek için seçenekleri aç"
+            "EnviousMeet'te toplantı sonrası döküm modellerinin listesini aç"
           ]
         },
         "uk": {
           "title": "змінити",
           "words": [],
           "phrases": [
-            "відкрити вибір рушія для повної стенограми зустрічі в EnviousMeet"
+            "відкрити список моделей для повної стенограми після зустрічі",
+            "показати список рушіїв для повної стенограми зустрічі в EnviousMeet"
           ]
         },
         "vi": {
-          "title": "đổi công cụ tạo bản chép lời sau cuộc họp",
+          "title": "đổi",
           "words": [],
           "phrases": [
-            "mở danh sách công cụ tạo bản chép lời sau cuộc họp trong EnviousMeet"
+            "mở danh sách mô hình tạo bản chép lời sau cuộc họp trong EnviousMeet"
           ]
         },
         "zh": {
-          "title": "更换会后转写引擎",
+          "title": "更换",
           "words": [],
           "phrases": [
-            "打开会后完整会议转写的引擎选择列表"
+            "打开会后转写的模型选择列表"
           ]
         }
-      },
-      "review": "additions/meetingTranscriptEngine.change.json",
-      "reviewSHA256": "23f47bda4fe2bc3d2a32e3434b665b71acc862c379358ec34732a8c12db4bd62"
-    },
-    "meetingTranscriptEngine.apple": {
-      "blocks": {
-        "ar": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "محرك Apple لكتابة نص الاجتماع بعد انتهائه قريبًا في EnviousMeet",
-            "لماذا لا يمكن اختيار Apple لتفريغ الاجتماعات"
-          ]
-        },
-        "bg": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple за пълната транскрипция след срещата в EnviousMeet — очаквайте скоро"
-          ]
-        },
-        "cs": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "připravovaný modul Apple pro úplný přepis schůzek v EnviousMeet",
-            "Apple pro přepis po skončení schůzky zatím není dostupný"
-          ]
-        },
-        "da": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple til mødets fulde transskription i EnviousMeet kommer snart"
-          ]
-        },
-        "de": {
-          "words": [],
-          "phrases": [
-            "wann kann ich Apple für das Transkript nutzen",
-            "Apple Spracherkennung für Meeting-Transkripte"
-          ]
-        },
-        "el": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet",
-            "πότε θα είναι διαθέσιμη η μηχανή Apple για την πλήρη απομαγνητοφώνηση συναντήσεων"
-          ]
-        },
-        "en": {
-          "words": [],
-          "phrases": [
-            "Apple engine for full meeting transcripts coming soon"
-          ]
-        },
-        "es": {
-          "words": [],
-          "phrases": [
-            "Apple para la transcripción completa de reuniones en EnviousMeet (próximamente)"
-          ]
-        },
-        "et": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "peagi tulev Apple'i mootor koosoleku lõpliku transkriptsiooni jaoks"
-          ]
-        },
-        "fi": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple-moottori kokouksen lopulliseen litterointiin ei ole vielä saatavilla"
-          ]
-        },
-        "fr": {
-          "words": [],
-          "phrases": [
-            "moteur Apple bientôt disponible pour la transcription complète des réunions dans EnviousMeet"
-          ]
-        },
-        "hi": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला Apple इंजन जो जल्द आ रहा है"
-          ]
-        },
-        "hr": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple za potpuni prijepis sastanka uskoro dolazi",
-            "zašto još ne mogu odabrati Apple za prijepis nakon sastanka"
-          ]
-        },
-        "hu": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple motor az EnviousMeetben a megbeszélés utáni átíráshoz",
-            "hamarosan elérhető Apple motor a megbeszélések teljes átiratához"
-          ]
-        },
-        "it": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "motore Apple in arrivo per la trascrizione completa delle riunioni in EnviousMeet",
-            "perché Apple non è ancora selezionabile per trascrivere le riunioni dopo la registrazione in EnviousMeet"
-          ]
-        },
-        "ja": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "会議の全文文字起こし用Appleエンジン（近日公開）"
-          ]
-        },
-        "ko": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "회의 녹취록용 Apple 음성 인식 엔진 출시 예정"
-          ]
-        },
-        "lt": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple variklis susitikimų transkripcijai po įrašymo",
-            "dar nepasiekiamas Apple variklis susitikimų transkripcijai"
-          ]
-        },
-        "lv": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple dzinis pilnam sapulces atšifrējumam",
-            "kad būs pieejams Apple dzinis sapulču atšifrēšanai"
-          ]
-        },
-        "mt": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet għadha mhix disponibbli"
-          ]
-        },
-        "nl": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple voor volledige vergadertranscripten in EnviousMeet binnenkort beschikbaar"
-          ]
-        },
-        "pl": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "silnik Apple do pełnej transkrypcji po spotkaniu — wkrótce"
-          ]
-        },
-        "pt": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "ver a opção Apple para a transcrição completa de reuniões no EnviousMeet",
-            "quando o motor Apple estará disponível para transcrever reuniões no EnviousMeet"
-          ]
-        },
-        "ro": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "motorul Apple pentru transcrierea completă a întâlnirilor în EnviousMeet, disponibil în curând"
-          ]
-        },
-        "ru": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple для полной расшифровки встречи после её завершения в EnviousMeet — скоро"
-          ]
-        },
-        "sk": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "pripravovaný model Apple na úplný prepis stretnutí v EnviousMeet"
-          ]
-        },
-        "sl": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple za celotni prepis sestanka še ni na voljo"
-          ]
-        },
-        "sv": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple för mötestranskript i EnviousMeet kommer snart"
-          ]
-        },
-        "tr": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "EnviousMeet'te toplantı sonrası döküm için yakında gelecek Apple motoru"
-          ]
-        },
-        "uk": {
-          "title": "Apple",
-          "words": [],
-          "phrases": [
-            "Apple для повної стенограми зустрічі в EnviousMeet",
-            "Apple для транскрибування зустрічей ще недоступний"
-          ]
-        },
-        "vi": {
-          "title": "Apple cho bản chép lời sau cuộc họp",
-          "words": [],
-          "phrases": [
-            "Apple để tạo bản chép lời sau cuộc họp trong EnviousMeet sắp ra mắt",
-            "công cụ Apple cho bản chép lời sau cuộc họp chưa chọn được"
-          ]
-        },
-        "zh": {
-          "title": "Apple会后转写引擎（即将推出）",
-          "words": [],
-          "phrases": [
-            "即将推出的Apple会议转写引擎"
-          ]
-        }
-      },
-      "review": "additions/meetingTranscriptEngine.apple.json",
-      "reviewSHA256": "d39baf241e1baaaedf9786658dd116a31f9e2353e5ced5938410f0402a9c14bf"
+      }
     },
     "meetingFollowsCallMute": {
       "blocks": {
@@ -30181,11 +31879,1501 @@
           ]
         }
       }
+    },
+    "transcriptionEngine.cohereLarge": {
+      "review": "additions/transcriptionEngine.cohereLarge.json",
+      "reviewSHA256": "77173c6c4f75018a61edf232c23e96dc8c4fecfe6d9885b8e87fa9b0635614ab",
+      "blocks": {
+        "ar": {
+          "title": "Cohere Large",
+          "words": [
+            "الأدق"
+          ],
+          "phrases": [
+            "أدق نموذج للإملاء الصوتي",
+            "اختيار Cohere Large للإملاء"
+          ]
+        },
+        "bg": {
+          "title": "Cohere Large",
+          "words": [
+            "най-висока точност"
+          ],
+          "phrases": [
+            "най-точният модел за диктовка",
+            "избери Cohere Large за диктовка"
+          ]
+        },
+        "cs": {
+          "title": "Cohere Large",
+          "words": [
+            "nejvyšší přesnost"
+          ],
+          "phrases": [
+            "nejpřesnější model pro diktování",
+            "přepnout diktování na Cohere Large"
+          ]
+        },
+        "da": {
+          "title": "Cohere Large",
+          "words": [
+            "præcision"
+          ],
+          "phrases": [
+            "mest præcise model til diktering",
+            "brug Cohere Large til diktering"
+          ]
+        },
+        "de": {
+          "words": [
+            "höchste Genauigkeit"
+          ],
+          "phrases": [
+            "genauestes Modell fürs Diktieren",
+            "stell fürs Diktieren auf Cohere Large um"
+          ]
+        },
+        "el": {
+          "title": "Cohere Large",
+          "words": [
+            "ακρίβεια"
+          ],
+          "phrases": [
+            "το πιο ακριβές μοντέλο για υπαγόρευση",
+            "επιλογή Cohere Large για υπαγόρευση"
+          ]
+        },
+        "en": {
+          "words": [
+            "recognition accuracy"
+          ],
+          "phrases": [
+            "most accurate dictation model",
+            "use Cohere Large for dictation"
+          ]
+        },
+        "es": {
+          "words": [
+            "precisión"
+          ],
+          "phrases": [
+            "modelo más preciso para dictar",
+            "usa Cohere Large para el dictado"
+          ]
+        },
+        "et": {
+          "title": "Cohere Large",
+          "words": [
+            "täpsus"
+          ],
+          "phrases": [
+            "kõige täpsem mudel dikteerimiseks",
+            "vali dikteerimiseks Cohere Large"
+          ]
+        },
+        "fi": {
+          "title": "Cohere Large",
+          "words": [
+            "tunnistustarkkuus"
+          ],
+          "phrases": [
+            "tarkin malli saneluun",
+            "valitse Cohere Large saneluun"
+          ]
+        },
+        "fr": {
+          "words": [
+            "précision"
+          ],
+          "phrases": [
+            "modèle le plus précis pour la dictée",
+            "utiliser Cohere Large pour la dictée"
+          ]
+        },
+        "hi": {
+          "title": "Cohere Large",
+          "words": [
+            "सटीकता"
+          ],
+          "phrases": [
+            "बोलकर लिखने के लिए सबसे सटीक मॉडल",
+            "डिक्टेशन के लिए Cohere Large चुनें"
+          ]
+        },
+        "hr": {
+          "title": "Cohere Large",
+          "words": [
+            "točnost"
+          ],
+          "phrases": [
+            "najtočniji model za diktiranje",
+            "odaberi Cohere Large za diktiranje"
+          ]
+        },
+        "hu": {
+          "title": "Cohere Large",
+          "words": [
+            "felismerési pontosság"
+          ],
+          "phrases": [
+            "legpontosabb modell diktáláshoz",
+            "Cohere Large beállítása diktáláshoz"
+          ]
+        },
+        "it": {
+          "title": "Cohere Large",
+          "words": [
+            "accuratezza"
+          ],
+          "phrases": [
+            "modello più preciso per la dettatura",
+            "usa Cohere Large per dettare"
+          ]
+        },
+        "ja": {
+          "title": "Cohere Large",
+          "words": [
+            "最高精度"
+          ],
+          "phrases": [
+            "音声入力で一番精度の高いモデル",
+            "音声入力をCohere Largeに切り替える"
+          ]
+        },
+        "ko": {
+          "title": "Cohere Large",
+          "words": [
+            "인식 정확도"
+          ],
+          "phrases": [
+            "받아쓰기 정확도가 가장 높은 모델",
+            "받아쓰기 모델을 Cohere Large로 바꾸기"
+          ]
+        },
+        "lt": {
+          "title": "Cohere Large",
+          "words": [
+            "atpažinimo tikslumas"
+          ],
+          "phrases": [
+            "tiksliausias modelis diktavimui",
+            "pasirinkti Cohere Large diktavimui"
+          ]
+        },
+        "lv": {
+          "title": "Cohere Large",
+          "words": [
+            "atpazīšanas precizitāte"
+          ],
+          "phrases": [
+            "precīzākais modelis diktēšanai",
+            "izvēlēties Cohere Large diktēšanai"
+          ]
+        },
+        "mt": {
+          "title": "Cohere Large",
+          "words": [
+            "preċiżjoni"
+          ],
+          "phrases": [
+            "l-aktar mudell preċiż għad-dettatura",
+            "agħżel Cohere Large għad-dettatura"
+          ]
+        },
+        "nl": {
+          "title": "Cohere Large",
+          "words": [
+            "herkenningsnauwkeurigheid"
+          ],
+          "phrases": [
+            "nauwkeurigste model voor dicteren",
+            "overschakelen op Cohere Large voor dicteren"
+          ]
+        },
+        "pl": {
+          "title": "Cohere Large",
+          "words": [
+            "najwyższa dokładność rozpoznawania"
+          ],
+          "phrases": [
+            "najdokładniejszy model do dyktowania",
+            "ustaw Cohere Large do dyktowania"
+          ]
+        },
+        "pt": {
+          "title": "Cohere Large",
+          "words": [
+            "precisão"
+          ],
+          "phrases": [
+            "modelo mais preciso para ditado",
+            "usar Cohere Large para ditar"
+          ]
+        },
+        "ro": {
+          "title": "Cohere Large",
+          "words": [
+            "precizie"
+          ],
+          "phrases": [
+            "cel mai precis model pentru dictare",
+            "alege Cohere Large pentru dictare"
+          ]
+        },
+        "ru": {
+          "title": "Cohere Large",
+          "words": [
+            "точность распознавания"
+          ],
+          "phrases": [
+            "самая точная модель для диктовки",
+            "выбрать Cohere Large для диктовки"
+          ]
+        },
+        "sk": {
+          "title": "Cohere Large",
+          "words": [
+            "presnosť rozpoznávania"
+          ],
+          "phrases": [
+            "najpresnejší model na diktovanie",
+            "prepnúť diktovanie na Cohere Large"
+          ]
+        },
+        "sl": {
+          "title": "Cohere Large",
+          "words": [
+            "največja natančnost prepoznavanja"
+          ],
+          "phrases": [
+            "najbolj natančen model za narekovanje",
+            "izberi Cohere Large za narekovanje"
+          ]
+        },
+        "sv": {
+          "title": "Cohere Large",
+          "words": [
+            "träffsäkerhet"
+          ],
+          "phrases": [
+            "mest träffsäkra modellen för diktering",
+            "använd Cohere Large för diktering"
+          ]
+        },
+        "tr": {
+          "title": "Cohere Large",
+          "words": [
+            "tanıma doğruluğu"
+          ],
+          "phrases": [
+            "dikte için en doğru model",
+            "dikte modelini Cohere Large olarak seç"
+          ]
+        },
+        "uk": {
+          "title": "Cohere Large",
+          "words": [
+            "точність розпізнавання"
+          ],
+          "phrases": [
+            "найточніша модель для диктування",
+            "вибрати Cohere Large для диктування"
+          ]
+        },
+        "vi": {
+          "title": "Cohere Large",
+          "words": [
+            "chính xác nhất"
+          ],
+          "phrases": [
+            "mô hình nhập liệu bằng giọng nói chính xác nhất",
+            "chọn Cohere Large để nhập bằng giọng nói"
+          ]
+        },
+        "zh": {
+          "title": "Cohere Large",
+          "words": [
+            "最高识别准确率"
+          ],
+          "phrases": [
+            "哪个听写模型识别最准确",
+            "把语音输入模型换成 Cohere Large"
+          ]
+        }
+      }
+    },
+    "transcriptionEngine.cohereSmall": {
+      "review": "additions/transcriptionEngine.cohereSmall.json",
+      "reviewSHA256": "559087b77211c55f510b9ceaf75194da67b3c91de43e59ad1467169705bcaa5f",
+      "blocks": {
+        "ar": {
+          "title": "Cohere Small",
+          "words": [
+            "الأصغر"
+          ],
+          "phrases": [
+            "أختار Cohere Small للإملاء",
+            "أبغى نموذج إملاء بأصغر حجم تنزيل"
+          ]
+        },
+        "bg": {
+          "title": "Cohere Small",
+          "words": [
+            "най-малък модел"
+          ],
+          "phrases": [
+            "как да избера Cohere Small за диктовка",
+            "кой модел за диктовка заема най-малко място"
+          ]
+        },
+        "cs": {
+          "title": "Cohere Small",
+          "words": [
+            "nejmenší model"
+          ],
+          "phrases": [
+            "jak nastavit Cohere Small pro diktování",
+            "který model pro diktování má nejmenší soubor ke stažení"
+          ]
+        },
+        "da": {
+          "title": "Cohere Small",
+          "words": [
+            "mindste model"
+          ],
+          "phrases": [
+            "vælg Cohere Small til diktering",
+            "hvilken dikteringsmodel fylder mindst"
+          ]
+        },
+        "de": {
+          "words": [
+            "kleinster Download"
+          ],
+          "phrases": [
+            "wie stelle ich Cohere Small fürs Diktieren ein",
+            "wähl fürs Diktieren das Modell mit dem kleinsten Download"
+          ]
+        },
+        "el": {
+          "title": "Cohere Small",
+          "words": [
+            "μικρότερο μοντέλο"
+          ],
+          "phrases": [
+            "πώς να επιλέξω το Cohere Small για υπαγόρευση",
+            "ποιο μοντέλο υπαγόρευσης έχει το μικρότερο αρχείο για λήψη"
+          ]
+        },
+        "en": {
+          "words": [
+            "smallest download"
+          ],
+          "phrases": [
+            "use Cohere Small for dictation",
+            "what's the smallest dictation model"
+          ]
+        },
+        "es": {
+          "words": [
+            "modelo de voz más pequeño",
+            "descarga más pequeña"
+          ],
+          "phrases": [
+            "elige Cohere Small para el dictado",
+            "usa el modelo de dictado más pequeño"
+          ]
+        },
+        "et": {
+          "title": "Cohere Small",
+          "words": [
+            "väikseim mudel"
+          ],
+          "phrases": [
+            "kuidas valida dikteerimiseks Cohere Small",
+            "mis on kõige väiksem dikteerimismudel"
+          ]
+        },
+        "fi": {
+          "title": "Cohere Small",
+          "words": [
+            "pienin malli"
+          ],
+          "phrases": [
+            "miten valitsen Cohere Smallin saneluun",
+            "mikä sanelumalli vie vähiten levytilaa"
+          ]
+        },
+        "fr": {
+          "words": [
+            "plus petit modèle vocal"
+          ],
+          "phrases": [
+            "choisir Cohere Small pour la dictée",
+            "quel modèle de dictée prend le moins de place"
+          ]
+        },
+        "hi": {
+          "title": "Cohere Small",
+          "words": [
+            "सबसे छोटा मॉडल"
+          ],
+          "phrases": [
+            "डिक्टेशन के लिए Cohere Small कैसे चुनें",
+            "डिक्टेशन का सबसे छोटा मॉडल कौन सा है"
+          ]
+        },
+        "hr": {
+          "title": "Cohere Small",
+          "words": [
+            "najmanji model"
+          ],
+          "phrases": [
+            "kako odabrati Cohere Small za diktiranje",
+            "koji je najmanji model za diktiranje"
+          ]
+        },
+        "hu": {
+          "title": "Cohere Small",
+          "words": [
+            "legkisebb modell"
+          ],
+          "phrases": [
+            "hogyan állítsam be a Cohere Small modellt diktáláshoz",
+            "melyik a legkisebb modell diktáláshoz"
+          ]
+        },
+        "it": {
+          "title": "Cohere Small",
+          "words": [
+            "modello più piccolo",
+            "download più leggero"
+          ],
+          "phrases": [
+            "come scegliere Cohere Small per la dettatura",
+            "qual è il modello più piccolo per la dettatura"
+          ]
+        },
+        "ja": {
+          "title": "Cohere Small",
+          "words": [
+            "最小モデル"
+          ],
+          "phrases": [
+            "音声入力にCohere Smallを使う",
+            "ダウンロードサイズが一番小さい音声認識モデルはどれ"
+          ]
+        },
+        "ko": {
+          "title": "Cohere Small",
+          "words": [
+            "최소형 모델"
+          ],
+          "phrases": [
+            "음성 입력에 Cohere Small 쓰기",
+            "받아쓰기 모델 중에 다운로드 용량이 제일 작은 건 뭐야"
+          ]
+        },
+        "lt": {
+          "title": "Cohere Small",
+          "words": [
+            "mažiausias modelis"
+          ],
+          "phrases": [
+            "kaip pasirinkti Cohere Small diktavimui",
+            "kuris diktavimo modelis užima mažiausiai vietos"
+          ]
+        },
+        "lv": {
+          "title": "Cohere Small",
+          "words": [
+            "mazākais modelis"
+          ],
+          "phrases": [
+            "kā diktēšanai izvēlēties Cohere Small",
+            "kurš diktēšanas modelis aizņem vismazāk vietas"
+          ]
+        },
+        "mt": {
+          "title": "Cohere Small",
+          "words": [
+            "l-iżgħar mudell"
+          ],
+          "phrases": [
+            "kif nagħżel Cohere Small għad-dettatura",
+            "liema hu l-iżgħar mudell għad-dettatura"
+          ]
+        },
+        "nl": {
+          "title": "Cohere Small",
+          "words": [
+            "kleinste model",
+            "kleinste download"
+          ],
+          "phrases": [
+            "Cohere Small gebruiken voor dicteren",
+            "wat is het kleinste model voor dicteren"
+          ]
+        },
+        "pl": {
+          "title": "Cohere Small",
+          "words": [
+            "najmniejszy model"
+          ],
+          "phrases": [
+            "jak ustawić Cohere Small do dyktowania",
+            "który model do dyktowania jest najmniejszy"
+          ]
+        },
+        "pt": {
+          "title": "Cohere Small",
+          "words": [
+            "menor modelo",
+            "menor download"
+          ],
+          "phrases": [
+            "como escolher Cohere Small para ditado",
+            "qual é o menor modelo de ditado"
+          ]
+        },
+        "ro": {
+          "title": "Cohere Small",
+          "words": [
+            "cel mai mic model"
+          ],
+          "phrases": [
+            "cum aleg Cohere Small pentru dictare",
+            "ce model de dictare descarcă cele mai puține date"
+          ]
+        },
+        "ru": {
+          "title": "Cohere Small",
+          "words": [
+            "самая маленькая модель"
+          ],
+          "phrases": [
+            "как выбрать Cohere Small для диктовки",
+            "какая модель для диктовки меньше всего весит"
+          ]
+        },
+        "sk": {
+          "title": "Cohere Small",
+          "words": [
+            "najmenší model"
+          ],
+          "phrases": [
+            "ako nastaviť Cohere Small na diktovanie",
+            "ktorý model na diktovanie je najmenší"
+          ]
+        },
+        "sl": {
+          "title": "Cohere Small",
+          "words": [
+            "najmanjši model"
+          ],
+          "phrases": [
+            "kako izberem Cohere Small za narekovanje",
+            "kateri model za narekovanje zavzame najmanj prostora"
+          ]
+        },
+        "sv": {
+          "title": "Cohere Small",
+          "words": [
+            "minsta modellen"
+          ],
+          "phrases": [
+            "välj Cohere Small för diktering",
+            "vilken dikteringsmodell tar minst plats"
+          ]
+        },
+        "tr": {
+          "title": "Cohere Small",
+          "words": [
+            "en küçük model"
+          ],
+          "phrases": [
+            "dikte için Cohere Small nasıl seçilir",
+            "en küçük dikte modeli hangisi"
+          ]
+        },
+        "uk": {
+          "title": "Cohere Small",
+          "words": [
+            "найменша модель"
+          ],
+          "phrases": [
+            "як вибрати Cohere Small для диктування",
+            "яка модель для диктування займає найменше місця"
+          ]
+        },
+        "vi": {
+          "title": "Cohere Small",
+          "words": [
+            "mô hình nhỏ nhất"
+          ],
+          "phrases": [
+            "chọn Cohere Small để nhập văn bản bằng giọng nói",
+            "mô hình nhập giọng nói nào tải về nhẹ nhất"
+          ]
+        },
+        "zh": {
+          "title": "Cohere Small",
+          "words": [
+            "最小模型"
+          ],
+          "phrases": [
+            "怎么用 Cohere Small 听写",
+            "哪个听写模型下载最小"
+          ]
+        }
+      }
+    },
+    "transcriptionEngine.removeModel": {
+      "review": "additions/transcriptionEngine.removeModel.json",
+      "reviewSHA256": "cface4ff4e2032a14f5b44cd6e8d6d6d7aaefac22aca4081fb4f7955d825700d",
+      "blocks": {
+        "ar": {
+          "title": "إزالة نموذج",
+          "words": [
+            "حذف نموذج الإملاء"
+          ],
+          "phrases": [
+            "كيف أحذف نموذج التعرف على الكلام من الماك",
+            "أبغى أحذف نموذج إملاء نزّلته عشان أوفر مساحة"
+          ]
+        },
+        "bg": {
+          "title": "Премахване на модел",
+          "words": [
+            "изтриване на модел за диктовка"
+          ],
+          "phrases": [
+            "как да изтрия модел за диктовка",
+            "искам да освободя място, като изтрия изтеглен модел за диктовка"
+          ]
+        },
+        "cs": {
+          "title": "Odebrat model",
+          "words": [
+            "smazání modelu"
+          ],
+          "phrases": [
+            "jak smazat stažený model pro diktování",
+            "uvolnit místo na Macu smazáním modelu pro diktování"
+          ]
+        },
+        "da": {
+          "title": "Fjern en model",
+          "words": [
+            "slet dikteringsmodel"
+          ],
+          "phrases": [
+            "hvordan sletter jeg en model til talegenkendelse",
+            "frigør plads ved at slette en downloadet dikteringsmodel"
+          ]
+        },
+        "de": {
+          "words": [
+            "Modell löschen"
+          ],
+          "phrases": [
+            "lösche ein heruntergeladenes Diktiermodell von meinem Mac"
+          ]
+        },
+        "el": {
+          "title": "Αφαίρεση μοντέλου",
+          "words": [
+            "διαγραφή μοντέλου"
+          ],
+          "phrases": [
+            "πώς διαγράφω ένα μοντέλο υπαγόρευσης από το Mac"
+          ]
+        },
+        "en": {
+          "words": [
+            "delete model"
+          ],
+          "phrases": [
+            "how do I delete a dictation model",
+            "free up disk space by deleting a downloaded speech model"
+          ]
+        },
+        "es": {
+          "words": [
+            "borrar modelo de dictado",
+            "quitar modelo de voz"
+          ],
+          "phrases": [
+            "borra un modelo de dictado",
+            "liberar espacio borrando un modelo de dictado descargado"
+          ]
+        },
+        "et": {
+          "title": "Eemalda mudel",
+          "words": [
+            "mudeli kustutamine"
+          ],
+          "phrases": [
+            "kuidas kõnetuvastusmudelit kustutada",
+            "vabasta kettaruumi, kustutades allalaaditud dikteerimismudeli"
+          ]
+        },
+        "fi": {
+          "title": "Poista malli",
+          "words": [],
+          "phrases": [
+            "miten poistan sanelumallin",
+            "vapauta levytilaa poistamalla ladattu sanelumalli"
+          ]
+        },
+        "fr": {
+          "words": [
+            "effacer un modèle",
+            "désinstaller un modèle"
+          ],
+          "phrases": [
+            "supprimer un modèle de dictée téléchargé pour libérer de la place sur mon Mac"
+          ]
+        },
+        "hi": {
+          "title": "मॉडल हटाएँ",
+          "words": [
+            "मॉडल डिलीट",
+            "डाउनलोड किया मॉडल हटाएँ"
+          ],
+          "phrases": [
+            "बोलकर लिखने वाला मॉडल कैसे हटाएँ",
+            "मैक पर जगह खाली करने के लिए डाउनलोड किया हुआ स्पीच मॉडल हटाना है"
+          ]
+        },
+        "hr": {
+          "title": "Ukloni model",
+          "words": [
+            "brisanje modela"
+          ],
+          "phrases": [
+            "kako izbrisati model za diktiranje",
+            "oslobodi prostor brisanjem preuzetog modela za diktiranje"
+          ]
+        },
+        "hu": {
+          "title": "Modell eltávolítása",
+          "words": [
+            "diktálási modell törlése"
+          ],
+          "phrases": [
+            "hogyan törlök egy diktálási modellt",
+            "helyet szabadítanék fel egy letöltött diktálási modell törlésével"
+          ]
+        },
+        "it": {
+          "title": "Rimuovi un modello",
+          "words": [
+            "elimina modello",
+            "modelli scaricati"
+          ],
+          "phrases": [
+            "come cancello un modello per la dettatura",
+            "libera spazio sul Mac eliminando un modello di dettatura"
+          ]
+        },
+        "ja": {
+          "title": "モデルを削除",
+          "words": [],
+          "phrases": [
+            "音声認識モデルを消したい",
+            "ダウンロードした音声認識モデルを消してMacの空き容量を増やしたい"
+          ]
+        },
+        "ko": {
+          "title": "모델 삭제",
+          "words": [
+            "받아쓰기 모델 제거"
+          ],
+          "phrases": [
+            "다운로드한 음성 인식 모델 지우기",
+            "안 쓰는 받아쓰기 모델을 지워서 디스크 공간 확보하기"
+          ]
+        },
+        "lt": {
+          "title": "Pašalinti modelį",
+          "words": [
+            "modelio ištrynimas"
+          ],
+          "phrases": [
+            "kaip ištrinti kalbos atpažinimo modelį",
+            "atlaisvinti vietos diske ištrinant atsisiųstą diktavimo modelį"
+          ]
+        },
+        "lv": {
+          "title": "Noņemt modeli",
+          "words": [
+            "modeļa dzēšana"
+          ],
+          "phrases": [
+            "kā izdzēst runas atpazīšanas modeli",
+            "atbrīvot vietu diskā, izdzēšot lejupielādētu diktēšanas modeli"
+          ]
+        },
+        "mt": {
+          "title": "neħħi mudell",
+          "words": [
+            "ħassar mudell"
+          ],
+          "phrases": [
+            "kif inħassar mudell tad-dettatura",
+            "neħħi mudell tad-dettatura biex nagħmel spazju fuq il-Mac"
+          ]
+        },
+        "nl": {
+          "title": "Een model verwijderen",
+          "words": [
+            "model wissen"
+          ],
+          "phrases": [
+            "hoe verwijder ik een dicteermodel",
+            "maak schijfruimte vrij door een gedownload dicteermodel te wissen"
+          ]
+        },
+        "pl": {
+          "title": "Usuń model",
+          "words": [
+            "kasowanie modelu"
+          ],
+          "phrases": [
+            "jak skasować model rozpoznawania mowy",
+            "jak zwolnić miejsce na Macu usuwając pobrany model dyktowania"
+          ]
+        },
+        "pt": {
+          "title": "Remover um modelo",
+          "words": [
+            "apagar modelo",
+            "excluir modelo"
+          ],
+          "phrases": [
+            "como apagar um modelo de ditado",
+            "liberar espaço no Mac apagando um modelo de ditado"
+          ]
+        },
+        "ro": {
+          "title": "Elimină un model",
+          "words": [
+            "ștergere model de dictare"
+          ],
+          "phrases": [
+            "cum șterg un model de dictare",
+            "cum eliberez spațiu pe Mac ștergând un model de dictare descărcat"
+          ]
+        },
+        "ru": {
+          "title": "Удалить модель",
+          "words": [],
+          "phrases": [
+            "как удалить скачанную модель распознавания речи с Mac",
+            "освободить место, удалив модель диктовки"
+          ]
+        },
+        "sk": {
+          "title": "Odstrániť model",
+          "words": [
+            "vymazanie modelu"
+          ],
+          "phrases": [
+            "ako vymazať model na diktovanie",
+            "uvoľni miesto na disku vymazaním stiahnutého modelu na diktovanie"
+          ]
+        },
+        "sl": {
+          "title": "Odstrani model",
+          "words": [
+            "brisanje govornega modela"
+          ],
+          "phrases": [
+            "kako z Maca izbrišem preneseni model za narekovanje",
+            "sprosti prostor na disku z odstranitvijo modela za narekovanje"
+          ]
+        },
+        "sv": {
+          "title": "Ta bort en modell",
+          "words": [
+            "radera talmodell"
+          ],
+          "phrases": [
+            "hur tar jag bort en modell för diktering",
+            "frigör diskutrymme genom att ta bort en nedladdad talmodell"
+          ]
+        },
+        "tr": {
+          "title": "Model kaldır",
+          "words": [
+            "dikte modeli silme"
+          ],
+          "phrases": [
+            "indirdiğim dikte modelini nasıl silerim",
+            "yer açmak için kullanmadığım dikte modelini sil"
+          ]
+        },
+        "uk": {
+          "title": "Видалити модель",
+          "words": [],
+          "phrases": [
+            "як прибрати завантажену модель диктування з Mac",
+            "звільнити місце на диску, видаливши модель диктування"
+          ]
+        },
+        "vi": {
+          "title": "Xóa mô hình",
+          "words": [
+            "gỡ mô hình nhận dạng giọng nói"
+          ],
+          "phrases": [
+            "làm sao xóa mô hình nhận dạng giọng nói đã tải về",
+            "xóa mô hình nhập giọng nói để giải phóng dung lượng"
+          ]
+        },
+        "zh": {
+          "title": "删除模型",
+          "words": [
+            "移除听写模型"
+          ],
+          "phrases": [
+            "怎么删掉已经下载的听写模型"
+          ]
+        }
+      }
+    },
+    "meetingTranscriptEngine.cohereLarge": {
+      "review": "additions/meetingTranscriptEngine.cohereLarge.json",
+      "reviewSHA256": "450f484842ac75d9d493a6a986791f1770fcba41193b625a2f39e5849615e7f7",
+      "blocks": {
+        "ar": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "تحويل تسجيل الاجتماع إلى نص باستخدام Cohere Large",
+            "أدق نموذج لتفريغ الاجتماعات"
+          ]
+        },
+        "bg": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "транскрибиране на срещи с Cohere Large",
+            "Cohere Large за най-точна транскрипция на срещи"
+          ]
+        },
+        "cs": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "přepis schůzek pomocí Cohere Large",
+            "nejpřesnější model pro přepis schůzek"
+          ]
+        },
+        "da": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "brug Cohere Large til mødetransskription",
+            "mest præcise model til mødetransskription"
+          ]
+        },
+        "de": {
+          "words": [],
+          "phrases": [
+            "Meetings mit Cohere Large transkribieren",
+            "genauestes Modell für Meeting-Transkripte"
+          ]
+        },
+        "el": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "απομαγνητοφώνηση συναντήσεων με Cohere Large",
+            "το πιο ακριβές μοντέλο για απομαγνητοφώνηση συναντήσεων"
+          ]
+        },
+        "en": {
+          "words": [],
+          "phrases": [
+            "use Cohere Large for meeting transcripts",
+            "most accurate model for meeting transcripts"
+          ]
+        },
+        "es": {
+          "words": [],
+          "phrases": [
+            "transcribe tus reuniones con Cohere Large",
+            "modelo más preciso para transcribir reuniones"
+          ]
+        },
+        "et": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "koosolekute transkribeerimine Cohere Large’iga",
+            "kõige täpsem mudel koosolekute transkribeerimiseks"
+          ]
+        },
+        "fi": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "kokousten litterointi Cohere Large -mallilla",
+            "tarkin malli kokousten litterointiin"
+          ]
+        },
+        "fr": {
+          "words": [],
+          "phrases": [
+            "transcrire les réunions avec Cohere Large",
+            "modèle le plus précis pour transcrire les réunions"
+          ]
+        },
+        "hi": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "Cohere Large से मीटिंग को टेक्स्ट में बदलें",
+            "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे सटीक मॉडल"
+          ]
+        },
+        "hr": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "prijepis sastanaka uz Cohere Large",
+            "najtočniji model za prijepis sastanaka"
+          ]
+        },
+        "hu": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "megbeszélések átírása a Cohere Large modellel",
+            "legpontosabb modell a megbeszélések átírásához"
+          ]
+        },
+        "it": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "trascrivere le riunioni con Cohere Large",
+            "modello più preciso per trascrivere le riunioni"
+          ]
+        },
+        "ja": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "会議の文字起こしにCohere Largeを使う",
+            "会議後の文字起こしで一番精度が高いモデル"
+          ]
+        },
+        "ko": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "Cohere Large로 회의 녹음을 텍스트로 변환",
+            "정확도가 가장 높은 회의 녹취록 모델"
+          ]
+        },
+        "lt": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "susitikimų transkribavimas su Cohere Large",
+            "tiksliausias modelis susitikimams transkribuoti"
+          ]
+        },
+        "lv": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "sapulču transkribēšana ar Cohere Large",
+            "precīzākais modelis sapulču transkripcijai"
+          ]
+        },
+        "mt": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "uża Cohere Large biex tittraskrivi l-laqgħat",
+            "l-aktar mudell preċiż għat-traskrizzjoni wara l-laqgħa"
+          ]
+        },
+        "nl": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "vergaderingen uitschrijven met Cohere Large",
+            "nauwkeurigste model om vergaderingen uit te schrijven"
+          ]
+        },
+        "pl": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "transkrypcja spotkań za pomocą Cohere Large",
+            "najdokładniejszy model do transkrypcji spotkań"
+          ]
+        },
+        "pt": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "transcrever reuniões com Cohere Large",
+            "modelo mais preciso para transcrever reuniões"
+          ]
+        },
+        "ro": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "transcrierea ședințelor cu Cohere Large",
+            "care e cel mai precis model pentru transcrierea ședințelor"
+          ]
+        },
+        "ru": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "расшифровка встреч с помощью Cohere Large",
+            "самая точная модель для расшифровки встреч"
+          ]
+        },
+        "sk": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "prepis stretnutí pomocou Cohere Large",
+            "najpresnejší model na prepis stretnutí"
+          ]
+        },
+        "sl": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "prepis sestankov z modelom Cohere Large",
+            "najbolj natančen model za prepis sestankov"
+          ]
+        },
+        "sv": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "använd Cohere Large för att transkribera möten",
+            "mest träffsäkra modellen för att transkribera möten"
+          ]
+        },
+        "tr": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "Cohere Large ile toplantıları yazıya dökme",
+            "toplantı dökümü için en doğru model hangisi"
+          ]
+        },
+        "uk": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "розшифрування зустрічей за допомогою Cohere Large",
+            "найточніша модель для розшифрування зустрічей"
+          ]
+        },
+        "vi": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "dùng Cohere Large để chuyển ghi âm cuộc họp thành văn bản",
+            "mô hình chép lời sau cuộc họp chính xác nhất"
+          ]
+        },
+        "zh": {
+          "title": "Cohere Large",
+          "words": [],
+          "phrases": [
+            "用 Cohere Large 把会议录音转成文字",
+            "哪个模型转写会议录音最准确"
+          ]
+        }
+      }
+    },
+    "meetingTranscriptEngine.cohereSmall": {
+      "review": "additions/meetingTranscriptEngine.cohereSmall.json",
+      "reviewSHA256": "7a58d3fad1a2bd611d8e299b333c1ec16563df0a6887b88b14f7520e63e40fd9",
+      "blocks": {
+        "ar": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "اختيار Cohere Small لتفريغ الاجتماع بعد انتهائه",
+            "نموذج تفريغ الاجتماعات بأصغر حجم تنزيل"
+          ]
+        },
+        "bg": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "Cohere Small, най-малкият модел за транскрипция на срещи"
+          ]
+        },
+        "cs": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "jak nastavit Cohere Small pro přepis schůzek",
+            "nejmenší model pro přepis schůzek"
+          ]
+        },
+        "da": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "vælg Cohere Small til at transskribere møder",
+            "model til mødetransskription med den mindste download"
+          ]
+        },
+        "de": {
+          "words": [],
+          "phrases": [
+            "Cohere Small für Meeting-Transkripte wählen",
+            "Meeting-Modell mit dem kleinsten Download"
+          ]
+        },
+        "el": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "πώς βάζω το Cohere Small για απομαγνητοφώνηση συσκέψεων",
+            "ποιο μοντέλο για απομαγνητοφώνηση συσκέψεων έχει το μικρότερο αρχείο για λήψη"
+          ]
+        },
+        "en": {
+          "words": [],
+          "phrases": [
+            "use Cohere Small to transcribe meetings",
+            "smallest model download for meeting transcripts"
+          ]
+        },
+        "es": {
+          "words": [],
+          "phrases": [
+            "usa Cohere Small para transcribir tus reuniones",
+            "modelo con la descarga más pequeña para transcribir reuniones"
+          ]
+        },
+        "et": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "koosolekute transkribeerimine Cohere Smalliga",
+            "väikseima allalaadimismahuga mudel koosolekute transkribeerimiseks"
+          ]
+        },
+        "fi": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "valitse Cohere Small kokousten litterointiin",
+            "minkä kokousten litterointimallin lataus on pienin"
+          ]
+        },
+        "fr": {
+          "words": [],
+          "phrases": [
+            "utiliser Cohere Small pour transcrire les réunions",
+            "quel modèle de transcription des réunions prend le moins de place"
+          ]
+        },
+        "hi": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "मीटिंग की ट्रांसक्रिप्ट के लिए Cohere Small कैसे चुनें",
+            "मीटिंग की ट्रांसक्रिप्ट के लिए सबसे छोटा डाउनलोड किस मॉडल का है"
+          ]
+        },
+        "hr": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "kako odabrati Cohere Small za prijepis sastanaka",
+            "najmanji model za prijepis sastanaka"
+          ]
+        },
+        "hu": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "Cohere Small kiválasztása a megbeszélések átírásához",
+            "a legkisebb letöltésű modell a megbeszélések átírásához"
+          ]
+        },
+        "it": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "usa Cohere Small per trascrivere le riunioni",
+            "modello con il download più leggero per trascrivere le riunioni"
+          ]
+        },
+        "ja": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "会議の文字起こしにCohere Smallを使う",
+            "会議後の文字起こし用でダウンロードサイズが一番小さいモデル"
+          ]
+        },
+        "ko": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "회의가 끝난 뒤 Cohere Small로 텍스트 변환",
+            "다운로드 용량이 가장 작은 회의 녹취록 모델"
+          ]
+        },
+        "lt": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "kaip pasirinkti Cohere Small susitikimams transkribuoti",
+            "mažiausias atsisiunčiamas modelis susitikimams transkribuoti"
+          ]
+        },
+        "lv": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "izmantot Cohere Small sapulču atšifrēšanai",
+            "sapulču transkripcijas modelis ar mazāko lejupielādes apjomu"
+          ]
+        },
+        "mt": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "uża Cohere Small biex tittraskrivi l-laqgħat",
+            "liema mudell għat-traskrizzjoni tal-laqgħat għandu l-iżgħar fajl biex jitniżżel"
+          ]
+        },
+        "nl": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "gebruik Cohere Small om vergaderingen uit te schrijven",
+            "welk model voor vergadertranscriptie heeft de kleinste download"
+          ]
+        },
+        "pl": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "jak ustawić Cohere Small do transkrypcji spotkań",
+            "najmniejszy model do transkrypcji spotkań"
+          ]
+        },
+        "pt": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "como usar o Cohere Small para transcrever reuniões",
+            "modelo de transcrição de reuniões com o menor download"
+          ]
+        },
+        "ro": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "cum aleg Cohere Small pentru transcrierea ședințelor",
+            "ce model pentru transcrierea ședințelor consumă cele mai puține date la descărcare"
+          ]
+        },
+        "ru": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "как выбрать Cohere Small для расшифровки встреч",
+            "какая модель для расшифровки встреч весит меньше всего"
+          ]
+        },
+        "sk": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "ako nastaviť Cohere Small na prepis stretnutí",
+            "ktorý model na prepis stretnutí zaberá najmenej miesta"
+          ]
+        },
+        "sl": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "kako izberem Cohere Small za prepis sestankov",
+            "najmanjši model za prepis sestankov"
+          ]
+        },
+        "sv": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "använd Cohere Small för att transkribera möten",
+            "minsta modellen att ladda ner för att transkribera möten"
+          ]
+        },
+        "tr": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "Cohere Small ile toplantıları yazıya dökme",
+            "toplantı dökümü için indirme boyutu en küçük model hangisi"
+          ]
+        },
+        "uk": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "як вибрати Cohere Small для розшифрування зустрічей",
+            "найменша модель для розшифрування зустрічей"
+          ]
+        },
+        "vi": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "dùng Cohere Small để chuyển ghi âm cuộc họp thành văn bản",
+            "mô hình chép lời sau cuộc họp nào tải về nhẹ nhất"
+          ]
+        },
+        "zh": {
+          "title": "Cohere Small",
+          "words": [],
+          "phrases": [
+            "用 Cohere Small 把会议录音转成文字",
+            "哪个会议转写模型的下载包最小"
+          ]
+        }
+      }
     }
   },
   "retired": {
     "dictionary.tab.learnFrom": "#5007: the Learn from tab was split into the Self-Learning and Contacts tabs (dictionary.tab.selfLearning, dictionary.tab.contacts).",
     "dictionary.tab.quickAdd": "#5007: the Quick Add tab became the Help tab (dictionary.tab.help); the Quick Add steps moved there unchanged.",
-    "learnFrom": "#5007: the Learn from panel heading was removed; its switches now sit directly on the Self-Learning and Contacts tabs."
+    "learnFrom": "#5007: the Learn from panel heading was removed; its switches now sit directly on the Self-Learning and Contacts tabs.",
+    "autoDetectLanguage": "#5414: the Engine tab became one speech model list; Automatic is the first choice of the Language row (lockedLanguage), which took over its searches.",
+    "lockedLanguage.change": "#5414: the Engine tab became one speech model list; the Language row itself opens the language window.",
+    "transcriptionEngine.recheckFast": "#5414: the Engine tab became one speech model list; the page checks model files by itself.",
+    "fastModel.cancelDownload": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "fastModel.resume": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "fastModel.tryAgain": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "whisperModel.setUp": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "whisperModel.cancelDownload": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "whisperModel.resume": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "whisperModel.tryAgain": "#5414: the Engine tab became one speech model list; download actions sit in each model's row.",
+    "whisperModel.remove": "#5414: the Engine tab became one speech model list; Remove a model (transcriptionEngine.removeModel) removes any downloaded model.",
+    "whisperModel.recheck": "#5414: the Engine tab became one speech model list; the page checks model files by itself."
   }
 }

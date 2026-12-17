@@ -47,8 +47,23 @@ struct FileImportEstimateTests {
   func whisperEstimateIsLonger() {
     #expect(FileImportCoordinator.secondsPerAudioMinute(for: .whisper) == 6.2)
     #expect(FileImportCoordinator.secondsPerAudioMinute(for: .parakeet) == 3.8)
-    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, backend: .whisper) == "about 12 minutes")
-    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, backend: .parakeet) == "about 8 minutes")
-    #expect(FileImportCoordinator.estimateText(audioSeconds: 2_902.5, backend: .whisper) == "about 5 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, model: .whisper) == "about 12 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 7_208.7, model: .parakeet) == "about 8 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 2_902.5, model: .whisper) == "about 5 minutes")
   }
+
+  /// #5414: Cohere's line is Parakeet's measured run plus the extra time the same 59.8-minute
+  /// file took on that model in the M1 tune run (2026-12-17, polish off): Small 109.1 s and
+  /// Large 248.5 s against Parakeet's 59.7 s, so 0.8 and 3.2 more seconds per audio minute.
+  @Test("Cohere's estimates are Parakeet's run plus Cohere's measured extra time")
+  func cohereEstimatesFromTheTuneRun() {
+    #expect(FileImportCoordinator.secondsPerAudioMinute(for: .cohereSmall) == 4.6)
+    #expect(FileImportCoordinator.secondsPerAudioMinute(for: .cohereLarge) == 7.0)
+    // 60 minutes of speech to text only: Cohere Large at 16.6x (217 s), Small at 47x (77 s).
+    #expect(FileImportCoordinator.transcriptionSeconds(audioSeconds: 3_600, model: .cohereLarge).rounded() == 217)
+    #expect(FileImportCoordinator.transcriptionSeconds(audioSeconds: 3_600, model: .cohereSmall).rounded() == 77)
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 3_600, model: .cohereLarge) == "about 7 minutes")
+    #expect(FileImportCoordinator.estimateText(audioSeconds: 3_600, model: .cohereSmall) == "about 5 minutes")
+  }
+
 }

@@ -73,6 +73,7 @@ final class AudioEventRouter {
     switch family {
     case .parakeet: "parakeet_state"
     case .whisper: "whisper_state"
+    case .cohere: "cohere_state"
     }
   }
 }

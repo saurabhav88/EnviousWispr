@@ -345,35 +345,6 @@ struct DictationSettingsRenderHarness {
       (.livePreview, Scenario(label: "preview-inventory-full", installed: ["en-US", "de-DE"])),
       (.livePreview, Scenario(label: "preview-stale-installing", stagedInstall: true, staleLanguage: true)),
     ]
-    // Snapshots of the shared Fast summary from FRESH controller admission. The
-    // full page's asynchronous re-check/focus is a live-UAT boundary, not inferred
-    // from a synchronous offscreen bitmap. No fetch capability is called here.
-    for actual in [true, false] {
-      let admitted = actual
-      for german in [false, true] {
-        for width: CGFloat in [750, 820, 1300] {
-          for dark in [false, true] {
-            let summary = SettingsContentView {
-              SettingsSummaryCard(map: .id(.transcriptionEngine), isExpanded: .constant(false),
-                changeAccessibilityLabel: DictationSettingsCopy.Engine.changeEngine,
-                change: .transcriptionEngineChange, keepCurrent: .transcriptionEngineKeepCurrent) {
-                EngineSummaryContent(icon: "bolt.fill", name: "Fast", model: "Parakeet v3",
-                  short: "For everyday English and European dictation")
-              } status: {
-                HStack {
-                  ProviderStatusChip(status: EngineSummaryPresentation.fastModelStatus(admitted: actual), isHeadline: true)
-                  Button {} label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel(Text(EngineSummaryCopy.recheckFast))
-                }
-              } choices: { EmptyView() }
-              .statusAlongsideChange()
-            }
-            _ = try await Self.render(AnyView(summary), label: "\(german ? "German-DRAFT-English-body" : "English")-fast-admission-\(admitted ? "ready" : "missing")-snapshot", windowWidth: width, dark: dark)
-          }
-        }
-      }
-    }
-
     var made = 0
     // Staged-install LAST, so the one fake operation is held only for its own renders.
     for (tab, scenario) in scenarios {

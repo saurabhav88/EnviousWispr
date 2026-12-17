@@ -6,6 +6,11 @@ import Foundation
 package protocol MeetingSpeechBackend: Actor {
   func prepareMeeting(selection: ParakeetModelSelection) async throws
   func transcribeMeeting(samples: [Float], language: String?) async throws -> ASRResult
+  /// #5414: one whole file, with progress (a 0...1 fraction) and the moment the engine starts.
+  func transcribeFile(
+    samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult
   func unload() async
 }
 
@@ -18,6 +23,24 @@ extension ParakeetBackend: MeetingSpeechBackend {
     var options = TranscriptionOptions.default
     options.language = language
     return try await transcribe(audioSamples: samples, options: options)
+  }
+
+  package func transcribeFile(
+    samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult {
+    var options = TranscriptionOptions.default
+    options.language = language
+    await setTranscriptionProgressObserver(onProgress)
+    do {
+      let result = try await transcribe(
+        audioSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
+      await setTranscriptionProgressObserver(nil)
+      return result
+    } catch {
+      await setTranscriptionProgressObserver(nil)
+      throw error
+    }
   }
 }
 
@@ -111,6 +134,20 @@ package final class MeetingParakeetEngine {
     try await serialized {
       guard let backend = self.backend else { throw EngineError.notLoaded }
       return try await backend.transcribeMeeting(samples: samples, language: language)
+    }
+  }
+
+  /// #5414: one whole file. The vendor call cannot be stopped, so a cancelled caller gets its
+  /// answer when the call has ended.
+  package func transcribe(
+    samples: [Float], language: String?, onProgress: (@Sendable (Double) -> Void)?,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult {
+    try await serialized {
+      guard let backend = self.backend else { throw EngineError.notLoaded }
+      return try await backend.transcribeFile(
+        samples: samples, language: language, onProgress: onProgress,
+        onInferenceEntered: onInferenceEntered)
     }
   }
 

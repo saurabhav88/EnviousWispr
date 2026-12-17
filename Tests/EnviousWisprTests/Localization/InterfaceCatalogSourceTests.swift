@@ -48,25 +48,18 @@ struct InterfaceCatalogSourceTests {
     "Dark": "Dunkel",
     // #3482: the engine cards' copy, now owned by EngineChoicePresentation (German as shipped
     // at cdd03bf9, including its range dash).
-    "Fast": "Schnell",
-    "All Languages": "Alle Sprachen",
-    "Pick this for everyday English and European dictation.":
-      "Wähle dies für alltägliche Diktate auf Englisch und in europäischen Sprachen.",
-    "Pick this for other languages or the toughest audio.":
-      "Wähle dies für andere Sprachen oder besonders schwierige Aufnahmen.",
+    "Fastest": "Am schnellsten",
+    "Most languages": "Die meisten Sprachen",
+    "Choose a model": "Modell wählen",
     "Model": "Modell",
     "Languages": "Sprachen",
     "Runs on": "Läuft auf",
-    "Transcribe time": "Transkriptionsdauer",
-    "25 European languages": "25 europäische Sprachen",
+    "Wait time": "Wartezeit",
+    "Accuracy": "Genauigkeit",
     "99+ languages": "Über 99 Sprachen",
-    "Apple Neural Engine": "Apple Neural Engine",
     "Apple GPU": "Apple GPU",
     // #3792: the two timing sentences gave way to a size row and three captioned times.
     "Download size": "Downloadgröße",
-    "short": "kurz",
-    "medium": "mittel",
-    "long": "lang",
     // #3271: the model download host moved; the sentence gives IT allowlist guidance.
     "Could not download the model. Check your connection. On a managed network, ask IT whether models.enviouswispr.com is allowed.":
       "Das Modell konnte nicht heruntergeladen werden. Prüfe deine Verbindung. Frage in einem verwalteten Netzwerk die IT, ob models.enviouswispr.com freigegeben ist.",

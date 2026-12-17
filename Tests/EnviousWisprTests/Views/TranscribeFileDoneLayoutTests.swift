@@ -84,9 +84,9 @@ struct TranscribeFileDoneLayoutTests {
       "`doneLayout` is gone, so the checks below no longer mean anything")
   }
 
-  /// One page scroll for the five steps, one document scroll on Done, and nothing else.
-  @Test("the wizard has exactly two ScrollViews, and Done's holds the document")
-  func twoScrollViewsAndDoneHoldsTheDocument() {
+  /// One page scroll for the five steps.
+  @Test("the page scroll is for the five steps, and Done's scroll holds the document")
+  func pageScrollAndDoneScroll() {
     guard let source = Self.viewSource else { return }
     let constructions = source.components(separatedBy: "ScrollView {").count - 1
     #expect(constructions == 2, "expected 2 `ScrollView {` constructions, found \(constructions)")
@@ -99,8 +99,9 @@ struct TranscribeFileDoneLayoutTests {
     }
     #expect(stepPage.contains("ScrollView {"), "the five page steps lost their scroll")
     guard let scroll = doneLayout.range(of: "ScrollView {"),
-      let actions = doneLayout.range(of: "doneActions"),
-      let blockEnd = Self.closingBrace(of: doneLayout, openingAt: doneLayout.index(before: scroll.upperBound))
+      let actions = doneLayout.range(of: "doneActions("),
+      let blockEnd = Self.closingBrace(
+        of: doneLayout, openingAt: doneLayout.index(before: scroll.upperBound))
     else {
       Issue.record("Done's ScrollView, its closing brace, or its action row is gone")
       return
@@ -108,17 +109,28 @@ struct TranscribeFileDoneLayoutTests {
     // The ScrollView's BODY is the text up to its matching brace (found by brace matching,
     // never by slicing to the first `doneActions`: that slice could never contain the word it
     // was asserting the absence of; found by the #2906 night battery).
-    let inside = doneLayout[scroll.upperBound..<blockEnd]
-    #expect(inside.contains("doneDocument"), "Done's ScrollView must hold the document")
+    let inside = Self.squashed(String(doneLayout[scroll.upperBound..<blockEnd]))
+    let flat = Self.squashed(doneLayout)
+    #expect(inside.contains("doneDocument"), "Done's scroll must hold the document")
+    // The action row is drawn once, after the scroll as a sibling, pinned; a short window gets
+    // the slim one.
     #expect(
-      actions.lowerBound > blockEnd && !inside.contains("doneActions"),
-      "the action row must follow the document scroll as a sibling, never sit inside it")
-    // The header appears twice on purpose: fixed above the scroll when the window is tall,
-    // inside it when the window is short. Both spellings must be guarded by the same rule.
+      actions.lowerBound > blockEnd && !inside.contains("doneActions")
+        && flat.components(separatedBy: "doneActions(").count == 2
+        && flat.contains("doneActions(slim: slim)"),
+      "the action row must be drawn exactly once, pinned, after the scroll, never inside it")
+    // The header appears twice on purpose: above the scroll when the window is tall, inside it
+    // when short; both are decided by `doneHeaderIsFixed`. The scroll never moves by itself.
     #expect(
-      doneLayout.contains("if headerFixed {\n          doneFixedTop")
-        && inside.contains("if !headerFixed {\n              doneFixedTop"),
+      flat.contains("if headerFixed { doneFixedTop }")
+        && inside.contains("if !headerFixed { doneFixedTop }"),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
+    #expect(!flat.contains("scrollTo") && !flat.contains("scrollPosition"), "Done opens at the top")
+  }
+
+  /// Whitespace runs collapsed to one space, so a check does not depend on indentation.
+  static func squashed(_ text: String) -> String {
+    text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
   }
 
   /// The threshold is a pure rule: a short window scrolls the header with the document so
@@ -134,6 +146,57 @@ struct TranscribeFileDoneLayoutTests {
   func headerIsFixedOnlyWithRoom(height: CGFloat, fixed: Bool) {
     #expect(TranscribeFileView.doneHeaderIsFixed(availableHeight: height) == fixed)
     #expect(TranscribeFileView.doneFixedHeaderMinimumHeight == 600)
+  }
+
+  /// Same threshold as the header: a short window pins the slim action row.
+  @Test(
+    "the slim action row is used only in a short window",
+    arguments: [
+      (CGFloat(300), true),  // 750x440, the smallest window
+      (CGFloat(599), true),
+      (CGFloat(600), false),
+      (CGFloat(650), false),  // 1100x760
+    ])
+  func slimOnlyInAShortWindow(height: CGFloat, slim: Bool) {
+    #expect(TranscribeFileView.doneUsesSlimActions(availableHeight: height) == slim)
+  }
+
+  /// A short window pins only Copy, Save as and Share with their words; New transcription,
+  /// with its words, scrolls after the transcript, with or without the dictation line.
+  @Test("the slim row holds no New transcription; it scrolls after the transcript")
+  func newTranscriptionScrollsInAShortWindow() {
+    guard let source = Self.viewSource,
+      let buttons = source.range(of: "private func doneButtons(style: DoneButtonStyle)"),
+      let tail = Self.member("doneDictationTail", in: source),
+      let layout = Self.member("doneLayout", in: source)
+    else {
+      Issue.record("`doneButtons`, `doneDictationTail` or `doneLayout` is gone")
+      return
+    }
+    let rest = source[buttons.upperBound...]
+    let end = rest.range(of: "\n  /// The \"Dictation still uses\"")?.lowerBound ?? rest.endIndex
+    let body = Self.squashed(String(rest[..<end]))
+    #expect(
+      body.contains("if style == .spread || style == .wrapped {")
+        && body.contains("newTranscriptionButton"),
+      "New transcription must be drawn only in the full action box styles")
+    #expect(!body.contains("doneIconLabel(\"arrow.up\""), "New transcription is an icon again")
+    #expect(
+      body.contains("doneIconLabel( \"square.and.arrow.down\"")
+        && body.contains("shareButton(iconOnly: style == .slimIcons)"),
+      "Save as and Share keep the icon fallback")
+    #expect(body.contains(".accessibilityLabel("), "icon-only buttons lost their VoiceOver names")
+    #expect(Self.squashed(layout).contains("if slim { doneDictationTail }"))
+    // Outside the `if let`, so it shows with no dictation line too.
+    #expect(Self.squashed(tail).contains("} newTranscriptionButton }"))
+    // Every slim style is without New transcription: the pinned row is Copy, Save as, Share.
+    let actions = Self.squashed(
+      source[
+        (source.range(of: "private func doneActions(slim:")?.lowerBound ?? source.startIndex)...
+      ].prefix(1800).description)
+    #expect(
+      actions.contains("doneButtons(style: .slim) }")
+        && actions.contains("doneButtons(style: .slimIcons) }"))
   }
 
   /// `body` routes Done to its own layout; the page scroll never draws it.
@@ -164,7 +227,8 @@ struct TranscribeFileDoneLayoutTests {
       Issue.record("`documentControls` or `doneMetadata` is gone")
       return
     }
-    #expect(controls.contains("Picker(\n            \"View\""), "the picker left `documentControls`")
+    #expect(
+      controls.contains("Picker(\n            \"View\""), "the picker left `documentControls`")
     // Each control keeps its own gate (cloud review of PR #2908): the row shows for turns OR
     // parts, the picker needs parts, the toggle needs turns.
     #expect(

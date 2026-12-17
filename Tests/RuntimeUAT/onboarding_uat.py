@@ -511,13 +511,15 @@ def s_restart(run, speech):
 
 # The approved rules (`SetupRules.builtInJSON`, plan D1/D2), written out independently:
 # polish primary by memory, mini for a locked non-English language below 16 GiB; Parakeet when
-# it transcribes the language, else Whisper.
+# it transcribes the language, else Cohere where it does (Large from 16 GiB, #5414), else Whisper.
 PROFILE_CASES = [
     {"ram": 8, "language": "auto", "speech": "parakeet", "polish": "eg1.micro"},
     {"ram": 8, "language": "de", "speech": "parakeet", "polish": "eg1.mini"},
     {"ram": 16, "language": "auto", "speech": "parakeet", "polish": "eg1.mini"},
     {"ram": 32, "language": "auto", "speech": "parakeet", "polish": "eg1.full"},
-    {"ram": 8, "language": "ja", "speech": "whisper", "polish": "eg1.mini"},
+    {"ram": 8, "language": "ja", "speech": "cohere-small", "polish": "eg1.mini"},
+    {"ram": 16, "language": "ja", "speech": "cohere-large", "polish": "eg1.mini"},
+    {"ram": 8, "language": "hi", "speech": "whisper", "polish": "eg1.mini"},
 ]
 
 
@@ -977,39 +979,44 @@ def s_screens_d2(run, speech):
                  "a tile click stays on Compare and commits nothing", (st.get("step"), st.get("choices")))
         s.expect(setup_button(pid, "Use Whisper") is not None, "the CTA names the selected tile")
         shot(f"{appearance}-compare-whisper")
-        press("Recommended options")
+        press("Back")
         st = run.status()
-        s.expect(st.get("step") == "speechPick" and setup_button(pid, "Use Whisper") is not None,
-                 "Recommended options keeps the pending pick and the CTA agrees", st.get("step"))
-        shot(f"{appearance}-pick-whisper")
+        s.expect(st.get("step") == "speechPick" and setup_button(pid, "Use Whisper") is None
+                 and (setup_button(pid, "Use Parakeet Ultra") or setup_button(pid, "Use Parakeet v3")) is not None,
+                 "Back shows the recommended model again", st.get("step"))
         if appearance == "light":
             if installed.get("whisper") == "installed":
+                press("Compare speech models")
+                press("Whisper")
                 press("Use Whisper")
                 st = run.until(lambda x: x.get("step") == "polishIntro", 4, "polishIntro")
                 s.expect(st.get("step") == "polishIntro" and (st.get("choices") or {}).get("speech") == "whisper",
                          "Use Whisper commits Whisper and moves on", (st.get("step"), st.get("choices")))
             else:
                 s.uncovered.append("accepting Whisper: not installed on this Mac (clean-Mac UAT)")
+        run.app.call("onboarding", "profile", "--ram", "8")
         to_speech("ja")
         st = run.status()
-        s.expect((st.get("recommended") or {}).get("speech") == "whisper"
-                 and setup_button(pid, "Use Whisper") is not None,
-                 "Japanese shows Whisper", st.get("recommended"))
-        shot(f"{appearance}-pick-whisper-japanese")
+        s.expect((st.get("recommended") or {}).get("speech") == "cohere-small"
+                 and setup_button(pid, "Use Cohere Small") is not None,
+                 "Japanese shows Cohere Small on an 8 GB Mac", st.get("recommended"))
+        shot(f"{appearance}-pick-cohere-japanese")
         press("Compare speech models")
         parakeet = next((b for b in setup_elements(pid, "AXButton")
                          if (get_attr(b, "AXTitle") or get_attr(b, "AXDescription") or "").startswith("Parakeet")), None)
         s.expect(parakeet is not None and get_attr(parakeet, "AXEnabled") is False,
                  "Japanese disables the Parakeet tile", parakeet is not None and get_attr(parakeet, "AXEnabled"))
         value = (get_attr(parakeet, "AXValue") or "") if parakeet is not None else ""
-        s.expect(all(part in value for part in ("for 30 s of speech", "languages", "download",
-                                                 "Whisper is the one for")),
+        s.expect(all(part in value for part in ("25 languages", "download",
+                                                 "Does not know Japanese")),
                  "VoiceOver reads the disabled tile's facts and reason", value)
-        whisper = setup_button(pid, "Whisper")
-        wvalue = (get_attr(whisper, "AXValue") or "") if whisper is not None else ""
-        s.expect(all(part in wvalue for part in ("for 30 s of speech", "99+ languages", "download")),
-                 "VoiceOver reads the recommended tile's facts", wvalue)
+        small = setup_button(pid, "Cohere Small")
+        svalue = (get_attr(small, "AXValue") or "") if small is not None else ""
+        s.expect(all(part in svalue for part in ("Recommended", "14 languages", "download",
+                                                 "30 seconds of speech")),
+                 "VoiceOver reads the recommended tile's facts", svalue)
         shot(f"{appearance}-compare-japanese")
+        run.app.call("onboarding", "profile", "--clear")
     run.app.call("settings", "set", "appearance", json.dumps(before))
     run.app.call("onboarding", "stop")
     s.notes.append(f"VISUAL REVIEW OWED: {shots} d2-* against the source-of-truth mockup")
@@ -1983,7 +1990,7 @@ def s_detect(run, speech):
     saved can influence the advice."""
     s = Scenario("detect")
     rules_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
-                              "Sources/EnviousWisprServices/Resources/setup-rules.json")
+                              "Sources/EnviousWisprServices/Resources/setup-rules-2.json")
     with open(rules_path) as fh:
         rules = json.load(fh)
     memory_gib = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True,

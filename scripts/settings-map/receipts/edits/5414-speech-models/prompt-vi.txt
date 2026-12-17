@@ -1,0 +1,229 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "vi".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "vi":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "vi" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "vi" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "vi",
+  "title": "Mô hình nhận dạng giọng nói",
+  "words": [
+   "model nhận dạng",
+   "mô hình nhận dạng"
+  ],
+  "phrases": [
+   "chọn mô hình chuyển lời nói thành văn bản sau khi ghi âm xong"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "vi",
+  "title": "Nhanh",
+  "words": [
+   "Parakeet nhập giọng nói",
+   "ANE nhập giọng nói",
+   "nhanh nhập giọng nói"
+  ],
+  "phrases": [
+   "dùng Parakeet để nhập văn bản bằng giọng nói",
+   "chọn mô hình nhập giọng nói dùng Apple Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "vi",
+  "title": "Cohere Large",
+  "words": [
+   "độ chính xác"
+  ],
+  "phrases": [
+   "mô hình nhập liệu bằng giọng nói chính xác nhất",
+   "chọn Cohere Large để nhập bằng giọng nói"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "vi",
+  "title": "Cohere Small",
+  "words": [
+   "mô hình nhỏ nhất"
+  ],
+  "phrases": [
+   "chọn Cohere Small để nhập văn bản bằng giọng nói",
+   "mô hình nhập giọng nói nào nhỏ nhất"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "vi",
+  "title": "Mọi ngôn ngữ",
+  "words": [
+   "Whisper nhập giọng nói",
+   "Turbo nhập giọng nói",
+   "GPU nhập giọng nói",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "dùng Whisper để nhập văn bản bằng giọng nói",
+   "chọn mô hình nhập giọng nói cho tiếng ngoài châu Âu hoặc âm thanh khó nghe"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "vi",
+  "title": "Giữ mô hình nhận dạng hiện tại",
+  "words": [
+   "giữ model nhận dạng"
+  ],
+  "phrases": [
+   "giữ nguyên mô hình nhận dạng giọng nói đang dùng"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "vi",
+  "title": "xóa mô hình",
+  "words": [
+   "gỡ mô hình"
+  ],
+  "phrases": [
+   "làm sao xóa mô hình nhận dạng giọng nói"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "vi",
+  "title": "Tùy chọn mô hình nhận dạng đang dùng",
+  "words": [
+   "model nhận dạng hiện tại",
+   "tùy chọn nhận dạng"
+  ],
+  "phrases": [
+   "xem các tùy chọn của mô hình nhận dạng giọng nói đang dùng"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "vi",
+  "title": "Ngôn ngữ nhập giọng nói cố định",
+  "words": [
+   "khóa ngôn ngữ",
+   "cố định ngôn ngữ"
+  ],
+  "phrases": [
+   "luôn dùng cùng một ngôn ngữ để nhận dạng",
+   "cố định ngôn ngữ cho nhập giọng nói và xem trước"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "vi", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "vi",
+  "title": "Tự nhận diện ngôn ngữ",
+  "words": [
+   "tự nhận diện tiếng",
+   "tự đoán ngôn ngữ",
+   "autodetect"
+  ],
+  "phrases": [
+   "tự nhận ra tôi đang nói tiếng gì",
+   "không muốn chọn ngôn ngữ nhập giọng nói bằng tay"
+  ]
+ }
+}
+
+Sibling blocks in "vi" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "vi",
+  "title": "Đổi mô hình nhận dạng",
+  "words": [
+   "đổi model nhận dạng"
+  ],
+  "phrases": [
+   "đổi mô hình nhận dạng cho lần ghi âm tiếp theo"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "vi",
+  "title": "Chuyển giọng nói thành chữ nhanh hơn",
+  "words": [
+   "xử lý sớm",
+   "giảm chờ kết quả",
+   "nhận dạng sớm"
+  ],
+  "phrases": [
+   "xử lý bản ghi ngay khi tôi còn đang nói để có kết quả nhanh hơn",
+   "giảm thời gian chờ văn bản hoàn chỉnh sau khi nói xong"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "vi",
+  "title": "Cài đặt nhận dạng giọng nói",
+  "words": [
+   "tab nhận dạng",
+   "trang nhận dạng"
+  ],
+  "phrases": [
+   "mở trang cài đặt nhận dạng giọng nói"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "vi",
+  "title": "Universal cho xem trước",
+  "words": [
+   "Universal preview",
+   "xem trước macOS 14",
+   "270 MB"
+  ],
+  "phrases": [
+   "dùng Universal để xem trước chữ",
+   "chọn mô hình xem trước hỗ trợ nhiều ngôn ngữ hơn Apple"
+  ]
+ },
+ "appLanguage": {
+  "language": "vi",
+  "title": "Ngôn ngữ giao diện",
+  "words": [
+   "tiếng menu",
+   "bản dịch ứng dụng"
+  ],
+  "phrases": [
+   "đổi ngôn ngữ của menu và cài đặt ứng dụng"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "vi",
+  "title": "Đặt lại gợi ý cố định ngôn ngữ",
+  "words": [
+   "đặt lại gợi ý tiếng"
+  ],
+  "phrases": [
+   "cho ứng dụng gợi ý cố định ngôn ngữ trở lại"
+  ]
+ },
+ "livePreview.language": {
+  "language": "vi",
+  "title": "Đổi ngôn ngữ từ trang xem trước",
+  "words": [
+   "đổi tiếng từ preview"
+  ],
+  "phrases": [
+   "đổi cả ngôn ngữ nhập giọng nói và xem trước trong trang xem trước"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "vi", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

@@ -24,6 +24,8 @@ final class PipelineSettingsSync {
   /// calls `switchBackend`). Settable because the coordinator is built after this
   /// home; default no-op keeps legacy/test construction unchanged.
   var onSelectedBackendChanged: () -> Void = {}
+  /// #5414: any dictation language choice; the EngineCoordinator cancels an earlier "use anyway".
+  var onLanguageModeChanged: () -> Void = {}
 
   /// #2108: fired when Live Preview is switched OFF, so the limb can release a
   /// cached engine. Same shape as `onSelectedBackendChanged` above: a closure the
@@ -285,6 +287,7 @@ final class PipelineSettingsSync {
 
   /// Handle a settings change by forwarding to the appropriate subsystem.
   func handleSettingChanged(_ key: SettingsManager.SettingKey, settings: SettingsManager) {
+    if key == .languageMode { onLanguageModeChanged() }
     switch key {
     case .llmProvider, .llmModel, .ollamaModel, .fileImportLLMProvider, .fileImportLLMModel,
       .fileImportOllamaModel:

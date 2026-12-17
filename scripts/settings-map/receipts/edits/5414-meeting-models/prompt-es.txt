@@ -1,0 +1,185 @@
+You are reviewing the search vocabulary of FIVE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "es".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The app also has EnviousMeet, a meeting recorder on its own page. The places are on the page EnviousMeet, tab Transcription, part After the call. Titles are in English, German, French, Spanish:
+- "meetingTranscriptEngine.parakeet": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of EnviousMeet's model list: Parakeet, the fastest of the four, writes the full transcript after a meeting. Its title was 'Parakeet'. English and 24 other European languages; the others know most of them too.
+- "meetingTranscriptEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of EnviousMeet's model list: the Cohere Large model, the most accurate and a large download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of EnviousMeet's model list: the Cohere Small model, the smallest download, 14 languages, writes the full transcript after a meeting.
+- "meetingTranscriptEngine.whisper": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of EnviousMeet's model list: Whisper, which knows the most languages (99), writes the full transcript after a meeting. Its title was 'Whisper Large v3 Turbo'.
+- "meetingTranscriptEngine.change": Change / Ändern / Modifier / Cambiar. What it is: the Change button of EnviousMeet's After the call model card: it opens the list of all four speech models (Parakeet, Cohere Large, Cohere Small, Whisper) to pick the one that writes the full transcript after a meeting. The app now says model, not engine; people still type engine words, so one may stay.
+
+For each place, review its block for "es":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the five places, or a sibling below, equally well. A model row keeps its own name and its own strength, and its words or phrases name meetings, so it never competes with the dictation rows below.
+3. Naturalness: wording a native speaker of "es" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. For "es" there is NO "title" field, because the app interface supplies it. German uses du, French vous, Spanish tú.
+
+The blocks to review:
+{
+ "meetingTranscriptEngine.parakeet": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "usar Parakeet para transcribir reuniones"
+  ]
+ },
+ "meetingTranscriptEngine.cohereLarge": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "transcribe tus reuniones con Cohere Large"
+  ]
+ },
+ "meetingTranscriptEngine.cohereSmall": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "usa Cohere Small para transcribir tus reuniones"
+  ]
+ },
+ "meetingTranscriptEngine.whisper": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "usar Whisper para transcribir reuniones"
+  ]
+ },
+ "meetingTranscriptEngine.change": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet"
+  ]
+ }
+}
+
+The old Apple "coming soon" card in "es", which is removed. Do not carry over anything about Apple:
+{
+ "meetingTranscriptEngine.apple": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "Apple para la transcripción completa de reuniones en EnviousMeet (próximamente)"
+  ]
+ }
+}
+
+Sibling blocks in "es" (for collisions only, do not return them):
+{
+ "meetingTranscriptEngine": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "cambiar el modelo de transcripción de EnviousMeet",
+   "modelo que transcribe la reunión al terminar"
+  ]
+ },
+ "meetingTranscriptLanguage": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "cambiar el idioma de la transcripción completa de la reunión",
+   "detectar automáticamente el idioma de la transcripción final de la reunión",
+   "idioma de la transcripción que se genera al terminar la reunión",
+   "activar la detección automática del idioma en la transcripción final de la reunión",
+   "desactivar la detección automática del idioma al transcribir de nuevo una reunión"
+  ]
+ },
+ "meetingLiveWords": {
+  "language": "es",
+  "words": [
+   "texto en directo de reuniones",
+   "mostrar palabras mientras hablas en EnviousMeet"
+  ],
+  "phrases": [
+   "elegir el motor de la vista previa de EnviousMeet",
+   "usar Apple o Universal para mostrar texto provisional durante una reunión"
+  ]
+ },
+ "meetingLiveWords.change": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "abrir las opciones del motor de transcripción en directo de reuniones en EnviousMeet"
+  ]
+ },
+ "meetingSummaryEngine.change": {
+  "language": "es",
+  "words": [],
+  "phrases": [
+   "cambiar la IA para resumir reuniones"
+  ]
+ },
+ "transcriptionEngine": {
+  "language": "es",
+  "words": [
+   "modelo de dictado",
+   "motor de transcripción"
+  ],
+  "phrases": [
+   "qué modelo convierte mi dictado en texto",
+   "ver la lista de modelos de dictado"
+  ]
+ },
+ "transcriptionEngine.change": {
+  "language": "es",
+  "words": [
+   "cambiar modelo de dictado",
+   "Cambiar motor de dictado"
+  ],
+  "phrases": [
+   "cambiar el modelo que transcribe mi dictado"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "es",
+  "words": [
+   "Parakeet dictado",
+   "ANE dictado",
+   "modelo de dictado más rápido"
+  ],
+  "phrases": [
+   "usar Parakeet para dictar",
+   "elegir el modelo de dictado que usa el Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "es",
+  "words": [
+   "precisión"
+  ],
+  "phrases": [
+   "modelo más preciso para dictar",
+   "usa Cohere Large para el dictado"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "es",
+  "words": [
+   "modelo de voz más pequeño",
+   "descarga más pequeña"
+  ],
+  "phrases": [
+   "elige Cohere Small para el dictado",
+   "usa el modelo de dictado más pequeño"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "es",
+  "words": [
+   "Whisper dictado",
+   "99 idiomas",
+   "Turbo dictado",
+   "GPU dictado",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "usar Whisper para dictar",
+   "elegir el modelo de dictado que admite más idiomas"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the five ids as keys, in the same order, each with its corrected block in the shape {"language": "es", "words": [...], "phrases": [...]}. After the JSON add nothing.

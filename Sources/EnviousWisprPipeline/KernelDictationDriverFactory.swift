@@ -444,6 +444,110 @@ public enum KernelDictationDriverFactory {
     }
   }
 
+  /// #5414: package-typed inputs for the Cohere engine branch. The same shared dependencies as
+  /// `WhisperInputs`, with the one Cohere backend (both sizes) in place of Whisper's backend and
+  /// language detector (Cohere runs no language detection).
+  package struct CohereInputs {
+    package let audioCapture: any AudioCaptureInterface
+    /// The one Cohere backend; the engine switch selects its size.
+    package let cohereBackend: any CohereBackendDriving
+    package let vadSignalSource: CaptureVADSignalSource
+    package let historyCommit: HistoryCommit
+    package let keychainManager: KeychainManager
+    package let localPolishers: BundledLocalPolisherFactories
+    package let captureTelemetry: CaptureTelemetryState
+    package let pasteCompletionRegistry: PasteCompletionRegistry
+    package let captureErrorSink: HeartPathCaptureErrorSink
+    package let outputClassifierHolder: OutputClassifierHolder?
+    package let recordingPreference: @MainActor () -> Bool
+    package let recordingSink: (any DictationRecordingSink)?
+    package let checkMicrophonePermissionDenied:
+      @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<Bool>
+    package let egOneRuntime: (any EGOneEndpointProviding)?
+    package let additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding]
+    package let s1MiniRuntime: (any EGOneEndpointProviding)?
+    package let batchDecodeFaultController: BatchDecodeFaultController?
+    /// Required, no default: the shared scope the composition root owns.
+    package let engineMutationScope: EngineMutationScope
+    /// Required, no default: Cohere's decode does not go through `ASRManager.transcribe`, so the
+    /// adapter counts its own vendor call against the shared occupancy (#2787).
+    package let vendorDecodeOccupancy: VendorDecodeOccupancy
+    /// #3546 §3.7 T1: each Cohere size's delivered identity, read by AppKit from its manifest;
+    /// nil when none is known. Required, so the production site cannot leave Cohere unattributed.
+    package let cohereModelIdentity: @MainActor (SpeechModelID) -> ASRModelIdentity?
+    package let escapeRecovery: PrepareEscapeRecovery
+    package let transcriptionCheckpoint: @MainActor (TranscriptionCheckpointEvent) -> Void
+    package let onTakeAccepted: @MainActor (String) -> Void
+    package let onRetained: RetainedCallback
+    package let snippetStartup: SnippetStartupGate
+    package let chordModifierClear: ChordModifierClearRelay?
+    package let revealPatience: PasteRevealPatience
+
+    /// Explicit package init with `WhisperInputs.init`'s defaults.
+    @MainActor
+    package init(
+      audioCapture: any AudioCaptureInterface,
+      cohereBackend: any CohereBackendDriving,
+      vadSignalSource: CaptureVADSignalSource,
+      historyCommit: @escaping HistoryCommit,
+      keychainManager: KeychainManager,
+      localPolishers: BundledLocalPolisherFactories,
+      captureTelemetry: CaptureTelemetryState,
+      pasteCompletionRegistry: PasteCompletionRegistry,
+      engineMutationScope: EngineMutationScope,
+      vendorDecodeOccupancy: VendorDecodeOccupancy,
+      cohereModelIdentity: @escaping @MainActor (SpeechModelID) -> ASRModelIdentity?,
+      captureErrorSink: @escaping HeartPathCaptureErrorSink = defaultCaptureErrorSink,
+      outputClassifierHolder: OutputClassifierHolder? = nil,
+      recordingPreference: @escaping @MainActor () -> Bool = { false },
+      recordingSink: (any DictationRecordingSink)? = nil,
+      checkMicrophonePermissionDenied:
+        @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
+          Bool
+        > = { _ in .value(false) },
+      egOneRuntime: (any EGOneEndpointProviding)? = nil,
+      additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
+      s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
+      batchDecodeFaultController: BatchDecodeFaultController? = nil,
+      escapeRecovery: @escaping PrepareEscapeRecovery = { _, _, _ in false },
+      transcriptionCheckpoint: @escaping @MainActor (TranscriptionCheckpointEvent) -> Void = { _ in
+      },
+      onTakeAccepted: @escaping @MainActor (String) -> Void = { _ in },
+      revealPatience: PasteRevealPatience,
+      onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
+      snippetStartup: SnippetStartupGate,
+      chordModifierClear: ChordModifierClearRelay? = nil
+    ) {
+      self.audioCapture = audioCapture
+      self.cohereBackend = cohereBackend
+      self.vadSignalSource = vadSignalSource
+      self.historyCommit = historyCommit
+      self.keychainManager = keychainManager
+      self.localPolishers = localPolishers
+      self.captureTelemetry = captureTelemetry
+      self.pasteCompletionRegistry = pasteCompletionRegistry
+      self.engineMutationScope = engineMutationScope
+      self.vendorDecodeOccupancy = vendorDecodeOccupancy
+      self.cohereModelIdentity = cohereModelIdentity
+      self.captureErrorSink = captureErrorSink
+      self.outputClassifierHolder = outputClassifierHolder
+      self.recordingPreference = recordingPreference
+      self.recordingSink = recordingSink
+      self.checkMicrophonePermissionDenied = checkMicrophonePermissionDenied
+      self.egOneRuntime = egOneRuntime
+      self.additionalLocalRuntimes = additionalLocalRuntimes
+      self.s1MiniRuntime = s1MiniRuntime
+      self.batchDecodeFaultController = batchDecodeFaultController
+      self.escapeRecovery = escapeRecovery
+      self.transcriptionCheckpoint = transcriptionCheckpoint
+      self.onTakeAccepted = onTakeAccepted
+      self.onRetained = onRetained
+      self.snippetStartup = snippetStartup
+      self.chordModifierClear = chordModifierClear
+      self.revealPatience = revealPatience
+    }
+  }
+
   /// #5393: the kernel, bound after it is built, for the text steps' Escape Recovery check.
   @MainActor
   private final class KernelRef {
@@ -586,6 +690,42 @@ public enum KernelDictationDriverFactory {
       engineMutationScope: inputs.engineMutationScope,
       vendorDecodeOccupancy: inputs.vendorDecodeOccupancy,
       deliveredModelIdentity: inputs.whisperModelIdentity,
+      batchDecodeFaultController: inputs.batchDecodeFaultController)
+    return assembleDriver(
+      adapter: adapter,
+      audioCapture: inputs.audioCapture,
+      vadSignalSource: inputs.vadSignalSource,
+      historyCommit: inputs.historyCommit,
+      keychainManager: inputs.keychainManager,
+      localPolishers: inputs.localPolishers,
+      captureTelemetry: inputs.captureTelemetry,
+      pasteCompletionRegistry: inputs.pasteCompletionRegistry,
+      engineMutationScope: inputs.engineMutationScope,
+      captureErrorSink: inputs.captureErrorSink,
+      outputClassifierHolder: inputs.outputClassifierHolder,
+      recordingPreference: inputs.recordingPreference,
+      recordingSink: inputs.recordingSink,
+      checkMicrophonePermissionDenied: inputs.checkMicrophonePermissionDenied,
+      egOneRuntime: inputs.egOneRuntime,
+      additionalLocalRuntimes: inputs.additionalLocalRuntimes,
+      s1MiniRuntime: inputs.s1MiniRuntime,
+      batchDecodeFaultController: inputs.batchDecodeFaultController,
+      escapeRecovery: inputs.escapeRecovery,
+      transcriptionCheckpoint: inputs.transcriptionCheckpoint,
+      onTakeAccepted: inputs.onTakeAccepted,
+      revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
+      snippetStartup: inputs.snippetStartup, chordModifierClear: inputs.chordModifierClear)
+  }
+
+  /// #5414: build the driver stack for the Cohere engine (both sizes, one driver).
+  package static func makeForCohere(inputs: CohereInputs) -> KernelDictationDriver {
+    // Resolve the delivery policy at construction, as `makeForWhisper` does.
+    _ = Self.pasteDeliveryPolicy
+    let adapter = KernelAdapterFactory.makeCohereAdapter(
+      backend: inputs.cohereBackend,
+      engineMutationScope: inputs.engineMutationScope,
+      vendorDecodeOccupancy: inputs.vendorDecodeOccupancy,
+      modelIdentity: inputs.cohereModelIdentity,
       batchDecodeFaultController: inputs.batchDecodeFaultController)
     return assembleDriver(
       adapter: adapter,

@@ -1,0 +1,47 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "uk",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "використовувати Parakeet Ultra для розшифрування зустрічей",
+      "яка модель найшвидше розшифровує зустрічі"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "uk",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "розшифрування зустрічей за допомогою Cohere Large",
+      "найточніша модель для розшифрування зустрічей"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "uk",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "як вибрати Cohere Small для розшифрування зустрічей",
+      "найменша модель для розшифрування зустрічей"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "uk",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "використовувати Whisper для розшифрування зустрічей",
+      "яка модель для розшифрування зустрічей підтримує найбільше мов"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "uk",
+    "title": "змінити",
+    "words": [],
+    "phrases": [
+      "відкрити список моделей для повної стенограми після зустрічі",
+      "показати список рушіїв для повної стенограми зустрічі в EnviousMeet"
+    ]
+  }
+}

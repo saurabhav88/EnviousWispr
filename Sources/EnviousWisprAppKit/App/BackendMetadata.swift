@@ -44,6 +44,7 @@ final class BackendMetadata {
     switch settings.selectedBackend {
     case .parakeet: parakeetModelLabel()
     case .whisper: "Whisper"
+    case .cohere: settings.selectedSpeechModel.displayName
     }
   }
 

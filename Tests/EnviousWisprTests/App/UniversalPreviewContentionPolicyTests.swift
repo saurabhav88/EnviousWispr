@@ -34,6 +34,7 @@ struct UniversalPreviewContentionPolicyTests {
     case (.parakeet, _): return true
     case (.whisper, .auto): return false
     case (.whisper, .locked): return true
+    case (.cohere, _): return false
     }
   }
 

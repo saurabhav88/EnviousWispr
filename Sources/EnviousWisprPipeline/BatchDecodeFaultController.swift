@@ -47,6 +47,7 @@ package final class BatchDecodeFaultController {
 
   private var parakeetPendingFailure: PendingFailure = .none
   private var whisperPendingFailure: PendingFailure = .none
+  private var coherePendingFailure: PendingFailure = .none
 
   package func failNextBatchDecode(backend: ASRBackendType) {
     setPendingFailure(.next, backend: backend)
@@ -62,7 +63,7 @@ package final class BatchDecodeFaultController {
     #if DEBUG
       switch backend {
       case .whisper: whisperStatus8Remaining = 0
-      case .parakeet: break
+      case .parakeet, .cohere: break
       }
     #endif
   }
@@ -71,6 +72,7 @@ package final class BatchDecodeFaultController {
     switch backend {
     case .parakeet: parakeetPendingFailure = value
     case .whisper: whisperPendingFailure = value
+    case .cohere: coherePendingFailure = value
     }
   }
 
@@ -103,6 +105,14 @@ package final class BatchDecodeFaultController {
       case .none: return false
       case .next:
         whisperPendingFailure = .none
+        return true
+      case .every: return true
+      }
+    case .cohere:
+      switch coherePendingFailure {
+      case .none: return false
+      case .next:
+        coherePendingFailure = .none
         return true
       case .every: return true
       }
@@ -159,6 +169,8 @@ package final class BatchDecodeFaultController {
         await whisperBackend?.armBatchDecodeHold(trialID: trialID)
       case .parakeet:
         await asrManager?.armBatchDecodeHold(trialID: trialID)
+      case .cohere:
+        break  // No hold seam on the Cohere backend.
       }
     }
 
@@ -169,6 +181,8 @@ package final class BatchDecodeFaultController {
         await whisperBackend?.releaseBatchDecode(trialID: trialID)
       case .parakeet:
         await asrManager?.releaseBatchDecode(trialID: trialID)
+      case .cohere:
+        break
       }
     }
 
@@ -193,6 +207,8 @@ package final class BatchDecodeFaultController {
       case .parakeet:
         backendSnapshot = BatchDecodeFaultSnapshotFile.shared.read()
           .flatMap { $0.trialID == trialID ? $0 : nil }
+      case .cohere:
+        backendSnapshot = nil
       }
       return BatchDecodeFaultQueryResult(
         kernelRetryStartedAtEpochSec: kernel.retryStartedAtEpochSec,
@@ -211,10 +227,17 @@ package final class BatchDecodeFaultController {
     /// this call would stay held until the 30-second safety release.
     package func clearBatchDecodeFault() async {
       kernelTimestamps = KernelTimestamps()
+      cohereFaults.clear()
       await whisperBackend?.clearBatchDecodeFault()
       await asrManager?.clearBatchDecodeFault()
       BatchDecodeFaultSnapshotFile.shared.clear()
     }
+  #endif
+
+  #if DEBUG
+    /// #5414: the Cohere engine's one-shot forced faults. The Cohere adapter asks this once per
+    /// load and once per decode; Release builds have neither the type nor the asks.
+    package let cohereFaults = CohereFaultSwitches()
   #endif
 
   // MARK: Kernel-side timestamps (§3.3)
@@ -258,3 +281,38 @@ package struct BatchDecodeFaultQueryResult: Sendable {
   package let newSessionEntryEpochSec: Double?
   package let newSessionCompletionEpochSec: Double?
 }
+
+#if DEBUG
+  /// #5414: one-shot forced Cohere faults for Live UAT (a load that fails after a model switch,
+  /// and a decode that reports a repeated result). Each switch is armed once and consumed by the
+  /// first ask, so a forgotten arm costs one take, never a session. Values only, never text.
+  @MainActor
+  package final class CohereFaultSwitches {
+    private var loadFailureArmed = false
+    private var repeatedResultArmed = false
+
+    package init() {}
+
+    package func armLoadFailure() { loadFailureArmed = true }
+    package func armRepeatedResult() { repeatedResultArmed = true }
+
+    /// True once after `armLoadFailure()`: the Cohere load that asks must fail.
+    package func consumeLoadFailure() -> Bool {
+      guard loadFailureArmed else { return false }
+      loadFailureArmed = false
+      return true
+    }
+
+    /// True once after `armRepeatedResult()`: the Cohere decode that asks must report `.repeated`.
+    package func consumeRepeatedResult() -> Bool {
+      guard repeatedResultArmed else { return false }
+      repeatedResultArmed = false
+      return true
+    }
+
+    package func clear() {
+      loadFailureArmed = false
+      repeatedResultArmed = false
+    }
+  }
+#endif

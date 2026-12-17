@@ -110,7 +110,7 @@
           if let decodeGate { await decodeGate.pass() }
           return Self.decoded(seconds: 1.0)
         },
-        transcribe: { _, _, _ in
+        transcribe: { _, _, _, _ in
           if let transcribeGate { await transcribeGate.pass() }
           return ASRResult(
             text: transcribedText, language: "en", duration: 0, processingTime: 0,
@@ -118,7 +118,7 @@
         },
         engineAdmission: engineAdmission,
         onEngineReleased: onEngineReleased,
-        beginRun: {
+        beginRun: { _ in
           FileImportCoordinator.RunConfiguration(
             polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
             ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)
@@ -224,6 +224,18 @@
       door.handle(transcribeRequest(door, extra: ["path": "relative.m4a"]))
       #expect(sink.statuses().last == "malformed")
       #expect(coordinator.state == .idle, "no refusal may have reached choose(url:)")
+    }
+
+    @Test("a chosen file stays on Upload for the caller to drive, and starts nothing (#5414)")
+    func chooseLeavesTheFileOnUpload() async {
+      let sink = ReplySink()
+      let coordinator = makeCoordinator()
+      let door = makeDoor(coordinator, sink: sink)
+      door.handle(transcribeRequest(door, extra: ["kind": "choose"]))
+      let reply = await sink.reply(withStatus: "chosen")
+      #expect(reply["history"] == nil)
+      #expect(coordinator.step == .upload && coordinator.isReadyToRun)
+      #expect(door.acceptance() != nil, "the file in hand keeps the next request out")
     }
 
     @Test(
@@ -399,13 +411,13 @@
           }
           return Self.decoded(seconds: 1.0)
         },
-        transcribe: { _, _, _ in
+        transcribe: { _, _, _, _ in
           ASRResult(
             text: "one two three", language: "en", duration: 0, processingTime: 0,
             backendType: .parakeet, wordTimings: nil, wordTimingCoverage: nil)
         },
         engineAdmission: .live(lease: EngineLease(), as: .fileImport),
-        beginRun: {
+        beginRun: { _ in
           FileImportCoordinator.RunConfiguration(
             polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne,
             ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet)

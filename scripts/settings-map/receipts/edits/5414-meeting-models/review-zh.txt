@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "zh",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "用Parakeet把会议语音转成文字",
+      "哪个模型转写会议录音最快"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "zh",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "用 Cohere Large 把会议录音转成文字",
+      "哪个模型转写会议录音最准确"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "zh",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "用 Cohere Small 把会议录音转成文字",
+      "哪个会议转写模型的下载包最小"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "zh",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "用Whisper转写会议",
+      "哪个会议转写模型支持的语言最多"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "zh",
+    "title": "更换",
+    "words": [],
+    "phrases": [
+      "打开会后转写的模型选择列表"
+    ]
+  }
+}

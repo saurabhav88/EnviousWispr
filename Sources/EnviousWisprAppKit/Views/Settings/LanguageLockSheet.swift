@@ -25,7 +25,6 @@ struct LanguageLockSheet: View {
   ///
   /// #1678: the fast engine claims 25 European languages. A lock outside that set
   /// silently falls back to auto-detect. The sheet only applies supported locks.
-  /// The Hindi offer proposes a switch and does not apply the lock.
   let lockableCodes: Set<String>?
 
   /// One line of caller context under the title, or nil for none (#2436).
@@ -47,19 +46,88 @@ struct LanguageLockSheet: View {
     @MainActor (_ query: String, _ dismiss: @escaping @MainActor () -> Void) ->
     LanguagePickerContent
 
+  /// #5414: the model-aware dictation window's inputs and the choices it reports. The window
+  /// never writes a model: "use model O with language L" and "see models" go to the page.
+  struct ModelChoices {
+    let models: DictationLanguageModels
+    /// A language from the list the model in use knows, or nil for Automatic.
+    let pickLanguage: @MainActor (LanguageCatalog.Entry?) -> Void
+    /// "Use {O}" in the needs-another-model box: switch to O and set language L.
+    let useModel: @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void
+    /// "See models" in that box: open the model list.
+    let seeModels: @MainActor () -> Void
+    /// EnviousMeet's saved transcript language: the window then sets that one, never dictation's.
+    var meetingLanguage: LanguageMode? = nil
+  }
+
+  /// A caller's own rows that can open the "needs another model" box here (Transcribe a File).
+  /// `ask` opens the box for a language the model does not know; `confirm` runs its primary
+  /// choice after the window's own list has been kept in place.
+  typealias AskingContentBuilder =
+    @MainActor (
+      _ query: String, _ dismiss: @escaping @MainActor () -> Void,
+      _ ask: @escaping @MainActor (LanguageCatalog.Entry) -> Void
+    ) -> LanguagePickerContent
+
+  struct AskingContent {
+    let models: DictationLanguageModels
+    let build: AskingContentBuilder
+    let confirm: @MainActor (LanguageNeedsModelPrompt) -> Void
+  }
+
+  /// nil unless the caller's rows can ask for another model.
+  private let askingContent: AskingContent?
+
   /// nil for the dictation window.
   private let customContent: ContentBuilder?
-  private let offerHindiOnWhisper: (@MainActor () -> Void)?
+  /// nil for the lockable-codes window (Live Preview).
+  private let modelChoices: ModelChoices?
 
+  /// The dictation window over a set of lockable codes (Live Preview's picker). A choice writes
+  /// the dictation language (`LanguagePickerContent.commitDictation`).
   init(
-    lockableCodes: Set<String>? = nil, contextSubtitle: String? = nil, offersEnglishUK: Bool = true,
-    offerHindiOnWhisper: (@MainActor () -> Void)? = nil
+    lockableCodes: Set<String>? = nil, contextSubtitle: String? = nil, offersEnglishUK: Bool = true
   ) {
     self.lockableCodes = lockableCodes
     self.contextSubtitle = contextSubtitle
     self.offersEnglishUK = offersEnglishUK
     self.customContent = nil
-    self.offerHindiOnWhisper = offerHindiOnWhisper
+    self.modelChoices = nil
+    self.askingContent = nil
+  }
+
+  /// #5414: the dictation window for the model in use, with NEEDS ANOTHER MODEL. Picking a
+  /// language there opens the "needs another model" box in this window.
+  init(
+    models: DictationLanguageModels,
+    pickLanguage: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
+    useModel: @escaping @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void,
+    seeModels: @escaping @MainActor () -> Void
+  ) {
+    self.lockableCodes = LanguageLockOptions.lockableCodes(forModel: models.inUse)
+    self.contextSubtitle = nil
+    self.offersEnglishUK = true
+    self.customContent = nil
+    self.modelChoices = ModelChoices(
+      models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels)
+    self.askingContent = nil
+  }
+
+  /// #5414: the same window for EnviousMeet's transcript language and the meetings' model.
+  init(
+    meetingLanguage: LanguageMode, models: DictationLanguageModels,
+    pickLanguage: @escaping @MainActor (LanguageCatalog.Entry?) -> Void,
+    useModel: @escaping @MainActor (SpeechModelID, LanguageCatalog.Entry) -> Void,
+    seeModels: @escaping @MainActor () -> Void
+  ) {
+    self.lockableCodes = LanguageLockOptions.lockableCodes(forModel: models.inUse)
+    self.contextSubtitle = nil
+    self.offersEnglishUK = false
+    self.customContent = nil
+    self.modelChoices = ModelChoices(
+      models: models, pickLanguage: pickLanguage, useModel: useModel, seeModels: seeModels,
+      meetingLanguage: meetingLanguage)
+    self.askingContent = nil
   }
 
   /// #4320: a window over a caller's own rows and actions.
@@ -68,33 +136,66 @@ struct LanguageLockSheet: View {
     self.contextSubtitle = nil
     self.offersEnglishUK = true
     self.customContent = content
-    self.offerHindiOnWhisper = nil
+    self.modelChoices = nil
+    self.askingContent = nil
+  }
+
+  /// #5414: a window over a caller's own rows that can open the "needs another model" box in
+  /// this same window, so Cancel returns to the list where it was.
+  init(
+    models: DictationLanguageModels,
+    confirm: @escaping @MainActor (LanguageNeedsModelPrompt) -> Void,
+    content: @escaping AskingContentBuilder
+  ) {
+    self.lockableCodes = nil
+    self.contextSubtitle = nil
+    self.offersEnglishUK = true
+    self.customContent = nil
+    self.modelChoices = nil
+    self.askingContent = AskingContent(models: models, build: content, confirm: confirm)
   }
 
   /// What this render shows. Resolved here, after environment injection, never frozen at init.
   private var content: LanguagePickerContent {
     let close: @MainActor () -> Void = { dismiss() }
     if let customContent { return customContent(searchText, close) }
-    let offerHindi: (@MainActor () -> Void)?
-    if let offerHindiOnWhisper {
-      offerHindi = {
-        offerHindiOnWhisper()
+    if let askingContent {
+      return askingContent.build(searchText, close) { entry in
+        prompt = LanguageNeedsModelPrompt.make(language: entry, models: askingContent.models)
+      }
+    }
+    if let modelChoices {
+      let select: @MainActor (LanguageCatalog.Entry?) -> Void = { entry in
+        modelChoices.pickLanguage(entry)
         close()
       }
-    } else {
-      offerHindi = nil
+      let ask: @MainActor (LanguageCatalog.Entry) -> Void = { entry in
+        prompt = LanguageNeedsModelPrompt.make(language: entry, models: modelChoices.models)
+      }
+      if let language = modelChoices.meetingLanguage {
+        return LanguagePickerContent.meetingTranscript(
+          models: modelChoices.models, language: language, query: searchText, select: select,
+          askAnotherModel: ask)
+      }
+      return LanguagePickerContent.dictation(
+        models: modelChoices.models, mode: settings.languageMode, stored: settings.englishSpelling,
+        query: searchText, recents: recents, select: select, askAnotherModel: ask)
     }
     return LanguagePickerContent.dictation(
       mode: settings.languageMode, stored: settings.englishSpelling,
       lockableCodes: lockableCodes, contextSubtitle: contextSubtitle,
-      offersEnglishUK: offersEnglishUK, query: searchText, recents: recents,
-      offerHindiOnWhisper: offerHindi
+      offersEnglishUK: offersEnglishUK, query: searchText, recents: recents
     ) { entry in
       LanguagePickerContent.commitDictation(entry, to: settings, dismiss: close)
     }
   }
 
+  /// #5414: the open "needs another model" box, or nil for the list. Shown in place of the list
+  /// (approved design); Cancel returns to the list with the search kept.
+  @State private var prompt: LanguageNeedsModelPrompt?
+
   @State private var searchText: String = ""
+  @FocusState private var searchFocused: Bool
 
   /// Recents are loaded once when the sheet appears. We intentionally do not
   /// observe UserDefaults live: the sheet lifetime is short and W2 owns the
@@ -103,7 +204,53 @@ struct LanguageLockSheet: View {
 
   private let maxRecents = 5
 
+  /// The list stays in the view tree while the box is open, dimmed and out of reach of clicks,
+  /// keys and VoiceOver, so its scroll place and search text survive Cancel. The box is a small
+  /// card over it, the approved box's size and wording. Swapping the list out rebuilt it at the
+  /// top.
   var body: some View {
+    ZStack {
+      list
+        .opacity(prompt == nil ? 1 : Self.dimmedListOpacity)
+        .disabled(prompt != nil)
+        .accessibilityHidden(prompt != nil)
+      if let prompt, canAskModel {
+        LanguageNeedsModelBox(
+          prompt: prompt,
+          cancel: { self.prompt = nil },
+          confirm: {
+            if let modelChoices {
+              switch prompt.primary {
+              case .use(let model): modelChoices.useModel(model, prompt.language)
+              case .seeModels: modelChoices.seeModels()
+              }
+            } else {
+              askingContent?.confirm(prompt)
+            }
+            dismiss()
+          }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)
+            .strokeBorder(Color.stDivider, lineWidth: 1)
+        )
+        .transition(.opacity)
+      }
+    }
+    // Back on the list after Cancel, the search field has the keyboard again.
+    .onChange(of: prompt == nil) { _, listShowing in
+      if listShowing { searchFocused = true }
+    }
+  }
+
+  /// How much of the list shows through while the question is open.
+  static let dimmedListOpacity: Double = 0.35
+
+  private var canAskModel: Bool { modelChoices != nil || askingContent != nil }
+
+  @ViewBuilder
+  private var list: some View {
     let content = content
     // **Same chrome as `LivePreviewPackCatalogSheet`, for the same reason.**
     // `.navigationTitle` renders through AppKit's title chrome, whose inset this
@@ -242,6 +389,7 @@ struct LanguageLockSheet: View {
       TextField("Search by name or code", text: $searchText)
         .textFieldStyle(.plain)
         .accessibilityLabel("Search languages")
+        .focused($searchFocused)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)
@@ -496,6 +644,46 @@ private struct LanguageLockRow: View {
 // The close control this file used to declare is now
 // `EnviousCloseGlyph` in `Views/Design/EnviousButtonStyle.swift`, shared with
 // `LivePreviewPackCatalogSheet`, which held a byte-identical copy.
+
+// MARK: - Needs another model box (#5414)
+
+/// The "needs another model" box: title, one or two sentences, Cancel and one primary button.
+/// Built from the Settings parts (`settingsButton`, tokens) like the app's other confirmation
+/// sheets. `cancel` returns to the language list; `confirm` runs the primary choice.
+struct LanguageNeedsModelBox: View {
+  let prompt: LanguageNeedsModelPrompt
+  let cancel: @MainActor () -> Void
+  let confirm: @MainActor () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(prompt.title)
+        .font(LanguageWindowFonts.title)
+        .foregroundStyle(Color.stTextPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      Text(prompt.message)
+        .font(.stBody)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 10) {
+        Spacer(minLength: 0)
+        Button(action: cancel) {
+          EnviousButtonLabel("Cancel")
+        }
+        .settingsButton(isEnabled: true, shortcut: .cancelAction)
+        Button(action: confirm) {
+          EnviousButtonLabel(verbatim: prompt.primaryTitle)
+        }
+        .settingsButton(.filled, isEnabled: true, shortcut: .defaultAction)
+      }
+      .padding(.top, 4)
+    }
+    .padding(24)
+    .frame(width: 420, alignment: .leading)
+    .background(Color.stPageBg)
+  }
+}
 
 // MARK: - Window type (#5282)
 

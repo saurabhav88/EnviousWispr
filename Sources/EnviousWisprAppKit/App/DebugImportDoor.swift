@@ -119,12 +119,18 @@
         reply(request, ["status": "alive", "acceptance": acceptance() ?? "accept"])
       case "transcribe":
         handleTranscribe(request: request, info: info)
+      case "choose":
+        // #5414: hands the wizard a file and leaves it on Upload, so a UAT drives the real
+        // steps (the file's model and language) without the open panel.
+        handleTranscribe(request: request, info: info, chooseOnly: true)
       default:
         reply(request, ["status": "malformed", "reason": "kind"])
       }
     }
 
-    private func handleTranscribe(request: String, info: [String: String]) {
+    private func handleTranscribe(
+      request: String, info: [String: String], chooseOnly: Bool = false
+    ) {
       guard !request.isEmpty, UUID(uuidString: request) != nil else {
         reply(request, ["status": "malformed", "reason": "request"])
         return
@@ -168,7 +174,7 @@
         // The screen's Continue is disabled for this; the door refuses the same way, before
         // any file is chosen. Checked again before Start, because a key can be saved or a
         // daemon can stop during the decode.
-        let readiness = await settledReadiness(deadline: deadline)
+        let readiness = chooseOnly ? .ready : await settledReadiness(deadline: deadline)
         // Everything below assumes the world of before the probe; the probe suspended.
         // Cancelled (uninstall) means no reply and no file; a deadline spent on the probe
         // means timeout, never a late `choose(url:)` nobody is watching.
@@ -201,6 +207,20 @@
         // `replacedDuringDecodeIsSuperseded`.
         let generation = coordinator.generation
         watchedGeneration = generation
+        if chooseOnly {
+          while case .reading = coordinator.state, coordinator.generation == generation,
+            ContinuousClock.now < deadline
+          {
+            do { try await Task.sleep(for: pollInterval) } catch { return }
+          }
+          if case .reading = coordinator.state { releaseOwnFileIfStillHeld() }
+          inFlight = nil
+          walkTask = nil
+          var ready = false
+          if case .ready = coordinator.state, coordinator.generation == generation { ready = true }
+          reply(request, ["status": ready ? "chosen" : "refused"])
+          return
+        }
         let observed = await walk(from: generation, deadline: deadline)
         guard !Task.isCancelled else { return }
         // The coordinator can move between the walk's last poll and this line; a reply

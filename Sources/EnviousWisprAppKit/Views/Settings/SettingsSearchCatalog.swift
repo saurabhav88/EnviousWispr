@@ -27,6 +27,7 @@ enum SettingsSearchCatalog {
   /// The vocabulary's join keys: the stable raw map ids of the searchable places.
   static let searchableIDs: Set<String> = Set(entries.map(\.id))
 
+  /// Each searchable place's kind, by its raw map id.
   static let kindsByID: [String: SettingsMapItemKind] = Dictionary(
     entries.map { ($0.id, $0.kind) }, uniquingKeysWith: { first, _ in first })
 

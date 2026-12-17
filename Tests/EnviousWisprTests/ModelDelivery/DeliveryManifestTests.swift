@@ -224,7 +224,7 @@ enum ManifestFixture {
     // Contract §7 mirror-first. #3735 removed the one exception (the retired WhisperKit
     // family's HF-pinned CoreML source), so a non-our_copy primary is refused everywhere.
     let hfOnly = [["id": "hugging_face", "baseURL": "https://hf.invalid.example/base/"]]
-    for family in ["parakeet", "whisper", "eg_one", "s1_mini"] {
+    for family in ["parakeet", "whisper", "cohere", "eg_one", "s1_mini"] {
       let hfFirst = try ManifestFixture.manifestJSON(
         files: ManifestFixture.smallFiles, sources: hfOnly, family: family)
       #expect(throws: (any Error).self, "\(family)") {
@@ -320,6 +320,191 @@ enum ManifestFixture {
         project.contains("Sources/EnviousWispr/Resources/\(name)"),
         "\(name) must be listed in the app target's resources")
     }
+  }
+}
+
+/// #5414: the Cohere Transcribe 2.0 GGUF manifests. Each pins a Hugging Face commit read from
+/// the Hub API; size and SHA-256 of the pinned file equal the local benchmark file (checked
+/// 2026-12-15 against the Hub's LFS record and `shasum -a 256`). Large is served from our copy
+/// as five ordered transport parts of at most about 300 MB, Small as two (one object is over
+/// the 300 MiB upload limit of our bucket's API). Digests were produced with `scripts/regen-delivery-manifest-digest.py`'s
+/// `canonical_digest` and are reproduced by the Swift loader below.
+@Suite(.tags(.driftGuard)) struct CohereGGUFManifestTests {
+  static let largeGoldenDigest =
+    "0af92eb6b0ba41376cde080de5a2ae2b786ecc8621f999a1fc540e045eda6746"
+  static let smallGoldenDigest =
+    "8777f9947a67de20091efc20a455e8b1a453fa85c14d9104c931567478bc5c7a"
+
+  static func load(_ name: String) throws -> (manifest: DeliveryManifest, data: Data) {
+    let data = try Data(
+      contentsOf: ParakeetShippedManifestTests.repoRoot.appendingPathComponent(
+        "Sources/EnviousWispr/Resources/\(name).json"))
+    return (try DeliveryManifest.load(from: data), data)
+  }
+
+  static func registration(_ manifest: DeliveryManifest) -> DeliveryRegistration {
+    let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+      .appendingPathComponent("estimate-\(UUID().uuidString)", isDirectory: true)
+    return DeliveryRegistration(
+      manifest: manifest, installDirectory: root.appendingPathComponent("install"),
+      metadataDirectory: root.appendingPathComponent("meta"))
+  }
+
+  static func freshEstimate(_ manifest: DeliveryManifest)
+    -> ModelDeliveryController.DownloadEstimate
+  {
+    ModelDeliveryController.downloadEstimate(registration(manifest))
+  }
+
+  /// #5414: the numbers a stopped download leaves, as sparse files of the real part sizes.
+  @Test func estimateCountsTheSavedPartsOfAStoppedDownload() throws {
+    let (manifest, _) = try Self.load("cohere-large-delivery-manifest")
+    let registration = Self.registration(manifest)
+    let root = registration.metadataDirectory.deletingLastPathComponent()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let file = manifest.files[0]
+    let parts = try #require(file.parts)
+    let staging = ModelDeliveryController.stagingDirectoryURL(for: registration)
+    func place(_ url: URL, _ bytes: Int64) throws {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      #expect(FileManager.default.createFile(atPath: url.path, contents: nil))
+      let handle = try FileHandle(forWritingTo: url)
+      try handle.truncate(atOffset: UInt64(bytes))
+      try handle.close()
+    }
+    for index in 0..<4 {
+      try place(
+        ManifestFetchTask.TransportLayout.partURL(in: staging, file: file, index: index),
+        parts[index].sizeBytes)
+    }
+    let saved = parts[0..<4].reduce(Int64(0)) { $0 + $1.sizeBytes }
+    let stopped = ModelDeliveryController.downloadEstimate(registration)
+    #expect(stopped.savedBytes == saved)
+    // The last part plus the joined file, plus a tenth.
+    #expect(
+      stopped.requiredBytes == Int64(Double(parts[4].sizeBytes + 1_404_711_296) * 1.1))
+    #expect(stopped.resumeBytes == saved)
+    // A backup server's part of the whole file counts too: a removal frees both. A resume still
+    // starts from the split parts.
+    try place(staging.appendingPathComponent(file.resolvedInstallPath), 1_000)
+    let both = ModelDeliveryController.downloadEstimate(registration)
+    #expect(both.savedBytes == saved + 1_000)
+    #expect(both.resumeBytes == saved)
+    // The file itself in place: nothing left to make room for.
+    try place(
+      registration.installDirectory.appendingPathComponent(file.resolvedInstallPath), 1_404_711_296)
+    #expect(ModelDeliveryController.downloadEstimate(registration).requiredBytes == 0)
+  }
+
+  @Test func largeManifestPinsTheApprovedFileAsFiveOrderedParts() throws {
+    let (manifest, data) = try Self.load("cohere-large-delivery-manifest")
+    #expect(manifest.manifestDigest == Self.largeGoldenDigest)
+    #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.largeGoldenDigest)
+    #expect(manifest.identity.family == .cohere)
+    #expect(manifest.identity.name == "cohere-large-gguf")
+    // The parts and the joined file at once, plus a tenth. Literal, not derived.
+    #expect(Self.freshEstimate(manifest).requiredBytes == 3_090_364_851)
+    #expect(manifest.identity.revision == "c5ee570b152bafdede71a08da15a10526d889209")
+    #expect(manifest.identity.variant == "q4_k_m")
+    #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
+    #expect(manifest.sources.map(\.id) == ["our_copy", "hf_pinned"])
+    #expect(manifest.sources.first?.servesParts == true)
+    #expect(
+      manifest.sources.first?.baseURL.absoluteString
+        == "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-gguf/c5ee570b152bafdede71a08da15a10526d889209/"
+    )
+    #expect(
+      manifest.sources.last?.baseURL.absoluteString
+        == "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/"
+    )
+    let file = try #require(manifest.files.first)
+    #expect(manifest.files.count == 1)
+    #expect(file.path == "cohere-transcribe-2.0-Q4_K_M.gguf")
+    #expect(file.sizeBytes == 1_404_711_296)
+    #expect(file.sha256 == "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890")
+    #expect(manifest.totalBytes == file.sizeBytes)
+    let parts = try #require(file.parts)
+    #expect(parts.map(\.path) == (1...5).map { "cohere-transcribe-2.0-Q4_K_M.gguf.part\($0)" })
+    #expect(
+      parts.map(\.sha256) == [
+        "7b622bd88555d59cf77bc604a0039eae3906ba30daca178122a0d8adce0f2adc",
+        "e585261927514975142a0fb95ce53dc587197ccaa9b665cd45d97c0c5d00fa7a",
+        "4b5c162179d28f434643784b063ed8587795fed95da4be606e596e06c367bff7",
+        "c8e040b80e8aaa6a11ab6c9b8ff29f8b932cb1f1abd34ee535ebad75a2527ae7",
+        "9b9c3cbaeec981f9919fa9af8df43105f04cab6ea8e3153f555d7b7bcb182660",
+      ])
+    #expect(parts.reduce(0) { $0 + $1.sizeBytes } == file.sizeBytes)
+    #expect(parts.allSatisfy { $0.sizeBytes <= 300_000_000 })
+  }
+
+  @Test func smallManifestPinsTheApprovedFileAsTwoOrderedParts() throws {
+    let (manifest, data) = try Self.load("cohere-small-delivery-manifest")
+    #expect(manifest.manifestDigest == Self.smallGoldenDigest)
+    #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.smallGoldenDigest)
+    #expect(manifest.identity.family == .cohere)
+    #expect(manifest.identity.name == "cohere-small-gguf")
+    // The parts and the joined file at once, plus a tenth. Literal, not derived.
+    #expect(Self.freshEstimate(manifest).requiredBytes == 848_735_712)
+    #expect(manifest.identity.revision == "e964315c3683c5c767418452ccce0819f455ac11")
+    #expect(manifest.identity.variant == "q5_k_m")
+    #expect(manifest.identity.runtimeABI == "transcribecpp-ew-5414-v0.6.0.1")
+    #expect(manifest.sources.map(\.id) == ["our_copy", "hf_pinned"])
+    #expect(manifest.sources.first?.servesParts == true)
+    #expect(
+      manifest.sources.first?.baseURL.absoluteString
+        == "https://models.enviouswispr.com/cohere/handy-computer/cohere-transcribe-2.0-nano-gguf/e964315c3683c5c767418452ccce0819f455ac11/"
+    )
+    #expect(
+      manifest.sources.last?.baseURL.absoluteString
+        == "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/"
+    )
+    let file = try #require(manifest.files.first)
+    #expect(manifest.files.count == 1)
+    #expect(file.path == "cohere-transcribe-2.0-nano-Q5_K_M.gguf")
+    #expect(file.sizeBytes == 385_788_960)
+    #expect(file.sha256 == "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f")
+    #expect(manifest.totalBytes == file.sizeBytes)
+    let parts = try #require(file.parts)
+    #expect(
+      parts.map(\.path) == (1...2).map { "cohere-transcribe-2.0-nano-Q5_K_M.gguf.part\($0)" })
+    #expect(
+      parts.map(\.sha256) == [
+        "0d2c5fbdc54fa676d694264461d4a53b9c26bf2d75dc52fdf8f9e5059587f4af",
+        "9453e235edc6c4d7a701a1c6de9fe365e3a2fdb689b717599e7740e822124d13",
+      ])
+    #expect(parts.reduce(0) { $0 + $1.sizeBytes } == file.sizeBytes)
+    #expect(parts.allSatisfy { $0.sizeBytes <= 300_000_000 })
+  }
+
+  @Test func bothSizesAreCohereFamilyWithTheirOwnIdentityAndFolderToken() throws {
+    let large = try Self.load("cohere-large-delivery-manifest").manifest
+    let small = try Self.load("cohere-small-delivery-manifest").manifest
+    #expect(large.identity.cacheKey != small.identity.cacheKey)
+    #expect(large.identity.family == .cohere && small.identity.family == .cohere)
+    #expect(large.admission.installLocation != small.admission.installLocation)
+    #expect(large.files.first?.path != small.files.first?.path)
+  }
+
+  @Test func bothManifestsAreDeclaredAsAppResources() throws {
+    let project = try String(
+      contentsOf: ParakeetShippedManifestTests.repoRoot.appendingPathComponent("Project.swift"),
+      encoding: .utf8)
+    for name in ["cohere-large-delivery-manifest.json", "cohere-small-delivery-manifest.json"] {
+      #expect(
+        project.contains("Sources/EnviousWispr/Resources/\(name)"),
+        "\(name) must be listed in the app target's resources")
+    }
+  }
+
+  @Test func whisperAndParakeetManifestsKeepTheirDigests() throws {
+    // A digest change makes every installed user re-verify; Cohere work must never move these.
+    #expect(
+      try Self.load("whisper-delivery-manifest").manifest.manifestDigest
+        == WhisperGGUFManifestTests.turboGoldenDigest)
+    #expect(
+      try Self.load("whisper-preview-delivery-manifest").manifest.manifestDigest
+        == WhisperGGUFManifestTests.previewGoldenDigest)
   }
 }
 

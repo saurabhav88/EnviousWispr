@@ -108,14 +108,14 @@ enum LiveTranscriptionCopy {
   static func panel(for backend: ASRBackendType) -> Panel {
     switch backend {
     case .parakeet: return parakeet
-    case .whisper: return whisper
+    case .whisper, .cohere: return whisper
     }
   }
 
   static func toggleDescription(for backend: ASRBackendType) -> String {
     switch backend {
     case .parakeet: return parakeetToggleDescription
-    case .whisper: return whisperToggleDescription
+    case .whisper, .cohere: return whisperToggleDescription
     }
   }
 

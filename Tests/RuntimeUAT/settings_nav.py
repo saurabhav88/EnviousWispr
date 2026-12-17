@@ -876,54 +876,169 @@ def open_gift(ax, root_of, timeout=3.0, *, skip_unread=False):
     return found["popover"]
 
 
-# ── Engine choices (Dictation Settings > Engine) ───────────────────────────
+# ── Speech model card (Dictation Settings > Engine) ────────────────────────
 
-CHANGE_ENGINE = "Change speech engine"
-ENGINE_LABELS = ("Fast", "All Languages")
+SPEECH_MODEL_HEADING = "SPEECH MODEL"
+# The card's opener: "Change" with a model in use, "Choose" with none.
+MODEL_OPENERS = ("Change", "Choose")
+MODEL_IN_USE = "In use"
+NO_MODEL_IN_USE = "No model in use"
+LIST_TITLE = "Choose a model"
+REMOVE_TITLE = "Remove a model"
+CLOSE_LIST = "Close"
+BACK_FROM_REMOVE = "Back"
+# The model rows' names (verbatim, never translated). Parakeet shows the name of the model
+# that serves it.
+FAMILY_LABELS = {
+    "parakeet": ("Parakeet Ultra", "Parakeet v3"),
+    "whisper": ("Whisper",),
+    "cohere-large": ("Cohere Large",),
+    "cohere-small": ("Cohere Small",),
+}
+MODEL_NAMES = tuple(n for names in FAMILY_LABELS.values() for n in names)
+# The last words of a row's AXValue: what pressing the row does. The model in use has none.
+ACTION_WORDS = ("Download & use", "Use", "Pause", "Resume", "Try Again", "Remove")
+CHOOSE_ACTIONS = ("Download & use", "Use", "Pause", "Resume", "Try Again")
 
 
-def _summary_names(ax, root, label):
-    """Non-button text in the content that STARTS with the engine's name: the collapsed
-    summary reads "<name>, <model>, <line>" (one combined element)."""
+class ModelActionRefused(NavigationError):
+    """The row's action is not "Use": a press would start, pause or remove a download."""
+
+
+def _model_card(ax, root):
+    """The SPEECH MODEL card's controls in document order: everything after its heading up to
+    the next heading, in the content only. Another page control named Change is never in it."""
     side = sidebar(ax, root)
-    wanted = [t.lower() for t in ax.terms(label)]
+    out, inside, found = [], False, 0
     for el in ax.walk(root, skip=[side]):
-        if ax.role(el) == "AXButton":
-            continue
-        for attr in ("AXTitle", "AXDescription", "AXValue"):
-            t = ax.text(el, attr).lower()
-            if any(t == w or t.startswith(w + ",") or t.startswith(w + " ") for w in wanted):
-                return True
-    return False
+        if ax.role(el) == "AXHeading":
+            inside = _labelled(ax, el, SPEECH_MODEL_HEADING, role="AXHeading")
+            found += inside
+        elif inside:
+            out.append(el)
+    if found != 1:
+        raise NavigationError(f"{found} {SPEECH_MODEL_HEADING!r} headings; refusing to read the card")
+    return out
 
 
-def choose_engine(ax, root_of, label, timeout=5.0):
-    """On Dictation Settings > Engine: open "Change speech engine" (never the preview engine's or
-    the language's Change), press `label`'s card, then require the choices to close and the
-    summary to name `label`. Starts no download: a card press only selects."""
-    if label not in ENGINE_LABELS:
-        raise RouteError(f"unknown engine {label!r}; engines are {list(ENGINE_LABELS)}")
-    root = root_of()
-    cards = content_controls(ax, root, label)
-    if not cards:
-        change = content_controls(ax, root, CHANGE_ENGINE)
-        if len(change) != 1:
-            raise NavigationError(f"{len(change)} {CHANGE_ENGINE!r} buttons; refusing to choose")
-        ax.press(change[0])
-        wait_until(ax, lambda: len(content_controls(ax, root_of(), label)) == 1, timeout,
-                   "the engine choices open")
-        cards = content_controls(ax, root_of(), label)
-    if len(cards) != 1:
-        raise NavigationError(f"{len(cards)} {label!r} engine cards; refusing to choose")
-    ax.press(cards[0])
+def _card_buttons(ax, card, labels):
+    return [el for el in card if ax.role(el) == "AXButton"
+            and any(_labelled(ax, el, l) for l in labels)]
 
-    def collapsed_on_label():
-        r = root_of()
-        return (not content_controls(ax, r, label)
-                and len(content_controls(ax, r, CHANGE_ENGINE)) == 1
-                and _summary_names(ax, r, label))
-    wait_until(ax, collapsed_on_label, timeout, f"the engine summary naming {label!r}")
-    return True
+
+def _card_text(ax, card, english):
+    """Whether the card shows `english` as text (a button never counts: a row's name is not the
+    closed card's title)."""
+    wanted = {t.lower() for t in ax.terms(english)}
+    return any(ax.role(el) != "AXButton"
+               and any(ax.text(el, a).lower() in wanted for a in ("AXTitle", "AXDescription", "AXValue"))
+               for el in card)
+
+
+def _row_action(ax, el):
+    """The canonical action word a model row ends with, or None (the model in use)."""
+    value = ax.text(el, "AXValue").lower()
+    for word in ACTION_WORDS:
+        if any(value.endswith(", " + t.lower()) for t in ax.terms(word)):
+            return word
+    return None
+
+
+def _only(hits, what):
+    if len(hits) != 1:
+        raise NavigationError(f"{len(hits)} {what!r} buttons in the model card; refusing to press")
+    return hits[0]
+
+
+def _model_rows(ax, card, labels=MODEL_NAMES):
+    """[(name, element, action)] for every model row in the card."""
+    return [(name, el, _row_action(ax, el)) for el in card if ax.role(el) == "AXButton"
+            for name in labels if _labelled(ax, el, name)]
+
+
+def _list_state(ax, card):
+    """"choose", "remove" or None (closed), from the open list's title."""
+    if _card_text(ax, card, LIST_TITLE):
+        return "choose"
+    if _card_text(ax, card, REMOVE_TITLE):
+        return "remove"
+    return None
+
+
+def _close_list(ax, root_of, timeout=3.0):
+    """Back out of Remove a model if needed, then Close, and observe the card closed."""
+    card = _model_card(ax, root_of())
+    if _list_state(ax, card) == "remove":
+        ax.press(_only(_card_buttons(ax, card, [BACK_FROM_REMOVE]), BACK_FROM_REMOVE))
+        wait_until(ax, lambda: _list_state(ax, _model_card(ax, root_of())) == "choose", timeout,
+                   "the model list after Back")
+        card = _model_card(ax, root_of())
+    if _list_state(ax, card) == "choose":
+        ax.press(_only(_card_buttons(ax, card, [CLOSE_LIST]), CLOSE_LIST))
+    wait_until(ax, lambda: _list_state(ax, _model_card(ax, root_of())) is None, timeout,
+               "the model list closing")
+
+
+def _choose(ax, root_of, labels, timeout, land):
+    card = _model_card(ax, root_of())
+    opened = False
+    if not _model_rows(ax, card, labels) and _list_state(ax, card) is None:
+        openers = _card_buttons(ax, card, MODEL_OPENERS)
+        if len(openers) != 1:
+            raise NavigationError(f"{len(openers)} {list(MODEL_OPENERS)} buttons in the "
+                                  f"{SPEECH_MODEL_HEADING!r} card; refusing to choose")
+        ax.press(openers[0])
+        opened = True
+        wait_until(ax, lambda: _list_state(ax, _model_card(ax, root_of())) is not None, timeout,
+                   "the model list opening")
+        card = _model_card(ax, root_of())
+    rows = _model_rows(ax, card, labels)
+    try:
+        if len(rows) != 1:
+            raise NavigationError(f"{len(rows)} rows for {list(labels)} in the model list; "
+                                  "refusing to choose")
+        name, row, action = rows[0]
+        if action != "Use":
+            raise ModelActionRefused(
+                f"{name!r} is already in use" if action is None else
+                f"{name!r} offers {action!r}, not 'Use'; refusing to press it")
+    except NavigationError:
+        if opened:
+            try:
+                _close_list(ax, root_of)
+            except NavigationError:
+                pass
+        raise
+    ax.press(row)
+    if not land:
+        return name
+
+    def landed():
+        c = _model_card(ax, root_of())
+        return (_list_state(ax, c) is None and not _model_rows(ax, c)
+                and len(_card_buttons(ax, c, MODEL_OPENERS)) == 1
+                and _card_text(ax, c, name) and _card_text(ax, c, MODEL_IN_USE))
+    wait_until(ax, landed, timeout, f"the closed card naming {name!r} as in use")
+    return name
+
+
+def choose_engine(ax, root_of, label, timeout=5.0, land=True):
+    """On Dictation Settings > Engine: open "Change" in the SPEECH MODEL card (only once, and
+    only if the list is closed), press the row of the model named `label`, then require the list
+    closed and the card naming `label` as in use. Refuses a row whose action is not "Use"
+    (never starts a download). `land=False` skips the last check, for a press that may be
+    refused."""
+    if label not in MODEL_NAMES:
+        raise RouteError(f"unknown model {label!r}; models are {list(MODEL_NAMES)}")
+    return _choose(ax, root_of, (label,), timeout, land)
+
+
+def choose_model(ax, root_of, model_id, timeout=5.0, land=True):
+    """`choose_engine` for a stored model id ("parakeet", "whisper", "cohere-large",
+    "cohere-small"): the Parakeet row shows whichever Parakeet name serves it."""
+    if model_id not in FAMILY_LABELS:
+        raise RouteError(f"unknown model id {model_id!r}; ids are {list(FAMILY_LABELS)}")
+    return _choose(ax, root_of, FAMILY_LABELS[model_id], timeout, land)
 
 
 # ── The app's stored settings ──────────────────────────────────────────────
@@ -947,7 +1062,9 @@ class PreferenceError(RuntimeError):
 LEGACY_ENUM_VALUES = {"selectedBackend": {"whisperKit": "whisper"}}
 
 STORED = {
-    "selectedBackend": ("enum", ("parakeet", "whisper"), "parakeet"),
+    # #5414: the key stores a `SpeechModelID` raw value; "parakeet" and "whisper" are the family
+    # strings older builds wrote and the app still reads.
+    "selectedBackend": ("enum", ("parakeet", "whisper", "cohere-large", "cohere-small"), "parakeet"),
     "llmProvider": ("enum", ("openAI", "gemini", "claude", "ollama", "appleIntelligence",
                              "egOne", "s1Mini", "none"), "appleIntelligence"),
     "wordCorrectionEnabled": ("bool", None, True),
@@ -1307,16 +1424,16 @@ def restore_input(ax, root_of, read_uid, choice, timeout=5.0, cancel=None):
 #   popup    label                 AXPopUpButton named label on the control, value readable
 #   disclose (open, cards, close)  press open, read exactly one Selected card WITHOUT pressing
 #                                  any, press close, observe it closed
+#   speech_model -                 the SPEECH MODEL card: press its Change, read every model row
+#                                  and its action WITHOUT pressing a row, walk Remove a model and
+#                                  Back, press Close, observe it closed
 CHIME_NAMES = ("Dust Mote", "Velvet Hush", "Muted Confirm", "Whisper Tick", "Round Pebble",
                "Paper Tap", "Soft Hush", "Low Nod", "Cloud Pop", "Velvet Tap", "Satin Shift",
                "Air Glint")
 EMOJI_TITLE = "Convert spoken emoji (e.g. \"thumbs up emoji\" → \U0001F44D)"
 UNIVERSAL_ACTIONS = ("Download", "Cancel", "Resume", "Try Again", "Remove")
-PARAKEET_ACTIONS = ("Cancel", "Resume", "Try Again")
 PREVIEW_LANGUAGE = "Change dictation language: %@, %@"
-ENGINE_DISCLOSURE = (CHANGE_ENGINE, ENGINE_LABELS, "Keep current engine")
 PREVIEW_DISCLOSURE = ("Change preview engine", ("Apple", "Universal"), "Keep current preview engine")
-WHISPER_ACTIONS = ("Set up model", "Cancel", "Resume", "Remove", "Try Again")
 INSTALL_ROW_TITLES = ("Install new languages", "Checking which languages are on this Mac",
                       "Could not read the language list from macOS. Reopen this page to try again.")
 # #5007: the side rail became the shared tab strip; the five tabs keep the Selected value.
@@ -1351,16 +1468,9 @@ SCAN = [
         ("toggle^", "Show app in Dock", None),
     ]),
     ("Dictation Settings", "Engine", [
-        ("button", CHANGE_ENGINE, None),
-        ("disclose", ENGINE_DISCLOSURE, None),
-        ("one_of", WHISPER_ACTIONS, "whisper_actions_shown"),
-        ("one_of", PARAKEET_ACTIONS, "parakeet_delivery_actions_shown"),
-        ("button", "Re-check model status", "whisper_recheck_shown"),
-        ("button", "Re-check Fast model status", "parakeet_selected"),
-        ("toggle", "Auto-detect language", "language_section_visible"),
-        ("button", "Change dictation language", "language_locked"),
-        ("rowbtn", ("Auto-detect language", "Reset"), "language_section_visible"),
-        ("toggle", "Faster Transcription", None),
+        ("speech_model", None, None),
+        ("button", "Language", "model_in_use"),
+        ("toggle", "Faster Transcription", "model_in_use"),
         ("toggle", "Stop recording on silence", None),
         ("slider", "Pause duration", "vad_auto_stop"),
         ("toggle", "Remove filler words (um, uh, hmm...)", None),
@@ -1887,6 +1997,8 @@ def _scan_control(ax, root, kind, spec, hooks):
         return "OK", f"popup:{spec}={v}"
     if kind == "disclose":
         return _scan_disclosure(ax, spec, hooks)
+    if kind == "speech_model":
+        return _scan_speech_model(ax, hooks)
     if kind == "section":
         return _scan_section(ax, spec, hooks)
     raise ValueError(f"unknown manifest kind {kind!r}")
@@ -2028,6 +2140,65 @@ def _scan_disclosure(ax, spec, hooks):
                 wait_until(ax, is_closed, 3.0, f"{open_label!r} closing")
             except NavigationError:
                 raise ScanStop(f"{open_label!r} did not close; scan stopped") from None
+
+
+def _scan_speech_model(ax, hooks):
+    """Open the SPEECH MODEL card's list and read it WITHOUT pressing a model row: every row
+    named once, its action one a list can show, exactly one row without an action when the
+    closed card says "In use" (none when it says "No model in use") and that row is the one the
+    card named. Then Remove a model (when offered) and Back. Closed on every path; a card that
+    cannot be closed stops the scan."""
+    root_of = hooks["root_of"]
+    card = _model_card(ax, root_of())
+    openers = _card_buttons(ax, card, MODEL_OPENERS)
+    if not openers:
+        return None, "speech_model=absent"
+    in_use, none_in_use = _card_text(ax, card, MODEL_IN_USE), _card_text(ax, card, NO_MODEL_IN_USE)
+    if in_use == none_in_use:
+        raise ControlError(f"the closed card reads In use={in_use} and No model in use="
+                           f"{none_in_use} (want exactly one)")
+    titles = [n for n in MODEL_NAMES if _card_text(ax, card, n)]
+    if in_use and len(titles) != 1:
+        raise ControlError(f"the closed card names {titles} as the model in use (want one)")
+    ax.press(_only(openers, "Change"))
+    try:
+        try:
+            wait_until(ax, lambda: _list_state(ax, _model_card(ax, root_of())) == "choose", 3.0,
+                       "the model list opening")
+        except NavigationError as e:
+            raise ControlError(str(e)) from None
+        listed = _model_rows(ax, _model_card(ax, root_of()))
+        names = [n for n, _, _ in listed]
+        if not names or len(set(names)) != len(names):
+            raise ControlError(f"model rows {names}: want each model named once, at least one")
+        bad = [(n, a) for n, _, a in listed if a is not None and a not in CHOOSE_ACTIONS]
+        if bad:
+            raise ControlError(f"model rows with an action a list never offers: {bad}")
+        idle = [n for n, _, a in listed if a is None]
+        if len(idle) != (1 if in_use else 0) or (in_use and idle != titles):
+            raise ControlError(f"rows without an action {idle}; the closed card says "
+                               f"{'In use: ' + str(titles) if in_use else NO_MODEL_IN_USE}")
+        removable = bool(_card_buttons(ax, _model_card(ax, root_of()), [REMOVE_TITLE]))
+        if removable:
+            ax.press(_only(_card_buttons(ax, _model_card(ax, root_of()), [REMOVE_TITLE]),
+                           REMOVE_TITLE))
+            try:
+                wait_until(ax, lambda: _list_state(ax, _model_card(ax, root_of())) == "remove",
+                           3.0, "Remove a model opening")
+            except NavigationError as e:
+                raise ControlError(str(e)) from None
+            gone = [(n, a) for n, _, a in _model_rows(ax, _model_card(ax, root_of()))
+                    if a not in (None, "Remove")]
+            if gone:
+                raise ControlError(f"Remove a model rows with another action: {gone}")
+        return "OK", (f"speech_model in_use={titles[0] if in_use else None} "
+                      f"rows={[(n, a) for n, _, a in listed]} remove_a_model={removable} "
+                      "(closed, nothing chosen)")
+    finally:
+        try:
+            _close_list(ax, root_of)
+        except NavigationError:
+            raise ScanStop("the speech model list did not close; scan stopped") from None
 
 
 def _scan_section(ax, spec, hooks):

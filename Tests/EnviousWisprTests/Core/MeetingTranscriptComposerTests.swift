@@ -593,6 +593,34 @@ struct MeetingTranscriptComposerTests {
     #expect(result.turns.allSatisfy { $0.granularity == .segment })
   }
 
+  /// When this fails, one silent stretch (a headset reconnected) takes the word times of the whole
+  /// track, and playback no longer follows the words.
+  @Test("#5414: a silent run beside a run with word times keeps the word times")
+  func silentRunKeepsWordTimes() {
+    let silent = MeetingTrackPiece(
+      text: "", startMs: 0, endMs: 2_000, words: [], segments: [], isSegmentLevel: true)
+    let spoken = MeetingTrackPiece(
+      text: "Hello there", startMs: 3_000, endMs: 5_000,
+      words: [
+        ASRWordTiming(word: "Hello", range: 0..<5, startMs: 3_000, endMs: 3_500),
+        ASRWordTiming(word: "there", range: 6..<11, startMs: 3_600, endMs: 4_000),
+      ])
+    func joined(_ pieces: [MeetingTrackPiece]) -> MeetingTranscriptComposer.JoinedTrack {
+      MeetingTranscriptComposer.joinPieces(pieces, kind: .callSound)
+    }
+    #expect(joined([silent, spoken]).segmentTimings == nil)
+    #expect(joined([silent, spoken]).spans == joined([spoken]).spans)
+    #expect(joined([silent]).segmentTimings != nil, "control: an engine timed by segment")
+    // A later run with text and segment times only: the first run's words keep their times.
+    let bySegment = MeetingTrackPiece(
+      text: "All right", startMs: 6_000, endMs: 8_000, words: [],
+      segments: [ASRSegmentTiming(range: 0..<9, startMs: 6_100, endMs: 7_000)])
+    let mixed = joined([spoken, bySegment])
+    #expect(mixed.segmentTimings?.map(\.range) == [0..<5, 6..<11, 12..<21])
+    #expect(mixed.segmentTimings?.map(\.startMs) == [3_000, 3_600, 6_100])
+    #expect(mixed.spans.map(\.startMs) == [3_000, 3_600, 6_100])
+  }
+
   @Test("#3973 C3: a Whisper microphone on a call is You; a gap marker keeps its place in the text")
   func segmentMicrophoneOnACall() {
     let call = MeetingTrackInput(

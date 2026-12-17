@@ -12,23 +12,28 @@ public struct SpeechLanguageCapabilities: Sendable, Equatable {
   public let parakeet: Set<String>
   /// Base language codes Whisper transcribes; nil means no restriction.
   public let whisper: Set<String>?
+  /// Base language codes the Cohere models transcribe. Empty means the caller did not pass them,
+  /// so no rule that names the "cohere" set can match.
+  public let cohere: Set<String>
 
-  public init(parakeet: Set<String>, whisper: Set<String>?) {
+  public init(parakeet: Set<String>, whisper: Set<String>?, cohere: Set<String> = []) {
     self.parakeet = parakeet
     self.whisper = whisper
+    self.cohere = cohere
   }
 
   func contains(_ code: String, in set: String) -> Bool {
     switch set {
     case "parakeet": return parakeet.contains(code)
     case "whisper": return whisper.map { $0.contains(code) } ?? true
+    case "cohere": return cohere.contains(code)
     default: return false
     }
   }
 
   /// True when any engine transcribes `code`.
   func supportsAny(_ code: String) -> Bool {
-    parakeet.contains(code) || (whisper.map { $0.contains(code) } ?? true)
+    parakeet.contains(code) || cohere.contains(code) || (whisper.map { $0.contains(code) } ?? true)
   }
 }
 
@@ -38,8 +43,8 @@ public struct SetupRecommendation: Sendable, Equatable {
   public let languageMode: LanguageMode
   /// The Mac's language to offer first on the Language screen, when an engine can transcribe it.
   public let suggestedLanguage: String?
-  /// The speech engine to recommend.
-  public let speech: ASRBackendType
+  /// The speech model to recommend.
+  public let speech: SpeechModelID
   /// The rule identifier of the recommended local polish model ("eg1.mini").
   public let polishPrimary: String
   /// The two AI polish cards, in screen order.
@@ -111,8 +116,15 @@ package enum SetupRecommender {
       table.first { matches($0.when, primary: primary) }?.pick ?? table[table.count - 1].pick
     }
 
-    let speechPick = first(rules.speechChoice)
-    let speech = SetupRules.registeredSpeech[speechPick] ?? .parakeet
+    // The first matching row whose pick is a registered model. Validated tables name only
+    // registered models and end with a catch-all, so Whisper is only a last resort.
+    var speech = SpeechModelID.whisper
+    for row in rules.speechChoice where matches(row.when) {
+      if let model = SetupRules.registeredSpeech[row.pick] {
+        speech = model
+        break
+      }
+    }
     let primary = first(rules.polishPrimary)
     let cards: [SetupRecommendation.PolishCard]
     if profile.appleIntelligence == .available {
@@ -184,7 +196,8 @@ public enum SetupAdvice {
   /// (`EGOneSizeResolution`), and labels a card "Best for this Mac". Automatic language detection
   /// counts as English, so the 8 GB default stays Micro (rules row `lockedNonEnglish`).
   public static func recommendedEGOneSize(languageMode: LanguageMode) -> EGOneSize {
-    egOneSize(of: recommendation(languageMode: languageMode, capabilities: .polishOnly).polishPrimary)
+    egOneSize(
+      of: recommendation(languageMode: languageMode, capabilities: .polishOnly).polishPrimary)
   }
 
   /// The polish provider Setup preselects: the provider of the preselected card (EG-1 under the
@@ -256,7 +269,8 @@ public enum SetupAdvice {
   /// (`SetupRules.polishTablePicks`), so a pick without a size is a broken rules invariant.
   static func egOneSize(of pick: String) -> EGOneSize {
     guard let size = SetupRules.registeredPolish[pick]?.size else {
-      assertionFailure("polish pick \(pick) has no EG-1 size; SetupRules validation should refuse it")
+      assertionFailure(
+        "polish pick \(pick) has no EG-1 size; SetupRules validation should refuse it")
       return .micro
     }
     return size

@@ -7,6 +7,9 @@ public enum ASRBackendType: String, Codable, Sendable {
   /// `"whisper"`; builds before #3735 stored `"whisperKit"`, which still
   /// decodes here so saved settings and History rows keep their engine.
   case whisper
+  /// #5414: Cohere Transcribe 2, both sizes, served by transcribe.cpp. `SpeechModelID` names
+  /// the size. Builds before #5414 read this value as unknown.
+  case cohere
 
   /// Explicit so the legacy `"whisperKit"` spelling decodes. Codable's
   /// `RawRepresentable` conformance calls this initializer, so settings,
@@ -17,6 +20,7 @@ public enum ASRBackendType: String, Codable, Sendable {
     switch rawValue {
     case "parakeet": self = .parakeet
     case "whisper", "whisperKit": self = .whisper
+    case "cohere": self = .cohere
     default: return nil
     }
   }
@@ -28,6 +32,7 @@ public enum ASRBackendType: String, Codable, Sendable {
     // comes from `ParakeetModel.displayName` where a serving model is known.
     case .parakeet: return "Parakeet"
     case .whisper: return "Whisper"
+    case .cohere: return "Cohere"
     }
   }
 }
@@ -100,7 +105,8 @@ public struct ASRWordTimingCoverage: Sendable, Codable, Equatable {
 }
 
 /// One engine segment's span of `ASRResult.text` with its time on the original audio, for an
-/// engine that reports segment timing but no word timing (#3735 §3.10: transcribe.cpp whisper).
+/// engine that reports segment timing (transcribe.cpp): Whisper, which has no word timing
+/// (#3735 §3.10), and Cohere, which gives it beside its word timing (#5414).
 ///
 /// `range` is real text (UTF-16 offsets into `text`, ascending, never overlapping); the text
 /// is never changed to fit a segment. `startMs`/`endMs` are on the ORIGINAL input timeline
@@ -148,6 +154,16 @@ public enum MeetingSpeechPreparation: String, Sendable, Codable, Equatable {
   }
 }
 
+/// #5414: why a decode that returned text did not reach the end of the audio. The text it
+/// produced is kept. Telemetry and stored metadata only: no screen shows it (founder
+/// 2026-12-15, the user is never alarmed).
+public enum ASRIncompleteReason: String, Sendable, Codable, Equatable {
+  /// The engine stopped at its length limit.
+  case cutShort = "cut_short"
+  /// The engine repeated itself; the repeats were dropped.
+  case repeated
+}
+
 /// Result from an ASR transcription pass.
 public struct ASRResult: Sendable, Codable {
   public let text: String
@@ -165,8 +181,9 @@ public struct ASRResult: Sendable, Codable {
   public let wordTimings: [ASRWordTiming]?
   /// Paired with `wordTimings`: `nil` exactly when `wordTimings` is `nil`.
   public let wordTimingCoverage: ASRWordTimingCoverage?
-  /// Segment-level timing (#3735 §3.10), from an engine with no word timing. `nil` when
-  /// timestamps were not requested or the engine has no segment timing. Optional + defaulted
+  /// Segment-level timing (#3735 §3.10). It can stand beside `wordTimings` (Cohere, #5414);
+  /// readers prefer the words. `nil` when timestamps were not requested or the engine has no
+  /// segment timing. Optional + defaulted
   /// so existing callers and old Codable payloads still decode.
   public let segmentTimings: [ASRSegmentTiming]?
   /// #3801: trailing segments the Whisper silent-tail filter removed from the decode that
@@ -176,13 +193,19 @@ public struct ASRResult: Sendable, Codable {
   /// #4254: set by the meeting Whisper decode; `nil` for every other decode, and in old
   /// payloads. Optional + defaulted so existing callers and old payloads decode.
   public var meetingSpeechPreparation: MeetingSpeechPreparation?
+  /// #5414: set when `text` does not cover the whole recording; `nil` for a complete decode and
+  /// in old payloads.
+  public let incomplete: ASRIncompleteReason?
+  /// #5414: the model that produced `text`, when the engine serves more than one size (Cohere).
+  public let modelID: SpeechModelID?
 
   public init(
     text: String, language: String?, duration: TimeInterval, processingTime: TimeInterval,
     backendType: ASRBackendType, tokenTimingSummary: ASRTokenTimingSummary? = nil,
     wordTimings: [ASRWordTiming]? = nil, wordTimingCoverage: ASRWordTimingCoverage? = nil,
     segmentTimings: [ASRSegmentTiming]? = nil, silentTailDropped: Int? = nil,
-    meetingSpeechPreparation: MeetingSpeechPreparation? = nil
+    meetingSpeechPreparation: MeetingSpeechPreparation? = nil,
+    incomplete: ASRIncompleteReason? = nil, modelID: SpeechModelID? = nil
   ) {
     self.text = text
     self.language = language
@@ -195,6 +218,8 @@ public struct ASRResult: Sendable, Codable {
     self.segmentTimings = segmentTimings
     self.silentTailDropped = silentTailDropped
     self.meetingSpeechPreparation = meetingSpeechPreparation
+    self.incomplete = incomplete
+    self.modelID = modelID
   }
 }
 

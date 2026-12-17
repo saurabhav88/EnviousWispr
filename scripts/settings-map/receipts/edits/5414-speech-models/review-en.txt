@@ -1,0 +1,95 @@
+{
+  "transcriptionEngine": {
+    "language": "en",
+    "words": [
+      "transcriber",
+      "transcription engine"
+    ],
+    "phrases": [
+      "which model turns my dictation into the finished text",
+      "show me all the available dictation models"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "en",
+    "words": [
+      "fast",
+      "ANE"
+    ],
+    "phrases": [
+      "use Parakeet for dictation",
+      "choose the dictation model that uses the Apple Neural Engine",
+      "which dictation model is the fastest"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "en",
+    "words": [
+      "recognition accuracy"
+    ],
+    "phrases": [
+      "most accurate dictation model",
+      "use Cohere Large for dictation"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "en",
+    "words": [
+      "smallest download"
+    ],
+    "phrases": [
+      "use Cohere Small for dictation",
+      "what's the smallest dictation model"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "en",
+    "words": [
+      "99 languages"
+    ],
+    "phrases": [
+      "use Whisper for dictation",
+      "which dictation model supports the most languages"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "keep my current dictation model",
+      "close the list and keep my speech model"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "en",
+    "words": [
+      "delete model"
+    ],
+    "phrases": [
+      "how do I delete a dictation model",
+      "free up disk space by deleting a downloaded speech model"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "en",
+    "words": [],
+    "phrases": [
+      "show the settings for my current speech model",
+      "where are the options for the dictation model I am using"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "en",
+    "words": [
+      "lock",
+      "fixed",
+      "autodetect",
+      "detection"
+    ],
+    "phrases": [
+      "always use the same language for dictation",
+      "stop guessing which language I am speaking",
+      "automatically detect which language I am speaking"
+    ]
+  }
+}

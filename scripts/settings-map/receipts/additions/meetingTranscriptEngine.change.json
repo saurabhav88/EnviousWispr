@@ -2,83 +2,86 @@
  "id": "meetingTranscriptEngine.change",
  "blocks": {
   "ar": {
-   "title": "تغيير محرك تفريغ الاجتماعات",
+   "title": "تغيير",
    "words": [],
    "phrases": [
-    "فتح خيارات محرك كتابة نص الاجتماع بعد انتهائه في EnviousMeet"
+    "فتح قائمة نماذج تفريغ الاجتماع بعد انتهائه في EnviousMeet",
+    "عرض خيارات محرك تفريغ الاجتماعات"
    ]
   },
   "bg": {
-   "title": "смяна на модела за пълната транскрипция след срещата",
+   "title": "смени",
    "words": [],
    "phrases": [
-    "отвори моделите за пълната транскрипция след срещата в EnviousMeet"
+    "отвори списъка с модели за пълната транскрипция след срещата в EnviousMeet"
    ]
   },
   "cs": {
    "title": "změnit",
    "words": [],
    "phrases": [
-    "otevřít výběr modulu pro přepis po skončení schůzky v EnviousMeet"
+    "otevřít výběr modelu pro přepis po skončení schůzky v EnviousMeet"
    ]
   },
   "da": {
-   "title": "skift motor til mødets fulde transskription",
+   "title": "skift",
    "words": [],
    "phrases": [
-    "vis valgmulighederne for motor til den fulde transskription efter mødet i EnviousMeet"
+    "vis alle modeller til transskription efter mødet i EnviousMeet"
    ]
   },
   "de": {
    "words": [],
    "phrases": [
-    "Engine für das Transkript nach dem Meeting ändern"
+    "Modellauswahl für Meeting-Transkripte öffnen",
+    "Liste der Engines für Meeting-Transkripte öffnen"
    ]
   },
   "el": {
    "title": "αλλαγή",
    "words": [],
    "phrases": [
-    "άνοιξε τις επιλογές μηχανής για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
+    "πού βλέπω όλα τα μοντέλα για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
    ]
   },
   "en": {
    "words": [],
    "phrases": [
-    "open the full meeting transcript engine choices in EnviousMeet"
+    "show all model options for full meeting transcripts",
+    "show all engine options for full meeting transcripts"
    ]
   },
   "es": {
    "words": [],
    "phrases": [
-    "abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet"
+    "abrir la lista de modelos para transcribir reuniones después de la llamada"
    ]
   },
   "et": {
    "title": "muuda",
    "words": [],
    "phrases": [
-    "ava koosoleku lõpliku transkriptsiooni mootorite valik"
+    "ava koosoleku lõpliku transkriptsiooni mudelite valik"
    ]
   },
   "fi": {
    "title": "vaihda",
    "words": [],
    "phrases": [
-    "avaa kokouksen lopullisen litteroinnin moottorivaihtoehdot"
+    "näytä kaikki kokouksen jälkeen käytettävät litterointimallit"
    ]
   },
   "fr": {
    "words": [],
    "phrases": [
-    "afficher les moteurs disponibles pour transcrire toute la réunion après l’enregistrement dans EnviousMeet"
+    "voir la liste des modèles pour transcrire toute la réunion après l’appel dans EnviousMeet"
    ]
   },
   "hi": {
    "title": "बदलें",
    "words": [],
    "phrases": [
-    "EnviousMeet में मीटिंग के बाद पूरी ट्रांसक्रिप्ट बनाने वाला इंजन बदलने का बटन दिखाएँ"
+    "EnviousMeet में मीटिंग के बाद की ट्रांसक्रिप्ट का मॉडल बदलने का बटन कहाँ है"
    ]
   },
   "hr": {
@@ -92,48 +95,49 @@
    "title": "módosítás",
    "words": [],
    "phrases": [
-    "motorválasztó megnyitása a megbeszélés utáni átíráshoz az EnviousMeetben"
+    "másik modellt választanék a megbeszélés utáni teljes átirathoz"
    ]
   },
   "it": {
-   "title": "cambia motore di trascrizione delle riunioni",
+   "title": "cambia",
    "words": [],
    "phrases": [
-    "aprire le schede dei motori per la trascrizione completa delle riunioni dopo la registrazione in EnviousMeet"
+    "aprire l’elenco dei modelli per la trascrizione dopo la riunione in EnviousMeet"
    ]
   },
   "ja": {
    "title": "変更",
    "words": [],
    "phrases": [
-    "会議の全文文字起こしエンジンの選択肢を開く"
+    "会議後の文字起こしモデルの一覧を開く"
    ]
   },
   "ko": {
-   "title": "회의 녹취록 엔진 변경",
+   "title": "변경",
    "words": [],
    "phrases": [
-    "회의 후 전체 녹취록을 작성할 엔진 선택 카드 열기"
+    "회의 후 녹취록 모델 목록 열기"
    ]
   },
   "lt": {
    "title": "keisti",
    "words": [],
    "phrases": [
-    "atidaryti variklio pasirinkimą susitikimui transkribuoti po įrašymo"
+    "atidaryti modelių sąrašą visam susitikimo įrašui transkribuoti"
    ]
   },
   "lv": {
    "title": "mainīt",
    "words": [],
    "phrases": [
-    "atvērt pilna sapulces atšifrējuma dziņu izvēli"
+    "atvērt modeļu sarakstu pilnam sapulces atšifrējumam"
    ]
   },
   "mt": {
    "title": "ibdel",
    "words": [],
    "phrases": [
+    "iftaħ il-lista tal-mudelli għat-traskrizzjoni wara l-laqgħa",
     "iftaħ l-għażliet tal-magna għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet"
    ]
   },
@@ -141,35 +145,37 @@
    "title": "wijzigen",
    "words": [],
    "phrases": [
-    "enginekeuze voor volledige vergadertranscripten in EnviousMeet openen"
+    "lijst met modellen voor volledige vergadertranscripten openen",
+    "lijst met engines voor volledige vergadertranscripten openen"
    ]
   },
   "pl": {
    "title": "zmień",
    "words": [],
    "phrases": [
-    "otwórz wybór silnika pełnej transkrypcji po spotkaniu w EnviousMeet"
+    "pokaż listę modeli do pełnej transkrypcji po spotkaniu w EnviousMeet"
    ]
   },
   "pt": {
    "title": "alterar",
    "words": [],
    "phrases": [
-    "abrir as opções para trocar o motor da transcrição completa de reuniões no EnviousMeet"
+    "abrir a lista de modelos para transcrever reuniões depois da chamada",
+    "ver as opções de motor para a transcrição completa de reuniões no EnviousMeet"
    ]
   },
   "ro": {
    "title": "schimbă",
    "words": [],
    "phrases": [
-    "arată opțiunile de motor pentru transcrierea completă după încheierea întâlnirii în EnviousMeet"
+    "arată lista de modele pentru transcrierea completă de după întâlnire în EnviousMeet"
    ]
   },
   "ru": {
    "title": "изменить",
    "words": [],
    "phrases": [
-    "открыть выбор движка для полной расшифровки встречи после её завершения в EnviousMeet"
+    "открыть список моделей для полной расшифровки после встречи"
    ]
   },
   "sk": {
@@ -183,42 +189,43 @@
    "title": "spremeni",
    "words": [],
    "phrases": [
-    "odpri izbiro pogona za celotni prepis po sestanku"
+    "odpri seznam modelov za celoten prepis po sestanku"
    ]
   },
   "sv": {
    "title": "ändra",
    "words": [],
    "phrases": [
-    "öppna motorvalen för transkribering efter mötet i EnviousMeet"
+    "öppna listan över modeller för transkribering efter mötet i EnviousMeet"
    ]
   },
   "tr": {
    "title": "değiştir",
    "words": [],
    "phrases": [
-    "EnviousMeet'te toplantı sonrası döküm motorunu değiştirmek için seçenekleri aç"
+    "EnviousMeet'te toplantı sonrası döküm modellerinin listesini aç"
    ]
   },
   "uk": {
    "title": "змінити",
    "words": [],
    "phrases": [
-    "відкрити вибір рушія для повної стенограми зустрічі в EnviousMeet"
+    "відкрити список моделей для повної стенограми після зустрічі",
+    "показати список рушіїв для повної стенограми зустрічі в EnviousMeet"
    ]
   },
   "vi": {
-   "title": "đổi công cụ tạo bản chép lời sau cuộc họp",
+   "title": "đổi",
    "words": [],
    "phrases": [
-    "mở danh sách công cụ tạo bản chép lời sau cuộc họp trong EnviousMeet"
+    "mở danh sách mô hình tạo bản chép lời sau cuộc họp trong EnviousMeet"
    ]
   },
   "zh": {
-   "title": "更换会后转写引擎",
+   "title": "更换",
    "words": [],
    "phrases": [
-    "打开会后完整会议转写的引擎选择列表"
+    "打开会后转写的模型选择列表"
    ]
   }
  }

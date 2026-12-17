@@ -369,8 +369,9 @@ struct SettingsArrivalFocusTests {
     (
       "dictation.engine.switchesOn",
       // #4216: the Start word field moved into the Spoken punctuation window.
-      [.stopOnSilence, .pauseDuration, .unloadModelAfter, .transcriptionEngine],
-      [.currentEngineSection, .sectionTranscriptionEngine]
+      // #5414: the Speech model card is a read-only landing; its Change button is the control.
+      [.stopOnSilence, .pauseDuration, .unloadModelAfter, .transcriptionEngineChange],
+      [.currentEngineSection, .sectionTranscriptionEngine, .transcriptionEngine]
     ),
     ("dictation.chimes", [.recordingChimes, .recordingChimeAirGlint], [.sectionChimes, .recordingChime]),
     ("dictation.pill", [.pillPosition, .pillStyle], [.sectionPill]),
@@ -405,19 +406,20 @@ struct SettingsArrivalFocusTests {
       [.meetingSummaryEngine]
     ),
     // #4287 PR 2: the Models tab's engine cards. With no live words engine chosen its card opens
-    // on its choices, so it has no Change button; the Transcript engine card has one. The
+    // on its choices, so it has no Change button; the transcription model card has one. The
     // Transcript language menu is a picker.
     (
       "meetings.models",
       [
-        // #5282: both engine rows match: the row and its Change are controls; the engine cards
-        // live in the Change window, not on the page.
+        // #5282: the Live Preview row and its Change are controls; its engine cards live in the
+        // Change window. #5414: the transcription model's card is a read-only landing; its
+        // Change is the control.
         .meetingLiveWords, .meetingLiveWordsChange, .meetingLiveWordsLanguage,
-        .meetingTranscriptEngine, .meetingTranscriptEngineChange, .meetingTranscriptLanguage,
+        .meetingTranscriptEngineChange, .meetingTranscriptLanguage,
         .meetingsTabGeneral,
         .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
       ],
-      []
+      [.meetingTranscriptEngine]
     ),
     // #4284: the call-app switches sit under the row's title, outside the row; a search for
     // "Notice calls in" must still land on a switch, not only on the heading.
@@ -440,10 +442,9 @@ struct SettingsArrivalFocusTests {
     "dictation.tab.engine", "dictation.tab.livePreview", "dictation.tab.microphone",
     "dictation.tab.pill", "aiPolish.link.openAIRateLimits", "apiKey.reveal", "polishModel.refresh",
     "snippets.export", "snippets.import", "cancelKeybind", "copyLastKeybind", "pasteLastKeybind",
-    "quickAddKeybind", "mediaDuringDictation", "autoDetectLanguage",
-    "autoDetectLanguage.resetSuggestions", "fasterTranscription", "fillerRemoval",
-    "lockedLanguage.change", "spokenEmoji", "spokenPunctuation", "casualMode",
-    "transcriptionEngine.change", "transcriptionEngine.recheckFast",
+    "quickAddKeybind", "mediaDuringDictation", "lockedLanguage",
+    "fasterTranscription", "fillerRemoval", "spokenEmoji", "spokenPunctuation", "casualMode",
+    "transcriptionEngine.change",
     "recordingChime.cloudPop", "recordingChime.dustMote", "recordingChime.lowNod",
     "recordingChime.mutedConfirm", "recordingChime.paperTap", "recordingChime.roundPebble",
     "recordingChime.satinShift", "recordingChime.softHush", "recordingChime.velvetHush",

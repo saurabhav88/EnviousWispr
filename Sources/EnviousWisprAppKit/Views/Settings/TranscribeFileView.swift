@@ -39,12 +39,20 @@ struct TranscribeFileView: View {
   // than trusting the editor to report readiness back up.
   @Environment(SetupCoordinator.self) private var setup
   @Environment(AIAvailabilityCoordinator.self) private var aiAvailability
-  /// #3546: names the Parakeet model this Mac presents on the Fast card.
+  /// #3546: names the Parakeet model this Mac presents in the file's model list.
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
+  /// #5414: the speech model library, for the file's model list (installs, Download & use,
+  /// Pause). Never used to change dictation's model.
+  @Environment(SpeechModelLibrary.self) private var library: SpeechModelLibrary?
+
+  /// #5414: the file's language window (it holds the needs-another-model box too), and the
+  /// does-not-know box before using a model.
+  @State private var showFileLanguageSheet = false
+  @State private var fileModelDialog: TranscribeFileModelStep.LanguageDialog?
 
   /// The shared setup editor's own state (key drafts, saved-key reads, a pending download).
   /// Owned here so both `Part`s and the lifecycle modifier read one copy, exactly as
@@ -175,6 +183,7 @@ struct TranscribeFileView: View {
   private var doneLayout: some View {
     GeometryReader { proxy in
       let headerFixed = Self.doneHeaderIsFixed(availableHeight: proxy.size.height)
+      let slim = Self.doneUsesSlimActions(availableHeight: proxy.size.height)
       VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
         if headerFixed {
           doneFixedTop
@@ -185,10 +194,16 @@ struct TranscribeFileView: View {
               doneFixedTop
             }
             doneDocument
+            // Short window: New transcription and the "Dictation still uses" line (#5414)
+            // scroll after the document. The main actions stay pinned below, slim, so a long transcript
+            // never hides them. The scroll opens at the top, so every notice is seen.
+            if slim {
+              doneDictationTail
+            }
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        doneActions
+        doneActions(slim: slim)
       }
       .padding(.top, SettingsLayout.contentTop)
       .padding(.horizontal, SettingsLayout.contentH)
@@ -209,6 +224,14 @@ struct TranscribeFileView: View {
   /// the pinned footer). Pure, so `TranscribeFileDoneLayoutTests` can pin the threshold.
   nonisolated static func doneHeaderIsFixed(availableHeight: CGFloat) -> Bool {
     availableHeight >= doneFixedHeaderMinimumHeight
+  }
+
+  /// Whether Done pins a slim action row (Copy everything, Save as and Share) at
+  /// `availableHeight`, with the "Dictation still uses" line and New transcription after the
+  /// document, instead of the full action box: exactly when the header scrolls too. Pure, so
+  /// `TranscribeFileDoneLayoutTests` can pin it.
+  nonisolated static func doneUsesSlimActions(availableHeight: CGFloat) -> Bool {
+    !doneHeaderIsFixed(availableHeight: availableHeight)
   }
 
   /// Whether the privacy bar is pinned to the window's bottom edge rather than following
@@ -584,14 +607,10 @@ struct TranscribeFileView: View {
           Divider()
           featureTile(
             "bolt",
+            Self.speechModelsTileTitle,
             String(
-              localized: "Two transcription engines",
-              comment: "Transcribe a File, Upload step: a feature tile's title."),
-            String(
-              localized: "Fast, or All Languages.",
-              comment:
-                "Transcribe a File, Upload step: a feature tile's detail. Fast and All Languages are the two engines' names."
-            ))
+              localized: "Choose one for each file.",
+              comment: "Transcribe a File, Upload step: the tile's detail."))
         }
         Divider()
         HStack(spacing: 0) {
@@ -618,6 +637,13 @@ struct TranscribeFileView: View {
       }
       .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  /// #5414: the speech models tile's title.
+  static var speechModelsTileTitle: String {
+    String(
+      localized: "Four speech models",
+      comment: "Transcribe a File, Upload step: a feature tile's title.")
   }
 
   private func featureTile(_ icon: String, _ title: String, _ detail: String) -> some View {
@@ -714,7 +740,7 @@ struct TranscribeFileView: View {
           localized: "Audio found", comment: "Transcribe a File: a check under the chosen file.")
       )
       .frame(maxWidth: .infinity, alignment: .leading)
-      check(coordinator.readyInText(backend: settings.selectedBackend))
+      check(coordinator.readyInText(model: coordinator.fileSpeech.model))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.horizontal, 14)
@@ -746,88 +772,188 @@ struct TranscribeFileView: View {
 
   // MARK: - 2. Transcription
 
+  /// #5414: the speech model and language for THIS file. Every choice here goes to the
+  /// coordinator's `fileSpeech`; dictation's model and language are never written. Approved
+  /// screen: `other/final/app.js` (`filePage` step 2).
   @ViewBuilder
   private var transcriptionStep: some View {
-    stepHeading(
-      String(
-        localized: "Select transcription engine",
-        comment: "Transcribe a File, Transcription step: heading."))
-    // #2772 §3.2. There is ONE transcription engine slot and `EngineCoordinator` owns
-    // exactly one live target, so this choice is shared with dictation rather than
-    // per-import — unlike the polisher on the next step, which is not. Shipped #2648
-    // changed the dictation engine from here with no indication at all; saying so is the
-    // fix, not hiding it. Always visible, above the cards, because it has to be readable
-    // BEFORE the click it describes.
-    Text("This choice also changes the transcription engine used for dictation.")
+    let facts = fileModelFacts
+    VStack(alignment: .leading, spacing: 4) {
+      stepHeading(TranscribeFileModelStep.heading)
+      Text(
+        verbatim: TranscribeFileModelStep.onlyThisFile(dictation: facts.name(facts.dictationModel))
+      )
       .font(.stHelper)
       .foregroundStyle(Color.stTextSecondary)
       .fixedSize(horizontal: false, vertical: true)
-    HStack(alignment: .top, spacing: 14) {
-      engineCard(
-        backend: .parakeet, title: WorkingPageModel.engineName(.parakeet),
-        icon: "bolt.fill", recommended: recommendedSpeech == .parakeet,
-        blurb: String(
-          localized: "Best for everyday English and European recordings.",
-          comment: "Transcribe a File, Transcription step: the Fast engine's card."),
-        specs: [
-          (Self.specModel, modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
-          (
-            Self.specLanguages,
-            String(
-              localized: "25 European",
-              comment:
-                "Transcribe a File, Transcription step: the Fast engine's languages: 25 European languages."
-            )
-          ),
-          (
-            Self.specHourOfAudio,
-            String(
-              localized: "About 7 seconds",
-              comment:
-                "Transcribe a File, Transcription step: how long the Fast engine takes for an hour of audio."
-            )
-          ),
-          (Self.specRunsOn, Self.runsOnNeuralEngine),
-        ])
-      engineCard(
-        backend: .whisper, title: WorkingPageModel.engineName(.whisper),
-        icon: "globe", recommended: recommendedSpeech == .whisper,
-        blurb: String(
-          localized: "Best for other languages or the toughest audio.",
-          comment: "Transcribe a File, Transcription step: the All Languages engine's card."),
-        specs: [
-          (Self.specModel, "Whisper Large v3 Turbo"),
-          (Self.specLanguages, "99+"),
-          (
-            Self.specHourOfAudio,
-            String(
-              localized: "About 2 minutes",
-              comment:
-                "Transcribe a File, Transcription step: how long the All Languages engine takes for an hour of audio."
-            )
-          ),
-          (Self.specRunsOn, Self.runsOnAppleGPU),
-        ])
     }
+    Group {
+      BrandedSection {
+        // The row's padding comes from `BrandedRow`, as on every Settings card.
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            notInSettingsMap: .transcribeFileWizard, icon: "globe",
+            resolvedTitle: TranscribeFileModelStep.languageTitle,
+            resolvedShort: TranscribeFileModelStep.languageShortLine,
+            resolvedHelp: TranscribeFileModelStep.languageHelp
+          ) {
+            Button {
+              showFileLanguageSheet = true
+            } label: {
+              EnviousButtonLabel(
+                verbatim: TranscribeFileModelStep.languageButtonText(facts.choice), size: .medium,
+                systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+            }
+            .settingsButton(
+              .quiet, shape: .roundedRect, size: .medium,
+              isEnabled: coordinator.canChangeFileSpeech
+            )
+            .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
+            .accessibilityValue(
+              Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
+          }
+        }
+      }
+      BrandedSection {
+        SpeechModelPickTable(
+          items: TranscribeFileModelStep.items(facts), actions: fileModelActions(facts),
+          time: TranscribeFileModelStep.time(facts))
+      }
+    }
+    // Only the page and its step bar are Settings search places: the list registers no place
+    // (no `mapID`) and the language row is exempt.
+    // `initial`: a download may land while another step or page is on screen.
+    .onChange(of: fileModelReadySet(facts), initial: true) { _, ready in
+      if let pick = coordinator.downloadPick, ready.contains(pick) {
+        coordinator.noteModelInstalled(pick)
+      }
+    }
+    .sheet(isPresented: $showFileLanguageSheet) { fileLanguageSheet }
+    .confirmationDialog(
+      Text(verbatim: fileModelDialog?.title ?? ""),
+      isPresented: Binding(
+        get: { fileModelDialog != nil }, set: { if !$0 { fileModelDialog = nil } }),
+      presenting: fileModelDialog
+    ) { dialog in
+      Button(dialog.accept) { runFileModelStep(dialog.acceptStep) }
+      Button(dialog.other) { runFileModelStep(dialog.otherStep) }
+    } message: { dialog in
+      Text(verbatim: dialog.message)
+    }
+    let footer = TranscribeFileModelStep.footer(facts)
     actionRow(
-      note: String(
-        localized: "Both engines run entirely on this Mac.",
-        comment: "Transcribe a File, Transcription step: the note beside Continue."),
-      forwardTitle: Self.continueTitle,
-      forward: { coordinator.advance() })
+      note: footer.text, forwardTitle: Self.continueTitle, forwardEnabled: facts.canContinue,
+      forward: {
+        guard fileModelFacts.canContinue else { return }
+        coordinator.advance()
+      })
+  }
+
+  /// What the file's model list knows now: the live installs, the file's choice and dictation's
+  /// model. The model dictation uses counts as on this Mac while its install fact settles.
+  private var fileModelFacts: TranscribeFileModelStep.Facts {
+    let live = SpeechModelPage.liveInstalls(
+      library: library, whisper: setup.whisperSetup, delivery: modelDelivery,
+      freeBytes: SpeechModelPage.freeBytes())
+    let dictation = coordinator.dictationModelNow
+    let installs = TranscribeFileModelStep.installs(
+      live.installs, unknown: live.unknown, stillServes: live.stillServes, dictation: dictation)
+    return TranscribeFileModelStep.Facts(
+      rows: SpeechModelTable.rows(
+        parakeetModel: modelDelivery?.parakeetModelLabel ?? ParakeetModel.v3.displayName),
+      choice: coordinator.fileSpeech, dictationModel: dictation, installs: installs,
+      downloadPick: coordinator.downloadPick, downloadAnyway: coordinator.downloadPickAnyway,
+      audioSeconds: coordinator.file?.seconds ?? 0,
+      memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824)
+  }
+
+  /// The models on this Mac now, so a download from this list lands on the file when ready.
+  private func fileModelReadySet(_ facts: TranscribeFileModelStep.Facts) -> Set<SpeechModelID> {
+    Set(facts.rows.map(\.model).filter { facts.install($0) == .ready })
+  }
+
+  private func fileModelActions(_ facts: TranscribeFileModelStep.Facts) -> SpeechModelChoice.Actions
+  {
+    func press(_ action: SpeechModelChoice.Action) -> (SpeechModelID) -> Void {
+      { model in runFileModelStep(TranscribeFileModelStep.press(action, on: model, fileModelFacts))
+      }
+    }
+    return SpeechModelChoice.Actions(
+      use: press(.use), download: press(.download), pause: press(.pause), resume: press(.resume),
+      tryAgain: press(.tryAgain), remove: { _ in })
+  }
+
+  /// Acts on one press in the file's list. Downloads and pauses are the same library calls as
+  /// Settings; the model becomes the FILE's, never dictation's (no `useAfterDownload`).
+  private func runFileModelStep(_ step: TranscribeFileModelStep.Step) {
+    switch step {
+    case .ask(let dialog):
+      fileModelDialog = dialog
+    case .choose(let model):
+      coordinator.chooseFileModel(model)
+    case .chooseWithAutomatic(let model):
+      coordinator.useFileModelAnyway(model)
+    case .download(let model, let anyway):
+      coordinator.holdFileModelUntilDownloaded(model, anyway: anyway)
+      let library = library
+      Task { _ = await library?.requestDownload(model: model) }
+    case .pause(let model):
+      library?.cancelDownload(model: model)
+    case .retryLoad(let model):
+      SpeechModelPage.retryLoad(model, delivery: modelDelivery)
+    case .nothing:
+      break
+    }
+  }
+
+  /// "Language of this file": the dictation language window's groups, for the file's model,
+  /// acting on the file. A language the model does not know opens the "needs another model" box.
+  private var fileLanguageSheet: some View {
+    let facts = fileModelFacts
+    let models = DictationLanguageModels(
+      inUse: facts.choice.model,
+      installed: Set(facts.rows.map(\.model).filter { facts.install($0) == .ready }),
+      offered: facts.rows.map(\.model), name: facts.name)
+    return LanguageLockSheet(
+      models: models,
+      confirm: { prompt in
+        let entry = prompt.language
+        switch prompt.primary {
+        case .use(let model):
+          coordinator.chooseFileLanguage(
+            code: entry.lockCode, spelling: entry.spelling ?? .american)
+          coordinator.chooseFileModel(model)
+        case .seeModels:
+          // The file's language is set; the list then says which models know it.
+          coordinator.chooseFileLanguage(
+            code: entry.lockCode, spelling: entry.spelling ?? .american)
+        }
+      }
+    ) { query, dismiss, ask in
+      let choice = coordinator.fileSpeech
+      var content = LanguagePickerContent.dictation(
+        models: models, mode: choice.language, stored: choice.spelling, query: query,
+        recents: [],
+        select: { entry in
+          coordinator.chooseFileLanguage(
+            code: entry?.lockCode, spelling: entry?.spelling ?? .american)
+          dismiss()
+        },
+        askAnotherModel: ask)
+      content.title = TranscribeFileModelStep.languageTitle
+      let isAuto = choice.languageCode == nil
+      content.autoRow = LanguagePickerAutoRow(
+        isSelected: isAuto, subtitle: TranscribeFileModelStep.noLanguageSet
+      ) {
+        coordinator.chooseFileLanguage(code: nil)
+        dismiss()
+      }
+      return content
+    }
   }
 
   static var continueTitle: String {
     String(localized: "Continue", comment: "Transcribe a File: button that goes to the next step.")
-  }
-
-  /// The speech engine and polish provider the Setup recommender names (#4528 B3), so the badges
-  /// here agree with Settings and Setup for the same inputs. A badge only; the import's own
-  /// processing choices are never replaced by advice.
-  private var recommendedSpeech: ASRBackendType {
-    SetupAdvice.recommendation(
-      languageMode: settings.languageMode, capabilities: LanguageLockOptions.speechCapabilities
-    ).speech
   }
 
   private var recommendedPolishProvider: LLMProvider {
@@ -837,101 +963,10 @@ struct TranscribeFileView: View {
   static var recommendedBadge: String {
     String(localized: "Recommended", comment: "Transcribe a File: badge on the recommended engine.")
   }
-  static var specModel: String {
-    String(
-      localized: "Model",
-      comment: "Transcribe a File, Transcription step: a row label in an engine card's spec table.")
-  }
-  static var specLanguages: String {
-    String(
-      localized: "Languages",
-      comment: "Transcribe a File, Transcription step: a row label in an engine card's spec table.")
-  }
-  static var specHourOfAudio: String {
-    String(
-      localized: "An hour of audio",
-      comment:
-        "Transcribe a File, Transcription step: a row label in an engine card's spec table. How long an hour of audio takes."
-    )
-  }
   static var specRunsOn: String {
     String(
       localized: "Runs on",
       comment: "Transcribe a File, Transcription step: a row label in an engine card's spec table.")
-  }
-  static var runsOnNeuralEngine: String {
-    String(
-      localized: "This Mac · Neural Engine",
-      comment: "Transcribe a File: where the Fast engine runs. Neural Engine is Apple's chip name.")
-  }
-  static var runsOnAppleGPU: String {
-    String(
-      localized: "This Mac · Apple GPU",
-      comment: "Transcribe a File: where the All Languages engine runs.")
-  }
-
-  private func engineCard(
-    backend: ASRBackendType, title: String, icon: String, recommended: Bool, blurb: String,
-    specs: [(String, String)]
-  ) -> some View {
-    // **Writes the app's own setting.** `EngineCoordinator` watches it and does
-    // the switch, including loading the model, so picking here is a real pick
-    // rather than a highlighted card.
-    let selected = settings.selectedBackend == backend
-    return Button {
-      settings.selectedBackend = backend
-    } label: {
-      VStack(alignment: .leading, spacing: 10) {
-        // The design's header is one row: icon, title, badge, check. At two columns in the
-        // minimum window that row is wider than the card, and with the badge held whole the
-        // title was the flexible thing left, so "Fast" rendered as four stacked letters
-        // (photographed in `docs/feature-requests/2772-uat-evidence/`). `ViewThatFits`
-        // keeps the design's row wherever it fits and drops the badge under the title
-        // where it does not, which is where the polish card already puts it.
-        let check = Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-          .foregroundStyle(selected ? Color.stAccent : Color.stTextSecondary)
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 8) {
-            Image(systemName: icon).foregroundStyle(Color.stAccent)
-            Text(title).font(.stRowTitle).lineLimit(1).fixedSize()
-            if recommended { Self.wizardBadge(Self.recommendedBadge) }
-            Spacer(minLength: 8)
-            check
-          }
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-              Image(systemName: icon).foregroundStyle(Color.stAccent)
-              Text(title).font(.stRowTitle).lineLimit(1).fixedSize()
-              Spacer(minLength: 8)
-              check
-            }
-            if recommended { Self.wizardBadge(Self.recommendedBadge) }
-          }
-        }
-        Text(blurb)
-          .foregroundStyle(Color.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        ForEach(specs, id: \.0) { spec in
-          Divider()
-          HStack {
-            Text(spec.0).foregroundStyle(Color.stTextSecondary)
-            Spacer()
-            Text(spec.1).font(.stRowLabel)
-          }
-        }
-      }
-      .padding(14)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
-          .strokeBorder(selected ? Color.stAccent : Color.stDivider)
-      )
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
   }
 
   /// Static and internal so `TranscribeFilePolishGridTests` can measure the one badge that
@@ -1332,7 +1367,8 @@ struct TranscribeFileView: View {
   private var visibleRejection: FileImportCoordinator.FileImportRejection? {
     guard case .rejected(let reason) = coordinator.state else { return nil }
     if reason == .engineRequiresExplicitRetry {
-      guard settings.selectedBackend == .parakeet else { return nil }
+      // Only a run on dictation's own engine meets this refusal, and only Parakeet's.
+      guard coordinator.fileSpeech.model == .parakeet else { return nil }
       if let modelDelivery, modelDelivery.parakeetAutomaticLoadStopPoint == nil { return nil }
     }
     return reason
@@ -1364,7 +1400,7 @@ struct TranscribeFileView: View {
                 String(
                   localized: "Audio found",
                   comment: "Transcribe a File: a check under the chosen file."))
-              check(coordinator.readyInText(backend: settings.selectedBackend))
+              check(coordinator.readyInText(model: coordinator.fileSpeech.model))
               if file.isSharedMediaCopy {
                 Text(
                   "History keeps the transcript. To play the recording there, locate the original."
@@ -1380,7 +1416,7 @@ struct TranscribeFileView: View {
         // The founder's lock decision, said BEFORE the user commits rather than
         // discovered when their keybind stops working.
         InsetNotice(
-          verbatim: coordinator.dictationPauseText(backend: settings.selectedBackend),
+          verbatim: coordinator.dictationPauseText(model: coordinator.fileSpeech.model),
           systemImage: "mic.slash", tint: .orange)
         // The words change with what the action IS. After a refusal the file is
         // still read and still in memory, so this is a retry, not a fresh start.
@@ -1435,45 +1471,32 @@ struct TranscribeFileView: View {
     }
   }
 
-  private var selectedEngineIcon: String {
-    switch settings.selectedBackend {
-    case .parakeet: "bolt.fill"
-    case .whisper: "globe"
-    }
-  }
-
-  private var selectedEngineRunsOn: String {
-    switch settings.selectedBackend {
-    case .parakeet: Self.runsOnNeuralEngine
-    case .whisper: Self.runsOnAppleGPU
-    }
-  }
+  /// The model this file runs on (or ran on), and its language, for the processing path.
+  private var pathSpeech: FileSpeechChoice { coordinator.runSpeech ?? coordinator.fileSpeech }
 
   /// The two engines this run will use, stacked in the order they run with an
   /// arrow between them. It answers "what is about to happen to my recording" in
   /// one glance.
   private var processingPath: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    let speech = pathSpeech
+    let row = fileModelFacts.row(speech.model)
+    return VStack(alignment: .leading, spacing: 8) {
       Text("YOUR PROCESSING PATH")
         .font(.stSectionHeader).tracking(0.6).foregroundStyle(Color.stAccent)
       pathCard(
         mark: {
-          Image(systemName: selectedEngineIcon)
+          Image(systemName: row.icon)
             .foregroundStyle(Color.stAccent)
         },
-        title: WorkingPageModel.engineName(settings.selectedBackend),
-        recommended: settings.selectedBackend == recommendedSpeech,
+        title: row.name,
+        recommended: false,
         blurb: String(
           localized: "Writes down what was said.",
           comment:
             "Transcribe a File, Review step: the transcription engine's card in the processing path."
         ),
-        rows: [
-          (
-            Self.specRunsOn,
-            selectedEngineRunsOn
-          )
-        ])
+        rows: [],
+        note: TranscribeFileModelStep.languageLine(speech))
       Image(systemName: "arrow.down")
         .foregroundStyle(Color.stTextSecondary)
         .frame(maxWidth: .infinity)
@@ -1519,7 +1542,8 @@ struct TranscribeFileView: View {
 
   private func pathCard(
     @ViewBuilder mark: () -> some View,
-    title: String, recommended: Bool, blurb: String, rows: [(String, String)]
+    title: String, recommended: Bool, blurb: String, rows: [(String, String)],
+    note: String? = nil
   ) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
@@ -1533,6 +1557,10 @@ struct TranscribeFileView: View {
         Divider()
         Text(row.0).foregroundStyle(Color.stTextSecondary)
         Text(row.1).font(.stRowLabel)
+      }
+      if let note {
+        Divider()
+        Text(verbatim: note).foregroundStyle(Color.stTextSecondary)
       }
     }
     .padding(14)
@@ -1564,7 +1592,8 @@ struct TranscribeFileView: View {
       state: coordinator.state, phase: coordinator.phase,
       speakerStepState: coordinator.speakerStepState,
       transcribingFraction: coordinator.transcribingFraction,
-      fileSeconds: coordinator.file?.seconds ?? 0)
+      fileSeconds: coordinator.file?.seconds ?? 0,
+      reportsProgress: pathSpeech.model.reportsTranscriptionProgress)
     {
       BrandedSection {
         TranscribeFileWorkingCard(
@@ -1600,18 +1629,16 @@ struct TranscribeFileView: View {
       sectionsDone = done
       sectionsTotal = total
     }
-    // Before the run freezes its configuration (the engine switch or warm-up after Start
-    // can take a while) the page shows what Review chose, read from the same settings the
-    // freeze reads (`FileImportSettingsFreeze.snapshot`). Cloud review, #2918.
-    let engine = coordinator.runConfiguration?.backendType ?? settings.selectedBackend
+    // #5414: the file's own model: the run's once it froze, else the one Review showed.
+    let model = pathSpeech.model
     return WorkingPageModel.make(
       fileName: coordinator.file?.name ?? "",
       fileSeconds: coordinator.file?.seconds ?? 0,
-      engine: engine,
+      model: model,
       polisher: coordinator.runConfiguration?.polishProvider
         ?? settings.effectiveFileImportLLMProvider,
       // The estimate is per engine since #2927; the Working page's is for the engine it names.
-      estimate: coordinator.estimateText(backend: engine),
+      estimate: coordinator.estimateText(model: model),
       transcribingFraction: coordinator.transcribingFraction,
       transcriptLanded: coordinator.hasDocument,
       speakersFound: coordinator.speakersFoundForDisplay,
@@ -1637,6 +1664,10 @@ struct TranscribeFileView: View {
 
   /// "about 3 minutes left" for the active row once its pace has enough landings; nil before.
   private func remainingText(for model: WorkingStepModel) -> String? {
+    // #5414: a model with no progress says how long it usually takes for this file instead.
+    if let row = model.active, row.countsTime {
+      return coordinator.usualTranscriptionText(model: pathSpeech.model)
+    }
     guard let row = model.active, let units = paceUnits(for: model) else { return nil }
     switch row.kind {
     case .cleaning:
@@ -1949,136 +1980,235 @@ struct TranscribeFileView: View {
     }
   }
 
-  /// The action row and the save message: fixed under the document's scroll on Done.
+  /// "Dictation still uses Parakeet Ultra.", only when this file ran on another model.
+  private var doneDictationLine: String? {
+    guard let run = coordinator.runSpeech else { return nil }
+    let dictation = coordinator.dictationModelNow
+    guard run.model != dictation else { return nil }
+    return TranscribeFileModelStep.dictationStillUses(fileModelFacts.name(dictation))
+  }
+
+  /// How the Done buttons are drawn. `spread` and `wrapped` are the full action box (the last
+  /// button at the far edge, or wrapping). `slim` is the short window's pinned row: Copy,
+  /// Save as and Share with their words (New transcription scrolls after the transcript).
+  /// `slimIcons` is the same row when the words do not fit one row (a longer language): only
+  /// Copy keeps its words.
+  enum DoneButtonStyle { case spread, wrapped, slim, slimIcons }
+
+  /// An icon-only button face for Save as and Share in the slim row's fallback. The words stay the accessibility name and the
+  /// tooltip, so nothing is lost to VoiceOver or the pointer.
+  private func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
+    -> some View
+  {
+    HStack(spacing: 4) {
+      Image(systemName: image)
+      if chevron { Image(systemName: "chevron.down") }
+    }
+    .fontWeight(.semibold)
+    .modifier(
+      EnviousButtonFace(
+        emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
+    )
+    .accessibilityLabel(title)
+    .help(title)
+  }
+
+  /// Copy, Save as and Share, plus New transcription in the full action box, in the given style.
   @ViewBuilder
-  private var doneActions: some View {
-    BrandedSection {
-      HStack(spacing: 10) {
-        // **Offered only when there is something to hand over.** Stopping before
-        // the first words arrive lands on this step with an empty document, and
-        // Copy would then CLEAR the user's clipboard while Save wrote an empty
-        // file — both of which destroy something the user had, to give them
-        // nothing. Found enumerating (step, state) rather than by review.
-        // No trailing arrow on any of these: the arrow means "this moves you forward a
-        // step", and copying, saving and starting over do not. Titles relabel while Marked
-        // up is showing, disclosing that Copy/Save/Share hand over the CLEANED text instead
-        // (#2811 §2.1, generalized from the founder's existing export-substitution rule).
-        // Copied for two seconds after a press, then the label again (item 8). The revert
-        // is a task keyed on the press time, so a second press restarts the clock and
-        // leaving the step cancels it; New transcription clears it with the generation.
-        let copy = TranscribeFileExport.copyButtonPresentation(
-          label: coordinator.exportButtonLabels.copy, copiedAt: copiedAt, now: Date())
-        wizardPrimary(
-          copy.title, isEnabled: coordinator.hasDocument,
-          systemImage: copy.systemImage, showsArrow: false,
-          action: {
-            TranscribeFileExport.copy(coordinator.exportText)
-            copiedAt = Date()
-          }
+  private func doneButtons(style: DoneButtonStyle) -> some View {
+    // **Offered only when there is something to hand over.** Stopping before
+    // the first words arrive lands on this step with an empty document, and
+    // Copy would then CLEAR the user's clipboard while Save wrote an empty
+    // file — both of which destroy something the user had, to give them
+    // nothing. Found enumerating (step, state) rather than by review.
+    // No trailing arrow on any of these: the arrow means "this moves you forward a
+    // step", and copying, saving and starting over do not. Titles relabel while Marked
+    // up is showing, disclosing that Copy/Save/Share hand over the CLEANED text instead
+    // (#2811 §2.1, generalized from the founder's existing export-substitution rule).
+    // Copied for two seconds after a press, then the label again (item 8). The revert
+    // is a task keyed on the press time, so a second press restarts the clock and
+    // leaving the step cancels it; New transcription clears it with the generation.
+    let copy = TranscribeFileExport.copyButtonPresentation(
+      label: coordinator.exportButtonLabels.copy, copiedAt: copiedAt, now: Date())
+    wizardPrimary(
+      copy.title, isEnabled: coordinator.hasDocument,
+      systemImage: copy.systemImage, showsArrow: false,
+      action: {
+        TranscribeFileExport.copy(coordinator.exportText)
+        copiedAt = Date()
+      }
+    )
+    .task(id: copiedAt) {
+      guard copiedAt != nil else { return }
+      try? await Task.sleep(for: .seconds(TranscribeFileExport.copiedHoldSeconds))
+      guard !Task.isCancelled else { return }
+      copiedAt = nil
+    }
+    .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
+    let savePlainText = {
+      guard activePickerTask == nil else { return }
+      let originatingGeneration = coordinator.generation
+      let originatingPresentation = coordinator.wizardPresentationGeneration
+      activePickerTask = Task { @MainActor in
+        defer { activePickerTask = nil }
+        let outcome = await TranscribeFileExport.save(
+          suggestedName: coordinator.file?.name,
+          isEligible: {
+            coordinator.generation == originatingGeneration
+              && coordinator.wizardPresentationGeneration == originatingPresentation
+          },
+          text: { coordinator.exportText }
         )
-        .task(id: copiedAt) {
-          guard copiedAt != nil else { return }
-          try? await Task.sleep(for: .seconds(TranscribeFileExport.copiedHoldSeconds))
-          guard !Task.isCancelled else { return }
-          copiedAt = nil
+        guard !Task.isCancelled,
+          coordinator.generation == originatingGeneration,
+          coordinator.wizardPresentationGeneration == originatingPresentation
+        else { return }
+        switch outcome {
+        case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
+        case .failed(let error): coordinator.noteSaveFailed(error)
+        case nil: break
         }
-        .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
-        let savePlainText = {
-          guard activePickerTask == nil else { return }
-          let originatingGeneration = coordinator.generation
-          let originatingPresentation = coordinator.wizardPresentationGeneration
-          activePickerTask = Task { @MainActor in
-            defer { activePickerTask = nil }
-            let outcome = await TranscribeFileExport.save(
-              suggestedName: coordinator.file?.name,
-              isEligible: {
-                coordinator.generation == originatingGeneration
-                  && coordinator.wizardPresentationGeneration == originatingPresentation
-              },
-              text: { coordinator.exportText }
-            )
-            guard !Task.isCancelled,
-              coordinator.generation == originatingGeneration,
-              coordinator.wizardPresentationGeneration == originatingPresentation
-            else { return }
-            switch outcome {
-            case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
-            case .failed(let error): coordinator.noteSaveFailed(error)
-            case nil: break
-            }
+      }
+    }
+    let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
+    let subtitleCaps =
+      cachedSubtitleCaps?.key == subtitleCapKey
+      ? cachedSubtitleCaps!.capabilities : .unavailable
+    let showOriginalSubtitleHint =
+      cachedSubtitleCaps?.key == subtitleCapKey
+      && (cachedSubtitleCaps?.originalFallbackAvailable ?? false)
+    Menu {
+      Button(
+        String(
+          localized: "Plain text (.txt)…",
+          comment: "Transcribe a File, Save menu: saves the transcript as a plain text file."
+        ),
+        action: savePlainText)
+      Divider()
+      Button(
+        String(
+          localized: "SRT (.srt)…",
+          comment: "Transcribe a File, Save menu: exports timed subtitles in SRT format."
+        )
+      ) {
+        TranscribeFileExport.saveSubtitles(
+          coordinator: coordinator, format: .srt, capabilities: subtitleCaps)
+      }
+      .disabled(!subtitleCaps.canExport)
+      Button(
+        String(
+          localized: "WebVTT (.vtt)…",
+          comment: "Transcribe a File, Save menu: exports timed subtitles in WebVTT format."
+        )
+      ) {
+        TranscribeFileExport.saveSubtitles(
+          coordinator: coordinator, format: .vtt, capabilities: subtitleCaps)
+      }
+      .disabled(!subtitleCaps.canExport)
+      if showOriginalSubtitleHint {
+        Divider()
+        Button(SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage) {}
+          .disabled(true)
+      }
+    } label: {
+      if style == .slimIcons {
+        doneIconLabel(
+          "square.and.arrow.down", title: coordinator.exportButtonLabels.save, chevron: true,
+          enabled: coordinator.hasDocument)
+      } else {
+        EnviousButtonLabel(
+          verbatim: coordinator.exportButtonLabels.save,
+          size: .medium,
+          systemImage: "square.and.arrow.down",
+          trailingSystemImage: "chevron.down"
+        )
+        .modifier(
+          EnviousButtonFace(
+            emphasis: .quiet, shape: .roundedRect, size: .medium,
+            paintsEnabled: coordinator.hasDocument)
+        )
+      }
+    }
+    .menuStyle(.button)
+    .menuIndicator(.hidden)
+    .buttonStyle(.plain)
+    .fixedSize()
+    .disabled(!coordinator.hasDocument)
+    // The icon-only row has no visible words, so the control itself carries its name.
+    .accessibilityLabel(coordinator.exportButtonLabels.save)
+    // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
+    // entirely. Anchored to its own frame so the macOS picker points at the button the
+    // user pressed rather than at the window corner.
+    shareButton(iconOnly: style == .slimIcons)
+    // The short window's pinned row ends at Share; New transcription scrolls after the
+    // transcript (`doneDictationTail`).
+    if style == .spread || style == .wrapped {
+      if style == .spread { Spacer(minLength: 12) }
+      newTranscriptionButton
+    }
+  }
+
+  /// New transcription, with its words.
+  private var newTranscriptionButton: some View {
+    wizardSecondary(
+      String(
+        localized: "New transcription",
+        comment: "Transcribe a File, Done step: button that clears this transcript and starts over."
+      ),
+      systemImage: "arrow.up"
+    ) {
+      coordinator.startOver()
+    }
+  }
+
+  /// What a short window shows after the document: the "Dictation still uses" line when there
+  /// is one, then New transcription with its words.
+  private var doneDictationTail: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let line = doneDictationLine {
+        Text(verbatim: line)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      newTranscriptionButton
+    }
+    .padding(.horizontal, SettingsLayout.rowPaddingH)
+  }
+
+  /// The action row and the save message: fixed under the document's scroll on Done. `slim` is
+  /// the short window's version: the save message above one row of buttons, with the
+  /// "Dictation still uses" line moved after the document (`doneDictationTail`).
+  @ViewBuilder
+  private func doneActions(slim: Bool) -> some View {
+    BrandedSection {
+      VStack(alignment: .leading, spacing: 8) {
+        if slim {
+          // Seen where the press happened: a message after a long transcript would be missed.
+          if let message = coordinator.saveMessage {
+            Text(message)
+              .font(.stHelper)
+              .foregroundStyle(Color.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
           }
-        }
-        let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
-        let subtitleCaps =
-          cachedSubtitleCaps?.key == subtitleCapKey
-          ? cachedSubtitleCaps!.capabilities : .unavailable
-        let showOriginalSubtitleHint =
-          cachedSubtitleCaps?.key == subtitleCapKey
-          && (cachedSubtitleCaps?.originalFallbackAvailable ?? false)
-        Menu {
-          Button(
-            String(
-              localized: "Plain text (.txt)…",
-              comment: "Transcribe a File, Save menu: saves the transcript as a plain text file."
-            ),
-            action: savePlainText)
-          Divider()
-          Button(
-            String(
-              localized: "SRT (.srt)…",
-              comment: "Transcribe a File, Save menu: exports timed subtitles in SRT format."
-            )
-          ) {
-            TranscribeFileExport.saveSubtitles(
-              coordinator: coordinator, format: .srt, capabilities: subtitleCaps)
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { doneButtons(style: .slim) }
+            HStack(spacing: 10) { doneButtons(style: .slimIcons) }
           }
-          .disabled(!subtitleCaps.canExport)
-          Button(
-            String(
-              localized: "WebVTT (.vtt)…",
-              comment: "Transcribe a File, Save menu: exports timed subtitles in WebVTT format."
-            )
-          ) {
-            TranscribeFileExport.saveSubtitles(
-              coordinator: coordinator, format: .vtt, capabilities: subtitleCaps)
+        } else {
+          // #5414: after a file ran on a model dictation does not use, say dictation did not
+          // change. Not shown when the file used dictation's own model.
+          if let line = doneDictationLine {
+            Text(verbatim: line)
+              .font(.stHelper)
+              .foregroundStyle(Color.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
           }
-          .disabled(!subtitleCaps.canExport)
-          if showOriginalSubtitleHint {
-            Divider()
-            Button(SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage) {}
-              .disabled(true)
+          // One row where it fits, else the buttons wrap: squeezed, their titles broke mid-word.
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { doneButtons(style: .spread) }
+            WrappingHStack(spacing: 10) { doneButtons(style: .wrapped) }
           }
-        } label: {
-          EnviousButtonLabel(
-            verbatim: coordinator.exportButtonLabels.save,
-            size: .medium,
-            systemImage: "square.and.arrow.down",
-            trailingSystemImage: "chevron.down"
-          )
-          .modifier(
-            EnviousButtonFace(
-              emphasis: .quiet, shape: .roundedRect, size: .medium,
-              paintsEnabled: coordinator.hasDocument)
-          )
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
-        .fixedSize()
-        .disabled(!coordinator.hasDocument)
-        // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
-        // entirely. Anchored to its own frame so the macOS picker points at the button the
-        // user pressed rather than at the window corner.
-        shareButton
-        Spacer(minLength: 12)
-        wizardSecondary(
-          String(
-            localized: "New transcription",
-            comment:
-              "Transcribe a File, Done step: button that clears this transcript and starts over."),
-          systemImage: "arrow.up"
-        ) {
-          coordinator.startOver()
         }
       }
       .padding(.horizontal, SettingsLayout.rowPaddingH)
@@ -2114,7 +2244,7 @@ struct TranscribeFileView: View {
     }
     // Sits directly under the buttons that produce it, and stays there, because
     // New transcription is one click away and it clears the document.
-    if let message = coordinator.saveMessage {
+    if !slim, let message = coordinator.saveMessage {
       Text(message).foregroundStyle(Color.stTextSecondary)
     }
   }
@@ -2171,8 +2301,49 @@ struct TranscribeFileView: View {
         chip(FileImportCoordinator.durationText(file.seconds))
       }
       savedToHistoryChip
+      speechModelChip
       polishedByChip
     }
+  }
+
+  /// #5414: the speech model that wrote THIS document, beside the polisher, so the two engines
+  /// read in the order they ran. Drawn as History names it (the waveform and the model's name,
+  /// VoiceOver "Speech engine: Cohere Large") in the "Polished by" chip's shape. Without it
+  /// the only model on Done was the "Dictation still uses Cohere Small" line, read as the
+  /// file's model (live review, 2026-12-17).
+  @ViewBuilder
+  private var speechModelChip: some View {
+    if let name = Self.speechModelName(coordinator) {
+      HStack(spacing: DesignSpacing.xs) {
+        Image(systemName: "waveform").accessibilityHidden(true)
+        Text(verbatim: name)
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 4)
+      .background(
+        RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35))
+      )
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(Self.speechModelSpoken(name))
+    }
+  }
+
+  /// The model's name from the run's frozen choice (`runSpeech`), never the file's list as it
+  /// stands now or dictation's model: a pick or a Settings change after the run, and Clean it
+  /// again, keep the model that wrote the words. The same names History gives a stored row
+  /// (`SpeechModelID.displayName`). Nil before any run, and nil with no words (a Stop before
+  /// the first words lands on Done with an empty document), so nothing is claimed.
+  static func speechModelName(_ coordinator: FileImportCoordinator) -> String? {
+    guard coordinator.hasDocument else { return nil }
+    return coordinator.runSpeech?.model.displayName
+  }
+
+  /// What VoiceOver reads for the chip: History's own words for the same fact.
+  static func speechModelSpoken(_ name: String) -> String {
+    String(
+      localized: "Speech engine: \(name)",
+      comment:
+        "History page header, VoiceOver: the speech engine that wrote the words. %@ is its name.")
   }
 
   /// The polisher, as a CHIP in the same right-hand run rather than on a second line.
@@ -2577,24 +2748,34 @@ struct TranscribeFileView: View {
   /// words" on, the original travels, which is the rule Copy and Save follow. Sharing the
   /// FILE would hand over the recording rather than the transcript, and the recording is the
   /// thing this feature exists to keep on the Mac.
-  private var shareButton: some View {
+  @ViewBuilder
+  private func shareButton(iconOnly: Bool = false) -> some View {
     ShareLink(item: coordinator.exportText) {
-      EnviousButtonLabel(
-        verbatim: coordinator.exportButtonLabels.share,
-        size: .medium,
-        systemImage: "square.and.arrow.up"
-      )
-      .modifier(
-        EnviousButtonFace(
-          emphasis: .quiet, shape: .roundedRect, size: .medium,
-          paintsEnabled: coordinator.hasDocument)
-      )
-      .disabled(!coordinator.hasDocument)
+      if iconOnly {
+        doneIconLabel(
+          "square.and.arrow.up", title: coordinator.exportButtonLabels.share,
+          enabled: coordinator.hasDocument
+        )
+        .disabled(!coordinator.hasDocument)
+      } else {
+        EnviousButtonLabel(
+          verbatim: coordinator.exportButtonLabels.share,
+          size: .medium,
+          systemImage: "square.and.arrow.up"
+        )
+        .modifier(
+          EnviousButtonFace(
+            emphasis: .quiet, shape: .roundedRect, size: .medium,
+            paintsEnabled: coordinator.hasDocument)
+        )
+        .disabled(!coordinator.hasDocument)
+      }
     }
     .buttonStyle(.plain)
     // Same rule as Copy and Save: nothing to hand over means no offer, rather than a sheet
     // that shares an empty string.
     .disabled(!coordinator.hasDocument || coordinator.exportText.isEmpty)
+    .accessibilityLabel(coordinator.exportButtonLabels.share)
   }
 
 }

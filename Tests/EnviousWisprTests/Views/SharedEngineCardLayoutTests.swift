@@ -65,8 +65,8 @@ struct SharedEnginePresentationWiringTests {
     }
   }
 
-  @Test("Reset belongs to Auto-detect and keeps its action, help and identity")
-  func resetBelongsToAutoDetect() throws {
+  @Test("Reset suggestions sits in the Language row's help and keeps its action (#5414)")
+  func resetSitsInTheLanguageHelp() throws {
     let tree = CachedSwiftParser.parse(source: try String(contentsOf: RepoRoot.sourceURL(
       "Sources/EnviousWisprAppKit/Views/Settings/SpeechEngineSettingsView.swift"), encoding: .utf8))
     let rows = ClipboardSettingsWiringTests.calls(named: "SettingsRow", in: tree)
@@ -75,13 +75,11 @@ struct SharedEnginePresentationWiringTests {
     }
     #expect(resetRows.count == 1)
     let row = try #require(resetRows.first)
-    #expect(ClipboardSettingsWiringTests.argument("map", of: row) == ".id(.autoDetectLanguage)")
-    #expect(row.tokens(viewMode: .sourceAccurate).contains { $0.text == "suggestionsHelp" })
-    #expect(row.tokens(viewMode: .sourceAccurate).contains { $0.text == "accessibilityLabel" })
-    let buttons = ClipboardSettingsWiringTests.calls(named: "Button", in: row)
-    #expect(buttons.count == 1)
-    #expect(buttons.first?.arguments.first?.expression.trimmedDescription == "SettingsItemCopy.Engine.resetSuggestions")
-    #expect(ClipboardSettingsWiringTests.calls(named: "SettingsInfoButton", in: row).isEmpty)
-    #expect(ClipboardSettingsWiringTests.argument("resolvedHelp", of: row)?.contains("Copy.suggestionsHelp") == true)
+    #expect(ClipboardSettingsWiringTests.argument("map", of: row) == ".id(.lockedLanguage)")
+    let reset = ClipboardSettingsWiringTests.calls(named: "Button", in: row).filter { button in
+      button.tokens(viewMode: .sourceAccurate).contains { $0.text == "resetAllChipState" }
+    }
+    #expect(reset.count == 1)
+    #expect(reset.first?.arguments.first?.expression.trimmedDescription == "row.resetSuggestionsTitle")
   }
 }

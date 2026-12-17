@@ -1,0 +1,111 @@
+{
+  "transcriptionEngine": {
+    "language": "pt",
+    "title": "Modelo de fala",
+    "words": [
+      "modelo de ditado",
+      "motor de transcrição"
+    ],
+    "phrases": [
+      "ver a lista de modelos de ditado"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "pt",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE no ditado",
+      "modelo mais rápido"
+    ],
+    "phrases": [
+      "usar Parakeet para ditar",
+      "escolher o modelo de ditado que usa o Apple Neural Engine",
+      "qual é o modelo mais rápido para ditado"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "pt",
+    "title": "Cohere Large",
+    "words": [
+      "precisão"
+    ],
+    "phrases": [
+      "modelo mais preciso para ditado",
+      "usar Cohere Large para ditar"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "pt",
+    "title": "Cohere Small",
+    "words": [
+      "menor modelo",
+      "menor download"
+    ],
+    "phrases": [
+      "como escolher Cohere Small para ditado",
+      "qual é o menor modelo de ditado"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "pt",
+    "title": "Whisper",
+    "words": [
+      "mais idiomas",
+      "99 idiomas"
+    ],
+    "phrases": [
+      "usar Whisper para ditar",
+      "qual modelo de ditado aceita mais idiomas"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "pt",
+    "title": "Fechar",
+    "words": [
+      "manter modelo de ditado"
+    ],
+    "phrases": [
+      "continuar com meu modelo de ditado atual",
+      "fechar a lista e manter o modelo de ditado atual"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "pt",
+    "title": "Remover um modelo",
+    "words": [
+      "apagar modelo",
+      "excluir modelo"
+    ],
+    "phrases": [
+      "como apagar um modelo de ditado",
+      "liberar espaço no Mac apagando um modelo de ditado"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "pt",
+    "title": "Ajustes do modelo de fala em uso",
+    "words": [
+      "opções do modelo ativo"
+    ],
+    "phrases": [
+      "mostrar as opções do modelo de ditado que estou usando"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "pt",
+    "title": "Idioma",
+    "words": [
+      "idioma fixo",
+      "fixar idioma",
+      "travar idioma",
+      "detecção de idioma",
+      "autodetectar",
+      "reconhecer idioma"
+    ],
+    "phrases": [
+      "usar sempre o mesmo idioma no ditado e na prévia",
+      "parar de tentar adivinhar o idioma que estou falando",
+      "detectar automaticamente o idioma que estou falando"
+    ]
+  }
+}

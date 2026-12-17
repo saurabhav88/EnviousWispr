@@ -32,6 +32,8 @@ final class SpeechModelLibrary {
 
   @ObservationIgnored private let modelDelivery: ModelDeliveryHome
   @ObservationIgnored private var whisper: WhisperParts?
+  /// #5414: the two Cohere models.
+  let cohere: CohereModels
 
   /// #4578: Parakeet's removal seams, assigned by the bootstrapper once the engines exist.
   /// `refusal` answers synchronously before any work (dictation, file import, benchmark,
@@ -45,13 +47,12 @@ final class SpeechModelLibrary {
   /// #4578: the outcome of the last Parakeet Remove pressed, nil after a success.
   private(set) var parakeetRemoveNotice: WhisperRemoveNotice?
   /// #4578: Parakeet bytes are on disk without an install (an interrupted removal), read after
-  /// each command and at launch. Settings offers to remove them.
+  /// each command, at launch and when Remove a model opens. Remove a model offers to delete them
+  /// ("Remove leftover files"); every Parakeet download from the model table is the explicit
+  /// install, so a recorded removal never leaves a refused Resume.
   private(set) var parakeetHasLeftovers = false
   /// #4578: Whisper's leftover bytes, the same fact for the dictation Whisper model.
   private(set) var whisperHasLeftovers = false
-  /// #4578: Parakeet is wanted (no removal recorded). After a removal only Set up model brings
-  /// it back: Resume and Retry refuse.
-  var parakeetInstallWanted: Bool { modelDelivery.parakeetUpgrade?.isInstallWanted ?? true }
 
   /// Parakeet's physical installation (owned Ultra or owned v3 admitted), nil until the first
   /// read settles. Runtime eligibility (rejection, spent budgets) is NOT part of it: retained
@@ -76,7 +77,18 @@ final class SpeechModelLibrary {
   @ObservationIgnored private var parakeetRead: Task<Void, Never>?
   /// Told when an installation fact changes (`EngineCoordinator.poke`), so its status and
   /// switch gate re-read without polling.
-  @ObservationIgnored var onInstallationChanged: (@MainActor () -> Void)?
+  @ObservationIgnored var onInstallationChanged: (@MainActor () -> Void)? {
+    didSet { cohere.onInstallationChanged = onInstallationChanged }
+  }
+  /// #5414: told when the person's Remove deleted a model, from any screen. A refused or failed
+  /// Remove says nothing.
+  @ObservationIgnored var onModelRemoved: (@MainActor (SpeechModelID) -> Void)? {
+    didSet { cohere.onModelRemoved = onModelRemoved }
+  }
+  /// #5414: told when the person pauses a model's download, from any screen. Whisper's download
+  /// request answers acceptance only, so this is how a held "Download & use" pick of it learns
+  /// that the download ended without the model (#5414 final review).
+  @ObservationIgnored var onPersonPausedDownload: (@MainActor (SpeechModelID) -> Void)?
 
   /// The physical Parakeet read; nil reads the owned Ultra and v3 handles (production). A test
   /// supplies a held read to drive overlapping readers and invalidation.
@@ -84,10 +96,18 @@ final class SpeechModelLibrary {
 
   init(
     modelDelivery: ModelDeliveryHome,
+    cohere: CohereModels? = nil,
     readParakeetForTesting: (@MainActor () async -> Bool)? = nil
   ) {
     self.modelDelivery = modelDelivery
+    self.cohere = cohere ?? CohereModels(delivery: modelDelivery)
     self.readParakeetOverride = readParakeetForTesting
+    // #5414: Cohere Remove refuses for the same users of the engine as Parakeet's. Two steps:
+    // `?.refusal() ?? .failed` would turn its "nothing refuses" (nil) into a refusal.
+    self.cohere.removalRefusal = { [weak self] in
+      guard let self else { return .failed }
+      return self.parakeetRemoval.refusal()
+    }
     // Re-read when Parakeet's delivery or usability may have changed (an admission, a
     // coordinator outcome); removal and install commands refresh on completion themselves.
     modelDelivery.addParakeetUsableObserver { [weak self] in self?.refreshParakeet() }
@@ -118,8 +138,18 @@ final class SpeechModelLibrary {
 
   /// The settled installation fact, or nil while unknown. Whisper's comes from its setup owner;
   /// a model mid-removal counts as not installed (no new dictation during a removal drain).
+  ///
+  /// For a family with several models: whether any of them is installed, nil while none is known
+  /// to be and one is still unknown.
   func installedSnapshot(_ engine: ASRBackendType) -> Bool? {
-    switch engine {
+    let answers = SpeechModelID.allCases.filter { $0.family == engine }
+      .map { installedSnapshot(model: $0) }
+    if answers.contains(true) { return true }
+    return answers.contains(nil) ? nil : false
+  }
+
+  func installedSnapshot(model: SpeechModelID) -> Bool? {
+    switch model {
     case .parakeet:
       // Like Whisper: no new job starts on a model being removed.
       if isRemovingParakeet { return false }
@@ -136,20 +166,29 @@ final class SpeechModelLibrary {
       case .ready: return true
       default: return false
       }
+    case .cohereLarge, .cohereSmall:
+      return cohere.installed(model)
     }
   }
 
   /// The installation fact, read fresh when the snapshot is unknown. Never guesses "missing"
   /// from an unknown answer: it awaits the read.
   func freshInstalled(_ engine: ASRBackendType) async -> Bool {
-    if let known = installedSnapshot(engine) { return known }
-    switch engine {
+    for model in SpeechModelID.allCases where model.family == engine {
+      if await freshInstalled(model: model) { return true }
+    }
+    return false
+  }
+
+  func freshInstalled(model: SpeechModelID) async -> Bool {
+    if let known = installedSnapshot(model: model) { return known }
+    switch model {
     case .parakeet:
       // Join the read in flight (never start a competing one); when a newer read replaced it,
       // wait for that one, until a current answer settles. Unknown never becomes false.
       if parakeetRead == nil { refreshParakeet() }
       while true {
-        if let known = installedSnapshot(.parakeet) { return known }
+        if let known = installedSnapshot(model: SpeechModelID.parakeet) { return known }
         guard let read = parakeetRead else {
           refreshParakeet()
           continue
@@ -158,7 +197,9 @@ final class SpeechModelLibrary {
       }
     case .whisper:
       await whisper?.setupService.forceDetectState()
-      return installedSnapshot(.whisper) ?? false
+      return installedSnapshot(model: SpeechModelID.whisper) ?? false
+    case .cohereLarge, .cohereSmall:
+      return await cohere.freshInstalled(model)
     }
   }
 
@@ -166,19 +207,27 @@ final class SpeechModelLibrary {
   /// installed when both settled answers are already known at emit time, or nil (the property is
   /// omitted, never guessed). Read at once, so the launch row keeps its timing.
   func launchInstalledLabel() -> String? {
-    guard let parakeet = installedSnapshot(.parakeet), let whisper = installedSnapshot(.whisper)
-    else { return nil }
-    return Self.launchLabel(parakeet: parakeet, whisper: whisper)
+    var installed: Set<SpeechModelID> = []
+    for model in SpeechModelID.allCases {
+      guard let answer = installedSnapshot(model: model) else { return nil }
+      if answer { installed.insert(model) }
+    }
+    return Self.launchLabel(installed)
   }
 
-  /// The closed `speech_models_installed` vocabulary.
-  nonisolated static func launchLabel(parakeet: Bool, whisper: Bool) -> String {
-    switch (parakeet, whisper) {
-    case (true, true): "both"
-    case (true, false): "parakeet"
-    case (false, true): "whisper"
-    case (false, false): "none"
-    }
+  /// The closed `speech_models_installed` vocabulary. The four values from before Cohere keep
+  /// their meaning when no Cohere model is installed; each installed Cohere model is added as
+  /// `+cohere-large` or `+cohere-small` (#5414).
+  nonisolated static func launchLabel(_ installed: Set<SpeechModelID>) -> String {
+    let base =
+      switch (installed.contains(.parakeet), installed.contains(.whisper)) {
+      case (true, true): "both"
+      case (true, false): "parakeet"
+      case (false, true): "whisper"
+      case (false, false): "none"
+      }
+    let cohere = SpeechModelID.allCases.filter { $0.family == .cohere && installed.contains($0) }
+    return ([base] + cohere.map(\.rawValue)).joined(separator: "+")
   }
 
   /// The set of engines installed now, each read fresh when unknown.
@@ -202,6 +251,14 @@ final class SpeechModelLibrary {
     let installed: Set<ASRBackendType> = await freshInstalled(requested) ? [requested] : []
     return SpeechJobAdmission.decide(job, requested: requested, installed: installed)
       == .use(requested)
+  }
+
+  /// The same decision for one model (#5414): a family with another size installed does not admit
+  /// a job that asks for this one.
+  func admits(_ job: SpeechJobAdmission.Job, model requested: SpeechModelID) async -> Bool {
+    let family = requested.family
+    let installed: Set<ASRBackendType> = await freshInstalled(model: requested) ? [family] : []
+    return SpeechJobAdmission.decide(job, requested: family, installed: installed) == .use(family)
   }
 
   /// Starts a Parakeet read. The launch migration of a donor copy is joined first, so an
@@ -239,9 +296,14 @@ final class SpeechModelLibrary {
 
   /// Whether this engine's delivery kill switch allows a download now, read fresh.
   func isDeliveryEnabled(_ engine: ASRBackendType) -> Bool {
-    switch engine {
+    isDeliveryEnabled(model: SpeechModelID.defaultModel(of: engine))
+  }
+
+  func isDeliveryEnabled(model: SpeechModelID) -> Bool {
+    switch model {
     case .parakeet: modelDelivery.parakeetHandle?.isEnabled() ?? false
     case .whisper: modelDelivery.whisperHandle?.isEnabled() ?? false
+    case .cohereLarge, .cohereSmall: cohere.isDeliveryEnabled(model)
     }
   }
 
@@ -250,7 +312,11 @@ final class SpeechModelLibrary {
   /// Starts this engine's download through the same door Settings uses. Parakeet answers once
   /// the attempt ended; Whisper's task answers acceptance only.
   func requestDownload(_ engine: ASRBackendType) async -> DownloadRequest {
-    switch engine {
+    await requestDownload(model: SpeechModelID.defaultModel(of: engine))
+  }
+
+  func requestDownload(model: SpeechModelID) async -> DownloadRequest {
+    switch model {
     case .parakeet:
       // #4578: Setup's choice is the person's explicit install (it also undoes a removal).
       guard let attempt = installParakeet() else { return .refused }
@@ -261,14 +327,22 @@ final class SpeechModelLibrary {
     case .whisper:
       guard let setupService = whisper?.setupService else { return .refused }
       return await setupService.downloadModel().value ? .accepted : .refused
+    case .cohereLarge, .cohereSmall:
+      return await cohere.download(model)
     }
   }
 
   func cancelDownload(_ engine: ASRBackendType) {
-    switch engine {
+    cancelDownload(model: SpeechModelID.defaultModel(of: engine))
+  }
+
+  func cancelDownload(model: SpeechModelID) {
+    switch model {
     case .parakeet: modelDelivery.cancelParakeetDownload()
     case .whisper: whisper?.setupService.cancelDownload()
+    case .cohereLarge, .cohereSmall: cohere.cancelDownload(model)
     }
+    onPersonPausedDownload?(model)
   }
 
   // MARK: - Parakeet commands
@@ -313,6 +387,7 @@ final class SpeechModelLibrary {
       }
       var removed = false
       if case .completed(let done) = outcome { removed = done }
+      if removed { self.onModelRemoved?(.parakeet) }
       self.parakeetHasLeftovers = await self.modelDelivery.parakeetHasLeftovers()
       self.isRemovingParakeet = false
       self.parakeetRemoveNotice = removed ? nil : .failed
@@ -345,11 +420,20 @@ final class SpeechModelLibrary {
     return removed
   }
 
-  /// #4578: reads whether either engine's bytes remain without an install (launch, and each
-  /// time a Settings engine row's install line changes).
+  /// #4578: reads whether any model's bytes remain without an install (launch, and each time
+  /// Remove a model opens).
   func refreshLeftovers() async {
     parakeetHasLeftovers = await modelDelivery.parakeetHasLeftovers()
     whisperHasLeftovers = await modelDelivery.whisperHasLeftovers()
+    await cohere.refreshLeftovers()
+  }
+
+  /// The models whose files remain on this Mac without an install, as last read.
+  var leftovers: Set<SpeechModelID> {
+    var models = cohere.leftovers
+    if parakeetHasLeftovers { models.insert(.parakeet) }
+    if whisperHasLeftovers { models.insert(.whisper) }
+    return models
   }
 
   /// The Whisper setup service's Remove action over `library`, held weakly. nil is success, so a
@@ -373,6 +457,7 @@ final class SpeechModelLibrary {
     await handle.cancelActiveFetch()
     await whisper.removal.unloadForRemoval()
     let removed = await handle.remove()
+    if removed { onModelRemoved?(.whisper) }
     await whisper.removal.finishRemoval()
     whisperHasLeftovers = await modelDelivery.whisperHasLeftovers()
     return removed ? nil : .failed

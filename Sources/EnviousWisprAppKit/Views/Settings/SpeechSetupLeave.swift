@@ -33,33 +33,34 @@ enum SpeechSetupScope: Equatable, CaseIterable {
   }
 }
 
-/// One pending speech-engine leave question.
+/// One pending speech-engine leave question. #5414: about one of the four models, so Cohere
+/// Large and Cohere Small are told apart.
 struct SpeechSetupLeaveRequest: Equatable {
   var intent: SettingsNavigationIntent
   let scope: SpeechSetupScope
-  /// The picked engine that is not downloaded.
-  let engine: ASRBackendType
+  /// The picked model that is not downloaded.
+  let engine: SpeechModelID
   /// Its download is under way: a notice, nothing to set up.
   let downloading: Bool
-  /// The engine picked when this visit began, offered only when it differs and is downloaded.
-  let goBack: ASRBackendType?
+  /// The model picked when this visit began, offered only when it differs and is downloaded.
+  let goBack: SpeechModelID?
 }
 
 /// The facts a question is judged on, read live by the window each time.
 struct SpeechSetupFacts {
-  /// The picked engine of each scope.
-  let picked: (SpeechSetupScope) -> ASRBackendType
+  /// The picked model of each scope.
+  let picked: (SpeechSetupScope) -> SpeechModelID
   /// Installed, missing, or nil while unknown (unknown never asks).
-  let installed: (ASRBackendType) -> Bool?
-  /// A download of this engine is under way.
-  let downloading: (ASRBackendType) -> Bool
+  let installed: (SpeechModelID) -> Bool?
+  /// A download of this model is under way.
+  let downloading: (SpeechModelID) -> Bool
 }
 
 enum SpeechSetupLeaveGuard {
   /// The question to ask before `intent` leaves `scope`'s place, or nil to go.
   static func request(
     for intent: SettingsNavigationIntent, from state: SettingsNavigationState,
-    scope: SpeechSetupScope, facts: SpeechSetupFacts, previous: ASRBackendType?
+    scope: SpeechSetupScope, facts: SpeechSetupFacts, previous: SpeechModelID?
   ) -> SpeechSetupLeaveRequest? {
     guard scope.contains(state) else { return nil }
     var projected = state
@@ -76,11 +77,11 @@ enum SpeechSetupLeaveGuard {
 
   enum Outcome: Equatable {
     case stay
-    /// Stay and start this engine's Set up model.
-    case setUp(ASRBackendType)
+    /// Stay and start this model's download.
+    case setUp(SpeechModelID)
     case navigate(SettingsNavigationIntent)
-    /// Pick the engine again, then go.
-    case restore(ASRBackendType, then: SettingsNavigationIntent)
+    /// Pick the model again, then go.
+    case restore(SpeechModelID, then: SettingsNavigationIntent)
   }
 
   /// The answer a press gives. Escape presses the card's safe button, which here is "Set up
@@ -95,7 +96,7 @@ enum SpeechSetupLeaveGuard {
   /// person go where they asked, and a changed question makes the answer do nothing.
   static func resolve(
     _ action: PolishSetupLeaveAction, request: SpeechSetupLeaveRequest, facts: SpeechSetupFacts,
-    previous: ASRBackendType?
+    previous: SpeechModelID?
   ) -> Outcome {
     let live = Self.request(
       for: request.intent, from: request.scope.guardedState, scope: request.scope, facts: facts,
@@ -113,9 +114,12 @@ enum SpeechSetupLeaveGuard {
     case .finishSetup: return .setUp(request.engine)
     case .openSystemSettings, .goBack: return .stay
     case .goBackToEngine(let engine):
-      // Only while it is still offered: different from the pick, and downloaded right now.
-      guard live.goBack == engine else { return .stay }
-      return .restore(engine, then: request.intent)
+      // Only while it is still offered: different from the pick, and downloaded right now. The
+      // button names the engine family; the offer names the exact model.
+      guard let model = live.goBack, model.family == engine, model == request.goBack else {
+        return .stay
+      }
+      return .restore(model, then: request.intent)
     case .leaveAnyway, .ok: return .navigate(request.intent)
     }
   }
@@ -140,7 +144,7 @@ enum SpeechSetupLeaveGuard {
       buttons.append(
         PolishSetupLeaveButton(
           title: PolishSetupLeaveDialogContent.Copy.goBack(goBack.displayName), role: .plain,
-          action: .goBackToEngine(goBack)))
+          action: .goBackToEngine(goBack.family)))
     }
     buttons.append(
       PolishSetupLeaveButton(

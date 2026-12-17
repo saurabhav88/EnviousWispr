@@ -1,0 +1,102 @@
+{
+  "transcriptionEngine": {
+    "language": "el",
+    "title": "Μοντέλο ομιλίας",
+    "words": [
+      "αναγνώριση ομιλίας",
+      "μηχανή μεταγραφής"
+    ],
+    "phrases": [
+      "πού βλέπω όλα τα διαθέσιμα μοντέλα υπαγόρευσης"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "el",
+    "title": "Parakeet Ultra",
+    "words": [
+      "γρηγορότερο μοντέλο",
+      "ANE"
+    ],
+    "phrases": [
+      "θέλω Parakeet για την υπαγόρευση",
+      "ποιο είναι το πιο γρήγορο μοντέλο υπαγόρευσης",
+      "ποιο μοντέλο υπαγόρευσης χρησιμοποιεί το Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "el",
+    "title": "Cohere Large",
+    "words": [
+      "ακρίβεια"
+    ],
+    "phrases": [
+      "το πιο ακριβές μοντέλο για υπαγόρευση",
+      "επιλογή Cohere Large για υπαγόρευση"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "el",
+    "title": "Cohere Small",
+    "words": [
+      "μικρότερο μοντέλο"
+    ],
+    "phrases": [
+      "πώς να επιλέξω το Cohere Small για υπαγόρευση",
+      "ποιο μοντέλο υπαγόρευσης έχει το μικρότερο αρχείο για λήψη"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "el",
+    "title": "Whisper",
+    "words": [
+      "99 γλώσσες"
+    ],
+    "phrases": [
+      "θέλω Whisper για την υπαγόρευση",
+      "ποιο μοντέλο υπαγόρευσης υποστηρίζει τις περισσότερες γλώσσες"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "el",
+    "title": "Κλείσιμο",
+    "words": [
+      "διατήρηση μοντέλου ομιλίας"
+    ],
+    "phrases": [
+      "κράτα το μοντέλο υπαγόρευσης που έχω τώρα"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "el",
+    "title": "Αφαίρεση μοντέλου",
+    "words": [
+      "διαγραφή μοντέλου"
+    ],
+    "phrases": [
+      "πώς διαγράφω ένα μοντέλο υπαγόρευσης από το Mac"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "el",
+    "title": "Ρυθμίσεις τρέχοντος μοντέλου ομιλίας",
+    "words": [],
+    "phrases": [
+      "δείξε τις ρυθμίσεις του μοντέλου υπαγόρευσης που χρησιμοποιώ τώρα"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "el",
+    "title": "Γλώσσα",
+    "words": [
+      "σταθερή γλώσσα",
+      "κλείδωμα γλώσσας",
+      "ανίχνευση γλώσσας",
+      "αυτόματη αναγνώριση γλώσσας",
+      "autodetect"
+    ],
+    "phrases": [
+      "θέλω πάντα την ίδια γλώσσα στην υπαγόρευση και την προεπισκόπηση",
+      "να καταλαβαίνει μόνο του ποια γλώσσα μιλάω"
+    ]
+  }
+}

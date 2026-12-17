@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sign the published first-run Setup rules (#4528 plan §3.2). Needs the `cryptography` package.
 
-  sign.py sign [FILE]          write FILE.sig (default: website/public/setup-rules.json)
+  sign.py sign [FILE]          write FILE.sig (default: website/public/setup-rules-2.json)
   sign.py public-key           print the public key (32 raw bytes, standard base64)
   sign.py verify KEY [FILE]    check FILE against FILE.sig with public key KEY (base64)
   sign.py same A B             require two files to be byte-identical (bundled vs website copy)
@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FILE = REPO_ROOT / "website/public/setup-rules.json"
+DEFAULT_FILE = REPO_ROOT / "website/public/setup-rules-2.json"
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "interop"
 KEY_ENV = "SETUP_RULES_SIGNING_KEY"
 

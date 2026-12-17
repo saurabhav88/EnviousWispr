@@ -331,7 +331,7 @@
    },
    "disposition": "mapped",
    "parent": "transcriptionEngine",
-   "target": "transcriptionEngine",
+   "target": "transcriptionEngine.fast",
    "fallbacks": [
     "transcriptionEngine"
    ],
@@ -339,7 +339,47 @@
    "seedParent": "transcriptionEngine",
    "description": {
     "kind": "static",
-    "english": "Pick this for everyday English and European dictation."
+    "english": "Fastest"
+   }
+  },
+  {
+   "id": "transcriptionEngine.cohereLarge",
+   "kind": "choice",
+   "destination": {
+    "page": "dictation",
+    "tab": "engine"
+   },
+   "disposition": "mapped",
+   "parent": "transcriptionEngine",
+   "target": "transcriptionEngine.cohereLarge",
+   "fallbacks": [
+    "transcriptionEngine"
+   ],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Most accurate"
+   }
+  },
+  {
+   "id": "transcriptionEngine.cohereSmall",
+   "kind": "choice",
+   "destination": {
+    "page": "dictation",
+    "tab": "engine"
+   },
+   "disposition": "mapped",
+   "parent": "transcriptionEngine",
+   "target": "transcriptionEngine.cohereSmall",
+   "fallbacks": [
+    "transcriptionEngine"
+   ],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Smallest"
    }
   },
   {
@@ -351,7 +391,7 @@
    },
    "disposition": "mapped",
    "parent": "transcriptionEngine",
-   "target": "transcriptionEngine",
+   "target": "transcriptionEngine.allLanguages",
    "fallbacks": [
     "transcriptionEngine"
    ],
@@ -359,7 +399,7 @@
    "seedParent": "transcriptionEngine",
    "description": {
     "kind": "static",
-    "english": "Pick this for other languages or the toughest audio."
+    "english": "Most languages"
    }
   },
   {
@@ -379,7 +419,7 @@
    "seedParent": "transcriptionEngine"
   },
   {
-   "id": "transcriptionEngine.recheckFast",
+   "id": "transcriptionEngine.removeModel",
    "kind": "action",
    "destination": {
     "page": "dictation",
@@ -387,172 +427,12 @@
    },
    "disposition": "mapped",
    "parent": "transcriptionEngine",
-   "target": "transcriptionEngine.recheckFast",
+   "target": "transcriptionEngine.removeModel",
    "fallbacks": [
     "transcriptionEngine"
    ],
    "dynamicTitle": false,
-   "seedParent": "transcriptionEngine"
-  },
-  {
-   "id": "fastModel.cancelDownload",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "fastModel.cancelDownload",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine"
-  },
-  {
-   "id": "fastModel.resume",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "transcriptionEngine",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine",
-   "description": {
-    "kind": "none",
-    "why": "setup status line"
-   }
-  },
-  {
-   "id": "fastModel.tryAgain",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "transcriptionEngine",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine",
-   "description": {
-    "kind": "none",
-    "why": "setup status line"
-   }
-  },
-  {
-   "id": "whisperModel.setUp",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "whisperModel.setUp",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine"
-  },
-  {
-   "id": "whisperModel.cancelDownload",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "whisperModel.cancelDownload",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine"
-  },
-  {
-   "id": "whisperModel.resume",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "whisperModel.resume",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine",
-   "description": {
-    "kind": "none",
-    "why": "setup status line"
-   }
-  },
-  {
-   "id": "whisperModel.remove",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "whisperModel.remove",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine"
-  },
-  {
-   "id": "whisperModel.recheck",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "whisperModel.recheck",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine"
-  },
-  {
-   "id": "whisperModel.tryAgain",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "transcriptionEngine",
-   "target": "whisperModel.tryAgain",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "transcriptionEngine",
-   "description": {
-    "kind": "none",
-    "why": "setup status line"
-   }
+   "seedParent": null
   },
   {
    "id": "currentEngineSection",
@@ -569,7 +449,7 @@
    "seedParent": null
   },
   {
-   "id": "autoDetectLanguage",
+   "id": "lockedLanguage",
    "kind": "setting",
    "destination": {
     "page": "dictation",
@@ -577,7 +457,7 @@
    },
    "disposition": "mapped",
    "parent": "currentEngineSection",
-   "target": "autoDetectLanguage",
+   "target": "lockedLanguage",
    "fallbacks": [
     "transcriptionEngine"
    ],
@@ -595,10 +475,9 @@
     "tab": "engine"
    },
    "disposition": "mapped",
-   "parent": "autoDetectLanguage",
-   "target": "autoDetectLanguage.resetSuggestions",
+   "parent": "lockedLanguage",
+   "target": "lockedLanguage",
    "fallbacks": [
-    "autoDetectLanguage",
     "transcriptionEngine"
    ],
    "dynamicTitle": false,
@@ -607,43 +486,6 @@
     "kind": "none",
     "why": "help text behind a question mark"
    }
-  },
-  {
-   "id": "lockedLanguage",
-   "kind": "setting",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "currentEngineSection",
-   "target": "lockedLanguage",
-   "fallbacks": [
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": true,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Choose the language for dictation and preview."
-   }
-  },
-  {
-   "id": "lockedLanguage.change",
-   "kind": "action",
-   "destination": {
-    "page": "dictation",
-    "tab": "engine"
-   },
-   "disposition": "mapped",
-   "parent": "lockedLanguage",
-   "target": "lockedLanguage.change",
-   "fallbacks": [
-    "lockedLanguage",
-    "transcriptionEngine"
-   ],
-   "dynamicTitle": false,
-   "seedParent": "lockedLanguage"
   },
   {
    "id": "fasterTranscription",
@@ -2764,7 +2606,7 @@
    "seedParent": null
   },
   {
-   "id": "meetingTranscriptEngine.whisper",
+   "id": "meetingTranscriptEngine.cohereLarge",
    "kind": "choice",
    "destination": {
     "page": "meetings",
@@ -2778,7 +2620,21 @@
    "seedParent": null
   },
   {
-   "id": "meetingTranscriptEngine.apple",
+   "id": "meetingTranscriptEngine.cohereSmall",
+   "kind": "choice",
+   "destination": {
+    "page": "meetings",
+    "tab": "models"
+   },
+   "disposition": "mapped",
+   "parent": "meetingTranscriptEngine",
+   "target": "meetingTranscriptEngine",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null
+  },
+  {
+   "id": "meetingTranscriptEngine.whisper",
    "kind": "choice",
    "destination": {
     "page": "meetings",

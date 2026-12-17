@@ -1,0 +1,104 @@
+{
+  "transcriptionEngine": {
+    "language": "sv",
+    "title": "Talmodell",
+    "words": [
+      "dikteringsmodell",
+      "transkriberingsmotor"
+    ],
+    "phrases": [
+      "visa alla talmodeller för diktering"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "sv",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE",
+      "snabbaste modellen"
+    ],
+    "phrases": [
+      "använd Parakeet när jag dikterar",
+      "välj dikteringsmodellen som använder Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "sv",
+    "title": "Cohere Large",
+    "words": [
+      "träffsäkerhet"
+    ],
+    "phrases": [
+      "mest träffsäkra modellen för diktering",
+      "använd Cohere Large för diktering"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "sv",
+    "title": "Cohere Small",
+    "words": [
+      "minsta modellen"
+    ],
+    "phrases": [
+      "välj Cohere Small för diktering",
+      "vilken dikteringsmodell tar minst plats"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "sv",
+    "title": "Whisper",
+    "words": [
+      "flest språk"
+    ],
+    "phrases": [
+      "använd Whisper när jag dikterar",
+      "vilken dikteringsmodell stöder flest språk"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "sv",
+    "title": "Stäng",
+    "words": [
+      "behåll dikteringsmodell"
+    ],
+    "phrases": [
+      "behåll modellen jag dikterar med nu"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "sv",
+    "title": "Ta bort en modell",
+    "words": [
+      "radera talmodell"
+    ],
+    "phrases": [
+      "hur tar jag bort en modell för diktering",
+      "frigör diskutrymme genom att ta bort en nedladdad talmodell"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "sv",
+    "title": "Inställningar för aktuell talmodell",
+    "words": [],
+    "phrases": [
+      "visa inställningarna för dikteringsmodellen jag använder nu"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "sv",
+    "title": "Språk",
+    "words": [
+      "dikteringsspråk",
+      "fast språk",
+      "låst språk",
+      "språkidentifiering",
+      "språkdetektering",
+      "autodetect"
+    ],
+    "phrases": [
+      "använd alltid samma språk för diktering och förhandsvisning",
+      "känn igen vilket språk jag pratar automatiskt",
+      "jag vill slippa välja dikteringsspråk själv"
+    ]
+  }
+}

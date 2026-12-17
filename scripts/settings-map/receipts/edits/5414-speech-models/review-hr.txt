@@ -1,0 +1,104 @@
+{
+  "transcriptionEngine": {
+    "language": "hr",
+    "title": "Model za diktiranje",
+    "words": [
+      "popis modela",
+      "mehanizam za transkripciju"
+    ],
+    "phrases": [
+      "prikaži sve modele za diktiranje"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "hr",
+    "title": "Parakeet Ultra",
+    "words": [
+      "ANE diktiranje",
+      "najbrži model"
+    ],
+    "phrases": [
+      "koristi Parakeet za diktiranje",
+      "odaberi model diktiranja koji koristi Apple Neural Engine"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "hr",
+    "title": "Cohere Large",
+    "words": [
+      "točnost"
+    ],
+    "phrases": [
+      "najtočniji model za diktiranje",
+      "odaberi Cohere Large za diktiranje"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "hr",
+    "title": "Cohere Small",
+    "words": [
+      "najmanji model"
+    ],
+    "phrases": [
+      "kako odabrati Cohere Small za diktiranje",
+      "koji je najmanji model za diktiranje"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "hr",
+    "title": "Whisper",
+    "words": [
+      "najviše jezika"
+    ],
+    "phrases": [
+      "koristi Whisper za diktiranje",
+      "koji model za diktiranje podržava najviše jezika"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "hr",
+    "title": "Zatvori",
+    "words": [
+      "zadrži model diktiranja"
+    ],
+    "phrases": [
+      "ostavi model diktiranja koji već koristim"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "hr",
+    "title": "Ukloni model",
+    "words": [
+      "brisanje modela"
+    ],
+    "phrases": [
+      "kako izbrisati model za diktiranje",
+      "oslobodi prostor brisanjem preuzetog modela za diktiranje"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "hr",
+    "title": "Postavke aktivnog modela diktiranja",
+    "words": [
+      "opcije trenutačnog modela"
+    ],
+    "phrases": [
+      "pokaži opcije modela koji sada koristim za diktiranje"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "hr",
+    "title": "Jezik",
+    "words": [
+      "fiksni jezik",
+      "zaključani jezik",
+      "autodetect",
+      "prepoznavanje jezika"
+    ],
+    "phrases": [
+      "uvijek koristi isti jezik za diktiranje i prikaz uživo",
+      "automatski prepoznaj kojim jezikom govorim",
+      "ne želim ručno birati jezik diktiranja"
+    ]
+  }
+}

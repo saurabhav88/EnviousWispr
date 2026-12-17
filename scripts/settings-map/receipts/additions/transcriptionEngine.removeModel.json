@@ -1,0 +1,314 @@
+{
+ "id": "transcriptionEngine.removeModel",
+ "blocks": {
+  "ar": {
+   "title": "إزالة نموذج",
+   "words": [
+    "حذف نموذج الإملاء"
+   ],
+   "phrases": [
+    "كيف أحذف نموذج التعرف على الكلام من الماك",
+    "أبغى أحذف نموذج إملاء نزّلته عشان أوفر مساحة"
+   ]
+  },
+  "bg": {
+   "title": "Премахване на модел",
+   "words": [
+    "изтриване на модел за диктовка"
+   ],
+   "phrases": [
+    "как да изтрия модел за диктовка",
+    "искам да освободя място, като изтрия изтеглен модел за диктовка"
+   ]
+  },
+  "cs": {
+   "title": "Odebrat model",
+   "words": [
+    "smazání modelu"
+   ],
+   "phrases": [
+    "jak smazat stažený model pro diktování",
+    "uvolnit místo na Macu smazáním modelu pro diktování"
+   ]
+  },
+  "da": {
+   "title": "Fjern en model",
+   "words": [
+    "slet dikteringsmodel"
+   ],
+   "phrases": [
+    "hvordan sletter jeg en model til talegenkendelse",
+    "frigør plads ved at slette en downloadet dikteringsmodel"
+   ]
+  },
+  "de": {
+   "words": [
+    "Modell löschen"
+   ],
+   "phrases": [
+    "lösche ein heruntergeladenes Diktiermodell von meinem Mac"
+   ]
+  },
+  "el": {
+   "title": "Αφαίρεση μοντέλου",
+   "words": [
+    "διαγραφή μοντέλου"
+   ],
+   "phrases": [
+    "πώς διαγράφω ένα μοντέλο υπαγόρευσης από το Mac"
+   ]
+  },
+  "en": {
+   "words": [
+    "delete model"
+   ],
+   "phrases": [
+    "how do I delete a dictation model",
+    "free up disk space by deleting a downloaded speech model"
+   ]
+  },
+  "es": {
+   "words": [
+    "borrar modelo de dictado",
+    "quitar modelo de voz"
+   ],
+   "phrases": [
+    "borra un modelo de dictado",
+    "liberar espacio borrando un modelo de dictado descargado"
+   ]
+  },
+  "et": {
+   "title": "Eemalda mudel",
+   "words": [
+    "mudeli kustutamine"
+   ],
+   "phrases": [
+    "kuidas kõnetuvastusmudelit kustutada",
+    "vabasta kettaruumi, kustutades allalaaditud dikteerimismudeli"
+   ]
+  },
+  "fi": {
+   "title": "Poista malli",
+   "words": [],
+   "phrases": [
+    "miten poistan sanelumallin",
+    "vapauta levytilaa poistamalla ladattu sanelumalli"
+   ]
+  },
+  "fr": {
+   "words": [
+    "effacer un modèle",
+    "désinstaller un modèle"
+   ],
+   "phrases": [
+    "supprimer un modèle de dictée téléchargé pour libérer de la place sur mon Mac"
+   ]
+  },
+  "hi": {
+   "title": "मॉडल हटाएँ",
+   "words": [
+    "मॉडल डिलीट",
+    "डाउनलोड किया मॉडल हटाएँ"
+   ],
+   "phrases": [
+    "बोलकर लिखने वाला मॉडल कैसे हटाएँ",
+    "मैक पर जगह खाली करने के लिए डाउनलोड किया हुआ स्पीच मॉडल हटाना है"
+   ]
+  },
+  "hr": {
+   "title": "Ukloni model",
+   "words": [
+    "brisanje modela"
+   ],
+   "phrases": [
+    "kako izbrisati model za diktiranje",
+    "oslobodi prostor brisanjem preuzetog modela za diktiranje"
+   ]
+  },
+  "hu": {
+   "title": "Modell eltávolítása",
+   "words": [
+    "diktálási modell törlése"
+   ],
+   "phrases": [
+    "hogyan törlök egy diktálási modellt",
+    "helyet szabadítanék fel egy letöltött diktálási modell törlésével"
+   ]
+  },
+  "it": {
+   "title": "Rimuovi un modello",
+   "words": [
+    "elimina modello",
+    "modelli scaricati"
+   ],
+   "phrases": [
+    "come cancello un modello per la dettatura",
+    "libera spazio sul Mac eliminando un modello di dettatura"
+   ]
+  },
+  "ja": {
+   "title": "モデルを削除",
+   "words": [],
+   "phrases": [
+    "音声認識モデルを消したい",
+    "ダウンロードした音声認識モデルを消してMacの空き容量を増やしたい"
+   ]
+  },
+  "ko": {
+   "title": "모델 삭제",
+   "words": [
+    "받아쓰기 모델 제거"
+   ],
+   "phrases": [
+    "다운로드한 음성 인식 모델 지우기",
+    "안 쓰는 받아쓰기 모델을 지워서 디스크 공간 확보하기"
+   ]
+  },
+  "lt": {
+   "title": "Pašalinti modelį",
+   "words": [
+    "modelio ištrynimas"
+   ],
+   "phrases": [
+    "kaip ištrinti kalbos atpažinimo modelį",
+    "atlaisvinti vietos diske ištrinant atsisiųstą diktavimo modelį"
+   ]
+  },
+  "lv": {
+   "title": "Noņemt modeli",
+   "words": [
+    "modeļa dzēšana"
+   ],
+   "phrases": [
+    "kā izdzēst runas atpazīšanas modeli",
+    "atbrīvot vietu diskā, izdzēšot lejupielādētu diktēšanas modeli"
+   ]
+  },
+  "mt": {
+   "title": "neħħi mudell",
+   "words": [
+    "ħassar mudell"
+   ],
+   "phrases": [
+    "kif inħassar mudell tad-dettatura",
+    "neħħi mudell tad-dettatura biex nagħmel spazju fuq il-Mac"
+   ]
+  },
+  "nl": {
+   "title": "Een model verwijderen",
+   "words": [
+    "model wissen"
+   ],
+   "phrases": [
+    "hoe verwijder ik een dicteermodel",
+    "maak schijfruimte vrij door een gedownload dicteermodel te wissen"
+   ]
+  },
+  "pl": {
+   "title": "Usuń model",
+   "words": [
+    "kasowanie modelu"
+   ],
+   "phrases": [
+    "jak skasować model rozpoznawania mowy",
+    "jak zwolnić miejsce na Macu usuwając pobrany model dyktowania"
+   ]
+  },
+  "pt": {
+   "title": "Remover um modelo",
+   "words": [
+    "apagar modelo",
+    "excluir modelo"
+   ],
+   "phrases": [
+    "como apagar um modelo de ditado",
+    "liberar espaço no Mac apagando um modelo de ditado"
+   ]
+  },
+  "ro": {
+   "title": "Elimină un model",
+   "words": [
+    "ștergere model de dictare"
+   ],
+   "phrases": [
+    "cum șterg un model de dictare",
+    "cum eliberez spațiu pe Mac ștergând un model de dictare descărcat"
+   ]
+  },
+  "ru": {
+   "title": "Удалить модель",
+   "words": [],
+   "phrases": [
+    "как удалить скачанную модель распознавания речи с Mac",
+    "освободить место, удалив модель диктовки"
+   ]
+  },
+  "sk": {
+   "title": "Odstrániť model",
+   "words": [
+    "vymazanie modelu"
+   ],
+   "phrases": [
+    "ako vymazať model na diktovanie",
+    "uvoľni miesto na disku vymazaním stiahnutého modelu na diktovanie"
+   ]
+  },
+  "sl": {
+   "title": "Odstrani model",
+   "words": [
+    "brisanje govornega modela"
+   ],
+   "phrases": [
+    "kako z Maca izbrišem preneseni model za narekovanje",
+    "sprosti prostor na disku z odstranitvijo modela za narekovanje"
+   ]
+  },
+  "sv": {
+   "title": "Ta bort en modell",
+   "words": [
+    "radera talmodell"
+   ],
+   "phrases": [
+    "hur tar jag bort en modell för diktering",
+    "frigör diskutrymme genom att ta bort en nedladdad talmodell"
+   ]
+  },
+  "tr": {
+   "title": "Model kaldır",
+   "words": [
+    "dikte modeli silme"
+   ],
+   "phrases": [
+    "indirdiğim dikte modelini nasıl silerim",
+    "yer açmak için kullanmadığım dikte modelini sil"
+   ]
+  },
+  "uk": {
+   "title": "Видалити модель",
+   "words": [],
+   "phrases": [
+    "як прибрати завантажену модель диктування з Mac",
+    "звільнити місце на диску, видаливши модель диктування"
+   ]
+  },
+  "vi": {
+   "title": "Xóa mô hình",
+   "words": [
+    "gỡ mô hình nhận dạng giọng nói"
+   ],
+   "phrases": [
+    "làm sao xóa mô hình nhận dạng giọng nói đã tải về",
+    "xóa mô hình nhập giọng nói để giải phóng dung lượng"
+   ]
+  },
+  "zh": {
+   "title": "删除模型",
+   "words": [
+    "移除听写模型"
+   ],
+   "phrases": [
+    "怎么删掉已经下载的听写模型"
+   ]
+  }
+ }
+}

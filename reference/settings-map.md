@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-340 nodes, 312 searchable, 9984 vocabulary blocks.
+332 nodes, 304 searchable, 9728 vocabulary blocks.
 
-Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f21df9db32`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `723822d50c74b6813892f9709436c9a88f87364513814ae782cf273adf791abf`
+Fingerprints: mapSHA256 `409f557cdbaf89fae2a6ff4b0f15b5e20c55a720805f887e07c926b1a675b911`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `fa8b4f0e03e6d99f84474a425c476a78af53b7143d0c6822bbca50c6891f90d8`
 
 ## Structure
 
@@ -138,23 +138,16 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
           - [View notices / Hinweise ansehen / Ver avisos / Afficher les avis](#node-license-notices-view) `license.notices.view` (action)
   - [Dictation Settings / Diktateinstellungen / Ajustes del dictado / Réglages de dictée](#node-page-dictation) `page.dictation` (page)
     - [Engine / Engine / Motor / Moteur](#node-dictation-tab-engine) `dictation.tab.engine` (feature)
-      - [TRANSCRIPTION ENGINE / TRANSKRIPTIONS-ENGINE / MOTOR DE TRANSCRIPCIÓN / MOTEUR DE TRANSCRIPTION](#node-section-transcriptionEngine) `section.transcriptionEngine` (section)
-        - [TRANSCRIPTION ENGINE / TRANSKRIPTIONS-ENGINE / MOTOR DE TRANSCRIPCIÓN / MOTEUR DE TRANSCRIPTION](#node-transcriptionEngine) `transcriptionEngine` (setting)
+      - [SPEECH MODEL / SPRACHMODELL / MODELO DE VOZ / MODÈLE VOCAL](#node-section-transcriptionEngine) `section.transcriptionEngine` (section)
+        - [SPEECH MODEL / SPRACHMODELL / MODELO DE VOZ / MODÈLE VOCAL](#node-transcriptionEngine) `transcriptionEngine` (setting)
           - [Change / Ändern / Cambiar / Modifier](#node-transcriptionEngine-change) `transcriptionEngine.change` (action)
-          - [Keep current engine / Aktuelle Engine beibehalten / Mantener el motor actual / Conserver le moteur actuel](#node-transcriptionEngine-keepCurrent) `transcriptionEngine.keepCurrent` (action)
-          - [Re-check Fast model status / Modellstatus von „Schnell“ erneut prüfen / Comprobar de nuevo el estado del modelo Rápido / Vérifier à nouveau l’état du modèle « Rapide »](#node-transcriptionEngine-recheckFast) `transcriptionEngine.recheckFast` (action)
-          - [Cancel / Abbrechen / Cancelar / Annuler](#node-fastModel-cancelDownload) `fastModel.cancelDownload` (action)
-          - [Resume / Fortsetzen / Reanudar / Reprendre](#node-fastModel-resume) `fastModel.resume` (action)
-          - [Try Again / Erneut versuchen / Intentar de nuevo / Réessayer](#node-fastModel-tryAgain) `fastModel.tryAgain` (action)
-          - [Set up model / Modell einrichten / Configurar modelo / Configurer le modèle](#node-whisperModel-setUp) `whisperModel.setUp` (action)
-          - [Cancel / Abbrechen / Cancelar / Annuler](#node-whisperModel-cancelDownload) `whisperModel.cancelDownload` (action)
-          - [Resume / Fortsetzen / Reanudar / Reprendre](#node-whisperModel-resume) `whisperModel.resume` (action)
-          - [Remove Model / Modell entfernen / Eliminar modelo / Supprimer le modèle](#node-whisperModel-remove) `whisperModel.remove` (action)
-          - [Re-check model status / Modellstatus erneut prüfen / Comprobar de nuevo el estado del modelo / Vérifier à nouveau l’état du modèle](#node-whisperModel-recheck) `whisperModel.recheck` (action)
-          - [Try Again / Erneut versuchen / Intentar de nuevo / Réessayer](#node-whisperModel-tryAgain) `whisperModel.tryAgain` (action)
-          - [Fast / Schnell / Rápido / Rapide](#node-transcriptionEngine-fast) `transcriptionEngine.fast` (choice)
-          - [All Languages / Alle Sprachen / Todos los idiomas / Toutes les langues](#node-transcriptionEngine-allLanguages) `transcriptionEngine.allLanguages` (choice)
-      - [APPLIES TO BOTH ENGINES / GILT FÜR BEIDE ENGINES / SE APLICA A AMBOS MOTORES / S’APPLIQUE AUX DEUX MOTEURS](#node-section-engineShared) `section.engineShared` (section)
+          - [Close / Schließen / Cerrar / Fermer](#node-transcriptionEngine-keepCurrent) `transcriptionEngine.keepCurrent` (action)
+          - [Remove a model / Modell entfernen / Eliminar un modelo / Supprimer un modèle](#node-transcriptionEngine-removeModel) `transcriptionEngine.removeModel` (action)
+          - [Parakeet Ultra](#node-transcriptionEngine-fast) `transcriptionEngine.fast` (choice)
+          - [Cohere Large](#node-transcriptionEngine-cohereLarge) `transcriptionEngine.cohereLarge` (choice)
+          - [Cohere Small](#node-transcriptionEngine-cohereSmall) `transcriptionEngine.cohereSmall` (choice)
+          - [Whisper](#node-transcriptionEngine-allLanguages) `transcriptionEngine.allLanguages` (choice)
+      - [APPLIES TO ALL MODELS / GILT FÜR ALLE MODELLE / SE APLICA A TODOS LOS MODELOS / S’APPLIQUE À TOUS LES MODÈLES](#node-section-engineShared) `section.engineShared` (section)
         - [Stop recording on silence / Aufnahme bei Stille stoppen / Detener la grabación al detectar silencio / Arrêter l’enregistrement en cas de silence](#node-stopOnSilence) `stopOnSilence` (setting)
           - [Pause duration / Pausendauer / Duración de la pausa / Durée de la pause](#node-pauseDuration) `pauseDuration` (setting)
         - [Remove filler words (um, uh, hmm...) / Füllwörter entfernen (ähm, äh, hm...) / Eliminar muletillas (um, uh, mmm...) / Supprimer les mots de remplissage (euh, hum, hmm…)](#node-fillerRemoval) `fillerRemoval` (setting)
@@ -182,10 +175,8 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
           - [After 15 minutes / Nach 15 Minuten / Después de 15 minutos / Après 15 minutes](#node-unloadModel-fifteenMinutes) `unloadModel.fifteenMinutes` (choice)
           - [After 1 hour / Nach 1 Stunde / Después de 1 hora / Après 1 heure](#node-unloadModel-oneHour) `unloadModel.oneHour` (choice)
       - [(named at runtime by `currentEngineHeading`)](#node-currentEngineSection) `currentEngineSection` (feature)
-        - [Auto-detect language / Sprache automatisch erkennen / Detectar idioma automáticamente / Détecter automatiquement la langue](#node-autoDetectLanguage) `autoDetectLanguage` (setting)
+        - [Language / Sprache / Idioma / Langue](#node-lockedLanguage) `lockedLanguage` (setting)
           - [Reset suggestions / Vorschläge zurücksetzen / Restablecer las sugerencias / Réinitialiser les suggestions](#node-autoDetectLanguage-resetSuggestions) `autoDetectLanguage.resetSuggestions` (action)
-        - [(named at runtime by `lockedLanguage`)](#node-lockedLanguage) `lockedLanguage` (setting)
-          - [Change / Ändern / Cambiar / Modifier](#node-lockedLanguage-change) `lockedLanguage.change` (action)
         - [Faster Transcription / Schnellere Transkription / Transcripción más rápida / Transcription plus rapide](#node-fasterTranscription) `fasterTranscription` (setting)
     - [Microphone / Mikrofon / Micrófono / Micro](#node-dictation-tab-microphone) `dictation.tab.microphone` (feature)
       - [INPUT &amp; BEHAVIOR / EINGABE &amp; VERHALTEN / ENTRADA Y COMPORTAMIENTO / ENTRÉE ET COMPORTEMENT](#node-section-microphone) `section.microphone` (section)
@@ -327,9 +318,10 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
       - [Live Preview language / Sprache der Live-Vorschau / Idioma de la Vista previa en tiempo real / Langue de l’Aperçu en direct](#node-meetingLiveWordsLanguage) `meetingLiveWordsLanguage` (setting)
       - [Transcription model / Transkriptionsmodell / Modelo de transcripción / Modèle de transcription](#node-meetingTranscriptEngine) `meetingTranscriptEngine` (setting)
         - [Change / Ändern / Cambiar / Modifier](#node-meetingTranscriptEngine-change) `meetingTranscriptEngine.change` (action)
-        - [Parakeet / Parakeet / Parakeet / Parakeet](#node-meetingTranscriptEngine-parakeet) `meetingTranscriptEngine.parakeet` (choice)
-        - [Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo](#node-meetingTranscriptEngine-whisper) `meetingTranscriptEngine.whisper` (choice)
-        - [Apple](#node-meetingTranscriptEngine-apple) `meetingTranscriptEngine.apple` (choice)
+        - [Parakeet Ultra](#node-meetingTranscriptEngine-parakeet) `meetingTranscriptEngine.parakeet` (choice)
+        - [Cohere Large](#node-meetingTranscriptEngine-cohereLarge) `meetingTranscriptEngine.cohereLarge` (choice)
+        - [Cohere Small](#node-meetingTranscriptEngine-cohereSmall) `meetingTranscriptEngine.cohereSmall` (choice)
+        - [Whisper](#node-meetingTranscriptEngine-whisper) `meetingTranscriptEngine.whisper` (choice)
       - [Transcript language / Transkriptsprache / Idioma de la transcripción / Langue de transcription](#node-meetingTranscriptLanguage) `meetingTranscriptLanguage` (setting)
       - [Speaker labels / Sprecherkennzeichnung / Etiquetas de participantes / Libellés des intervenants](#node-meetingSpeakerLabels) `meetingSpeakerLabels` (feature)
     - [Summaries / Zusammenfassungen / Resúmenes / Résumés](#node-meetings-tab-summaries) `meetings.tab.summaries` (feature)
@@ -543,14 +535,14 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 
 <a id="node-section-transcriptionEngine"></a>
 
-### TRANSCRIPTION ENGINE / TRANSKRIPTIONS-ENGINE / MOTOR DE TRANSCRIPCIÓN / MOTEUR DE TRANSCRIPTION (`section.transcriptionEngine`)
+### SPEECH MODEL / SPRACHMODELL / MODELO DE VOZ / MODÈLE VOCAL (`section.transcriptionEngine`)
 
 | Field | Value |
 |---|---|
 | Structure | section |
 | Kind | structure only, not searchable |
 | Parent | [`dictation.tab.engine`](#node-dictation-tab-engine) |
-| Title source | catalog key `TRANSCRIPTION ENGINE` |
+| Title source | catalog key `SPEECH MODEL` |
 | Description | none |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
@@ -561,14 +553,14 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 
 <a id="node-section-engineShared"></a>
 
-### APPLIES TO BOTH ENGINES / GILT FÜR BEIDE ENGINES / SE APLICA A AMBOS MOTORES / S’APPLIQUE AUX DEUX MOTEURS (`section.engineShared`)
+### APPLIES TO ALL MODELS / GILT FÜR ALLE MODELLE / SE APLICA A TODOS LOS MODELOS / S’APPLIQUE À TOUS LES MODÈLES (`section.engineShared`)
 
 | Field | Value |
 |---|---|
 | Structure | section |
 | Kind | structure only, not searchable |
 | Parent | [`dictation.tab.engine`](#node-dictation-tab-engine) |
-| Title source | catalog key `APPLIES TO BOTH ENGINES` |
+| Title source | catalog key `APPLIES TO ALL MODELS` |
 | Description | none |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
@@ -1005,14 +997,14 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 
 <a id="node-transcriptionEngine"></a>
 
-### TRANSCRIPTION ENGINE / TRANSKRIPTIONS-ENGINE / MOTOR DE TRANSCRIPCIÓN / MOTEUR DE TRANSCRIPTION (`transcriptionEngine`)
+### SPEECH MODEL / SPRACHMODELL / MODELO DE VOZ / MODÈLE VOCAL (`transcriptionEngine`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.transcriptionEngine`](#node-section-transcriptionEngine) |
-| Title source | catalog key `TRANSCRIPTION ENGINE` |
+| Title source | catalog key `SPEECH MODEL` |
 | Description | none |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
@@ -1020,10 +1012,10 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 | Arrival target | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: transcriber<br>phrases: which model turns my dictation into the finished text; where do I choose the dictation model |
-| Search (de) | words: Diktiermodell<br>phrases: welches Modell macht aus meinem Diktat den fertigen Text; wo wähle ich das Modell fürs Diktieren aus |
-| Search (es) | words: modelo de dictado, transcriptor del dictado<br>phrases: qué modelo convierte mi dictado en texto |
-| Search (fr) | words: modèle de dictée, transcription finale<br>phrases: où choisir le modèle qui transforme ma dictée en texte |
+| Search (en) | words: transcriber, transcription engine<br>phrases: which model turns my dictation into the finished text; show me all the available dictation models |
+| Search (de) | words: Diktiermodell, Transkriptions-Engine<br>phrases: welches Modell macht aus meinem Diktat den fertigen Text; wo sehe ich alle Modelle fürs Diktieren |
+| Search (es) | words: modelo de dictado, motor de transcripción<br>phrases: qué modelo convierte mi dictado en texto; ver la lista de modelos de dictado |
+| Search (fr) | words: modèle de dictée, moteur de dictée<br>phrases: voir la liste des modèles de dictée disponibles |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-transcriptionEngine-change"></a>
@@ -1051,14 +1043,14 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 
 <a id="node-transcriptionEngine-keepCurrent"></a>
 
-### Keep current engine / Aktuelle Engine beibehalten / Mantener el motor actual / Conserver le moteur actuel (`transcriptionEngine.keepCurrent`)
+### Close / Schließen / Cerrar / Fermer (`transcriptionEngine.keepCurrent`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | action |
 | Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Keep current engine` |
+| Title source | catalog key `Close` |
 | Description | none |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
@@ -1066,240 +1058,33 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 | Arrival target | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: keep my current dictation model; leave the speech engine unchanged |
-| Search (de) | phrases: behalte mein bisheriges Diktiermodell; lass die Engine fürs Diktieren unverändert |
-| Search (es) | words: mantener motor de dictado, conservar modelo de dictado<br>phrases: dejar el motor de dictado como está |
-| Search (fr) | words: garder le moteur<br>phrases: conserver mon modèle de dictée actuel |
+| Search (en) | phrases: keep my current dictation model; close the list and keep my speech model |
+| Search (de) | phrases: behalte mein bisheriges Diktiermodell; schließ die Modellauswahl und behalte mein Sprachmodell |
+| Search (es) | words: mantener modelo de voz, conservar modelo de dictado<br>phrases: dejar el modelo de dictado como está; cerrar la lista y seguir usando el mismo modelo de voz |
+| Search (fr) | words: garder le modèle vocal<br>phrases: conserver mon modèle de dictée actuel |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-transcriptionEngine-recheckFast"></a>
+<a id="node-transcriptionEngine-removeModel"></a>
 
-### Re-check Fast model status / Modellstatus von „Schnell“ erneut prüfen / Comprobar de nuevo el estado del modelo Rápido / Vérifier à nouveau l’état du modèle « Rapide » (`transcriptionEngine.recheckFast`)
+### Remove a model / Modell entfernen / Eliminar un modelo / Supprimer un modèle (`transcriptionEngine.removeModel`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | action |
 | Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Re-check Fast model status` |
+| Title source | catalog key `Remove a model` |
 | Description | none |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
-| Shown when | `fastSelected` |
-| Arrival target | [`transcriptionEngine.recheckFast`](#node-transcriptionEngine-recheckFast) |
+| Shown when | `engineChoicesExpanded` |
+| Arrival target | [`transcriptionEngine.removeModel`](#node-transcriptionEngine-removeModel) |
 | Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: check whether the Fast model is ready; check Parakeet model status again |
-| Search (de) | phrases: prüfe erneut, ob das schnelle Modell bereit ist; prüfe den Status von Parakeet noch einmal |
-| Search (es) | words: comprobar Parakeet, revisar Parakeet, Volver a comprobar Parakeet<br>phrases: comprobar otra vez si Parakeet está listo |
-| Search (fr) | words: revérifier Parakeet<br>phrases: vérifier à nouveau si le modèle Parakeet est prêt |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-fastModel-cancelDownload"></a>
-
-### Cancel / Abbrechen / Cancelar / Annuler (`fastModel.cancelDownload`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Cancel` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `fastDeliveryAction` |
-| Arrival target | [`fastModel.cancelDownload`](#node-fastModel-cancelDownload) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: cancel the Parakeet download; stop downloading the Fast dictation model |
-| Search (de) | phrases: brich den Download von Parakeet ab; stoppe den Download des schnellen Diktiermodells |
-| Search (es) | words: cancelar Parakeet, detener descarga Parakeet<br>phrases: cancelar la descarga de Parakeet |
-| Search (fr) | words: annuler Parakeet<br>phrases: arrêter le téléchargement de Parakeet |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-fastModel-resume"></a>
-
-### Resume / Fortsetzen / Reanudar / Reprendre (`fastModel.resume`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Resume` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `fastDeliveryAction` |
-| Arrival target | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: resume the paused Parakeet download; continue downloading the Fast dictation model |
-| Search (de) | phrases: setze den pausierten Parakeet-Download fort; lade das schnelle Diktiermodell weiter herunter |
-| Search (es) | words: reanudar Parakeet, continuar descarga Parakeet<br>phrases: seguir descargando Parakeet donde se quedó |
-| Search (fr) | words: reprendre Parakeet<br>phrases: reprendre le téléchargement de Parakeet mis en pause |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-fastModel-tryAgain"></a>
-
-### Try Again / Erneut versuchen / Intentar de nuevo / Réessayer (`fastModel.tryAgain`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Try Again` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `fastDeliveryAction` |
-| Arrival target | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: retry the failed Parakeet download; try downloading the Fast dictation model again |
-| Search (de) | phrases: versuche den fehlgeschlagenen Parakeet-Download noch einmal; lade das schnelle Diktiermodell erneut herunter |
-| Search (es) | words: reintentar Parakeet, descarga Parakeet fallida<br>phrases: volver a intentar descargar Parakeet después del fallo |
-| Search (fr) | words: réessayer Parakeet<br>phrases: relancer le téléchargement de Parakeet après son échec |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-whisperModel-setUp"></a>
-
-### Set up model / Modell einrichten / Configurar modelo / Configurer le modèle (`whisperModel.setUp`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Set up model` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `whisperSetupState` |
-| Arrival target | [`whisperModel.setUp`](#node-whisperModel-setUp) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: set up Whisper on my Mac; install the All Languages dictation model |
-| Search (de) | phrases: richte Whisper auf meinem Mac ein; installiere das Diktiermodell für alle Sprachen |
-| Search (es) | words: configurar Whisper<br>phrases: instalar Whisper en mi Mac |
-| Search (fr) | words: installer Whisper<br>phrases: installer Whisper sur mon Mac |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-whisperModel-cancelDownload"></a>
-
-### Cancel / Abbrechen / Cancelar / Annuler (`whisperModel.cancelDownload`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Cancel` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `whisperSetupState` |
-| Arrival target | [`whisperModel.cancelDownload`](#node-whisperModel-cancelDownload) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: cancel the Whisper download; stop downloading the All Languages dictation model |
-| Search (de) | phrases: brich den Whisper-Download ab; stoppe den Download des Diktiermodells für alle Sprachen |
-| Search (es) | words: cancelar Whisper, detener descarga Whisper<br>phrases: cancelar la descarga de Whisper |
-| Search (fr) | words: annuler Whisper<br>phrases: arrêter le téléchargement de Whisper |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-whisperModel-resume"></a>
-
-### Resume / Fortsetzen / Reanudar / Reprendre (`whisperModel.resume`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Resume` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `whisperSetupState` |
-| Arrival target | [`whisperModel.resume`](#node-whisperModel-resume) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: resume the paused Whisper download; continue downloading the All Languages dictation model |
-| Search (de) | phrases: setze den pausierten Whisper-Download fort; lade das Diktiermodell für alle Sprachen weiter herunter |
-| Search (es) | words: reanudar Whisper, continuar descarga Whisper<br>phrases: seguir descargando Whisper donde se quedó |
-| Search (fr) | words: reprendre Whisper<br>phrases: reprendre le téléchargement de Whisper mis en pause |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-whisperModel-remove"></a>
-
-### Remove Model / Modell entfernen / Eliminar modelo / Supprimer le modèle (`whisperModel.remove`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Remove Model` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `whisperSetupState` |
-| Arrival target | [`whisperModel.remove`](#node-whisperModel-remove) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: delete the installed Whisper model; remove the All Languages dictation model from my Mac |
-| Search (de) | phrases: lösche das installierte Whisper-Modell; entferne das Diktiermodell für alle Sprachen von meinem Mac |
-| Search (es) | words: borrar Whisper, desinstalar Whisper<br>phrases: borrar el modelo Whisper de mi Mac |
-| Search (fr) | words: désinstaller Whisper<br>phrases: supprimer le modèle Whisper de mon Mac |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-whisperModel-recheck"></a>
-
-### Re-check model status / Modellstatus erneut prüfen / Comprobar de nuevo el estado del modelo / Vérifier à nouveau l’état du modèle (`whisperModel.recheck`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Re-check model status` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `whisperSetupState` |
-| Arrival target | [`whisperModel.recheck`](#node-whisperModel-recheck) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: check whether Whisper is ready; check the All Languages model status again |
-| Search (de) | phrases: prüfe, ob Whisper bereit ist; prüfe den Status des Modells für alle Sprachen erneut |
-| Search (es) | words: comprobar Whisper, revisar Whisper, Volver a comprobar Whisper<br>phrases: comprobar otra vez si Whisper está listo |
-| Search (fr) | words: revérifier Whisper<br>phrases: vérifier à nouveau si Whisper est prêt |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-whisperModel-tryAgain"></a>
-
-### Try Again / Erneut versuchen / Intentar de nuevo / Réessayer (`whisperModel.tryAgain`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Try Again` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `whisperSetupState` |
-| Arrival target | [`whisperModel.tryAgain`](#node-whisperModel-tryAgain) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: retry the failed Whisper setup; try setting up the All Languages dictation model again |
-| Search (de) | phrases: versuche die Einrichtung von Whisper noch einmal; richte das Diktiermodell für alle Sprachen erneut ein |
-| Search (es) | words: reintentar Whisper, instalación Whisper fallida<br>phrases: volver a intentar instalar Whisper después del fallo |
-| Search (fr) | words: réessayer Whisper<br>phrases: relancer l’installation de Whisper après son échec |
+| Search (en) | words: delete model<br>phrases: how do I delete a dictation model; free up disk space by deleting a downloaded speech model |
+| Search (de) | words: Modell löschen<br>phrases: lösche ein heruntergeladenes Diktiermodell von meinem Mac |
+| Search (es) | words: borrar modelo de dictado, quitar modelo de voz<br>phrases: borra un modelo de dictado; liberar espacio borrando un modelo de dictado descargado |
+| Search (fr) | words: effacer un modèle, désinstaller un modèle<br>phrases: supprimer un modèle de dictée téléchargé pour libérer de la place sur mon Mac |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-currentEngineSection"></a>
@@ -1319,33 +1104,33 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 | Arrival target | [`currentEngineSection`](#node-currentEngineSection) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: show the settings for my active dictation engine; where are the options for the dictation model I am using |
-| Search (de) | phrases: zeig mir die Einstellungen für meine aktive Diktierengine; wo sind die Optionen für das Diktiermodell, das ich gerade nutze |
-| Search (es) | words: motor activo, modelo actual, Rápido · Parakeet<br>phrases: ver las opciones del motor de dictado que estoy usando |
-| Search (fr) | words: moteur actif, options actuelles<br>phrases: voir les options du moteur de dictée que j’utilise actuellement |
+| Search (en) | phrases: show the settings for my current speech model; where are the options for the dictation model I am using |
+| Search (de) | phrases: zeig mir die Einstellungen für mein aktuelles Sprachmodell; wo sind die Optionen für das Diktiermodell, das ich gerade nutze |
+| Search (es) | words: ajustes del modelo actual<br>phrases: ver las opciones del modelo de voz que estoy usando |
+| Search (fr) | words: réglages du modèle actif<br>phrases: voir les réglages du modèle de dictée que j’utilise actuellement |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
-<a id="node-autoDetectLanguage"></a>
+<a id="node-lockedLanguage"></a>
 
-### Auto-detect language / Sprache automatisch erkennen / Detectar idioma automáticamente / Détecter automatiquement la langue (`autoDetectLanguage`)
+### Language / Sprache / Idioma / Langue (`lockedLanguage`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`currentEngineSection`](#node-currentEngineSection) |
-| Title source | catalog key `Auto-detect language` |
+| Title source | catalog key `Language` |
 | Description | composed at display time from live state (not exported) |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
-| Shown when | `languageSectionAvailable` |
-| Arrival target | [`autoDetectLanguage`](#node-autoDetectLanguage) |
+| Shown when | `always` |
+| Arrival target | [`lockedLanguage`](#node-lockedLanguage) |
 | Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: autodetect, detection<br>phrases: detect which language I am speaking; recognize my language automatically; I do not want to choose my dictation language manually |
-| Search (de) | words: Spracherkennung, automatische Spracherkennung<br>phrases: erkenne automatisch, welche Sprache ich spreche; finde meine Diktiersprache selbst heraus; ich möchte die Diktiersprache nicht von Hand auswählen |
-| Search (es) | words: autodetección, detectar idioma, idioma automático<br>phrases: detectar automáticamente en qué idioma hablo; no quiero elegir a mano el idioma del dictado |
-| Search (fr) | words: détection automatique, autodétection<br>phrases: reconnaître automatiquement la langue que je parle |
+| Search (en) | words: lock, fixed, autodetect, detection<br>phrases: always use the same language for dictation; stop guessing which language I am speaking; automatically detect which language I am speaking |
+| Search (de) | words: Diktiersprache, automatische Sprachwahl, automatische Spracherkennung<br>phrases: verwende fürs Diktieren immer dieselbe Sprache; erkenne automatisch, welche Sprache ich spreche; wo stelle ich die Sprache fürs Diktieren ein |
+| Search (es) | words: idioma fijo, fijar idioma, bloquear idioma, autodetección, detectar idioma, idioma automático<br>phrases: usar siempre el mismo idioma para el dictado y la vista previa; detectar automáticamente en qué idioma hablo; no quiero elegir a mano el idioma del dictado |
+| Search (fr) | words: langue fixe, langue verrouillée, détection automatique, autodétection<br>phrases: toujours utiliser la même langue pour la dictée et l’aperçu; reconnaître automatiquement la langue que je parle |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-autoDetectLanguage-resetSuggestions"></a>
@@ -1356,66 +1141,19 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 |---|---|
 | Structure | item |
 | Kind | action |
-| Parent | [`autoDetectLanguage`](#node-autoDetectLanguage) |
+| Parent | [`lockedLanguage`](#node-lockedLanguage) |
 | Title source | catalog key `Reset suggestions` |
 | Description | none |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
-| Shown when | `languageSectionAvailable` |
-| Arrival target | [`autoDetectLanguage.resetSuggestions`](#node-autoDetectLanguage-resetSuggestions) |
-| Fallbacks, in order | [`autoDetectLanguage`](#node-autoDetectLanguage), [`transcriptionEngine`](#node-transcriptionEngine) |
+| Shown when | `always` |
+| Arrival target | [`lockedLanguage`](#node-lockedLanguage) |
+| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | phrases: suggest locking a detected language again; reset the suggestions to fix my dictation language |
 | Search (de) | phrases: schlage mir wieder vor, die erkannte Sprache festzulegen; setze die Vorschläge zum Festlegen der Diktiersprache zurück |
 | Search (es) | words: restablecer sugerencias, reiniciar sugerencias<br>phrases: volver a sugerirme que fije el idioma detectado |
 | Search (fr) | words: réinitialiser les suggestions<br>phrases: me proposer à nouveau de garder la langue détectée pour mes dictées |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-lockedLanguage"></a>
-
-### (named at runtime by `lockedLanguage`) (`lockedLanguage`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | setting |
-| Parent | [`currentEngineSection`](#node-currentEngineSection) |
-| Title source | resolver `lockedLanguage` in [SettingsMap.title(of:)](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMapRegistration.swift) |
-| Description | Choose the language for dictation and preview. / Wähle die Sprache für Diktat und Vorschau. / Elige el idioma del dictado y de la vista previa. / Choisissez la langue de la dictée et de l’aperçu. |
-| Description source | catalog key `Choose the language for dictation and preview.` |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `languageLocked` |
-| Arrival target | [`lockedLanguage`](#node-lockedLanguage) |
-| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: lock, fixed<br>phrases: always use the same language for dictation; set a fixed language for dictation and preview; stop guessing which language I am speaking |
-| Search (de) | words: Diktiersprache, festlegen, fest<br>phrases: verwende fürs Diktieren immer dieselbe Sprache; lege die Sprache für Diktat und Vorschau fest; erkenne meine Diktiersprache nicht automatisch |
-| Search (es) | words: idioma fijo, fijar idioma, bloquear idioma, idioma del dictado<br>phrases: usar siempre el mismo idioma para el dictado y la vista previa |
-| Search (fr) | words: langue fixe, langue verrouillée<br>phrases: toujours utiliser la même langue pour la dictée et l’aperçu |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-lockedLanguage-change"></a>
-
-### Change / Ändern / Cambiar / Modifier (`lockedLanguage.change`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | action |
-| Parent | [`lockedLanguage`](#node-lockedLanguage) |
-| Title source | catalog key `Change` |
-| Description | none |
-| Destination | `dictation` › `engine` |
-| Dictionary tab | none |
-| Shown when | `languageLocked` |
-| Arrival target | [`lockedLanguage.change`](#node-lockedLanguage-change) |
-| Fallbacks, in order | [`lockedLanguage`](#node-lockedLanguage), [`transcriptionEngine`](#node-transcriptionEngine) |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: change my fixed dictation language from the Engine tab |
-| Search (de) | phrases: ändere meine festgelegte Diktiersprache im Engine-Tab |
-| Search (es) | words: cambiar idioma desde Engine, cambiar idioma desde motor<br>phrases: cambiar el idioma del dictado desde la pestaña del motor |
-| Search (fr) | words: changer la langue fixe<br>phrases: changer la langue de dictée depuis l’onglet Moteur |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-fasterTranscription"></a>
@@ -3139,10 +2877,10 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 | Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: open the full meeting transcript engine choices in EnviousMeet |
-| Search (de) | phrases: Engine für das Transkript nach dem Meeting ändern |
-| Search (es) | phrases: abrir las opciones del motor de transcripción completa de reuniones en EnviousMeet |
-| Search (fr) | phrases: afficher les moteurs disponibles pour transcrire toute la réunion après l’enregistrement dans EnviousMeet |
+| Search (en) | phrases: show all model options for full meeting transcripts; show all engine options for full meeting transcripts |
+| Search (de) | phrases: Modellauswahl für Meeting-Transkripte öffnen; Liste der Engines für Meeting-Transkripte öffnen |
+| Search (es) | phrases: abrir la lista de modelos para transcribir reuniones después de la llamada |
+| Search (fr) | phrases: voir la liste des modèles pour transcrire toute la réunion après l’appel dans EnviousMeet |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingTranscriptLanguage"></a>
@@ -6066,50 +5804,98 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 
 <a id="node-transcriptionEngine-fast"></a>
 
-### Fast / Schnell / Rápido / Rapide (`transcriptionEngine.fast`)
+### Parakeet Ultra (`transcriptionEngine.fast`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | choice |
 | Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `Fast` |
-| Description | Pick this for everyday English and European dictation. / Wähle dies für alltägliche Diktate auf Englisch und in europäischen Sprachen. / Elige este para dictados cotidianos en inglés y en idiomas europeos. / Choisissez cette option pour les dictées quotidiennes en anglais et dans les langues européennes. |
-| Description source | catalog key `Pick this for everyday English and European dictation.` |
+| Title source | product name |
+| Description | Fastest / Am schnellsten / El más rápido / Le plus rapide |
+| Description source | catalog key `Fastest` |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
 | Shown when | `engineChoicesExpanded` |
-| Arrival target | [`transcriptionEngine`](#node-transcriptionEngine) |
+| Arrival target | [`transcriptionEngine.fast`](#node-transcriptionEngine-fast) |
 | Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: Parakeet, European, ANE<br>phrases: use Parakeet for dictation; choose the dictation model that uses the Apple Neural Engine |
-| Search (de) | words: Parakeet, europäisch, ANE<br>phrases: nimm Parakeet fürs Diktieren; wähle das Diktiermodell für europäische Sprachen |
-| Search (es) | words: Parakeet dictado, ANE dictado, Fast dictado<br>phrases: usar Parakeet para dictar; elegir el modelo de dictado que usa el Neural Engine |
-| Search (fr) | words: Parakeet dictée, ANE dictée, dictée européenne<br>phrases: utiliser Parakeet pour mes dictées; choisir le modèle de dictée qui utilise le Neural Engine |
+| Search (en) | words: fast, ANE<br>phrases: use Parakeet for dictation; choose the dictation model that uses the Apple Neural Engine; which dictation model is the fastest |
+| Search (de) | words: ANE, Neural Engine<br>phrases: nimm Parakeet fürs Diktieren; wähle das schnellste Modell fürs Diktieren |
+| Search (es) | words: Parakeet dictado, ANE dictado, modelo de dictado más rápido<br>phrases: usar Parakeet para dictar; elegir el modelo de dictado que usa el Neural Engine |
+| Search (fr) | words: Parakeet dictée, ANE dictée, modèle le plus rapide<br>phrases: utiliser Parakeet pour mes dictées; choisir le modèle de dictée le plus rapide; utiliser Parakeet avec l’Apple Neural Engine |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-transcriptionEngine-cohereLarge"></a>
+
+### Cohere Large (`transcriptionEngine.cohereLarge`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
+| Title source | product name |
+| Description | Most accurate / Am genauesten / El más preciso / Le plus précis |
+| Description source | catalog key `Most accurate` |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `engineChoicesExpanded` |
+| Arrival target | [`transcriptionEngine.cohereLarge`](#node-transcriptionEngine-cohereLarge) |
+| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: recognition accuracy<br>phrases: most accurate dictation model; use Cohere Large for dictation |
+| Search (de) | words: höchste Genauigkeit<br>phrases: genauestes Modell fürs Diktieren; stell fürs Diktieren auf Cohere Large um |
+| Search (es) | words: precisión<br>phrases: modelo más preciso para dictar; usa Cohere Large para el dictado |
+| Search (fr) | words: précision<br>phrases: modèle le plus précis pour la dictée; utiliser Cohere Large pour la dictée |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-transcriptionEngine-cohereSmall"></a>
+
+### Cohere Small (`transcriptionEngine.cohereSmall`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
+| Title source | product name |
+| Description | Smallest / Am kleinsten / El más pequeño / Le plus petit |
+| Description source | catalog key `Smallest` |
+| Destination | `dictation` › `engine` |
+| Dictionary tab | none |
+| Shown when | `engineChoicesExpanded` |
+| Arrival target | [`transcriptionEngine.cohereSmall`](#node-transcriptionEngine-cohereSmall) |
+| Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: smallest download<br>phrases: use Cohere Small for dictation; what's the smallest dictation model |
+| Search (de) | words: kleinster Download<br>phrases: wie stelle ich Cohere Small fürs Diktieren ein; wähl fürs Diktieren das Modell mit dem kleinsten Download |
+| Search (es) | words: modelo de voz más pequeño, descarga más pequeña<br>phrases: elige Cohere Small para el dictado; usa el modelo de dictado más pequeño |
+| Search (fr) | words: plus petit modèle vocal<br>phrases: choisir Cohere Small pour la dictée; quel modèle de dictée prend le moins de place |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-transcriptionEngine-allLanguages"></a>
 
-### All Languages / Alle Sprachen / Todos los idiomas / Toutes les langues (`transcriptionEngine.allLanguages`)
+### Whisper (`transcriptionEngine.allLanguages`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | choice |
 | Parent | [`transcriptionEngine`](#node-transcriptionEngine) |
-| Title source | catalog key `All Languages` |
-| Description | Pick this for other languages or the toughest audio. / Wähle dies für andere Sprachen oder besonders schwierige Aufnahmen. / Elige este para otros idiomas o para los casos de audio más difíciles. / Choisissez celui-ci pour les autres langues ou les enregistrements les plus difficiles. |
-| Description source | catalog key `Pick this for other languages or the toughest audio.` |
+| Title source | product name |
+| Description | Most languages / Die meisten Sprachen / El que más idiomas admite / Le plus de langues |
+| Description source | catalog key `Most languages` |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
 | Shown when | `engineChoicesExpanded` |
-| Arrival target | [`transcriptionEngine`](#node-transcriptionEngine) |
+| Arrival target | [`transcriptionEngine.allLanguages`](#node-transcriptionEngine-allLanguages) |
 | Fallbacks, in order | [`transcriptionEngine`](#node-transcriptionEngine) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: Whisper, Turbo, GPU, WhisperKit<br>phrases: use Whisper for dictation; choose the dictation model for difficult audio; I need to dictate in a language outside Europe |
-| Search (de) | words: Whisper, Turbo, GPU, WhisperKit<br>phrases: nimm Whisper fürs Diktieren; wähle das Diktiermodell für schwierige Aufnahmen; ich möchte in einer außereuropäischen Sprache diktieren |
-| Search (es) | words: Whisper dictado, Turbo dictado, GPU dictado, WhisperKit<br>phrases: usar Whisper para dictar; elegir el modelo de dictado para audio difícil o idiomas de fuera de Europa |
-| Search (fr) | words: Whisper dictée, Turbo dictée, GPU dictée, WhisperKit<br>phrases: utiliser Whisper pour mes dictées; choisir le modèle de dictée pour un son difficile à comprendre |
+| Search (en) | words: 99 languages, Turbo, GPU, WhisperKit<br>phrases: use Whisper for dictation; which dictation model supports the most languages |
+| Search (de) | words: 99 Sprachen, Turbo, GPU, WhisperKit<br>phrases: nimm Whisper fürs Diktieren; welches Diktiermodell unterstützt die meisten Sprachen |
+| Search (es) | words: Whisper dictado, 99 idiomas, Turbo dictado, GPU dictado, WhisperKit<br>phrases: usar Whisper para dictar; elegir el modelo de dictado que admite más idiomas |
+| Search (fr) | words: Whisper dictée, 99 langues, Turbo dictée, GPU dictée, WhisperKit<br>phrases: utiliser Whisper pour mes dictées; quel modèle de dictée reconnaît le plus de langues |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-startWordLanguage-en"></a>
@@ -6344,53 +6130,7 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 
 <a id="node-meetingTranscriptEngine-parakeet"></a>
 
-### Parakeet / Parakeet / Parakeet / Parakeet (`meetingTranscriptEngine.parakeet`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | choice |
-| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Title source | catalog key `Parakeet` |
-| Description | none |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: use Parakeet for meeting transcripts |
-| Search (de) | phrases: Parakeet für das Transkript nach dem Meeting nutzen |
-| Search (es) | phrases: usar Parakeet para transcribir reuniones |
-| Search (fr) | phrases: utiliser Parakeet pour transcrire les réunions |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-meetingTranscriptEngine-whisper"></a>
-
-### Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo / Whisper Large v3 Turbo (`meetingTranscriptEngine.whisper`)
-
-| Field | Value |
-|---|---|
-| Structure | item |
-| Kind | choice |
-| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Title source | catalog key `Whisper Large v3 Turbo` |
-| Description | none |
-| Destination | `meetings` › `models` |
-| Dictionary tab | none |
-| Shown when | `always` |
-| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
-| Fallbacks, in order | none |
-| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: use Whisper for meeting transcripts |
-| Search (de) | phrases: Whisper für das Transkript nach dem Meeting nutzen |
-| Search (es) | phrases: usar Whisper para transcribir reuniones |
-| Search (fr) | phrases: utiliser Whisper pour transcrire les réunions |
-| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
-
-<a id="node-meetingTranscriptEngine-apple"></a>
-
-### Apple (`meetingTranscriptEngine.apple`)
+### Parakeet Ultra (`meetingTranscriptEngine.parakeet`)
 
 | Field | Value |
 |---|---|
@@ -6405,10 +6145,79 @@ Fingerprints: mapSHA256 `90d134a751a33148c37c89cdf1249c000c90f34f68e93648433ec7f
 | Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: Apple engine for full meeting transcripts coming soon |
-| Search (de) | phrases: wann kann ich Apple für das Transkript nutzen; Apple Spracherkennung für Meeting-Transkripte |
-| Search (es) | phrases: Apple para la transcripción completa de reuniones en EnviousMeet (próximamente) |
-| Search (fr) | phrases: moteur Apple bientôt disponible pour la transcription complète des réunions dans EnviousMeet |
+| Search (en) | phrases: use Parakeet for meeting transcripts; is Parakeet Ultra the fastest model for meeting transcripts |
+| Search (de) | phrases: Parakeet für das Transkript nach dem Meeting nutzen; schnellstes Modell für Meeting-Transkripte |
+| Search (es) | phrases: usar Parakeet Ultra para transcribir reuniones; modelo más rápido para transcribir reuniones |
+| Search (fr) | phrases: utiliser Parakeet Ultra pour transcrire les réunions; quel modèle transcrit les réunions le plus vite |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingTranscriptEngine-cohereLarge"></a>
+
+### Cohere Large (`meetingTranscriptEngine.cohereLarge`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Title source | product name |
+| Description | none |
+| Destination | `meetings` › `models` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: use Cohere Large for meeting transcripts; most accurate model for meeting transcripts |
+| Search (de) | phrases: Meetings mit Cohere Large transkribieren; genauestes Modell für Meeting-Transkripte |
+| Search (es) | phrases: transcribe tus reuniones con Cohere Large; modelo más preciso para transcribir reuniones |
+| Search (fr) | phrases: transcrire les réunions avec Cohere Large; modèle le plus précis pour transcrire les réunions |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingTranscriptEngine-cohereSmall"></a>
+
+### Cohere Small (`meetingTranscriptEngine.cohereSmall`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Title source | product name |
+| Description | none |
+| Destination | `meetings` › `models` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: use Cohere Small to transcribe meetings; smallest model download for meeting transcripts |
+| Search (de) | phrases: Cohere Small für Meeting-Transkripte wählen; Meeting-Modell mit dem kleinsten Download |
+| Search (es) | phrases: usa Cohere Small para transcribir tus reuniones; modelo con la descarga más pequeña para transcribir reuniones |
+| Search (fr) | phrases: utiliser Cohere Small pour transcrire les réunions; quel modèle de transcription des réunions prend le moins de place |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingTranscriptEngine-whisper"></a>
+
+### Whisper (`meetingTranscriptEngine.whisper`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | choice |
+| Parent | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Title source | product name |
+| Description | none |
+| Destination | `meetings` › `models` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingTranscriptEngine`](#node-meetingTranscriptEngine) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: use Whisper for meeting transcripts; which meeting transcription model supports the most languages |
+| Search (de) | phrases: Whisper für das Transkript nach dem Meeting nutzen; Modell mit den meisten Sprachen für Meeting-Transkripte; Whisper Large v3 Turbo für Meeting-Transkripte |
+| Search (es) | phrases: usar Whisper para transcribir reuniones; modelo que admite más idiomas para transcribir reuniones |
+| Search (fr) | phrases: utiliser Whisper pour transcrire les réunions; quel modèle prend en charge le plus de langues pour transcrire les réunions |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingSummaryEngine-egM"></a>

@@ -742,7 +742,7 @@ private struct CountingDriver: WhisperExecutorDriving {
 
 /// #4254 on the real models: the pinned Silero detector through its production loader (from a
 /// fixture bundle holding the checked-in asset) and the approved turbo Q8_0 decoder.
-private enum MeetingVADFixture {
+enum MeetingVADFixture {
   static var modelBundle: Bundle {
     get throws {
       let model = TranscribeCppRealBoundaryFixture.repoRoot.appending(

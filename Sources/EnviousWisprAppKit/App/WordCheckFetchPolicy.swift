@@ -23,7 +23,7 @@ struct WordCheckFetchPolicy: Equatable, Sendable {
     var learnedFixesEnabled: Bool = true
     var someEngineLacksOwnChecker: Bool
     var onboardingComplete: Bool
-    var parakeetUsable: Bool
+    var speechModelUsable: Bool
     var killSwitchOn: Bool
     var state: DeliveryState
     /// "Try again" in the Dictionary row. Automatic triggers pass false.
@@ -40,7 +40,7 @@ struct WordCheckFetchPolicy: Equatable, Sendable {
       case notNeeded
       case onboardingIncomplete
       /// Raw value kept: the serialized spelling predates #3546.
-      case parakeetNotUsable = "parakeetNotAdmitted"
+      case speechModelNotUsable = "parakeetNotAdmitted"
       case killSwitchOff
       case alreadyAdmitted
       case inFlight
@@ -53,7 +53,7 @@ struct WordCheckFetchPolicy: Equatable, Sendable {
     guard inputs.learnedFixesEnabled else { return .hold(.learnedFixesOff) }
     guard inputs.someEngineLacksOwnChecker else { return .hold(.notNeeded) }
     guard inputs.onboardingComplete else { return .hold(.onboardingIncomplete) }
-    guard inputs.parakeetUsable else { return .hold(.parakeetNotUsable) }
+    guard inputs.speechModelUsable else { return .hold(.speechModelNotUsable) }
     guard inputs.killSwitchOn else { return .hold(.killSwitchOff) }
     switch inputs.state {
     case .admitted: return .hold(.alreadyAdmitted)

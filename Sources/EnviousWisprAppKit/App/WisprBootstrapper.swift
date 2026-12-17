@@ -606,14 +606,32 @@ package final class WisprBootstrapper {
         setupService: whisper.setupService, migration: whisper.migration, removal: whisper.removal))
     // The first Parakeet installation read (joins the launch migration started just above).
     speechModels.refreshParakeet()
+    modelDelivery.isSelectedSpeechModelInstalled = { [weak speechModels] in
+      let selected = settings.selectedSpeechModel
+      guard selected.family != .parakeet else { return false }
+      return await speechModels?.freshInstalled(model: selected) ?? false
+    }
     // #4578: whether an interrupted removal left Parakeet bytes behind.
     Task { await speechModels.refreshLeftovers() }
     let whisperBackend = whisper.backend
+    // #5414: the one Cohere backend, both sizes. It reads the admitted file of the selected size
+    // and never fetches. Parked unless Cohere is the stored engine, so no load can put it beside
+    // another engine's model.
+    let activeCohereSize = ActiveCohereSize(selected: settings.selectedSpeechModel)
+    let cohereBackend = CohereDeliveryWiring.makeBackend(
+      modelDelivery: modelDelivery, initialModel: activeCohereSize.model,
+      initiallyParked: settings.selectedBackend != .cohere)
     // #3973 C3: EnviousMeet's own Whisper Large v3 Turbo (used only while dictation runs
     // Parakeet). One instance for the process; loaded for one engine operation at a time.
     let meetingWhisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
     // #3147 PR3: Transcribe again with's own Whisper copy, freed by Remove like the meeting's.
     let importWhisperEngine = LiveMeetingWhisperEngine(driver: LiveWhisperExecutorDriver())
+    // #5414: EnviousMeet's own Cohere copy, used only while dictation runs another model. Apart
+    // from a file's copy below, as with Whisper: each holds one size, so sharing one would let a
+    // file run free the model under a meeting.
+    let meetingCohereEngine = LiveMeetingCohereEngine(driver: LiveCohereExecutorDriver())
+    // #5414: the Cohere copy of a file that does not run on dictation's model.
+    let importCohereEngine = LiveMeetingCohereEngine(driver: LiveCohereExecutorDriver())
 
     // #1707 Phase 2: DEBUG fault-injection oracle (§11.1/§3.2a-i) — the SOLE
     // owner of every batch-decode fault command, dispatching to whichever
@@ -1057,9 +1075,49 @@ package final class WisprBootstrapper {
         snippetStartup: snippetsCoordinator.startup,
         chordModifierClear: chordModifierClear
       ))
-    // #5414 §3.2: the one holder of both drivers. Everything below reaches a driver through it;
-    // the two locals above exist only to build it.
-    let drivers = DictationDriverRoster(parakeet: parakeetDriver, whisper: whisperDriver)
+    // #5414: the Cohere driver, one for both sizes.
+    let cohereDriver = KernelDictationDriverFactory.makeForCohere(
+      inputs: KernelDictationDriverFactory.CohereInputs(
+        audioCapture: audioCapture,
+        cohereBackend: cohereBackend,
+        vadSignalSource: vadSource,
+        historyCommit: historyCommit,
+        keychainManager: keychainManager,
+        localPolishers: localPolishers,
+        captureTelemetry: captureTelemetry,
+        pasteCompletionRegistry: pasteCompletionRegistry,
+        engineMutationScope: engineMutationScope,
+        vendorDecodeOccupancy: asrManager.vendorDecodeOccupancy,
+        cohereModelIdentity: { [modelDelivery] model in
+          CohereDeliveryWiring.identity(of: model, in: modelDelivery)
+        },
+        outputClassifierHolder: outputClassifierHolder,
+        recordingPreference: DictationRecordings.livePreference(settings),
+        recordingSink: transcriptCoordinator.recordings,
+        checkMicrophonePermissionDenied: { deadline in
+          await permissions.liveMicrophonePermissionIsDenied(deadline: deadline)
+        },
+        egOneRuntime: egOneRuntime,
+        additionalLocalRuntimes: additionalLocalRuntimes,
+        s1MiniRuntime: s1MiniRuntime,
+        batchDecodeFaultController: batchDecodeFaultController,
+        escapeRecovery: EscapeRecoveryWiring.wire(),
+        transcriptionCheckpoint: transcriptionCheckpoint,
+        onTakeAccepted: { [retainedPasteNotice] takeID in
+          retainedPasteNotice.takeAccepted(takeID)
+        },
+        revealPatience: revealPatience,
+        onRetained: { [retainedPasteNotice] takeID, changeCount, reportShown in
+          retainedPasteNotice.retained(
+            takeID: takeID, changeCount: changeCount, reportShown: reportShown)
+        },
+        snippetStartup: snippetsCoordinator.startup,
+        chordModifierClear: chordModifierClear
+      ))
+    // #5414 §3.2: the one holder of every driver. Everything below reaches a driver through
+    // it; the locals above exist only to build it.
+    let drivers = DictationDriverRoster(
+      parakeet: parakeetDriver, whisper: whisperDriver, cohere: cohereDriver)
 
     // Phase F (#501) — `SetupCoordinator` needs `asrManager` + the Whisper
     // preload closure. `[weak drivers]` so it does not retain the Whisper driver.
@@ -1735,11 +1793,13 @@ package final class WisprBootstrapper {
         // was still preparing, it is what keeps the first dictation from starting cold.
         Task { [weak drivers, weak speechModels] in
           // #4578: a missing engine is not warmed (a warm of a missing Parakeet downloads it).
-          guard await speechModels?.freshInstalled(.parakeet) == true else { return }
-          guard settings.selectedBackend == .parakeet,
-            asrManager.activeBackendType == .parakeet
+          let model = settings.selectedSpeechModel
+          guard
+            LaunchEngineWarm.allowed(selectedBackend: model.family, onboardingState: .completed),
+            await speechModels?.freshInstalled(model: model) == true,
+            settings.selectedSpeechModel == model, asrManager.activeBackendType == model.family
           else { return }
-          _ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .onboarding)
+          _ = await drivers?.driver(for: model.family).ensureEngineWarm(reason: .onboarding)
         }
       }
       // #1480: tips on/off, input-device change, and onboarding completion each
@@ -1789,21 +1849,23 @@ package final class WisprBootstrapper {
     if LaunchEngineWarm.allowed(
       selectedBackend: settings.selectedBackend, onboardingState: settings.onboardingState)
     {
+      let launchModel = settings.selectedSpeechModel
+      let launchEngine = launchModel.family
       // #3546: launch is a model-selection point.
-      parakeetUpgrade.markSelectionPoint()
+      if launchEngine == .parakeet { parakeetUpgrade.markSelectionPoint() }
       Task { [weak drivers, weak speechModels] in
         // #4578: the initial installation read settles first; a missing engine is not warmed.
-        guard await speechModels?.freshInstalled(.parakeet) == true else { return }
+        guard await speechModels?.freshInstalled(model: launchModel) == true else { return }
         // Discard the outcome so the Task's Success type stays Void
         // (`EngineWarmupOutcome` does not declare Sendable conformance).
-        _ = await drivers?.driver(for: .parakeet).ensureEngineWarm(reason: .launch)
+        _ = await drivers?.driver(for: launchEngine).ensureEngineWarm(reason: .launch)
         #if DEBUG
           // Same re-check as the Whisper path, mirrored: the SELECTED and
           // ACTIVE backend, not just this driver's own readiness (#2377, C1
           // repair).
-          if settings.selectedBackend == .parakeet,
-            asrManager.activeBackendType == .parakeet,
-            drivers?.driver(for: .parakeet).engineReadiness == .ready
+          if settings.selectedBackend == launchEngine,
+            asrManager.activeBackendType == launchEngine,
+            drivers?.driver(for: launchEngine).engineReadiness == .ready
           {
             OverlayFirstRenderMarkers.emitEngineReadyOnce()
           }
@@ -1823,7 +1885,7 @@ package final class WisprBootstrapper {
     // Transcription step rather than the one the manager happens to own.
     let activeEngine = ActiveEngineOperation.live(
       asrManager: asrManager, parakeetUpgrade: parakeetUpgrade,
-      whisperBackend: whisperBackend)
+      whisperBackend: whisperBackend, cohereBackend: cohereBackend)
 
     // The benchmark is a FOURTH workload on the one inference slot, so it takes
     // the same claim a dictation, a replay and an import take. Built here rather
@@ -1918,9 +1980,10 @@ package final class WisprBootstrapper {
       // #4578: replay never downloads a missing engine; it ends through the terminal refusal.
       activeEngineMissing: { [weak speechModels, asrManager] in
         guard let speechModels else { return nil }
-        let engine = asrManager.activeBackendType
-        return await speechModels.admits(.recoveryReplay, requested: engine) ? nil : engine
+        let model = activeCohereSize.activeModel(family: asrManager.activeBackendType)
+        return await speechModels.admits(.recoveryReplay, model: model) ? nil : model.family
       },
+      activeEngineFamily: { [asrManager] in asrManager.activeBackendType },
       // Best-effort: the snapshot carries only the custom-words version, so recovery
       // applies the user's CURRENT words (pack terms omitted) — normal-quality, not
       // byte-exact. `+ 1` keeps the cache generation non-zero so terms take effect.
@@ -1988,8 +2051,10 @@ package final class WisprBootstrapper {
     // `isRecovering`; before BackendMetadata + DictationRuntime, which consume it).
     let engineCoordinator = EngineCoordinator(
       dependencies: EngineCoordinator.Dependencies(
-        selectedBackend: { settings.selectedBackend },
-        activeBackend: { [asrManager] in asrManager.activeBackendType },
+        selectedModel: { settings.selectedSpeechModel },
+        activeModel: { [asrManager] in
+          activeCohereSize.activeModel(family: asrManager.activeBackendType)
+        },
         readiness: { [drivers] backend in drivers.driver(for: backend).engineReadiness },
         // #2787: an engine whose abandoned decode is still running is ACTIVE
         // for switching purposes, whatever the pipeline state says.
@@ -2010,37 +2075,44 @@ package final class WisprBootstrapper {
         isMeetingEngineResident: { [meetingBox] in
           meetingBox.coordinator?.isMeetingModelWorkActive ?? false
         },
-        isMeetingOwnModelResident: { [meetingBox] backend in
-          meetingBox.coordinator?.isFinalPassOwnModelResident(backend) ?? false
+        isMeetingOwnModelResident: { [meetingBox] model in
+          meetingBox.coordinator?.isFinalPassOwnModelResident(model) ?? false
         },
         // #4578: the library's settled fact; unknown is not installed here, and
         // `isInstallationKnown` keeps the switch and warm waiting until it settles.
-        isInstalled: { [weak speechModels] backend in
-          speechModels?.installedSnapshot(backend) ?? false
+        isInstalled: { [weak speechModels] model in
+          speechModels?.installedSnapshot(model: model) ?? false
         },
-        isInstallationKnown: { [weak speechModels] backend in
-          speechModels?.installedSnapshot(backend) != nil
+        isInstallationKnown: { [weak speechModels] model in
+          speechModels?.installedSnapshot(model: model) != nil
         },
         automaticLoadStopPoint: { [weak modelDelivery] backend in
           backend == .parakeet ? modelDelivery?.parakeetAutomaticLoadStopPoint : nil
         },
-        awaitInstallation: { [weak speechModels] backend in
-          _ = await speechModels?.freshInstalled(backend)
+        awaitInstallation: { [weak speechModels] model in
+          _ = await speechModels?.freshInstalled(model: model)
         },
         stateLabel: { [drivers] backend in drivers.driver(for: backend).state.telemetryLabel },
-        performSwitch: { [asrManager, parakeetUpgrade, drivers, meetingWakes] backend in
+        performSwitch: {
+          [asrManager, parakeetUpgrade, drivers, meetingWakes, cohereBackend] model in
+          let backend = model.family
           // #3546 E21: an actual transition INTO Parakeet is a selection point;
           // re-selecting the already-active Parakeet is not.
           if backend == .parakeet, asrManager.activeBackendType != .parakeet {
             parakeetUpgrade.markSelectionPoint()
           }
           await Self.switchEngine(
-            to: backend, activeBackend: { asrManager.activeBackendType },
-            parkWhisper: { await drivers.driver(for: .whisper).parkEngine() },
+            to: model,
+            activeModel: { activeCohereSize.activeModel(family: asrManager.activeBackendType) },
+            park: { await drivers.driver(for: $0).parkEngine() },
             switchManager: { backend in
               await asrManager.switchBackend(to: backend)
             },
-            unparkWhisper: { await drivers.driver(for: .whisper).unparkEngine() },
+            selectCohereSize: { model in
+              await cohereBackend.select(model)
+              activeCohereSize.record(model)
+            },
+            unpark: { await drivers.driver(for: $0).unparkEngine() },
             log: { line in
               await AppLogger.shared.log(line, level: .info, category: "ASR")
             })
@@ -2077,7 +2149,23 @@ package final class WisprBootstrapper {
             return
           }
           _ = await drivers.driver(for: .parakeet).ensureEngineWarm(reason: .engineSwap)
-        }))
+        },
+        // #5414 §3.7: "Download & use".
+        knowsChosenLanguage: { model in
+          guard case .locked(let code) = settings.languageMode else { return true }
+          return LanguageLockOptions.isLockHonoured(code, by: model.family)
+        },
+        saveSelection: { settings.selectedSpeechModel = $0 },
+        onHeldPickFailed: { [weak recordingOverlay] failed, _ in
+          recordingOverlay?.present(
+            .warning(reason: .modelRequiresExplicitRetry(engineLabel: failed.displayName)))
+        },
+        // #5414: "Download & use anyway" sets Automatic when its pick is saved.
+        chosenLanguage: {
+          guard case .locked(let code) = settings.languageMode else { return nil }
+          return code
+        },
+        setLanguageAutomatic: { LanguagePickerContent.commitDictation(nil, to: settings) }))
     parakeetUpgrade.onActivationOwed = { [weak engineCoordinator] in
       engineCoordinator?.poke(.parakeetUpgradeOwed)
     }
@@ -2105,10 +2193,17 @@ package final class WisprBootstrapper {
     // `isDictationActive` (wired above) can read its minting state.
     engineCoordinatorForRecoveryGate = engineCoordinator
     // The picker change notifies the coordinator (it reads the live selection).
-    settingsSync.onSelectedBackendChanged = { [weak engineCoordinator] in
-      engineCoordinator?.poke(.settingsChanged)
+    settingsSync.onLanguageModeChanged = { [weak engineCoordinator] in
+      engineCoordinator?.personChoseLanguage()
+    }
+    settingsSync.onSelectedBackendChanged = { [weak engineCoordinator, weak modelDelivery] in
+      engineCoordinator?.personPickedModel()
+      modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
     // #1063 PR2 / #1171: recovery never starts on top of an in-flight switch.
+    recoveryCoordinator.activeSpeechModel = { [asrManager] in
+      activeCohereSize.activeModel(family: asrManager.activeBackendType)
+    }
     recoveryCoordinator.isEngineSwitching = { [weak engineCoordinator] in
       engineCoordinator?.isSwitching ?? false
     }
@@ -2285,7 +2380,12 @@ package final class WisprBootstrapper {
       ensureSelectedReadyForPress: { [weak engineCoordinator] in
         await engineCoordinator?.ensureSelectedReadyForPress() ?? .notReady
       },
-      isEngineSwitching: { [weak engineCoordinator] in engineCoordinator?.isSwitching ?? false },
+      // #5414: a Cohere size that is not active yet is owed a switch like another engine is;
+      // the starter's own check compares engine families only.
+      isEngineSwitching: { [weak engineCoordinator] in
+        guard let engineCoordinator else { return false }
+        return engineCoordinator.isSwitching || !engineCoordinator.isSelectedModelActive
+      },
       beginMinting: { [weak engineCoordinator] in engineCoordinator?.beginMinting() },
       // #1386 PR-2c (founder): a press on a removed/never-installed model shows
       // the honest not-installed pill — and a model MID-REMOVAL counts as
@@ -2296,7 +2396,7 @@ package final class WisprBootstrapper {
         guard let engineCoordinator, let speechModels else { return true }
         // #4578: one decision over fresh facts. A model mid-removal reads not installed
         // (`installedSnapshot`), as before.
-        return await speechModels.admits(.dictation, requested: engineCoordinator.status.selected)
+        return await speechModels.admits(.dictation, model: engineCoordinator.status.selected)
       },
       selectedEngineRequiresRetry: { [weak engineCoordinator] backend in
         engineCoordinator?.selectedEngineRequiresRetry(backend) ?? false
@@ -2717,7 +2817,7 @@ package final class WisprBootstrapper {
             let needsRetry = await engineCoordinator.confirmSelectedEngineRequiresRetry(fileBackend)
             // Convergence can give up while a different engine is still busy.
             guard settings.selectedBackend == fileBackend,
-              asrManager.activeBackendType == fileBackend
+              asrManager.activeBackendType == fileBackend, engineCoordinator.isSelectedModelActive
             else { return .notReady }
             if needsRetry { return .requiresExplicitRetry }
           }
@@ -2750,6 +2850,44 @@ package final class WisprBootstrapper {
     // #3973 C1: a press handed the engine by a meeting, then given back unused, re-arms them.
     dictationRuntime.onTurnGivenBackUnused(rearmEngineTimers)
 
+    // #5414: the models a file can run on, and the one set of engine copies Transcribe a File and
+    // Transcribe again share (the `.fileImport` claim keeps the two from overlapping).
+    let importedModelCatalog = ImportedModelCatalog(
+      offers: SpeechModelTable.rows().map { .init(model: $0.model, title: $0.name) },
+      parakeetSelections: { [parakeetUpgrade] in await parakeetUpgrade.importSelections() },
+      fileSelection: { [weak modelDelivery] model in
+        switch model {
+        case .parakeet: return nil
+        case .whisper:
+          guard let path = await whisper.admittedModelPath(),
+            let identity = modelDelivery?.whisperRegistration?.manifest.identity.asrModelIdentity
+          else { return nil }
+          return .whisper(modelFile: URL(fileURLWithPath: path), identity: identity)
+        case .cohereLarge, .cohereSmall:
+          return await CohereDeliveryWiring.importSelection(of: model, in: modelDelivery)
+        }
+      })
+    let importedEngineCopies = ImportedEngineCopies(
+      parakeet: .init(
+        offlineModeAdmission: concreteASRManager,
+        isModelSourceUsable: { [modelDelivery] in
+          modelDelivery.parakeetHandle?.isEnabled() ?? false
+        },
+        isInstallAdmitted: { [parakeetUpgrade] directory in
+          await parakeetUpgrade.importSelections().contains {
+            $0.directory.standardizedFileURL == directory.standardizedFileURL
+          }
+        },
+        modelUseGate: modelDelivery.controller.meetingModelUseGate),
+      whisper: .live(
+        engine: importWhisperEngine, admittedModelPath: whisper.admittedModelPath,
+        isDeliveryEnabled: whisper.isDeliveryEnabled),
+      cohere: .live(
+        engine: importCohereEngine,
+        admittedModelPath: { [weak modelDelivery] model in
+          await CohereDeliveryWiring.admittedPath(of: model, in: modelDelivery)
+        }))
+
     let fileImportCoordinator = FileImportCoordinator(
       decode: { url in try await AudioFileDecoder.decode(url: url) },
       // **The user's locked language reaches ASR, not just the cleanup.** Cloud
@@ -2767,9 +2905,9 @@ package final class WisprBootstrapper {
       // the claim precisely so the switch it may trigger is not deferred by the
       // claim. A second loader here would be a second answer to the same
       // question, which is the shape that produced this feature's first defect.
-      transcribe: { [activeEngine, settings] samples, onProgress, onInferenceEntered in
+      transcribe: { [activeEngine] samples, language, onProgress, onInferenceEntered in
         var options = TranscriptionOptions.default
-        if case .locked(let code) = settings.languageMode { options.language = code }
+        options.language = language
         // The engine's own language answer travels with the words. Reducing this
         // to `.text` threw away the better half: the cleanup chain's ladder
         // prefers what the engine heard over what a text identifier guesses from
@@ -2781,7 +2919,10 @@ package final class WisprBootstrapper {
         await activeEngine.setTranscriptionProgressObserver(onProgress)
         do {
           // #3546 §3.7 T1: the run's own inference observation travels with this call.
-          let result = try await activeEngine.transcribe(samples, options, onInferenceEntered)
+          // #5414: the file call, which asks Cohere for the times the speaker step and the
+          // subtitles need.
+          let result = try await activeEngine.transcribe(
+            fileSamples: samples, options: options, onInferenceEntered: onInferenceEntered)
           await activeEngine.setTranscriptionProgressObserver(nil)
           return result
         } catch {
@@ -2854,27 +2995,35 @@ package final class WisprBootstrapper {
       // Shared with EnviousMeet's final pass (#4052); reasons at their definitions above.
       disarmEngineTimers: disarmEngineTimers,
       rearmEngineTimers: rearmEngineTimers,
-      engineSelectionSettled: { [settings, asrManager] in
-        settings.selectedBackend == asrManager.activeBackendType
-      },
+      engineSelectionSettled: { [engineCoordinator] in engineCoordinator.isSelectedModelActive },
       // #4578: Transcribe a File asks the one decision first (fresh facts), then the shared
       // readiness drive; a missing engine is refused before any load, so nothing downloads.
-      ensureEngineReady: { [weak engineCoordinator, weak speechModels, settings, asrManager] in
-        guard let engineCoordinator, let speechModels else { return .notReady }
-        let selected = settings.selectedBackend
-        let installed = await speechModels.admits(.fileImport, requested: selected)
-        guard settings.selectedBackend == selected else { return .notReady }
+      ensureEngineReady: {
+        [weak engineCoordinator, weak speechModels, settings, asrManager] selectedModel in
+        guard let engineCoordinator, let speechModels,
+          settings.selectedSpeechModel == selectedModel
+        else { return .notReady }
+        let selected = selectedModel.family
+        let installed = await speechModels.admits(.fileImport, model: selectedModel)
+        guard settings.selectedSpeechModel == selectedModel else { return .notReady }
         guard installed else { return .notInstalled }
 
         let needsRetry = await engineCoordinator.confirmSelectedEngineRequiresRetry(selected)
-        guard settings.selectedBackend == selected else { return .notReady }
+        guard settings.selectedSpeechModel == selectedModel else { return .notReady }
         if needsRetry { return .requiresExplicitRetry }
 
         let readiness = await ensureSelectedEngineReady(selected)
-        guard settings.selectedBackend == selected else { return .notReady }
+        guard settings.selectedSpeechModel == selectedModel else { return .notReady }
         if readiness == .notInstalled { return .notInstalled }
         return asrManager.activeBackendType == selected ? readiness : .notReady
       },
+      dictationModel: { [settings] in settings.selectedSpeechModel },
+      admitsModel: { [weak speechModels] model in
+        await speechModels?.admits(.fileImport, model: model) ?? false
+      },
+      modelCopies: .init(
+        selection: { [importedModelCatalog] in await importedModelCatalog.selection(for: $0) },
+        engines: importedEngineCopies),
       // The same three retries a finished dictation fires
       // (`DictationLifecycleCoordinator` on its terminal), because an import
       // blocks the same three things: an engine switch deferred by gate 6b, an
@@ -2921,8 +3070,8 @@ package final class WisprBootstrapper {
       // The wizard's steps WRITE settings when the user picks, so freezing
       // settings here freezes exactly what the user chose on those screens.
       beginRun: {
-        [settings, customWordsPropagator, localPolishRuntimes, drivers] in
-        let snapshot = FileImportSettingsFreeze.snapshot(settings: settings)
+        [settings, customWordsPropagator, localPolishRuntimes, drivers, modelDelivery] plan in
+        let snapshot = FileImportSettingsFreeze.snapshot(settings: settings, choice: plan.choice)
         // #4353 D6: the list is captured here, with the settings, for the whole run.
         fileImportRunner.freeze(
           settings: snapshot, vocabulary: customWordsPropagator.corrector,
@@ -2940,11 +3089,13 @@ package final class WisprBootstrapper {
           ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
             ? ollamaRemoteness(snapshot.llmModel) : false)
         // #3546 §3.7 T1: the frozen engine's serving model, read at the same freeze.
-        configuration.asrModel = FileImportSettingsFreeze.frozenASRModel(
+        // #5414: a run on its own copy names that copy's model.
+        configuration.asrModel = plan.copy?.identity ?? FileImportSettingsFreeze.frozenASRModel(
           backend: configuration.backendType,
           parakeetServing: drivers.driver(for: .parakeet).servingModelAttribution,
           whisperServing: drivers.driver(for: .whisper).servingModelAttribution,
-          whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution)
+          whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution,
+          cohere: CohereDeliveryWiring.identity(of: plan.choice.model, in: modelDelivery))
         // #2772: **the import starts its OWN bundled polisher.**
         //
         // Since the import's polisher is chosen independently of dictation's, EG-1 can be
@@ -3116,7 +3267,7 @@ package final class WisprBootstrapper {
       let devControlDictation = DevControlDictation(
         launchID: UUID(),
         control: DevControlDictation.Control(
-          activeBackend: { [engineCoordinator] in engineCoordinator.status.active },
+          activeBackend: { [engineCoordinator] in engineCoordinator.status.active.family },
           driverState: { driverFor($0).state },
           readiness: { driverFor($0).engineReadiness },
           continuingTakeID: { driverFor($0).continuingSessionID },
@@ -3210,6 +3361,23 @@ package final class WisprBootstrapper {
             egmRemove: { [modelDelivery] in modelDelivery.removeEGMModel() },
             egmState: { [modelDelivery] in
               modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState
+            },
+            cohereDownload: { [speechModels] model in speechModels.cohere.pressDownload(model) },
+            cohereUse: { [speechModels, engineCoordinator] model in
+              Task {
+                await engineCoordinator.useAfterDownload(model) {
+                  await speechModels.requestDownload(model: model)
+                }
+              }
+            },
+            cohereCancel: { [speechModels] model in speechModels.cohere.cancelDownload(model) },
+            cohereRemove: { [speechModels] model in speechModels.cohere.remove(model) != nil },
+            cohereState: { [speechModels] model in
+              guard let facts = speechModels.cohere.facts[model] else { return nil }
+              var reply = DevControlDispatcher.project(facts.delivery)
+              reply["installed"] = facts.installed.map { $0 as Any } ?? NSNull()
+              reply["removing"] = facts.isRemoving
+              return reply
             }),
           dictation: devControlDictation,
           credentials: CredentialWriter(
@@ -3497,6 +3665,39 @@ package final class WisprBootstrapper {
       isReadyForMenu: { [setupService = whisper.setupService] in
         setupService.setupState == .ready
       })
+    // #5414: the Cohere final engines, the same three parts.
+    meetingInputs.cohere = MeetingWiring.CohereEngine(
+      installed: { [weak speechModels] model in
+        await speechModels?.admits(.meetingTranscript, model: model) ?? false
+      },
+      isDeliveryEnabled: { [weak speechModels] model in
+        speechModels?.isDeliveryEnabled(model: model) ?? false
+      },
+      modelPath: { [weak modelDelivery] model in
+        await CohereDeliveryWiring.admittedPath(of: model, in: modelDelivery)
+      },
+      modelIdentity: { [modelDelivery] model in
+        CohereDeliveryWiring.registration(of: model, in: modelDelivery).map {
+          "\($0.manifest.identity.name):\($0.manifest.identity.revision)"
+        }
+      },
+      activeModel: { [asrManager] in
+        activeCohereSize.activeModel(family: asrManager.activeBackendType)
+      },
+      transcribeShared: { [cohereBackend] model, samples, language in
+        try await cohereBackend.transcribeForMeeting(
+          model: model, audioSamples: samples, language: language)
+      },
+      ownLoad: { [meetingCohereEngine] model, path in
+        try await meetingCohereEngine.load(model: model, modelPath: path)
+      },
+      ownTranscribe: { [meetingCohereEngine] samples, language in
+        try await meetingCohereEngine.transcribe(samples: samples, language: language)
+      },
+      ownUnload: { [meetingCohereEngine] in await meetingCohereEngine.unload() },
+      isReadyForMenu: { [weak speechModels] model in
+        speechModels?.installedSnapshot(model: model) == true
+      })
     let meetingCoordinator = MeetingWiring.make(meetingInputs)
     // #3147: one now-playing owner for meeting and dictation recordings: starting one pauses
     // the other, and every deletion stops that recording's players before its files go.
@@ -3520,22 +3721,15 @@ package final class WisprBootstrapper {
     // relink this owner writes is recognised as its own (`ImportedSources.afterSourceWrite`).
     let importedSources = ImportedSources(
       coordinator: transcriptCoordinator, arbiter: playbackArbiter)
-    let importedModelCatalog = ImportedModelCatalog(
-      parakeetSelections: { [parakeetUpgrade] in await parakeetUpgrade.importSelections() },
-      whisperModelPath: whisper.admittedModelPath,
-      whisperIdentity: { [modelDelivery] in
-        modelDelivery.whisperRegistration?.manifest.identity.asrModelIdentity
-      },
-      whisperTitle: "Whisper Large v3 Turbo")
     // #3147 PR3: Transcribe again with. Same `.fileImport` lease and the same cleanup runner and
     // polisher hold as Transcribe a File (the lease keeps the two from overlapping), the chosen
     // model on its own copy, and the wizard's release retries afterwards.
     let freezeHistoryCleanup:
-      @MainActor (ASRBackendType, HistoryPolishChoice?, Bool) -> ImportedFileTranscriber.FrozenRun =
+      @MainActor (FileSpeechChoice, HistoryPolishChoice?, Bool) -> ImportedFileTranscriber.FrozenRun =
         {
-          backend, choice, appliesDictionaryCleanup in
+          speech, choice, appliesDictionaryCleanup in
           let snapshot = FileImportSettingsFreeze.snapshot(
-            settings: settings, backend: backend, polishOverride: choice,
+            settings: settings, choice: speech, polishOverride: choice,
             appliesDictionaryCleanup: appliesDictionaryCleanup)
           fileImportRunner.freeze(
             settings: snapshot, vocabulary: customWordsPropagator.corrector,
@@ -3552,7 +3746,13 @@ package final class WisprBootstrapper {
           return ImportedFileTranscriber.FrozenRun(settings: snapshot, configuration: configuration)
         }
     let historyCleanup = ImportedFileTranscriber.Cleanup(
-      freeze: { freezeHistoryCleanup($0, nil, true) },
+      // #5414: the file's own language; the person's English spelling applies when it is English.
+      freeze: { selection, language in
+        freezeHistoryCleanup(
+          FileSpeechChoice(
+            model: selection.modelID, language: language, spelling: settings.englishSpelling),
+          nil, true)
+      },
       prepareLocalPolish: { [localPolishRuntimes] configuration in
         // The wizard's `prepareLocalPolish`, verbatim in behaviour.
         guard let localPolish = configuration.localPolishModel else { return true }
@@ -3588,21 +3788,7 @@ package final class WisprBootstrapper {
       })
     let importedFileTranscriber = ImportedFileTranscriber(
       admission: .live(lease: engineLease, as: .fileImport),
-      engines: ImportedEngineCopies(
-        parakeet: .init(
-          offlineModeAdmission: concreteASRManager,
-          isModelSourceUsable: { [modelDelivery] in
-            modelDelivery.parakeetHandle?.isEnabled() ?? false
-          },
-          isInstallAdmitted: { [parakeetUpgrade] directory in
-            await parakeetUpgrade.importSelections().contains {
-              $0.directory.standardizedFileURL == directory.standardizedFileURL
-            }
-          },
-          modelUseGate: modelDelivery.controller.meetingModelUseGate),
-        whisper: .live(
-          engine: importWhisperEngine, admittedModelPath: whisper.admittedModelPath,
-          isDeliveryEnabled: whisper.isDeliveryEnabled)),
+      engines: importedEngineCopies,
       cleanup: historyCleanup,
       captureASRFailure: { error, backend in
         SentryBreadcrumb.captureError(
@@ -3610,8 +3796,8 @@ package final class WisprBootstrapper {
           category: .asrFailed, stage: "file_import",
           extra: ["backend": backend.rawValue, "trigger": "transcribe_again"])
       },
-      installedEngines: { [weak speechModels] in
-        await speechModels?.freshInstalledEngines() ?? []
+      admits: { [weak speechModels] model in
+        await speechModels?.admits(.importedFileRetranscribe, model: model) ?? false
       },
       // #4611: the wizard's speaker step, so Transcribe again with keeps speakers and gives a
       // one-voice file its paragraph times.
@@ -3621,12 +3807,13 @@ package final class WisprBootstrapper {
     let transcriptRetranscription = TranscriptRetranscription(
       history: transcriptCoordinator, sources: importedSources,
       transcriber: importedFileTranscriber,
-      installedModels: { [importedModelCatalog] in importedModelCatalog.choices })
+      models: { [importedModelCatalog] in importedModelCatalog.choices })
     transcriptRetranscriptionForGates = transcriptRetranscription
     let historyChoices = HistoryPolishChoices(
       settings: settings, monitor: polishSetupMonitorHolder, runtime: localPolishRuntimes,
       availability: aiAvailability, setup: setup, discovery: llmDiscovery,
-      savedKeys: savedKeyPresence, chatGPT: chatGPTAccount, ollamaRemoteness: { ollamaRemoteness($0) },
+      savedKeys: savedKeyPresence, chatGPT: chatGPTAccount,
+      ollamaRemoteness: { ollamaRemoteness($0) },
       egmState: { [modelDelivery] in modelDelivery.egmHandle == nil ? nil : modelDelivery.egmState }
     )
     let historyRepolish = HistoryRepolishRunner(
@@ -3635,7 +3822,14 @@ package final class WisprBootstrapper {
         await savedKeyPresence.readUnknown(using: keychainManager)
       },
       admission: .live(lease: engineLease, as: .fileImport),
-      freeze: { freezeHistoryCleanup($0, $1, $2) },
+      // Polish again reads saved text: no speech model runs, only the row's engine family counts.
+      freeze: { backend, choice, appliesDictionaryCleanup in
+        freezeHistoryCleanup(
+          FileSpeechChoice(
+            model: SpeechModelID.defaultModel(of: backend), language: settings.languageMode,
+            spelling: settings.englishSpelling),
+          choice, appliesDictionaryCleanup)
+      },
       cleanup: historyCleanup,
       polishDictation: { try await fileImportRunner.polishSavedDictation($0, language: $1) },
       meetingInfo: { [weak meetingCoordinator] row in
@@ -3789,7 +3983,12 @@ package final class WisprBootstrapper {
     self.meetingTranscriptEngineRow = MeetingTranscriptEngineRowModel(
       environment: .init(
         settings: settings, whisperSetup: whisper.setupService,
-        isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false }))
+        isMeetingActive: { [weak meetingCoordinator] in meetingCoordinator?.isMeetingActive ?? false
+        },
+        installed: { [weak speechModels] in speechModels?.installedSnapshot(model: $0) },
+        requestDownload: { [weak speechModels] in
+          await speechModels?.requestDownload(model: $0) ?? .refused
+        }))
     let meetingStartFlow = MeetingStartFlow(
       dependencies: .init(
         isSetUp: { [settings] in settings.meetingOnboardingComplete },
@@ -4205,11 +4404,43 @@ package final class WisprBootstrapper {
         || (engineCoordinator?.isMintingWhisperSession ?? true)
         || (engineLease?.isBusy ?? true)
     }
+    engineCoordinator.onInstalledFactsChanged = { [weak modelDelivery] in
+      modelDelivery?.speechModelUsabilityMayHaveChanged()
+    }
     engineCoordinator.start()
     // #4578: an installation fact changed (a read settled, a removal or install finished):
     // the coordinator re-reads its status and switch gate.
-    speechModels.onInstallationChanged = { [weak engineCoordinator] in
+    speechModels.onInstallationChanged = { [weak engineCoordinator, weak modelDelivery] in
       engineCoordinator?.poke(.setupStateChanged)
+      modelDelivery?.speechModelUsabilityMayHaveChanged()
+    }
+    speechModels.onModelRemoved = {
+      [weak engineCoordinator, weak meetingTranscriptEngineRow] model in
+      engineCoordinator?.personRemovedModel(model)
+      meetingTranscriptEngineRow?.personRemovedModel(model)
+    }
+    speechModels.onPersonPausedDownload = {
+      [weak engineCoordinator, weak meetingTranscriptEngineRow, weak fileImportCoordinator] model in
+      engineCoordinator?.personPausedDownload(model)
+      meetingTranscriptEngineRow?.personPausedDownload(model)
+      fileImportCoordinator?.personPausedDownload(model)
+    }
+    // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
+    // stays loaded. The refusal is the library's own.
+    speechModels.cohere.finishRemoval = { [meetingCohereEngine, importCohereEngine] in
+      await meetingCohereEngine.reopenAfterRemoval()
+      await importCohereEngine.reopenAfterRemoval()
+    }
+    speechModels.cohere.unloadForRemoval = {
+      [weak drivers, meetingCohereEngine, importCohereEngine] model in
+      // EnviousMeet's and a file's copies go first, whichever size they hold.
+      await meetingCohereEngine.closeForRemoval()
+      await importCohereEngine.closeForRemoval()
+      guard activeCohereSize.model == model, let driver = drivers?.driver(for: .cohere) else {
+        return
+      }
+      driver.cancelPendingEngineUnload()
+      await driver.unloadEngine()
     }
     // #4578: Parakeet Remove refuses, before any work, whatever may be using Parakeet now: a
     // dictation on either engine (Parakeet's own config, a session being made, the live
@@ -4734,36 +4965,49 @@ extension WisprBootstrapper {
 // MARK: - Engine switch sequence (#3849)
 
 extension WisprBootstrapper {
-  /// #3849: the switch `EngineCoordinator` performs at step 7 (`performSwitch`). Away from
-  /// Whisper, Whisper parks and its model is physically freed before the manager switches, so
-  /// the replacement engine's warm (coordinator step 8) never runs beside it. Toward Whisper,
-  /// Whisper stays parked while the manager unloads the outgoing engine, and is unparked only
-  /// once it is the active engine, before this returns. No time limit: the switch waits for
-  /// physical cleanup (quit has its own bound).
+  /// #3849: the switch `EngineCoordinator` performs at step 7 (`performSwitch`). An engine that
+  /// parks (Whisper, Cohere) parks and its model is physically freed before anything else, so
+  /// the replacement's warm (coordinator step 8) never runs beside it. An engine being switched
+  /// to stays parked while the manager unloads the outgoing one, and is unparked only once it is
+  /// the active engine, before this returns. #5414: a Cohere size change is the same sequence
+  /// inside one family; the size is picked while Cohere is parked. No time limit: the switch
+  /// waits for physical cleanup (quit has its own bound).
   static func switchEngine(
-    to backend: ASRBackendType,
-    activeBackend: () -> ASRBackendType,
-    parkWhisper: () async -> UnloadReceipt?,
+    to model: SpeechModelID,
+    activeModel: () -> SpeechModelID,
+    park: (ASRBackendType) async -> UnloadReceipt?,
     switchManager: (ASRBackendType) async -> Void,
-    unparkWhisper: () async -> Void,
+    selectCohereSize: (SpeechModelID) async -> Void,
+    unpark: (ASRBackendType) async -> Void,
     log: (String) async -> Void
   ) async {
+    let leaving = activeModel()
     // Exhaustive (#5414): a new engine must say here whether it parks before it is replaced.
-    switch activeBackend() {
-    case .whisper where backend != .whisper:
-      if let receipt = await parkWhisper() {
+    switch leaving.family {
+    case .whisper, .cohere:
+      guard leaving != model else { break }
+      let name = leaving.family.displayName
+      if let receipt = await park(leaving.family) {
         await log(
-          "Whisper model released for engine switch freed=\(receipt.freed) "
+          "\(name) model released for engine switch freed=\(receipt.freed) "
             + "remaining=\(receipt.remaining)")
       } else {
-        await log("Whisper model release for engine switch: no Whisper engine to park")
+        await log("\(name) model release for engine switch: no \(name) engine to park")
       }
-    case .whisper, .parakeet:
+    case .parakeet:
+      // The manager unloads it.
       break
     }
-    await switchManager(backend)
-    if backend == .whisper, activeBackend() == .whisper {
-      await unparkWhisper()
+    await switchManager(model.family)
+    guard activeModel().family == model.family else { return }
+    switch model.family {
+    case .cohere:
+      await selectCohereSize(model)
+      await unpark(.cohere)
+    case .whisper:
+      await unpark(.whisper)
+    case .parakeet:
+      break
     }
   }
 }

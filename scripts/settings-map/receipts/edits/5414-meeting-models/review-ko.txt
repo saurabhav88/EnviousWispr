@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "ko",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "Parakeet Ultra로 회의 녹취록 만들기",
+      "회의 녹취록을 가장 빨리 만드는 모델"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "ko",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "Cohere Large로 회의 녹음을 텍스트로 변환",
+      "정확도가 가장 높은 회의 녹취록 모델"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "ko",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "회의가 끝난 뒤 Cohere Small로 텍스트 변환",
+      "다운로드 용량이 가장 작은 회의 녹취록 모델"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "ko",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "Whisper로 회의 녹취록 만들기",
+      "지원 언어가 가장 많은 회의 녹취록 모델"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "ko",
+    "title": "변경",
+    "words": [],
+    "phrases": [
+      "회의 후 녹취록 모델 목록 열기"
+    ]
+  }
+}

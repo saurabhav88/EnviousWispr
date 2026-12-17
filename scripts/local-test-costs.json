@@ -31,7 +31,6 @@
     "EnviousWisprTests/MarkedUpPassageAccessibilityFreezeTests": 0.207448,
     "EnviousWisprTests/MicrophoneCaptureWiringTests": 0.011561,
     "EnviousWisprTests/MicrophoneSettingsWiringTests": 0.002752,
-    "EnviousWisprTests/ModelPreparingImpressionPlacementTests": 0.001943,
     "EnviousWisprTests/RecordingChimeWiringTests": 0.004092,
     "EnviousWisprTests/SettingsControlAffordanceTests": 0.628253,
     "EnviousWisprTests/SettingsNavigationProducerTests": 0.016334,
@@ -242,10 +241,6 @@
         {
           "suite": "EnviousWisprTests/MicrophoneSettingsWiringTests",
           "file": "Tests/EnviousWisprTests/Architecture/MicrophoneSettingsWiringTests.swift"
-        },
-        {
-          "suite": "EnviousWisprTests/ModelPreparingImpressionPlacementTests",
-          "file": "Tests/EnviousWisprTests/Architecture/ModelPreparingImpressionPlacementTests.swift"
         },
         {
           "suite": "EnviousWisprTests/RecordingChimeWiringTests",

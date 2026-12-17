@@ -1,0 +1,228 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "ja".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "ja":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "ja" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "ja" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "ja",
+  "title": "音声入力の文字起こしエンジン",
+  "words": [
+   "音声入力モデル",
+   "音声認識モデル"
+  ],
+  "phrases": [
+   "音声入力の仕上がりに使うモデルを選ぶ"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "ja",
+  "title": "高速",
+  "words": [
+   "音声入力 Parakeet",
+   "音声入力 ANE",
+   "音声入力 高速"
+  ],
+  "phrases": [
+   "音声入力にParakeetを使う",
+   "音声入力にApple Neural Engineを使うモデルを選ぶ"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "ja",
+  "title": "Cohere Large",
+  "words": [
+   "認識精度"
+  ],
+  "phrases": [
+   "音声入力で一番精度の高いモデル",
+   "音声入力をCohere Largeに切り替える"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "ja",
+  "title": "Cohere Small",
+  "words": [
+   "最小モデル"
+  ],
+  "phrases": [
+   "音声入力にCohere Smallを使う",
+   "音声入力で一番小さいモデルはどれ"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "ja",
+  "title": "すべての言語",
+  "words": [
+   "音声入力 Whisper",
+   "音声入力 Turbo",
+   "音声入力 多言語",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "音声入力にWhisperを使う",
+   "ヨーロッパ以外の言語で音声入力する"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "ja",
+  "title": "現在の音声入力エンジンを使う",
+  "words": [
+   "音声入力モデル維持"
+  ],
+  "phrases": [
+   "音声入力のモデルを今のままにする"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "ja",
+  "title": "モデルを削除",
+  "words": [],
+  "phrases": [
+   "音声認識モデルを消したい"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "ja",
+  "title": "使用中のエンジンの設定",
+  "words": [
+   "使用中のモデル",
+   "現在のエンジン"
+  ],
+  "phrases": [
+   "今使っている音声入力エンジンの個別設定を見る"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "ja",
+  "title": "音声入力の言語を固定",
+  "words": [
+   "言語固定",
+   "固定言語",
+   "認識言語"
+  ],
+  "phrases": [
+   "音声入力とプレビューで使う言語を固定する",
+   "話している言語を毎回推測しないでほしい"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "ja", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "ja",
+  "title": "言語を自動判定",
+  "words": [
+   "言語自動判定",
+   "言語自動検出",
+   "言語検出"
+  ],
+  "phrases": [
+   "話している言語を自動で判別する",
+   "音声入力の言語を毎回選びたくない"
+  ]
+ }
+}
+
+Sibling blocks in "ja" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "ja",
+  "title": "音声入力のエンジンを変更",
+  "words": [
+   "音声入力モデル変更"
+  ],
+  "phrases": [
+   "音声入力の文字起こしを別のモデルに切り替える"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "ja",
+  "title": "文字起こしを高速化",
+  "words": [
+   "先行処理",
+   "待ち時間短縮",
+   "録音中処理"
+  ],
+  "phrases": [
+   "録音中から文字起こしの処理を進める",
+   "話し終わった後の待ち時間を減らす"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "ja",
+  "title": "エンジン",
+  "words": [
+   "エンジン設定",
+   "認識設定"
+  ],
+  "phrases": [
+   "音声入力のエンジンタブを開く"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "ja",
+  "title": "Universal",
+  "words": [
+   "ユニバーサル",
+   "270MB",
+   "macOS 14プレビュー"
+  ],
+  "phrases": [
+   "ライブプレビューにUniversalを使う",
+   "macOS 14でも使えるプレビューエンジンを選ぶ"
+  ]
+ },
+ "appLanguage": {
+  "language": "ja",
+  "title": "表示言語",
+  "words": [
+   "メニュー言語",
+   "UI言語"
+  ],
+  "phrases": [
+   "アプリのメニューや設定画面の言語を変える"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "ja",
+  "title": "言語固定の提案をリセット",
+  "words": [
+   "言語提案リセット"
+  ],
+  "phrases": [
+   "検出した言語を固定する提案をもう一度出す"
+  ]
+ },
+ "livePreview.language": {
+  "language": "ja",
+  "title": "プレビューと音声入力の言語を変更",
+  "words": [
+   "プレビュー言語変更"
+  ],
+  "phrases": [
+   "ライブプレビュー設定からプレビューと音声入力の言語を変える"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "ja", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

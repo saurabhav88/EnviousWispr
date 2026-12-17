@@ -827,7 +827,11 @@ final class ReplayRig {
 
     let box = try #require(settingsBox)
     box.settings = settings
-    let snapshot = FileImportSettingsFreeze.snapshot(settings: settings)
+    let snapshot = FileImportSettingsFreeze.snapshot(
+      settings: settings,
+      choice: FileSpeechChoice(
+        model: SpeechModelID.defaultModel(of: backend), language: settings.languageMode,
+        spelling: settings.englishSpelling))
     let snapshotJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot))
     runner.freeze(settings: snapshot, vocabulary: corrector, cloudModelList: nil)
     wordCheck.fileImportStarted(

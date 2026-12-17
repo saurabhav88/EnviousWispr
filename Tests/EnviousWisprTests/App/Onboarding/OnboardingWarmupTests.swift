@@ -28,8 +28,8 @@ struct OnboardingWarmupTests {
   /// world's engine (the live readiness fact).
   @MainActor
   final class Owner {
-    var runs: [ASRBackendType] = []
-    var cancels: [ASRBackendType] = []
+    var runs: [SpeechModelID] = []
+    var cancels: [SpeechModelID] = []
     var answers: [Answer] = []
     var gate: Gate?
     let world: World
@@ -39,7 +39,7 @@ struct OnboardingWarmupTests {
       world.warm = { [unowned self] engine in self.warmup(engine) }
     }
 
-    func warmup(_ engine: ASRBackendType) -> OnboardingWarmup {
+    func warmup(_ engine: SpeechModelID) -> OnboardingWarmup {
       OnboardingWarmup(
         run: {
           self.runs.append(engine)

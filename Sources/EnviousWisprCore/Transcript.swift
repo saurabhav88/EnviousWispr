@@ -592,6 +592,16 @@ public struct Transcript: Codable, Identifiable, Sendable {
   /// import and again by Transcribe again with, so a late write from an older attempt
   /// cannot publish onto newer text, even when the text happens to match.
   public private(set) var importAttemptID: UUID?
+  /// #5414: the model that wrote `text`, as a `SpeechModelID` raw value. A String, not the enum,
+  /// so a value from a newer build cannot fail the whole row. Nil for older rows.
+  public private(set) var speechModelRaw: String?
+  /// #5414: `ASRIncompleteReason` raw value when `text` does not cover the whole recording.
+  public private(set) var incompleteRaw: String?
+
+  public var speechModel: SpeechModelID? { speechModelRaw.flatMap(SpeechModelID.init(stored:)) }
+  public var incomplete: ASRIncompleteReason? {
+    incompleteRaw.flatMap(ASRIncompleteReason.init(rawValue:))
+  }
 
   /// The same row with only its source link changed.
   public func withSource(bookmark: Data?, fingerprint: String?) -> Transcript {
@@ -625,7 +635,8 @@ public struct Transcript: Codable, Identifiable, Sendable {
       speakerNameSources: result.speakerNameSources,
       unassignedSpeakerNames: result.unassignedSpeakerNames,
       preferredVersion: preferredVersion, sourceBookmark: sourceBookmark,
-      sourceFingerprint: sourceFingerprint, importAttemptID: attemptID)
+      sourceFingerprint: sourceFingerprint, importAttemptID: attemptID,
+      speechModelRaw: result.speechModelRaw, incompleteRaw: result.incompleteRaw)
     return copy
   }
 
@@ -659,7 +670,9 @@ public struct Transcript: Codable, Identifiable, Sendable {
     preferredVersion: PreferredVersion? = nil,
     sourceBookmark: Data? = nil,
     sourceFingerprint: String? = nil,
-    importAttemptID: UUID? = nil
+    importAttemptID: UUID? = nil,
+    speechModelRaw: String? = nil,
+    incompleteRaw: String? = nil
   ) {
     precondition(
       meetingID == nil || importedFileName == nil,
@@ -694,6 +707,8 @@ public struct Transcript: Codable, Identifiable, Sendable {
     self.sourceBookmark = sourceBookmark
     self.sourceFingerprint = sourceFingerprint
     self.importAttemptID = importAttemptID
+    self.speechModelRaw = speechModelRaw
+    self.incompleteRaw = incompleteRaw
   }
 
   /// A copy promoted to permanent History: the clock is cleared, everything else is

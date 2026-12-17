@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 
@@ -13,6 +14,11 @@ import Testing
 struct SetupRulesFileTests {
   private static let bundled = "Sources/EnviousWisprServices/Resources/setup-rules.json"
   private static let website = "website/public/setup-rules.json"
+  private static let bundledSecond = "Sources/EnviousWisprServices/Resources/setup-rules-2.json"
+  /// SHA-256 of `setup-rules.json` as apps before #5414 download it. It must not change: those
+  /// apps keep reading that address, and this build only carries the file.
+  private static let firstFileSHA256 =
+    "926cccedb5defff5b718a07e64f55e44e1a5a7b2bb9f3f915d78e088867d0186"
 
   @Test("the website rules file is byte-identical to the bundled file")
   func websiteMatchesBundled() throws {
@@ -45,6 +51,23 @@ struct SetupRulesFileTests {
   func websiteRulesValidate() throws {
     let data = try Data(contentsOf: RepoRoot.url.appending(path: Self.website))
     let rules = try SetupRules.validated(from: data)
+    // The first address's file keeps two engines; only the second file offers Cohere.
+    #expect(rules.speechChoice.map(\.pick) == ["parakeet", "whisper"])
+  }
+
+  @Test("the first rules file is untouched: its bytes match the pinned hash")
+  func firstFileIsUntouched() throws {
+    let bundled = try Data(contentsOf: RepoRoot.url.appending(path: Self.bundled))
+    let digest = SHA256.hash(data: bundled).map { String(format: "%02x", $0) }.joined()
+    #expect(digest == Self.firstFileSHA256)
+  }
+
+  @Test("the bundled second rules file is the built-in rules, and offers Cohere")
+  func secondFileMatchesBuiltIn() throws {
+    let data = try Data(contentsOf: RepoRoot.url.appending(path: Self.bundledSecond))
+    let rules = try SetupRules.validated(from: data)
     #expect(rules == SetupRules.builtIn)
+    #expect(rules.speechChoice.map(\.pick).contains("cohere-large"))
+    #expect(try SetupRules.bundled() == rules)
   }
 }

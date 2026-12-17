@@ -681,16 +681,16 @@ struct SettingsSearchVocabularyTests {
     let shipped = try Self.shipped()
     var object = try #require(
       try JSONSerialization.jsonObject(with: try Self.shippedData()) as? [String: Any])
-    let id = "lockedLanguage"
+    let id = "currentEngineSection"
     var entries = try #require(object["entries"] as? [[String: Any]])
     let entryIndex = try #require(entries.firstIndex { $0["id"] as? String == id })
     var blocks = try #require(entries[entryIndex]["blocks"] as? [[String: Any]])
     let blockIndex = try #require(blocks.firstIndex { $0["language"] as? String == "fr" })
-    blocks[blockIndex]["words"] = "langue fixe"
+    blocks[blockIndex]["words"] = "réglages du modèle actif"
     entries[entryIndex]["blocks"] = blocks
     object["entries"] = entries
     let data = try JSONSerialization.data(withJSONObject: object)
-    let problem = "lockedLanguage/fr.words: not an array of strings"
+    let problem = "currentEngineSection/fr.words: not an array of strings"
 
     // The required tests still fail on it.
     #expect(
@@ -720,10 +720,10 @@ struct SettingsSearchVocabularyTests {
     #expect(index.leftOut == [problem])
     #expect(index.places.map(\.id) == SettingsSearchCatalog.entries.map(\.id))
     let place = try #require(index.places.first { $0.id == id })
-    #expect(place.visibleTitle["dictation"] != nil, "no title fallback: \(place.visibleTitle)")
-    #expect(index.results(for: "dictation language").contains { $0.entryID == id })
-    #expect(index.results(for: "fixed").contains { $0.entryID == id }, "English block lost")
-    #expect(place.meaning["verrouillee"] == nil, "the broken French block's words were kept")
+    #expect(place.visibleTitle["speech"] != nil, "no title fallback: \(place.visibleTitle)")
+    #expect(index.results(for: "current speech model").contains { $0.entryID == id })
+    #expect(place.phrase["options"] != nil, "English block lost")
+    #expect(place.meaning["reglages"] == nil, "the broken French block's words were kept")
     #expect(index.results(for: "couleurs").first?.entryID == "theme", "another place's French lost")
 
     // A complete place keeps exactly its reviewed fields: no fallback label is added.
@@ -733,7 +733,7 @@ struct SettingsSearchVocabularyTests {
     #expect(healthy.leftOut.isEmpty)
     let complete = try #require(healthy.places.first { $0.id == id })
     #expect(complete.visibleTitle.isEmpty, "\(complete.visibleTitle)")
-    #expect(complete.meaning["verrouillee"] != nil, "control: the French word is searchable")
+    #expect(complete.meaning["reglages"] != nil, "control: the French word is searchable")
   }
 
   private final class BundleMarker {}

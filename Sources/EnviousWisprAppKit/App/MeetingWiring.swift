@@ -104,6 +104,9 @@ enum MeetingWiring {
     /// #3973 C3: the Whisper final engine, or nil when this build has none to offer (every
     /// Whisper attempt then runs on Parakeet, reason `modelUnavailable`).
     var whisper: WhisperEngine?
+    /// #5414: the two Cohere final engines, or nil when this build was given none (every Cohere
+    /// attempt then runs on Parakeet, as for Whisper above).
+    var cohere: CohereEngine?
     /// Speaker analysis of one track (bundled speaker models). A seam for the same tests.
     var analyzeSpeakers: @Sendable (MeetingTrackAudio) async -> MeetingSpeakerAnalysis = {
       await MeetingSpeakerAnalyzer.analyze($0)
@@ -162,54 +165,94 @@ enum MeetingWiring {
     let installedNow: @MainActor () -> Bool
   }
 
-  /// #3973 C3, #4578: the engine a pass of an attempt that asked for `engine` runs on, from
-  /// current availability (`SpeechJobAdmission` `.meetingTranscript`): the requested engine
-  /// when it can run, else the other downloaded one with the closed reason, in both
-  /// directions; nil when neither is downloaded. Never downloads; never reads Settings.
+  /// #5414: the Cohere final engines, as the bootstrapper owns them: each size's admitted model,
+  /// dictation's backend (its preview-priority meeting decode) and the meeting's own copy, which
+  /// holds one size at a time.
+  struct CohereEngine {
+    /// Whether this size may run a meeting now (`SpeechModelLibrary.admits`), read fresh; false
+    /// while it is being removed.
+    let installed: @MainActor (SpeechModelID) async -> Bool
+    /// Model delivery is on for this size: a meeting may read the installed model.
+    let isDeliveryEnabled: @MainActor (SpeechModelID) -> Bool
+    /// The size's admitted model file, read live.
+    let modelPath: @MainActor (SpeechModelID) async -> String?
+    /// The size's model name and revision, for checkpoint identity.
+    let modelIdentity: @MainActor (SpeechModelID) -> String?
+    /// The model dictation runs now. A size, never only the family: Large and Small are two
+    /// models.
+    let activeModel: @MainActor () -> SpeechModelID
+    let transcribeShared:
+      @MainActor (_ model: SpeechModelID, _ samples: [Float], _ language: String?) async throws ->
+        ASRResult
+    let ownLoad: @MainActor (_ model: SpeechModelID, _ modelPath: String) async throws -> Void
+    let ownTranscribe:
+      @MainActor (_ samples: [Float], _ language: String?) async throws -> ASRResult
+    let ownUnload: @MainActor () async -> Void
+    /// The settled installation fact (display only; the pass checks the model itself).
+    let isReadyForMenu: @MainActor (SpeechModelID) -> Bool
+
+    /// The file a meeting may load for `model` now, or nil.
+    @MainActor func usablePath(_ model: SpeechModelID) async -> String? {
+      guard isDeliveryEnabled(model), await installed(model) else { return nil }
+      return await modelPath(model)
+    }
+  }
+
+  /// #3973 C3, #4578, #5414: the engine a pass of an attempt runs on, from current availability
+  /// (`SpeechJobAdmission.meetingModel`): the one it asked for when it can run and knows the
+  /// language, else another downloaded one with the closed reason; nil when none can run. Never
+  /// downloads; never reads Settings.
   static func resolve(
-    _ attempt: MeetingAttemptConfiguration, whisper: WhisperEngine?,
+    _ attempt: MeetingAttemptConfiguration, whisper: WhisperEngine?, cohere: CohereEngine? = nil,
     parakeetInstalled: @MainActor () async -> Bool,
     supports: (MeetingEngineChoice, String) -> Bool = engineSupports
   ) async -> MeetingEngineResolution? {
-    // Whisper can run only when this build offers it, delivery is on and its model is admitted.
-    var whisperReason: MeetingTranscriptFallbackReason?
-    if let whisper {
-      if !whisper.isDeliveryEnabled() {
-        whisperReason = .deliveryDisabled
-      } else if await whisper.modelPath() == nil {
-        whisperReason = .notDownloaded
+    var availability: [SpeechModelID: SpeechJobAdmission.MeetingModelAvailability] = [:]
+    for model in SpeechModelID.allCases {
+      switch model {
+      case .parakeet:
+        availability[model] = await parakeetInstalled() ? .installed : .notDownloaded
+      case .whisper:
+        // Whisper can run only when this build offers it, delivery is on and its model is
+        // admitted.
+        if let whisper {
+          if !whisper.isDeliveryEnabled() {
+            availability[model] = .deliveryDisabled
+          } else {
+            availability[model] = await whisper.modelPath() == nil ? .notDownloaded : .installed
+          }
+        }
+      case .cohereLarge, .cohereSmall:
+        if let cohere {
+          if !cohere.isDeliveryEnabled(model) {
+            availability[model] = .deliveryDisabled
+          } else {
+            availability[model] =
+              await cohere.usablePath(model) == nil ? .notDownloaded : .installed
+          }
+        }
       }
-    } else {
-      whisperReason = .modelUnavailable
     }
-    var installed: Set<ASRBackendType> = []
-    if whisperReason == nil { installed.insert(.whisper) }
-    if await parakeetInstalled() { installed.insert(.parakeet) }
-    let requested = attempt.requestedEngine
-    switch SpeechJobAdmission.decide(
-      .meetingTranscript, requested: requested.backendType, installed: installed)
+    switch SpeechJobAdmission.meetingModel(
+      chosen: attempt.requestedEngine.modelID, language: attempt.languageIntent,
+      availability: { availability[$0] ?? .modelUnavailable },
+      knows: { supports(MeetingEngineChoice($0), $1) })
     {
-    case .use:
+    case .use(let model, let language):
       return MeetingEngineResolution(
-        engine: requested, effectiveLanguage: attempt.requestedEffectiveLanguage)
-    case .useOther(let other, _):
-      let engine: MeetingEngineChoice = other == .whisper ? .whisper : .parakeet
+        engine: MeetingEngineChoice(model), effectiveLanguage: language)
+    case .fallback(let model, let reason, let language):
       return MeetingEngineResolution(
-        engine: engine,
-        fallbackReason: requested == .whisper ? (whisperReason ?? .notDownloaded) : .notDownloaded,
-        effectiveLanguage: attempt.effectiveLanguage(on: engine, supports: supports))
+        engine: MeetingEngineChoice(model), fallbackReason: reason, effectiveLanguage: language)
     case .stop:
       return nil
     }
   }
 
   /// #3973 C3: whether `engine` can decode `code`: the engine's lockable languages
-  /// (`LanguageLockOptions`, nil there is no restriction).
+  /// (`LanguageLockOptions`).
   nonisolated static func engineSupports(_ engine: MeetingEngineChoice, _ code: String) -> Bool {
-    guard let codes = LanguageLockOptions.lockableCodes(for: engine.backendType) else {
-      return true
-    }
-    return codes.contains(code)
+    LanguageLockOptions.knows(engine.modelID, code)
   }
 
   /// Readiness of the engine the shared pass borrows: the running one. Normally that is the
@@ -251,8 +294,10 @@ enum MeetingWiring {
             onCallSoundReport: MeetingWiring.callSoundReportForwarder(emit))
         },
         makeJob: { makeJob(inputs, lane: lane, resolution: $0) },
-        resolveEngine: { [whisper = inputs.whisper, parakeet = inputs.parakeet] in
-          await resolve($0, whisper: whisper, parakeetInstalled: parakeet.installed)
+        resolveEngine: {
+          [whisper = inputs.whisper, cohere = inputs.cohere, parakeet = inputs.parakeet] in
+          await resolve(
+            $0, whisper: whisper, cohere: cohere, parakeetInstalled: parakeet.installed)
         },
         engineSupportsLanguage: { engineSupports($0, $1) },
         liveWords: inputs.liveWords,
@@ -260,10 +305,12 @@ enum MeetingWiring {
         meetingTranscriptEngine: { [settings = inputs.settings] in
           settings.meetingTranscriptEngine
         },
-        isEngineReady: { [whisper = inputs.whisper, parakeet = inputs.parakeet] engine in
+        isEngineReady: {
+          [whisper = inputs.whisper, cohere = inputs.cohere, parakeet = inputs.parakeet] engine in
           switch engine {
           case .parakeet: parakeet.installedNow()
           case .whisper: whisper?.isReadyForMenu() ?? false
+          case .cohereLarge, .cohereSmall: cohere?.isReadyForMenu(engine.modelID) ?? false
           }
         },
         liveVocabulary: inputs.liveVocabulary,
@@ -699,8 +746,8 @@ enum MeetingWiring {
       with: coordinator?.record(id: meetingID), previous: coordinator?.historyPrevious(meetingID))
   }
 
-  /// The final pass's job. It decodes through a `MeetingParakeetRoute` (#4052), whole runs at a
-  /// time.
+  /// The final pass's job. It decodes through the route of its resolved engine (#4052, #3973 C3,
+  /// #5414), whole runs at a time.
   static func makeJob(
     _ inputs: Inputs, lane: MeetingLocalModelLane,
     resolution: MeetingEngineResolution = MeetingEngineResolution(engine: .parakeet)
@@ -729,9 +776,8 @@ enum MeetingWiring {
       forwardedNeural = nil
     }
     let shared = inputs.sharedEngine
-    let route: MeetingFinalEngineRoute
-    if resolution.engine == .whisper, let whisper = inputs.whisper {
-      route = MeetingWhisperRoute(
+    func whisperRoute(_ whisper: WhisperEngine) -> MeetingFinalEngineRoute {
+      MeetingWhisperRoute(
         dependencies: .init(
           isAdmitted: isIdle,
           isDictationIdle: inputs.isDictationIdle,
@@ -750,8 +796,31 @@ enum MeetingWiring {
           ownUnload: whisper.ownUnload,
           ownResidencyEnded: workChanged,
           log: inputs.log))
-    } else {
-      route = MeetingParakeetRoute(
+    }
+    func cohereRoute(_ cohere: CohereEngine) -> MeetingFinalEngineRoute {
+      MeetingCohereRoute(
+        model: resolution.engine.modelID,
+        dependencies: .init(
+          isAdmitted: isIdle,
+          isDictationIdle: inputs.isDictationIdle,
+          isSwitchSettled: shared.isSwitchSettled,
+          activeModel: cohere.activeModel,
+          wakes: wakes,
+          admission: shared.admission,
+          ensureDictationReady: shared.ensureReady,
+          modelPath: cohere.usablePath,
+          modelIdentity: cohere.modelIdentity,
+          transcribeShared: cohere.transcribeShared,
+          disarmEngineTimers: shared.disarmEngineTimers,
+          rearmEngineTimers: shared.rearmEngineTimers,
+          ownLoad: cohere.ownLoad,
+          ownTranscribe: cohere.ownTranscribe,
+          ownUnload: cohere.ownUnload,
+          ownResidencyEnded: workChanged,
+          log: inputs.log))
+    }
+    func parakeetRoute() -> MeetingFinalEngineRoute {
+      MeetingParakeetRoute(
         dependencies: .init(
           isAdmitted: isIdle,
           isDictationIdle: inputs.isDictationIdle,
@@ -780,6 +849,14 @@ enum MeetingWiring {
           ownResidencyEnded: workChanged,
           log: inputs.log))
     }
+    // `resolve` never picks an engine this build was given no input for. If one arrived anyway,
+    // `isModelSourceUsable` below is false for it, so the pass fails before any decode.
+    let route: MeetingFinalEngineRoute =
+      switch resolution.engine {
+      case .parakeet: parakeetRoute()
+      case .whisper: inputs.whisper.map(whisperRoute) ?? parakeetRoute()
+      case .cohereLarge, .cohereSmall: inputs.cohere.map(cohereRoute) ?? parakeetRoute()
+      }
     var configuration = MeetingTranscriptionJob.Configuration()
     configuration.cutsPieces = false
     let job = MeetingTranscriptionJob(
@@ -800,15 +877,19 @@ enum MeetingWiring {
           await analyzeSpeakers(audio, analyze: analyze, workChanged: workChanged)
         },
         // Only the meeting's own Parakeet throws this (offline-mode contention); the shared
-        // route waits inside `acquire()` and never surfaces it. #3973 C3: a Whisper load that
-        // gave way to dictation is the same: wait, then load again.
+        // route waits inside `acquire()` and never surfaces it. #3973 C3: a Whisper or Cohere
+        // load that gave way to dictation is the same: wait, then load again.
         isTemporaryEngineContention: {
           $0 is MeetingEngineYield || MeetingParakeetEngine.isTemporaryContention($0)
         },
         waitForEngineAvailability: { try await route.waitForEngineAvailability() },
-        isModelSourceUsable: { [whisper = inputs.whisper] in
-          resolution.engine == .whisper
-            ? (whisper?.isDeliveryEnabled() ?? false) : isDeliveryEnabled()
+        isModelSourceUsable: { [whisper = inputs.whisper, cohere = inputs.cohere] in
+          switch resolution.engine {
+          case .parakeet: isDeliveryEnabled()
+          case .whisper: whisper?.isDeliveryEnabled() ?? false
+          case .cohereLarge, .cohereSmall:
+            cohere?.isDeliveryEnabled(resolution.engine.modelID) ?? false
+          }
         },
         engineIdentity: { route.engineIdentity },
         isMemoryPressureElevated: { pressure.isElevated },

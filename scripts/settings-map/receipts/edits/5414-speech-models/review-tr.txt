@@ -1,0 +1,108 @@
+{
+  "transcriptionEngine": {
+    "language": "tr",
+    "title": "Konuşma modeli",
+    "words": [
+      "dikte modeli",
+      "dikte motoru"
+    ],
+    "phrases": [
+      "şu anda hangi dikte modeli kullanılıyor",
+      "dikte modellerinin listesini nereden açarım"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "tr",
+    "title": "Parakeet Ultra",
+    "words": [
+      "Parakeet dikte",
+      "ANE dikte"
+    ],
+    "phrases": [
+      "dikte için Parakeet kullan",
+      "konuşmamı Apple Neural Engine ile yazıya çevir",
+      "en hızlı dikte modeli hangisi"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "tr",
+    "title": "Cohere Large",
+    "words": [
+      "tanıma doğruluğu"
+    ],
+    "phrases": [
+      "dikte için en doğru model",
+      "dikte modelini Cohere Large olarak seç"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "tr",
+    "title": "Cohere Small",
+    "words": [
+      "en küçük model"
+    ],
+    "phrases": [
+      "dikte için Cohere Small nasıl seçilir",
+      "en küçük dikte modeli hangisi"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "tr",
+    "title": "Whisper",
+    "words": [
+      "Whisper dikte",
+      "en çok dil"
+    ],
+    "phrases": [
+      "dikte için Whisper kullan",
+      "en çok dili destekleyen dikte modeli hangisi"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "tr",
+    "title": "Kapat",
+    "words": [
+      "dikte modeli kalsın"
+    ],
+    "phrases": [
+      "şu anki dikte modelimi değiştirme"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "tr",
+    "title": "Model kaldır",
+    "words": [
+      "dikte modeli silme"
+    ],
+    "phrases": [
+      "indirdiğim dikte modelini nasıl silerim",
+      "yer açmak için kullanmadığım dikte modelini sil"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "tr",
+    "title": "Kullanılan konuşma modelinin ayarları",
+    "words": [
+      "etkin model ayarları"
+    ],
+    "phrases": [
+      "kullandığım dikte modelinin seçeneklerini göster"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "tr",
+    "title": "Dil",
+    "words": [
+      "sabit dil",
+      "dil kilidi",
+      "dil sabitleme",
+      "dil algılama",
+      "otomatik dil seçimi"
+    ],
+    "phrases": [
+      "dikte ve önizlemede hep aynı dili kullan",
+      "konuştuğum dili kendisi bulsun",
+      "dikte dilini elle seçmek istemiyorum"
+    ]
+  }
+}

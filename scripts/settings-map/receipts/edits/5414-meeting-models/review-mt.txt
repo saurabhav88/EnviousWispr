@@ -1,0 +1,47 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "mt",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "uża Parakeet Ultra biex tittraskrivi l-laqgħat",
+      "l-aktar mudell mgħaġġel għat-traskrizzjoni wara l-laqgħa"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "mt",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "uża Cohere Large biex tittraskrivi l-laqgħat",
+      "l-aktar mudell preċiż għat-traskrizzjoni wara l-laqgħa"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "mt",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "uża Cohere Small biex tittraskrivi l-laqgħat",
+      "liema mudell għat-traskrizzjoni tal-laqgħat għandu l-iżgħar fajl biex jitniżżel"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "mt",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "uża Whisper biex tittraskrivi l-laqgħat",
+      "liema mudell jista’ jittraskrivi l-laqgħat bl-aktar lingwi"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "mt",
+    "title": "ibdel",
+    "words": [],
+    "phrases": [
+      "iftaħ il-lista tal-mudelli għat-traskrizzjoni wara l-laqgħa",
+      "iftaħ l-għażliet tal-magna għat-traskrizzjoni sħiħa tal-laqgħat f'EnviousMeet"
+    ]
+  }
+}

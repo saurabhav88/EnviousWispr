@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "lv",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "izmantot Parakeet sapulču transkripcijai",
+      "ātrākais modelis sapulču transkripcijai"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "lv",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "sapulču transkribēšana ar Cohere Large",
+      "precīzākais modelis sapulču transkripcijai"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "lv",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "izmantot Cohere Small sapulču atšifrēšanai",
+      "sapulču transkripcijas modelis ar mazāko lejupielādes apjomu"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "lv",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "izmantot Whisper sapulču transkripcijai",
+      "kurš sapulču transkripcijas modelis atbalsta visvairāk valodu"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "lv",
+    "title": "mainīt",
+    "words": [],
+    "phrases": [
+      "atvērt modeļu sarakstu pilnam sapulces atšifrējumam"
+    ]
+  }
+}

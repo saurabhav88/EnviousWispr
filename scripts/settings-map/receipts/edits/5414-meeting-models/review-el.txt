@@ -1,0 +1,46 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "el",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "χρήση Parakeet για απομαγνητοφώνηση συναντήσεων",
+      "το πιο γρήγορο μοντέλο για απομαγνητοφώνηση συναντήσεων"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "el",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "απομαγνητοφώνηση συναντήσεων με Cohere Large",
+      "το πιο ακριβές μοντέλο για απομαγνητοφώνηση συναντήσεων"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "el",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "πώς βάζω το Cohere Small για απομαγνητοφώνηση συσκέψεων",
+      "ποιο μοντέλο για απομαγνητοφώνηση συσκέψεων έχει το μικρότερο αρχείο για λήψη"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "el",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "χρήση του Whisper για απομαγνητοφώνηση συναντήσεων",
+      "ποιο μοντέλο για απομαγνητοφώνηση συναντήσεων υποστηρίζει τις περισσότερες γλώσσες"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "el",
+    "title": "αλλαγή",
+    "words": [],
+    "phrases": [
+      "πού βλέπω όλα τα μοντέλα για την πλήρη απομαγνητοφώνηση μετά τη συνάντηση στο EnviousMeet"
+    ]
+  }
+}

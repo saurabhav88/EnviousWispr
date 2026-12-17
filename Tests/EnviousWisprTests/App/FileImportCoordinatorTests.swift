@@ -132,7 +132,7 @@ struct FileImportCoordinatorTests {
       decode: decode,
       // The rows above pass a plain text closure; the language rides alongside
       // it so a row that does not care about language never mentions one.
-      transcribe: { samples, onProgress, _ in
+      transcribe: { samples, _, onProgress, _ in
         let text: String
         if let transcribeWithProgress {
           text = try await transcribeWithProgress(samples, onProgress)
@@ -145,9 +145,9 @@ struct FileImportCoordinatorTests {
       },
       engineAdmission: .live(lease: lease, as: .fileImport),
       engineSelectionSettled: engineSelectionSettled,
-      ensureEngineReady: ensureEngineReady,
+      ensureEngineReady: { _ in await ensureEngineReady() },
       onEngineReleased: onEngineReleased,
-      beginRun: beginRun,
+      beginRun: { _ in beginRun() },
       // History is SIMULATED here, deliberately: these rows are about the run, and
       // `FileImportHistoryTests` owns what reaches History. A no-op save that reports
       // success is the explicit statement of that, not a default.

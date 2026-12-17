@@ -72,10 +72,54 @@ struct SetupGateTests {
   @Test("disk short: the measured requirement, never a fixed size")
   func diskShort() {
     let x = Self.p(block: .insufficientDisk(neededBytes: 2_400_000_000, freeBytes: 1))
-    #expect(SetupGate.problem(x, screen: .downloads) == .disk(needed: 2_400_000_000))
+    #expect(SetupGate.problem(x, screen: .downloads) == .disk(needed: 2_400_000_000, free: 1))
     #expect(SetupGate.subtitle(x, screen: .downloads).contains("2.4 GB"))
     #expect(!SetupGate.subtitle(x, screen: .downloads).contains("1 GB free"))
     #expect(SetupGate.cards(x, screen: .downloads, names: Self.names)[0].status.contains("2.4 GB"))
+    // #5414: every number on the full-disk screen is the live preflight's.
+    let measured = Self.p(
+      block: .insufficientDisk(neededBytes: 1_800_000_000, freeBytes: 1_400_000_000))
+    #expect(
+      SetupGate.subtitle(measured, screen: .downloads, names: Self.names)
+        == "Setup needs 1.8 GB. This Mac has 1.4 GB free.\nFree up 400 MB more, then press Try again.",
+      "two missing downloads were blamed on one model")
+    func line(_ speech: OnboardingDownloadPhase, _ polish: OnboardingDownloadPhase) -> String {
+      SetupGate.subtitle(
+        Self.p(
+          speech: speech, polishPhase: polish,
+          block: .insufficientDisk(neededBytes: 1_800_000_000, freeBytes: 1_400_000_000)),
+        screen: .downloads, names: Self.names)
+    }
+    #expect(line(.notStarted, .installed).hasPrefix("Parakeet Ultra needs 1.8 GB. "))
+    #expect(line(.installed, .notStarted).hasPrefix("EG-1 Mini needs 1.8 GB. "))
+    #expect(SetupGate.title(measured, screen: .downloads, names: Self.names) == "Not enough space")
+    let card = SetupGate.cards(measured, screen: .downloads, names: Self.names)[0]
+    #expect(card.status == "Free up 400 MB more to download." && card.action == .retryDownloads)
+    #expect(SetupGate.sharedControls(measured, screen: .downloads).isEmpty, "two Try again buttons")
+  }
+
+  @Test("Choose another speech model appears only after a full disk and only when another model fits")
+  func chooseAnotherSpeechModel() {
+    let full = Self.p(block: .insufficientDisk(neededBytes: 1_800_000_000, freeBytes: 1_400_000_000))
+    let all = SetupSpeech.models
+    #expect(
+      SetupGate.offersAnotherSpeechModel(
+        full, models: all, language: .locked("en"), fits: { $0 == .cohereSmall }))
+    #expect(
+      !SetupGate.offersAnotherSpeechModel(full, models: all, language: .locked("en"), fits: { _ in false }),
+      "offered a list where nothing fits")
+    // The chosen model itself fitting is not another model.
+    #expect(
+      !SetupGate.offersAnotherSpeechModel(
+        full, models: all, language: .locked("en"), fits: { $0 == .parakeet }))
+    // Cohere Small fits but does not know Hindi.
+    #expect(
+      !SetupGate.offersAnotherSpeechModel(
+        full, models: all, language: .locked("hi"), fits: { $0 == .cohereSmall }))
+    #expect(
+      !SetupGate.offersAnotherSpeechModel(
+        Self.p(), models: all, language: .locked("en"), fits: { _ in true }),
+      "offered without a full disk")
   }
 
   @Test("finished: the countdown line shows only while the runtime counts")
@@ -214,7 +258,7 @@ struct SetupGateTests {
       polishPhase: { _ in nil }, downloadsFinished: false)
     #expect(coordinator.state.step == .gettingReady)
     #expect(presentation.polishPreparation == .off && presentation.speechPhase == .paused)
-    #expect(SetupGate.problem(presentation, screen: .gettingReady) == .disk(needed: 1080))
+    #expect(SetupGate.problem(presentation, screen: .gettingReady) == .disk(needed: 1080, free: 1000))
     #expect(SetupGate.sharedControls(presentation) == [.retryDownloads])
     #expect(SetupGate.recoveryActions(presentation).map(\.event).contains(.changeSpeech))
     #expect(!world.log.contains("request(whisper)"))

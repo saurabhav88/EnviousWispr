@@ -29,36 +29,23 @@ enum FileImportSettingsFreeze {
   /// what every later dictation used. There is now deliberately a second choice, and
   /// `effectiveFileImportLLMProvider` is the one authority on which one an import gets.
   ///
-  /// The TRANSCRIPTION engine is still shared and still written by the wizard, on purpose
-  /// (#2772 §3.2): there is one ASR slot and `EngineCoordinator` owns exactly one live
-  /// target. The wizard now says so above its cards rather than changing it silently.
+  /// #5414: the speech model and language are the FILE's, passed in by every caller. Dictation's
+  /// model and language are never read here.
   ///
   /// **The polish model is resolved, not raw.** Reading `settings.llmModel` here was wrong
   /// for Ollama — the armed model is `ollamaModel`, and `applyDiscoveredModels`
   /// deliberately does not refill `llmModel` (#1305, #1914), so an Ollama import could
   /// freeze a cloud model id left over from another provider. #2772 §3.3.
-  static func snapshot(settings: SettingsManager) -> RecordingSettingsSnapshot {
-    snapshot(settings: settings, backend: settings.selectedBackend)
-  }
-
-  /// Whether the engine reports the language it detected (Whisper does; Parakeet does not).
-  static func supportsLanguageDetection(_ backend: ASRBackendType) -> Bool {
-    switch backend {
-    case .whisper: true
-    case .parakeet: false
-    }
-  }
-
-  /// The same freeze for an explicit engine (#3147 PR3, Transcribe again with): the language
-  /// lock, language detection and spelling follow `backend`, never the selected engine.
+  ///
+  /// Language detection and an unhonoured lock follow `choice.model`, never dictation's engine.
   static func snapshot(
-    settings: SettingsManager, backend: ASRBackendType,
+    settings: SettingsManager, choice: FileSpeechChoice,
     polishOverride: HistoryPolishChoice? = nil,
     appliesDictionaryCleanup: Bool = true
   ) -> RecordingSettingsSnapshot {
+    let backend = choice.model.family
     // #3905: frozen as the engine can honour it (an unhonoured lock runs as Auto).
-    let languageMode = LanguageLockOptions.effectiveLanguageMode(
-      settings.languageMode, for: backend)
+    let languageMode = LanguageLockOptions.effectiveLanguageMode(choice.language, for: backend)
     return RecordingSettingsSnapshot(
       backendType: backend,
       // **Asked, not assumed.** Hardcoding false told the resolver to ignore
@@ -86,10 +73,19 @@ enum FileImportSettingsFreeze {
       s1Control: settings.s1Control,
       // #3124: frozen at Start like the language; "Clean it again" re-snapshots.
       englishSpelling: EnglishSpelling.effective(
-        languageMode: languageMode, stored: settings.englishSpelling),
+        languageMode: languageMode, stored: choice.spelling),
       // #3737: Casual mode never applies to an imported recording (a document, not a reply); this
       // freeze also covers Clean it again and speaker-separated parts.
-      casualModeEnabled: false)
+      casualModeEnabled: false,
+      speechModelRaw: choice.model.rawValue)
+  }
+
+  /// Whether the engine reports the language it detected (Whisper does; Parakeet does not).
+  static func supportsLanguageDetection(_ backend: ASRBackendType) -> Bool {
+    switch backend {
+    case .whisper: true
+    case .parakeet, .cohere: false
+    }
   }
 
   /// What the rest of the app must read INSTEAD of live settings once a run has
@@ -131,7 +127,8 @@ enum FileImportSettingsFreeze {
       // #2772: taken from the SAME snapshot as everything above, so the History row's
       // provenance cannot disagree with what actually polished the words.
       polishModel: snapshot.llmModel,
-      backendType: snapshot.backendType)
+      backendType: snapshot.backendType,
+      modelID: snapshot.speechModelRaw.flatMap(SpeechModelID.init(stored:)))
   }
 
   /// #3546 §3.7 T1: the frozen engine's model, read at the same freeze. Called only after
@@ -141,13 +138,18 @@ enum FileImportSettingsFreeze {
   /// Whisper unloaded reloads it directly (`ActiveEngineOperation`), which does not refresh
   /// the adapter's cached readiness, so its serving read stays nil while the backend serves
   /// that validated model (Chunk 12 whole-PR review r4). Parakeet's serving read is live.
+  ///
+  /// Cohere's is the installed size's own identity (`cohere`). A run on its own copy does not
+  /// ask here: the copy's selection names its model.
   static func frozenASRModel(
     backend: ASRBackendType, parakeetServing: ASRModelAttribution?,
-    whisperServing: ASRModelAttribution?, whisperValidated: ASRModelAttribution?
+    whisperServing: ASRModelAttribution?, whisperValidated: ASRModelAttribution?,
+    cohere: ASRModelIdentity? = nil
   ) -> ASRModelIdentity? {
     switch backend {
     case .whisper: return (whisperServing ?? whisperValidated)?.identity
     case .parakeet: return parakeetServing?.identity
+    case .cohere: return cohere
     }
   }
 }

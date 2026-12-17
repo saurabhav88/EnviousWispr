@@ -238,7 +238,7 @@
           == 4)
       #expect(
         Set(PillPreviewCatalog.backends.map(PillPreviewCatalog.backendCaseName))
-          == ["parakeet", "whisper"])
+          == ["parakeet", "whisper", "cohere"])
     }
 
     @Test("sample buttons only report to the status line")

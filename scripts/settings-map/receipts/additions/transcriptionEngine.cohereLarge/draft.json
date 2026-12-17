@@ -1,0 +1,353 @@
+{
+ "id": "transcriptionEngine.cohereLarge",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "Cohere Large",
+   "words": [
+    "الأدق"
+   ],
+   "phrases": [
+    "أدق نموذج للإملاء الصوتي",
+    "اختيار Cohere Large للإملاء"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "Cohere Large",
+   "words": [
+    "точност"
+   ],
+   "phrases": [
+    "най-точният модел за диктовка",
+    "избери Cohere Large за диктовка"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "Cohere Large",
+   "words": [
+    "přesnost"
+   ],
+   "phrases": [
+    "nejpřesnější model pro diktování",
+    "přepnout diktování na Cohere Large"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "Cohere Large",
+   "words": [
+    "præcision"
+   ],
+   "phrases": [
+    "mest præcise model til diktering",
+    "brug Cohere Large til diktering"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Erkennungsgenauigkeit"
+   ],
+   "phrases": [
+    "genauestes Modell fürs Diktieren",
+    "stell das Diktat auf Cohere Large um"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "Cohere Large",
+   "words": [
+    "ακρίβεια"
+   ],
+   "phrases": [
+    "το πιο ακριβές μοντέλο για υπαγόρευση",
+    "επιλογή Cohere Large για υπαγόρευση"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "recognition accuracy"
+   ],
+   "phrases": [
+    "most accurate dictation model",
+    "use Cohere Large for dictation"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "precisión"
+   ],
+   "phrases": [
+    "modelo más preciso para dictar",
+    "usa Cohere Large para el dictado"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "Cohere Large",
+   "words": [
+    "täpsus"
+   ],
+   "phrases": [
+    "kõige täpsem mudel dikteerimiseks",
+    "vali dikteerimiseks Cohere Large"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "Cohere Large",
+   "words": [
+    "tunnistustarkkuus"
+   ],
+   "phrases": [
+    "tarkin malli saneluun",
+    "valitse Cohere Large saneluun"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "précision"
+   ],
+   "phrases": [
+    "modèle le plus précis pour la dictée",
+    "utilisez Cohere Large pour la dictée"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "Cohere Large",
+   "words": [
+    "सटीकता"
+   ],
+   "phrases": [
+    "बोलकर लिखने के लिए सबसे सटीक मॉडल",
+    "डिक्टेशन के लिए Cohere Large चुनें"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "Cohere Large",
+   "words": [
+    "točnost"
+   ],
+   "phrases": [
+    "najtočniji model za diktiranje",
+    "odaberi Cohere Large za diktiranje"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "Cohere Large",
+   "words": [
+    "felismerési pontosság"
+   ],
+   "phrases": [
+    "legpontosabb modell diktáláshoz",
+    "Cohere Large beállítása diktáláshoz"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "Cohere Large",
+   "words": [
+    "accuratezza"
+   ],
+   "phrases": [
+    "modello più preciso per la dettatura",
+    "usa Cohere Large per dettare"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "Cohere Large",
+   "words": [
+    "認識精度"
+   ],
+   "phrases": [
+    "音声入力で一番精度の高いモデル",
+    "音声入力をCohere Largeに切り替える"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "Cohere Large",
+   "words": [
+    "인식 정확도"
+   ],
+   "phrases": [
+    "받아쓰기 정확도가 가장 높은 모델",
+    "받아쓰기 모델을 Cohere Large로 바꾸기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "Cohere Large",
+   "words": [
+    "atpažinimo tikslumas"
+   ],
+   "phrases": [
+    "tiksliausias modelis diktavimui",
+    "pasirinkti Cohere Large diktavimui"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "Cohere Large",
+   "words": [
+    "atpazīšanas precizitāte"
+   ],
+   "phrases": [
+    "precīzākais modelis diktēšanai",
+    "izvēlēties Cohere Large diktēšanai"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "Cohere Large",
+   "words": [
+    "preċiżjoni"
+   ],
+   "phrases": [
+    "l-aktar mudell preċiż għad-dettatura",
+    "agħżel Cohere Large għad-dettatura"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "Cohere Large",
+   "words": [
+    "herkenningsnauwkeurigheid"
+   ],
+   "phrases": [
+    "nauwkeurigste model voor dicteren",
+    "overschakelen op Cohere Large voor dicteren"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "Cohere Large",
+   "words": [
+    "dokładność rozpoznawania"
+   ],
+   "phrases": [
+    "najdokładniejszy model do dyktowania",
+    "ustaw Cohere Large do dyktowania"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "Cohere Large",
+   "words": [
+    "precisão"
+   ],
+   "phrases": [
+    "modelo mais preciso para ditado",
+    "usar Cohere Large para ditar"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "Cohere Large",
+   "words": [
+    "precizie"
+   ],
+   "phrases": [
+    "cel mai precis model pentru dictare",
+    "alege Cohere Large pentru dictare"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "Cohere Large",
+   "words": [
+    "точность распознавания"
+   ],
+   "phrases": [
+    "самая точная модель для диктовки",
+    "выбрать Cohere Large для диктовки"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "Cohere Large",
+   "words": [
+    "presnosť rozpoznávania"
+   ],
+   "phrases": [
+    "najpresnejší model na diktovanie",
+    "prepnúť diktovanie na Cohere Large"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "Cohere Large",
+   "words": [
+    "natančnost prepoznavanja"
+   ],
+   "phrases": [
+    "najbolj natančen model za narekovanje",
+    "izberi Cohere Large za narekovanje"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "Cohere Large",
+   "words": [
+    "träffsäkerhet"
+   ],
+   "phrases": [
+    "mest träffsäkra modellen för diktering",
+    "använd Cohere Large för diktering"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "Cohere Large",
+   "words": [
+    "tanıma doğruluğu"
+   ],
+   "phrases": [
+    "dikte için en doğru model",
+    "dikte modelini Cohere Large olarak seç"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "Cohere Large",
+   "words": [
+    "точність розпізнавання"
+   ],
+   "phrases": [
+    "найточніша модель для диктування",
+    "вибрати Cohere Large для диктування"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "Cohere Large",
+   "words": [
+    "độ chính xác"
+   ],
+   "phrases": [
+    "mô hình nhập liệu bằng giọng nói chính xác nhất",
+    "chọn Cohere Large để nhập bằng giọng nói"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "Cohere Large",
+   "words": [
+    "识别准确率"
+   ],
+   "phrases": [
+    "语音输入最准确的模型",
+    "把语音输入模型换成 Cohere Large"
+   ]
+  }
+ ]
+}

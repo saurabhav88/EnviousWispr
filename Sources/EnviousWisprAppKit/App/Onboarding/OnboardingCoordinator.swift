@@ -1,14 +1,30 @@
 import EnviousWisprCore
 import EnviousWisprPipeline
-import IOKit.pwr_mgt
 import EnviousWisprServices
 import Foundation
+import IOKit.pwr_mgt
 import Observation
 
 /// A model Setup may download, for the disk preflight and the sleep assertion.
 enum OnboardingModel: Hashable, Sendable {
-  case speech(ASRBackendType)
+  case speech(SpeechModelID)
   case polish(LocalPolishModelID)
+}
+
+/// #5414: one Setup download as Setup's telemetry tracks it. Speech names the MODEL, so Cohere
+/// Large and Small are separate downloads; the telemetry row reports the engine family (the
+/// `onboarding.download_finished` vocabulary is unchanged).
+enum OnboardingDownloadRef: Hashable, Sendable {
+  case speech(SpeechModelID)
+  /// A local polish pick id (`SetupRules.registeredPolish`).
+  case polish(String)
+
+  var telemetry: OnboardingTelemetry.DownloadModel {
+    switch self {
+    case .speech(let model): .speech(model.family)
+    case .polish(let id): .polish(id)
+    }
+  }
 }
 
 /// Why Setup's downloads are held, typed so the screens reuse existing failure presentation
@@ -16,7 +32,7 @@ enum OnboardingModel: Hashable, Sendable {
 enum OnboardingDownloadBlock: Equatable, Sendable {
   /// The chosen pair needs `neededBytes` (manifest totals × 1.2) and the Mac has `freeBytes`.
   case insufficientDisk(neededBytes: Int64, freeBytes: Int64)
-  case speechRefused(ASRBackendType)
+  case speechRefused(SpeechModelID)
   case polishRefused(String)
 }
 
@@ -38,7 +54,7 @@ enum OnboardingObservation: Equatable {
   /// model's phase). `request` numbers it; its answer reports the same number.
   /// `ownerReportsEnd`: the owner answers only once the attempt ended (Parakeet).
   case downloadStarting(
-    OnboardingTelemetry.DownloadModel, request: Int, at: Date, bytes: Int64?, ownerReportsEnd: Bool)
+    OnboardingDownloadRef, request: Int, at: Date, bytes: Int64?, ownerReportsEnd: Bool)
   /// The owner's answer for that start (an accepted attempt only when `.requested`), with the
   /// attempt's end when the owner reports it.
   case downloadAnswered(
@@ -100,6 +116,8 @@ final class OnboardingCoordinator {
     var downloadsInParallel: () -> Bool
     /// Manifest `totalBytes` for a model; nil when unknown (delivery's own checks still run).
     var downloadBytes: (OnboardingModel) -> Int64?
+    /// #5414: the free bytes a speech download itself asks for. nil: its size × 1.2.
+    var speechRequiredBytes: (SpeechModelID) -> Int64? = { _ in nil }
     var freeDiskBytes: () -> Int64?
     var availableDiskBytes: ((_ neededBytes: Int64, _ minGeneration: UInt64) -> Int64?)? = nil
     var refreshDiskSpace: () -> UInt64 = { 0 }
@@ -110,15 +128,17 @@ final class OnboardingCoordinator {
     var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     /// The engine owner's warm-up for `engine`, or nil unless that engine is selected, active
     /// and not switching (P2). Tests inject it; the default never warms.
-    var warmEngine: (ASRBackendType) -> OnboardingWarmup? = { _ in nil }
+    var warmEngine: (SpeechModelID) -> OnboardingWarmup? = { _ in nil }
     /// Observers (telemetry and window wiring attach here; none emit from this file).
     var onPracticeOutcome: (OnboardingPracticeOutcome) -> Void = { _ in }
     var onCompleted: () -> Void = {}
     /// Bounded live permission verification on explicit Skip Ahead press (`#4973`).
     var freshPermissions:
-      (@MainActor (_ deadline: ContinuousClock.Instant) async -> (
-        microphone: Bool, accessibility: Bool
-      )?)? = nil
+      (
+        @MainActor (_ deadline: ContinuousClock.Instant) async -> (
+          microphone: Bool, accessibility: Bool
+        )?
+      )? = nil
     /// #4923: the permission owner's Accessibility decision counter. Skip ahead reads it before
     /// its fresh check and again at acceptance: a newer decision that blocks wins.
     var accessibilityDecisionMark: (@MainActor () -> UInt64)? = nil
@@ -142,12 +162,12 @@ final class OnboardingCoordinator {
   @ObservationIgnored private(set) var speechGeneration = 0
   /// Every transfer this flow requested, through pick changes, so reset and Cancel reach all
   /// unfinished ones (plan M18, M50).
-  @ObservationIgnored private var ownedSpeech: Set<ASRBackendType> = []
+  @ObservationIgnored private var ownedSpeech: Set<SpeechModelID> = []
   @ObservationIgnored private var ownedPolish: Set<String> = []
   private(set) var speechStartsInFlight = 0
   /// Per engine, bumped whenever a speech start takes ownership: a delayed Cancel decision
   /// (an `unknown` phase resolved later) only acts if no newer start owns that engine.
-  @ObservationIgnored private var speechOwnershipStarts: [ASRBackendType: Int] = [:]
+  @ObservationIgnored private var speechOwnershipStarts: [SpeechModelID: Int] = [:]
   /// Numbers each download start for telemetry's start/answer pairing (observation only).
   @ObservationIgnored private var downloadRequests = 0
   @ObservationIgnored private(set) var isActive = false
@@ -158,7 +178,7 @@ final class OnboardingCoordinator {
   /// P2: the warm-up context last requested (engine, speech generation, attempt), so a
   /// readiness pass requests at most once per context; and the owned request's cancel.
   private struct WarmContext: Equatable {
-    let engine: ASRBackendType
+    let engine: SpeechModelID
     let speechGeneration: Int
     let attempt: Int
   }
@@ -345,7 +365,8 @@ final class OnboardingCoordinator {
     // a pick change or Continue without AI polish).
     if before.step == .gettingReady, transition.state.step == .practice,
       transition.state.deferredPolish == nil, var log = skipAheadLog, !log.ended,
-      transition.state.choices.polish == log.polish, transition.state.readiness.polish == log.polish,
+      transition.state.choices.polish == log.polish,
+      transition.state.readiness.polish == log.polish,
       transition.state.readiness.polishReady
     {
       log.ended = true
@@ -979,6 +1000,13 @@ final class OnboardingCoordinator {
       {
         effects.insert(.startSpeechDownload(speech), at: 0)
       }
+      // The same full disk stopped the polish start; a smaller speech model made room for it.
+      if self.block == nil, let polish = picks.polish, polish == previous.polish,
+        OnboardingDownloads.localModel(forPolish: polish) != nil,
+        deps.downloads.polishPhase(polish) == .notStarted
+      {
+        effects.append(.startPolishDownload(polish))
+      }
     }
   }
 
@@ -1013,29 +1041,43 @@ final class OnboardingCoordinator {
     return c
   }
 
-  /// The selected pair still to download, × 1.2, against free space (plan M8). Installed
+  /// The selected pair still to download against free space (plan M8): the speech download's own
+  /// requirement (#5414: below it the download is refused), the polish model × 1.2. Installed
   /// models add nothing; unknown sizes or free space skip the check (delivery checks again).
   private func preflightBlock() -> OnboardingDownloadBlock? {
+    preflightBlock(speech: state.choices.speech)
+  }
+
+  /// #5414: whether choosing `model` instead of the current speech pick would pass the same
+  /// live disk check (with the current polish pick). Downloads offers "Choose another speech
+  /// model" and Compare enables a row only when this is true.
+  func fitsOnDisk(_ model: SpeechModelID) -> Bool {
+    preflightBlock(speech: model) == nil
+  }
+
+  private func preflightBlock(speech: SpeechModelID?) -> OnboardingDownloadBlock? {
     var needed: Int64 = 0
     // Only a model KNOWN to be missing counts; `unknown` is never missing (P1).
     let missing: (OnboardingDownloadPhase?) -> Bool = { $0 != .installed && $0 != .unknown }
-    if let speech = state.choices.speech, missing(deps.downloads.speechPhase(speech)) {
-      needed += deps.downloadBytes(.speech(speech)) ?? 0
+    if let speech, missing(deps.downloads.speechPhase(speech)) {
+      needed +=
+        deps.speechRequiredBytes(speech)
+        ?? deps.downloadBytes(.speech(speech)).map { $0 + $0 / 5 } ?? 0
     }
     if let polish = state.choices.polish,
       let model = OnboardingDownloads.localModel(forPolish: polish),
       missing(deps.downloads.polishPhase(polish))
     {
-      needed += deps.downloadBytes(.polish(model)) ?? 0
+      let bytes = deps.downloadBytes(.polish(model)) ?? 0
+      needed += bytes + bytes / 5
     }
-    let withMargin = needed + needed / 5
-    guard withMargin > 0 else { return nil }
-    guard let free = deps.availableDiskBytes?(withMargin, minDiskGeneration) ?? deps.freeDiskBytes()
+    guard needed > 0 else { return nil }
+    guard let free = deps.availableDiskBytes?(needed, minDiskGeneration) ?? deps.freeDiskBytes()
     else { return nil }
-    return free < withMargin ? .insufficientDisk(neededBytes: withMargin, freeBytes: free) : nil
+    return free < needed ? .insufficientDisk(neededBytes: needed, freeBytes: free) : nil
   }
 
-  private func startSpeech(_ engine: ASRBackendType, retry: Bool) {
+  private func startSpeech(_ engine: SpeechModelID, retry: Bool) {
     if let blocked = preflightBlock() {
       block = blocked
       return

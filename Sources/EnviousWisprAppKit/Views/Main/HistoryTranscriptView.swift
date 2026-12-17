@@ -119,6 +119,8 @@ struct HistoryTranscriptView: View {
   @State private var notice: Notice?
   @State private var confirmingDelete = false
   @State private var pendingRetranscription: ImportedASRChoice?
+  /// #5414: the model picked does not know the file's language; asked before any confirm.
+  @State private var languageMismatch: LanguageMismatch?
   @State private var locateRequested = false
   @State private var moreAnchor = HistoryMenuAnchorHolder()
   @State private var moreOpenSubtitleRefreshTask: Task<Void, Never>?
@@ -278,6 +280,27 @@ struct HistoryTranscriptView: View {
         comment: "History transcript: confirmation message before Transcribe again with.")
     }
     .alert(
+      Text(verbatim: languageMismatch?.box.title ?? ""),
+      isPresented: Binding(
+        get: { languageMismatch != nil },
+        set: { if !$0 { languageMismatch = nil } }),
+      presenting: languageMismatch
+    ) { mismatch in
+      if let other = mismatch.other, let title = mismatch.box.useOtherTitle {
+        Button(title) {
+          languageMismatch = nil
+          pendingRetranscription = other
+        }
+      }
+      Button(role: .cancel) {
+        languageMismatch = nil
+      } label: {
+        Text("Cancel", comment: "Speech model list: closes a box without changes.")
+      }
+    } message: { mismatch in
+      Text(verbatim: mismatch.box.message)
+    }
+    .alert(
       Text(
         "Couldn't save the file", comment: "History: the save panel's file could not be written."),
       isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
@@ -352,7 +375,7 @@ struct HistoryTranscriptView: View {
     } switches: {
       EmptyView()
     } below: {
-      retranscriptionStatus
+      retranscriptionStatus(row)
       HistoryPolishPreviewContent(preview: polishPreview)
       if let notice {
         Text(verbatim: notice.text)
@@ -603,34 +626,29 @@ struct HistoryTranscriptView: View {
           localized: "Polish again with",
           comment: "History: opens the list of AI models to polish this text again."),
         systemImage: "sparkles", kind: .submenu(polish)))
+    // #5414: every model the list offers, in its order; one not on this Mac is listed dimmed.
     var speech: [HistoryMenuItem] = speechChoices.map { choice in
-      .init(
+      let name = choice.isCurrent ? Self.currentChoiceTitle(choice.title) : choice.title
+      return .init(
         id: "asr-\(choice.id)",
-        title: choice.isCurrent ? Self.currentChoiceTitle(choice.title) : choice.title,
-        isEnabled: !busy && canRetranscribe,
-        kind: .action { pendingRetranscription = choice })
+        title: choice.isInstalled ? name : P.notDownloadedTitle(choice.title),
+        isEnabled: !busy && canRetranscribe && choice.isInstalled,
+        kind: .action { chooseRetranscription(choice) })
     }
-    if speechChoices.isEmpty {
-      // #4578 (plan §3.10 item 8): with no speech engine downloaded, say how to get one back.
-      speech.append(
-        .init(
-          id: "asr-none",
-          title: String(
-            localized: "No speech models are ready",
-            comment:
-              "History transcript, Transcribe again with menu: no installed speech model can be used."),
-          isEnabled: false, kind: .action {}))
-      speech.append(
-        .init(
-          id: "asr-setup",
-          title: String(
-            localized: "Download a speech engine in Settings to transcribe again.",
-            comment: "History, Transcribe again with menu: tooltip while no speech engine is downloaded."),
-          kind: .action {
-            navigation.request(.transcribeFile)
-            appWindow.showWindow()
-          }))
-    }
+    speech.append(.divider("asr-divider"))
+    speech.append(
+      .init(
+        id: "asr-download",
+        title: String(
+          localized: "Download models…",
+          comment:
+            "History, Transcribe again with: last item; opens Dictation Settings with the model list open."
+        ),
+        systemImage: "arrow.down.to.line",
+        kind: .action {
+          navigation.requestSpeechModelList()
+          appWindow.showWindow()
+        }))
     items.append(
       .init(
         id: "transcribe-again",
@@ -638,7 +656,7 @@ struct HistoryTranscriptView: View {
           localized: "Transcribe again with",
           comment:
             "History transcript, More menu: transcribes the original file again with a chosen speech model."),
-        systemImage: "arrow.clockwise", isEnabled: !busy && (canRetranscribe || speechChoices.isEmpty),
+        systemImage: "arrow.clockwise", isEnabled: !busy,
         kind: .submenu(speech)))
     if offersLocate {
       items.append(
@@ -808,28 +826,16 @@ struct HistoryTranscriptView: View {
   }
 
   @ViewBuilder
-  private var retranscriptionStatus: some View {
+  private func retranscriptionStatus(_ row: Transcript) -> some View {
     let state = retranscription.state(for: rowID)
-    if let line = P.retranscriptionLine(state) {
-      HStack(spacing: DesignSpacing.md) {
-        if case .running = state {
-          ProgressView().controlSize(.small)
-        }
-        Text(verbatim: line)
-          .font(.stHelper)
-          .foregroundStyle(P.isFailure(state) ? Color.stError : Color.stTextSecondary)
-        if case .running = state {
-          Button {
-            retranscription.cancel(rowID: rowID)
-          } label: {
-            EnviousButtonLabel(
-              LocalizedStringResource(
-                "Cancel", comment: "History transcript: stops Transcribe again with."),
-              size: .medium)
-          }
-          .settingsButton(.quiet, size: .medium, isEnabled: true)
-        }
-      }
+    if case .running(let progress) = state {
+      RetranscriptionRunningStatus(
+        progress: progress, stillFrom: P.stillFromLine(row),
+        stop: { retranscription.cancel(rowID: rowID) })
+    } else if let line = P.retranscriptionLine(state) {
+      Text(verbatim: line)
+        .font(.stHelper)
+        .foregroundStyle(P.isFailure(state) ? Color.stError : Color.stTextSecondary)
     }
   }
 
@@ -1172,11 +1178,30 @@ struct HistoryTranscriptView: View {
     }
   }
 
+  /// A model was picked in the menu: a model that does not know the file's language is asked
+  /// about before any confirm and nothing starts; otherwise the usual confirm follows.
+  private func chooseRetranscription(_ choice: ImportedASRChoice) {
+    guard choice.isInstalled else { return }
+    guard
+      let question = retranscription.languageQuestion(rowID: rowID, model: choice.modelID)
+    else {
+      pendingRetranscription = choice
+      return
+    }
+    let other = retranscription.choices(for: rowID).first {
+      $0.isInstalled && $0.modelID == question.other
+    }
+    languageMismatch = LanguageMismatch(
+      box: P.mismatchBox(question, modelTitle: choice.title, otherTitle: other?.title),
+      other: other)
+  }
+
   private func startRetranscription(_ choice: ImportedASRChoice) {
     pendingRetranscription = nil
+    guard let selection = choice.selection else { return }
     notice = nil
     Task {
-      _ = await retranscription.startConfirmed(rowID: rowID, selection: choice.selection)
+      _ = await retranscription.startConfirmed(rowID: rowID, selection: selection)
     }
   }
 
@@ -1382,4 +1407,58 @@ private struct HistoryTranscriptLocate: ViewModifier {
   }
 
   private typealias P = HistoryTranscriptPresentation
+}
+
+/// #5414: the box shown when a picked model does not know the file's language.
+struct LanguageMismatch: Equatable {
+  let box: HistoryTranscriptPresentation.MismatchBox
+  /// The ready model that knows it, or nil when none is.
+  let other: ImportedASRChoice?
+}
+
+/// The status block of a running Transcribe again: the spinner, the progress line, which model
+/// the text below still comes from, and Stop.
+struct RetranscriptionRunningStatus: View {
+  let progress: ImportedRetranscriptionProgress
+  let stillFrom: String
+  let stop: () -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: DesignSpacing.md) {
+      ProgressView().controlSize(.small)
+      VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+        RetranscriptionRunningLine(progress: progress)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+        Text(verbatim: stillFrom)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      Button(action: stop) {
+        EnviousButtonLabel(
+          LocalizedStringResource(
+            "Stop", comment: "History, Transcribe again with: stops the run; the old text stays."),
+          size: .medium)
+      }
+      .settingsButton(.quiet, size: .medium, isEnabled: true)
+    }
+  }
+}
+
+/// The progress line of a running Transcribe again. A model that reports no percentage shows the
+/// time so far, redrawn each second only while this view is on screen (no timer).
+struct RetranscriptionRunningLine: View {
+  let progress: ImportedRetranscriptionProgress
+
+  var body: some View {
+    if progress.model.reportsTranscriptionProgress {
+      Text(verbatim: HistoryTranscriptPresentation.runningLine(progress, now: Date()))
+    } else {
+      TimelineView(.periodic(from: progress.startedAt, by: 1)) { context in
+        Text(verbatim: HistoryTranscriptPresentation.runningLine(progress, now: context.date))
+          .monospacedDigit()
+      }
+    }
+  }
 }

@@ -41,30 +41,44 @@ struct EnglishSpellingSettingTests {
     #expect(SettingsManager.unifiedDefaultsKeys.filter { $0 == "englishSpelling" }.count == 1)
   }
 
-  @Test("a file import freezes the spelling in force, not the stored preference")
-  func fileImportSnapshotIsEffective() {
+  /// #5414: an imported file uses the language picked for it, never dictation's.
+  @Test("a file import freezes the file's own language and spelling, whatever dictation uses")
+  func fileImportSnapshotIsTheFiles() {
     let settings = SettingsManager(defaults: Self.freshSuite())
     settings.englishSpelling = .british
-    settings.languageMode = .locked("en")
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).englishSpelling == .british)
     settings.languageMode = .locked("fr")
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).englishSpelling == .american)
-    settings.languageMode = .auto
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).englishSpelling == .american)
+    func freeze(_ language: LanguageMode, _ spelling: EnglishSpelling)
+      -> RecordingSettingsSnapshot
+    {
+      FileImportSettingsFreeze.snapshot(
+        settings: settings,
+        choice: FileSpeechChoice(model: .whisper, language: language, spelling: spelling))
+    }
+    let british = freeze(.locked("en"), .british)
+    #expect(british.englishSpelling == .british && british.languageMode == .locked("en"))
+    #expect(freeze(.locked("en"), .american).englishSpelling == .american)
+    #expect(freeze(.locked("de"), .british).englishSpelling == .american)
+    let automatic = freeze(.auto, .american)
+    #expect(automatic.languageMode == .auto && automatic.englishSpelling == .american)
+    #expect(settings.languageMode == .locked("fr") && settings.englishSpelling == .british)
   }
 
-  /// #3905: a file import freezes the lock the selected engine can honour.
-  @Test("a file import freezes an unhonoured lock as Auto")
+  /// #3905: a file import freezes the lock the file's model can honour.
+  @Test("a file import freezes a lock its model cannot honour as Auto, and names its model")
   func fileImportSnapshotDropsUnhonouredLock() {
     let settings = SettingsManager(defaults: Self.freshSuite())
-    settings.selectedBackend = .parakeet
-    settings.languageMode = .locked("ja")
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).languageMode == .auto)
-    settings.languageMode = .locked("de")
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).languageMode == .locked("de"))
-    settings.languageMode = .locked("ja")
     settings.selectedBackend = .whisper
-    #expect(FileImportSettingsFreeze.snapshot(settings: settings).languageMode == .locked("ja"))
+    func freeze(_ model: SpeechModelID, _ code: String) -> RecordingSettingsSnapshot {
+      FileImportSettingsFreeze.snapshot(
+        settings: settings, choice: FileSpeechChoice(model: model, language: .locked(code)))
+    }
+    #expect(freeze(.parakeet, "ja").languageMode == .auto)
+    #expect(freeze(.parakeet, "de").languageMode == .locked("de"))
+    #expect(freeze(.whisper, "ja").languageMode == .locked("ja"))
+    let cohere = freeze(.cohereLarge, "ja")
+    #expect(cohere.languageMode == .locked("ja") && cohere.backendType == .cohere)
+    #expect(cohere.speechModelRaw == "cohere-large")
+    #expect(freeze(.cohereSmall, "ru").languageMode == .auto)
   }
 
   @Test("the settings-change event reports the preference as a closed value")

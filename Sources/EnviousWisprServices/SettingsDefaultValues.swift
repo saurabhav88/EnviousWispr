@@ -10,7 +10,7 @@ import EnviousWisprCore
 /// Human-readable enumeration of the full set lives in the canonical-defaults
 /// knowledge doc; this enum is the machine source. Keep the two in sync.
 enum SettingsDefaultValues {
-  static let selectedBackend: ASRBackendType = .parakeet
+  static let selectedSpeechModel: SpeechModelID = .parakeet
   static let recordingMode: RecordingMode = .pushToTalk
 
   /// Default appearance follows the macOS system setting.

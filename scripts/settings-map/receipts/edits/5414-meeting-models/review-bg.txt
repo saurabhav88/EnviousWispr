@@ -1,0 +1,45 @@
+{
+  "meetingTranscriptEngine.parakeet": {
+    "language": "bg",
+    "title": "Parakeet Ultra",
+    "words": [],
+    "phrases": [
+      "използване на Parakeet за транскрипция на срещи",
+      "Parakeet Ultra за най-бърза транскрипция след среща"
+    ]
+  },
+  "meetingTranscriptEngine.cohereLarge": {
+    "language": "bg",
+    "title": "Cohere Large",
+    "words": [],
+    "phrases": [
+      "транскрибиране на срещи с Cohere Large",
+      "Cohere Large за най-точна транскрипция на срещи"
+    ]
+  },
+  "meetingTranscriptEngine.cohereSmall": {
+    "language": "bg",
+    "title": "Cohere Small",
+    "words": [],
+    "phrases": [
+      "Cohere Small, най-малкият модел за транскрипция на срещи"
+    ]
+  },
+  "meetingTranscriptEngine.whisper": {
+    "language": "bg",
+    "title": "Whisper",
+    "words": [],
+    "phrases": [
+      "използвай Whisper за транскрипция на срещи",
+      "Whisper за транскрипция на срещи на 99 езика"
+    ]
+  },
+  "meetingTranscriptEngine.change": {
+    "language": "bg",
+    "title": "смени",
+    "words": [],
+    "phrases": [
+      "отвори списъка с модели за пълната транскрипция след срещата в EnviousMeet"
+    ]
+  }
+}

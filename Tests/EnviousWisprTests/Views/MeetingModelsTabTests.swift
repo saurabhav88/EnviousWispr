@@ -1,67 +1,58 @@
+import AppKit
 import EnviousWisprCore
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #4287 PR 2: the EnviousMeet Models tab's engine cards.
+/// #4287 PR 2, #5414: EnviousMeet's Transcription tab.
 ///
-/// When these fail, the user can pick Apple's transcript engine before it exists, pick Whisper
-/// before it is downloaded, or reads a card whose model, size or languages differ from the
-/// dictation Engine card for the same model.
+/// When these fail, Settings search offers a meeting model the list does not have or names it
+/// differently, the model card is cut off in a narrow window, or a Live Preview engine card shows
+/// a wrong model, size or language count.
 @MainActor
-@Suite("EnviousMeet Models tab engine cards (#4287)", .tags(.productOutcome))
+@Suite("EnviousMeet Transcription tab (#4287)", .tags(.productOutcome))
 struct MeetingModelsTabTests {
-  @Test("the Transcript engine cards are Parakeet, Whisper and Apple, in that order")
-  func transcriptOrder() {
+  @Test("Settings search lists the meeting models as the model list does, with no Apple card")
+  func transcriptPlaces() {
+    let ids: [SettingsMapID] = [
+      .meetingTranscriptEngineParakeet, .meetingTranscriptEngineCohereLarge,
+      .meetingTranscriptEngineCohereSmall, .meetingTranscriptEngineWhisper,
+    ]
+    let choices = SettingsMap.nodes.filter {
+      $0.parent == .meetingTranscriptEngine && $0.id != .meetingTranscriptEngineChange
+    }
+    #expect(choices.map(\.id) == ids)
     #expect(
-      MeetingTranscriptEngineCards.order == [
-        .engine(.parakeet), .engine(.whisper), .appleComingSoon,
-      ])
-    #expect(
-      MeetingTranscriptEngineCards.order.map(\.mapID)
-        == [
-          .meetingTranscriptEngineParakeet, .meetingTranscriptEngineWhisper,
-          .meetingTranscriptEngineApple,
-        ])
+      ids.map { SettingsMapRef.id($0).title } == SpeechModelTable.rows().map(\.name))
+    #expect(choices.allSatisfy { $0.target == .meetingTranscriptEngine })
   }
 
-  @Test("Apple says Coming soon and can never be picked; both speech engines always can (#4578)")
-  func transcriptSelectability() {
-    #expect(!MeetingTranscriptEngineCards.isSelectable(.appleComingSoon))
-    #expect(
-      MeetingTranscriptEngineCards.unavailability(.appleComingSoon)
-        == String(localized: MeetingsCopy.engineComingSoon))
-    for engine in MeetingEngineChoice.allCases {
-      #expect(MeetingTranscriptEngineCards.isSelectable(.engine(engine)))
-      #expect(MeetingTranscriptEngineCards.unavailability(.engine(engine)) == nil)
-    }
-  }
-
-  @Test("the spec tables match dictation's Engine cards for the same model, without times")
-  func specsMatchDictation() {
-    func rows(_ choice: EngineChoicePresentation.Choice) -> [String] {
-      choice.specs.map { String(localized: $0.label) + "=" + $0.value.resolved }
-    }
-    func cardRows(_ item: MeetingTranscriptEngineCards.Item, _ model: String) -> [String] {
-      MeetingTranscriptEngineCards.specs(item, parakeetModel: model).map {
-        $0.label + "=" + $0.value
-      }
-    }
-    for model in [ParakeetModel.v3.displayName, ParakeetModel.ultra.displayName] {
-      #expect(
-        cardRows(.engine(.parakeet), model)
-          == rows(EngineChoicePresentation.fast(parakeetModel: model)), "\(model)")
-    }
-    #expect(cardRows(.engine(.whisper), "") == rows(EngineChoicePresentation.allLanguages))
-    #expect(cardRows(.appleComingSoon, "").isEmpty)
-  }
-
-  @Test("the Transcript engine cards' map titles are the names the cards show")
-  func transcriptTitles() {
-    for item in MeetingTranscriptEngineCards.order {
-      #expect(SettingsMapRef.id(item.mapID).title == MeetingTranscriptEngineCards.title(item))
-    }
+  /// The narrowest real window is 750 points wide; its page is 508.
+  @Test(
+    "the model card fits the narrowest page in every state",
+    arguments: [
+      SpeechModelCard.Shown.closed, .open(.choose), .open(.remove),
+    ])
+  func cardFitsTheNarrowestPage(_ shown: SpeechModelCard.Shown) {
+    _ = NSApplication.shared
+    let facts = SpeechModelPage.Facts(
+      place: .meetings, rows: SpeechModelTable.rows(), selected: .cohereSmall,
+      installs: [
+        .parakeet: .ready, .cohereSmall: .ready, .cohereLarge: .downloading(percent: 42),
+      ], language: "de", languageName: "German", heldPick: .cohereLarge, memoryGiB: 8,
+      meetingModel: .cohereSmall, dictationModel: .parakeet)
+    let card = SpeechModelCard(
+      facts: facts, shown: shown, open: {}, close: {}, enterRemove: {}, press: { _, _ in },
+      note: SpeechModelPage.twoModelsNote(dictation: .parakeet, facts).map {
+        .init(text: $0, button: MeetingsCopy.turnsOffDictationTitle, action: {})
+      })
+    let width = SettingsRenderGeometry.pageWidth(window: 750) - 2 * SettingsLayout.contentH
+    let size = NSHostingController(rootView: card).sizeThatFits(
+      in: CGSize(width: width, height: .greatestFiniteMagnitude))
+    #expect(size.width <= width + 0.5, "\(shown): \(size) in \(width)")
+    #expect(size.height > 60 && size.height < 2_000, "\(shown): \(size)")
   }
 
   @Test("the Live words cards' map titles are the names the cards show")
@@ -97,19 +88,5 @@ struct MeetingModelsTabTests {
     #expect(
       EngineChoicePresentation.whisperPreviewDownloadBytes
         == (try EngineChoicePresentationTests.totalBytes("whisper-preview-delivery-manifest.json")))
-  }
-}
-
-/// #5414: the mismatch warning follows the meeting engine; pins today's copy per engine.
-@Suite(.tags(.productOutcome))
-struct MeetingEngineMismatchWarningTests {
-  @Test("each meeting engine shows its own mismatch warning")
-  func warningPerEngine() {
-    #expect(
-      String(localized: MeetingTranscriptEngineCard.mismatchWarning(for: .whisper))
-        == String(localized: MeetingsCopy.warningWhisperMeeting))
-    #expect(
-      String(localized: MeetingTranscriptEngineCard.mismatchWarning(for: .parakeet))
-        == String(localized: MeetingsCopy.warningParakeetMeeting))
   }
 }

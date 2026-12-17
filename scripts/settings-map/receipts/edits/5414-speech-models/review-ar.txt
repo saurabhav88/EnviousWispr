@@ -1,0 +1,105 @@
+{
+  "transcriptionEngine": {
+    "language": "ar",
+    "title": "نموذج التعرف على الكلام",
+    "words": [
+      "نموذج الإملاء",
+      "محرك الإملاء"
+    ],
+    "phrases": [
+      "أي نموذج يستخدمه التطبيق لتحويل إملائي إلى نص"
+    ]
+  },
+  "transcriptionEngine.fast": {
+    "language": "ar",
+    "title": "Parakeet Ultra",
+    "words": [
+      "الأسرع",
+      "ANE للإملاء"
+    ],
+    "phrases": [
+      "استخدم Parakeet للإملاء",
+      "أبغى أسرع نموذج للإملاء",
+      "اختار نموذج الإملاء اللي يستخدم المحرك العصبي من آبل"
+    ]
+  },
+  "transcriptionEngine.cohereLarge": {
+    "language": "ar",
+    "title": "Cohere Large",
+    "words": [
+      "الأدق"
+    ],
+    "phrases": [
+      "أدق نموذج للإملاء الصوتي",
+      "اختيار Cohere Large للإملاء"
+    ]
+  },
+  "transcriptionEngine.cohereSmall": {
+    "language": "ar",
+    "title": "Cohere Small",
+    "words": [
+      "الأصغر"
+    ],
+    "phrases": [
+      "أختار Cohere Small للإملاء",
+      "أبغى نموذج إملاء بأصغر حجم تنزيل"
+    ]
+  },
+  "transcriptionEngine.allLanguages": {
+    "language": "ar",
+    "title": "Whisper",
+    "words": [
+      "99 لغة",
+      "أوسع دعم للغات"
+    ],
+    "phrases": [
+      "استخدم Whisper للإملاء",
+      "أبغى نموذج الإملاء اللي يدعم أكبر عدد من اللغات"
+    ]
+  },
+  "transcriptionEngine.keepCurrent": {
+    "language": "ar",
+    "title": "إغلاق",
+    "words": [
+      "إبقاء نموذج الإملاء"
+    ],
+    "phrases": [
+      "خل نموذج الإملاء الحالي مثل ما هو"
+    ]
+  },
+  "transcriptionEngine.removeModel": {
+    "language": "ar",
+    "title": "إزالة نموذج",
+    "words": [
+      "حذف نموذج الإملاء"
+    ],
+    "phrases": [
+      "كيف أحذف نموذج التعرف على الكلام من الماك",
+      "أبغى أحذف نموذج إملاء نزّلته عشان أوفر مساحة"
+    ]
+  },
+  "currentEngineSection": {
+    "language": "ar",
+    "title": "إعدادات نموذج الإملاء الحالي",
+    "words": [
+      "خيارات النموذج النشط"
+    ],
+    "phrases": [
+      "وين خيارات محرك الإملاء اللي أستخدمه الآن"
+    ]
+  },
+  "lockedLanguage": {
+    "language": "ar",
+    "title": "اللغة",
+    "words": [
+      "لغة ثابتة",
+      "تثبيت اللغة",
+      "كشف لغة الإملاء",
+      "تحديد تلقائي للغة"
+    ],
+    "phrases": [
+      "استخدم نفس اللغة دائمًا للإملاء والمعاينة",
+      "خل التطبيق يعرف لغة كلامي تلقائيًا"
+    ]
+  }
+}

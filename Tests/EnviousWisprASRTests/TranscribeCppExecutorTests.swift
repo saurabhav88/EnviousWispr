@@ -501,6 +501,40 @@ struct TranscribeCppExecutorTests {
     #expect(TranscribeCppModelFamily(architecture: "") == .other(""))
   }
 
+  @Test("#5414: only a Cohere run names the times it wants; a Whisper run keeps the library default")
+  func timestampRequestFollowsTheFamily() {
+    let cohere = TranscribeCppModelCapabilities(family: .cohereV2)
+    #expect(cohere.timestampRequest(wordTimes: true) == .words)
+    #expect(cohere.timestampRequest(wordTimes: false) == .segments)
+    for family in [TranscribeCppModelFamily.whisper, .other("cohere_asr")] {
+      let model = TranscribeCppModelCapabilities(family: family)
+      #expect(model.timestampRequest(wordTimes: true) == nil)
+      #expect(model.timestampRequest(wordTimes: false) == nil)
+    }
+  }
+
+  @Test("#5414: the word-time request reaches the session, and is off unless asked")
+  func wordTimeRequestReachesTheSession() async throws {
+    let native = FakeNative(families: ["cohere": .cohereV2])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    let model = try await executor.load(modelPath: "cohere", lane: .preview)
+    let asked = Task {
+      try await executor.transcribe(
+        model, samples: [1], language: nil, lane: .preview, wordTimes: true)
+    }
+    await native.waitForArrivals(1)
+    native.release("cohere")
+    _ = try await native.bounded(asked)
+    let plain = Task {
+      try await executor.transcribe(model, samples: [1], language: nil, lane: .preview)
+    }
+    await native.waitForArrivals(2)
+    native.release("cohere")
+    _ = try await native.bounded(plain)
+    #expect(
+      native.log.filter { $0.hasPrefix("word times ") } == ["word times true", "word times false"])
+  }
+
   @Test("#5414: the load handle carries the loaded session's capabilities")
   func handleCarriesCapabilities() async throws {
     let native = FakeNative(families: ["cohere": .cohereV2])
@@ -1025,6 +1059,35 @@ struct TranscribeCppExecutorLifetimeTests {
     #expect(native.violations.isEmpty)
   }
 
+  /// #5414: Remove on the Whisper row while the person dictates with Cohere. Both engines load
+  /// on the heart lane, through the production drivers.
+  @Test("one engine's settle waits for its own cancelled open, never for the other engine's model")
+  func settleIsPerOwner() async throws {
+    let native = FakeNative(blocksLoad: ["whisper"], blocksClose: ["whisper"])
+    let executor = TranscribeCppExecutor(makeSession: native.makeSession)
+    await native.observe(executor)
+    let cohere = LiveCohereExecutorDriver(executor: executor)
+    let whisper = LiveWhisperExecutorDriver(executor: executor)
+    _ = try await cohere.load(modelPath: "cohere", lane: .heart)
+    #expect(try await native.bounded(Task { await whisper.awaitSettled(openedOn: .heart) }) == 0)
+
+    let load = Task { try await whisper.load(modelPath: "whisper", lane: .heart) }
+    await native.waitForLog("load whisper")
+    load.cancel()
+    await #expect(throws: TranscribeCppExecutor.ExecutorError.cancelled) {
+      try await native.bounded(load)
+    }
+    let settle = Task { await whisper.awaitSettled(openedOn: .heart) }
+    await native.waitForSettleWaiters(1)
+    native.releaseLoad("whisper")
+    await native.waitForLog("closing whisper")
+    #expect(await executor.queueDepths.settleWaiting == 1, "its own orphan still holds it")
+    native.releaseClose("whisper")
+    #expect(try await native.bounded(settle) == 0)
+    #expect(native.closeCount("cohere") == 0, "the Cohere model stays loaded")
+    #expect(native.violations.isEmpty)
+  }
+
   @Test("settle stays parked while the quit release is inside a free and completes after it")
   func settleWaitsForTerminationFree() async throws {
     let native = FakeNative(blocksClose: ["m"])
@@ -1428,11 +1491,12 @@ private final class FakeSession: TranscribeCppEngineSession, @unchecked Sendable
   }
 
   func run(
-    samples: [Float], language: String?, onProgress: ((Int64, Int64) -> Void)?,
+    samples: [Float], language: String?, wordTimes: Bool, onProgress: ((Int64, Int64) -> Void)?,
     onInferenceEntered: (() -> Void)?, shouldStop: (() -> Bool)?
   ) throws -> TranscribeCppRunResult {
     checkOpen()
     if shouldStop?() == true { throw FakeAbort() }
+    if capabilities.family == .cohereV2 { native.record("word times \(wordTimes)") }
     onInferenceEntered?()
     native.enter(self, samples: samples)
     if !native.releasedAll { gate.wait() }

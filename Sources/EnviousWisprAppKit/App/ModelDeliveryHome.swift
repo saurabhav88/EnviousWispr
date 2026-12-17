@@ -167,6 +167,32 @@ final class ModelDeliveryHome {
     return coordinator
   }
 
+  /// #5414: the free bytes a download of `model` asks for now, less with a part saved. Nil
+  /// without its manifest.
+  func downloadRequiredBytes(_ model: SpeechModelID) -> Int64? {
+    speechRegistration(model).map { ModelDeliveryController.downloadEstimate($0).requiredBytes }
+  }
+
+  /// #5414: how much of `model` a stopped download left on this Mac, from the disk, so it is
+  /// right after a relaunch too. Nil with nothing saved; never 0 for a saved part. `percent` is
+  /// where a resume starts; `bytes` is all a removal frees, which can be more after a server change.
+  func savedPart(_ model: SpeechModelID) -> (percent: Int, bytes: Int64)? {
+    guard let registration = speechRegistration(model) else { return nil }
+    let estimate = ModelDeliveryController.downloadEstimate(registration)
+    let total = registration.manifest.totalBytes
+    guard estimate.savedBytes > 0, total > 0 else { return nil }
+    return (min(99, max(1, Int(estimate.resumeBytes * 100 / total))), estimate.savedBytes)
+  }
+
+  private func speechRegistration(_ model: SpeechModelID) -> DeliveryRegistration? {
+    switch model {
+    case .parakeet: parakeetRegistration
+    case .whisper: whisperRegistration
+    case .cohereLarge: cohereLargeRegistration
+    case .cohereSmall: cohereSmallRegistration
+    }
+  }
+
   /// #1386 PR-2; #3735: the transcribe.cpp Whisper turbo GGUF. Nil when the bundled
   /// manifest failed to load — unlike Parakeet there is NO legacy fallback behind
   /// it, so a nil handle means the multilingual engine honestly reports "not
@@ -174,6 +200,9 @@ final class ModelDeliveryHome {
   /// the bundled resource.
   private(set) var whisperHandle: DeliveredModelHandle?
   private(set) var whisperRegistration: DeliveryRegistration?
+  /// #5414: why the last Whisper download failed. `WhisperSetupState.error` carries words only;
+  /// the Speech model page needs the reason. Written by the one Whisper state observer.
+  var whisperFailure: DeliveryFailure?
 
   /// #2108 (epic #2077 chunk 4); #3735: the whisper-small GGUF. The SECOND artifact in
   /// the `whisper` family: the small multilingual model Live Preview offers as the universal
@@ -191,6 +220,19 @@ final class ModelDeliveryHome {
   /// is the authority.
   private(set) var whisperPreviewHandle: DeliveredModelHandle?
   private(set) var whisperPreviewRegistration: DeliveryRegistration?
+
+  /// #5414: Cohere Transcribe 2.0 Large (Q4_K_M, five transport parts). Nil when the bundled
+  /// manifest failed to load; no download can then start, and nothing falls back to an
+  /// unverified route.
+  private(set) var cohereLargeHandle: DeliveredModelHandle?
+  private(set) var cohereLargeRegistration: DeliveryRegistration?
+
+  /// #5414: Cohere Transcribe 2.0 Small (Q5_K_M, two parts). The SECOND artifact in the
+  /// `cohere` family and its own install folder (`Models/cohere-small-gguf`), because
+  /// admission treats an install folder as exhaustive: one shared folder would make each
+  /// admission delete the other size's file, and Remove of one size would delete the other.
+  private(set) var cohereSmallHandle: DeliveredModelHandle?
+  private(set) var cohereSmallRegistration: DeliveryRegistration?
 
   /// #996 phase D: the correction judge (`edit_judge` family). Its install
   /// directory is its own sibling under `Models/`, for the same reason the
@@ -246,6 +288,25 @@ final class ModelDeliveryHome {
   ) throws -> DeliveryRegistration {
     try bundledRegistration(
       resource: "whisper-preview-delivery-manifest", directory: "whisper-preview-gguf",
+      manifestBundle: manifestBundle, appSupport: appSupport)
+  }
+
+  /// #5414: Cohere Large registration, built by `init`; installs into `Models/cohere-large-gguf`.
+  static func cohereLargeRegistration(
+    manifestBundle: Bundle, appSupport: URL
+  ) throws -> DeliveryRegistration {
+    try bundledRegistration(
+      resource: "cohere-large-delivery-manifest", directory: "cohere-large-gguf",
+      manifestBundle: manifestBundle, appSupport: appSupport)
+  }
+
+  /// #5414: Cohere Small registration, built by `init`; installs into `Models/cohere-small-gguf`,
+  /// a sibling of Large's folder, never that folder.
+  static func cohereSmallRegistration(
+    manifestBundle: Bundle, appSupport: URL
+  ) throws -> DeliveryRegistration {
+    try bundledRegistration(
+      resource: "cohere-small-delivery-manifest", directory: "cohere-small-gguf",
       manifestBundle: manifestBundle, appSupport: appSupport)
   }
 
@@ -341,15 +402,42 @@ final class ModelDeliveryHome {
 
   private func notifyParakeetUsable() {
     for observer in parakeetUsableObservers { observer() }
+    speechModelUsabilityMayHaveChanged()
   }
 
-  /// #3546 E12/E13: Settings' Cancel and Resume for the BACKGROUND upgrade.
+  /// #5414 §3.10: the Word Check and Learn-from-edits downloads wait for a usable speech model,
+  /// whichever it is. Observers re-read `isSpeechModelUsable()`; a notification grants nothing.
+  private var speechModelUsableObservers: [@MainActor () -> Void] = []
+
+  func addSpeechModelUsableObserver(_ observer: @escaping @MainActor () -> Void) {
+    speechModelUsableObservers.append(observer)
+  }
+
+  /// Every input of `isSpeechModelUsable()` reports here: Parakeet's usability (above), and an
+  /// installation or selection change (the bootstrapper).
+  func speechModelUsabilityMayHaveChanged() {
+    for observer in speechModelUsableObservers { observer() }
+  }
+
+  /// Whether the SELECTED speech model is installed, assigned by the bootstrapper from the
+  /// speech-model library and the settings. False for Parakeet: `isParakeetUsable()` is its only
+  /// answer, because an installed Parakeet that cannot load is not usable.
+  var isSelectedSpeechModelInstalled: @MainActor () async -> Bool = { false }
+
+  /// Parakeet is usable, or another selected speech model is installed.
+  func isSpeechModelUsable() async -> Bool {
+    if await isParakeetUsable() { return true }
+    return await isSelectedSpeechModelInstalled()
+  }
+
+  /// #3546 E12/E13: Pause and Resume for the BACKGROUND Ultra download while v3 serves. #5414:
+  /// the speech model list's Parakeet row offers them (`SpeechModelPage.upgrade`), as 2.6.3's
+  /// engine card did. The pause is remembered across launches until Resume.
   func cancelParakeetUpgradeDownload() {
     Task { [weak self] in try? await self?.parakeetUpgrade?.cancelBackgroundUpgrade() }
   }
 
-  /// The task answers false when the resume was refused or threw (#5282: EnviousMeet's model
-  /// window then keeps the previous meeting model).
+  /// Answers false when the resume was refused or threw.
   @discardableResult
   func resumeParakeetUpgradeDownload() -> Task<Bool, Never> {
     Task { [weak self] in
@@ -768,6 +856,43 @@ final class ModelDeliveryHome {
           "Live Preview model manifest unavailable — the universal preview engine will report "
             + "unavailable-in-this-build (#2123: NOT not-installed, since no download can "
             + "supply what this build never shipped): \(error)",
+          level: .info, category: "Delivery")
+      }
+    }
+
+    // #5414: the two Cohere models. Registration only: the launch probe and installed reads
+    // live in `CohereModels.swift`, the download door in `CohereDeliveryWiring.swift`. Each size
+    // has its own install folder (admission is exhaustive per folder), and each registration
+    // is independent, so one failing to load never removes the other.
+    do {
+      let registration = try Self.cohereLargeRegistration(
+        manifestBundle: manifestBundle, appSupport: appSupportRoot)
+      cohereLargeRegistration = registration
+      Task { await controller.sweepSupersededStaging(registration) }
+      cohereLargeHandle = DeliveredModelHandle(
+        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
+      let home = self
+      Task { await home.recordFirstRunBaseline(for: registration) }
+    } catch {
+      Task {
+        await AppLogger.shared.log(
+          "Cohere Large delivery manifest unavailable, it cannot be downloaded: \(error)",
+          level: .info, category: "Delivery")
+      }
+    }
+    do {
+      let registration = try Self.cohereSmallRegistration(
+        manifestBundle: manifestBundle, appSupport: appSupportRoot)
+      cohereSmallRegistration = registration
+      Task { await controller.sweepSupersededStaging(registration) }
+      cohereSmallHandle = DeliveredModelHandle(
+        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
+      let home = self
+      Task { await home.recordFirstRunBaseline(for: registration) }
+    } catch {
+      Task {
+        await AppLogger.shared.log(
+          "Cohere Small delivery manifest unavailable, it cannot be downloaded: \(error)",
           level: .info, category: "Delivery")
       }
     }

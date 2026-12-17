@@ -312,8 +312,8 @@ final class MeetingCoordinator {
     var makeJob: @MainActor (MeetingEngineResolution) -> MeetingProcessing
     /// #3973 C3, #4578: the engine a pass of an attempt that asked for `engine` runs on,
     /// decided from current availability without downloading: the requested one when it is
-    /// ready, else the other downloaded one with the reason; nil when no speech engine is
-    /// downloaded. Never reads Settings.
+    /// ready and knows the attempt's language, else another downloaded one with the reason; nil
+    /// when no speech engine is downloaded. Never reads Settings.
     var resolveEngine:
       @MainActor (_ attempt: MeetingAttemptConfiguration) async -> MeetingEngineResolution? = {
         MeetingEngineResolution(
@@ -763,6 +763,7 @@ final class MeetingCoordinator {
     let audioSeconds: Double
     let yieldCount: Int
     let gapCount: Int
+    let stoppedEarlyPieces: Int?
     let echoHiddenCount: Int
     let summaryPlan: MeetingEndedTelemetry.SummaryPlan
     let hasNotes: Bool
@@ -776,7 +777,8 @@ final class MeetingCoordinator {
         echoHiddenCount: echoHiddenCount, diskStopped: facts.diskStopped,
         summaryPlan: summaryPlan, hasNotes: hasNotes, callSound: facts.callSound,
         speakerNaming: speakerNaming, muteFollow: facts.muteFollow, provenance: facts.provenance,
-        echo: facts.echo, liveSpeakers: facts.liveSpeakers)
+        echo: facts.echo, liveSpeakers: facts.liveSpeakers,
+        stoppedEarlyPieces: stoppedEarlyPieces)
     }
   }
 
@@ -888,13 +890,13 @@ final class MeetingCoordinator {
 
   /// A meeting's own engine is loaded or a meeting unit is running: dictation's Ultra
   /// activation waits (C3a, C4a).
-  /// #4052, #3973 C3: the final pass is transcribing on its own copy of `backend`. An engine
-  /// switch of dictation into that engine waits until it is released (gate 6d), so two copies
+  /// #4052, #3973 C3: the final pass is transcribing on its own copy of `model`. A switch
+  /// of dictation into that model waits until it is released (gate 6d), so two copies
   /// never coexist. Live words run on Apple speech or the Universal engine, never a meeting
   /// final engine.
-  func isFinalPassOwnModelResident(_ backend: ASRBackendType) -> Bool {
+  func isFinalPassOwnModelResident(_ model: SpeechModelID) -> Bool {
     guard job?.isOwnModelResident == true else { return false }
-    return processingResolution?.engine.backendType == backend
+    return processingResolution?.engine.modelID == model
   }
   /// #3973 C3: the engine the running pass decodes with.
   private var processingResolution: MeetingEngineResolution?
@@ -2263,6 +2265,17 @@ final class MeetingCoordinator {
       )
     }
     openAttempts[meetingID]?.resolvedEngine = resolution.engine
+    // #5414: the commit receipt and the new History row name the resolved engine before the
+    // ready barrier does. The record says so first, so an app too old to know that engine never
+    // resumes this meeting around files it cannot read.
+    if var noted = live[meetingID] {
+      noted.noteResolution(
+        requested: attempt.requestedEngine, resolved: resolution.engine,
+        reason: resolution.fallbackReason)
+      if noted.formatVersion != live[meetingID]?.formatVersion {
+        guard await persist(noted), isStillOwned(meetingID) else { return }
+      }
+    }
     processingResolution = resolution
     let job = deps.makeJob(resolution)
     self.job = job
@@ -2321,6 +2334,28 @@ final class MeetingCoordinator {
         "meeting speaker names proposed=\(naming.proposals.count) pairs=\(naming.pairProposals)")
     }
     let previousGeneration = finished.committedTranscriptGeneration
+    if result.stoppedEarlyPieces > 0 {
+      // Counts only.
+      deps.log(
+        "meeting pieces stopped early count=\(result.stoppedEarlyPieces) replacing=\(previousGeneration != nil)"
+      )
+    }
+    if previousGeneration != nil, result.stoppedEarlyPieces > 0 {
+      // #5414 §3.4: a transcript replaces an earlier one only when it is whole. Nothing of this
+      // attempt is committed, so the earlier transcript, its times and its model stay, as after
+      // any failed Transcribe again. The checkpoint stays too, so a resumed attempt ends the
+      // same way.
+      var kept = finished
+      kept.state = .failed
+      kept.failureCode = "pass_failed"
+      if await persist(kept) {
+        endAttempt(
+          kept, outcome: .failed, result: result,
+          gapCount: result.failedPieces + MeetingDamagedAudio.markerCount(missingAudio),
+          processingSeconds: Date().timeIntervalSince(started))
+      }
+      return
+    }
     let previousRow =
       previousGeneration == nil
       ? nil : try? await deps.durableHistoryRow(finished.transcriptID)
@@ -4772,6 +4807,7 @@ final class MeetingCoordinator {
       audioSeconds: result?.audioSeconds ?? 0,
       yieldCount: result?.yieldCount ?? 0,
       gapCount: gapCount,
+      stoppedEarlyPieces: result?.stoppedEarlyPieces,
       echoHiddenCount: result?.composition.echoTurnIDs.count ?? 0,
       summaryPlan: summaryPlan,
       // The notes this session knows (typed, or read at launch); a meeting without a folder

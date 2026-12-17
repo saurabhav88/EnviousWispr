@@ -342,6 +342,20 @@ package final class SessionlessLoadWedgeGuard {
   }
 }
 
+/// #5414: the engines whose driver can free their model on Remove and park it for an engine
+/// switch (Whisper, Cohere). The driver reaches them through this capability, never by adapter
+/// type; Parakeet's unload belongs to `ASRManager` and does not adopt it.
+@MainActor
+protocol ASREngineParking: AnyObject {
+  /// Remove: cancels session and load work, then awaits a full unload. Loading stays open.
+  func unloadModel() async
+  /// Engine switch away: refuses later loads until `unparkEngine()`, frees the model and
+  /// returns the backend's receipt.
+  func parkEngine() async -> UnloadReceipt
+  /// The engine is active again; the next warm may load.
+  func unparkEngine() async
+}
+
 /// Wraps `RecordingSessionKernel` as the App layer's recording driver.
 @MainActor
 @Observable
@@ -362,18 +376,19 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// adapter TYPE stays module-internal. No-op for engines without one
   /// (Parakeet's removal story is not this PR's).
   package func unloadEngine() async {
-    await (adapter as? WhisperEngineAdapter)?.unloadModel()
+    await (adapter as? any ASREngineParking)?.unloadModel()
   }
 
-  /// #3849: engine switch away from this engine. Whisper parks and frees its model, returning
-  /// the receipt; nil for engines without it (Parakeet's switch unload is `ASRManager`'s).
+  /// #3849: engine switch away from this engine. An engine that parks (Whisper, Cohere) frees
+  /// its model and returns the receipt; nil for engines without it (Parakeet's switch unload is
+  /// `ASRManager`'s).
   package func parkEngine() async -> UnloadReceipt? {
-    await (adapter as? WhisperEngineAdapter)?.parkEngine()
+    await (adapter as? any ASREngineParking)?.parkEngine()
   }
 
   /// #3849: this engine is active again and may load. No-op for engines without a park.
   package func unparkEngine() async {
-    await (adapter as? WhisperEngineAdapter)?.unparkEngine()
+    await (adapter as? any ASREngineParking)?.unparkEngine()
   }
 
   /// The per-session context the wiring's closures read (PR-4 §3.3 — "captured
@@ -454,7 +469,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// `onStateChange` above. Guards this driver's own `ensureEngineWarm(_:)`
   /// claim (row 4/12/13/15/16/18's single shared choke point). The owned
   /// `RecordingSessionKernel` (row 21's `preWarm()` guard) and, when this
-  /// driver's adapter is a `WhisperEngineAdapter` (row 6's idle-unload
+  /// driver's adapter is Whisper's or Cohere's (row 6's idle-unload
   /// guard), the adapter itself now each receive the SAME shared value
   /// directly at THEIR OWN construction, via the factories — no more
   /// post-construction forwarding through this property.

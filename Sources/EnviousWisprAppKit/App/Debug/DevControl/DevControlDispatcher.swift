@@ -58,6 +58,17 @@
       case modelsEGMCancel = "models.egm.cancel"
       case modelsEGMRemove = "models.egm.remove"
       case modelsEGMStatus = "models.egm.status"
+      /// #5414: the two Cohere speech models, one segment per size.
+      case modelsCohereLargeDownload = "models.cohere-large.download"
+      case modelsCohereLargeUse = "models.cohere-large.use"
+      case modelsCohereLargeCancel = "models.cohere-large.cancel"
+      case modelsCohereLargeRemove = "models.cohere-large.remove"
+      case modelsCohereLargeStatus = "models.cohere-large.status"
+      case modelsCohereSmallDownload = "models.cohere-small.download"
+      case modelsCohereSmallUse = "models.cohere-small.use"
+      case modelsCohereSmallCancel = "models.cohere-small.cancel"
+      case modelsCohereSmallRemove = "models.cohere-small.remove"
+      case modelsCohereSmallStatus = "models.cohere-small.status"
       /// #4528 C2c.2a (plan §3.9): the new Setup's DEBUG backend session. `status` reads only.
       case onboardingStatus = "onboarding.status"
       case onboardingBegin = "onboarding.begin"
@@ -217,6 +228,16 @@
       var egmCancel: (@MainActor () -> Void)? = nil
       var egmRemove: (@MainActor () -> Void)? = nil
       var egmState: (@MainActor () -> DeliveryState?)? = nil
+      /// #5414: one Cohere model's Download (returns whether the owner accepted the start),
+      /// Cancel, Remove (returns whether the owner accepted the removal) and state. The defaults
+      /// answer unavailable until the app wires the model library, so an unwired build refuses
+      /// instead of pretending.
+      var cohereDownload: @MainActor (SpeechModelID) -> Bool = { _ in false }
+      /// Download & use: hold the pick, download, switch, save after the first good load.
+      var cohereUse: @MainActor (SpeechModelID) -> Void = { _ in }
+      var cohereCancel: @MainActor (SpeechModelID) -> Void = { _ in }
+      var cohereRemove: @MainActor (SpeechModelID) -> Bool = { _ in false }
+      var cohereState: @MainActor (SpeechModelID) -> [String: Any]? = { _ in nil }
     }
 
     /// Rows `history.list` returns when the request names no limit.
@@ -351,6 +372,26 @@
         return egmModel("remove", args)
       case .modelsEGMStatus:
         return egmModel("status", args)
+      case .modelsCohereLargeDownload:
+        return cohereModel(.cohereLarge, "download", args)
+      case .modelsCohereLargeUse:
+        return cohereModel(.cohereLarge, "use", args)
+      case .modelsCohereLargeCancel:
+        return cohereModel(.cohereLarge, "cancel", args)
+      case .modelsCohereLargeRemove:
+        return cohereModel(.cohereLarge, "remove", args)
+      case .modelsCohereLargeStatus:
+        return cohereModel(.cohereLarge, "status", args)
+      case .modelsCohereSmallDownload:
+        return cohereModel(.cohereSmall, "download", args)
+      case .modelsCohereSmallUse:
+        return cohereModel(.cohereSmall, "use", args)
+      case .modelsCohereSmallCancel:
+        return cohereModel(.cohereSmall, "cancel", args)
+      case .modelsCohereSmallRemove:
+        return cohereModel(.cohereSmall, "remove", args)
+      case .modelsCohereSmallStatus:
+        return cohereModel(.cohereSmall, "status", args)
       case .onboardingStatus:
         return onboardingCommand(args, allowed: []) { $0.status() }
       case .onboardingBegin:
@@ -692,13 +733,13 @@
         switchPhase = "failed"
         switchFailure = reason
       }
-      let driver = Self.project(statusSources.driverState(engine.active))
+      let driver = Self.project(statusSources.driverState(engine.active.family))
       var savedKeys: [String: Any] = [:]
       for provider in SavedKeyPresence.cloudProviders {
         savedKeys[provider.rawValue] = Self.project(statusSources.savedKeyState(provider))
       }
       return [
-        "selectedBackend": settings.selectedBackend.rawValue,
+        "selectedBackend": settings.selectedSpeechModel.rawValue,
         "engine": [
           "selected": engine.selected.rawValue,
           "active": engine.active.rawValue,
@@ -754,7 +795,7 @@
 
     /// The failure keeps its class only: `detail` and the failing source name are for the
     /// local log, not for a reply a script may print.
-    private static func project(_ state: DeliveryState) -> [String: Any] {
+    static func project(_ state: DeliveryState) -> [String: Any] {
       switch state {
       case .notReady:
         return ["state": "notReady"]
@@ -821,6 +862,8 @@
       switch backend {
       case .parakeet: state = Self.project(statusSources.parakeetDelivery())
       case .whisper: state = Self.project(statusSources.whisperSetup())
+      case .cohere:
+        return .failure(.badArgs, "name a Cohere size")
       }
       return .ok(["backend": backend.rawValue, "action": action, "state": state])
     }
@@ -888,6 +931,32 @@
       }
       let projected: [String: Any] = state().map { Self.project($0) } ?? ["state": "unavailable"]
       return .ok(["model": "egm", "action": action, "state": projected])
+    }
+
+    /// #5414: `{}`: press one Cohere model's button, then read that model's state. Like the
+    /// other model commands the reply is the instant after the press, never a completion
+    /// receipt. A refused Download or Remove is reported with the state it left.
+    private func cohereModel(_ id: SpeechModelID, _ action: String, _ args: [String: Any]) -> Result {
+      guard args.isEmpty else {
+        return .failure(.badArgs, "Cohere model commands take no arguments")
+      }
+      let accepted: Bool
+      switch action {
+      case "download": accepted = models.cohereDownload(id)
+      case "remove": accepted = models.cohereRemove(id)
+      case "use":
+        models.cohereUse(id)
+        accepted = true
+      case "cancel":
+        models.cohereCancel(id)
+        accepted = true
+      default: accepted = true  // status only reads
+      }
+      let state: [String: Any] = models.cohereState(id) ?? ["state": "unavailable"]
+      guard accepted else {
+        return .failure(.rejected, "\(id.rawValue) did not accept \(action) (\(state))")
+      }
+      return .ok(["model": id.rawValue, "action": action, "state": state])
     }
 
     private func onboardingCommand(

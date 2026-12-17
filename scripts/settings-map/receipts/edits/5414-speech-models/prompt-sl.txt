@@ -1,0 +1,230 @@
+You are reviewing the search vocabulary of NINE neighbouring places in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "sl".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The places are on the page Dictation Settings, tab Engine. Titles are in English, German, French, Spanish:
+- "transcriptionEngine": Speech model / Sprachmodell / Modèle vocal / Modelo de voz. What it is: the card that shows the speech model in use for dictation and opens the list of all four models. Before this change its English title was 'Transcription engine'; people still type engine words, so keep one.
+- "transcriptionEngine.fast": Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest) / Parakeet Ultra (line under it: Fastest). What it is: one row of the model list: the Parakeet model, the fastest of the four, for English and 24 other European languages. Its English title was 'Fast' and is now the product name. It runs on the Apple Neural Engine. Do not claim that it is the only model for European languages: the other three models know most of them too.
+- "transcriptionEngine.cohereLarge": Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate) / Cohere Large (line under it: Most accurate). What it is: one row of the model list: the Cohere Large model, the most accurate and a large download, 14 languages.
+- "transcriptionEngine.cohereSmall": Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest) / Cohere Small (line under it: Smallest). What it is: one row of the model list: the Cohere Small model, the smallest download, 14 languages.
+- "transcriptionEngine.allLanguages": Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages) / Whisper (line under it: Most languages). What it is: one row of the model list: the Whisper model, which knows the most languages (99). Its English title was 'All Languages' and is now the product name. The old line about 'the toughest audio' is gone: remove every word or phrase about difficult or noisy audio.
+- "transcriptionEngine.keepCurrent": Close / Schließen / Fermer / Cerrar. What it is: the Close button of the open model list: it closes the list and keeps the speech model in use. Its English title was 'Keep current engine'. The title is now only 'Close', so the words and phrases must name the speech model.
+- "transcriptionEngine.removeModel": Remove a model / Modell entfernen / Supprimer un modèle / Eliminar un modelo. What it is: a link under the model list: pick a downloaded speech model (Whisper, Cohere Large or Cohere Small) and delete it from this Mac to free disk space. It replaces the old 'Remove Whisper' button. It is not about AI Polish models.
+- "currentEngineSection": the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra / the name of the model in use, for example Parakeet Ultra. What it is: the heading over the settings of the dictation model in use (language and faster transcription). The title is a live product name, so the block's title must not be an old label such as 'Fast · Parakeet': use wording for 'settings of the current speech model'.
+- "lockedLanguage": Language / Sprache / Langue / Idioma. What it is: the ONE language setting for dictation and Live Preview. It opens a window with Automatic (the app finds the spoken language by itself) and every language the models know. It now replaces two old places: the 'Auto-detect language' switch and the 'Locked language' row. Its block must serve both searches: let the app detect my language, and always use one fixed language.
+
+For each place, review its block for "sl":
+1. Accuracy: remove or rewrite anything the place does not do, using the description above.
+2. Collisions: a block must not fit another of the nine places, or a sibling below, equally well. A model row keeps its own name and its own strength.
+3. Naturalness: wording a native speaker of "sl" would really type. No em dashes or en dashes anywhere. Lowercase except nouns and names the language capitalises. "words": 0 to 6 short terms not already in the title. "phrases": 1 to 3 everyday searches, at least one.
+4. Keep what is already right. Change only what is wrong, missing or no longer true.
+5. "title" is how a macOS app in "sl" would label the place. It must match the new English title. For the four model rows the title is exactly: Parakeet Ultra, Cohere Large, Cohere Small, Whisper.
+
+The blocks to review:
+{
+ "transcriptionEngine": {
+  "language": "sl",
+  "title": "Pogon za prepis narekovanja",
+  "words": [
+   "model narekovanja",
+   "prepisovalnik narekovanja"
+  ],
+  "phrases": [
+   "kje izberem model za pretvorbo narekovanja v končno besedilo"
+  ]
+ },
+ "transcriptionEngine.fast": {
+  "language": "sl",
+  "title": "Hitri",
+  "words": [
+   "Parakeet narekovanje",
+   "ANE narekovanje"
+  ],
+  "phrases": [
+   "za narekovanje izberi Parakeet",
+   "za narekovanje uporabi model z Apple Neural Engine"
+  ]
+ },
+ "transcriptionEngine.cohereLarge": {
+  "language": "sl",
+  "title": "Cohere Large",
+  "words": [
+   "natančnost prepoznavanja"
+  ],
+  "phrases": [
+   "najbolj natančen model za narekovanje",
+   "izberi Cohere Large za narekovanje"
+  ]
+ },
+ "transcriptionEngine.cohereSmall": {
+  "language": "sl",
+  "title": "Cohere Small",
+  "words": [
+   "najmanjši model"
+  ],
+  "phrases": [
+   "kako izberem Cohere Small za narekovanje",
+   "kateri model za narekovanje je najmanjši"
+  ]
+ },
+ "transcriptionEngine.allLanguages": {
+  "language": "sl",
+  "title": "Vsi jeziki",
+  "words": [
+   "Whisper narekovanje",
+   "Turbo narekovanje",
+   "GPU narekovanje",
+   "WhisperKit"
+  ],
+  "phrases": [
+   "za narekovanje izberi Whisper",
+   "potrebujem model za narekovanje v jeziku zunaj Evrope"
+  ]
+ },
+ "transcriptionEngine.keepCurrent": {
+  "language": "sl",
+  "title": "Obdrži trenutni pogon",
+  "words": [
+   "obdrži pogon narekovanja"
+  ],
+  "phrases": [
+   "pusti trenutni pogon za narekovanje nespremenjen"
+  ]
+ },
+ "transcriptionEngine.removeModel": {
+  "language": "sl",
+  "title": "odstrani model",
+  "words": [
+   "brisanje modela"
+  ],
+  "phrases": [
+   "kako izbrišem model za narekovanje"
+  ]
+ },
+ "currentEngineSection": {
+  "language": "sl",
+  "title": "Hitri · Parakeet",
+  "words": [
+   "aktivni pogon",
+   "trenutni pogon"
+  ],
+  "phrases": [
+   "pokaži možnosti pogona za narekovanje, ki ga trenutno uporabljam"
+  ]
+ },
+ "lockedLanguage": {
+  "language": "sl",
+  "title": "Stalni jezik narekovanja",
+  "words": [
+   "stalni jezik",
+   "fiksni jezik",
+   "zaklenjeni jezik"
+  ],
+  "phrases": [
+   "vedno uporabljaj isti jezik za narekovanje in predogled",
+   "nastavi stalni jezik namesto samodejnega zaznavanja"
+  ]
+ }
+}
+
+The old 'Auto-detect language' block in "sl", which is removed; move its useful searches into "lockedLanguage":
+{
+ "autoDetectLanguage": {
+  "language": "sl",
+  "title": "Samodejno zaznaj jezik",
+  "words": [
+   "zaznavanje jezika",
+   "samodejno zaznavanje",
+   "autodetect"
+  ],
+  "phrases": [
+   "samodejno ugotovi, v katerem jeziku govorim",
+   "nočem ročno izbirati jezika narekovanja"
+  ]
+ }
+}
+
+Sibling blocks in "sl" (for collisions only, do not return them):
+{
+ "transcriptionEngine.change": {
+  "language": "sl",
+  "title": "Spremeni pogon za narekovanje",
+  "words": [
+   "zamenjaj pogon narekovanja"
+  ],
+  "phrases": [
+   "zamenjaj trenutni pogon za prepis narekovanja"
+  ]
+ },
+ "fasterTranscription": {
+  "language": "sl",
+  "title": "Hitrejši prepis",
+  "words": [
+   "čakanje na prepis",
+   "sprotna obdelava"
+  ],
+  "phrases": [
+   "obdeluj končni prepis že med snemanjem",
+   "skrajšaj čakanje na končni prepis narekovanja"
+  ]
+ },
+ "dictation.tab.engine": {
+  "language": "sl",
+  "title": "Pogon za narekovanje",
+  "words": [
+   "zavihek pogona",
+   "nastavitve pogona"
+  ],
+  "phrases": [
+   "odpri zavihek z nastavitvami pogona za narekovanje"
+  ]
+ },
+ "previewEngine.universal": {
+  "language": "sl",
+  "title": "Univerzalni",
+  "words": [
+   "Universal",
+   "univerzalni predogled",
+   "270 MB"
+  ],
+  "phrases": [
+   "za sprotni predogled izberi Universal",
+   "izberi pogon za predogled, ki deluje na macOS 14"
+  ]
+ },
+ "appLanguage": {
+  "language": "sl",
+  "title": "Jezik aplikacije",
+  "words": [
+   "jezik vmesnika",
+   "jezik menijev",
+   "lokalizacija"
+  ],
+  "phrases": [
+   "spremeni jezik menijev aplikacije",
+   "spremeni jezik besedila v nastavitvah aplikacije"
+  ]
+ },
+ "autoDetectLanguage.resetSuggestions": {
+  "language": "sl",
+  "title": "Ponastavi predloge",
+  "words": [
+   "ponastavi jezikovne predloge"
+  ],
+  "phrases": [
+   "spet mi predlagaj, naj zaznani jezik nastavim kot stalni jezik narekovanja"
+  ]
+ },
+ "livePreview.language": {
+  "language": "sl",
+  "title": "Spremeni jezik narekovanja",
+  "words": [
+   "jezik v predogledu"
+  ],
+  "phrases": [
+   "v nastavitvah predogleda spremeni skupni jezik za predogled in narekovanje"
+  ]
+ }
+}
+
+Output: one JSON object only, no commentary, no code fence: the nine ids as keys, in the same order, each with its corrected block in the shape {"language": "sl", "title": "...", "words": [...], "phrases": [...]}. After the JSON add nothing.

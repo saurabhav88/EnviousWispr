@@ -121,7 +121,7 @@ struct FileImportCoordinatorRunTelemetryTests {
   ) -> FileImportCoordinator {
     FileImportCoordinator(
       decode: { _ in Self.decoded(seconds: 1.0) },
-      transcribe: { samples, _, onInferenceEntered in
+      transcribe: { samples, _, _, onInferenceEntered in
         let text =
           if let observedTranscribe {
             try await observedTranscribe(samples, onInferenceEntered)
@@ -134,7 +134,7 @@ struct FileImportCoordinatorRunTelemetryTests {
       emitRunTelemetry: emitRunTelemetry,
       captureASRFailure: captureASRFailure,
       engineAdmission: .live(lease: lease, as: .fileImport),
-      beginRun: {
+      beginRun: { _ in
         FileImportCoordinator.RunConfiguration(
           polishIsCloud: false, localPolishModel: localPolishModel(), polishProvider: polishProvider,
           ollamaModel: nil, polishModel: "eg-1", backendType: .parakeet, asrModel: asrModel)

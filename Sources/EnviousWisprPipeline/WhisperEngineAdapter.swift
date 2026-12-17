@@ -1718,6 +1718,9 @@ extension WhisperEngineAdapter: ASREngineTelemetryProviding {}
 
 extension WhisperEngineAdapter: ASREngineLanguageIdentifying {}
 
+// #5414: the driver reaches Remove, park and unpark through this capability, not the type.
+extension WhisperEngineAdapter: ASREngineParking {}
+
 // #879: the `ASREngineCacheModelLoadable` conformance (`prepareModelIfCached`)
 // was removed with `KernelDictationDriver.prepareBackendSilently()`. Whisper's
 // launch warm-up now routes through the shared `ensureEngineWarm(reason: .launch)`

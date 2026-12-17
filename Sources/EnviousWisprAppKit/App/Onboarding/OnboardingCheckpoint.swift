@@ -17,6 +17,8 @@ struct OnboardingCheckpoint: Codable, Equatable, Sendable {
   var recoveringReadiness: Bool?
   /// #4845: the pick Skip ahead was chosen for; absent in checkpoints written before #4845.
   var deferredPolish: String?
+  /// #5414: Compare opened from the full-disk Downloads card; absent before #5414.
+  var choosingForSpace: Bool?
   var startedAt: Date
   var savedAt: Date
 
@@ -27,6 +29,7 @@ struct OnboardingCheckpoint: Codable, Equatable, Sendable {
     downloadsReturn = state.downloadsReturn
     recoveringReadiness = state.recoveringReadiness ? true : nil
     deferredPolish = state.deferredPolish
+    choosingForSpace = state.choosingForSpace ? true : nil
     self.startedAt = startedAt
     self.savedAt = savedAt
   }
@@ -121,6 +124,7 @@ extension OnboardingRestore {
       {
         state.downloadsReturn = origin
       }
+      state.choosingForSpace = checkpoint.choosingForSpace == true && state.step == .speechCompare
       state.recoveringReadiness = checkpoint.recoveringReadiness == true
         && OnboardingFlowState.recoverySteps.contains(state.downloadsReturn ?? state.step)
       state.recommended = recommend(checkpoint.choices.languageMode)  // the saved language's advice

@@ -17,7 +17,7 @@ struct WorkingPageModel: Equatable {
     let fileName: String
     /// "48 min" / "1 hr 12 min", the coordinator's own duration text.
     let length: String
-    /// "Fast" / "All Languages".
+    /// #5414: the speech model's name, as the file's model list shows it ("Cohere Large").
     let engine: String
     /// The polisher's display name, or "None".
     let polisher: String
@@ -37,19 +37,6 @@ struct WorkingPageModel: Equatable {
   let summary: Summary
   let counts: [Count]
 
-  /// The engine's name on Transcribe a File. Exhaustive, so a new engine must be named here.
-  static func engineName(_ backend: ASRBackendType) -> String {
-    switch backend {
-    case .parakeet:
-      return String(
-        localized: "Fast", comment: "Transcribe a File: the Parakeet transcription engine's name.")
-    case .whisper:
-      return String(
-        localized: "All Languages",
-        comment: "Transcribe a File: the Whisper transcription engine's name.")
-    }
-  }
-
   /// The counts, top to bottom, in the order the run produces them.
   ///
   /// - `transcribedSeconds` / `fileSeconds`: minutes reached over the file's length, from the
@@ -59,7 +46,7 @@ struct WorkingPageModel: Equatable {
   /// - `sectionsDone` / `sectionsTotal`: the cleaning counter.
   /// - `words`: the raw transcript's word count once it is in hand.
   static func make(
-    fileName: String, fileSeconds: Double, engine: ASRBackendType, polisher: LLMProvider,
+    fileName: String, fileSeconds: Double, model: SpeechModelID, polisher: LLMProvider,
     estimate: String, transcribingFraction: Double?, transcriptLanded: Bool,
     speakersFound: Int?, sectionsDone: Int?, sectionsTotal: Int?, words: Int?
   ) -> WorkingPageModel {
@@ -94,7 +81,7 @@ struct WorkingPageModel: Equatable {
     return WorkingPageModel(
       summary: Summary(
         fileName: fileName, length: FileImportCoordinator.durationText(fileSeconds),
-        engine: engineName(engine),
+        engine: SpeechModelTable.row(for: model).name,
         polisher: polisher.displayName,
         estimate: estimate),
       counts: [
