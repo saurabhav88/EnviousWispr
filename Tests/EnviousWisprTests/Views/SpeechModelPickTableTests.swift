@@ -371,6 +371,98 @@ struct SpeechModelPickTableTests {
         time: TranscribeFileModelStep.time(file)), "file")
   }
 
+  @Test(
+    "the closed card opens the list from a click anywhere on it, once from Change, and its note keeps its own button"
+  )
+  func closedCardClicks() async throws {
+    _ = NSApplication.shared
+    let width = Self.narrowest
+    let inUse = SpeechModelPage.Facts(
+      rows: SpeechModelTable.rows(), selected: .cohereSmall, installs: [.cohereSmall: .ready])
+    var none = inUse
+    none.installs = [:]
+    var meetings = inUse
+    meetings.place = .meetings
+    for (name, facts, hasNote) in [
+      ("in use", inUse, false), ("no model", none, false), ("meetings with note", meetings, true),
+    ] {
+      // The header row's middle, read from the same card without a note: its only row.
+      let header = Self.hostedCard(facts, note: nil, open: {}).fittingSize.height / 2
+      for (spot, point) in [
+        ("title", CGPoint(x: 80, y: header)), ("Change", CGPoint(x: width - 30, y: header)),
+        ("bottom edge", CGPoint(x: width / 2, y: header * 2 - 3)),
+      ] {
+        var opens = 0
+        try await Self.click(at: point, width: width, Self.hostedCard(facts, note: nil) { opens += 1 })
+        #expect(opens == 1, "\(name), \(spot): \(opens) opens")
+      }
+      guard hasNote else { continue }
+      var opens = 0
+      var notes = 0
+      let card = Self.hostedCard(facts, note: { notes += 1 }) { opens += 1 }
+      let height = card.fittingSize.height
+      // The note's button: the card's last row, at its leading edge.
+      try await Self.click(at: CGPoint(x: 40, y: height - 22), width: width, card)
+      #expect(notes == 1 && opens == 0, "\(name), note button: \(notes) notes, \(opens) opens")
+      // With the note showing, the rest of the card still opens the list.
+      try await Self.click(
+        at: CGPoint(x: 80, y: header), width: width,
+        Self.hostedCard(facts, note: { notes += 1 }) { opens += 1 })
+      #expect(notes == 1 && opens == 1, "\(name), title with note: \(notes) notes, \(opens) opens")
+    }
+    // Open, a click on the list's title neither opens again nor closes: only Close closes.
+    var presses = 0
+    let open = Self.hostedCard(inUse, shown: .open(.choose), note: nil) { presses += 1 }
+    try await Self.click(at: CGPoint(x: 60, y: 24), width: width, open)
+    #expect(presses == 0, "open list, title: \(presses) presses")
+  }
+
+  static func hostedCard(
+    _ facts: SpeechModelPage.Facts, shown: SpeechModelCard.Shown = .closed, note: (() -> Void)?,
+    open: @escaping () -> Void
+  ) -> NSHostingView<AnyView> {
+    // `open` counts every press that would open or close the list.
+    let card = SpeechModelCard(
+      facts: facts, shown: shown, open: open, close: open, enterRemove: {},
+      press: { _, _ in },
+      note: note.map {
+        SpeechModelCard.Note(
+          text: "Dictation uses Parakeet.", button: "Open General", action: $0)
+      })
+    let host = NSHostingView(rootView: AnyView(card.frame(width: narrowest)))
+    host.frame.size = host.fittingSize
+    return host
+  }
+
+  /// A click at `point` (top-left origin) through the window's own event dispatch, the path a
+  /// person's click takes. The window sits far off screen so nothing shows.
+  static func click(at point: CGPoint, width: CGFloat, _ host: NSHostingView<AnyView>) async throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: host.fittingSize.height),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    window.orderFrontRegardless()
+    defer {
+      window.orderOut(nil)
+      window.contentView = nil
+    }
+    host.layoutSubtreeIfNeeded()
+    window.displayIfNeeded()
+    let location = NSPoint(x: point.x, y: host.bounds.height - point.y)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: location, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+      window.sendEvent(event)
+    }
+    // A press's action may run on the next main-queue turn; drain it before counting.
+    await SettingsArrivalFocusTests.afterQueuedMainWork()
+    await SettingsArrivalFocusTests.afterQueuedMainWork()
+  }
+
   /// The source catalog's translations, key to language to value.
   static func catalog() throws -> [String: [String: String]] {
     let url = RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")
