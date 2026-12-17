@@ -98,20 +98,32 @@ struct TranscribeFileDoneLayoutTests {
       return
     }
     #expect(stepPage.contains("ScrollView {"), "the five page steps lost their scroll")
+    guard let scroll = doneLayout.range(of: "ScrollView {"),
+      let actions = doneLayout.range(of: "doneActions("),
+      let blockEnd = Self.closingBrace(
+        of: doneLayout, openingAt: doneLayout.index(before: scroll.upperBound))
+    else {
+      Issue.record("Done's ScrollView, its closing brace, or its action row is gone")
+      return
+    }
+    // The ScrollView's BODY is the text up to its matching brace (found by brace matching,
+    // never by slicing to the first `doneActions`: that slice could never contain the word it
+    // was asserting the absence of; found by the #2906 night battery).
+    let inside = Self.squashed(String(doneLayout[scroll.upperBound..<blockEnd]))
     let flat = Self.squashed(doneLayout)
+    #expect(inside.contains("doneDocument"), "Done's scroll must hold the document")
+    // The action row is drawn once, after the scroll as a sibling, pinned; a short window gets
+    // the slim one.
     #expect(
-      flat.contains("ScrollView { VStack") && flat.contains("doneDocument"),
-      "Done's scroll must hold the document")
-    // The action row is drawn once, after the scroll, pinned; a short window gets the slim one.
-    #expect(
-      flat.components(separatedBy: "doneActions(").count == 2
+      actions.lowerBound > blockEnd && !inside.contains("doneActions")
+        && flat.components(separatedBy: "doneActions(").count == 2
         && flat.contains("doneActions(slim: slim)"),
-      "the action row must be drawn exactly once, pinned, after the scroll")
+      "the action row must be drawn exactly once, pinned, after the scroll, never inside it")
     // The header appears twice on purpose: above the scroll when the window is tall, inside it
     // when short; both are decided by `doneHeaderIsFixed`. The scroll never moves by itself.
     #expect(
       flat.contains("if headerFixed { doneFixedTop }")
-        && flat.contains("if !headerFixed { doneFixedTop }"),
+        && inside.contains("if !headerFixed { doneFixedTop }"),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
     #expect(!flat.contains("scrollTo") && !flat.contains("scrollPosition"), "Done opens at the top")
   }
@@ -178,8 +190,13 @@ struct TranscribeFileDoneLayoutTests {
     // Outside the `if let`, so it shows with no dictation line too.
     #expect(Self.squashed(tail).contains("} newTranscriptionButton }"))
     // Every slim style is without New transcription: the pinned row is Copy, Save as, Share.
-    let actions = Self.squashed(source[(source.range(of: "private func doneActions(slim:")?.lowerBound ?? source.startIndex)...].prefix(1800).description)
-    #expect(actions.contains("doneButtons(style: .slim) }") && actions.contains("doneButtons(style: .slimIcons) }"))
+    let actions = Self.squashed(
+      source[
+        (source.range(of: "private func doneActions(slim:")?.lowerBound ?? source.startIndex)...
+      ].prefix(1800).description)
+    #expect(
+      actions.contains("doneButtons(style: .slim) }")
+        && actions.contains("doneButtons(style: .slimIcons) }"))
   }
 
   /// `body` routes Done to its own layout; the page scroll never draws it.
@@ -210,7 +227,8 @@ struct TranscribeFileDoneLayoutTests {
       Issue.record("`documentControls` or `doneMetadata` is gone")
       return
     }
-    #expect(controls.contains("Picker(\n            \"View\""), "the picker left `documentControls`")
+    #expect(
+      controls.contains("Picker(\n            \"View\""), "the picker left `documentControls`")
     // Each control keeps its own gate (cloud review of PR #2908): the row shows for turns OR
     // parts, the picker needs parts, the toggle needs turns.
     #expect(
