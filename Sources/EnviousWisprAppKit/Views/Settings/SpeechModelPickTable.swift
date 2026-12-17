@@ -456,8 +456,8 @@ struct SpeechModelPickTable<Footer: View>: View {
         statusLine(status)
       } else {
         Text(item.row.strength)
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextBody)
+          .font(.stRowHelper)
+          .foregroundStyle(Color.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
@@ -473,13 +473,13 @@ struct SpeechModelPickTable<Footer: View>: View {
           .anchorPreference(key: PickRemoveLinkKey.self, value: .bounds) { $0 }
       }
     }
-    .font(.stHelper)
+    .font(.stRowHelper)
     .foregroundStyle(color(for: status.tone))
   }
 
   private var removeLinkText: some View {
     Text(SpeechModelChoice.removeAModelText)
-      .font(.stHelper)
+      .font(.stRowHelper)
       .underline()
       .foregroundStyle(Color.stAccent)
       .fixedSize()
@@ -487,16 +487,18 @@ struct SpeechModelPickTable<Footer: View>: View {
 
   private func color(for tone: SpeechModelChoice.Status.Tone) -> Color {
     switch tone {
-    case .plain: Color.stTextBody
+    case .plain: Color.stTextSecondary
     case .warning: Color.stWarning
     case .success: Color.stSuccess
     }
   }
 
-  /// A figure, centred under its heading, in the row title's size; the column's best in green.
+  /// A figure, centred under its heading, in the page's 14 pt reading size (`stBody`, primary
+  /// colour), never the 16 pt row title, so the numbers sit level with the model names. The
+  /// column's best is the one exception: `stRowLabel` (14 semibold) in green.
   private func valueCell(_ text: String?, best: Bool, _ columns: Columns) -> some View {
     Text(verbatim: text ?? "")
-      .font(.stRowTitle)
+      .font(best ? .stRowLabel : .stBody)
       .monospacedDigit()
       .foregroundStyle(best ? Color.stSuccess : Color.stTextPrimary)
       .lineLimit(1)
