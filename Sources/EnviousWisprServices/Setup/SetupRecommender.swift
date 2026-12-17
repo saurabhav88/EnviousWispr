@@ -80,6 +80,31 @@ public struct SetupRecommendation: Sendable, Equatable {
   }
 }
 
+/// Where Cohere Small is suggested instead of Cohere Large (#5414): the one owner of that rule.
+/// Setup's recommendation, Setup's model compare, Dictation Settings > Engine, EnviousMeet >
+/// Transcription and the Transcribe a File list all read `suggestsSmall`, so they cannot
+/// disagree. Advice only: Large stays in every list and stays choosable, and a saved choice is
+/// never changed.
+public enum CohereSizeAdvice {
+  /// Memory from which Cohere Large runs comfortably (decision 4 of #5414; the rules file
+  /// suggests Large only at `memoryAtLeastGiB: 16`).
+  public static let largeComfortableMemoryGiB = 16
+
+  /// Small is suggested below the comfortable memory, or on any M1-family chip whatever its
+  /// memory (founder 2026-12-17: on an 8 GB M1, Large took about 2 s to paste after 30 s of
+  /// speech, Small about 0.9 s). An unknown chip is not an M1.
+  public static func suggestsSmall(memoryGiB: Int, chipName: String?) -> Bool {
+    memoryGiB < largeComfortableMemoryGiB || isM1Family(chipName: chipName)
+  }
+
+  /// "Apple M1", "Apple M1 Pro", "Apple M1 Max", "Apple M1 Ultra" (the Mac's
+  /// `machdep.cpu.brand_string`). Matches the whole word "M1", so "Apple M10" is not one.
+  public static func isM1Family(chipName: String?) -> Bool {
+    guard let chipName else { return false }
+    return chipName.split(whereSeparator: \.isWhitespace).contains("M1")
+  }
+}
+
 /// Turns a Mac profile and rules into one recommended Setup (#4528 plan §3.2). Pure: it reads
 /// nothing, stores nothing, downloads nothing.
 package enum SetupRecommender {
@@ -124,6 +149,13 @@ package enum SetupRecommender {
         speech = model
         break
       }
+    }
+    // #5414: Large's suggestion yields to Small wherever `CohereSizeAdvice` says so (an M1 with
+    // 16 GB or more passes the rules' memory row).
+    if speech == .cohereLarge,
+      CohereSizeAdvice.suggestsSmall(memoryGiB: profile.memoryGiB, chipName: profile.chipName)
+    {
+      speech = .cohereSmall
     }
     let primary = first(rules.polishPrimary)
     let cards: [SetupRecommendation.PolishCard]
@@ -208,6 +240,20 @@ public enum SetupAdvice {
     let preselected = advice.polishCards.first { $0.preselected }?.model ?? advice.polishPrimary
     return SetupRules.registeredPolish[preselected]?.provider ?? .egOne
   }
+
+  /// Whether this Mac gets Cohere Small suggested over Cohere Large (`CohereSizeAdvice`), for the
+  /// speech model lists. Reads the same memory and chip as the recommendation, so the DEBUG
+  /// profile's memory applies here too.
+  public static var suggestsCohereSmall: Bool {
+    var memoryGiB = Int(profileReader.physicalMemoryBytes() / MacProfileReader.bytesPerGiB)
+    #if DEBUG
+      if let faked = debugProfile?.memoryGiB { memoryGiB = faked }
+    #endif
+    return CohereSizeAdvice.suggestsSmall(memoryGiB: memoryGiB, chipName: adviceChipName)
+  }
+
+  /// The chip never changes while the app runs; read it once.
+  private static let adviceChipName: String? = profileReader.chipName()
 
   /// The Mac's own primary language code ("fr" on a French Mac), for language defaults. Callers
   /// still apply their own supported-language check.

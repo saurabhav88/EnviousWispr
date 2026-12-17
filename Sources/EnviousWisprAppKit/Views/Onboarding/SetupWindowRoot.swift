@@ -335,11 +335,10 @@ struct SetupScreenSources {
   /// #5414: whether choosing this speech model instead would pass the live disk check
   /// (`OnboardingCoordinator.fitsOnDisk`). nil (render fixtures): every model fits.
   var speechFitsOnDisk: (@MainActor (SpeechModelID) -> Bool)?
-  /// #5414: the memory Setup's advice reads, in GiB, for Cohere Large's "May slow down this
-  /// Mac". The live source follows the DEBUG profile like the recommendation does.
-  var adviceMemoryGiB: @MainActor () -> Int = {
-    Int(ProcessInfo.processInfo.physicalMemory / 1_073_741_824)
-  }
+  /// #5414: whether Setup's advice suggests Cohere Small over Large on this Mac
+  /// (`CohereSizeAdvice`), for Large's "Slower on this Mac". Follows the DEBUG profile like the
+  /// recommendation does.
+  var adviceSuggestsSmall: @MainActor () -> Bool = { SetupAdvice.suggestsCohereSmall }
 }
 
 /// The two permissions' owners for Setup's Permissions screen (#4528 D4b, plan M81).

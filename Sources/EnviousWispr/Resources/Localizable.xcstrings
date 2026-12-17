@@ -37468,25 +37468,25 @@
         }
       }
     },
-    "May slow down this Mac" : {
-      "comment" : "Speech model list: warning under Cohere Large on a Mac with 8 GB of memory.",
+    "Slower on this Mac" : {
+      "comment" : "Speech model list: note under Cohere Large on a Mac where Cohere Small is suggested (8 GB of memory, or an M1 chip).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kann diesen Mac verlangsamen"
+            "value" : "Langsamer auf diesem Mac"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peut ralentir ce Mac"
+            "value" : "Plus lent sur ce Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puede ralentizar este Mac"
+            "value" : "Más lento en este Mac"
           }
         }
       }

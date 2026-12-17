@@ -52,7 +52,7 @@ enum SpeechModelChoice {
   enum Warning: Sendable, Equatable {
     /// The model cannot transcribe the chosen language; the name is already translated.
     case doesNotKnow(languageName: String)
-    /// Cohere Large on a Mac with 8 GB of memory.
+    /// Cohere Large where Cohere Small is suggested instead (`CohereSizeAdvice`).
     case slowOnThisMac
   }
 
@@ -271,9 +271,9 @@ enum SpeechModelChoice {
     if item.warning == .slowOnThisMac {
       return Status(
         text: String(
-          localized: "May slow down this Mac",
+          localized: "Slower on this Mac",
           comment:
-            "Speech model list: warning under Cohere Large on a Mac with 8 GB of memory."),
+            "Speech model list: note under Cohere Large on a Mac where Cohere Small is suggested (8 GB of memory, or an M1 chip)."),
         tone: .warning)
     }
     return nil

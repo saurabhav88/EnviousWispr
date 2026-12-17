@@ -24,8 +24,9 @@ enum TranscribeFileModelStep {
     var downloadAnyway: String? = nil
     /// The file's length, for the Time column.
     var audioSeconds: Double = 0
-    /// This Mac's memory, for "May slow down this Mac" under Cohere Large.
-    var memoryGiB: Double = 16
+    /// Cohere Small is suggested over Large on this Mac (`SetupAdvice.suggestsCohereSmall`), for
+    /// "Slower on this Mac" under Cohere Large.
+    var suggestsSmall: Bool = false
 
     func row(_ model: SpeechModelID) -> SpeechModelTable.Row {
       rows.first { $0.model == model } ?? SpeechModelTable.row(for: model)
@@ -85,7 +86,7 @@ enum TranscribeFileModelStep {
       var warning: SpeechModelChoice.Warning?
       if !facts.knows(row.model) {
         warning = .doesNotKnow(languageName: facts.languageName)
-      } else if row.model == .cohereLarge, facts.memoryGiB <= 8 {
+      } else if row.model == .cohereLarge, facts.suggestsSmall {
         warning = .slowOnThisMac
       }
       return SpeechModelChoice.Item(

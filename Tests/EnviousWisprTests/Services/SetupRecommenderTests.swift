@@ -29,10 +29,11 @@ struct SetupRecommenderTests {
     cohere: ["ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"])
 
   static func profile(
-    memory: Int, afm: AppleIntelligenceSetupState = .unavailable, languages: [String] = ["en-US"]
+    memory: Int, afm: AppleIntelligenceSetupState = .unavailable, languages: [String] = ["en-US"],
+    chip: String? = nil
   ) -> MacProfile {
     MacProfile(
-      memoryGiB: memory, chipName: nil, macOSMajor: 26, appleIntelligence: afm,
+      memoryGiB: memory, chipName: chip, macOSMajor: 26, appleIntelligence: afm,
       macLanguages: languages, freeDiskBytes: nil)
   }
 
@@ -149,6 +150,35 @@ struct SetupRecommenderTests {
     #expect(pick(32) == .cohereLarge)
     #expect(pick(12) == .cohereSmall)
     #expect(pick(8) == .cohereSmall)
+  }
+
+  /// #5414 (founder 2026-12-17): every M1-family chip gets Small suggested whatever its memory;
+  /// other chips keep the memory rule; an unknown chip behaves as before.
+  @Test(
+    "Cohere Small is suggested on any M1 chip and below 16 GB; Large elsewhere",
+    arguments: [
+      ("Apple M1", 16, SpeechModelID.cohereSmall), ("Apple M1 Pro", 32, .cohereSmall),
+      ("Apple M1 Max", 64, .cohereSmall), ("Apple M1 Ultra", 128, .cohereSmall),
+      ("Apple M1", 8, .cohereSmall), ("Apple M2", 16, .cohereLarge),
+      ("Apple M2", 8, .cohereSmall), ("Apple M10", 16, .cohereLarge),
+      ("Apple M5 Max", 128, .cohereLarge),
+    ] as [(String, Int, SpeechModelID)])
+  func cohereSizeByChip(chip: String, memory: Int, expected: SpeechModelID) throws {
+    let advice = SetupRecommender.recommend(
+      profile: Self.profile(memory: memory, chip: chip), rules: try SetupRules.bundled(),
+      languageMode: .locked("ja"), capabilities: Self.cohereCaps)
+    #expect(advice.speech == expected)
+    #expect(
+      CohereSizeAdvice.suggestsSmall(memoryGiB: memory, chipName: chip)
+        == (expected == .cohereSmall))
+  }
+
+  @Test("an unknown chip is not an M1: the memory rule alone decides")
+  func unknownChipIsNotM1() {
+    #expect(!CohereSizeAdvice.isM1Family(chipName: nil))
+    #expect(!CohereSizeAdvice.isM1Family(chipName: ""))
+    #expect(!CohereSizeAdvice.suggestsSmall(memoryGiB: 16, chipName: nil))
+    #expect(CohereSizeAdvice.suggestsSmall(memoryGiB: 8, chipName: nil))
   }
 
   @Test("European languages keep Parakeet and Hindi keeps Whisper, with Cohere in the rules")

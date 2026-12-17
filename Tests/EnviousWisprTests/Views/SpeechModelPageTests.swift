@@ -23,7 +23,7 @@ struct SpeechModelPageTests {
       .parakeet: .ready
     ], language: String? = nil, languageName: String = "", held: SpeechModelID? = nil,
     anyway: String? = nil, last: SpeechModelID? = nil, note: SpeechModelID? = nil,
-    memory: Double = 16
+    suggestsSmall: Bool = false
   ) -> P.Facts {
     P.Facts(
       rows: Self.rows, selected: selected, installs: installs, language: language,
@@ -31,7 +31,7 @@ struct SpeechModelPageTests {
       acceptedAnyway: anyway.flatMap { code in
         (held ?? last).map { .init(model: $0, language: code) }
       }, lastDownloadPick: last,
-      languageNote: note, memoryGiB: memory)
+      languageNote: note, suggestsSmall: suggestsSmall)
   }
 
   private func name(_ model: SpeechModelID) -> String { SpeechModelTable.row(for: model).name }
@@ -255,18 +255,21 @@ struct SpeechModelPageTests {
   func items() {
     let f = facts(
       [.parakeet: .ready, .cohereLarge: .notDownloaded], language: "hi", languageName: "Hindi",
-      memory: 8)
+      suggestsSmall: true)
     let items = Dictionary(uniqueKeysWithValues: P.items(f, mode: .choose).map { ($0.id, $0) })
     #expect(items[.parakeet]?.install == .inUse)
     #expect(items[.parakeet]?.warning == .doesNotKnow(languageName: "Hindi"))
     #expect(items[.whisper]?.warning == nil)
     #expect(items[.cohereLarge]?.warning == .doesNotKnow(languageName: "Hindi"))
     let auto = Dictionary(
-      uniqueKeysWithValues: P.items(facts(memory: 8), mode: .choose).map { ($0.id, $0) })
+      uniqueKeysWithValues: P.items(facts(suggestsSmall: true), mode: .choose).map { ($0.id, $0) })
     #expect(auto[.cohereLarge]?.warning == .slowOnThisMac)
     #expect(auto[.cohereSmall]?.warning == nil)
+    // #5414: where Small is suggested, Large stays listed and its row still downloads and uses it.
+    #expect(
+      auto[.cohereLarge].map { SpeechModelChoice.rowAction(for: $0.install) } == .some(.download))
     let big = Dictionary(
-      uniqueKeysWithValues: P.items(facts(memory: 16), mode: .choose).map { ($0.id, $0) })
+      uniqueKeysWithValues: P.items(facts(suggestsSmall: false), mode: .choose).map { ($0.id, $0) })
     #expect(big[.cohereLarge]?.warning == nil)
     // Hindi: only Whisper knows it, so only Whisper has a time; nothing to compare it with.
     #expect(items[.whisper]?.cells[.time] == .init(text: "1.1 s", isBest: false))

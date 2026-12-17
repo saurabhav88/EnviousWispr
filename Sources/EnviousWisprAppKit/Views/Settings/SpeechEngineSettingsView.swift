@@ -86,7 +86,7 @@ struct SpeechEngineSettingsView: View {
       heldPick: engineCoordinator?.heldPick,
       acceptedAnyway: engineCoordinator?.acceptedAnyway,
       lastDownloadPick: lastDownloadPick, languageNote: engineCoordinator?.pickDroppedForLanguage,
-      memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
+      suggestsSmall: SetupAdvice.suggestsCohereSmall,
       meetingModel: settings.meetingTranscriptEngine.modelID, leftovers: live.leftovers,
       stillServes: live.stillServes, upgrade: SpeechModelPage.liveUpgrade(delivery: modelDelivery))
   }

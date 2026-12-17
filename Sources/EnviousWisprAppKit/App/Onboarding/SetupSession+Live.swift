@@ -81,13 +81,7 @@ extension SetupSession {
           practiceProgress: SetupPracticeProgress(),
           reportStarted: { [weak telemetry] in telemetry?.setupStarted() },
           speechFitsOnDisk: { [weak coordinator] model in coordinator?.fitsOnDisk(model) ?? true },
-          adviceMemoryGiB: {
-            #if DEBUG
-              if let faked = SetupAdvice.debugProfile?.memoryGiB { return faked }
-            #endif
-            // MacProfileReader's own rule: whole GiB of installed memory.
-            return Int(ProcessInfo.processInfo.physicalMemory >> 30)
-          }),
+          adviceSuggestsSmall: { SetupAdvice.suggestsCohereSmall }),
         activateApp: { owners.application.activate(.standard) },
         downloadsPresentation: { [weak coordinator, weak runtime] in
           guard let coordinator, let runtime else {
