@@ -113,21 +113,34 @@ struct TranscribeFileDoneLayoutTests {
     // sits inside it, after the document, when the window is short (#5414 live review: pinned
     // at 750x440 it left the transcript a few points). One rule, `doneActionsScrollWithDocument`,
     // guards both spellings, so it is never in both places or in neither.
-    let afterScroll = doneLayout[doneLayout.index(after: blockEnd)...]
+    let afterScroll = String(doneLayout[doneLayout.index(after: blockEnd)...])
+    let insideFlat = Self.squashed(String(inside))
+    let afterFlat = Self.squashed(afterScroll)
     #expect(
-      inside.contains("if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {\n              doneActions")
-        && afterScroll.contains(
-          "if !Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {\n          doneActions"),
+      insideFlat.contains(
+        "if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) { doneActions")
+        && afterFlat.contains(
+          "if !Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) { doneActions"),
       "the action row must be pinned below the scroll OR scroll with the document, by one rule")
     #expect(
-      !inside.contains("\n            doneActions") && !afterScroll.contains("\n        doneActions"),
+      !insideFlat.contains("} doneActions") && !afterFlat.contains("} doneActions"),
       "an unconditional doneActions would show the action row twice or in the wrong place")
+    // Short window: the scroll opens on the transcript, not on the header above it.
+    #expect(
+      Self.squashed(doneLayout).contains("scroller.scrollTo(Self.doneDocumentScrollID, anchor: .top)")
+        && insideFlat.contains(".id(Self.doneDocumentScrollID)"),
+      "a short Done window must open on the document")
     // The header appears twice on purpose: fixed above the scroll when the window is tall,
     // inside it when the window is short. Both spellings must be guarded by the same rule.
     #expect(
-      doneLayout.contains("if headerFixed {\n          doneFixedTop")
-        && inside.contains("if !headerFixed {\n              doneFixedTop"),
+      Self.squashed(doneLayout).contains("if headerFixed { doneFixedTop")
+        && insideFlat.contains("if !headerFixed { doneFixedTop"),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
+  }
+
+  /// Whitespace runs collapsed to one space, so a check does not depend on indentation.
+  static func squashed(_ text: String) -> String {
+    text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
   }
 
   /// The threshold is a pure rule: a short window scrolls the header with the document so

@@ -187,19 +187,28 @@ struct TranscribeFileView: View {
         if headerFixed {
           doneFixedTop
         }
-        ScrollView {
-          VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-            if !headerFixed {
-              doneFixedTop
+        ScrollViewReader { scroller in
+          ScrollView {
+            VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+              if !headerFixed {
+                doneFixedTop
+              }
+              doneDocument.id(Self.doneDocumentScrollID)
+              // Short window: the action box (buttons, the #5414 dictation line, the save
+              // message) scrolls with the document instead of taking its own slice. Pinned,
+              // it left the transcript a few points at 750x440. The same measured height
+              // that releases the header decides it, never a device guess.
+              if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {
+                doneActions
+              }
             }
-            doneDocument
-            // Short window: the action box (buttons, the #5414 dictation line, the save
-            // message) scrolls with the document instead of taking its own slice. Pinned,
-            // it left the transcript a few points at 750x440. The same measured height
-            // that releases the header decides it, never a device guess.
-            if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {
-              doneActions
-            }
+          }
+          // Short window: open on the transcript, not on the header above it (which alone
+          // fills a 440-point window). The header is one scroll up.
+          .task(id: headerFixed) {
+            guard !headerFixed else { return }
+            await Task.yield()
+            scroller.scrollTo(Self.doneDocumentScrollID, anchor: .top)
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -220,6 +229,9 @@ struct TranscribeFileView: View {
   /// notice (about 300 points of chrome) plus room for two notices and a Try again button
   /// (about 130) plus a readable slice of document (about 170).
   nonisolated static let doneFixedHeaderMinimumHeight: CGFloat = 600
+
+  /// The scroll target a short Done window opens on.
+  nonisolated static let doneDocumentScrollID = "doneDocument"
 
   /// Whether the heading, notices, header card and view switch stay fixed above the document
   /// at `availableHeight` (the height handed to `doneLayout`, below the step bar and above
