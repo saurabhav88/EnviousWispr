@@ -2320,7 +2320,9 @@ struct TranscribeFileView: View {
       }
       .padding(.horizontal, 10)
       .padding(.vertical, 4)
-      .background(RoundedRectangle(cornerRadius: 8).fill(Color.stDivider.opacity(0.35)))
+      .background(
+        RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35))
+      )
       .accessibilityElement(children: .combine)
       .accessibilityLabel(Self.speechModelSpoken(name))
     }
