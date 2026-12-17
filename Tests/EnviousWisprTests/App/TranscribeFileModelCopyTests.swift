@@ -266,6 +266,22 @@ struct TranscribeFileModelCopyTests {
     #expect(DictationState(settings) == before)
   }
 
+  @Test("a paused download no longer lands on the file; Resume from the file holds it again")
+  func pauseDropsFilePick() async throws {
+    let world = makeWorld(settings: try Self.settings())
+    await chooseFile(world)
+    world.coordinator.chooseFileModel(.parakeet)
+    world.coordinator.holdFileModelUntilDownloaded(.whisper)
+    world.coordinator.personPausedDownload(.whisper)
+    #expect(world.coordinator.downloadPick == .whisper, "the paused line stays")
+    world.coordinator.noteModelInstalled(.whisper)
+    #expect(world.coordinator.fileSpeech.model == .parakeet, "finished elsewhere: not switched")
+
+    world.coordinator.holdFileModelUntilDownloaded(.whisper)
+    world.coordinator.noteModelInstalled(.whisper)
+    #expect(world.coordinator.fileSpeech.model == .whisper)
+  }
+
   @Test("Download & use anyway sets the file's language to Automatic only when the model lands")
   func downloadAnywayLandsOnAutomatic() async throws {
     let settings = try Self.settings()

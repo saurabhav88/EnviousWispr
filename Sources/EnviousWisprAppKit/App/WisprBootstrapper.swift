@@ -4420,9 +4420,10 @@ package final class WisprBootstrapper {
       meetingTranscriptEngineRow?.personRemovedModel(model)
     }
     speechModels.onPersonPausedDownload = {
-      [weak engineCoordinator, weak meetingTranscriptEngineRow] model in
+      [weak engineCoordinator, weak meetingTranscriptEngineRow, weak fileImportCoordinator] model in
       engineCoordinator?.personPausedDownload(model)
       meetingTranscriptEngineRow?.personPausedDownload(model)
+      fileImportCoordinator?.personPausedDownload(model)
     }
     // #5414: an idle engine holding the Cohere size being removed frees it first; the other size
     // stays loaded. The refusal is the library's own.

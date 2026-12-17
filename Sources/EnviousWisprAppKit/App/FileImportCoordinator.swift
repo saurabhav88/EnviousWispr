@@ -803,6 +803,12 @@ final class FileImportCoordinator {
     downloadPickGeneration = generation
   }
 
+  /// #5414: the person paused `model`'s download, from any screen: a later install no longer
+  /// makes it the file's model. The paused line and "anyway" stay; Resume here holds it again.
+  func personPausedDownload(_ model: SpeechModelID) {
+    if downloadPick == model { downloadPickGeneration = nil }
+  }
+
   /// #5414: a model finished downloading. It becomes the file's model when it is the held pick
   /// for this same file and no run started since. A model that does not know the file's language
   /// (it changed during the download) is not taken without the yes: the file keeps its model.
