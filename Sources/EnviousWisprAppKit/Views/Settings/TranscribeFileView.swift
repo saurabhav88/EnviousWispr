@@ -183,38 +183,20 @@ struct TranscribeFileView: View {
   private var doneLayout: some View {
     GeometryReader { proxy in
       let headerFixed = Self.doneHeaderIsFixed(availableHeight: proxy.size.height)
+      let slim = Self.doneUsesSlimActions(availableHeight: proxy.size.height)
       VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
         if headerFixed {
           doneFixedTop
         }
-        ScrollViewReader { scroller in
-          ScrollView {
-            VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-              if !headerFixed {
-                doneFixedTop
-              }
-              doneDocument.id(Self.doneDocumentScrollID)
-              // Short window: the action box (buttons, the #5414 dictation line, the save
-              // message) scrolls with the document instead of taking its own slice. Pinned,
-              // it left the transcript a few points at 750x440. The same measured height
-              // that releases the header decides it, never a device guess.
-              if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {
-                doneActions
-              }
-            }
-          }
-          // Short window: open on the transcript, not on the header above it (which alone
-          // fills a 440-point window). The header is one scroll up.
-          .task(id: headerFixed) {
-            guard !headerFixed else { return }
-            await Task.yield()
-            scroller.scrollTo(Self.doneDocumentScrollID, anchor: .top)
-          }
-        }
+        DoneScrollRegion(
+          headerInScroll: !headerFixed, hasNotice: doneHasNotice,
+          top: { doneFixedTop }, document: { doneDocument },
+          // Short window: the "Dictation still uses" line (#5414) scrolls after the document.
+          // The main actions stay pinned below, slim, so a long transcript never hides them.
+          tail: { if slim { doneDictationTail } }
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        if !Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) {
-          doneActions
-        }
+        doneActions(slim: slim)
       }
       .padding(.top, SettingsLayout.contentTop)
       .padding(.horizontal, SettingsLayout.contentH)
@@ -224,14 +206,23 @@ struct TranscribeFileView: View {
     .background(Color.stPageBg)
   }
 
+  /// Whether anything above the transcript needs to be seen: a refusal, a failed History write,
+  /// a cloud setup problem, speaker work or its outcome, or a stopped run. Keeps a short
+  /// window's scroll at the top (`DoneOpenScroll`).
+  private var doneHasNotice: Bool {
+    visibleRejection != nil
+      || coordinator.historySaveNotice != nil
+      || coordinator.cloudSetupNotice != nil
+      || coordinator.speakerStatusLabel != nil
+      || coordinator.speakerNoticeReason != .none
+      || coordinator.state == .stopped
+  }
+
   /// The window height below which Done's header scrolls with the document instead of
   /// staying fixed above it. Sized for the tallest fixed set the step can show without a
   /// notice (about 300 points of chrome) plus room for two notices and a Try again button
   /// (about 130) plus a readable slice of document (about 170).
   nonisolated static let doneFixedHeaderMinimumHeight: CGFloat = 600
-
-  /// The scroll target a short Done window opens on.
-  nonisolated static let doneDocumentScrollID = "doneDocument"
 
   /// Whether the heading, notices, header card and view switch stay fixed above the document
   /// at `availableHeight` (the height handed to `doneLayout`, below the step bar and above
@@ -240,10 +231,11 @@ struct TranscribeFileView: View {
     availableHeight >= doneFixedHeaderMinimumHeight
   }
 
-  /// Whether the action box scrolls with the document at `availableHeight` instead of staying
-  /// pinned under it: exactly when the header scrolls too (a short window). Pure, so
+  /// Whether Done pins a slim action row (Copy everything, Save as, Share and a compact New
+  /// transcription) at `availableHeight`, with the "Dictation still uses" line after the
+  /// document, instead of the full action box: exactly when the header scrolls too. Pure, so
   /// `TranscribeFileDoneLayoutTests` can pin it.
-  nonisolated static func doneActionsScrollWithDocument(availableHeight: CGFloat) -> Bool {
+  nonisolated static func doneUsesSlimActions(availableHeight: CGFloat) -> Bool {
     !doneHeaderIsFixed(availableHeight: availableHeight)
   }
 
@@ -1995,9 +1987,32 @@ struct TranscribeFileView: View {
     return TranscribeFileModelStep.dictationStillUses(fileModelFacts.name(dictation))
   }
 
-  /// Copy, Save as, Share and New transcription. `spread` pushes the last one to the far edge.
+  /// How the Done buttons are drawn. `spread` and `wrapped` are the full action box (the last
+  /// button at the far edge, or wrapping). `slim` is the short window's pinned row: Copy,
+  /// Save as and Share keep their words and New transcription is an icon. `slimIcons` is the
+  /// same row when even that does not fit (a longer language): only Copy keeps its words.
+  enum DoneButtonStyle { case spread, wrapped, slim, slimIcons }
+
+  /// An icon-only button face for the slim row. The words stay the accessibility name and the
+  /// tooltip, so nothing is lost to VoiceOver or the pointer.
+  private func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
+    -> some View
+  {
+    HStack(spacing: 4) {
+      Image(systemName: image)
+      if chevron { Image(systemName: "chevron.down") }
+    }
+    .fontWeight(.semibold)
+    .modifier(
+      EnviousButtonFace(emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
+    )
+    .accessibilityLabel(title)
+    .help(title)
+  }
+
+  /// Copy, Save as, Share and New transcription, in the given style.
   @ViewBuilder
-  private func doneButtons(spread: Bool) -> some View {
+  private func doneButtons(style: DoneButtonStyle) -> some View {
     // **Offered only when there is something to hand over.** Stopping before
     // the first words arrive lands on this step with an empty document, and
     // Copy would then CLEAR the user's clipboard while Save wrote an empty
@@ -2093,17 +2108,23 @@ struct TranscribeFileView: View {
           .disabled(true)
       }
     } label: {
-      EnviousButtonLabel(
-        verbatim: coordinator.exportButtonLabels.save,
-        size: .medium,
-        systemImage: "square.and.arrow.down",
-        trailingSystemImage: "chevron.down"
-      )
-      .modifier(
-        EnviousButtonFace(
-          emphasis: .quiet, shape: .roundedRect, size: .medium,
-          paintsEnabled: coordinator.hasDocument)
-      )
+      if style == .slimIcons {
+        doneIconLabel(
+          "square.and.arrow.down", title: coordinator.exportButtonLabels.save, chevron: true,
+          enabled: coordinator.hasDocument)
+      } else {
+        EnviousButtonLabel(
+          verbatim: coordinator.exportButtonLabels.save,
+          size: .medium,
+          systemImage: "square.and.arrow.down",
+          trailingSystemImage: "chevron.down"
+        )
+        .modifier(
+          EnviousButtonFace(
+            emphasis: .quiet, shape: .roundedRect, size: .medium,
+            paintsEnabled: coordinator.hasDocument)
+        )
+      }
     }
     .menuStyle(.button)
     .menuIndicator(.hidden)
@@ -2113,36 +2134,70 @@ struct TranscribeFileView: View {
     // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
     // entirely. Anchored to its own frame so the macOS picker points at the button the
     // user pressed rather than at the window corner.
-    shareButton
-    if spread { Spacer(minLength: 12) }
-    wizardSecondary(
-      String(
-        localized: "New transcription",
-        comment:
-          "Transcribe a File, Done step: button that clears this transcript and starts over."),
-      systemImage: "arrow.up"
-    ) {
-      coordinator.startOver()
+    shareButton(iconOnly: style == .slimIcons)
+    if style == .spread || style == .slim { Spacer(minLength: 12) }
+    let newTitle = String(
+      localized: "New transcription",
+      comment: "Transcribe a File, Done step: button that clears this transcript and starts over.")
+    if style == .slim || style == .slimIcons {
+      Button {
+        coordinator.startOver()
+      } label: {
+        doneIconLabel("arrow.up", title: newTitle, enabled: true)
+      }
+      .buttonStyle(.plain)
+    } else {
+      wizardSecondary(newTitle, systemImage: "arrow.up") {
+        coordinator.startOver()
+      }
     }
   }
 
-  /// The action row and the save message: fixed under the document's scroll on Done.
+  /// The "Dictation still uses" line as a short window shows it, after the document.
   @ViewBuilder
-  private var doneActions: some View {
+  private var doneDictationTail: some View {
+    if let line = doneDictationLine {
+      Text(verbatim: line)
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, SettingsLayout.rowPaddingH)
+    }
+  }
+
+  /// The action row and the save message: fixed under the document's scroll on Done. `slim` is
+  /// the short window's version: the save message above one row of buttons, with the
+  /// "Dictation still uses" line moved after the document (`doneDictationTail`).
+  @ViewBuilder
+  private func doneActions(slim: Bool) -> some View {
     BrandedSection {
       VStack(alignment: .leading, spacing: 8) {
-        // #5414: after a file ran on a model dictation does not use, say dictation did not
-        // change. Not shown when the file used dictation's own model.
-        if let line = doneDictationLine {
-          Text(verbatim: line)
-            .font(.stHelper)
-            .foregroundStyle(Color.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        // One row where it fits, else the buttons wrap: squeezed, their titles broke mid-word.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 10) { doneButtons(spread: true) }
-          WrappingHStack(spacing: 10) { doneButtons(spread: false) }
+        if slim {
+          // Seen where the press happened: a message after a long transcript would be missed.
+          if let message = coordinator.saveMessage {
+            Text(message)
+              .font(.stHelper)
+              .foregroundStyle(Color.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { doneButtons(style: .slim) }
+            HStack(spacing: 10) { doneButtons(style: .slimIcons) }
+          }
+        } else {
+          // #5414: after a file ran on a model dictation does not use, say dictation did not
+          // change. Not shown when the file used dictation's own model.
+          if let line = doneDictationLine {
+            Text(verbatim: line)
+              .font(.stHelper)
+              .foregroundStyle(Color.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          // One row where it fits, else the buttons wrap: squeezed, their titles broke mid-word.
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { doneButtons(style: .spread) }
+            WrappingHStack(spacing: 10) { doneButtons(style: .wrapped) }
+          }
         }
       }
       .padding(.horizontal, SettingsLayout.rowPaddingH)
@@ -2178,7 +2233,7 @@ struct TranscribeFileView: View {
     }
     // Sits directly under the buttons that produce it, and stays there, because
     // New transcription is one click away and it clears the document.
-    if let message = coordinator.saveMessage {
+    if !slim, let message = coordinator.saveMessage {
       Text(message).foregroundStyle(Color.stTextSecondary)
     }
   }
@@ -2641,19 +2696,28 @@ struct TranscribeFileView: View {
   /// words" on, the original travels, which is the rule Copy and Save follow. Sharing the
   /// FILE would hand over the recording rather than the transcript, and the recording is the
   /// thing this feature exists to keep on the Mac.
-  private var shareButton: some View {
+  @ViewBuilder
+  private func shareButton(iconOnly: Bool = false) -> some View {
     ShareLink(item: coordinator.exportText) {
-      EnviousButtonLabel(
-        verbatim: coordinator.exportButtonLabels.share,
-        size: .medium,
-        systemImage: "square.and.arrow.up"
-      )
-      .modifier(
-        EnviousButtonFace(
-          emphasis: .quiet, shape: .roundedRect, size: .medium,
-          paintsEnabled: coordinator.hasDocument)
-      )
-      .disabled(!coordinator.hasDocument)
+      if iconOnly {
+        doneIconLabel(
+          "square.and.arrow.up", title: coordinator.exportButtonLabels.share,
+          enabled: coordinator.hasDocument
+        )
+        .disabled(!coordinator.hasDocument)
+      } else {
+        EnviousButtonLabel(
+          verbatim: coordinator.exportButtonLabels.share,
+          size: .medium,
+          systemImage: "square.and.arrow.up"
+        )
+        .modifier(
+          EnviousButtonFace(
+            emphasis: .quiet, shape: .roundedRect, size: .medium,
+            paintsEnabled: coordinator.hasDocument)
+        )
+        .disabled(!coordinator.hasDocument)
+      }
     }
     .buttonStyle(.plain)
     // Same rule as Copy and Save: nothing to hand over means no offer, rather than a sheet

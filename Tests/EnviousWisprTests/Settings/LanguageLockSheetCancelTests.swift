@@ -33,6 +33,11 @@ struct LanguageLockSheetCancelTests {
     #expect(body.contains(".disabled(prompt != nil)"), "a hidden list must not take clicks or the Cancel key")
   }
 
+  @Test("the list stays visible, dimmed, behind the question")
+  func listIsDimmedNotHidden() {
+    #expect(LanguageLockSheet.dimmedListOpacity > 0 && LanguageLockSheet.dimmedListOpacity < 1)
+  }
+
   @Test("Transcribe a File uses the same window, with no sheet of its own for the box")
   func fileListUsesTheSameBox() throws {
     let file = try #require(Self.source("TranscribeFileView.swift"))

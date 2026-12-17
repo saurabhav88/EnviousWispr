@@ -195,6 +195,7 @@ struct LanguageLockSheet: View {
   @State private var prompt: LanguageNeedsModelPrompt?
 
   @State private var searchText: String = ""
+  @FocusState private var searchFocused: Bool
 
   /// Recents are loaded once when the sheet appears. We intentionally do not
   /// observe UserDefaults live: the sheet lifetime is short and W2 owns the
@@ -203,12 +204,14 @@ struct LanguageLockSheet: View {
 
   private let maxRecents = 5
 
-  /// The list stays in the view tree while the box is open, hidden and disabled, so its scroll
-  /// place and search text survive Cancel. Swapping it out rebuilt it at the top.
+  /// The list stays in the view tree while the box is open, dimmed and out of reach of clicks,
+  /// keys and VoiceOver, so its scroll place and search text survive Cancel. The box is a small
+  /// card over it, the approved box's size and wording. Swapping the list out rebuilt it at the
+  /// top.
   var body: some View {
     ZStack {
       list
-        .opacity(prompt == nil ? 1 : 0)
+        .opacity(prompt == nil ? 1 : Self.dimmedListOpacity)
         .disabled(prompt != nil)
         .accessibilityHidden(prompt != nil)
       if let prompt, canAskModel {
@@ -227,11 +230,22 @@ struct LanguageLockSheet: View {
             dismiss()
           }
         )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.stPageBg)
+        .clipShape(RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)
+            .strokeBorder(Color.stDivider, lineWidth: 1)
+        )
+        .transition(.opacity)
       }
     }
+    // Back on the list after Cancel, the search field has the keyboard again.
+    .onChange(of: prompt == nil) { _, listShowing in
+      if listShowing { searchFocused = true }
+    }
   }
+
+  /// How much of the list shows through while the question is open.
+  static let dimmedListOpacity: Double = 0.35
 
   private var canAskModel: Bool { modelChoices != nil || askingContent != nil }
 
@@ -375,6 +389,7 @@ struct LanguageLockSheet: View {
       TextField("Search by name or code", text: $searchText)
         .textFieldStyle(.plain)
         .accessibilityLabel("Search languages")
+        .focused($searchFocused)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)

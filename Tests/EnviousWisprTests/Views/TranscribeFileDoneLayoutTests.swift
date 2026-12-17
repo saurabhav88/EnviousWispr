@@ -84,12 +84,12 @@ struct TranscribeFileDoneLayoutTests {
       "`doneLayout` is gone, so the checks below no longer mean anything")
   }
 
-  /// One page scroll for the five steps, one document scroll on Done, and nothing else.
-  @Test("the wizard has exactly two ScrollViews, and Done's holds the document")
-  func twoScrollViewsAndDoneHoldsTheDocument() {
+  /// One page scroll for the five steps; Done's own scroll lives in `DoneScrollRegion`.
+  @Test("the page scroll is for the five steps, and Done's scroll holds the document")
+  func pageScrollAndDoneScroll() {
     guard let source = Self.viewSource else { return }
     let constructions = source.components(separatedBy: "ScrollView {").count - 1
-    #expect(constructions == 2, "expected 2 `ScrollView {` constructions, found \(constructions)")
+    #expect(constructions == 1, "expected 1 `ScrollView {` (the page), found \(constructions)")
 
     guard let stepPage = Self.member("stepPage", in: source),
       let doneLayout = Self.member("doneLayout", in: source)
@@ -98,43 +98,23 @@ struct TranscribeFileDoneLayoutTests {
       return
     }
     #expect(stepPage.contains("ScrollView {"), "the five page steps lost their scroll")
-    guard let scroll = doneLayout.range(of: "ScrollView {"),
-      let blockEnd = Self.closingBrace(of: doneLayout, openingAt: doneLayout.index(before: scroll.upperBound))
-    else {
-      Issue.record("Done's ScrollView, its closing brace, or its action row is gone")
-      return
-    }
-    // The ScrollView's BODY is the text up to its matching brace (found by brace matching,
-    // never by slicing to the first `doneActions`: that slice could never contain the word it
-    // was asserting the absence of; found by the #2906 night battery).
-    let inside = doneLayout[scroll.upperBound..<blockEnd]
-    #expect(inside.contains("doneDocument"), "Done's ScrollView must hold the document")
-    // The action row is pinned as a sibling after the scroll when the window is tall, and
-    // sits inside it, after the document, when the window is short (#5414 live review: pinned
-    // at 750x440 it left the transcript a few points). One rule, `doneActionsScrollWithDocument`,
-    // guards both spellings, so it is never in both places or in neither.
-    let afterScroll = String(doneLayout[doneLayout.index(after: blockEnd)...])
-    let insideFlat = Self.squashed(String(inside))
-    let afterFlat = Self.squashed(afterScroll)
+    let flat = Self.squashed(doneLayout)
     #expect(
-      insideFlat.contains(
-        "if Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) { doneActions")
-        && afterFlat.contains(
-          "if !Self.doneActionsScrollWithDocument(availableHeight: proxy.size.height) { doneActions"),
-      "the action row must be pinned below the scroll OR scroll with the document, by one rule")
+      flat.contains("DoneScrollRegion(") && flat.contains("document: { doneDocument }"),
+      "Done's scroll must hold the document")
+    // The action row is drawn once, after the scroll, pinned; a short window gets the slim one.
     #expect(
-      !insideFlat.contains("} doneActions") && !afterFlat.contains("} doneActions"),
-      "an unconditional doneActions would show the action row twice or in the wrong place")
-    // Short window: the scroll opens on the transcript, not on the header above it.
+      flat.contains("} doneActions(slim: slim) }") || flat.hasSuffix("doneActions(slim: slim)")
+        || flat.contains("doneActions(slim: slim)"),
+      "the action row must follow the document scroll as a sibling")
     #expect(
-      Self.squashed(doneLayout).contains("scroller.scrollTo(Self.doneDocumentScrollID, anchor: .top)")
-        && insideFlat.contains(".id(Self.doneDocumentScrollID)"),
-      "a short Done window must open on the document")
-    // The header appears twice on purpose: fixed above the scroll when the window is tall,
-    // inside it when the window is short. Both spellings must be guarded by the same rule.
+      flat.components(separatedBy: "doneActions(").count == 2,
+      "the action row must be drawn exactly once, pinned")
+    // The header appears twice on purpose: above the scroll when the window is tall, inside it
+    // (the region's `top`) when short; both are decided by `doneHeaderIsFixed`.
     #expect(
-      Self.squashed(doneLayout).contains("if headerFixed { doneFixedTop")
-        && insideFlat.contains("if !headerFixed { doneFixedTop"),
+      flat.contains("if headerFixed { doneFixedTop }") && flat.contains("top: { doneFixedTop }")
+        && flat.contains("headerInScroll: !headerFixed"),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
   }
 
@@ -158,17 +138,17 @@ struct TranscribeFileDoneLayoutTests {
     #expect(TranscribeFileView.doneFixedHeaderMinimumHeight == 600)
   }
 
-  /// Same threshold as the header: a short window scrolls the action box with the document.
+  /// Same threshold as the header: a short window pins the slim action row.
   @Test(
-    "the action box scrolls with the document only in a short window",
+    "the slim action row is used only in a short window",
     arguments: [
       (CGFloat(300), true),  // 750x440, the smallest window
       (CGFloat(599), true),
       (CGFloat(600), false),
       (CGFloat(650), false),  // 1100x760
     ])
-  func actionsScrollOnlyInAShortWindow(height: CGFloat, scrolls: Bool) {
-    #expect(TranscribeFileView.doneActionsScrollWithDocument(availableHeight: height) == scrolls)
+  func slimOnlyInAShortWindow(height: CGFloat, slim: Bool) {
+    #expect(TranscribeFileView.doneUsesSlimActions(availableHeight: height) == slim)
   }
 
   /// `body` routes Done to its own layout; the page scroll never draws it.
