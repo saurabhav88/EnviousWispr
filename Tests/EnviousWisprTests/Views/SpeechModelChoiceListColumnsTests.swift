@@ -19,7 +19,9 @@ struct SpeechModelChoiceListColumnsTests {
   func narrowListsUnchanged() {
     let unmeasured = Layout.columns(forListWidth: 0)
     let compact = Layout.columns(forListWidth: Layout.compactWidth - 1)
-    #expect(unmeasured == compact)
+    // Not measured yet is not compact: it used the regular 68 point columns before.
+    #expect(!Layout.isCompact(listWidth: 0) && Layout.isCompact(listWidth: 1))
+    #expect(unmeasured.numberWidth == 68 && unmeasured.numberGap == 12 && unmeasured.buttonGap == 12)
     #expect(compact.numberWidth == 60 && compact.numberGap == 12 && compact.buttonGap == 12)
     let atStart = Layout.columns(forListWidth: Layout.growthStartWidth)
     #expect(atStart.numberWidth == 68 && atStart.numberGap == 12 && atStart.buttonGap == 12)

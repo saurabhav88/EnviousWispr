@@ -339,7 +339,7 @@ enum SpeechModelChoice {
     /// `growthEndWidth` the two number columns, the gap between them and the gap before the
     /// button grow together (to the `wide…` values), so a wide window moves empty space between
     /// the columns instead of leaving it all between the names and the numbers. At and below the
-    /// start width they are today's sizes. Row and header both read this, so a heading stays
+    /// start width they are the sizes that shipped before. Row and header both read this, so a heading stays
     /// over its number.
     struct Columns: Equatable {
       var numberWidth: CGFloat
@@ -355,9 +355,15 @@ enum SpeechModelChoice {
     static let wideNumberGap: CGFloat = 36
     static let wideButtonGap: CGFloat = 72
 
-    /// `width` is the list's own width; 0 (not measured yet) and compact widths use today's sizes.
+    /// The one definition of compact: measured and narrower than `compactWidth`. A list not
+    /// measured yet (width 0) is not compact.
+    static func isCompact(listWidth width: CGFloat) -> Bool { width > 0 && width < compactWidth }
+
+    /// `width` is the list's own width. Compact lists keep their narrow sizes; a list not
+    /// measured yet (0) and any width up to `growthStartWidth` use the regular sizes that
+    /// shipped before the columns grew.
     static func columns(forListWidth width: CGFloat) -> Columns {
-      guard width > 0, width >= compactWidth else {
+      if isCompact(listWidth: width) {
         return Columns(numberWidth: compactNumberWidth, numberGap: columnGap, buttonGap: columnGap)
       }
       let t = min(max((width - growthStartWidth) / (growthEndWidth - growthStartWidth), 0), 1)
@@ -422,7 +428,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
 
   // MARK: - Layout
 
-  private var isCompact: Bool { width > 0 && width < SpeechModelChoice.Layout.compactWidth }
+  private var isCompact: Bool { SpeechModelChoice.Layout.isCompact(listWidth: width) }
   private var columns: SpeechModelChoice.Layout.Columns {
     SpeechModelChoice.Layout.columns(forListWidth: width)
   }
