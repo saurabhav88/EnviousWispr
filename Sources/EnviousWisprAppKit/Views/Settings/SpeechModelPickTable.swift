@@ -214,6 +214,40 @@ private struct PickRemoveLinkKey: PreferenceKey {
   }
 }
 
+/// Lays its content out at exactly the width offered and reports that width, so content wider
+/// than the offer can never feed back into its own measurement.
+private struct OfferedWidthLayout: Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let content = subviews.first else { return .zero }
+    let width = proposal.width ?? content.sizeThatFits(.unspecified).width
+    let height = content.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
+      .height
+    return CGSize(width: width, height: height)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    subviews.first?.place(
+      at: bounds.origin, anchor: .topLeading,
+      proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+  }
+}
+
+private struct OfferedWidth: ViewModifier {
+  @Binding var width: CGFloat
+
+  func body(content: Content) -> some View {
+    OfferedWidthLayout { content }
+      .background(
+        GeometryReader { proxy in
+          Color.clear
+            .onAppear { width = proxy.size.width }
+            .onChange(of: proxy.size.width) { _, new in width = new }
+        })
+  }
+}
+
 /// #5414: the open model table of Dictation Settings > Engine. A column header, then one row per
 /// model: radio (or the download mark), icon, name with its strength, Wait time, Languages and
 /// Size, and at the right a row's one control while it needs one. A press anywhere on a row runs
@@ -244,16 +278,6 @@ struct SpeechModelPickTable<Footer: View>: View {
     let bests = SpeechModelPick.bests(items)
     let selected = items.firstIndex { $0.install == .inUse }
     VStack(alignment: .leading, spacing: 0) {
-      // The width the card offers, measured on a part that takes exactly that width: the rows'
-      // fixed columns follow it, so they must never be what is measured.
-      // (A background `GeometryReader`: `onGeometryChange` is macOS 15.)
-      Color.clear.frame(maxWidth: .infinity).frame(height: 0)
-        .background(
-          GeometryReader { proxy in
-            Color.clear
-              .onAppear { width = proxy.size.width }
-              .onChange(of: proxy.size.width) { _, new in width = new }
-          })
       header(columns)
       ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
         // No rule beside the outlined row in use; its outline is its edge.
@@ -267,6 +291,10 @@ struct SpeechModelPickTable<Footer: View>: View {
       footer
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+    // The columns follow the width the card offers. That width is measured on a container
+    // that always takes exactly the offer, never on the rows: their fixed columns would
+    // otherwise keep a narrowed window at the wider size they were laid out for.
+    .modifier(OfferedWidth(width: $width))
   }
 
   // MARK: - Header
