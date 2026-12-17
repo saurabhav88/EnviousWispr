@@ -384,8 +384,9 @@ private struct RemoveLinkAnchorKey: PreferenceKey {
   }
 }
 
-/// A list row's Settings Map place, when its caller gives one.
-private struct RowRegistration: ViewModifier {
+/// A list row's Settings Map place, when its caller gives one. Shared with
+/// `SpeechModelPickTable`, so the rows register in one place.
+struct SpeechModelRowRegistration: ViewModifier {
   let id: SettingsMapID?
 
   func body(content: Content) -> some View {
@@ -540,7 +541,7 @@ struct SpeechModelChoiceList<Footer: View>: View {
       }
     }
     .opacity(mode == .remove && trailing == .nothing ? 0.55 : 1)
-    .modifier(RowRegistration(id: mapID?(item.row.model)))
+    .modifier(SpeechModelRowRegistration(id: mapID?(item.row.model)))
   }
 
   private func rowLabel(_ item: Item, status: Status?, trailing: Trailing) -> some View {
