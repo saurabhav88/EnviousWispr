@@ -64,7 +64,7 @@ struct SetupSpeechScreenLayoutTests {
     // word; values fit at full size.
     let catalog = try SpeechModelPickTableTests.catalog()
     for column in SetupSpeech.compareColumns {
-      let key = SpeechModelTable.heading(column, time: .wait).key
+      let key = SpeechModelTable.heading(column, time: .wait(languageSet: true)).key
       for language in ["en", "de", "es", "fr"] {
         let text = language == "en" ? key : try #require(catalog[key]?[language])
         for word in text.split(separator: " ") {
@@ -75,7 +75,9 @@ struct SetupSpeechScreenLayoutTests {
     }
     let value = NSFont.systemFont(ofSize: 17, weight: .semibold)
     let rows = SpeechModelTable.rows()
-    let cells = SpeechModelTable.cells(rows, time: .wait, timed: Set(rows.map(\.model)))
+    // Automatic: Whisper's 11.8 s is the widest value.
+    let cells = SpeechModelTable.cells(
+      rows, time: .wait(languageSet: false), timed: Set(rows.map(\.model)))
     for column in SetupSpeech.compareColumns {
       for row in rows {
         let text = try #require(cells[row.model]?[column]?.text)

@@ -55,6 +55,13 @@ enum SetupSpeech {
     SpeechModelTable.sizeText(bytes: downloadBytes(model, parakeetModel: parakeetModel))
   }
 
+  /// The wait column for the language chosen in Setup: with a set language, or on Automatic
+  /// (also before a pick), where Whisper first works out the language.
+  static func waitColumn(_ language: LanguageMode?) -> SpeechModelTable.TimeColumn {
+    guard case .locked? = language else { return .wait(languageSet: false) }
+    return .wait(languageSet: true)
+  }
+
   /// The chosen language's name in the interface language, for a sentence, or nil under Auto or before a pick.
   static func languageName(_ language: LanguageMode?) -> String? {
     guard case .locked(let code)? = language else { return nil }
@@ -127,7 +134,7 @@ enum SetupSpeech {
     }
     let enabledRows = models.filter(enabled).map { row($0, parakeetModel: parakeetModel) }
     let cells = SpeechModelTable.cells(
-      enabledRows, time: .wait, timed: Set(enabledRows.map(\.model)))
+      enabledRows, time: waitColumn(language), timed: Set(enabledRows.map(\.model)))
     return models.map { model in
       let isEnabled = enabled(model)
       let isRecommended = isEnabled && model == recommended

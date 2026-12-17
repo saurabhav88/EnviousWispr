@@ -180,7 +180,9 @@ struct SetupSpeechScreen: View {
             Text("Your words, transcribed in about")
               .font(.firstRunEyebrow).textCase(.uppercase).tracking(0.8)
               .foregroundStyle(Color.firstRunTextTertiary)
-            Text(verbatim: EngineChoicePresentation.seconds(row.wait.value))
+            Text(
+              verbatim: EngineChoicePresentation.seconds(
+                SetupSpeech.waitColumn(language).seconds(row)))
               .font(.firstRunHero)
               .foregroundStyle(Color.obAccent)
             Text("after you stop talking").font(.firstRunLabel)
@@ -296,7 +298,7 @@ struct SetupSpeechScreen: View {
       HStack(alignment: .bottom, spacing: DesignSpacing.lg) {
         Spacer(minLength: 0)
         ForEach(SetupSpeech.compareColumns, id: \.self) { column in
-          Text(SpeechModelTable.heading(column, time: .wait))
+          Text(SpeechModelTable.heading(column, time: SetupSpeech.waitColumn(language)))
             .frame(width: Layout.numberColumn)
         }
       }
@@ -422,7 +424,8 @@ struct SetupSpeechScreen: View {
   /// download size, then whether it is recommended and its warning (mockup `aria`).
   private func rowValue(_ item: SetupSpeech.CompareRow, row: SpeechModelTable.Row) -> String {
     var parts = [String(localized: row.strength)]
-    parts += SpeechModelTable.spoken(item.cells, columns: SetupSpeech.compareColumns, time: .wait)
+    parts += SpeechModelTable.spoken(
+      item.cells, columns: SetupSpeech.compareColumns, time: SetupSpeech.waitColumn(language))
     parts.append(
       String(
         localized: "\(SpeechModelTable.sizeText(bytes: row.downloadBytes)) download",

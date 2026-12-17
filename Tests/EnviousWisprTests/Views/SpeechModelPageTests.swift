@@ -207,11 +207,13 @@ struct SpeechModelPageTests {
       uniqueKeysWithValues: P.items(facts(memory: 16), mode: .choose).map { ($0.id, $0) })
     #expect(big[.cohereLarge]?.warning == nil)
     // Hindi: only Whisper knows it, so only Whisper has a time; nothing to compare it with.
-    #expect(items[.whisper]?.cells[.time] == .init(text: "2.6 s", isBest: false))
+    #expect(items[.whisper]?.cells[.time] == .init(text: "4.5 s", isBest: false))
     #expect(items[.parakeet]?.cells[.time] == nil && items[.cohereLarge]?.cells[.time] == nil)
     #expect(items[.parakeet]?.cells[.size]?.text == "632 MB")
     // Automatic: every model has its wait, the shortest in green.
-    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.3 s", isBest: true))
+    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.6 s", isBest: true))
+    #expect(auto[.whisper]?.cells[.time] == .init(text: "11.8 s", isBest: false))
+    #expect(P.time(f) == .wait(languageSet: true) && P.time(facts()) == .wait(languageSet: false))
   }
 
   @Test("the footer adds every model on this Mac, or says none")
@@ -447,9 +449,9 @@ struct SpeechModelPageTests {
     let f = meeting(
       .cohereSmall, [.parakeet: .ready, .cohereSmall: .ready], dictation: .parakeet)
     let choose = P.items(f, mode: .choose)
-    #expect(P.time(f) == .meeting && P.time(facts()) == .wait)
-    // A one-hour meeting: 24 s, 212 s, 80 s, 310 s.
-    #expect(choose.map { $0.cells[.time]?.text } == ["24 s", "4 min", "1 min", "5 min"])
+    #expect(P.time(f) == .meeting && P.time(facts()) == .wait(languageSet: false))
+    // A one-hour meeting: 25 s, 217 s, 77 s, 313 s.
+    #expect(choose.map { $0.cells[.time]?.text } == ["25 s", "4 min", "1 min", "5 min"])
     #expect(choose.allSatisfy { $0.usedBy == nil })
     let used = Dictionary(
       uniqueKeysWithValues: P.items(f, mode: .remove).map { ($0.id, $0.usedBy) })

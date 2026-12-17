@@ -90,13 +90,14 @@ struct SpeechModelPickTableTests {
     #expect(Choice.right(for: .notDownloaded, mode: .remove, leftovers: false) == .nothing)
     #expect(Choice.right(for: .notDownloaded, mode: .choose, leftovers: true) == .button(.download))
     let rows = SpeechModelTable.rows()
-    let cells = SpeechModelTable.cells(rows, time: .wait, timed: Set(rows.map(\.model)))
+    let cells = SpeechModelTable.cells(
+      rows, time: .wait(languageSet: false), timed: Set(rows.map(\.model)))
     let whisper = Choice.Item(
       row: SpeechModelTable.row(for: .whisper), install: .notDownloaded,
       cells: cells[.whisper] ?? [:], leftovers: true)
     #expect(Choice.needsRight([whisper], mode: .remove))
     #expect(
-      Choice.accessibilityValue(for: whisper, mode: .remove, time: .wait)
+      Choice.accessibilityValue(for: whisper, mode: .remove, time: .wait(languageSet: false))
         == "Not downloaded, Size, 886 MB, Remove leftover files")
     var performed: [String] = []
     let actions = Choice.Actions(
@@ -153,17 +154,19 @@ struct SpeechModelPickTableTests {
     let items = SpeechModelPage.items(dictation, mode: .choose)
     func value(_ index: Int, closes: Bool = true) -> String {
       Choice.accessibilityValue(
-        for: items[index], mode: .choose, time: .wait, closesOnPress: closes)
+        for: items[index], mode: .choose, time: SpeechModelPage.time(dictation),
+        closesOnPress: closes)
     }
-    #expect(value(0) == "Fastest, Wait time, 0.3 s, Languages, 25, Size, 632 MB, Use")
+    #expect(value(0) == "Fastest, Wait time, 0.6 s, Languages, 25, Size, 632 MB, Use")
     #expect(
-      value(1) == "Most accurate, Wait time, 1.7 s, Languages, 14, Size, 1.4 GB, Downloading 42%")
-    #expect(value(2) == "Smallest, Wait time, 0.6 s, Languages, 14, Size, 386 MB, In use, Close")
+      value(1) == "Most accurate, Wait time, 2.1 s, Languages, 14, Size, 1.4 GB, Downloading 42%")
+    #expect(value(2) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use, Close")
     #expect(
-      value(2, closes: false) == "Smallest, Wait time, 0.6 s, Languages, 14, Size, 386 MB, In use")
+      value(2, closes: false) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use")
+    // Automatic dictation language: Whisper's wait includes working out the language.
     #expect(
       value(3)
-        == "Most languages, Wait time, 2.6 s, Languages, 99+, Size, 886 MB, Not downloaded, Download & use"
+        == "Most languages, Wait time, 11.8 s, Languages, 99+, Size, 886 MB, Not downloaded, Download & use"
     )
 
     let file = TranscribeFileModelStep.Facts(
@@ -181,14 +184,14 @@ struct SpeechModelPickTableTests {
     let meetingItems = SpeechModelPage.items(meeting, mode: .choose)
     #expect(
       Choice.accessibilityValue(for: meetingItems[0], mode: .choose, time: .meeting)
-        == "Fastest, Time, 24 s, Languages, 25, Size, 632 MB, Use")
+        == "Fastest, Time, 25 s, Languages, 25, Size, 632 MB, Use")
 
     let removing = SpeechModelPage.items(dictation, mode: .remove)
     #expect(
-      Choice.accessibilityValue(for: removing[2], mode: .remove, time: .wait)
+      Choice.accessibilityValue(for: removing[2], mode: .remove, time: .wait(languageSet: false))
         == "In use, Size, 386 MB, Remove")
     #expect(
-      Choice.accessibilityValue(for: removing[3], mode: .remove, time: .wait)
+      Choice.accessibilityValue(for: removing[3], mode: .remove, time: .wait(languageSet: false))
         == "Not downloaded, Size, 886 MB")
   }
 
@@ -220,7 +223,9 @@ struct SpeechModelPickTableTests {
     // What every screen's rows read, in every state: no accuracy and no percentage beyond a
     // download's progress.
     let installs: [Install] = [.ready, .inUse, .notDownloaded, .downloading(percent: 5)]
-    for time in [SpeechModelTable.TimeColumn.wait, .file(audioSeconds: 90), .meeting] {
+    for time in [
+      SpeechModelTable.TimeColumn.wait(languageSet: false), .file(audioSeconds: 90), .meeting,
+    ] {
       let rows = SpeechModelTable.rows()
       let cells = SpeechModelTable.cells(rows, time: time, timed: Set(rows.map(\.model)))
       for row in rows {
@@ -306,7 +311,10 @@ struct SpeechModelPickTableTests {
     let rows = SpeechModelTable.rows()
     let all = Set(rows.map(\.model))
     var values: [String] = []
-    for time in [SpeechModelTable.TimeColumn.wait, .file(audioSeconds: 3 * 3600), .meeting] {
+    for time in [
+      SpeechModelTable.TimeColumn.wait(languageSet: false), .file(audioSeconds: 3 * 3600),
+      .meeting,
+    ] {
       let cells = SpeechModelTable.cells(rows, time: time, timed: all)
       values += cells.values.flatMap { $0.values.map(\.text) }
     }

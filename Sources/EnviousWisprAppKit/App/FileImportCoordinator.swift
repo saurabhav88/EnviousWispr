@@ -172,47 +172,37 @@ final class FileImportCoordinator {
   /// on Parakeet. The run is one polish call per speaker section, except sections too short
   /// to polish, and the section count is unknown until the transcript lands; this line is
   /// shown before it does (#2817).
+  ///
+  /// #5414: Cohere is Parakeet's run plus the extra time the same 59.8-minute file took on that
+  /// model in the M1 tune run (2026-12-17, polish off, Start to stored History row: Parakeet
+  /// 59.7 s, Cohere Small 109.1 s, Cohere Large 248.5 s), so the polish both share stays in.
   nonisolated static func secondsPerAudioMinute(for model: SpeechModelID) -> Double {
     switch model {
     case .parakeet: return 3.8
     case .whisper: return 6.2
-    // #5414: no whole run measured in the app yet. Parakeet's measured run (its own decode is a
-    // small part of it) plus this model's example decode time, so the line errs long.
-    case .cohereLarge, .cohereSmall:
-      return 3.8 + 60 / exampleTranscriptionSpeed(of: model).value
+    case .cohereSmall: return 4.6  // 3.8 + 0.8
+    case .cohereLarge: return 7.0  // 3.8 + 3.2
     }
   }
 
-  /// #5414: seconds of audio each model transcribes per second on an M1 Mac with 8 GB, speech to
-  /// text only, for the Time column and "Usually about 3 minutes for this file". EXAMPLES, every
-  /// one: Cohere has no long-file figure measured in the app yet, and the Parakeet and Whisper
-  /// values are the approved mockup's (60 minutes in 24 s and 310 s). Each is marked like
-  /// `SpeechModelTable.Figure.example`, and `exampleFigures()` lists them for the release check.
-  nonisolated static func exampleTranscriptionSpeed(of model: SpeechModelID)
-    -> SpeechModelTable.Figure
-  {
+  /// #5414: seconds of audio each model turns into text per second on an M1 Mac with 8 GB,
+  /// speech to text only, for the Time column and "Usually about 3 minutes for this file".
+  /// Measured in the app on 2026-12-17 (#5414 tune run): the median of five Transcribe a File
+  /// runs of a 3,586-second meeting, from acceptance to the start of speaker labelling.
+  nonisolated static func transcriptionSpeed(of model: SpeechModelID) -> Double {
     switch model {
-    case .parakeet: .example(150)
-    case .cohereSmall: .example(45)
-    case .cohereLarge: .example(17)
-    case .whisper: .example(3600.0 / 310)
+    case .parakeet: 142
+    case .cohereSmall: 47
+    case .cohereLarge: 16.6
+    case .whisper: 11.5
     }
-  }
-
-  /// Every transcription speed above still marked as an example, one line each
-  /// ("Cohere Large file transcription speed"), sorted. A release check fails while one is left.
-  nonisolated static func exampleFigures() -> [String] {
-    SpeechModelID.allCases
-      .filter { exampleTranscriptionSpeed(of: $0).source == .example }
-      .map { "\(SpeechModelTable.row(for: $0).name) file transcription speed" }
-      .sorted()
   }
 
   /// How long `model` takes to turn `audioSeconds` of audio into text, nothing else.
   nonisolated static func transcriptionSeconds(audioSeconds: Double, model: SpeechModelID)
     -> Double
   {
-    audioSeconds / exampleTranscriptionSpeed(of: model).value
+    audioSeconds / transcriptionSpeed(of: model)
   }
 
   func estimateText(model: SpeechModelID) -> String {

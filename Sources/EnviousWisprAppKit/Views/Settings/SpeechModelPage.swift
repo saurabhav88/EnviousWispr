@@ -294,9 +294,10 @@ enum SpeechModelPage {
     }
   }
 
-  /// The time column: the wait after speaking for dictation, a one-hour meeting for EnviousMeet.
+  /// The time column: the wait after speaking for dictation (with the dictation language set, or
+  /// on Automatic), a one-hour meeting for EnviousMeet.
   static func time(_ facts: Facts) -> SpeechModelTable.TimeColumn {
-    facts.place == .meetings ? .meeting : .wait
+    facts.place == .meetings ? .meeting : .wait(languageSet: facts.language != nil)
   }
 
   /// "Dictation, EnviousMeet": who uses a model on this Mac, for the meetings' Remove mode.

@@ -44,9 +44,9 @@ struct TranscribeFileModelStepTests {
     #expect(item(items, .parakeet)?.install == .inUse)
     #expect(item(items, .cohereLarge)?.install == .ready)
     #expect(items.allSatisfy { $0.warning == nil || $0.warning == .slowOnThisMac })
-    // 3,720 s of audio: Parakeet at 150x is 24.8 s; Cohere Large at 17x is 219 s; Cohere Small
-    // at 45x is 83 s; Whisper at 3600/310 is 320 s.
-    #expect(item(items, .parakeet)?.cells[.time]?.text == "25 s")
+    // 3,720 s of audio: Parakeet at 142x is 26.2 s; Cohere Large at 16.6x is 224 s; Cohere
+    // Small at 47x is 79 s; Whisper at 11.5x is 323 s.
+    #expect(item(items, .parakeet)?.cells[.time]?.text == "26 s")
     #expect(item(items, .cohereLarge)?.cells[.time]?.text == "4 min")
     #expect(item(items, .cohereSmall)?.cells[.time]?.text == "1 min")
     #expect(item(items, .whisper)?.cells[.time]?.text == "5 min")

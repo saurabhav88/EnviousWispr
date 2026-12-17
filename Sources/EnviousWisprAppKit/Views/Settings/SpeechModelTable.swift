@@ -7,28 +7,12 @@ import Foundation
 /// time, and the one column definition every list shares (`Column`, `TimeColumn`, `cells`). One
 /// table, so no two screens can disagree about a model.
 ///
-/// Wait figures are typed as `Figure`: each says whether it is an example or a measurement from
-/// the app. `exampleFigures()` lists every example still in the table, so a release check can
-/// refuse to ship while one is left (plan section 11).
+/// Wait times are the app's own measurements on an M1 Mac with 8 GB (2026-12-17, #5414 tune run:
+/// the median `Pipeline timing TOTAL`, stop to pasted text, polish off, 30 seconds of speech).
+/// `SpeechModelTableTests` pins each value.
 ///
 /// Never shows anything about stuck repeats.
 enum SpeechModelTable {
-  /// A number on screen and where it came from.
-  struct Figure: Sendable, Equatable {
-    enum Source: Sendable, Equatable {
-      /// Typed from the approved mockup's public-clip benchmark (2026-12-15); not measured in
-      /// the app. Shown until plan section 11's in-app measurement replaces it.
-      case example
-      /// Measured in the app (plan section 11).
-      case measured
-    }
-
-    let value: Double
-    let source: Source
-
-    static func example(_ value: Double) -> Figure { Figure(value: value, source: .example) }
-  }
-
   struct Row: Sendable, Identifiable {
     let model: SpeechModelID
     /// The verbatim product name ("Parakeet Ultra", "Cohere Large").
@@ -37,10 +21,16 @@ enum SpeechModelTable {
     /// The short line under the name: what the model is best at.
     let strength: LocalizedStringResource
     let downloadBytes: Int64
-    /// Seconds from stop to text after 30 seconds of speech on an M1 Mac.
-    let wait: Figure
+    /// Seconds from stop to text after 30 seconds of speech on an M1 Mac, with a set language.
+    let wait: Double
+    /// The same on Automatic. Whisper first works out the language (about 7 s of the 11.8 s on
+    /// the M1); every other model takes the same time either way.
+    let waitOnAutomatic: Double
 
     var id: SpeechModelID { model }
+
+    /// The wait the person meets: with their set language, or on Automatic.
+    func waitSeconds(languageSet: Bool) -> Double { languageSet ? wait : waitOnAutomatic }
 
     /// The language codes the model knows, or nil when it knows every language (Whisper). The
     /// same authority as the language lock.
@@ -69,8 +59,8 @@ enum SpeechModelTable {
   static let cohereLargeDownloadBytes: Int64 = 1_404_711_296
   static let cohereSmallDownloadBytes: Int64 = 385_788_960
 
-  // Example wait figures: the approved Settings mockup's benchmark (2026-12-15, public clips).
-  // Plan section 11 replaces them with in-app measurements.
+  // Measured waits (see the type's note): Parakeet 0.65 s, Cohere Small 0.93 s, Cohere Large
+  // 2.1 s, Whisper 4.5 s with a set language and 11.8 s on Automatic.
   private static func parakeet(_ name: String) -> Row {
     Row(
       model: .parakeet, name: name, icon: "bolt.fill",
@@ -78,7 +68,7 @@ enum SpeechModelTable {
         "Fastest",
         comment: "Speech model list: Parakeet Ultra's strength, the short line under its name."),
       downloadBytes: EngineChoicePresentation.fastDownloadBytes(parakeetModel: name),
-      wait: .example(0.3))
+      wait: 0.65, waitOnAutomatic: 0.65)
   }
 
   private static let cohereLarge = Row(
@@ -87,7 +77,7 @@ enum SpeechModelTable {
       "Most accurate",
       comment: "Speech model list: Cohere Large's strength, the short line under its name."),
     downloadBytes: cohereLargeDownloadBytes,
-    wait: .example(1.7))
+    wait: 2.1, waitOnAutomatic: 2.1)
 
   private static let cohereSmall = Row(
     model: .cohereSmall, name: SpeechModelID.cohereSmall.displayName, icon: "leaf",
@@ -95,7 +85,7 @@ enum SpeechModelTable {
       "Smallest",
       comment: "Speech model list: Cohere Small's strength, the short line under its name."),
     downloadBytes: cohereSmallDownloadBytes,
-    wait: .example(0.6))
+    wait: 0.93, waitOnAutomatic: 0.93)
 
   private static let whisper = Row(
     model: .whisper, name: SpeechModelID.whisper.displayName, icon: "globe",
@@ -103,13 +93,7 @@ enum SpeechModelTable {
       "Most languages",
       comment: "Speech model list: Whisper's strength, the short line under its name."),
     downloadBytes: EngineChoicePresentation.whisperDownloadBytes,
-    wait: .example(2.6))
-
-  /// Every figure still marked as an example, one line each ("Whisper wait time"), sorted. A
-  /// release check fails while this is not empty.
-  static func exampleFigures() -> [String] {
-    rows().filter { $0.wait.source == .example }.map { "\($0.name) wait time" }.sorted()
-  }
+    wait: 4.5, waitOnAutomatic: 11.8)
 
   /// "en-GB" and "en_GB" are English: the engines only speak base codes.
   static func baseCode(_ code: String) -> String {
@@ -125,8 +109,10 @@ enum SpeechModelTable {
 
   /// What the time column measures: the one column that differs between screens.
   enum TimeColumn: Sendable, Equatable {
-    /// The wait after 30 seconds of speech (Dictation Settings, Setup).
-    case wait
+    /// The wait after 30 seconds of speech (Dictation Settings, Setup). `languageSet`: the
+    /// person's language is set (Dictation Settings: the dictation language; Setup: the language
+    /// chosen there); on Automatic Whisper's wait includes working out the language.
+    case wait(languageSet: Bool)
     /// This file's speech-to-text time (Transcribe a File).
     case file(audioSeconds: Double)
     /// A one-hour meeting's speech-to-text time (EnviousMeet).
@@ -163,7 +149,7 @@ enum SpeechModelTable {
     /// The column's value for `row`, in seconds.
     func seconds(_ row: Row) -> Double {
       switch self {
-      case .wait: row.wait.value
+      case .wait(let languageSet): row.waitSeconds(languageSet: languageSet)
       case .file(let audioSeconds):
         FileImportCoordinator.transcriptionSeconds(audioSeconds: audioSeconds, model: row.model)
       case .meeting:
