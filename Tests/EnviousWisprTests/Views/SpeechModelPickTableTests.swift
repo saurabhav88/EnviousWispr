@@ -404,6 +404,11 @@ struct SpeechModelPickTableTests {
       // The note's button: the card's last row, at its leading edge.
       try await Self.click(at: CGPoint(x: 40, y: height - 22), width: width, card)
       #expect(notes == 1 && opens == 0, "\(name), note button: \(notes) notes, \(opens) opens")
+      // With the note showing, the rest of the card still opens the list.
+      try await Self.click(
+        at: CGPoint(x: 80, y: header), width: width,
+        Self.hostedCard(facts, note: { notes += 1 }) { opens += 1 })
+      #expect(notes == 1 && opens == 1, "\(name), title with note: \(notes) notes, \(opens) opens")
     }
     // Open, a click on the list's title neither opens again nor closes: only Close closes.
     var presses = 0
