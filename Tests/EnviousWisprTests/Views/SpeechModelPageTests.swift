@@ -198,6 +198,12 @@ struct SpeechModelPageTests {
     let big = Dictionary(
       uniqueKeysWithValues: P.items(facts(memory: 16), mode: .choose).map { ($0.id, $0) })
     #expect(big[.cohereLarge]?.warning == nil)
+    // Hindi: only Whisper knows it, so only Whisper has a time; nothing to compare it with.
+    #expect(items[.whisper]?.cells[.time] == .init(text: "2.6 s", isBest: false))
+    #expect(items[.parakeet]?.cells[.time] == nil && items[.cohereLarge]?.cells[.time] == nil)
+    #expect(items[.parakeet]?.cells[.size]?.text == "632 MB")
+    // Automatic: every model has its wait, the shortest in green.
+    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.3 s", isBest: true))
   }
 
   @Test("the footer adds every model on this Mac, or says none")
@@ -433,11 +439,10 @@ struct SpeechModelPageTests {
     let f = meeting(
       .cohereSmall, [.parakeet: .ready, .cohereSmall: .ready], dictation: .parakeet)
     let choose = P.items(f, mode: .choose)
-    for item in choose {
-      let seconds = FileImportCoordinator.transcriptionSeconds(audioSeconds: 3600, model: item.id)
-      #expect(item.numbers?.waitSeconds == seconds, "\(item.id)")
-      #expect(item.usedBy == nil)
-    }
+    #expect(P.time(f) == .meeting && P.time(facts()) == .wait)
+    // A one-hour meeting: 24 s, 212 s, 80 s, 310 s.
+    #expect(choose.map { $0.cells[.time]?.text } == ["24 s", "4 min", "1 min", "5 min"])
+    #expect(choose.allSatisfy { $0.usedBy == nil })
     let used = Dictionary(
       uniqueKeysWithValues: P.items(f, mode: .remove).map { ($0.id, $0.usedBy) })
     #expect(used[.parakeet] == "Dictation")
@@ -489,5 +494,64 @@ struct SpeechModelPageTests {
     let unused = message(
       meeting(.whisper, [.parakeet: .ready, .whisper: .ready], dictation: .whisper))
     #expect(!unused.contains("uses it"))
+  }
+
+  /// 2.6.3's Parakeet "Speech model couldn't load." with Try again (#3546 row T): the model on
+  /// this Mac stopped loading after its tries. Try Again grants a new round and loads now; it
+  /// downloads nothing and changes no pick.
+  @Test("a Parakeet that stopped loading says so, and Try Again loads it again")
+  func parakeetCouldNotLoad() {
+    func install(_ installed: Bool?, retry: Bool, removing: Bool = false) -> P.Install {
+      P.install(
+        parakeetInstalled: installed, olderRejected: false, needsRetry: retry, removing: removing,
+        delivery: .admitted, savedPercent: nil, freeBytes: nil)
+    }
+    #expect(install(true, retry: true) == .failed(.couldNotLoad, saved: nil))
+    #expect(install(true, retry: false) == .ready)
+    #expect(install(false, retry: true) == .notDownloaded, "nothing here: Download & use")
+    #expect(install(nil, retry: true) == .notDownloaded)
+    #expect(install(true, retry: true, removing: true) == .notDownloaded)
+
+    var f = facts(selected: .parakeet, [.parakeet: .failed(.couldNotLoad, saved: nil)])
+    #expect(P.press(.tryAgain, on: .parakeet, f) == .retryLoad(.parakeet))
+    #expect(f.inUse == nil, "dictation stopped: the card says no model is in use")
+    #expect(P.canRemove(f), "its files are on this Mac")
+    // A blocked Ultra upgrade while v3 serves: still in use, Try Again still offered.
+    f.stillServes = [.parakeet]
+    #expect(f.inUse == .parakeet)
+    let row = P.items(f, mode: .choose).first { $0.id == .parakeet }
+    #expect(row?.install == .failed(.couldNotLoad, saved: nil))
+    #expect(P.press(.tryAgain, on: .parakeet, f) == .retryLoad(.parakeet))
+    // An ordinary failed download still downloads.
+    let failed = facts([.parakeet: .ready, .whisper: .failed(.noInternet, saved: nil)])
+    #expect(P.press(.tryAgain, on: .whisper, failed) == .download(.whisper, anyway: nil))
+  }
+
+  /// 2.6.3's "Remove leftover files" (#4578), for every model.
+  @Test("leftover files show only in Remove a model, and open it when nothing else is here")
+  func leftoverFiles() {
+    var f = facts(selected: .parakeet, [:])
+    #expect(P.canRemove(f) == false, "control: nothing to remove")
+    #expect(P.items(f, mode: .remove).allSatisfy { !$0.leftovers }, "none: nothing shows")
+    f.leftovers = [.whisper, .cohereSmall]
+    #expect(P.canRemove(f))
+    #expect(P.footer(f).offersRemove)
+    let remove = P.items(f, mode: .remove).filter(\.leftovers).map(\.id)
+    #expect(remove == [.cohereSmall, .whisper])
+    #expect(P.items(f, mode: .choose).allSatisfy { !$0.leftovers }, "choosing shows none")
+    #expect(P.press(.removeLeftovers, on: .whisper, f) == .removeLeftovers(.whisper))
+  }
+
+  /// Design review: opening from Change scrolled the card's top to the window's top a moment
+  /// later, so the heading left the view and the rows slid under the pointer.
+  @Test("Change opens the list in place; a choice, Close or Escape brings the section back")
+  func pageScroll() {
+    for mode in [SpeechModelChoice.Mode.choose, .remove] {
+      #expect(P.pageScroll(to: .open(mode), fromCard: true) == .stay, "\(mode)")
+      #expect(P.pageScroll(to: .open(mode), fromCard: false) == .revealHeading, "\(mode)")
+    }
+    for fromCard in [true, false] {
+      #expect(P.pageScroll(to: .closed, fromCard: fromCard) == .revealSection)
+    }
   }
 }

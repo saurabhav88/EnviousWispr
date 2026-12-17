@@ -60,19 +60,36 @@ struct SetupSpeechTests {
     language: LanguageMode?, recommended: SpeechModelID = .parakeet, memoryGiB: Int = 16,
     fits: ((SpeechModelID) -> Bool)? = nil
   ) -> [SetupSpeech.CompareRow] {
-    let numbersLanguage = SetupSpeech.numbersLanguage(language, macLanguage: "en")
-    return SetupSpeech.compareRows(
+    SetupSpeech.compareRows(
       models: all, recommended: recommended, language: language,
-      numbersLanguage: numbersLanguage, parakeetModel: ParakeetModel.ultra.displayName,
-      memoryGiB: memoryGiB, fits: fits)
+      parakeetModel: ParakeetModel.ultra.displayName, memoryGiB: memoryGiB, fits: fits)
   }
 
-  @Test("Compare: a model that does not know the language is greyed out with no numbers")
+  /// Founder 2026-12-17: Compare shows the model table's columns, words and order, without
+  /// Accuracy and, in the 460-point window, without Size.
+  @Test("Compare: the table's Wait time and Languages, with the table's values and best marks")
+  func compareColumns() {
+    #expect(SetupSpeech.compareColumns == [.time, .languages])
+    let rows = Self.rows(language: .locked("en"))
+    func column(_ column: SpeechModelTable.Column) -> [String] {
+      rows.map { row in
+        guard let cell = row.cells[column] else { return "-" }
+        return cell.isBest ? "*" + cell.text : cell.text
+      }
+    }
+    #expect(column(.time) == ["*0.3 s", "1.7 s", "0.6 s", "2.6 s"])
+    #expect(column(.languages) == ["25", "14", "14", "*99+"])
+    #expect(
+      SetupSpeech.compareColumns.map { String(localized: SpeechModelTable.heading($0, time: .wait)) }
+        == ["Wait time", "Languages"])
+  }
+
+  @Test("Compare: a model that does not know the language is greyed out with no values")
   func compareLanguageRules() {
     let hindi = Self.rows(language: .locked("hi"), recommended: .whisper)
     let byModel = Dictionary(uniqueKeysWithValues: hindi.map { ($0.model, $0) })
     for model: SpeechModelID in [.cohereLarge, .cohereSmall] {
-      #expect(byModel[model]?.enabled == false && byModel[model]?.numbers == nil)
+      #expect(byModel[model]?.enabled == false && byModel[model]?.cells.isEmpty == true)
       if case .doesNotKnow? = byModel[model]?.note {} else { Issue.record("no Does not know note") }
     }
     #expect(byModel[.whisper]?.enabled == true && byModel[.whisper]?.recommended == true)
@@ -83,7 +100,7 @@ struct SetupSpeechTests {
   func largeSlowWarning() {
     let small = Self.rows(language: .locked("en"), memoryGiB: 8)
     let large = small.first { $0.model == .cohereLarge }
-    #expect(large?.note == .maySlowDown && large?.enabled == true && large?.numbers != nil)
+    #expect(large?.note == .maySlowDown && large?.enabled == true && large?.cells.isEmpty == false)
     let roomy = Self.rows(language: .locked("en"), memoryGiB: 16)
     #expect(roomy.first { $0.model == .cohereLarge }?.note == nil)
     #expect(small.filter { $0.note == .maySlowDown }.map(\.model) == [.cohereLarge])
@@ -94,10 +111,13 @@ struct SetupSpeechTests {
     let rows = Self.rows(language: .locked("en"), fits: { $0 == .cohereSmall || $0 == .parakeet })
     let byModel = Dictionary(uniqueKeysWithValues: rows.map { ($0.model, $0) })
     #expect(byModel[.cohereLarge]?.note == .notEnoughSpace && byModel[.cohereLarge]?.enabled == false)
-    #expect(byModel[.whisper]?.note == .notEnoughSpace && byModel[.whisper]?.numbers == nil)
+    #expect(byModel[.whisper]?.note == .notEnoughSpace && byModel[.whisper]?.cells.isEmpty == true)
     #expect(byModel[.cohereSmall]?.enabled == true && byModel[.parakeet]?.enabled == true)
-    let bestAccuracy = rows.filter { $0.numbers?.isBestAccuracy == true }.map(\.model)
-    #expect(bestAccuracy.allSatisfy { $0 == .cohereSmall || $0 == .parakeet })
+    // Of the two that fit, Parakeet has the most languages; Whisper's 99+ does not count.
+    let bestLanguages = rows.filter { $0.cells[.languages]?.isBest == true }.map(\.model)
+    #expect(bestLanguages == [.parakeet])
+    let bestWait = rows.filter { $0.cells[.time]?.isBest == true }.map(\.model)
+    #expect(bestWait == [.parakeet])
   }
 
   @Test("the card's size belongs to the model it names")

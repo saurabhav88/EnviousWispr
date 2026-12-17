@@ -157,45 +157,79 @@ struct SpeechModelCard: View {
       .padding(.horizontal, SettingsLayout.rowPaddingH)
       .padding(.vertical, SettingsLayout.rowPaddingV)
 
-      SpeechModelChoiceList(
+      SpeechModelPickTable(
         items: SpeechModelPage.items(facts, mode: mode), mode: mode,
-        numbersLanguage: mode == .choose ? SpeechModelPage.numbersLanguage(facts) : nil,
         actions: SpeechModelChoice.Actions(
           use: { press(.use, $0) }, download: { press(.download, $0) },
           pause: { press(.pause, $0) }, resume: { press(.resume, $0) },
           tryAgain: { press(.tryAgain, $0) }, remove: { press(.remove, $0) },
+          removeLeftovers: { press(.removeLeftovers, $0) },
           selectInUse: close,
           removeAModel: canRemove ? enterRemove : nil),
         mapID: facts.place == .meetings ? nil : { $0.settingsMapID },
-        times: facts.place == .meetings ? .meeting : .wait
+        time: SpeechModelPage.time(facts)
       ) {
-        if mode == .choose { footerRow(footer) }
+        usedOnThisMac(footer)
       }
     }
   }
 
-  private func footerRow(_ footer: SpeechModelPage.Footer) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Divider().overlay(Color.stDivider)
-      HStack(spacing: 12) {
-        Text(verbatim: footer.text)
-          .font(.stRowHelper)
-          .foregroundStyle(Color.stTextSecondary)
-        Spacer(minLength: 8)
-        if footer.offersRemove {
-          Button(action: enterRemove) {
-            Text(SpeechModelChoice.removeAModelText)
-              .font(.stRowHelper)
-              .foregroundStyle(Color.stAccent)
-              .settingsHoverQuiet()
-          }
-          .buttonStyle(.plain)
-          .settingsArrivalFocusControl()
-          .modifier(CardRegistration(part: .removeAModel, place: facts.place))
+  /// The right of the line under the table: what the models take on this Mac and "Remove a
+  /// model".
+  private func usedOnThisMac(_ footer: SpeechModelPage.Footer) -> some View {
+    HStack(spacing: DesignSpacing.xl) {
+      Text(verbatim: footer.text)
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
+      if footer.offersRemove {
+        Rectangle().fill(Color.stDivider).frame(width: 1, height: 14)
+          .accessibilityHidden(true)
+        removeAModelLink
+      }
+    }
+    .fixedSize()
+  }
+
+  private var removeAModelLink: some View {
+    Button(action: enterRemove) {
+      Text(SpeechModelChoice.removeAModelText)
+        .font(.stRowHelper)
+        .foregroundStyle(Color.stAccent)
+        .settingsHoverQuiet()
+    }
+    .buttonStyle(.plain)
+    .settingsArrivalFocusControl()
+    .modifier(CardRegistration(part: .removeAModel, place: facts.place))
+  }
+}
+
+/// #5414: how a page that hosts the card scrolls when it opens, closes or changes mode, the same
+/// on Dictation Settings and EnviousMeet (`SpeechModelPage.pageScroll`). The page marks its
+/// section (heading, note and card) and its heading with these ids.
+@MainActor
+enum SpeechModelCardScroll {
+  static func apply(
+    _ scroll: SpeechModelPage.PageScroll, reader: ScrollViewProxy?, sectionID: String,
+    headingID: String, reduceMotion: Bool
+  ) {
+    guard let reader else { return }
+    // A nil anchor scrolls the least amount that shows the view, so nothing moves when it is
+    // already in view. Opening from the card never scrolls: an anchored scroll here pulled the
+    // heading out of view and slid the rows under the pointer (#5414 design review).
+    switch scroll {
+    case .stay:
+      break
+    case .revealHeading:
+      // Not animated: the rows are pressable as soon as they show.
+      reader.scrollTo(headingID, anchor: nil)
+    case .revealSection:
+      if reduceMotion {
+        reader.scrollTo(sectionID, anchor: nil)
+      } else {
+        withAnimation(.easeInOut(duration: 0.2)) {
+          reader.scrollTo(sectionID, anchor: nil)
         }
       }
-      .padding(.horizontal, SettingsLayout.rowPaddingH)
-      .padding(.vertical, SettingsLayout.rowPaddingV)
     }
   }
 }

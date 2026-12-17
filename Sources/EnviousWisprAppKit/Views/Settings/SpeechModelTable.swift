@@ -2,13 +2,14 @@ import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
 
-/// #5414: the four speech models as every model list shows them (Settings, Setup, Transcribe a
-/// File, EnviousMeet): name, strength, icon, language count, download size, accuracy per
-/// language and wait time. One table, so no two screens can disagree about a model.
+/// #5414: the four speech models as every model list shows them (Dictation Settings, Setup,
+/// Transcribe a File, EnviousMeet): name, strength, icon, language count, download size and wait
+/// time, and the one column definition every list shares (`Column`, `TimeColumn`, `cells`). One
+/// table, so no two screens can disagree about a model.
 ///
-/// Accuracy and wait figures are typed as `Figure`: each says whether it is an example or a
-/// measurement from the app. `exampleFigures()` lists every example still in the table, so a
-/// release check can refuse to ship while one is left (plan section 11).
+/// Wait figures are typed as `Figure`: each says whether it is an example or a measurement from
+/// the app. `exampleFigures()` lists every example still in the table, so a release check can
+/// refuse to ship while one is left (plan section 11).
 ///
 /// Never shows anything about stuck repeats.
 enum SpeechModelTable {
@@ -36,10 +37,6 @@ enum SpeechModelTable {
     /// The short line under the name: what the model is best at.
     let strength: LocalizedStringResource
     let downloadBytes: Int64
-    /// Error percent per language code (words, or characters for Japanese and Chinese), from
-    /// which the list shows accuracy as `100 - error`. A code the model knows but that is
-    /// missing here shows "Not tested".
-    let errorPercent: [String: Figure]
     /// Seconds from stop to text after 30 seconds of speech on an M1 Mac.
     let wait: Figure
 
@@ -48,68 +45,6 @@ enum SpeechModelTable {
     /// The language codes the model knows, or nil when it knows every language (Whisper). The
     /// same authority as the language lock.
     var languageCodes: Set<String>? { LanguageLockOptions.lockableCodes(for: model.family) }
-
-    func knows(_ language: String) -> Bool {
-      LanguageLockOptions.isLockHonoured(SpeechModelTable.baseCode(language), in: languageCodes)
-    }
-
-    /// "25 languages", "14 languages", "99+ languages".
-    var languageCount: LocalizedStringResource {
-      guard let codes = languageCodes else {
-        return LocalizedStringResource(
-          "99+ languages", comment: "Speech model list: Whisper's language count.")
-      }
-      return LocalizedStringResource(
-        "\(codes.count) languages",
-        comment:
-          "Speech model list: how many languages a model knows, as in 25 languages or 14 languages."
-      )
-    }
-
-    /// "14 languages · 1.4 GB".
-    var languageCountAndSize: String {
-      let count = String(localized: languageCount)
-      let size = SpeechModelTable.sizeText(bytes: downloadBytes)
-      return String(
-        localized: "\(count) · \(size)",
-        comment:
-          "Speech model list: language count, then download size, as in 14 languages · 1.4 GB.")
-    }
-  }
-
-  /// What one row shows in the Accuracy column for a language.
-  enum Accuracy: Sendable, Equatable {
-    /// The model does not know the language: the row shows no numbers.
-    case doesNotKnow
-    /// The model knows the language but we did not measure it.
-    case notTested
-    /// Whole percent right.
-    case percent(Int)
-  }
-
-  /// One row's numbers for one language. Wait is nil when the model does not know the language.
-  struct Numbers: Sendable, Equatable {
-    let accuracy: Accuracy
-    let waitSeconds: Double?
-    /// The best accuracy among the rows; at most one row per list.
-    let isBestAccuracy: Bool
-    /// The shortest wait among the rows; at most one row per list.
-    let isBestWait: Bool
-    /// #5414: the wait column's text when it is not a wait in seconds (Transcribe a File's
-    /// Time column: "4 min"). Nil shows `waitSeconds` as seconds.
-    var waitDisplay: String? = nil
-
-    var accuracyText: String? {
-      switch accuracy {
-      case .doesNotKnow: nil
-      case .notTested: String(localized: SpeechModelTable.notTested)
-      case .percent(let value):
-        String(
-          localized: "\(value)%", comment: "Speech model list: an accuracy figure, as in 97%.")
-      }
-    }
-
-    var waitText: String? { waitDisplay ?? waitSeconds.map(EngineChoicePresentation.seconds) }
   }
 
   // MARK: - The table
@@ -134,8 +69,8 @@ enum SpeechModelTable {
   static let cohereLargeDownloadBytes: Int64 = 1_404_711_296
   static let cohereSmallDownloadBytes: Int64 = 385_788_960
 
-  // Example figures: the approved Settings mockup's benchmark (2026-12-15, public clips), as
-  // error percent. Plan section 11 replaces them with in-app measurements.
+  // Example wait figures: the approved Settings mockup's benchmark (2026-12-15, public clips).
+  // Plan section 11 replaces them with in-app measurements.
   private static func parakeet(_ name: String) -> Row {
     Row(
       model: .parakeet, name: name, icon: "bolt.fill",
@@ -143,10 +78,6 @@ enum SpeechModelTable {
         "Fastest",
         comment: "Speech model list: Parakeet Ultra's strength, the short line under its name."),
       downloadBytes: EngineChoicePresentation.fastDownloadBytes(parakeetModel: name),
-      errorPercent: examples([
-        "en": 12.7, "de": 5.0, "el": 33.0, "es": 2.0, "fr": 5.2, "it": 3.0, "nl": 6.6,
-        "pl": 7.0, "pt": 3.8,
-      ]),
       wait: .example(0.3))
   }
 
@@ -156,10 +87,6 @@ enum SpeechModelTable {
       "Most accurate",
       comment: "Speech model list: Cohere Large's strength, the short line under its name."),
     downloadBytes: cohereLargeDownloadBytes,
-    errorPercent: examples([
-      "en": 10.8, "ar": 8.4, "de": 2.4, "el": 5.1, "es": 1.5, "fr": 3.2, "it": 1.4, "ja": 2.9,
-      "ko": 8.4, "nl": 3.7, "pl": 3.0, "pt": 2.4, "vi": 2.7, "zh": 7.1,
-    ]),
     wait: .example(1.7))
 
   private static let cohereSmall = Row(
@@ -168,10 +95,6 @@ enum SpeechModelTable {
       "Smallest",
       comment: "Speech model list: Cohere Small's strength, the short line under its name."),
     downloadBytes: cohereSmallDownloadBytes,
-    errorPercent: examples([
-      "en": 13.2, "ar": 9.4, "de": 3.7, "el": 8.8, "es": 2.3, "fr": 4.9, "it": 2.1, "ja": 4.5,
-      "ko": 10.6, "nl": 5.0, "pl": 5.8, "pt": 3.2, "vi": 6.1, "zh": 8.5,
-    ]),
     wait: .example(0.6))
 
   private static let whisper = Row(
@@ -180,88 +103,175 @@ enum SpeechModelTable {
       "Most languages",
       comment: "Speech model list: Whisper's strength, the short line under its name."),
     downloadBytes: EngineChoicePresentation.whisperDownloadBytes,
-    errorPercent: examples([
-      "en": 16.9, "ar": 13.8, "de": 4.4, "el": 15.2, "es": 2.4, "fr": 5.0, "it": 3.3, "ja": 5.1,
-      "ko": 13.4, "nl": 5.8, "pl": 5.9, "pt": 3.8, "vi": 10.0, "zh": 8.9,
-    ]),
     wait: .example(2.6))
 
-  private static func examples(_ values: [String: Double]) -> [String: Figure] {
-    values.mapValues(Figure.example)
-  }
-
-  /// Every figure still marked as an example, one line each ("Cohere Large accuracy ja",
-  /// "Whisper wait time"), sorted. A release check fails while this is not empty.
+  /// Every figure still marked as an example, one line each ("Whisper wait time"), sorted. A
+  /// release check fails while this is not empty.
   static func exampleFigures() -> [String] {
-    rows().flatMap { row in
-      let accuracy = row.errorPercent.filter { $0.value.source == .example }.keys
-        .map { "\(row.name) accuracy \($0)" }
-      let wait = row.wait.source == .example ? ["\(row.name) wait time"] : []
-      return accuracy + wait
-    }.sorted()
+    rows().filter { $0.wait.source == .example }.map { "\($0.name) wait time" }.sorted()
   }
-
-  // MARK: - Numbers for a language
-
-  /// The language the numbers are for: the locked language, or on Automatic the Mac's language.
-  static func numbersLanguage(locked: String?, macLanguage: String) -> String {
-    baseCode(locked ?? macLanguage)
-  }
-
-  /// The Mac's language code, for Automatic. The Mac's own language, not the app's: someone with
-  /// a Japanese Mac and an English app dictates Japanese.
-  static var macLanguage: String { SetupAdvice.macLanguageCode ?? "en" }
 
   /// "en-GB" and "en_GB" are English: the engines only speak base codes.
   static func baseCode(_ code: String) -> String {
     String(code.lowercased().prefix { $0 != "-" && $0 != "_" })
   }
 
-  /// Each row's numbers for `language`. The best accuracy and the shortest wait are each marked
-  /// on exactly one row when at least two rows have a value in that column; a tie goes to the
-  /// first row in list order.
-  static func numbers(language: String, rows: [Row]) -> [SpeechModelID: Numbers] {
-    let code = baseCode(language)
-    func accuracy(_ row: Row) -> Accuracy {
-      guard row.knows(code) else { return .doesNotKnow }
-      guard let error = row.errorPercent[code] else { return .notTested }
-      return .percent(Int((100 - error.value).rounded()))
-    }
-    let accuracies = rows.map { ($0.model, accuracy($0)) }
-    let percents = accuracies.compactMap { model, value -> (SpeechModelID, Int)? in
-      if case .percent(let p) = value { return (model, p) }
-      return nil
-    }
-    let waits = rows.filter { $0.knows(code) }.map { ($0.model, $0.wait.value) }
-    let bestAccuracy =
-      percents.count > 1 ? percents.first { $0.1 == percents.map(\.1).max() }?.0 : nil
-    let bestWait = waits.count > 1 ? waits.first { $0.1 == waits.map(\.1).min() }?.0 : nil
+  // MARK: - The columns every list shares
 
-    var result: [SpeechModelID: Numbers] = [:]
-    for (row, (_, value)) in zip(rows, accuracies) {
-      result[row.model] = Numbers(
-        accuracy: value,
-        waitSeconds: value == .doesNotKnow ? nil : row.wait.value,
-        isBestAccuracy: row.model == bestAccuracy,
-        isBestWait: row.model == bestWait)
+  /// The value columns, in the order every list shows them, after the model's name.
+  enum Column: Sendable, CaseIterable {
+    case time, languages, size
+  }
+
+  /// What the time column measures: the one column that differs between screens.
+  enum TimeColumn: Sendable, Equatable {
+    /// The wait after 30 seconds of speech (Dictation Settings, Setup).
+    case wait
+    /// This file's speech-to-text time (Transcribe a File).
+    case file(audioSeconds: Double)
+    /// A one-hour meeting's speech-to-text time (EnviousMeet).
+    case meeting
+
+    /// The meetings' Time column is for a one-hour meeting.
+    static let meetingSeconds: Double = 3600
+
+    var heading: LocalizedStringResource {
+      switch self {
+      case .wait: SpeechModelTable.waitHeading
+      case .file, .meeting: SpeechModelTable.timeHeading
+      }
+    }
+
+    /// The line under the list that says what the time is.
+    var note: LocalizedStringResource {
+      switch self {
+      case .wait: SpeechModelTable.waitNote
+      case .file: SpeechModelTable.fileTimeNote
+      case .meeting: SpeechModelTable.meetingTimeNote
+      }
+    }
+
+    /// The word for the row picked here: "Selected" in Transcribe a File, where "In use" would
+    /// read as dictation's, else "In use".
+    var pickedText: LocalizedStringResource {
+      switch self {
+      case .wait, .meeting: SpeechModelChoice.inUseText
+      case .file: SpeechModelChoice.selectedText
+      }
+    }
+
+    /// The column's value for `row`, in seconds.
+    func seconds(_ row: Row) -> Double {
+      switch self {
+      case .wait: row.wait.value
+      case .file(let audioSeconds):
+        FileImportCoordinator.transcriptionSeconds(audioSeconds: audioSeconds, model: row.model)
+      case .meeting:
+        FileImportCoordinator.transcriptionSeconds(
+          audioSeconds: Self.meetingSeconds, model: row.model)
+      }
+    }
+
+    /// "0.3 s" for a wait; "31 s" or "4 min" for a file or a meeting.
+    func text(seconds: Double) -> String {
+      switch self {
+      case .wait: EngineChoicePresentation.seconds(seconds)
+      case .file, .meeting: SpeechModelTable.longTimeText(seconds: seconds)
+      }
+    }
+  }
+
+  /// One value under a column heading; `isBest` shows it in green.
+  struct Cell: Sendable, Equatable {
+    let text: String
+    let isBest: Bool
+  }
+
+  /// Each row's cells. `timed`: the rows with a time (a model that does not know the language
+  /// shows none). The best in each column is marked on exactly one row when at least two rows
+  /// have a value: the shortest time, the most languages, the smallest download; a tie goes to
+  /// the first row in list order.
+  static func cells(_ rows: [Row], time: TimeColumn, timed: Set<SpeechModelID>)
+    -> [SpeechModelID: [Column: Cell]]
+  {
+    func best<V: Comparable>(_ values: [(SpeechModelID, V)], _ pick: ([V]) -> V?)
+      -> SpeechModelID?
+    {
+      guard values.count > 1, let target = pick(values.map(\.1)) else { return nil }
+      return values.first { $0.1 == target }?.0
+    }
+    let seconds = rows.filter { timed.contains($0.model) }.map { ($0.model, time.seconds($0)) }
+    let bestTime = best(seconds) { $0.min() }
+    let bestLanguages = best(rows.map { ($0.model, $0.languageCodes?.count ?? Int.max) }) {
+      $0.max()
+    }
+    let bestSize = best(rows.map { ($0.model, $0.downloadBytes) }) { $0.min() }
+    var result: [SpeechModelID: [Column: Cell]] = [:]
+    for row in rows {
+      var cells: [Column: Cell] = [
+        .languages: Cell(text: languagesText(row), isBest: row.model == bestLanguages),
+        .size: Cell(text: sizeText(bytes: row.downloadBytes), isBest: row.model == bestSize),
+      ]
+      if let value = seconds.first(where: { $0.0 == row.model })?.1 {
+        cells[.time] = Cell(text: time.text(seconds: value), isBest: row.model == bestTime)
+      }
+      result[row.model] = cells
     }
     return result
   }
 
+  /// A column's heading.
+  static func heading(_ column: Column, time: TimeColumn) -> LocalizedStringResource {
+    switch column {
+    case .time: time.heading
+    case .languages: languagesHeading
+    case .size: sizeHeading
+    }
+  }
+
+  /// What VoiceOver reads for a row's cells, in column order: "Wait time, 0.3 s, Languages, 25".
+  static func spoken(_ cells: [Column: Cell], columns: [Column], time: TimeColumn) -> [String] {
+    columns.compactMap { column in
+      guard let cell = cells[column] else { return nil }
+      let label = String(localized: heading(column, time: time))
+      return String(
+        localized: "\(label), \(cell.text)",
+        comment:
+          "VoiceOver, speech model list: a column heading, then this row's value, as in Wait time, 0.3 s."
+      )
+    }
+  }
+
+  /// "25", "14", "99+": the Languages column.
+  static func languagesText(_ row: Row) -> String {
+    guard let codes = row.languageCodes else { return "99+" }
+    return codes.count.formatted()
+  }
+
+  /// A file's or a meeting's time: whole seconds under 50 seconds ("31 s", never 0), else whole
+  /// minutes ("4 min").
+  static func longTimeText(seconds: Double) -> String {
+    guard seconds >= 50 else { return EngineChoicePresentation.seconds(max(1, seconds.rounded())) }
+    let minutes = Int((seconds / 60).rounded())
+    return String(
+      localized: "\(minutes) min",
+      comment: "Speech model list in Transcribe a File and EnviousMeet: a time in minutes.")
+  }
+
   // MARK: - Text
 
-  static let notTested = LocalizedStringResource(
-    "Not tested",
-    comment:
-      "Speech model list: in the Accuracy column when we have no test for this language. Also Setup speech card value."
-  )
-  static let accuracyHeading = LocalizedStringResource(
-    "Accuracy", comment: "Speech model list: column heading over the accuracy figures.")
+  static let modelHeading = LocalizedStringResource(
+    "Model", comment: "Speech model table: column heading over the model names.")
+  static let languagesHeading = LocalizedStringResource(
+    "Languages",
+    comment: "Speech model table: column heading over how many languages each model knows.")
+  static let sizeHeading = LocalizedStringResource(
+    "Size", comment: "Speech model table: column heading over each model's download size.")
   static let waitHeading = LocalizedStringResource(
     "Wait time",
     comment:
       "Speech model list: column heading over the wait after 30 seconds of speech.")
-  /// #5414: Transcribe a File's column over this file's speech-to-text time, and its note.
+  /// #5414: Transcribe a File's and EnviousMeet's column over the speech-to-text time.
   static let timeHeading = LocalizedStringResource(
     "Time",
     comment:
@@ -271,36 +281,14 @@ enum SpeechModelTable {
     "Time: this file on an M1 Mac, speech to text only.",
     comment:
       "Speech model list in Transcribe a File: note under the list. M1 is Apple's chip name.")
+  static let meetingTimeNote = LocalizedStringResource(
+    "Time: a 1-hour meeting on an M1 Mac, speech to text only.",
+    comment:
+      "Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.")
   static let waitNote = LocalizedStringResource(
     "Wait time: after 30 seconds of speech on an M1 Mac.",
     comment:
       "Speech model list and Setup compare: note under the list. M1 is Apple's chip name.")
-
-  /// The accuracy note under the list for `language`: words, or characters for Japanese and
-  /// Chinese, or "not tested" when no row has a figure for it.
-  static func accuracyNote(language: String, rows: [Row]) -> String {
-    let code = baseCode(language)
-    let name = LanguageCatalog.entry(for: code).nameInSentence
-    guard rows.contains(where: { $0.knows(code) && $0.errorPercent[code] != nil }) else {
-      return String(
-        localized: "Accuracy: we have not tested \(name) yet.",
-        comment:
-          "Speech model list and Setup compare: note under the list when the language has no test. %@ is the language name."
-      )
-    }
-    if ["ja", "zh"].contains(code) {
-      return String(
-        localized: "Accuracy: characters right in our \(name) test.",
-        comment:
-          "Speech model list and Setup compare: note under the list, for Japanese and Chinese. %@ is the language name."
-      )
-    }
-    return String(
-      localized: "Accuracy: words right in our \(name) test.",
-      comment:
-        "Speech model list and Setup compare: note under the list. %@ is a language name, such as English."
-    )
-  }
 
   /// A download size: GB with one decimal from 1,000 MB ("1.4 GB"), whole MB below ("386 MB").
   /// The number follows the Mac's region.

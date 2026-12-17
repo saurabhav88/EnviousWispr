@@ -36,13 +36,6 @@ struct SetupSpeechScreen: View {
       allowed: fits ?? { _ in true })
   }
   private var shownName: String { SetupSpeech.name(shown, parakeetModel: parakeetModel) }
-  /// The language the numbers are for: the chosen one, or on Automatic the Mac's.
-  private var numbersLanguage: String {
-    SetupSpeech.numbersLanguage(language, macLanguage: SpeechModelTable.macLanguage)
-  }
-  private var numbersLanguageName: String {
-    LanguageCatalog.entry(for: numbersLanguage).nameInSentence
-  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -198,15 +191,13 @@ struct SetupSpeechScreen: View {
               .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .top, spacing: DesignSpacing.md) {
-              accuracyFact(row)
-              fact(
-                value: String(
-                  localized: "About 2x", comment: "Setup speech card: about twice as fast."),
-                caption: String(
-                  localized: "faster than typing first drafts",
-                  comment: "Setup speech card: caption under About 2x."))
-            }
+            fact(
+              value: String(
+                localized: "About 2x", comment: "Setup speech card: about twice as fast."),
+              caption: String(
+                localized: "faster than typing first drafts",
+                comment: "Setup speech card: caption under About 2x.")
+            )
             .padding(.top, DesignSpacing.xs)
           }
         }
@@ -260,24 +251,6 @@ struct SetupSpeechScreen: View {
     }
   }
 
-  /// "97%" over "accuracy in our Japanese test", or "Not tested" over "accuracy for Hindi".
-  private func accuracyFact(_ row: SpeechModelTable.Row) -> some View {
-    let numbers = SpeechModelTable.numbers(language: numbersLanguage, rows: [row])[row.model]
-    let lang = numbersLanguageName
-    if case .percent? = numbers?.accuracy, let text = numbers?.accuracyText {
-      return fact(
-        value: text,
-        caption: String(
-          localized: "accuracy in our \(lang) test",
-          comment: "Setup speech card: caption under the accuracy figure. %@ is a language name."))
-    }
-    return fact(
-      value: String(localized: SpeechModelTable.notTested),
-      caption: String(
-        localized: "accuracy for \(lang)",
-        comment: "Setup speech card: caption under Not tested. %@ is a language name."))
-  }
-
   private func fact(value: String, caption: String) -> some View {
     VStack(spacing: DesignSpacing.xxs) {
       Text(verbatim: value).font(.firstRunTitle)
@@ -301,13 +274,11 @@ struct SetupSpeechScreen: View {
   private var compareRows: [SetupSpeech.CompareRow] {
     SetupSpeech.compareRows(
       models: models, recommended: model.state.recommended.speech, language: language,
-      numbersLanguage: numbersLanguage, parakeetModel: parakeetModel,
-      memoryGiB: model.sources.adviceMemoryGiB(), fits: fits)
+      parakeetModel: parakeetModel, memoryGiB: model.sources.adviceMemoryGiB(), fits: fits)
   }
 
   private var comparePanel: some View {
     let rows = compareRows
-    let tableRows = rows.map { SetupSpeech.row($0.model, parakeetModel: parakeetModel) }
     return VStack(spacing: 0) {
       Text("Choose your speech model")
         .font(.firstRunDisplay)
@@ -320,43 +291,46 @@ struct SetupSpeechScreen: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, DesignSpacing.md)
-        .padding(.bottom, DesignSpacing.xl)
-      HStack(alignment: .bottom, spacing: DesignSpacing.md) {
+        .padding(.bottom, DesignSpacing.xxl)
+      // The model table's headings, in its order (`SetupSpeech.compareColumns`).
+      HStack(alignment: .bottom, spacing: DesignSpacing.lg) {
         Spacer(minLength: 0)
-        Text(SpeechModelTable.accuracyHeading).frame(
-          width: Layout.numberColumn, alignment: .trailing)
-        Text(SpeechModelTable.waitHeading).frame(width: Layout.numberColumn, alignment: .trailing)
+        ForEach(SetupSpeech.compareColumns, id: \.self) { column in
+          Text(SpeechModelTable.heading(column, time: .wait))
+            .frame(width: Layout.numberColumn)
+        }
       }
       .font(.firstRunCaption)
       .foregroundStyle(Color.obTextSecondary)
-      .multilineTextAlignment(.trailing)
+      .multilineTextAlignment(.center)
       .lineLimit(2)  // "Tiempo de espera"
-      .minimumScaleFactor(0.8)
+      .minimumScaleFactor(0.9)  // "Languages"
       .fixedSize(horizontal: false, vertical: true)
-      .padding(.trailing, DesignSpacing.xxl)
-      .padding(.bottom, DesignSpacing.xs)
+      .padding(.trailing, Layout.trailingPadding)
+      .padding(.bottom, DesignSpacing.md)
       .accessibilityHidden(true)
       VStack(spacing: DesignSpacing.md) {
         ForEach(rows) { row in modelRow(row) }
       }
       .accessibilityElement(children: .contain)
       .accessibilityLabel(Text("Speech model"))
-      Text(
-        verbatim: SpeechModelTable.accuracyNote(language: numbersLanguage, rows: tableRows) + "\n"
-          + String(localized: SpeechModelTable.waitNote)
-      )
+      Text(SpeechModelTable.waitNote)
       .font(.firstRunCaption)
-      .foregroundStyle(Color.obTextPrimary)
+      .foregroundStyle(Color.obTextSecondary)
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
-      .padding(.top, DesignSpacing.xs)
+      .padding(.top, DesignSpacing.md)
     }
   }
 
-  private enum Layout {
-    /// Approved Setup design: 70-point rows, 60-point number columns.
+  enum Layout {
+    /// Approved Setup design: 70-point rows. The value columns hold every value at full size and
+    /// every heading word at 90% or more; wider, "Kann diesen Mac verlangsamen" would be cut
+    /// (`SetupSpeechScreenLayoutTests`).
     static let rowHeight: CGFloat = 70
-    static let numberColumn: CGFloat = 60
+    static let numberColumn: CGFloat = 64
+    static let leadingPadding: CGFloat = DesignSpacing.xl
+    static let trailingPadding: CGFloat = DesignSpacing.xl + DesignSpacing.xxs
   }
 
   private func modelRow(_ item: SetupSpeech.CompareRow) -> some View {
@@ -380,21 +354,18 @@ struct SetupSpeechScreen: View {
         VStack(alignment: .leading, spacing: 0) {
           Text(verbatim: name).font(.firstRunLabel).foregroundStyle(Color.obTextPrimary)
           tagLine(item, row: row)
-          Text(verbatim: row.languageCountAndSize)
-            .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)  // "Kann diesen Mac verlangsamen"
         .frame(maxWidth: .infinity, alignment: .leading)
-        if let numbers = item.numbers {
-          numberText(
-            numbers.accuracyText, best: numbers.isBestAccuracy,
-            small: numbers.accuracy == .notTested)
-          numberText(numbers.waitText, best: numbers.isBestWait, small: false)
+        if !item.cells.isEmpty {
+          ForEach(SetupSpeech.compareColumns, id: \.self) { column in
+            numberText(item.cells[column])
+          }
         }
       }
-      .padding(.leading, DesignSpacing.xl)
-      .padding(.trailing, DesignSpacing.xl + DesignSpacing.xxs)
+      .padding(.leading, Layout.leadingPadding)
+      .padding(.trailing, Layout.trailingPadding)
       .frame(minHeight: Layout.rowHeight)
     }
     .buttonStyle(SetupChoiceStyle(selected: selected, cornerRadius: DesignRadius.xl))
@@ -417,14 +388,14 @@ struct SetupSpeechScreen: View {
     }
   }
 
-  private func numberText(_ text: String?, best: Bool, small: Bool) -> some View {
-    Text(verbatim: text ?? "")
-      .font(small ? .firstRunCaption : .firstRunSay)
+  private func numberText(_ cell: SpeechModelTable.Cell?) -> some View {
+    Text(verbatim: cell?.text ?? "")
+      .font(.firstRunSay)
       .monospacedDigit()
-      .foregroundStyle(best ? Color.firstRunSuccessText : Color.obTextPrimary)
+      .foregroundStyle(cell?.isBest == true ? Color.firstRunSuccessText : Color.obTextPrimary)
       .lineLimit(1)
       .minimumScaleFactor(0.7)
-      .frame(width: Layout.numberColumn, alignment: .trailing)
+      .frame(width: Layout.numberColumn)
   }
 
   static var recommendedText: String {
@@ -447,40 +418,15 @@ struct SetupSpeechScreen: View {
     }
   }
 
-  /// What VoiceOver reads after the name: strength, languages, size, the numbers, then whether it
-  /// is recommended and its warning (mockup `aria`).
+  /// What VoiceOver reads after the name: the strength, the values with their headings, the
+  /// download size, then whether it is recommended and its warning (mockup `aria`).
   private func rowValue(_ item: SetupSpeech.CompareRow, row: SpeechModelTable.Row) -> String {
-    var parts = [
-      String(localized: row.strength), String(localized: row.languageCount),
+    var parts = [String(localized: row.strength)]
+    parts += SpeechModelTable.spoken(item.cells, columns: SetupSpeech.compareColumns, time: .wait)
+    parts.append(
       String(
         localized: "\(SpeechModelTable.sizeText(bytes: row.downloadBytes)) download",
-        comment: "Setup speech card: download size row. %@ is a size."),
-    ]
-    if let numbers = item.numbers {
-      if case .percent = numbers.accuracy, let accuracy = numbers.accuracyText {
-        parts.append(
-          String(
-            localized: "\(accuracy) accuracy in our test",
-            comment:
-              "Setup speech compare, VoiceOver: a model's accuracy. %@ is a percentage text, such as 97%."
-          ))
-      } else {
-        parts.append(
-          String(
-            localized: "accuracy not tested",
-            comment:
-              "Setup speech compare, VoiceOver: no accuracy figure for this language. Lowercase; read inside a list."
-          ))
-      }
-      if let wait = numbers.waitText {
-        parts.append(
-          String(
-            localized: "wait time \(wait) after 30 seconds of speech",
-            comment:
-              "Setup speech compare, VoiceOver: a model's wait time. %@ is a time, such as 0.6 s. Lowercase; read inside a list."
-          ))
-      }
-    }
+        comment: "Setup speech card: download size row. %@ is a size."))
     if item.recommended { parts.append(Self.recommendedText) }
     if let note = item.note { parts.append(Self.noteText(note)) }
     return parts.joined(separator: ", ")

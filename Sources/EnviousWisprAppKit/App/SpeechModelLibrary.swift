@@ -47,13 +47,12 @@ final class SpeechModelLibrary {
   /// #4578: the outcome of the last Parakeet Remove pressed, nil after a success.
   private(set) var parakeetRemoveNotice: WhisperRemoveNotice?
   /// #4578: Parakeet bytes are on disk without an install (an interrupted removal), read after
-  /// each command and at launch. Settings offers to remove them.
+  /// each command, at launch and when Remove a model opens. Remove a model offers to delete them
+  /// ("Remove leftover files"); every Parakeet download from the model table is the explicit
+  /// install, so a recorded removal never leaves a refused Resume.
   private(set) var parakeetHasLeftovers = false
   /// #4578: Whisper's leftover bytes, the same fact for the dictation Whisper model.
   private(set) var whisperHasLeftovers = false
-  /// #4578: Parakeet is wanted (no removal recorded). After a removal only Set up model brings
-  /// it back: Resume and Retry refuse.
-  var parakeetInstallWanted: Bool { modelDelivery.parakeetUpgrade?.isInstallWanted ?? true }
 
   /// Parakeet's physical installation (owned Ultra or owned v3 admitted), nil until the first
   /// read settles. Runtime eligibility (rejection, spent budgets) is NOT part of it: retained
@@ -416,11 +415,20 @@ final class SpeechModelLibrary {
     return removed
   }
 
-  /// #4578: reads whether either engine's bytes remain without an install (launch, and each
-  /// time a Settings engine row's install line changes).
+  /// #4578: reads whether any model's bytes remain without an install (launch, and each time
+  /// Remove a model opens).
   func refreshLeftovers() async {
     parakeetHasLeftovers = await modelDelivery.parakeetHasLeftovers()
     whisperHasLeftovers = await modelDelivery.whisperHasLeftovers()
+    await cohere.refreshLeftovers()
+  }
+
+  /// The models whose files remain on this Mac without an install, as last read.
+  var leftovers: Set<SpeechModelID> {
+    var models = cohere.leftovers
+    if parakeetHasLeftovers { models.insert(.parakeet) }
+    if whisperHasLeftovers { models.insert(.whisper) }
+    return models
   }
 
   /// The Whisper setup service's Remove action over `library`, held weakly. nil is success, so a

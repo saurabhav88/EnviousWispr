@@ -29,6 +29,8 @@ struct CohereModelsTests {
     var staleMarker = false
     var outcome: ModelDeliveryController.DeliveryOutcome = .admitted
     var removeSucceeds = true
+    /// Files on disk without an install (a removal or download that stopped part way).
+    var leftovers = false
     var events: [String] = []
 
     var port: CohereModels.Port {
@@ -47,10 +49,14 @@ struct CohereModelsTests {
         cancel: { self.events.append("cancel") },
         remove: {
           self.events.append("remove")
-          if self.removeSucceeds { self.admitted = false }
+          if self.removeSucceeds {
+            self.admitted = false
+            self.leftovers = false
+          }
           return self.removeSucceeds
         },
-        observe: { _ in })
+        observe: { _ in },
+        hasLeftovers: { !self.admitted && self.leftovers })
     }
   }
 
@@ -140,6 +146,24 @@ struct CohereModelsTests {
     await models.remove(.cohereLarge)?.value
     #expect(models.installed(.cohereLarge) == true)
     #expect(models.facts[.cohereLarge]?.removeNotice == .failed)
+  }
+
+  /// 2.6.3's "Remove leftover files" (#4578), for the Cohere sizes too.
+  @Test("files a stopped removal left are read per size, and Remove clears them")
+  func leftovers() async throws {
+    small.leftovers = true
+    let models = makeModels()
+    #expect(models.leftovers.isEmpty, "nothing is read before the first refresh")
+    await models.refreshLeftovers()
+    #expect(models.leftovers == [.cohereSmall])
+    large.admitted = true
+    large.leftovers = true
+    await models.refreshLeftovers()
+    #expect(models.leftovers == [.cohereSmall], "an installed size has no leftovers")
+    let removal = try #require(models.remove(.cohereSmall))
+    await removal.value
+    #expect(small.events == ["cancel", "remove"])
+    #expect(models.leftovers.isEmpty, "Remove deletes the leftover files and reads again")
   }
 
   @Test("the active size follows the engine switch and names other engines by their family")

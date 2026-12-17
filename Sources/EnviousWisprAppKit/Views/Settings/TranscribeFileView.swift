@@ -789,32 +789,34 @@ struct TranscribeFileView: View {
     }
     Group {
       BrandedSection {
-        SettingsRow(
-          notInSettingsMap: .transcribeFileWizard, icon: "globe",
-          resolvedTitle: TranscribeFileModelStep.languageTitle,
-          resolvedShort: TranscribeFileModelStep.languageShortLine,
-          resolvedHelp: TranscribeFileModelStep.languageHelp
-        ) {
-          Button {
-            showFileLanguageSheet = true
-          } label: {
-            EnviousButtonLabel(
-              verbatim: TranscribeFileModelStep.languageButtonText(facts.choice), size: .medium,
-              systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+        // The row's padding comes from `BrandedRow`, as on every Settings card.
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            notInSettingsMap: .transcribeFileWizard, icon: "globe",
+            resolvedTitle: TranscribeFileModelStep.languageTitle,
+            resolvedShort: TranscribeFileModelStep.languageShortLine,
+            resolvedHelp: TranscribeFileModelStep.languageHelp
+          ) {
+            Button {
+              showFileLanguageSheet = true
+            } label: {
+              EnviousButtonLabel(
+                verbatim: TranscribeFileModelStep.languageButtonText(facts.choice), size: .medium,
+                systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+            }
+            .settingsButton(
+              .quiet, shape: .roundedRect, size: .medium,
+              isEnabled: coordinator.canChangeFileSpeech)
+            .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
+            .accessibilityValue(
+              Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
           }
-          .settingsButton(
-            .quiet, shape: .roundedRect, size: .medium,
-            isEnabled: coordinator.canChangeFileSpeech)
-          .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
-          .accessibilityValue(
-            Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
         }
       }
       BrandedSection {
-        SpeechModelChoiceList(
-          items: TranscribeFileModelStep.items(facts), mode: .choose,
-          numbersLanguage: TranscribeFileModelStep.numbersLanguage(facts),
-          actions: fileModelActions(facts), times: .file, footer: { EmptyView() })
+        SpeechModelPickTable(
+          items: TranscribeFileModelStep.items(facts), actions: fileModelActions(facts),
+          time: TranscribeFileModelStep.time(facts))
       }
     }
     // Only the page and its step bar are Settings search places: the list registers no place
@@ -895,6 +897,8 @@ struct TranscribeFileView: View {
       Task { _ = await library?.requestDownload(model: model) }
     case .pause(let model):
       library?.cancelDownload(model: model)
+    case .retryLoad(let model):
+      SpeechModelPage.retryLoad(model, delivery: modelDelivery)
     case .nothing:
       break
     }

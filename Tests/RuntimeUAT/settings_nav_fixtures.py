@@ -371,7 +371,7 @@ class FakeSettings:
         state = self.models[name]
         if self.list_mode == "remove":
             action = "Remove" if state == "ready" else None
-            value = ("In use, " if name == self.in_use else "") + "25 languages · 632 MB"
+            value = ("In use, " if name == self.in_use else "") + "Size, 632 MB"
             row = el("AXButton", desc=name, value=value + (f", {action}" if action else ""))
             return row
 
@@ -382,8 +382,9 @@ class FakeSettings:
                 self.in_use, self.list_mode = name, None
             else:
                 self.models[name] = "downloading"      # a download starts
-        action = None if name == self.in_use else self.ROW_ACTIONS[state]
-        value = "Fastest, 25 languages · 632 MB, Accuracy, 87%, Wait time, 0.3 s"
+        action = "Close" if name == self.in_use else self.ROW_ACTIONS[state]
+        value = "Fastest, Wait time, 0.3 s, Languages, 25, Size, 632 MB" + (
+            ", In use" if name == self.in_use else "")
         return el("AXButton", desc=name, value=value + (f", {action}" if action else ""),
                   press=self._act(f"row:{name}:{action}", press))
 
@@ -621,7 +622,7 @@ def raising_cases():
             r = real_root()
             kids = r["AXChildren"][0]["AXChildren"][1]["AXChildren"]
             at = max(i for i, k in enumerate(kids) if k.get("AXDescription") == "Whisper"
-                     and k.get("AXValue", "").endswith(", Use") and "Fastest, 25" in k["AXValue"])
+                     and k.get("AXValue", "").endswith(", Use") and "Fastest, Wait time" in k["AXValue"])
             kids.insert(at + 1, dict(kids[at]))
             return r
         sn.choose_engine(ax, doubled, "Whisper")

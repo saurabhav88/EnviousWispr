@@ -2,8 +2,8 @@ import EnviousWisprCore
 import Foundation
 
 /// #5414: what the Transcription step of Transcribe a File shows and what each press does, as
-/// values: the speech model and language for THIS file only. Approved screens:
-/// `other/final/app.js` (`filePage` step 2, `mrow`, `nums`, `tcell`, `wantMsg`, the `lk` box).
+/// values: the speech model and language for THIS file only, in the shared model table. Approved
+/// screens: `other/final/app.js` (`filePage` step 2, `wantMsg`, the `lk` box).
 ///
 /// Nothing here reads or writes a setting: the view hands in the facts and acts on the step.
 enum TranscribeFileModelStep {
@@ -60,13 +60,11 @@ enum TranscribeFileModelStep {
 
   // MARK: - The list
 
-  /// The rows. The file's model shows "Selected" when it is on this Mac (the list's in-use
-  /// state); a model that does not know the file's language shows so and no numbers.
+  /// The rows. The file's model is the selected row when it is on this Mac (it reads
+  /// "Selected"); a model that does not know the file's language says so and shows no time.
   static func items(_ facts: Facts) -> [SpeechModelChoice.Item] {
-    let knowing = facts.rows.filter { facts.knows($0.model) }
-    let numbers = timed(
-      SpeechModelTable.numbers(language: numbersLanguage(facts), rows: knowing), rows: knowing,
-      audioSeconds: facts.audioSeconds)
+    let knowing = Set(facts.rows.map(\.model).filter(facts.knows))
+    let cells = SpeechModelTable.cells(facts.rows, time: time(facts), timed: knowing)
     return facts.rows.map { row in
       var install = facts.install(row.model)
       if row.model == facts.choice.model, install == .ready { install = .inUse }
@@ -76,51 +74,14 @@ enum TranscribeFileModelStep {
       } else if row.model == .cohereLarge, facts.memoryGiB <= 8 {
         warning = .slowOnThisMac
       }
-      var item = SpeechModelChoice.Item(row: row, install: install, warning: warning)
-      if facts.knows(row.model) { item.numbers = numbers[row.model] }
-      return item
+      return SpeechModelChoice.Item(
+        row: row, install: install, warning: warning, cells: cells[row.model] ?? [:])
     }
   }
 
-  /// The language the accuracy column is for: the file's, or on Automatic the Mac's language.
-  static func numbersLanguage(_ facts: Facts) -> String {
-    SpeechModelTable.numbersLanguage(
-      locked: facts.language, macLanguage: SpeechModelTable.macLanguage)
-  }
-
-  /// `numbers` with each model's speech-to-text time for `audioSeconds` of audio in place of the
-  /// wait, and the shortest one marked when at least two rows have a time (a tie goes to the first
-  /// in list order). EnviousMeet's list shows the same column for a one-hour meeting.
-  static func timed(
-    _ numbers: [SpeechModelID: SpeechModelTable.Numbers], rows: [SpeechModelTable.Row],
-    audioSeconds: Double
-  ) -> [SpeechModelID: SpeechModelTable.Numbers] {
-    let seconds = rows.map {
-      (
-        $0.model,
-        FileImportCoordinator.transcriptionSeconds(
-          audioSeconds: audioSeconds, model: $0.model)
-      )
-    }
-    let shortest = seconds.map(\.1).min()
-    let best = seconds.count > 1 ? seconds.first { $0.1 == shortest }?.0 : nil
-    var result: [SpeechModelID: SpeechModelTable.Numbers] = [:]
-    for (model, value) in seconds {
-      guard let base = numbers[model] else { continue }
-      result[model] = SpeechModelTable.Numbers(
-        accuracy: base.accuracy, waitSeconds: value, isBestAccuracy: base.isBestAccuracy,
-        isBestWait: model == best, waitDisplay: fileTimeText(seconds: value))
-    }
-    return result
-  }
-
-  /// The Time cell: whole seconds under 50 seconds ("31 s", never 0), else whole minutes ("4 min").
-  static func fileTimeText(seconds: Double) -> String {
-    guard seconds >= 50 else { return EngineChoicePresentation.seconds(max(1, seconds.rounded())) }
-    let minutes = Int((seconds / 60).rounded())
-    return String(
-      localized: "\(minutes) min",
-      comment: "Speech model list in Transcribe a File: a time in minutes.")
+  /// The time column: this file's speech-to-text time.
+  static func time(_ facts: Facts) -> SpeechModelTable.TimeColumn {
+    .file(audioSeconds: facts.audioSeconds)
   }
 
   // MARK: - The line beside Continue
@@ -184,6 +145,9 @@ enum TranscribeFileModelStep {
     /// language the person accepted to lose; the file's language changes to Automatic then.
     case download(SpeechModelID, anyway: String?)
     case pause(SpeechModelID)
+    /// Parakeet's Try Again after it stopped loading: a new round of tries, loaded now. The
+    /// file's model does not change.
+    case retryLoad(SpeechModelID)
     /// The press on the selected row, or a box's Keep: nothing changes.
     case nothing
   }
@@ -195,6 +159,8 @@ enum TranscribeFileModelStep {
     switch action {
     case .use:
       return facts.knows(model) ? .choose(model) : .ask(languageDialog(model, facts))
+    case .tryAgain where facts.install(model) == .failed(.couldNotLoad, saved: nil):
+      return .retryLoad(model)
     case .download, .resume, .tryAgain:
       let freshStart: Bool =
         switch facts.install(model) {
@@ -209,7 +175,7 @@ enum TranscribeFileModelStep {
         model, anyway: accepted && !facts.knows(model) ? facts.language : nil)
     case .pause:
       return .pause(model)
-    case .remove:
+    case .remove, .removeLeftovers:
       return .nothing
     }
   }

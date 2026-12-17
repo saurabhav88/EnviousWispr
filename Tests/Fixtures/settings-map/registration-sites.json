@@ -236,7 +236,7 @@
  "SpeechModelCard.swift | settingsMapRegistration | .transcriptionEngineChange",
  "SpeechModelCard.swift | settingsMapRegistration | .transcriptionEngineKeepCurrent",
  "SpeechModelCard.swift | settingsMapRegistration | .transcriptionEngineRemoveModel",
- "SpeechModelChoiceList.swift | settingsMapRegistration | id",
+ "SpeechModelChoice.swift | settingsMapRegistration | id",
  "SpokenPunctuationConfigureSheet.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "SpokenPunctuationStartWordRow.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "SwitchingFromAnotherAppCard.swift | settingsMapRegistration | .exempt(.switchingHandoffCard)",

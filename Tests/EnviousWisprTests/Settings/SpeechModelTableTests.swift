@@ -4,14 +4,15 @@ import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #5414: the shared speech model table and list. Expected values are typed from the approved
-/// mockup (`final-settings/lab3.js`) and the delivery manifests, never read from the table.
-/// When these fail, a model list shows the wrong model, size, number or button.
+/// #5414: the shared speech model table: its rows and the one column definition every screen
+/// uses. Expected values are typed from the approved mockup, the founder's pictures
+/// (2026-12-17) and the delivery manifests, never read from the table. When these fail, a model
+/// list shows the wrong model, size, time, language count or best mark, or a screen's time
+/// column measures the wrong thing.
 @MainActor
-@Suite("Speech model table and list (#5414)", .tags(.productOutcome))
+@Suite("Speech model table (#5414)", .tags(.productOutcome))
 struct SpeechModelTableTests {
   typealias Table = SpeechModelTable
-  typealias List = SpeechModelChoice
 
   nonisolated static let cohereCodes: Set<String> = [
     "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
@@ -31,10 +32,10 @@ struct SpeechModelTableTests {
       all.map { String(localized: $0.strength) } == [
         "Fastest", "Most accurate", "Smallest", "Most languages",
       ])
-    #expect(
-      all.map { String(localized: $0.languageCount) } == [
-        "25 languages", "14 languages", "14 languages", "99+ languages",
-      ])
+    #expect(all.map(Table.languagesText) == ["25", "14", "14", "99+"])
+    #expect(all[0].languageCodes == Self.parakeetCodes)
+    #expect(all[1].languageCodes == Self.cohereCodes && all[2].languageCodes == Self.cohereCodes)
+    #expect(all[3].languageCodes == nil)
   }
 
   /// A model update changes its manifest; the size on screen must follow.
@@ -59,200 +60,89 @@ struct SpeechModelTableTests {
     #expect(Table.sizeText(bytes: 1_404_711_296) == "1.4 GB")
   }
 
-  @Test("a model shows no numbers for any language it does not know")
-  func noNumbersOutsideTheModelsLanguages() {
+  /// The founder's picture of Dictation Settings (2026-12-17): 0.3 s, 1.7 s, 0.6 s, 2.6 s;
+  /// 25, 14, 14, 99+; 632 MB, 1.4 GB, 386 MB, 886 MB; green on 0.3 s, 99+ and 386 MB.
+  @Test("every screen's columns: one definition, the time column the only difference")
+  func cellsPerScreen() {
     let rows = Table.rows()
-    let known: [SpeechModelID: Set<String>?] = [
-      .parakeet: Self.parakeetCodes, .cohereLarge: Self.cohereCodes,
-      .cohereSmall: Self.cohereCodes, .whisper: nil,
-    ]
-    let languages = LanguageCatalog.all.map(\.code).sorted()
-    #expect(languages.count > 90)
-    for language in languages {
-      let numbers = Table.numbers(language: language, rows: rows)
-      for row in rows {
-        let cell = numbers[row.model]
-        let knows = known[row.model].flatMap { $0 }?.contains(language) ?? true
-        if knows {
-          #expect(cell?.accuracy != .doesNotKnow, "\(row.name) \(language)")
-          #expect(cell?.waitText != nil, "\(row.name) \(language)")
-        } else {
-          #expect(cell?.accuracy == .doesNotKnow, "\(row.name) \(language)")
-          #expect(cell?.accuracyText == nil, "\(row.name) \(language)")
-          #expect(cell?.waitText == nil, "\(row.name) \(language)")
-        }
+    let all = Set(rows.map(\.model))
+    func column(_ time: Table.TimeColumn, _ column: Table.Column, timed: Set<SpeechModelID>? = nil)
+      -> [String]
+    {
+      let cells = Table.cells(rows, time: time, timed: timed ?? all)
+      return rows.map { row in
+        guard let cell = cells[row.model]?[column] else { return "-" }
+        return cell.isBest ? "*" + cell.text : cell.text
       }
     }
+    #expect(Table.Column.allCases == [.time, .languages, .size])
+    #expect(column(.wait, .time) == ["*0.3 s", "1.7 s", "0.6 s", "2.6 s"])
+    // A 62-minute file: Parakeet at 150x is 24.8 s; Cohere Large at 17x is 219 s; Cohere Small
+    // at 45x is 83 s; Whisper at 3600/310 is 320 s.
+    #expect(column(.file(audioSeconds: 62 * 60), .time) == ["*25 s", "4 min", "1 min", "5 min"])
+    // A one-hour meeting: 24 s, 212 s, 80 s, 310 s.
+    #expect(column(.meeting, .time) == ["*24 s", "4 min", "1 min", "5 min"])
+    for time in [Table.TimeColumn.wait, .file(audioSeconds: 600), .meeting] {
+      #expect(column(time, .languages) == ["25", "14", "14", "*99+"], "\(time)")
+      #expect(column(time, .size) == ["632 MB", "1.4 GB", "*386 MB", "886 MB"], "\(time)")
+    }
+    // A model that does not know the language has no time; the best goes to the next row.
+    #expect(
+      column(.wait, .time, timed: [.cohereLarge, .cohereSmall, .whisper])
+        == ["-", "1.7 s", "*0.6 s", "2.6 s"])
+    // One timed row: nothing to compare, so no mark.
+    #expect(column(.wait, .time, timed: [.whisper]) == ["-", "-", "-", "2.6 s"])
   }
 
-  @Test("numbers for English, Japanese and an untested language")
-  func numbersByLanguage() {
+  @Test("each screen's time heading, note and word for its picked row")
+  func timeColumnWords() {
+    func words(_ time: Table.TimeColumn) -> [String] {
+      [time.heading, time.note, time.pickedText].map { String(localized: $0) }
+    }
+    #expect(
+      words(.wait) == [
+        "Wait time", "Wait time: after 30 seconds of speech on an M1 Mac.", "In use",
+      ])
+    #expect(
+      words(.file(audioSeconds: 60)) == [
+        "Time", "Time: this file on an M1 Mac, speech to text only.", "Selected",
+      ])
+    #expect(
+      words(.meeting) == [
+        "Time", "Time: a 1-hour meeting on an M1 Mac, speech to text only.", "In use",
+      ])
+    #expect(
+      [Table.Column.time, .languages, .size].map {
+        String(localized: Table.heading($0, time: .wait))
+      } == ["Wait time", "Languages", "Size"])
+  }
+
+  @Test("a file's or a meeting's time: whole seconds under 50 seconds, whole minutes from there")
+  func longTimeText() {
+    #expect(Table.longTimeText(seconds: 0.2) == "1 s", "never 0 s")
+    #expect(Table.longTimeText(seconds: 49.4) == "49 s")
+    #expect(Table.longTimeText(seconds: 50) == "1 min")
+    #expect(Table.longTimeText(seconds: 89) == "1 min")
+    #expect(Table.longTimeText(seconds: 90) == "2 min")
+  }
+
+  @Test("VoiceOver reads each value with its heading, in column order")
+  func spokenCells() {
     let rows = Table.rows()
-    func column(_ language: String) -> [String] {
-      let numbers = Table.numbers(language: language, rows: rows)
-      return rows.map { numbers[$0.model]?.accuracyText ?? "-" }
-    }
-    func waits(_ language: String) -> [String] {
-      let numbers = Table.numbers(language: language, rows: rows)
-      return rows.map { numbers[$0.model]?.waitText ?? "-" }
-    }
-    #expect(column("en") == ["87%", "89%", "87%", "83%"])
-    #expect(column("en-GB") == ["87%", "89%", "87%", "83%"])
-    #expect(waits("en") == ["0.3 s", "1.7 s", "0.6 s", "2.6 s"])
-    #expect(column("ja") == ["-", "97%", "96%", "95%"])
-    #expect(column("ru") == ["Not tested", "-", "-", "Not tested"])
-    #expect(column("hi") == ["-", "-", "-", "Not tested"])
-  }
-
-  @Test("the best value is marked on exactly one row per column")
-  func bestMarks() {
-    let rows = Table.rows()
-    func marked(_ language: String) -> (accuracy: [SpeechModelID], wait: [SpeechModelID]) {
-      let numbers = Table.numbers(language: language, rows: rows)
-      return (
-        rows.map(\.model).filter { numbers[$0]?.isBestAccuracy == true },
-        rows.map(\.model).filter { numbers[$0]?.isBestWait == true }
-      )
-    }
-    #expect(marked("en").accuracy == [.cohereLarge])
-    #expect(marked("en").wait == [.parakeet])
-    #expect(marked("ja").accuracy == [.cohereLarge])
-    #expect(marked("ja").wait == [.cohereSmall])
-    // Two untested rows: no accuracy mark; the wait still has two values.
-    #expect(marked("ru").accuracy == [])
-    #expect(marked("ru").wait == [.parakeet])
-    // One row knows Hindi: nothing to compare.
-    #expect(marked("hi").accuracy == [])
-    #expect(marked("hi").wait == [])
-    for language in LanguageCatalog.all.map(\.code).sorted() {
-      let numbers = Table.numbers(language: language, rows: rows)
-      let percents = rows.filter {
-        if case .percent = numbers[$0.model]?.accuracy { return true }
-        return false
-      }
-      let waits = rows.filter { numbers[$0.model]?.waitSeconds != nil }
-      let m = marked(language)
-      #expect(m.accuracy.count == (percents.count > 1 ? 1 : 0), "\(language)")
-      #expect(m.wait.count == (waits.count > 1 ? 1 : 0), "\(language)")
-    }
-  }
-
-  @Test("the accuracy note counts characters for Japanese and Chinese")
-  func accuracyNote() {
-    let rows = Table.rows()
+    let cells = Table.cells(rows, time: .wait, timed: Set(rows.map(\.model)))
     #expect(
-      Table.accuracyNote(language: "ja", rows: rows)
-        == "Accuracy: characters right in our Japanese test.")
+      Table.spoken(cells[.cohereLarge] ?? [:], columns: Table.Column.allCases, time: .wait)
+        == ["Wait time, 1.7 s", "Languages, 14", "Size, 1.4 GB"])
     #expect(
-      Table.accuracyNote(language: "zh", rows: rows)
-        == "Accuracy: characters right in our Chinese test.")
-    #expect(
-      Table.accuracyNote(language: "en", rows: rows)
-        == "Accuracy: words right in our English test.")
-    #expect(
-      Table.accuracyNote(language: "hi", rows: rows) == "Accuracy: we have not tested Hindi yet.")
-    #expect(
-      String(localized: Table.waitNote) == "Wait time: after 30 seconds of speech on an M1 Mac.")
-    #expect(Table.numbersLanguage(locked: nil, macLanguage: "de-DE") == "de")
-    #expect(Table.numbersLanguage(locked: "ja", macLanguage: "de-DE") == "ja")
-  }
-
-  @Test("every row state has one control, with its exact words")
-  func controlPerState() {
-    func words(_ install: List.Install, _ mode: List.Mode) -> String {
-      switch List.trailing(for: install, mode: mode) {
-      case .button(let action): String(localized: action.title)
-      case .inUse: "✓ " + String(localized: List.inUseText)
-      case .nothing: ""
-      }
-    }
-    let choose: [(List.Install, String)] = [
-      (.ready, "Use"),
-      (.inUse, "✓ In use"),
-      (.notDownloaded, "Download & use"),
-      (.downloading(percent: 34), "Pause"),
-      (.paused(percent: 34), "Resume"),
-      (.failed(.connectionLost, saved: 47), "Resume"),
-      (.failed(.noInternet, saved: nil), "Try Again"),
-      (.failed(.noInternet, saved: 12), "Resume"),
-      (.failed(.needsSpace(bytes: 400_000_000), saved: nil), "Try Again"),
-      (.failed(.enoughSpaceNow, saved: 0), "Try Again"),
-    ]
-    for (install, expected) in choose {
-      #expect(words(install, .choose) == expected, "\(install)")
-    }
-    let remove: [(List.Install, String)] = [
-      (.ready, "Remove"),
-      (.inUse, "Remove"),
-      (.notDownloaded, ""),
-      (.downloading(percent: 34), ""),
-      (.paused(percent: 34), "Remove"),
-      (.failed(.connectionLost, saved: 47), "Remove"),
-      (.failed(.noInternet, saved: nil), ""),
-    ]
-    for (install, expected) in remove {
-      #expect(words(install, .remove) == expected, "\(install)")
-    }
-  }
-
-  @Test("the status line under the name")
-  func statusLines() {
-    let large = Table.row(for: .cohereLarge)
-    func line(
-      _ install: List.Install, _ warning: List.Warning? = nil, _ mode: List.Mode = .choose
-    ) -> String? {
-      List.status(for: List.Item(row: large, install: install, warning: warning), mode: mode)?
-        .text
-    }
-    #expect(line(.notDownloaded) == nil)
-    #expect(line(.downloading(percent: 34)) == "Downloading 34%")
-    #expect(line(.paused(percent: 34)) == "Paused at 34%")
-    #expect(
-      line(.paused(percent: 34), .doesNotKnow(languageName: "Hindi")) == "Does not know Hindi")
-    #expect(line(.ready, .doesNotKnow(languageName: "Hindi")) == "Does not know Hindi")
-    #expect(line(.ready, .slowOnThisMac) == "May slow down this Mac")
-    #expect(line(.failed(.noInternet, saved: nil)) == "No internet connection.")
-    #expect(line(.failed(.noInternet, saved: 12)) == "No internet connection. 12% is saved.")
-    #expect(line(.failed(.connectionLost, saved: 47)) == "Connection lost. 47% is saved.")
-    #expect(
-      line(.failed(.needsSpace(bytes: 400_000_000), saved: nil)) == "Needs 400 MB more space.")
-    #expect(line(.failed(.enoughSpaceNow, saved: nil)) == "There is enough space now.")
-    #expect(line(.inUse, nil, .remove) == "In use")
-    #expect(line(.notDownloaded, nil, .remove) == "Not downloaded")
-  }
-
-  @Test("VoiceOver reads status, count, size and numbers and the action as the value")
-  func accessibilityValue() {
-    let rows = Table.rows()
-    let english = Table.numbers(language: "en", rows: rows)
-    let large = List.Item(
-      row: Table.row(for: .cohereLarge), install: .notDownloaded, numbers: english[.cohereLarge])
-    #expect(
-      List.accessibilityValue(for: large, mode: .choose)
-        == "Most accurate, 14 languages · 1.4 GB, Accuracy, 89%, Wait time, 1.7 s, Download & use")
-    let japanese = Table.numbers(language: "ja", rows: rows)
-    let parakeet = List.Item(
-      row: Table.row(for: .parakeet), install: .ready,
-      warning: .doesNotKnow(languageName: "Japanese"), numbers: japanese[.parakeet])
-    #expect(
-      List.accessibilityValue(for: parakeet, mode: .choose)
-        == "Does not know Japanese, 25 languages · 632 MB, Use")
-    let whisper = List.Item(row: Table.row(for: .whisper), install: .ready)
-    #expect(List.accessibilityValue(for: whisper, mode: .remove).hasSuffix(", Remove"))
+      Table.spoken(cells[.whisper] ?? [:], columns: [.size], time: .meeting) == ["Size, 886 MB"])
   }
 
   @Test("the example list names every example figure")
   func exampleFigures() {
-    let examples = Table.exampleFigures()
-    // 9 Parakeet, 14 for each Cohere size, 14 Whisper accuracies; four wait times.
-    #expect(examples.count == 55)
-    #expect(Set(examples).count == 55)
-    for line in [
-      "Parakeet Ultra accuracy el", "Cohere Large accuracy ja", "Cohere Small accuracy vi",
-      "Whisper accuracy zh", "Parakeet Ultra wait time", "Cohere Large wait time",
-      "Cohere Small wait time", "Whisper wait time",
-    ] {
-      #expect(examples.contains(line), "\(line)")
-    }
+    #expect(
+      Table.exampleFigures() == [
+        "Cohere Large wait time", "Cohere Small wait time", "Parakeet Ultra wait time",
+        "Whisper wait time",
+      ])
   }
 }
