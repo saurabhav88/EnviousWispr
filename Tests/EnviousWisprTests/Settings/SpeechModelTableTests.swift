@@ -62,7 +62,7 @@ struct SpeechModelTableTests {
 
   /// The founder's picture of Dictation Settings (2026-12-17) with the measured times: 25, 14,
   /// 14, 99+; 632 MB, 1.4 GB, 386 MB, 886 MB; green on Parakeet's time, 99+ and 386 MB. 0.65 s
-  /// shows as "0.6 s" (the shared one-decimal format rounds half to even).
+  /// shows as "0.7 s" (halves round up).
   @Test("every screen's columns: one definition, the time column the only difference")
   func cellsPerScreen() {
     let rows = Table.rows()
@@ -77,9 +77,9 @@ struct SpeechModelTableTests {
       }
     }
     #expect(Table.Column.allCases == [.time, .languages, .size])
-    #expect(column(.wait(languageSet: true), .time) == ["*0.6 s", "2.1 s", "0.9 s", "4.5 s"])
+    #expect(column(.wait(languageSet: true), .time) == ["*0.7 s", "2.1 s", "0.9 s", "4.5 s"])
     // Automatic: only Whisper's wait changes (it first works out the language).
-    #expect(column(.wait(languageSet: false), .time) == ["*0.6 s", "2.1 s", "0.9 s", "11.8 s"])
+    #expect(column(.wait(languageSet: false), .time) == ["*0.7 s", "2.1 s", "0.9 s", "11.8 s"])
     // A 62-minute file: Parakeet at 142x is 26.2 s; Cohere Large at 16.6x is 224 s; Cohere
     // Small at 47x is 79 s; Whisper at 11.5x is 323 s.
     #expect(column(.file(audioSeconds: 62 * 60), .time) == ["*26 s", "4 min", "1 min", "5 min"])
@@ -119,6 +119,32 @@ struct SpeechModelTableTests {
       [Table.Column.time, .languages, .size].map {
         String(localized: Table.heading($0, time: .wait(languageSet: true)))
       } == ["Wait time", "Languages", "Size"])
+  }
+
+  @Test("a wait time rounds a half up, in English and with a German decimal comma")
+  func waitTextRoundsHalvesUp() {
+    let de = Locale(identifier: "de_DE")
+    let en = Locale(identifier: "en_US")
+    let cases: [(Double, String, String)] = [
+      (0.65, "0.7 s", "0,7 s"), (0.93, "0.9 s", "0,9 s"), (2.1, "2.1 s", "2,1 s"),
+      (4.5, "4.5 s", "4,5 s"), (11.8, "11.8 s", "11,8 s"),
+    ]
+    for (value, english, german) in cases {
+      #expect(EngineChoicePresentation.seconds(value, locale: en) == english)
+      #expect(EngineChoicePresentation.seconds(value, locale: de) == german)
+    }
+    #expect(EngineChoicePresentation.seconds(0.05, locale: en) == "0.1 s")
+    #expect(EngineChoicePresentation.seconds(0.64, locale: en) == "0.6 s")
+  }
+
+  @Test("the stored Parakeet Ultra wait stays 0.65 and shows 0.7 s; file and meeting times")
+  func storedWaitAndLongTimes() {
+    let ultra = Table.rows().first { $0.wait == 0.65 }
+    #expect(ultra != nil, "the measured 0.65 is still stored")
+    #expect(Table.longTimeText(seconds: 25.4) == "25 s")
+    #expect(Table.longTimeText(seconds: 76.6) == "1 min")
+    #expect(Table.longTimeText(seconds: 216.9) == "4 min")
+    #expect(Table.longTimeText(seconds: 313) == "5 min")
   }
 
   @Test("a file's or a meeting's time: whole seconds under 50 seconds, whole minutes from there")

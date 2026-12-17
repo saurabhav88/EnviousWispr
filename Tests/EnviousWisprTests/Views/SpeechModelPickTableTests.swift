@@ -157,7 +157,7 @@ struct SpeechModelPickTableTests {
         for: items[index], mode: .choose, time: SpeechModelPage.time(dictation),
         closesOnPress: closes)
     }
-    #expect(value(0) == "Fastest, Wait time, 0.6 s, Languages, 25, Size, 632 MB, Use")
+    #expect(value(0) == "Fastest, Wait time, 0.7 s, Languages, 25, Size, 632 MB, Use")
     #expect(
       value(1) == "Most accurate, Wait time, 2.1 s, Languages, 14, Size, 1.4 GB, Downloading 42%")
     #expect(value(2) == "Smallest, Wait time, 0.9 s, Languages, 14, Size, 386 MB, In use, Close")

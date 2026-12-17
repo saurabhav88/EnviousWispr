@@ -27,8 +27,15 @@ enum EngineChoicePresentation {
     comment: "Speech engine settings, engine card: the chip it runs on, the graphics processor.")
   /// #3792: a time in seconds as the card shows it ("0.1 s", "1 s"). The number follows the
   /// Mac's region (a comma in Germany), so it is formatted here and only the unit is translated.
-  static func seconds(_ value: Double) -> String {
-    let number = value.formatted(.number.precision(.fractionLength(0...1)))
+  ///
+  /// Halves round UP on the decimal the founder reads, never down: 0.65 s shows "0.7 s", not
+  /// "0.6 s". A Double such as 0.65 is stored a hair above or below the half, so the rounding runs
+  /// on the Double's shortest decimal text, not on the binary value (#5414).
+  static func seconds(_ value: Double, locale: Locale = .current) -> String {
+    var exact = Decimal(string: "\(value)", locale: Locale(identifier: "en_US_POSIX")) ?? Decimal(value)
+    var rounded = Decimal()
+    NSDecimalRound(&rounded, &exact, 1, .plain)
+    let number = rounded.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
     return String(
       localized: "\(number) s",
       comment: "Speech engine settings, engine card: a time in seconds. %@ is the number.")

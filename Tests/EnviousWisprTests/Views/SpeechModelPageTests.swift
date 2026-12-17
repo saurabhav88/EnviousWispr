@@ -92,7 +92,7 @@ struct SpeechModelPageTests {
     #expect(P.press(.pause, on: .parakeet, running) == .pauseUpgrade)
     #expect(
       SpeechModelChoice.accessibilityValue(for: parakeet, mode: .choose, time: P.time(running))
-        == "Fastest, Wait time, 0.6 s, Languages, 25, Size, 632 MB, Downloading 42%, Use")
+        == "Fastest, Wait time, 0.7 s, Languages, 25, Size, 632 MB, Downloading 42%, Use")
     // A Pause on any other model's own download is that download's.
     #expect(P.press(.pause, on: .cohereLarge, running) == .pause(.cohereLarge))
   }
@@ -273,7 +273,7 @@ struct SpeechModelPageTests {
     #expect(items[.parakeet]?.cells[.time] == nil && items[.cohereLarge]?.cells[.time] == nil)
     #expect(items[.parakeet]?.cells[.size]?.text == "632 MB")
     // Automatic: every model has its wait, the shortest in green.
-    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.6 s", isBest: true))
+    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.7 s", isBest: true))
     #expect(auto[.whisper]?.cells[.time] == .init(text: "11.8 s", isBest: false))
     #expect(P.time(f) == .wait(languageSet: true) && P.time(facts()) == .wait(languageSet: false))
   }
