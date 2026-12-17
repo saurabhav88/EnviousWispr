@@ -291,7 +291,7 @@ struct SetupSpeechScreen: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, DesignSpacing.md)
-        .padding(.bottom, DesignSpacing.xl)
+        .padding(.bottom, DesignSpacing.xxl)
       // The model table's headings, in its order (`SetupSpeech.compareColumns`).
       HStack(alignment: .bottom, spacing: DesignSpacing.lg) {
         Spacer(minLength: 0)
@@ -307,7 +307,7 @@ struct SetupSpeechScreen: View {
       .minimumScaleFactor(0.9)  // "Languages"
       .fixedSize(horizontal: false, vertical: true)
       .padding(.trailing, Layout.trailingPadding)
-      .padding(.bottom, DesignSpacing.xs)
+      .padding(.bottom, DesignSpacing.md)
       .accessibilityHidden(true)
       VStack(spacing: DesignSpacing.md) {
         ForEach(rows) { row in modelRow(row) }
@@ -316,10 +316,10 @@ struct SetupSpeechScreen: View {
       .accessibilityLabel(Text("Speech model"))
       Text(SpeechModelTable.waitNote)
       .font(.firstRunCaption)
-      .foregroundStyle(Color.obTextPrimary)
+      .foregroundStyle(Color.obTextSecondary)
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
-      .padding(.top, DesignSpacing.xs)
+      .padding(.top, DesignSpacing.md)
     }
   }
 

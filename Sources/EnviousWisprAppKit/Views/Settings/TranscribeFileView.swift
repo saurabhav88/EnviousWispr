@@ -789,25 +789,28 @@ struct TranscribeFileView: View {
     }
     Group {
       BrandedSection {
-        SettingsRow(
-          notInSettingsMap: .transcribeFileWizard, icon: "globe",
-          resolvedTitle: TranscribeFileModelStep.languageTitle,
-          resolvedShort: TranscribeFileModelStep.languageShortLine,
-          resolvedHelp: TranscribeFileModelStep.languageHelp
-        ) {
-          Button {
-            showFileLanguageSheet = true
-          } label: {
-            EnviousButtonLabel(
-              verbatim: TranscribeFileModelStep.languageButtonText(facts.choice), size: .medium,
-              systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+        // The row's padding comes from `BrandedRow`, as on every Settings card.
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            notInSettingsMap: .transcribeFileWizard, icon: "globe",
+            resolvedTitle: TranscribeFileModelStep.languageTitle,
+            resolvedShort: TranscribeFileModelStep.languageShortLine,
+            resolvedHelp: TranscribeFileModelStep.languageHelp
+          ) {
+            Button {
+              showFileLanguageSheet = true
+            } label: {
+              EnviousButtonLabel(
+                verbatim: TranscribeFileModelStep.languageButtonText(facts.choice), size: .medium,
+                systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+            }
+            .settingsButton(
+              .quiet, shape: .roundedRect, size: .medium,
+              isEnabled: coordinator.canChangeFileSpeech)
+            .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
+            .accessibilityValue(
+              Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
           }
-          .settingsButton(
-            .quiet, shape: .roundedRect, size: .medium,
-            isEnabled: coordinator.canChangeFileSpeech)
-          .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
-          .accessibilityValue(
-            Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
         }
       }
       BrandedSection {
