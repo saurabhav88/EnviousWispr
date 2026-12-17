@@ -200,9 +200,12 @@ export function createAdoptionSection(env, context, opts = {}) {
 
   // Engine (row 3) + polish tier-b fallback (row 4) share the same event
   // population, so one query resolves both per user.
+  // #5414: a Cohere row also names its size (`speech_model` = `cohere-large` / `cohere-small`;
+  // Parakeet and Whisper rows omit it), so the latest row's size wins and both values come from
+  // the same row. A Cohere row without the key stays in the plain `cohere` bucket.
   const engineAndTierBSql = `
     SELECT distinct_id,
-           argMax(properties.asr_backend, timestamp) AS engine,
+           argMax(coalesce(properties.speech_model, properties.asr_backend), timestamp) AS engine,
            anyIf(properties.llm_provider, properties.llm_provider IS NOT NULL) AS tier_b_provider
     FROM events
     WHERE event = 'dictation.completed' AND properties.result = 'success' AND ${prod} AND ${win}
