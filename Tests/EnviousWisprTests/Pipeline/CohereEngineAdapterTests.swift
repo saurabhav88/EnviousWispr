@@ -97,6 +97,58 @@ import Testing
     #expect(await backend.wordTimes == [false], "dictation asks for no word times")
   }
 
+  // MARK: Digital silence at the ends (#5414 night tune)
+
+  @Test("only the exact zeros at either end are dropped; interior zeros and silence stay")
+  func trimmingDigitalSilenceValues() {
+    #expect(CohereEngineAdapter.trimmingDigitalSilence([0, 0, 0.5, 0, -0.25, 0]) == [0.5, 0, -0.25])
+    #expect(CohereEngineAdapter.trimmingDigitalSilence([0.5, 0.25]) == [0.5, 0.25])
+    #expect(CohereEngineAdapter.trimmingDigitalSilence([0, 0, 0]) == [0, 0, 0])
+    #expect(CohereEngineAdapter.trimmingDigitalSilence([]) == [])
+    #expect(CohereEngineAdapter.trimmingDigitalSilence([1e-7, 0]) == [1e-7], "quiet sound is kept")
+  }
+
+  /// Half a second of device zeros, 1.25 s of sound, a quarter second of zeros.
+  private static let zeroEdgedCapture =
+    [Float](repeating: 0, count: 8_000) + [Float](repeating: 0.1, count: 20_000)
+    + [Float](repeating: 0, count: 4_000)
+
+  @Test(
+    "Small decodes the capture without its zero ends; Large decodes it whole",
+    arguments: [(SpeechModelID.cohereSmall, 20_000), (.cohereLarge, 32_000)])
+  func digitalSilenceTrimmedForSmallOnly(model: SpeechModelID, expectedCount: Int) async throws {
+    let backend = FakeCohereBackend()
+    await backend.select(model)
+    await backend.setResult(Self.result("hello there", model: model))
+    let adapter = makeAdapter(backend)
+    try await adapter.beginSession(SessionID(), options: .default, streaming: false)
+    adapter.observeSpeechSegments([], rawCaptureSamples: Self.zeroEdgedCapture)
+
+    let outcome = await adapter.finalize(batchSamples: Self.conditioned)
+
+    guard case .transcript(let result) = outcome else {
+      Issue.record("expected a transcript, got \(outcome)")
+      return
+    }
+    #expect(result.duration == 2.0, "duration still comes from the whole capture")
+    let sent = await backend.lastSamples
+    #expect(sent.count == expectedCount)
+    #expect(sent.first == (model == .cohereSmall ? 0.1 : 0))
+  }
+
+  @Test("a Small retry decodes the same trimmed audio")
+  func smallRetryTrimsToo() async throws {
+    let backend = FakeCohereBackend()
+    await backend.select(.cohereSmall)
+    await backend.setResult(Self.result("hello there", model: .cohereSmall))
+    let adapter = makeAdapter(backend)
+    try await adapter.beginSession(SessionID(), options: .default, streaming: false)
+
+    _ = await adapter.retryDecode(inputSamples: Self.zeroEdgedCapture)
+
+    #expect(await backend.lastSamples.count == 20_000)
+  }
+
   #if DEBUG
     @Test("an armed load fault fails one Cohere load, and the next load works")
     func loadFaultFailsOneLoad() async throws {
@@ -405,6 +457,7 @@ actor FakeCohereBackend: CohereBackendDriving {
 
   private(set) var transcribeCount = 0
   private(set) var lastSampleCount: Int?
+  private(set) var lastSamples: [Float] = []
   /// Per decode, whether the caller asked for word times.
   private(set) var wordTimes: [Bool] = []
   private(set) var prepareCount = 0
@@ -457,6 +510,7 @@ actor FakeCohereBackend: CohereBackendDriving {
     transcribeCount += 1
     self.wordTimes.append(wordTimes)
     lastSampleCount = audioSamples.count
+    lastSamples = audioSamples
     onInferenceEntered?()
     transcribeWaiters.notify(reached: transcribeCount)
     if holdTranscribe {
