@@ -145,7 +145,7 @@ enum SetupLanguage {
     let code: String?
     switch mode {
     case .locked(let locked)?: code = locked
-    case .auto?, nil: code = macCode
+    case .auto?, nil: code = macCode.map { macCodeAliases[$0] ?? $0 }
     }
     for candidate in [code, LanguageNormalizer.baseCode(code)] {
       guard let candidate else { continue }
@@ -154,6 +154,9 @@ enum SetupLanguage {
     }
     return englishPracticeLine
   }
+
+  /// Mac language codes the catalog spells differently (macOS says `fil` and `jv`).
+  private static let macCodeAliases = ["fil": "tl", "jv": "jw"]
 
   /// One spoken line per `LanguageCatalog.all` language except English (`englishPracticeLine`):
   /// "I think we should meet tomorrow morning" with two of that language's own hesitation

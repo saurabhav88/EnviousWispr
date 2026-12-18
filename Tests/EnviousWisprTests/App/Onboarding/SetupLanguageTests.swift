@@ -151,6 +151,8 @@ struct SetupPracticeLineTests {
     #expect(line(nil, mac: "ja").code == "ja")
     #expect(line(.auto, mac: "nb").code == "no", "a Bokmål Mac reports nb")
     #expect(line(.auto, mac: "nn").code == "nn", "Nynorsk keeps its own line")
+    #expect(line(.auto, mac: "fil").code == "tl", "macOS calls Filipino fil")
+    #expect(line(.auto, mac: "jv").code == "jw", "macOS calls Javanese jv")
     #expect(line(.auto, mac: "xx") == SetupLanguage.englishPracticeLine)
     #expect(line(.auto, mac: nil) == SetupLanguage.englishPracticeLine)
     #expect(line(nil) == SetupLanguage.englishPracticeLine)
