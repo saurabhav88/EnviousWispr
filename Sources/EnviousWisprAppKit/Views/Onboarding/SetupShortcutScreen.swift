@@ -17,6 +17,7 @@ struct SetupShortcutScreen: View {
   @State private var input = SetupShortcutInput.WindowInput()
   @State private var rehearsal = SetupShortcutRehearsal()
   @State private var isCapturing = false
+  @State private var keyHovering = false
   @State private var refusal: ShortcutRefusal?
 
   private var reduceMotion: Bool {
@@ -153,9 +154,11 @@ struct SetupShortcutScreen: View {
     Button(action: toggleCapture) {
       SetupShortcutKeycap(
         display: display, name: Self.keyName(binding), isCapturing: isCapturing,
-        isDown: rehearsal.isDown, reduceMotion: reduceMotion)
+        isDown: rehearsal.isDown, reduceMotion: reduceMotion, isHovering: keyHovering)
     }
     .buttonStyle(.plain)
+    .onHover { keyHovering = $0 }
+    .animation(reduceMotion ? nil : SettingsHover.animation, value: keyHovering)
     .padding(.top, DesignSpacing.xs)
     // Mockup: a held key sinks 2 points and shrinks to 98% over 0.12 s.
     .offset(y: rehearsal.isDown && !reduceMotion ? DesignSpacing.xxs : 0)
@@ -182,12 +185,11 @@ struct SetupShortcutScreen: View {
       ForEach(SetupShortcutKey.allCases, id: \.self) { key in
         if let code = key.code {
           let candidate = ShortcutBinding.keyboard(keyCode: code, modifiers: [])
-          Button {
+          SetupKeyRowButton(
+            key: key, selected: binding == candidate, reduceMotion: reduceMotion
+          ) {
             accept(candidate)
-          } label: {
-            key.face(selected: binding == candidate)
           }
-          .buttonStyle(.plain)
           .accessibilityLabel(key.name)
           .accessibilityAddTraits(binding == candidate ? .isSelected : [])
         } else {

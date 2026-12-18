@@ -9,6 +9,8 @@ struct SetupShortcutKeycap: View {
   let isCapturing: Bool
   let isDown: Bool
   var reduceMotion = false
+  /// #5459: the pointer is over the key. Its rim turns accent, as Setup's other buttons do.
+  var isHovering = false
   /// When capture began: the pulse and the caret start from their first frame there.
   @State private var captureStart = Date()
 
@@ -24,7 +26,9 @@ struct SetupShortcutKeycap: View {
       .background { face }
       .overlay {
         shape.strokeBorder(
-          isCapturing || isDown ? Color.obAccent : Color.firstRunAccentSoft,
+          isCapturing || isDown
+            ? Color.obAccent
+            : (isHovering ? Color.obAccent.opacity(0.72) : Color.firstRunAccentSoft),
           lineWidth: DesignSpacing.xxs
         ).allowsHitTesting(false)
       }
@@ -177,13 +181,17 @@ enum SetupShortcutKey: CaseIterable {
     }
   }
 
-  func face(selected: Bool) -> some View {
+  /// `hovering`: #5459, the pointer is over a key that is not chosen: accent symbol, soft accent
+  /// face and an accent rim, so the row reads as clickable. The chosen key does not change.
+  func face(selected: Bool, hovering: Bool = false) -> some View {
     let shape = RoundedRectangle(cornerRadius: DesignRadius.md, style: .continuous)
+    let lit = hovering && !selected && code != nil
     return Text(verbatim: glyph)
       .font(self == .function ? .firstRunCaption.weight(.semibold) : .firstRunSay)
       .foregroundStyle(
         selected
-          ? Color.firstRunOnAccent : (code == nil ? Color.obTextSecondary : Color.obTextPrimary)
+          ? Color.firstRunOnAccent
+          : (lit ? Color.obAccent : (code == nil ? Color.obTextSecondary : Color.obTextPrimary))
       )
       .frame(
         width: code == nil ? nil : ShortcutLayout.keyboardKeySize,
@@ -195,11 +203,13 @@ enum SetupShortcutKey: CaseIterable {
           shape.fill(Color.obAccent)
         } else {
           shape.fill(ShortcutLayout.keyFace)
+          if lit { shape.fill(Color.firstRunAccentSoft) }
         }
       }
       .overlay {
         shape.strokeBorder(
-          selected ? Color.obAccent : Color.firstRunRule, lineWidth: DesignSpacing.xxs
+          selected ? Color.obAccent : (lit ? Color.obAccent.opacity(0.72) : Color.firstRunRule),
+          lineWidth: DesignSpacing.xxs
         )
         .allowsHitTesting(false)
       }
@@ -322,5 +332,23 @@ final class SetupKeyRingsView: NSView {
     group.repeatCount = .infinity
     group.isRemovedOnCompletion = false
     return group
+  }
+}
+
+/// #5459: one key of the "popular keys" row as a button that lights up under the pointer.
+struct SetupKeyRowButton: View {
+  let key: SetupShortcutKey
+  let selected: Bool
+  let reduceMotion: Bool
+  let action: () -> Void
+  @State private var hovering = false
+
+  var body: some View {
+    Button(action: action) {
+      key.face(selected: selected, hovering: hovering)
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering = $0 }
+    .animation(reduceMotion ? nil : SettingsHover.animation, value: hovering)
   }
 }
